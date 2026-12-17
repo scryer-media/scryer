@@ -15716,7 +15716,7 @@ const de: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastChecked": "Zuletzt geprüft: {{time}}.",
   "transcoding.managedFfmpeg.check": "Nach Updates suchen",
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} installieren",
-  "transcoding.managedFfmpeg.update": "Auf {{version}} aktualisieren",
+  "transcoding.managedFfmpeg.update": "Auf {{version}} upgraden",
   "transcoding.managedFfmpeg.installStarted":
     "Scryers ffmpeg wird im Hintergrund installiert.",
   "transcoding.managedFfmpeg.updateStarted":

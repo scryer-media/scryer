@@ -15561,7 +15561,7 @@ const sv: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastChecked": "Senast kontrollerad {{time}}.",
   "transcoding.managedFfmpeg.check": "Sök efter uppdateringar",
   "transcoding.managedFfmpeg.install": "Installera ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Uppdatera till {{version}}",
+  "transcoding.managedFfmpeg.update": "Uppgradera till {{version}}",
   "transcoding.managedFfmpeg.installStarted":
     "Installerar Scryers ffmpeg i bakgrunden.",
   "transcoding.managedFfmpeg.updateStarted":

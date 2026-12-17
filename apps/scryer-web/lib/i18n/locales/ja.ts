@@ -15506,7 +15506,7 @@ const ja: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastChecked": "最終確認: {{time}}。",
   "transcoding.managedFfmpeg.check": "アップデートを確認",
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} をインストール",
-  "transcoding.managedFfmpeg.update": "{{version}} にアップデート",
+  "transcoding.managedFfmpeg.update": "{{version}} にアップグレード",
   "transcoding.managedFfmpeg.installStarted":
     "Scryer の ffmpeg をバックグラウンドでインストールしています。",
   "transcoding.managedFfmpeg.updateStarted":

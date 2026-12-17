@@ -15505,7 +15505,7 @@ const da: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastChecked": "Sidst kontrolleret {{time}}.",
   "transcoding.managedFfmpeg.check": "Søg efter opdateringer",
   "transcoding.managedFfmpeg.install": "Installer ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Opdater til {{version}}",
+  "transcoding.managedFfmpeg.update": "Opgrader til {{version}}",
   "transcoding.managedFfmpeg.installStarted":
     "Installerer Scryers ffmpeg i baggrunden.",
   "transcoding.managedFfmpeg.updateStarted":

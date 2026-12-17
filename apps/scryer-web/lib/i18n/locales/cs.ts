@@ -15311,7 +15311,7 @@ const cs: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastChecked": "Naposledy zkontrolováno: {{time}}.",
   "transcoding.managedFfmpeg.check": "Zkontrolovat aktualizace",
   "transcoding.managedFfmpeg.install": "Nainstalovat ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Aktualizovat na {{version}}",
+  "transcoding.managedFfmpeg.update": "Upgradovat na {{version}}",
   "transcoding.managedFfmpeg.installStarted":
     "ffmpeg Scryeru se instaluje na pozadí.",
   "transcoding.managedFfmpeg.updateStarted":

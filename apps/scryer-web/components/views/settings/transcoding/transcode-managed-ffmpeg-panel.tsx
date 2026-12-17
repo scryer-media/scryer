@@ -214,8 +214,8 @@ export function TranscodeManagedFfmpegPanel() {
 
   return card(
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
-        <div className="space-y-1">
+      <div className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 flex-1 space-y-1">
           <p
             id="settings-transcoding-managed-ffmpeg-version"
             className="text-sm text-foreground"
@@ -263,7 +263,88 @@ export function TranscodeManagedFfmpegPanel() {
             </p>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex shrink-0 flex-col items-start gap-3 sm:items-end">
+          <div className="flex flex-wrap gap-2 sm:justify-end">
+            {state.installedVersion ? (
+              <>
+                {state.updateVersion ? (
+                  <Button
+                    id="settings-transcoding-managed-ffmpeg-update"
+                    type="button"
+                    size="sm"
+                    disabled={disabled}
+                    onClick={() =>
+                      void run(
+                        "updateTranscodeManagedFfmpeg",
+                        {},
+                        t("transcoding.managedFfmpeg.updateStarted"),
+                      )
+                    }
+                  >
+                    <Download className="h-4 w-4" />
+                    {t("transcoding.managedFfmpeg.update", {
+                      version: state.updateVersion,
+                    })}
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      id="settings-transcoding-managed-ffmpeg-check"
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={disabled}
+                      onClick={() =>
+                        void run("checkTranscodeManagedFfmpegUpdate", {}, null)
+                      }
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                      {t("transcoding.managedFfmpeg.check")}
+                    </Button>
+                    {state.binaryMissing ? (
+                      <Button
+                        id="settings-transcoding-managed-ffmpeg-reinstall"
+                        type="button"
+                        size="sm"
+                        disabled={disabled}
+                        onClick={() =>
+                          void run(
+                            "installTranscodeManagedFfmpeg",
+                            {},
+                            t("transcoding.managedFfmpeg.installStarted"),
+                          )
+                        }
+                      >
+                        <Download className="h-4 w-4" />
+                        {t("transcoding.managedFfmpeg.reinstall", {
+                          version: state.installedVersion,
+                        })}
+                      </Button>
+                    ) : null}
+                  </>
+                )}
+              </>
+            ) : (
+              <Button
+                id="settings-transcoding-managed-ffmpeg-install"
+                type="button"
+                size="sm"
+                disabled={disabled}
+                onClick={() =>
+                  void run(
+                    "installTranscodeManagedFfmpeg",
+                    {},
+                    t("transcoding.managedFfmpeg.installStarted"),
+                  )
+                }
+              >
+                <Download className="h-4 w-4" />
+                {t("transcoding.managedFfmpeg.install", {
+                  version: state.defaultVersion,
+                })}
+              </Button>
+            )}
+          </div>
           <span className="flex items-center gap-2 text-sm font-medium leading-none">
             <label htmlFor="settings-transcoding-managed-ffmpeg-auto-update">
               {t("transcoding.managedFfmpeg.autoUpdate")}
@@ -285,81 +366,6 @@ export function TranscodeManagedFfmpegPanel() {
               }
             />
           </span>
-          {state.installedVersion ? (
-            <>
-              <Button
-                id="settings-transcoding-managed-ffmpeg-check"
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={disabled}
-                onClick={() =>
-                  void run("checkTranscodeManagedFfmpegUpdate", {}, null)
-                }
-              >
-                <RefreshCw className="h-4 w-4" />
-                {t("transcoding.managedFfmpeg.check")}
-              </Button>
-              {state.updateVersion ? (
-                <Button
-                  id="settings-transcoding-managed-ffmpeg-update"
-                  type="button"
-                  size="sm"
-                  disabled={disabled}
-                  onClick={() =>
-                    void run(
-                      "updateTranscodeManagedFfmpeg",
-                      {},
-                      t("transcoding.managedFfmpeg.updateStarted"),
-                    )
-                  }
-                >
-                  <Download className="h-4 w-4" />
-                  {t("transcoding.managedFfmpeg.update", {
-                    version: state.updateVersion,
-                  })}
-                </Button>
-              ) : state.binaryMissing ? (
-                <Button
-                  id="settings-transcoding-managed-ffmpeg-reinstall"
-                  type="button"
-                  size="sm"
-                  disabled={disabled}
-                  onClick={() =>
-                    void run(
-                      "installTranscodeManagedFfmpeg",
-                      {},
-                      t("transcoding.managedFfmpeg.installStarted"),
-                    )
-                  }
-                >
-                  <Download className="h-4 w-4" />
-                  {t("transcoding.managedFfmpeg.reinstall", {
-                    version: state.installedVersion,
-                  })}
-                </Button>
-              ) : null}
-            </>
-          ) : (
-            <Button
-              id="settings-transcoding-managed-ffmpeg-install"
-              type="button"
-              size="sm"
-              disabled={disabled}
-              onClick={() =>
-                void run(
-                  "installTranscodeManagedFfmpeg",
-                  {},
-                  t("transcoding.managedFfmpeg.installStarted"),
-                )
-              }
-            >
-              <Download className="h-4 w-4" />
-              {t("transcoding.managedFfmpeg.install", {
-                version: state.defaultVersion,
-              })}
-            </Button>
-          )}
         </div>
       </div>
 

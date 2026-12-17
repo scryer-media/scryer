@@ -15849,7 +15849,7 @@ const el: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastChecked": "Τελευταίος έλεγχος: {{time}}.",
   "transcoding.managedFfmpeg.check": "Έλεγχος για ενημερώσεις",
   "transcoding.managedFfmpeg.install": "Εγκατάσταση ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Ενημέρωση σε {{version}}",
+  "transcoding.managedFfmpeg.update": "Αναβάθμιση σε {{version}}",
   "transcoding.managedFfmpeg.installStarted":
     "Εγκατάσταση του ffmpeg του Scryer στο παρασκήνιο.",
   "transcoding.managedFfmpeg.updateStarted":

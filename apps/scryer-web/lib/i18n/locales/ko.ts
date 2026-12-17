@@ -15119,7 +15119,7 @@ const ko: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastChecked": "마지막 확인: {{time}}.",
   "transcoding.managedFfmpeg.check": "업데이트 확인",
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} 설치",
-  "transcoding.managedFfmpeg.update": "{{version}}(으)로 업데이트",
+  "transcoding.managedFfmpeg.update": "{{version}}(으)로 업그레이드",
   "transcoding.managedFfmpeg.installStarted":
     "백그라운드에서 Scryer ffmpeg를 설치하는 중입니다.",
   "transcoding.managedFfmpeg.updateStarted":

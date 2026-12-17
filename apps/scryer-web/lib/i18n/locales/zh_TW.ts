@@ -13978,7 +13978,7 @@ const zh_TW: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastChecked": "上次檢查：{{time}}。",
   "transcoding.managedFfmpeg.check": "檢查更新",
   "transcoding.managedFfmpeg.install": "安裝 ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "更新至 {{version}}",
+  "transcoding.managedFfmpeg.update": "升級至 {{version}}",
   "transcoding.managedFfmpeg.installStarted": "正在背景安裝 Scryer 的 ffmpeg。",
   "transcoding.managedFfmpeg.updateStarted": "正在背景更新 Scryer 的 ffmpeg。",
   "transcoding.managedFfmpeg.phase.verifying": "正在驗證版本 {{version}}…",

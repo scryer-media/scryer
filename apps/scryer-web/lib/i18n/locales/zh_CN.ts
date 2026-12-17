@@ -13943,7 +13943,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastChecked": "上次检查：{{time}}。",
   "transcoding.managedFfmpeg.check": "检查更新",
   "transcoding.managedFfmpeg.install": "安装 ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "更新到 {{version}}",
+  "transcoding.managedFfmpeg.update": "升级到 {{version}}",
   "transcoding.managedFfmpeg.installStarted": "正在后台安装 Scryer 的 ffmpeg。",
   "transcoding.managedFfmpeg.updateStarted": "正在后台更新 Scryer 的 ffmpeg。",
   "transcoding.managedFfmpeg.phase.verifying": "正在验证版本 {{version}}…",

@@ -15259,7 +15259,7 @@ const tr: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastChecked": "Son denetim: {{time}}.",
   "transcoding.managedFfmpeg.check": "Güncellemeleri denetle",
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} kur",
-  "transcoding.managedFfmpeg.update": "Şu sürüme güncelle: {{version}}",
+  "transcoding.managedFfmpeg.update": "Şu sürüme yükselt: {{version}}",
   "transcoding.managedFfmpeg.installStarted":
     "Scryer'ın ffmpeg'i arka planda kuruluyor.",
   "transcoding.managedFfmpeg.updateStarted":

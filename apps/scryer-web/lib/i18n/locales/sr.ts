@@ -15529,7 +15529,7 @@ const sr: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastChecked": "Последња провера: {{time}}.",
   "transcoding.managedFfmpeg.check": "Провери ажурирања",
   "transcoding.managedFfmpeg.install": "Инсталирај ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Ажурирај на {{version}}",
+  "transcoding.managedFfmpeg.update": "Надогради на {{version}}",
   "transcoding.managedFfmpeg.installStarted":
     "Scryer-ов ffmpeg се инсталира у позадини.",
   "transcoding.managedFfmpeg.updateStarted":

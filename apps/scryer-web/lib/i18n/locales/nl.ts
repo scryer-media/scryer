@@ -15573,7 +15573,7 @@ const nl: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastChecked": "Laatst gecontroleerd: {{time}}.",
   "transcoding.managedFfmpeg.check": "Controleren op updates",
   "transcoding.managedFfmpeg.install": "ffmpeg {{version}} installeren",
-  "transcoding.managedFfmpeg.update": "Bijwerken naar {{version}}",
+  "transcoding.managedFfmpeg.update": "Upgraden naar {{version}}",
   "transcoding.managedFfmpeg.installStarted":
     "Scryers ffmpeg wordt op de achtergrond geïnstalleerd.",
   "transcoding.managedFfmpeg.updateStarted":

@@ -15834,7 +15834,7 @@ const fr: LocaleDictionary = {
   "transcoding.managedFfmpeg.lastChecked": "Dernière vérification : {{time}}.",
   "transcoding.managedFfmpeg.check": "Rechercher des mises à jour",
   "transcoding.managedFfmpeg.install": "Installer ffmpeg {{version}}",
-  "transcoding.managedFfmpeg.update": "Mettre à jour vers {{version}}",
+  "transcoding.managedFfmpeg.update": "Mettre à niveau vers {{version}}",
   "transcoding.managedFfmpeg.installStarted":
     "Installation du ffmpeg de Scryer en arrière-plan.",
   "transcoding.managedFfmpeg.updateStarted":
