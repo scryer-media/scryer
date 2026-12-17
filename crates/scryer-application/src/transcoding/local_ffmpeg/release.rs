@@ -20,7 +20,7 @@ pub const OIDC_ISSUER: &str = "https://token.actions.githubusercontent.com";
 /// The schema a release manifest declares.
 pub const MANIFEST_SCHEMA: &str = "scryer.ffmpeg.release.v1";
 /// The release an install takes, and the oldest an update offers.
-pub const DEFAULT_VERSION: &str = "9.1-scryer.5";
+pub const DEFAULT_VERSION: &str = "9.1-scryer.6";
 
 /// The manifest asset of a release.
 const MANIFEST_ASSET: &str = "scryer-ffmpeg.json";
@@ -234,19 +234,19 @@ mod tests {
     #[test]
     fn the_default_release_derives_its_tag_urls_and_signer() {
         let version = default_version();
-        assert_eq!(version.tag(), "n9.1-scryer.5");
+        assert_eq!(version.tag(), "n9.1-scryer.6");
         let source = ReleaseSource::github();
         assert_eq!(
             source.manifest_url(&version),
-            "https://github.com/scryer-media/scryer-ffmpeg/releases/download/n9.1-scryer.5/scryer-ffmpeg.json"
+            "https://github.com/scryer-media/scryer-ffmpeg/releases/download/n9.1-scryer.6/scryer-ffmpeg.json"
         );
         assert_eq!(
             source.bundle_url(&version),
-            "https://github.com/scryer-media/scryer-ffmpeg/releases/download/n9.1-scryer.5/scryer-ffmpeg.json.sigstore.json"
+            "https://github.com/scryer-media/scryer-ffmpeg/releases/download/n9.1-scryer.6/scryer-ffmpeg.json.sigstore.json"
         );
         assert_eq!(
             source.archive_url(&version, "linux-x86_64"),
-            "https://github.com/scryer-media/scryer-ffmpeg/releases/download/n9.1-scryer.5/scryer-ffmpeg-9.1-scryer.5-linux-x86_64.tar.zst"
+            "https://github.com/scryer-media/scryer-ffmpeg/releases/download/n9.1-scryer.6/scryer-ffmpeg-9.1-scryer.6-linux-x86_64.tar.zst"
         );
         assert_eq!(
             source.latest_url(),
@@ -261,7 +261,7 @@ mod tests {
                 signer.github_workflow.as_deref().unwrap(),
                 signer.github_ref.as_deref().unwrap()
             ),
-            "https://github.com/scryer-media/scryer-ffmpeg/.github/workflows/scryer-release.yml@refs/tags/n9.1-scryer.5"
+            "https://github.com/scryer-media/scryer-ffmpeg/.github/workflows/scryer-release.yml@refs/tags/n9.1-scryer.6"
         );
     }
 
@@ -300,7 +300,7 @@ mod tests {
         let version = default_version();
         assert_eq!(
             source.manifest_url(&version),
-            "http://127.0.0.1:9/download/n9.1-scryer.5/scryer-ffmpeg.json"
+            "http://127.0.0.1:9/download/n9.1-scryer.6/scryer-ffmpeg.json"
         );
         assert_eq!(source.latest_url(), "http://127.0.0.1:9/latest");
     }

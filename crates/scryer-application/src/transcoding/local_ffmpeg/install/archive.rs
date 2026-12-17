@@ -648,7 +648,7 @@ mod tests {
     /// The manifest published with the default release, as downloaded.
     const PUBLISHED_MANIFEST: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/test-fixtures/sigstore/scryer-ffmpeg-n9.1-scryer.5.json"
+        "/test-fixtures/sigstore/scryer-ffmpeg-n9.1-scryer.6.json"
     ));
 
     #[test]
@@ -657,8 +657,8 @@ mod tests {
         let manifest: ReleaseManifest =
             serde_json::from_slice(PUBLISHED_MANIFEST).expect("the published manifest parses");
         assert_eq!(manifest.schema, "scryer.ffmpeg.release.v1");
-        assert_eq!(manifest.version, "9.1-scryer.5");
-        assert_eq!(manifest.tag, "n9.1-scryer.5");
+        assert_eq!(manifest.version, "9.1-scryer.6");
+        assert_eq!(manifest.tag, "n9.1-scryer.6");
 
         for (target, binary, host) in [
             ("linux-x86_64", "ffmpeg", Some(glibc("2.28"))),
