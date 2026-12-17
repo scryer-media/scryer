@@ -136,6 +136,8 @@ pub struct TranscodeComparison {
     pub start_seconds: f64,
     /// How long the stretch is, in seconds.
     pub length_seconds: f64,
+    /// How much of the stretch the encode has got through, in seconds.
+    pub encoded_seconds: f64,
     pub source_bytes: Option<u64>,
     pub encode_bytes: Option<u64>,
     /// Why a comparison failed: a code of [`refusal`], the worker's guard
@@ -156,6 +158,8 @@ struct Comparison {
     worker_id: String,
     start_seconds: f64,
     length_us: u64,
+    /// The furthest output time the worker has reported for the encode.
+    encoded_us: u64,
     state: ComparisonState,
     halves: HashMap<CompareHalf, HalfFile>,
     reason: Option<String>,
@@ -171,6 +175,7 @@ impl Comparison {
             state: self.state,
             start_seconds: self.start_seconds,
             length_seconds: self.length_us as f64 / 1_000_000.0,
+            encoded_seconds: self.encoded_us.min(self.length_us) as f64 / 1_000_000.0,
             source_bytes: self.halves.get(&CompareHalf::Source).map(|half| half.size),
             encode_bytes: self.halves.get(&CompareHalf::Encode).map(|half| half.size),
             reason: self.reason.clone(),
@@ -240,6 +245,17 @@ impl Comparisons {
 
     fn view_of(&self, user_id: &str) -> Option<TranscodeComparison> {
         self.lock().by_user.get(user_id).map(Comparison::view)
+    }
+
+    /// Record how far the running comparison `id` has encoded, when
+    /// `worker_id` runs it and `run` is its pass. It only moves forward.
+    fn encoded(&self, worker_id: &str, id: &str, run: u32, encoded_us: u64) {
+        if run != COMPARE_RUN {
+            return;
+        }
+        self.with_running(worker_id, id, |comparison| {
+            comparison.encoded_us = comparison.encoded_us.max(encoded_us);
+        });
     }
 
     /// Run `change` on the running comparison `id` that `worker_id` runs.
@@ -585,6 +601,7 @@ impl AppUseCase {
             worker_id: worker_id.clone(),
             start_seconds: request.start_seconds,
             length_us,
+            encoded_us: 0,
             state: ComparisonState::Running,
             halves: HashMap::new(),
             reason: None,
@@ -718,6 +735,21 @@ impl AppUseCase {
     }
 
     /// Remove the comparison folders an earlier run left in the scratch.
+    /// How far a worker's running comparison has encoded: the output time
+    /// ffmpeg reports for its pass, in microseconds. Kept in memory; a
+    /// report for another worker, run or comparison is ignored.
+    pub fn transcode_comparison_encoded_progress(
+        &self,
+        worker_id: &str,
+        id: &str,
+        run: u32,
+        encoded_us: u64,
+    ) {
+        self.transcode_queue()
+            .compares
+            .encoded(worker_id, id, run, encoded_us);
+    }
+
     pub async fn sweep_transcode_comparisons(&self) {
         if let Some(scratch) = self.transcode_scratch() {
             sweep_comparisons(scratch).await;

@@ -15309,6 +15309,8 @@ const ko: LocaleDictionary = {
   "transcoding.compare.position": "재생 위치",
   "transcoding.compare.sideBySide": "나란히",
   "transcoding.compare.dividerMode": "분할선",
+  "transcoding.compare.fullScreen": "전체 화면",
+  "transcoding.compare.exitFullScreen": "전체 화면 종료",
   "transcoding.compare.cannotPlay":
     "브라우저에서 이 파일을 재생할 수 없습니다.",
   "transcoding.compare.loadFailed": "이 파일을 불러올 수 없습니다.",

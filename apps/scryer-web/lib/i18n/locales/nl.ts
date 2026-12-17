@@ -15766,6 +15766,8 @@ const nl: LocaleDictionary = {
   "transcoding.compare.position": "Positie",
   "transcoding.compare.sideBySide": "Naast elkaar",
   "transcoding.compare.dividerMode": "Scheidingslijn",
+  "transcoding.compare.fullScreen": "Volledig scherm",
+  "transcoding.compare.exitFullScreen": "Volledig scherm sluiten",
   "transcoding.compare.cannotPlay": "Je browser kan dit bestand niet afspelen.",
   "transcoding.compare.loadFailed": "Dit bestand kon niet worden geladen.",
   "transcoding.refusal.testNoVideoEncode":

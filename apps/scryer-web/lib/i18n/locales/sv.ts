@@ -15748,6 +15748,8 @@ const sv: LocaleDictionary = {
   "transcoding.compare.position": "Position",
   "transcoding.compare.sideBySide": "Sida vid sida",
   "transcoding.compare.dividerMode": "Delningslinje",
+  "transcoding.compare.fullScreen": "Helskärm",
+  "transcoding.compare.exitFullScreen": "Avsluta helskärm",
   "transcoding.compare.cannotPlay":
     "Din webbläsare kan inte spela upp den här filen.",
   "transcoding.compare.loadFailed": "Filen kunde inte läsas in.",

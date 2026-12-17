@@ -41201,6 +41201,11 @@ type TranscodeComparisonPayload {
 	"""
 	lengthSeconds: Float!
 	"""
+	How much of the stretch the encode has got through, in seconds, as
+	the machine last reported it. At most `lengthSeconds`.
+	"""
+	encodedSeconds: Float!
+	"""
 	The copied stretch's size, once it arrived.
 	"""
 	sourceBytes: Long

@@ -14151,6 +14151,8 @@ const zh_TW: LocaleDictionary = {
   "transcoding.compare.position": "播放位置",
   "transcoding.compare.sideBySide": "並排",
   "transcoding.compare.dividerMode": "分隔線",
+  "transcoding.compare.fullScreen": "全螢幕",
+  "transcoding.compare.exitFullScreen": "結束全螢幕",
   "transcoding.compare.cannotPlay": "您的瀏覽器無法播放此檔案。",
   "transcoding.compare.loadFailed": "無法載入此檔案。",
   "transcoding.refusal.testNoVideoEncode":

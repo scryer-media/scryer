@@ -16045,6 +16045,8 @@ const el: LocaleDictionary = {
   "transcoding.compare.position": "Θέση",
   "transcoding.compare.sideBySide": "Δίπλα δίπλα",
   "transcoding.compare.dividerMode": "Διαχωριστική γραμμή",
+  "transcoding.compare.fullScreen": "Πλήρης οθόνη",
+  "transcoding.compare.exitFullScreen": "Έξοδος από πλήρη οθόνη",
   "transcoding.compare.cannotPlay":
     "Το πρόγραμμα περιήγησής σας δεν μπορεί να αναπαραγάγει αυτό το αρχείο.",
   "transcoding.compare.loadFailed":

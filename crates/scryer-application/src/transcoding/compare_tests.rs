@@ -13,6 +13,7 @@ fn comparison(id: &str, worker_id: &str) -> Comparison {
         worker_id: worker_id.to_string(),
         start_seconds: 12.0,
         length_us: COMPARE_LENGTH_US,
+        encoded_us: 0,
         state: ComparisonState::Running,
         halves: HashMap::new(),
         reason: None,
@@ -244,4 +245,32 @@ async fn removing_one_comparison_leaves_the_others() {
     remove_comparison_files(Some(root), "..").await;
     remove_comparison_files(Some(root), "job-1").await;
     assert!(root.join(&other).exists());
+}
+
+#[test]
+fn a_running_comparison_shows_how_far_its_worker_has_encoded() {
+    let store = Comparisons::default();
+    let id = compare_id();
+    store.replace("user-a", comparison(&id, "w1"));
+    let encoded = || {
+        store
+            .view_of("user-a")
+            .expect("its comparison")
+            .encoded_seconds
+    };
+    assert_eq!(encoded(), 0.0);
+
+    // Another worker, another run and another comparison change nothing.
+    store.encoded("w2", &id, COMPARE_RUN, 9_000_000);
+    store.encoded("w1", &id, COMPARE_RUN + 1, 9_000_000);
+    store.encoded("w1", &compare_id(), COMPARE_RUN, 9_000_000);
+    assert_eq!(encoded(), 0.0);
+
+    store.encoded("w1", &id, COMPARE_RUN, 12_500_000);
+    assert_eq!(encoded(), 12.5);
+    // It only moves forward, and never past the stretch's length.
+    store.encoded("w1", &id, COMPARE_RUN, 4_000_000);
+    assert_eq!(encoded(), 12.5);
+    store.encoded("w1", &id, COMPARE_RUN, COMPARE_LENGTH_US * 3);
+    assert_eq!(encoded(), COMPARE_LENGTH_US as f64 / 1_000_000.0);
 }

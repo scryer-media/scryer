@@ -15907,6 +15907,8 @@ const it: LocaleDictionary = {
   "transcoding.compare.position": "Posizione",
   "transcoding.compare.sideBySide": "Affiancati",
   "transcoding.compare.dividerMode": "Divisore",
+  "transcoding.compare.fullScreen": "Schermo intero",
+  "transcoding.compare.exitFullScreen": "Esci da schermo intero",
   "transcoding.compare.cannotPlay":
     "Il tuo browser non può riprodurre questo file.",
   "transcoding.compare.loadFailed": "Impossibile caricare questo file.",

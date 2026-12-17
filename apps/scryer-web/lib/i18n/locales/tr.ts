@@ -15449,6 +15449,8 @@ const tr: LocaleDictionary = {
   "transcoding.compare.position": "Konum",
   "transcoding.compare.sideBySide": "Yan yana",
   "transcoding.compare.dividerMode": "Ayırıcı",
+  "transcoding.compare.fullScreen": "Tam ekran",
+  "transcoding.compare.exitFullScreen": "Tam ekrandan çık",
   "transcoding.compare.cannotPlay": "Tarayıcınız bu dosyayı oynatamıyor.",
   "transcoding.compare.loadFailed": "Bu dosya yüklenemedi.",
   "transcoding.refusal.testNoVideoEncode":

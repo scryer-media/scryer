@@ -15696,6 +15696,8 @@ const ja: LocaleDictionary = {
   "transcoding.compare.position": "再生位置",
   "transcoding.compare.sideBySide": "左右に並べる",
   "transcoding.compare.dividerMode": "分割線",
+  "transcoding.compare.fullScreen": "全画面表示",
+  "transcoding.compare.exitFullScreen": "全画面表示を終了",
   "transcoding.compare.cannotPlay":
     "お使いのブラウザーはこのファイルを再生できません。",
   "transcoding.compare.loadFailed": "このファイルを読み込めませんでした。",

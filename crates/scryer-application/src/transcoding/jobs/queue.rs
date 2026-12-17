@@ -4514,6 +4514,10 @@ impl AppUseCase {
         run: u32,
         encoded_us: u64,
     ) {
+        if crate::transcoding::compare::is_compare_job(job_id) {
+            self.transcode_comparison_encoded_progress(worker_id, job_id, run, encoded_us);
+            return;
+        }
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         let Some(job) = state.jobs.get(job_id) else {

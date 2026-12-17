@@ -15498,6 +15498,8 @@ const cs: LocaleDictionary = {
   "transcoding.compare.position": "Pozice",
   "transcoding.compare.sideBySide": "Vedle sebe",
   "transcoding.compare.dividerMode": "Dělicí čára",
+  "transcoding.compare.fullScreen": "Celá obrazovka",
+  "transcoding.compare.exitFullScreen": "Ukončit celou obrazovku",
   "transcoding.compare.cannotPlay":
     "Váš prohlížeč tento soubor nedokáže přehrát.",
   "transcoding.compare.loadFailed": "Tento soubor se nepodařilo načíst.",

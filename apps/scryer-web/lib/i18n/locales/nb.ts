@@ -15724,6 +15724,8 @@ const nb: LocaleDictionary = {
   "transcoding.compare.position": "Posisjon",
   "transcoding.compare.sideBySide": "Side om side",
   "transcoding.compare.dividerMode": "Skillelinje",
+  "transcoding.compare.fullScreen": "Fullskjerm",
+  "transcoding.compare.exitFullScreen": "Avslutt fullskjerm",
   "transcoding.compare.cannotPlay":
     "Nettleseren din kan ikke spille av denne filen.",
   "transcoding.compare.loadFailed": "Filen kunne ikke lastes inn.",

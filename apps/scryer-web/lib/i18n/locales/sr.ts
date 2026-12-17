@@ -15716,6 +15716,8 @@ const sr: LocaleDictionary = {
   "transcoding.compare.position": "Pozicija",
   "transcoding.compare.sideBySide": "Jedno pored drugog",
   "transcoding.compare.dividerMode": "Razdelnik",
+  "transcoding.compare.fullScreen": "Ceo ekran",
+  "transcoding.compare.exitFullScreen": "Izađi iz celog ekrana",
   "transcoding.compare.cannotPlay":
     "Vaš pregledač ne može da pusti ovu datoteku.",
   "transcoding.compare.loadFailed": "Ova datoteka nije mogla da se učita.",

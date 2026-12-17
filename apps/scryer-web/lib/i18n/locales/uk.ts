@@ -15735,6 +15735,8 @@ const uk: LocaleDictionary = {
   "transcoding.compare.position": "Позиція",
   "transcoding.compare.sideBySide": "Поруч",
   "transcoding.compare.dividerMode": "Роздільник",
+  "transcoding.compare.fullScreen": "На весь екран",
+  "transcoding.compare.exitFullScreen": "Вийти з повноекранного режиму",
   "transcoding.compare.cannotPlay": "Ваш браузер не може відтворити цей файл.",
   "transcoding.compare.loadFailed": "Не вдалося завантажити цей файл.",
   "transcoding.refusal.testNoVideoEncode":

@@ -15860,6 +15860,8 @@ const ru: LocaleDictionary = {
   "transcoding.compare.position": "Позиция",
   "transcoding.compare.sideBySide": "Рядом",
   "transcoding.compare.dividerMode": "Разделитель",
+  "transcoding.compare.fullScreen": "Во весь экран",
+  "transcoding.compare.exitFullScreen": "Выйти из полноэкранного режима",
   "transcoding.compare.cannotPlay":
     "Ваш браузер не может воспроизвести этот файл.",
   "transcoding.compare.loadFailed": "Не удалось загрузить этот файл.",

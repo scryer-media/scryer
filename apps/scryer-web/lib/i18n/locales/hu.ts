@@ -15718,6 +15718,8 @@ const hu: LocaleDictionary = {
   "transcoding.compare.position": "Pozíció",
   "transcoding.compare.sideBySide": "Egymás mellett",
   "transcoding.compare.dividerMode": "Elválasztó",
+  "transcoding.compare.fullScreen": "Teljes képernyő",
+  "transcoding.compare.exitFullScreen": "Kilépés a teljes képernyőből",
   "transcoding.compare.cannotPlay":
     "A böngésződ nem tudja lejátszani ezt a fájlt.",
   "transcoding.compare.loadFailed": "Ezt a fájlt nem sikerült betölteni.",

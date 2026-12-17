@@ -839,6 +839,9 @@ pub struct TranscodeComparisonPayload {
     start_seconds: f64,
     /// How long the stretch is, in seconds.
     length_seconds: f64,
+    /// How much of the stretch the encode has got through, in seconds, as
+    /// the machine last reported it. At most `lengthSeconds`.
+    encoded_seconds: f64,
     /// The copied stretch's size, once it arrived.
     source_bytes: Option<Long>,
     /// The encode's size, once it arrived.
@@ -864,6 +867,7 @@ impl From<transcoding::compare::TranscodeComparison> for TranscodeComparisonPayl
             },
             start_seconds: value.start_seconds,
             length_seconds: value.length_seconds,
+            encoded_seconds: value.encoded_seconds,
             source_bytes: bytes(value.source_bytes),
             encode_bytes: bytes(value.encode_bytes),
             reason: value.reason,

@@ -15695,6 +15695,8 @@ const da: LocaleDictionary = {
   "transcoding.compare.position": "Position",
   "transcoding.compare.sideBySide": "Side om side",
   "transcoding.compare.dividerMode": "Skillelinje",
+  "transcoding.compare.fullScreen": "Fuld skærm",
+  "transcoding.compare.exitFullScreen": "Afslut fuld skærm",
   "transcoding.compare.cannotPlay": "Din browser kan ikke afspille denne fil.",
   "transcoding.compare.loadFailed": "Filen kunne ikke indlæses.",
   "transcoding.refusal.testNoVideoEncode":

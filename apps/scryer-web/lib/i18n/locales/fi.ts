@@ -15654,6 +15654,8 @@ const fi: LocaleDictionary = {
   "transcoding.compare.position": "Sijainti",
   "transcoding.compare.sideBySide": "Rinnakkain",
   "transcoding.compare.dividerMode": "Jakoviiva",
+  "transcoding.compare.fullScreen": "Koko näyttö",
+  "transcoding.compare.exitFullScreen": "Poistu koko näytöstä",
   "transcoding.compare.cannotPlay":
     "Selaimesi ei pysty toistamaan tätä tiedostoa.",
   "transcoding.compare.loadFailed": "Tiedostoa ei voitu ladata.",

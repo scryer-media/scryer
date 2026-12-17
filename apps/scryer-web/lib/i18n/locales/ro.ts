@@ -16008,6 +16008,8 @@ const ro: LocaleDictionary = {
   "transcoding.compare.position": "Poziție",
   "transcoding.compare.sideBySide": "Alăturate",
   "transcoding.compare.dividerMode": "Separator",
+  "transcoding.compare.fullScreen": "Ecran complet",
+  "transcoding.compare.exitFullScreen": "Ieși din ecranul complet",
   "transcoding.compare.cannotPlay": "Browserul tău nu poate reda acest fișier.",
   "transcoding.compare.loadFailed": "Acest fișier nu a putut fi încărcat.",
   "transcoding.refusal.testNoVideoEncode":

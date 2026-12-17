@@ -1,6 +1,8 @@
 import {
   CircleX,
   Columns2,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   SplitSquareHorizontal,
@@ -19,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 import {
   Select,
   SelectContent,
@@ -59,7 +62,7 @@ import {
 import { useTranscodeTestMachines } from "./transcode-expert-command";
 
 /** How long to wait between reads of a running comparison, backing off. */
-const POLL_DELAYS_MS = [2000, 3000, 5000, 8000] as const;
+const POLL_DELAYS_MS = [1000, 2000] as const;
 /** Two players further apart than this are brought back together. */
 const DRIFT_SECONDS = 0.15;
 
@@ -322,9 +325,21 @@ export function TranscodeCompareDialog({
               {refusal}
             </p>
           ) : comparison?.state === "RUNNING" ? (
-            <p className="text-sm text-muted-foreground">
-              {t("transcoding.compare.running")}
-            </p>
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">
+                {t("transcoding.compare.running")}
+              </p>
+              <Progress
+                id={field("progress")}
+                aria-label={t("transcoding.compare.running")}
+                value={
+                  comparison.lengthSeconds > 0
+                    ? (comparison.encodedSeconds / comparison.lengthSeconds) *
+                      100
+                    : 0
+                }
+              />
+            </div>
           ) : comparison?.state === "FAILED" ? (
             <ComparisonFailure comparison={comparison} />
           ) : null}
@@ -416,6 +431,24 @@ function ComparisonPlayers({
   const sourceVideo = React.useRef<HTMLVideoElement>(null);
   const encodeVideo = React.useRef<HTMLVideoElement>(null);
   const frame = React.useRef<HTMLDivElement>(null);
+  // The controls and both pictures, which fill the screen together.
+  const shell = React.useRef<HTMLDivElement>(null);
+  const [fullScreen, setFullScreen] = React.useState(false);
+  React.useEffect(() => {
+    const onChange = () =>
+      setFullScreen(
+        shell.current !== null && document.fullscreenElement === shell.current,
+      );
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+  const toggleFullScreen = () => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+    } else {
+      void shell.current?.requestFullscreen();
+    }
+  };
   const [layout, setLayout] = React.useState<Layout>("side");
   const [divider, setDivider] = React.useState(0.5);
   const [playing, setPlaying] = React.useState(false);
@@ -554,7 +587,13 @@ function ComparisonPlayers({
     });
 
   return (
-    <div className="space-y-3">
+    <div
+      ref={shell}
+      className={cn(
+        "space-y-3",
+        fullScreen && "flex flex-col justify-center bg-background p-4",
+      )}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <Button
           id={field("play")}
@@ -609,6 +648,23 @@ function ComparisonPlayers({
           <SplitSquareHorizontal className="h-4 w-4" />
           {t("transcoding.compare.dividerMode")}
         </Button>
+        <Button
+          id={field("full-screen")}
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-pressed={fullScreen}
+          onClick={toggleFullScreen}
+        >
+          {fullScreen ? (
+            <Minimize2 className="h-4 w-4" />
+          ) : (
+            <Maximize2 className="h-4 w-4" />
+          )}
+          {fullScreen
+            ? t("transcoding.compare.exitFullScreen")
+            : t("transcoding.compare.fullScreen")}
+        </Button>
       </div>
       {layout === "side" ? (
         <div className="grid grid-cols-2 gap-0 bg-black">
@@ -622,7 +678,15 @@ function ComparisonPlayers({
           </p>
         </div>
       ) : (
-        <div className="space-y-1">
+        <div
+          className="mx-auto w-full space-y-1"
+          style={
+            // The picture is as wide as the screen's height allows.
+            fullScreen
+              ? { maxWidth: "calc((100vh - 7rem) * 16 / 9)" }
+              : undefined
+          }
+        >
           <div
             ref={frame}
             id={field("frame")}

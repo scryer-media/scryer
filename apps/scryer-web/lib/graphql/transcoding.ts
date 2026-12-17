@@ -101,6 +101,7 @@ export type TranscodeComparison = {
   state: TranscodeComparisonState;
   startSeconds: number;
   lengthSeconds: number;
+  encodedSeconds: number;
   sourceBytes: number | null;
   encodeBytes: number | null;
   /** Why it failed: a `TRANSCODE_TEST_*` reason or the machine's code. */
@@ -483,6 +484,7 @@ const TRANSCODE_COMPARISON_FIELDS = `
     state
     startSeconds
     lengthSeconds
+    encodedSeconds
     sourceBytes
     encodeBytes
     reason
