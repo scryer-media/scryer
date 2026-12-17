@@ -224,13 +224,18 @@ fn compiled_binary_lane() -> scryer_runtime_info::BinaryLane {
         .expect("SCRYER_COMPILED_BUILD_LANE must be emitted by build.rs")
 }
 
-/// Listen for transcode workers when the link is configured. A setting or
-/// bind failure is logged and leaves the link off; Scryer runs without it.
+/// Make the link ready for the workers Scryer starts itself, and listen for
+/// enrolled workers when the link is configured. A setting or bind failure
+/// is logged and leaves the listener off; Scryer runs without it.
 async fn start_transcode_link(
     link: &Arc<scryer_interface_transcode_link::TranscodeLink>,
     app_use_case: &AppUseCase,
     restore: &Arc<scryer_application::RestoreCoordinator>,
 ) {
+    if let Err(error) = link.start_for_started_workers(app_use_case.clone()).await {
+        tracing::warn!(%error, "the transcode worker link is off");
+        return;
+    }
     let config = match scryer_interface_transcode_link::LinkConfig::from_env() {
         Ok(Some(config)) => config,
         Ok(None) => return,
@@ -238,7 +243,7 @@ async fn start_transcode_link(
             tracing::warn!(
                 variable = error.variable(),
                 %error,
-                "the transcode worker link is off: its setting is invalid"
+                "the transcode worker link is not listening: its setting is invalid"
             );
             return;
         }
@@ -246,7 +251,7 @@ async fn start_transcode_link(
     let serving = match link.start(app_use_case.clone(), &config).await {
         Ok(serving) => serving,
         Err(error) => {
-            tracing::warn!(%error, "the transcode worker link is off");
+            tracing::warn!(%error, "the transcode worker link is not listening");
             return;
         }
     };

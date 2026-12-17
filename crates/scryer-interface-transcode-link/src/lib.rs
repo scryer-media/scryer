@@ -142,11 +142,7 @@ impl TranscodeLink {
         address: String,
         limits: ServeLimits,
     ) -> Result<impl Future<Output = ()> + Send + 'static, String> {
-        let seed = app
-            .transcode_link_identity_seed()
-            .await
-            .map_err(|error| format!("could not load the link identity: {error}"))?;
-        let identity = Arc::new(Identity::from_seed(seed));
+        let (identity, handler) = self.prepare(app.clone(), limits).await?;
         let fingerprint = identity.fingerprint();
         let local: Option<SocketAddr> = listener.local_addr().ok();
         if self
@@ -164,23 +160,50 @@ impl TranscodeLink {
             fingerprint = %fingerprint,
             "the transcode worker link is listening"
         );
-        let policy = Arc::new(LinkPolicy::new(app.clone(), self.registry.clone()));
-        let handler = Arc::new(LinkHandler::new(
-            app.clone(),
-            self.registry.clone(),
-            self.logs.clone(),
-            self.jobs.clone(),
-        ));
-        let _ = self.serving.set(Serving {
-            app,
-            identity: identity.clone(),
-            handler: handler.clone(),
-            limits,
-        });
+        let policy = Arc::new(LinkPolicy::new(app, self.registry.clone()));
         Ok(async move {
             serve(listener, identity, policy, limits, handler).await;
             warn!("the transcode worker link stopped accepting connections");
         })
+    }
+
+    /// Make the link ready for the workers Scryer starts itself, without
+    /// listening: they reach it over their own streams, not the network.
+    /// Enrolled workers need [`TranscodeLink::start`] as well.
+    pub async fn start_for_started_workers(
+        self: &Arc<Self>,
+        app: AppUseCase,
+    ) -> Result<(), String> {
+        self.prepare(app, ServeLimits::default()).await.map(|_| ())
+    }
+
+    /// Load or create Scryer's link identity and keep what serving a
+    /// worker needs. The first call decides it; a later one returns the
+    /// same identity.
+    async fn prepare(
+        &self,
+        app: AppUseCase,
+        limits: ServeLimits,
+    ) -> Result<(Arc<Identity>, Arc<LinkHandler>), String> {
+        if let Some(serving) = self.serving.get() {
+            return Ok((serving.identity.clone(), serving.handler.clone()));
+        }
+        let seed = app
+            .transcode_link_identity_seed()
+            .await
+            .map_err(|error| format!("could not load the link identity: {error}"))?;
+        let serving = self.serving.get_or_init(|| Serving {
+            identity: Arc::new(Identity::from_seed(seed)),
+            handler: Arc::new(LinkHandler::new(
+                app.clone(),
+                self.registry.clone(),
+                self.logs.clone(),
+                self.jobs.clone(),
+            )),
+            app,
+            limits,
+        });
+        Ok((serving.identity.clone(), serving.handler.clone()))
     }
 
     /// The fingerprint of Scryer's link key, once the link listens.

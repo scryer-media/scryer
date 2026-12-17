@@ -2649,19 +2649,12 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         .await
         .expect("the switch is defined");
     let admin = ctx.app.find_or_create_default_user().await.expect("admin");
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
-    let address = listener.local_addr().expect("address");
-    tokio::spawn(
-        ctx.transcode_link
-            .start_on(
-                ctx.app.clone(),
-                listener,
-                address.to_string(),
-                ServeLimits::default(),
-            )
-            .await
-            .expect("the link listens"),
-    );
+    // No listening address is configured: Scryer's own worker reaches the
+    // link over its streams and needs none.
+    ctx.transcode_link
+        .start_for_started_workers(ctx.app.clone())
+        .await
+        .expect("the link is ready");
     let stop = CancellationToken::new();
     let dispatcher = {
         let app = ctx.app.clone();
