@@ -6721,16 +6721,16 @@ version = "0.23.3"
 
 [[package]]
 name = "scryer-transcode-command"
-version = "0.2.0"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb311dcf136eedc8acff724c14b3732d8a2d20b9#cb311dcf136eedc8acff724c14b3732d8a2d20b9"
+version = "0.2.1"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=7036a85dc609c375e459818fdb16f19a90e0fa79#7036a85dc609c375e459818fdb16f19a90e0fa79"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "scryer-transcode-link"
-version = "0.2.0"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb311dcf136eedc8acff724c14b3732d8a2d20b9#cb311dcf136eedc8acff724c14b3732d8a2d20b9"
+version = "0.2.1"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=7036a85dc609c375e459818fdb16f19a90e0fa79#7036a85dc609c375e459818fdb16f19a90e0fa79"
 dependencies = [
  "aes-gcm",
  "blake3",
@@ -6750,8 +6750,8 @@ dependencies = [
 
 [[package]]
 name = "scryer-transcode-run"
-version = "0.2.0"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb311dcf136eedc8acff724c14b3732d8a2d20b9#cb311dcf136eedc8acff724c14b3732d8a2d20b9"
+version = "0.2.1"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=7036a85dc609c375e459818fdb16f19a90e0fa79#7036a85dc609c375e459818fdb16f19a90e0fa79"
 dependencies = [
  "anyhow",
  "crc-turbo",
@@ -6765,8 +6765,8 @@ dependencies = [
 
 [[package]]
 name = "scryer-transcode-worker"
-version = "0.2.0"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=cb311dcf136eedc8acff724c14b3732d8a2d20b9#cb311dcf136eedc8acff724c14b3732d8a2d20b9"
+version = "0.2.1"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=7036a85dc609c375e459818fdb16f19a90e0fa79#7036a85dc609c375e459818fdb16f19a90e0fa79"
 dependencies = [
  "anyhow",
  "blake3",

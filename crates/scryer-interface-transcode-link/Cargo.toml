@@ -14,8 +14,8 @@ http = "1"
 scryer-application = { path = "../scryer-application" }
 scryer-matroska-join = { path = "../scryer-matroska-join" }
 # The worker link and its command types, not yet released: pinned to a commit.
-scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "cb311dcf136eedc8acff724c14b3732d8a2d20b9" }
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "cb311dcf136eedc8acff724c14b3732d8a2d20b9" }
+scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "7036a85dc609c375e459818fdb16f19a90e0fa79" }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "7036a85dc609c375e459818fdb16f19a90e0fa79" }
 tokio = { workspace = true }
 tracing = { workspace = true }
 
