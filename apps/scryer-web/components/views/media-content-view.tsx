@@ -4110,7 +4110,10 @@ export function MediaContentView({
                   <>
                     {catalogDiscoveryFlyoutAvailable ? (
                       <div className="my-3 flex shrink-0 justify-end">
-                        <div className="flex min-w-0 flex-[999_1_28rem] overflow-hidden rounded-[11px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] shadow-none">
+                        <div
+                          data-slot="button-group"
+                          className="flex min-w-0 flex-[999_1_28rem] overflow-hidden rounded-[11px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] shadow-none"
+                        >
                           {catalogDiscoveryFlyoutAvailable ? (
                             <Sheet>
                               <SheetTrigger asChild>

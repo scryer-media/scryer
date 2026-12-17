@@ -1602,6 +1602,40 @@ html[data-style="GLASS"] [data-slot="facet-footer"] > div > div {
     inset 0 0 0 1px var(--glass-rim);
 }
 
+/* Page titles stand on the open wallpaper, so they carry a soft halo of
+   the page colour to read over bright cells. */
+html[data-style="GLASS"] [data-slot="root-main-scroll"] :is(h1, h1 + p) {
+  text-shadow:
+    0 0 2px color-mix(in srgb, var(--palette-page) 80%, transparent),
+    0 1px 14px var(--palette-page);
+}
+
+/* Scroll areas inside the page fade their content out at the top and
+   bottom edges instead of cutting it off in a straight line. */
+@media (min-width: 640px) {
+  html[data-style="GLASS"]
+    :is(.poster-grid-container, [data-slot="facet-settings-scroll"]) {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 16px,
+      #000 calc(100% - 16px),
+      transparent
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 16px,
+      #000 calc(100% - 16px),
+      transparent
+    );
+  }
+
+  html[data-style="GLASS"] .poster-grid-container {
+    padding-block: 16px;
+  }
+}
+
 /* Bordered table boxes become panes with the cards' corners. */
 html[data-style="GLASS"] [data-slot="glass-pane"] {
   border-radius: 16px;
@@ -2056,7 +2090,8 @@ html[data-style="GLASS"]
       [data-variant="outline"],
       [data-variant="secondary"]
     ),
-    [data-slot="toggle-group"]
+    [data-slot="toggle-group"],
+    [data-slot="button-group"]
   ) {
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
@@ -2070,7 +2105,8 @@ html[data-style="GLASS"]
       [data-variant="outline"],
       [data-variant="secondary"]
     ),
-    [data-slot="toggle-group"]
+    [data-slot="toggle-group"],
+    [data-slot="button-group"]
   ):not(
     :is(
         [data-slot="card"],
