@@ -1391,13 +1391,13 @@ export const RootHeader = React.memo(function RootHeader({
             : null,
         )}
       >
-        <div className="flex w-full items-center gap-3 px-[15px] py-[11px] sm:gap-[18px] sm:px-[26px] sm:py-3.5 min-[1024px]:grid min-[1024px]:grid-cols-[minmax(0,1fr)_minmax(0,660px)_minmax(0,1fr)]">
+        <div className="flex w-full items-center gap-3 px-[15px] py-[11px] sm:gap-[18px] sm:px-[26px] sm:py-3.5 min-[1024px]:grid min-[1024px]:grid-cols-[minmax(0,1fr)_minmax(0,660px)_minmax(0,1fr)_max(0px,calc(var(--sidebar-width,0px)_-_18px))]">
           {mobileNavigation ? (
             <div className="shrink-0 min-[1024px]:hidden">
               {mobileNavigation}
             </div>
           ) : null}
-          <div className="relative flex min-w-0 flex-1 items-center gap-3 min-[1024px]:col-start-2 min-[1024px]:w-full min-[1024px]:-translate-x-[calc(var(--sidebar-width,0px)/2)]">
+          <div className="relative flex min-w-0 flex-1 items-center gap-3 min-[1024px]:col-start-2 min-[1024px]:w-full">
             <div ref={searchShellRef} className="relative w-full max-w-[660px]">
               {isMobile ? (
                 <button
@@ -1819,7 +1819,7 @@ export const RootHeader = React.memo(function RootHeader({
             </div>
           </div>
           {user ? (
-            <div className="flex shrink-0 items-center gap-2 min-[1024px]:col-start-3 min-[1024px]:justify-self-end">
+            <div className="flex shrink-0 items-center gap-2 min-[1024px]:col-span-2 min-[1024px]:col-start-3 min-[1024px]:justify-self-end">
               <NotificationCenterButton />
               <Popover open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
                 <PopoverTrigger asChild>
