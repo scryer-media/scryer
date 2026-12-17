@@ -2239,6 +2239,18 @@ impl AppUseCase {
             .subtitle_downloads
             .list_for_media_file(file_id)
             .await?;
+        // A subtitle found in the `Subs` folder beside the file stays when the
+        // file is deleted, as it did before such subtitles were recorded.
+        let video_path = stored_path_to_path_buf(&media_file.file_path);
+        let subtitles = subtitles
+            .into_iter()
+            .filter(|subtitle| {
+                !crate::subtitles::external::is_in_subtitle_folder(
+                    &video_path,
+                    &stored_path_to_path_buf(&subtitle.file_path),
+                )
+            })
+            .collect::<Vec<_>>();
 
         if !subtitles.is_empty() {
             let subtitle_paths = subtitles

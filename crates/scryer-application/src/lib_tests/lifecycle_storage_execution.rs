@@ -2203,6 +2203,69 @@ async fn a_tracked_subtitle_outside_every_root_holds_the_manifest_before_video_d
     assert_eq!(held_steps[0].attempt, 1);
 }
 
+#[tokio::test]
+async fn a_subtitle_in_the_subs_folder_stays_when_its_video_is_deleted() {
+    let _probe =
+        install_lifecycle_storage_capacity_probe_for_test(Arc::new(|_| Some(capacity(100))))
+            .await;
+    let mut fixture = title_fixture("Subs Folder", MediaFacet::Movie).await;
+    let subtitles = Arc::new(TrackedSubtitleRepo::default());
+    fixture.execution.app = fixture
+        .execution
+        .app
+        .with_test_overrides(|services| services.with_subtitle_downloads(subtitles.clone()));
+    let (video_path, media_file_id) = add_movie_file(&fixture, "Subs Folder/movie.mkv").await;
+    let beside = video_path.with_file_name("movie.eng.srt");
+    let in_subs = video_path
+        .parent()
+        .expect("video folder")
+        .join("Subs")
+        .join("2_English.srt");
+    let neighbour = video_path.with_file_name("keep-me.txt");
+    std::fs::create_dir_all(in_subs.parent().expect("subs folder")).expect("subs folder");
+    std::fs::write(&beside, b"beside").expect("write beside subtitle");
+    std::fs::write(&in_subs, b"in subs").expect("write subs subtitle");
+    std::fs::write(&neighbour, b"unrelated").expect("write neighbour");
+    for path in [&beside, &in_subs] {
+        subtitles
+            .insert(&SubtitleDownload {
+                id: Id::new().0,
+                media_file_id: media_file_id.clone(),
+                title_id: fixture.title.id.clone(),
+                episode_id: None,
+                source_kind: ExternalSubtitleSourceKind::Discovered,
+                language: "eng".to_string(),
+                provider: None,
+                provider_file_id: None,
+                file_path: path.to_string_lossy().to_string(),
+                score: None,
+                hearing_impaired: false,
+                forced: false,
+                ai_translated: false,
+                machine_translated: false,
+                uploader: None,
+                release_info: None,
+                synced: false,
+                downloaded_at: Utc::now().to_rfc3339(),
+            })
+            .await
+            .expect("track subtitle");
+    }
+
+    arm_storage_title_deletion(&fixture).await;
+    let report = fixture
+        .execution
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("delete the title's files");
+    assert_eq!(report.executed, 1, "{report:?}");
+    assert!(!video_path.exists(), "the video is deleted");
+    assert!(!beside.exists(), "the subtitle beside it goes with it");
+    assert_eq!(std::fs::read(&in_subs).expect("subs subtitle"), b"in subs");
+    assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
+}
+
 /// Scheduled evaluation over a storage rule, with no scripted figure: the
 /// root's free space comes from the capacity owner's cache. Returns the
 /// disk calls the pass made and the rule's active candidate count.
