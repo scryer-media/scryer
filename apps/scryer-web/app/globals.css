@@ -51,6 +51,10 @@
 }
 
 :root {
+  /* How much of the page colour covers a title's backdrop art. Light mode
+     needs more for dark text to stay readable over the art. */
+  --scry-hero-scrim: 72%;
+  --scry-hero-scrim-strong: 84%;
   /* Font families (replaces next/font/google runtime injection) */
   --font-inter:
     "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -275,6 +279,8 @@
 }
 
 .dark {
+  --scry-hero-scrim: 52%;
+  --scry-hero-scrim-strong: 70%;
   /* Dark theme */
   --scry-page1: #070d1d;
   --scry-page2: #040814;

@@ -984,7 +984,7 @@ function DiscoveryHero({
               ratingSources: item.ratingSources ?? [],
               externalRatings: item.externalRatings ?? [],
             }}
-            variant="hero"
+            variant="overlay"
           />
           {item.overview ? (
             <p className="m-0 line-clamp-2 max-w-[620px] text-[13.5px] leading-6 text-[#b7c0dd] sm:line-clamp-3 lg:max-2xl:hidden 2xl:line-clamp-4">
