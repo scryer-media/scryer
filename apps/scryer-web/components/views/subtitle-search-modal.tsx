@@ -237,6 +237,7 @@ export function SubtitleSearchModal({
             input: {
               mediaFileId,
               provider: result.provider,
+              providerConfigId: result.providerConfigId,
               providerFileId: result.providerFileId,
               language: result.language,
               forced: result.forced,

@@ -982,7 +982,7 @@ export const SUBTITLE_SETTINGS_FIELDS = `
     enabled
     languages {
       code
-      hearingImpaired
+      hearingImpairedMode
       forced
     }
     autoDownloadOnImport
@@ -991,6 +991,7 @@ export const SUBTITLE_SETTINGS_FIELDS = `
     searchIntervalHours
     includeAiTranslated
     includeMachineTranslated
+    countEmbeddedImageSubtitles
     syncEnabled
     syncThresholdSeries
     syncThresholdMovie

@@ -4078,6 +4078,7 @@ const en: LocaleDictionary = {
     "Archive plugin output escaped output root.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Subtitle archive did not contain a supported subtitle file.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "A subtitle Scryer did not download is already at that path. It was left in place.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "File too small for subtitle file hash.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Media file was not found.",
@@ -8760,6 +8761,15 @@ const en: LocaleDictionary = {
   "settings.sub.autoDownload": "Auto-download on import",
   "settings.sub.excludeAi": "Exclude AI-translated subtitles",
   "settings.sub.excludeMachine": "Exclude machine-translated subtitles",
+  "settings.sub.hiExclude": "Exclude hearing impaired",
+  "settings.sub.hiAccept": "Accept hearing impaired",
+  "settings.sub.hiRequire": "Require hearing impaired",
+  "settings.sub.forcedRow": "Forced",
+  "settings.sub.addForcedRow": "Also want forced",
+  "settings.sub.addFullRow": "Also want full",
+  "settings.sub.removeLanguageRow": "Remove this row",
+  "settings.sub.countImageSubtitles": "Count embedded image subtitles",
+  "settings.sub.countImageSubtitlesHelp": "PGS and VobSub tracks inside the video count as that language. Turn this off to download a text subtitle anyway. Commentary tracks never count.",
   "settings.sub.syncEnabled": "Auto-correct subtitle timing",
   "settings.sub.syncEnabledHelp":
     "Uses audio analysis to fix timing drift in downloaded subtitles.",

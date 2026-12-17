@@ -7148,6 +7148,7 @@ const de: LocaleDictionary = {
     "Die Ausgabe des Archiv-Plugins hat das Ausgabeverzeichnis verlassen.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Das Untertitelarchiv enthielt keine unterstützte Untertiteldatei.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "An diesem Pfad liegt bereits ein Untertitel, den Scryer nicht heruntergeladen hat. Er wurde unverändert gelassen.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Die Datei ist zu klein für den Untertitel-Dateihash.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND":
@@ -8993,6 +8994,15 @@ const de: LocaleDictionary = {
   "settings.sub.excludeAi": "KI-übersetzte Untertitel ausschließen",
   "settings.sub.excludeMachine":
     "Schließen Sie maschinell übersetzte Untertitel aus",
+  "settings.sub.hiExclude": "Hörgeschädigte ausschließen",
+  "settings.sub.hiAccept": "Hörgeschädigte akzeptieren",
+  "settings.sub.hiRequire": "Hörgeschädigte verlangen",
+  "settings.sub.forcedRow": "Erzwungen",
+  "settings.sub.addForcedRow": "Auch erzwungene",
+  "settings.sub.addFullRow": "Auch vollständige",
+  "settings.sub.removeLanguageRow": "Diese Zeile entfernen",
+  "settings.sub.countImageSubtitles": "Eingebettete Bilduntertitel zählen",
+  "settings.sub.countImageSubtitlesHelp": "PGS- und VobSub-Spuren im Video zählen als diese Sprache. Schalte dies aus, um trotzdem einen Textuntertitel zu laden. Kommentarspuren zählen nie.",
   "settings.sub.syncEnabled": "Untertitel-Timing automatisch korrigieren",
   "settings.sub.syncEnabledHelp":
     "Verwendet Audioanalyse, um Timing-Abweichungen in heruntergeladenen Untertiteln zu beheben.",

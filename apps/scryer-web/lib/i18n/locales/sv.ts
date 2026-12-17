@@ -4115,6 +4115,7 @@ const sv: LocaleDictionary = {
     "Arkivpluginets utdata hamnade utanför utdataroten.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Undertextarkivet innehöll ingen undertextfil som stöds.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "Det finns redan en undertext som Scryer inte laddade ned på den sökvägen. Den lämnades orörd.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Filen är för liten för undertexternas filhash.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Mediefilen hittades inte.",
@@ -8939,6 +8940,15 @@ const sv: LocaleDictionary = {
   "settings.sub.autoDownload": "Ladda ner automatiskt vid import",
   "settings.sub.excludeAi": "Uteslut AI-översatta undertexter",
   "settings.sub.excludeMachine": "Uteslut maskinöversatta undertexter",
+  "settings.sub.hiExclude": "Uteslut hörselskadade",
+  "settings.sub.hiAccept": "Godta hörselskadade",
+  "settings.sub.hiRequire": "Kräv hörselskadade",
+  "settings.sub.forcedRow": "Tvingade",
+  "settings.sub.addForcedRow": "Vill även ha tvingade",
+  "settings.sub.addFullRow": "Vill även ha fullständiga",
+  "settings.sub.removeLanguageRow": "Ta bort raden",
+  "settings.sub.countImageSubtitles": "Räkna inbäddade bildundertexter",
+  "settings.sub.countImageSubtitlesHelp": "PGS- och VobSub-spår i videon räknas som det språket. Stäng av för att ladda ned en textundertext ändå. Kommentarspår räknas aldrig.",
   "settings.sub.syncEnabled":
     "Korrigera undertexternas tidsinställning automatiskt",
   "settings.sub.syncEnabledHelp":

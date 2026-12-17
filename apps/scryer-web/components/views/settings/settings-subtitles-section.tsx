@@ -6,7 +6,8 @@ import {
   sanitizeDigits,
 } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Download } from "lucide-react";
+import { SingleSelectField } from "@/components/ui/select";
+import { Download, Plus, X } from "lucide-react";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import {
   PluginInstallProgressBar,
@@ -14,7 +15,11 @@ import {
 } from "@/components/views/settings/settings-plugins-section";
 import { useTranslate } from "@/lib/context/translate-context";
 import { SubtitleLanguagePicker } from "@/components/common/subtitle-language-picker";
-import type { SubtitleSettings } from "@/lib/types/settings";
+import type {
+  SubtitleHearingImpairedMode,
+  SubtitleLanguagePreference,
+  SubtitleSettings,
+} from "@/lib/types/settings";
 import { getSubtitleLanguage } from "@/lib/constants/subtitle-languages";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -110,6 +115,24 @@ function BlurIntegerInput({
   );
 }
 
+const HEARING_IMPAIRED_MODES: readonly SubtitleHearingImpairedMode[] = [
+  "EXCLUDE",
+  "ACCEPT",
+  "REQUIRE",
+];
+
+const HEARING_IMPAIRED_MODE_KEYS: Record<SubtitleHearingImpairedMode, string> =
+  {
+    EXCLUDE: "settings.sub.hiExclude",
+    ACCEPT: "settings.sub.hiAccept",
+    REQUIRE: "settings.sub.hiRequire",
+  };
+
+/** One wanted subtitle: a language, full or forced. */
+function languageRowKey(language: SubtitleLanguagePreference): string {
+  return `${language.code}:${language.forced ? "forced" : "full"}`;
+}
+
 export function SettingsSubtitlesSection({
   settings,
   setSettings,
@@ -127,21 +150,38 @@ export function SettingsSubtitlesSection({
   const t = useTranslate();
   const update = (patch: Partial<SubtitleSettings>) =>
     setSettings({ ...settings, ...patch });
+  const languageCodes = Array.from(
+    new Set(settings.languages.map((language) => language.code)),
+  );
+  // A language can be wanted twice, full and forced; the picker only adds
+  // and removes languages, keeping every row of a language it keeps.
   const updateLanguageCodes = (codes: string[]) => {
-    const existingByCode = new Map(
-      settings.languages.map((language) => [language.code, language]),
-    );
     update({
-      languages: codes.map(
-        (code) =>
-          existingByCode.get(code) ?? {
-            code,
-            hearingImpaired: false,
-            forced: false,
-          },
-      ),
+      languages: codes.flatMap((code) => {
+        const rows = settings.languages.filter(
+          (language) => language.code === code,
+        );
+        return rows.length > 0
+          ? rows
+          : [{ code, hearingImpairedMode: "EXCLUDE" as const, forced: false }];
+      }),
     });
   };
+  const updateLanguageRow = (
+    key: string,
+    patch: Partial<SubtitleLanguagePreference>,
+  ) =>
+    update({
+      languages: settings.languages.map((entry) =>
+        languageRowKey(entry) === key ? { ...entry, ...patch } : entry,
+      ),
+    });
+  const hasRow = (code: string, forced: boolean) =>
+    settings.languages.some(
+      (language) => language.code === code && language.forced === forced,
+    );
+  const rowCount = (code: string) =>
+    settings.languages.filter((language) => language.code === code).length;
 
   const disabled = !settings.enabled;
   const syncDisabled = disabled || !settings.syncEnabled;
@@ -178,7 +218,7 @@ export function SettingsSubtitlesSection({
           </Label>
           <div id="settings-subtitles-languages">
             <SubtitleLanguagePicker
-              value={settings.languages.map((language) => language.code)}
+              value={languageCodes}
               onChange={updateLanguageCodes}
             />
           </div>
@@ -186,56 +226,119 @@ export function SettingsSubtitlesSection({
             <div className="space-y-2 pt-2">
               {settings.languages.map((language) => {
                 const subtitleLanguage = getSubtitleLanguage(language.code);
+                const rowKey = languageRowKey(language);
+                const kind = language.forced ? "forced" : "full";
+                const otherKindWanted = hasRow(language.code, !language.forced);
                 return (
-                  <div key={language.code} className={SUBTITLES_ROW_CLASS}>
+                  <div key={rowKey} className={SUBTITLES_ROW_CLASS}>
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-[var(--scry-ink2)]">
                         {subtitleLanguage?.name ?? language.code}
+                        {language.forced
+                          ? ` · ${t("settings.sub.forcedRow")}`
+                          : null}
                       </p>
                       <p className={`text-xs ${SUBTITLES_MUTED_CLASS}`}>
                         {subtitleLanguage?.nativeName ?? language.code} ·{" "}
                         {language.code}
                       </p>
                     </div>
-                    <div className="flex flex-wrap gap-3">
-                      <Toggle
+                    <div className="flex flex-wrap items-center gap-3">
+                      <SingleSelectField
                         id={selectorId(
                           "settings-subtitles-language",
                           language.code,
+                          kind,
                           "hearing-impaired",
                         )}
-                        checked={language.hearingImpaired}
-                        onChange={(value) =>
-                          update({
-                            languages: settings.languages.map((entry) =>
-                              entry.code === language.code
-                                ? { ...entry, hearingImpaired: value }
-                                : entry,
-                            ),
-                          })
-                        }
+                        size="compact"
                         label={t("settings.sub.hiPreference")}
+                        labelClassName="sr-only"
+                        value={language.hearingImpairedMode}
                         disabled={disabled}
-                      />
-                      <Toggle
-                        id={selectorId(
-                          "settings-subtitles-language",
-                          language.code,
-                          "forced",
-                        )}
-                        checked={language.forced}
-                        onChange={(value) =>
-                          update({
-                            languages: settings.languages.map((entry) =>
-                              entry.code === language.code
-                                ? { ...entry, forced: value }
-                                : entry,
-                            ),
+                        onValueChange={(value) =>
+                          updateLanguageRow(rowKey, {
+                            hearingImpairedMode:
+                              value as SubtitleHearingImpairedMode,
                           })
                         }
-                        label={t("settings.sub.forcedOnly")}
-                        disabled={disabled}
+                        options={HEARING_IMPAIRED_MODES.map((mode) => ({
+                          value: mode,
+                          label: t(HEARING_IMPAIRED_MODE_KEYS[mode]),
+                        }))}
                       />
+                      {otherKindWanted ? null : (
+                        <Toggle
+                          id={selectorId(
+                            "settings-subtitles-language",
+                            language.code,
+                            kind,
+                            "forced",
+                          )}
+                          checked={language.forced}
+                          onChange={(value) =>
+                            updateLanguageRow(rowKey, { forced: value })
+                          }
+                          label={t("settings.sub.forcedOnly")}
+                          disabled={disabled}
+                        />
+                      )}
+                      {otherKindWanted ? null : (
+                        <Button
+                          id={selectorId(
+                            "settings-subtitles-language",
+                            language.code,
+                            kind,
+                            "add-other",
+                          )}
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={disabled}
+                          onClick={() =>
+                            update({
+                              languages: [
+                                ...settings.languages,
+                                {
+                                  code: language.code,
+                                  hearingImpairedMode: "EXCLUDE",
+                                  forced: !language.forced,
+                                },
+                              ],
+                            })
+                          }
+                        >
+                          <Plus className="h-4 w-4" />
+                          {language.forced
+                            ? t("settings.sub.addFullRow")
+                            : t("settings.sub.addForcedRow")}
+                        </Button>
+                      )}
+                      {rowCount(language.code) > 1 ? (
+                        <Button
+                          id={selectorId(
+                            "settings-subtitles-language",
+                            language.code,
+                            kind,
+                            "remove",
+                          )}
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={disabled}
+                          aria-label={t("settings.sub.removeLanguageRow")}
+                          title={t("settings.sub.removeLanguageRow")}
+                          onClick={() =>
+                            update({
+                              languages: settings.languages.filter(
+                                (entry) => languageRowKey(entry) !== rowKey,
+                              ),
+                            })
+                          }
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      ) : null}
                     </div>
                   </div>
                 );
@@ -311,6 +414,18 @@ export function SettingsSubtitlesSection({
             label={t("settings.sub.excludeMachine")}
             disabled={disabled}
           />
+          <div className="space-y-1">
+            <Toggle
+              id="settings-subtitles-count-embedded-image-subtitles"
+              checked={settings.countEmbeddedImageSubtitles}
+              onChange={(v) => update({ countEmbeddedImageSubtitles: v })}
+              label={t("settings.sub.countImageSubtitles")}
+              disabled={disabled}
+            />
+            <p className={`text-xs ${SUBTITLES_MUTED_CLASS}`}>
+              {t("settings.sub.countImageSubtitlesHelp")}
+            </p>
+          </div>
         </div>
       </div>
 

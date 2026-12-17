@@ -6666,6 +6666,7 @@ const zh_CN: LocaleDictionary = {
     "压缩包插件的输出超出输出根目录。",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "字幕压缩包中没有支持的字幕文件。",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "该路径已有一个并非 Scryer 下载的字幕。已保持原样。",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "文件太小，无法计算字幕文件哈希。",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "找不到媒体文件。",
@@ -7928,6 +7929,15 @@ const zh_CN: LocaleDictionary = {
   "settings.sub.autoDownload": "导入时自动下载",
   "settings.sub.excludeAi": "排除 AI 翻译的字幕",
   "settings.sub.excludeMachine": "排除机器翻译的字幕",
+  "settings.sub.hiExclude": "排除听障字幕",
+  "settings.sub.hiAccept": "接受听障字幕",
+  "settings.sub.hiRequire": "要求听障字幕",
+  "settings.sub.forcedRow": "强制",
+  "settings.sub.addForcedRow": "也需要强制字幕",
+  "settings.sub.addFullRow": "也需要完整字幕",
+  "settings.sub.removeLanguageRow": "移除此行",
+  "settings.sub.countImageSubtitles": "计入内嵌图形字幕",
+  "settings.sub.countImageSubtitlesHelp": "视频内的 PGS 和 VobSub 轨道算作该语言。关闭后仍会下载文本字幕。评论轨道从不计入。",
   "settings.sub.syncEnabled": "自动校正字幕时间轴",
   "settings.sub.syncEnabledHelp": "使用音频分析来修正已下载字幕的时间偏移。",
   "settings.sub.syncThresholdSeries": "自动更正低于此分数（系列）",

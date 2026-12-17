@@ -7148,6 +7148,7 @@ const it: LocaleDictionary = {
     "L'output del plugin di archivio è uscito dalla radice di output.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "L'archivio dei sottotitoli non conteneva un file di sottotitoli supportato.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "In quel percorso c'è già un sottotitolo che Scryer non ha scaricato. È stato lasciato com'era.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "File troppo piccolo per l'hash dei sottotitoli.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND":
@@ -9002,6 +9003,15 @@ const it: LocaleDictionary = {
   "settings.sub.excludeAi": "Escludi i sottotitoli tradotti da AI",
   "settings.sub.excludeMachine":
     "Escludi i sottotitoli tradotti automaticamente",
+  "settings.sub.hiExclude": "Escludi per non udenti",
+  "settings.sub.hiAccept": "Accetta per non udenti",
+  "settings.sub.hiRequire": "Richiedi per non udenti",
+  "settings.sub.forcedRow": "Forzati",
+  "settings.sub.addForcedRow": "Voglio anche i forzati",
+  "settings.sub.addFullRow": "Voglio anche i completi",
+  "settings.sub.removeLanguageRow": "Rimuovi questa riga",
+  "settings.sub.countImageSubtitles": "Conta i sottotitoli immagine incorporati",
+  "settings.sub.countImageSubtitlesHelp": "Le tracce PGS e VobSub nel video contano come quella lingua. Disattiva per scaricare comunque un sottotitolo di testo. Le tracce di commento non contano mai.",
   "settings.sub.syncEnabled":
     "Correggi automaticamente il timing dei sottotitoli",
   "settings.sub.syncEnabledHelp":

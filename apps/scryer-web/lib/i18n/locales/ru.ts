@@ -3112,6 +3112,15 @@ const ru: LocaleDictionary = {
   "settings.sub.autoDownload": "Автоматически загружать при импорте",
   "settings.sub.excludeAi": "Исключать субтитры, переведённые ИИ",
   "settings.sub.excludeMachine": "Исключать субтитры с машинным переводом",
+  "settings.sub.hiExclude": "Исключать для слабослышащих",
+  "settings.sub.hiAccept": "Принимать для слабослышащих",
+  "settings.sub.hiRequire": "Требовать для слабослышащих",
+  "settings.sub.forcedRow": "Принудительные",
+  "settings.sub.addForcedRow": "Нужны и принудительные",
+  "settings.sub.addFullRow": "Нужны и полные",
+  "settings.sub.removeLanguageRow": "Удалить эту строку",
+  "settings.sub.countImageSubtitles": "Учитывать встроенные графические субтитры",
+  "settings.sub.countImageSubtitlesHelp": "Дорожки PGS и VobSub внутри видео считаются этим языком. Выключите, чтобы всё равно скачать текстовые субтитры. Дорожки с комментариями не учитываются никогда.",
   "settings.sub.syncEnabled":
     "Автоматически исправлять синхронизацию субтитров",
   "settings.sub.syncEnabledHelp":
@@ -11213,6 +11222,7 @@ const ru: LocaleDictionary = {
     "Результат работы плагина архивов вышел за пределы корневого каталога вывода.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Архив субтитров не содержит файла субтитров поддерживаемого формата.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "По этому пути уже лежат субтитры, которые Scryer не скачивал. Они оставлены без изменений.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Файл слишком мал для вычисления хеша файла субтитров.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Медиафайл не найден.",

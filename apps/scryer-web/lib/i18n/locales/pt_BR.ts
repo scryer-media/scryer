@@ -7163,6 +7163,7 @@ const pt_BR: LocaleDictionary = {
     "A saída do plugin de arquivos compactados saiu da raiz de saída.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "O arquivo compactado de legendas não continha um arquivo de legenda compatível.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "Já existe nesse caminho uma legenda que o Scryer não baixou. Ela foi mantida.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "O arquivo é pequeno demais para o hash de arquivo de legendas.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND":
@@ -8998,6 +8999,15 @@ const pt_BR: LocaleDictionary = {
   "settings.sub.autoDownload": "Download automático na importação",
   "settings.sub.excludeAi": "Excluir legendas traduzidas por IA",
   "settings.sub.excludeMachine": "Excluir legendas traduzidas automaticamente",
+  "settings.sub.hiExclude": "Excluir para deficientes auditivos",
+  "settings.sub.hiAccept": "Aceitar para deficientes auditivos",
+  "settings.sub.hiRequire": "Exigir para deficientes auditivos",
+  "settings.sub.forcedRow": "Forçadas",
+  "settings.sub.addForcedRow": "Querer também forçadas",
+  "settings.sub.addFullRow": "Querer também completas",
+  "settings.sub.removeLanguageRow": "Remover esta linha",
+  "settings.sub.countImageSubtitles": "Contar legendas de imagem embutidas",
+  "settings.sub.countImageSubtitlesHelp": "Faixas PGS e VobSub dentro do vídeo contam como esse idioma. Desative para baixar uma legenda de texto mesmo assim. Faixas de comentário nunca contam.",
   "settings.sub.syncEnabled":
     "Corrigir automaticamente o sincronismo das legendas",
   "settings.sub.syncEnabledHelp":

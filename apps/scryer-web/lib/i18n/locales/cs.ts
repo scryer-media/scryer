@@ -4140,6 +4140,7 @@ const cs: LocaleDictionary = {
     "Výstup archivního pluginu opustil výstupní kořenovou složku.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Archiv titulků neobsahoval podporovaný soubor titulků.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "Na této cestě už jsou titulky, které Scryer nestáhl. Byly ponechány beze změny.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Soubor je příliš malý pro hash souboru titulků.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Soubor média nebyl nalezen.",
@@ -5761,6 +5762,15 @@ const cs: LocaleDictionary = {
   "settings.sub.autoDownload": "Automaticky stáhnout při importu",
   "settings.sub.excludeAi": "Vyloučit titulky přeložené AI",
   "settings.sub.excludeMachine": "Vyloučit strojově přeložené titulky",
+  "settings.sub.hiExclude": "Vyloučit pro neslyšící",
+  "settings.sub.hiAccept": "Přijmout pro neslyšící",
+  "settings.sub.hiRequire": "Vyžadovat pro neslyšící",
+  "settings.sub.forcedRow": "Vynucené",
+  "settings.sub.addForcedRow": "Chci i vynucené",
+  "settings.sub.addFullRow": "Chci i úplné",
+  "settings.sub.removeLanguageRow": "Odebrat tento řádek",
+  "settings.sub.countImageSubtitles": "Započítat vložené obrázkové titulky",
+  "settings.sub.countImageSubtitlesHelp": "Stopy PGS a VobSub uvnitř videa se počítají jako daný jazyk. Vypněte, chcete-li přesto stáhnout textové titulky. Stopy s komentářem se nikdy nepočítají.",
   "settings.sub.syncEnabled": "Automaticky opravit časování titulků",
   "settings.sub.syncEnabledHelp":
     "Pomocí analýzy zvuku opravuje posun v časování stažených titulků.",

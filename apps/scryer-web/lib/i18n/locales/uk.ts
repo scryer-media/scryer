@@ -4113,6 +4113,7 @@ const uk: LocaleDictionary = {
     "Вихід плагіна архівів вийшов за межі вихідного кореня.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Архів субтитрів не містив підтримуваного файлу субтитрів.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "За цим шляхом уже є субтитри, які Scryer не завантажував. Їх залишено без змін.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Файл замалий для хешу файлу субтитрів.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Медіафайл не знайдено.",
@@ -8924,6 +8925,15 @@ const uk: LocaleDictionary = {
   "settings.sub.autoDownload": "Автозавантаження під час імпорту",
   "settings.sub.excludeAi": "Виключити субтитри, перекладені ШІ",
   "settings.sub.excludeMachine": "Виключити машинно перекладені субтитри",
+  "settings.sub.hiExclude": "Виключати для людей з вадами слуху",
+  "settings.sub.hiAccept": "Приймати для людей з вадами слуху",
+  "settings.sub.hiRequire": "Вимагати для людей з вадами слуху",
+  "settings.sub.forcedRow": "Примусові",
+  "settings.sub.addForcedRow": "Потрібні й примусові",
+  "settings.sub.addFullRow": "Потрібні й повні",
+  "settings.sub.removeLanguageRow": "Видалити цей рядок",
+  "settings.sub.countImageSubtitles": "Враховувати вбудовані графічні субтитри",
+  "settings.sub.countImageSubtitlesHelp": "Доріжки PGS і VobSub у відео вважаються цією мовою. Вимкніть, щоб усе одно завантажити текстові субтитри. Доріжки з коментарями не враховуються ніколи.",
   "settings.sub.syncEnabled": "Автоматично виправляти синхронізацію субтитрів",
   "settings.sub.syncEnabledHelp":
     "Використовує аналіз аудіо, щоб виправити зсув синхронізації в завантажених субтитрах.",

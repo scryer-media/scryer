@@ -4047,6 +4047,7 @@ const tr: LocaleDictionary = {
     "Arşiv eklentisinin çıktısı çıktı kökünün dışına çıktı.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Altyazı arşivi desteklenen bir altyazı dosyası içermiyordu.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "Bu yolda Scryer'ın indirmediği bir altyazı zaten var. Olduğu gibi bırakıldı.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Dosya, altyazı dosyası sağlaması için çok küçük.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Medya dosyası bulunamadı.",
@@ -8766,6 +8767,15 @@ const tr: LocaleDictionary = {
   "settings.sub.autoDownload": "İçe aktarmada otomatik indir",
   "settings.sub.excludeAi": "Yapay zekâyla çevrilmiş altyazıları hariç tut",
   "settings.sub.excludeMachine": "Makine çevirisi altyazıları hariç tut",
+  "settings.sub.hiExclude": "İşitme engelliler için olanları hariç tut",
+  "settings.sub.hiAccept": "İşitme engelliler için olanları kabul et",
+  "settings.sub.hiRequire": "İşitme engelliler için olanları zorunlu kıl",
+  "settings.sub.forcedRow": "Zorunlu",
+  "settings.sub.addForcedRow": "Zorunlu olanı da iste",
+  "settings.sub.addFullRow": "Tam olanı da iste",
+  "settings.sub.removeLanguageRow": "Bu satırı kaldır",
+  "settings.sub.countImageSubtitles": "Gömülü görüntü altyazılarını say",
+  "settings.sub.countImageSubtitlesHelp": "Videodaki PGS ve VobSub parçaları o dil sayılır. Yine de metin altyazı indirmek için kapatın. Yorum parçaları asla sayılmaz.",
   "settings.sub.syncEnabled": "Altyazı zamanlamasını otomatik düzelt",
   "settings.sub.syncEnabledHelp":
     "İndirilen altyazılardaki zamanlama kaymasını düzeltmek için ses analizi kullanır.",

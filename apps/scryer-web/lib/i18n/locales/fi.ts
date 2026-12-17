@@ -4121,6 +4121,7 @@ const fi: LocaleDictionary = {
     "Arkistoliitännäisen tuloste osoitti tulostejuuren ulkopuolelle.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Tekstitysarkistossa ei ollut tuettua tekstitystiedostoa.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "Polussa on jo tekstitys, jota Scryer ei ladannut. Se jätettiin ennalleen.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Tiedosto on liian pieni tekstitysten tiedostotiivisteeseen.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Mediatiedostoa ei löytynyt.",
@@ -8896,6 +8897,15 @@ const fi: LocaleDictionary = {
   "settings.sub.autoDownload": "Lataa automaattisesti tuonnissa",
   "settings.sub.excludeAi": "Jätä pois tekoälyn kääntämät tekstitykset",
   "settings.sub.excludeMachine": "Jätä pois konekäännetyt tekstitykset",
+  "settings.sub.hiExclude": "Jätä kuulovammaisten tekstitykset pois",
+  "settings.sub.hiAccept": "Hyväksy kuulovammaisten tekstitykset",
+  "settings.sub.hiRequire": "Vaadi kuulovammaisten tekstitykset",
+  "settings.sub.forcedRow": "Pakotetut",
+  "settings.sub.addForcedRow": "Halua myös pakotetut",
+  "settings.sub.addFullRow": "Halua myös täydet",
+  "settings.sub.removeLanguageRow": "Poista tämä rivi",
+  "settings.sub.countImageSubtitles": "Laske upotetut kuvatekstitykset",
+  "settings.sub.countImageSubtitlesHelp": "Videon sisäiset PGS- ja VobSub-raidat lasketaan kyseiseksi kieleksi. Poista tämä käytöstä, jos haluat silti ladata tekstitekstityksen. Kommenttiraitoja ei koskaan lasketa.",
   "settings.sub.syncEnabled": "Korjaa tekstitysten ajoitus automaattisesti",
   "settings.sub.syncEnabledHelp":
     "Korjaa ladattujen tekstitysten ajoituksen ajautumista ääniaineiston analyysin avulla.",

@@ -1,8 +1,11 @@
 import type { Facet } from "./titles";
 
+/** Which hearing-impaired subtitles satisfy a wanted language. */
+export type SubtitleHearingImpairedMode = "EXCLUDE" | "ACCEPT" | "REQUIRE";
+
 export type SubtitleLanguagePreference = {
   code: string;
-  hearingImpaired: boolean;
+  hearingImpairedMode: SubtitleHearingImpairedMode;
   forced: boolean;
 };
 
@@ -15,6 +18,7 @@ export type SubtitleSettings = {
   searchIntervalHours: number;
   includeAiTranslated: boolean;
   includeMachineTranslated: boolean;
+  countEmbeddedImageSubtitles: boolean;
   syncEnabled: boolean;
   syncThresholdSeries: number;
   syncThresholdMovie: number;

@@ -6961,6 +6961,7 @@ const ko: LocaleDictionary = {
     "압축 파일 플러그인의 출력이 출력 루트를 벗어났습니다.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "자막 압축 파일에 지원되는 자막 파일이 없습니다.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "Scryer가 다운로드하지 않은 자막이 이미 그 경로에 있습니다. 그대로 두었습니다.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "파일이 너무 작아 자막용 파일 해시를 계산할 수 없습니다.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND":
@@ -8709,6 +8710,15 @@ const ko: LocaleDictionary = {
   "settings.sub.autoDownload": "가져오기 시 자동 다운로드",
   "settings.sub.excludeAi": "AI 번역 자막 제외",
   "settings.sub.excludeMachine": "기계 번역된 자막 제외",
+  "settings.sub.hiExclude": "청각 장애인용 제외",
+  "settings.sub.hiAccept": "청각 장애인용 허용",
+  "settings.sub.hiRequire": "청각 장애인용 필수",
+  "settings.sub.forcedRow": "강제",
+  "settings.sub.addForcedRow": "강제 자막도 받기",
+  "settings.sub.addFullRow": "전체 자막도 받기",
+  "settings.sub.removeLanguageRow": "이 행 제거",
+  "settings.sub.countImageSubtitles": "내장 이미지 자막 포함",
+  "settings.sub.countImageSubtitlesHelp": "동영상 안의 PGS 및 VobSub 트랙을 해당 언어로 칩니다. 그래도 텍스트 자막을 받으려면 끄세요. 해설 트랙은 절대 포함하지 않습니다.",
   "settings.sub.syncEnabled": "자막 타이밍 자동 보정",
   "settings.sub.syncEnabledHelp":
     "오디오 분석을 사용하여 다운로드한 자막의 타이밍 오차를 보정합니다.",

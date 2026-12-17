@@ -3436,6 +3436,7 @@ export const searchSubtitlesMutation = `mutation SearchSubtitles($input: SearchS
       uploader
       downloadCount
       hashMatched
+      providerConfigId
     }
   }
 }`;
@@ -3644,6 +3645,7 @@ export type SubtitleSearchResult = {
   uploader: string | null;
   downloadCount: number | null;
   hashMatched: boolean;
+  providerConfigId: string | null;
 };
 
 export const setIndexerDownloadClientMappingMutation = `mutation SetIndexerDownloadClientMapping($input: SetIndexerDownloadClientMappingInput!) {
