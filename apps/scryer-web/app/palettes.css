@@ -1650,6 +1650,12 @@ html[data-style="GLASS"]
   --scry-hover: var(--glass-select);
 }
 
+/* Buttons are flat: the inset top highlight of other styles shows as a
+   sliver inside a rounded tinted fill. The focus ring is kept. */
+html[data-style="GLASS"] [data-slot="button"]:not(:focus-visible) {
+  box-shadow: none !important;
+}
+
 html[data-style="GLASS"]
   :is(
     [data-slot="input"],
