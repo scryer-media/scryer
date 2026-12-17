@@ -27,7 +27,7 @@ export const PANEL_INSET_CLASS =
  * the palette's second accent. Callers add the size and corner radius.
  */
 export const PANEL_ICON_TILE_CLASS =
-  "shrink-0 items-center justify-center border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),color-mix(in_srgb,var(--scry-accent2)_22%,transparent))] text-[var(--scry-accent-text)]";
+  "shrink-0 items-center justify-center border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),color-mix(in_srgb,var(--scry-accent2)_22%,transparent)),linear-gradient(var(--palette-page),var(--palette-page))] text-[var(--scry-accent-text)]";
 /** The frame around a data table, wherever the table stands. */
 export const TABLE_FRAME_CLASS =
   "rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]";

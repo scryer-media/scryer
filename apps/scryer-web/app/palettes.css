@@ -2256,6 +2256,26 @@ html[data-style="GLASS"]
     var(--glass-tint-strong);
 }
 
+/* A filled button standing on the wallpaper keeps a rim of page colour,
+   so bright wallpaper lines never run into its fill. */
+:is([data-slot="button"]):is(
+    [data-variant="default"],
+    [data-variant="primary"],
+    [data-variant="destructive"]
+  ):not(:focus-visible):not(
+    :is(
+        [data-slot="card"],
+        [data-slot="glass-pane"],
+        [data-slot="dialog-content"],
+        [data-slot="popover-content"],
+        [data-slot="sheet-content"],
+        section
+      )
+      *
+  ) {
+  outline: 3px solid var(--palette-page);
+}
+
 /* Buttons are flat: the inset top highlight of other styles shows as a
    sliver inside a rounded tinted fill. The focus ring is kept. */
 /* Wells (chips, rows and inset boxes inside a pane) take the field fill. */
