@@ -654,8 +654,8 @@ pub use settings::settings::{
     validated_title_audio_overrides, validated_title_audio_patch,
 };
 pub use subtitles::orchestration::{
-    DownloadSubtitleForMediaFileRequest, SubtitleSearchOutcome, SubtitleSearchStatus,
-    spawn_subtitle_search_for_file, start_background_subtitle_poller,
+    DownloadSubtitleForMediaFileRequest, SubtitleFileSearchTrigger, SubtitleSearchOutcome,
+    SubtitleSearchStatus, spawn_subtitle_search_for_file, start_background_subtitle_poller,
 };
 
 pub(crate) const LIBRARY_SCAN_GLOBAL_TITLE_WALK_CONCURRENCY: usize = 4;

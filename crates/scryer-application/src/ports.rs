@@ -5136,6 +5136,17 @@ pub trait ShowRepository: Send + Sync {
         }
         Ok(episodes)
     }
+    /// The ids of a title's unmonitored episodes. SQL stores override the
+    /// default, which decodes every episode, with a read of the ids alone.
+    async fn list_unmonitored_episode_ids(&self, title_id: &str) -> AppResult<Vec<String>> {
+        Ok(self
+            .list_episodes_for_title(title_id)
+            .await?
+            .into_iter()
+            .filter(|episode| !episode.monitored)
+            .map(|episode| episode.id)
+            .collect())
+    }
     /// The community season layout stored for an anime title, or `None` when
     /// SMG has never sent one.
     ///
