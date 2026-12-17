@@ -190,12 +190,7 @@ export function SettingsOverviewSection({
     <div className="space-y-4 text-sm">
       <Panel
         title={t("settings.languageAndFormatTitle")}
-        description={
-          <>
-            <p>{t("settings.generalText")}</p>
-            <p>{t("settings.generalPlaceholder")}</p>
-          </>
-        }
+        description={t("settings.generalPlaceholder")}
         bodyClassName="space-y-6"
       >
         <SingleSelectField

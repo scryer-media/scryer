@@ -6594,7 +6594,6 @@ const ro: LocaleDictionary = {
   "rename.sampleNote":
     "Se afișează primele {{shown}} din fișierele de redenumit ({{renamable}}).",
   "settings.sectionTitle": "Setări • {{section}}",
-  "settings.generalText": "Setări generale ale aplicației.",
   "settings.generalPlaceholder":
     "Configurați limba și alte preferințe globale.",
   "settings.dateTimeFormatLabel": "Formatul datei și orei",

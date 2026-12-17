@@ -6474,7 +6474,6 @@ const sr: LocaleDictionary = {
   "rename.sampleNote":
     "Приказано првих {{shown}} од {{renamable}} датотека за преименовање.",
   "settings.sectionTitle": "Подешавања • {{section}}",
-  "settings.generalText": "Општа подешавања апликације.",
   "settings.generalPlaceholder":
     "Подесите језик и друге глобалне преференције.",
   "settings.dateTimeFormatLabel": "Формат датума и времена",

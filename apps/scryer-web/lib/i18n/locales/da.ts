@@ -6446,7 +6446,6 @@ const da: LocaleDictionary = {
   "rename.sampleNote":
     "Viser de første {{shown}} af {{renamable}} filer, der skal omdøbes.",
   "settings.sectionTitle": "Indstillinger • {{section}}",
-  "settings.generalText": "Generelle programindstillinger.",
   "settings.generalPlaceholder":
     "Konfigurer sprog og andre globale præferencer.",
   "settings.dateTimeFormatLabel": "Dato- og tidsformat",

@@ -6357,7 +6357,6 @@ const tr: LocaleDictionary = {
   "rename.sampleNote":
     "Yeniden adlandırılacak {{renamable}} dosyanın ilk {{shown}} tanesi gösteriliyor.",
   "settings.sectionTitle": "Ayarlar • {{section}}",
-  "settings.generalText": "Genel uygulama ayarları.",
   "settings.generalPlaceholder": "Dili ve diğer genel tercihleri yapılandırın.",
   "settings.dateTimeFormatLabel": "Tarih ve saat biçimi",
   "settings.dateTimeFormatLocale": "Bölgesel varsayılan",

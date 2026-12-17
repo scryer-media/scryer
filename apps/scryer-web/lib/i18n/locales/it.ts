@@ -6322,7 +6322,6 @@ const it: LocaleDictionary = {
   "rename.sampleNote":
     "Vengono mostrati i primi {{shown}} di {{renamable}} file da rinominare.",
   "settings.sectionTitle": "Impostazioni • {{section}}",
-  "settings.generalText": "Impostazioni generali dell'applicazione.",
   "settings.verificationDepthHelp":
     "Con quanto rigore Scryer verifica un file copiato prima di toccare l'origine.",
   "settings.verificationDepthLabel": "Profondità di verifica",

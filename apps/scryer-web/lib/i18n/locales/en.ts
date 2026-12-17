@@ -6373,7 +6373,6 @@ const en: LocaleDictionary = {
   "rename.sampleNote":
     "Showing the first {{shown}} of {{renamable}} files to rename.",
   "settings.sectionTitle": "Settings • {{section}}",
-  "settings.generalText": "General application settings.",
   "settings.generalPlaceholder":
     "Configure language and other global preferences.",
   "settings.dateTimeFormatLabel": "Date and time format",

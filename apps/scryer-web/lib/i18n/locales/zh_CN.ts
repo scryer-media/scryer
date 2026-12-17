@@ -5933,7 +5933,6 @@ const zh_CN: LocaleDictionary = {
   "rename.sampleNote":
     "显示需重新命名的 {{renamable}} 个文件中的前 {{shown}} 个。",
   "settings.sectionTitle": "设置 • {{section}}",
-  "settings.generalText": "通用应用程序设置。",
   "settings.verificationDepthHelp":
     "Scryer 在动源文件之前，对复制出的文件核对得有多严格。",
   "settings.verificationDepthLabel": "校验深度",

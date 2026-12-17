@@ -6493,7 +6493,6 @@ const hu: LocaleDictionary = {
   "rename.sampleNote":
     "Az átnevezendő {{renamable}} fájlból az első {{shown}} látható.",
   "settings.sectionTitle": "Beállítások • {{section}}",
-  "settings.generalText": "Általános alkalmazásbeállítások.",
   "settings.generalPlaceholder":
     "A nyelv és más globális beállítások megadása.",
   "settings.dateTimeFormatLabel": "Dátum- és időformátum",

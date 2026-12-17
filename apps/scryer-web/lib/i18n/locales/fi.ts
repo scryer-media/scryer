@@ -6461,7 +6461,6 @@ const fi: LocaleDictionary = {
   "rename.sampleNote":
     "Näytetään uudelleennimettävistä tiedostoista ensimmäiset {{shown}} (yhteensä {{renamable}}).",
   "settings.sectionTitle": "Asetukset • {{section}}",
-  "settings.generalText": "Sovelluksen yleiset asetukset.",
   "settings.generalPlaceholder": "Määritä kieli ja muut yleiset valinnat.",
   "settings.dateTimeFormatLabel": "Päivämäärän ja ajan muoto",
   "settings.dateTimeFormatLocale": "Alueellinen oletus",

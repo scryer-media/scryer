@@ -6538,7 +6538,6 @@ const pl: LocaleDictionary = {
   "rename.sampleNote":
     "Pliki do zmiany nazwy: {{shown}} z {{renamable}} (pokazano początek listy).",
   "settings.sectionTitle": "Ustawienia • {{section}}",
-  "settings.generalText": "Ogólne ustawienia aplikacji.",
   "settings.generalPlaceholder":
     "Skonfiguruj język i inne globalne preferencje.",
   "settings.dateTimeFormatLabel": "Format daty i godziny",

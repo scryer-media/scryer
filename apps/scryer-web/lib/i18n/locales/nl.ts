@@ -6190,7 +6190,6 @@ const nl: LocaleDictionary = {
   "rename.sampleNote":
     "Eerste {{shown}} van {{renamable}} te hernoemen bestanden getoond.",
   "settings.sectionTitle": "Instellingen • {{section}}",
-  "settings.generalText": "Algemene applicatie-instellingen.",
   "settings.generalPlaceholder":
     "Configureer taal en andere globale voorkeuren.",
   "settings.dateTimeFormatLabel": "Datum- en tijdformaat",

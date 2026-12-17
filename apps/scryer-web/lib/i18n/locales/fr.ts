@@ -6356,7 +6356,6 @@ const fr: LocaleDictionary = {
   "rename.sampleNote":
     "Affichage des {{shown}} premiers fichiers sur {{renamable}} à renommer.",
   "settings.sectionTitle": "Paramètres • {{section}}",
-  "settings.generalText": "Paramètres généraux de l'application.",
   "settings.verificationDepthHelp":
     "Avec quelle rigueur Scryer contrôle un fichier copié avant de toucher à la source.",
   "settings.verificationDepthLabel": "Profondeur de vérification",

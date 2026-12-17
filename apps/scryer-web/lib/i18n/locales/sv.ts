@@ -6463,7 +6463,6 @@ const sv: LocaleDictionary = {
   "rename.sampleNote":
     "Visar de första {{shown}} av {{renamable}} filer som ska döpas om.",
   "settings.sectionTitle": "Inställningar • {{section}}",
-  "settings.generalText": "Allmänna programinställningar.",
   "settings.generalPlaceholder":
     "Konfigurera språk och andra globala inställningar.",
   "settings.dateTimeFormatLabel": "Format för datum och tid",

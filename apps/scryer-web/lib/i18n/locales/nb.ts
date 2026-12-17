@@ -6458,7 +6458,6 @@ const nb: LocaleDictionary = {
   "rename.sampleNote":
     "Viser de første {{shown}} av {{renamable}} filer som skal få nytt navn.",
   "settings.sectionTitle": "Innstillinger • {{section}}",
-  "settings.generalText": "Generelle programinnstillinger.",
   "settings.generalPlaceholder":
     "Konfigurer språk og andre globale preferanser.",
   "settings.dateTimeFormatLabel": "Format for dato og klokkeslett",

@@ -6172,7 +6172,6 @@ const ko: LocaleDictionary = {
   "rename.sampleNote":
     "이름을 바꿀 파일 {{renamable}}개 중 처음 {{shown}}개를 표시합니다.",
   "settings.sectionTitle": "설정 • {{section}}",
-  "settings.generalText": "일반 애플리케이션 설정.",
   "settings.verificationDepthHelp":
     "원본에 손대기 전에 복사된 파일을 얼마나 엄격하게 검증할지 정합니다.",
   "settings.verificationDepthLabel": "검증 깊이",

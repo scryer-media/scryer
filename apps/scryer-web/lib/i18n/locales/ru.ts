@@ -1348,7 +1348,6 @@ const ru: LocaleDictionary = {
   "rename.planSummary":
     "{{total}} элементов, {{renamable}} можно переименовать, {{noop}} без изменений, {{conflicts}} конфликтов, {{errors}} ошибок",
   "settings.sectionTitle": "Настройки • {{section}}",
-  "settings.generalText": "Общие настройки приложения.",
   "settings.verificationDepthHelp":
     "Насколько тщательно Scryer проверяет скопированный файл, прежде чем трогать оригинал.",
   "settings.verificationDepthLabel": "Глубина проверки",

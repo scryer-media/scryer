@@ -6300,7 +6300,6 @@ const ja: LocaleDictionary = {
   "rename.sampleNote":
     "名前を変更する {{renamable}} 個のファイルのうち、最初の {{shown}} 個を表示しています。",
   "settings.sectionTitle": "設定 • {{section}}",
-  "settings.generalText": "一般アプリケーション設定。",
   "settings.verificationDepthHelp":
     "コピーしたファイルをどこまで厳密に検証してから元のファイルに手を付けるかを決めます。",
   "settings.verificationDepthLabel": "検証の深さ",

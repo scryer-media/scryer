@@ -6598,7 +6598,6 @@ const el: LocaleDictionary = {
   "rename.sampleNote":
     "Εμφανίζονται τα πρώτα {{shown}} από {{renamable}} αρχεία προς μετονομασία.",
   "settings.sectionTitle": "Ρυθμίσεις • {{section}}",
-  "settings.generalText": "Γενικές ρυθμίσεις εφαρμογής.",
   "settings.generalPlaceholder":
     "Ρυθμίστε τη γλώσσα και άλλες καθολικές προτιμήσεις.",
   "settings.dateTimeFormatLabel": "Μορφή ημερομηνίας και ώρας",

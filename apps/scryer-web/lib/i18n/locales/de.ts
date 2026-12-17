@@ -6331,7 +6331,6 @@ const de: LocaleDictionary = {
   "rename.sampleNote":
     "Die ersten {{shown}} von {{renamable}} umzubenennenden Dateien werden angezeigt.",
   "settings.sectionTitle": "Einstellungen • {{section}}",
-  "settings.generalText": "Allgemeine Anwendungseinstellungen.",
   "settings.verificationDepthHelp":
     "Wie gründlich Scryer eine kopierte Datei prüft, bevor die Quelle angetastet wird.",
   "settings.verificationDepthLabel": "Prüftiefe",

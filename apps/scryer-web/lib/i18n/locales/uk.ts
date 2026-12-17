@@ -6474,7 +6474,6 @@ const uk: LocaleDictionary = {
   "rename.sampleNote":
     "Показано перші {{shown}} з {{renamable}} файлів для перейменування.",
   "settings.sectionTitle": "Налаштування • {{section}}",
-  "settings.generalText": "Загальні налаштування застосунку.",
   "settings.generalPlaceholder":
     "Налаштуйте мову та інші глобальні вподобання.",
   "settings.dateTimeFormatLabel": "Формат дати й часу",

@@ -2897,7 +2897,6 @@ const zh_TW: LocaleDictionary = {
   "rename.sampleNote":
     "顯示需重新命名的 {{renamable}} 個檔案中的前 {{shown}} 個。",
   "settings.sectionTitle": "設定 • {{section}}",
-  "settings.generalText": "通用應用程式設定。",
   "settings.generalPlaceholder": "配置語言和其他全域性偏好設定。",
   "settings.dateTimeFormatLabel": "日期與時間格式",
   "settings.dateTimeFormatLocale": "遵循瀏覽器語系",

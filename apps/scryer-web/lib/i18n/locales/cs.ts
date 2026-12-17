@@ -3351,7 +3351,6 @@ const cs: LocaleDictionary = {
   "rename.sampleNote":
     "Zobrazeno prvních {{shown}} z {{renamable}} souborů k přejmenování.",
   "settings.sectionTitle": "Nastavení • {{section}}",
-  "settings.generalText": "Obecná nastavení aplikace.",
   "settings.generalPlaceholder": "Nastavte jazyk a další globální předvolby.",
   "settings.dateTimeFormatLabel": "Formát data a času",
   "settings.dateTimeFormatLocale": "Výchozí dle oblasti",
