@@ -648,7 +648,7 @@ mod tests {
     /// The manifest published with the default release, as downloaded.
     const PUBLISHED_MANIFEST: &[u8] = include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/test-fixtures/sigstore/scryer-ffmpeg-n9.1-scryer.3.json"
+        "/test-fixtures/sigstore/scryer-ffmpeg-n9.1-scryer.5.json"
     ));
 
     #[test]
@@ -657,12 +657,13 @@ mod tests {
         let manifest: ReleaseManifest =
             serde_json::from_slice(PUBLISHED_MANIFEST).expect("the published manifest parses");
         assert_eq!(manifest.schema, "scryer.ffmpeg.release.v1");
-        assert_eq!(manifest.version, "9.1-scryer.3");
-        assert_eq!(manifest.tag, "n9.1-scryer.3");
+        assert_eq!(manifest.version, "9.1-scryer.5");
+        assert_eq!(manifest.tag, "n9.1-scryer.5");
 
         for (target, binary, host) in [
             ("linux-x86_64", "ffmpeg", Some(glibc("2.28"))),
             ("linux-aarch64", "ffmpeg", Some(glibc("2.28"))),
+            ("macos-aarch64", "ffmpeg", None),
             ("windows-x86_64", "ffmpeg.exe", None),
         ] {
             let artifact = checked_artifact(PUBLISHED_MANIFEST, &version, target, host.as_ref())
@@ -671,7 +672,8 @@ mod tests {
             assert_eq!(artifact.binary, vec![binary.to_string()], "{target}");
         }
 
-        // Linux builds name a glibc minimum the host check reads; Windows none.
+        // Linux builds name a glibc minimum the host check reads; macOS and
+        // Windows none.
         let minimums: Vec<(&str, Option<&str>)> = manifest
             .artifacts
             .iter()
@@ -682,6 +684,7 @@ mod tests {
             vec![
                 ("linux-x86_64", Some("2.28")),
                 ("linux-aarch64", Some("2.28")),
+                ("macos-aarch64", None),
                 ("windows-x86_64", None),
             ]
         );
@@ -695,9 +698,9 @@ mod tests {
         .expect("an older glibc is refused");
         assert_eq!(too_old.validation_reason(), Some(refusal::GLIBC_TOO_OLD));
 
-        let unsupported = checked_artifact(PUBLISHED_MANIFEST, &version, "macos-aarch64", None)
+        let unsupported = checked_artifact(PUBLISHED_MANIFEST, &version, "windows-aarch64", None)
             .err()
-            .expect("the release has no macOS build");
+            .expect("the release has no Windows build for Arm");
         assert_eq!(
             unsupported.validation_reason(),
             Some(refusal::PLATFORM_UNSUPPORTED)

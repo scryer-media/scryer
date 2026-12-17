@@ -285,7 +285,7 @@ impl Bench {
         std::fs::create_dir_all(&self.managed).expect("managed dir");
         std::fs::write(self.managed.join("operator-notes.txt"), b"keep").expect("notes");
         std::fs::write(self.managed.join("ffmpeg-notaversion"), b"keep").expect("lookalike");
-        std::fs::write(self.managed.join("ffmpeg-9.1-scryer.3.bak"), b"keep").expect("backup");
+        std::fs::write(self.managed.join("ffmpeg-9.1-scryer.5.bak"), b"keep").expect("backup");
         std::fs::write(self.managed.join(".scryer-xyz.partial"), b"keep").expect("odd partial");
         std::fs::write(self.managed.join(".scryer-ABCDEF012.partial"), b"keep")
             .expect("upper partial");
@@ -298,7 +298,7 @@ impl Bench {
         for name in [
             "operator-notes.txt",
             "ffmpeg-notaversion",
-            "ffmpeg-9.1-scryer.3.bak",
+            "ffmpeg-9.1-scryer.5.bak",
             ".scryer-xyz.partial",
             ".scryer-ABCDEF012.partial",
         ] {
@@ -331,7 +331,7 @@ fn mode(path: &Path) -> u32 {
 
 #[test]
 fn managed_names_are_exact() {
-    let version = v("9.1-scryer.3");
+    let version = v("9.1-scryer.5");
     let name = binary_file_name(&version);
     assert_eq!(binary_version(&name), Some(version));
     for other in [
@@ -339,9 +339,9 @@ fn managed_names_are_exact() {
         "ffmpeg-",
         "ffmpeg-9.1",
         "ffmpeg-notaversion",
-        "ffmpeg-9.1-scryer.3.bak",
-        "ffmpeg-9.1-scryer.03",
-        "xffmpeg-9.1-scryer.3",
+        "ffmpeg-9.1-scryer.5.bak",
+        "ffmpeg-9.1-scryer.05",
+        "xffmpeg-9.1-scryer.5",
     ] {
         assert_eq!(binary_version(other), None, "{other}");
     }
@@ -363,12 +363,12 @@ fn managed_names_are_exact() {
 
 #[test]
 fn an_update_never_goes_back() {
-    let installed = v("9.1-scryer.3");
+    let installed = v("9.1-scryer.5");
     assert_eq!(update_target(&installed, None), None);
     assert_eq!(update_target(&installed, Some(v("9.1-scryer.2"))), None);
     assert_eq!(
-        update_target(&installed, Some(v("9.1-scryer.4"))),
-        Some(v("9.1-scryer.4"))
+        update_target(&installed, Some(v("9.1-scryer.6"))),
+        Some(v("9.1-scryer.6"))
     );
     assert_eq!(
         update_target(&v("9.1-scryer.1"), None),
@@ -391,17 +391,17 @@ async fn an_install_verifies_the_release_and_keeps_only_its_binary() {
     let status = bench.install().await;
 
     assert_eq!(status.last_failure, None);
-    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.3"));
+    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.5"));
     // Installing never turns Scryer's own ffmpeg on.
     assert!(!status.enabled);
     assert!(status.available);
     assert_eq!(status.progress, None);
-    let binary = bench.binary("9.1-scryer.3");
+    let binary = bench.binary("9.1-scryer.5");
     assert_eq!(status.path.as_deref(), Some(binary.as_path()));
     assert_eq!(bench.active().as_deref(), Some(binary.as_path()));
     assert_eq!(
         std::fs::read(&binary).expect("binary"),
-        binary_of(&v("9.1-scryer.3"))
+        binary_of(&v("9.1-scryer.5"))
     );
     #[cfg(unix)]
     assert_eq!(mode(&binary), 0o700);
@@ -412,8 +412,8 @@ async fn an_install_verifies_the_release_and_keeps_only_its_binary() {
             ".scryer-ABCDEF012.partial",
             ".scryer-xyz.partial",
             "ffmpeg-9.0-scryer.2",
-            "ffmpeg-9.1-scryer.3",
-            "ffmpeg-9.1-scryer.3.bak",
+            "ffmpeg-9.1-scryer.5",
+            "ffmpeg-9.1-scryer.5.bak",
             "ffmpeg-notaversion",
             "operator-notes.txt",
         ]
@@ -456,15 +456,15 @@ async fn an_update_replaces_the_binary_and_keeps_the_neighbours() {
         .expect_err("nothing newer known");
     assert_eq!(early.validation_reason(), Some(refusal::NO_UPDATE));
 
-    Release::good("9.1-scryer.4").publish(&bench.server).await;
-    answer_latest(&bench.server, "n9.1-scryer.4").await;
+    Release::good("9.1-scryer.6").publish(&bench.server).await;
+    answer_latest(&bench.server, "n9.1-scryer.6").await;
     let checked = bench
         .app
         .check_transcode_managed_ffmpeg_update(&bench.admin)
         .await
         .expect("checked");
-    assert_eq!(checked.latest_version.as_deref(), Some("9.1-scryer.4"));
-    assert_eq!(checked.update_version.as_deref(), Some("9.1-scryer.4"));
+    assert_eq!(checked.latest_version.as_deref(), Some("9.1-scryer.6"));
+    assert_eq!(checked.update_version.as_deref(), Some("9.1-scryer.6"));
     assert!(checked.last_checked_at.is_some());
 
     bench
@@ -476,13 +476,13 @@ async fn an_update_replaces_the_binary_and_keeps_the_neighbours() {
 
     let status = bench.status().await;
     assert_eq!(status.last_failure, None);
-    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.4"));
+    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.6"));
     assert_eq!(status.update_version, None);
-    let binary = bench.binary("9.1-scryer.4");
+    let binary = bench.binary("9.1-scryer.6");
     assert_eq!(bench.active().as_deref(), Some(binary.as_path()));
     assert_eq!(
         std::fs::read(&binary).expect("binary"),
-        binary_of(&v("9.1-scryer.4"))
+        binary_of(&v("9.1-scryer.6"))
     );
     bench.neighbours_survive();
     assert_eq!(
@@ -491,8 +491,8 @@ async fn an_update_replaces_the_binary_and_keeps_the_neighbours() {
             ".scryer-ABCDEF012.partial",
             ".scryer-xyz.partial",
             "ffmpeg-9.0-scryer.2",
-            "ffmpeg-9.1-scryer.3.bak",
-            "ffmpeg-9.1-scryer.4",
+            "ffmpeg-9.1-scryer.5.bak",
+            "ffmpeg-9.1-scryer.6",
             "ffmpeg-notaversion",
             "operator-notes.txt",
         ]
@@ -509,7 +509,7 @@ async fn a_failed_update_leaves_the_old_binary(broken: Release, code: &'static s
         .await;
     bench.install().await;
     let before = names(&bench.managed);
-    let old = bench.binary("9.1-scryer.3");
+    let old = bench.binary("9.1-scryer.5");
 
     answer_latest(&bench.server, &broken.version.tag()).await;
     broken.publish(&bench.server).await;
@@ -527,12 +527,12 @@ async fn a_failed_update_leaves_the_old_binary(broken: Release, code: &'static s
 
     assert_eq!(bench.failure_code().await, Some(code));
     let status = bench.status().await;
-    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.3"));
+    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.5"));
     assert_eq!(status.progress, None);
     assert_eq!(bench.active().as_deref(), Some(old.as_path()));
     assert_eq!(
         std::fs::read(&old).expect("old binary"),
-        binary_of(&v("9.1-scryer.3"))
+        binary_of(&v("9.1-scryer.5"))
     );
     bench.neighbours_survive();
     // Nothing of the failed update is left: no staging file, no binary.
@@ -552,7 +552,7 @@ async fn an_update_whose_binary_fails_its_check_keeps_the_old_one() {
             refusal::FFMPEG_TOO_OLD,
         ),
     ] {
-        let broken = Release::with_binary("9.1-scryer.4", binary);
+        let broken = Release::with_binary("9.1-scryer.6", binary);
         a_failed_update_leaves_the_old_binary(broken, refusal::NEW_BINARY_CHECK_FAILED).await;
         // The failure's facts, read on a bench of their own.
         let bench = Bench::new().await;
@@ -560,7 +560,7 @@ async fn an_update_whose_binary_fails_its_check_keeps_the_old_one() {
             .publish(&bench.server)
             .await;
         bench.install().await;
-        let broken = Release::with_binary("9.1-scryer.4", binary);
+        let broken = Release::with_binary("9.1-scryer.6", binary);
         answer_latest(&bench.server, &broken.version.tag()).await;
         broken.publish(&bench.server).await;
         bench
@@ -576,8 +576,8 @@ async fn an_update_whose_binary_fails_its_check_keeps_the_old_one() {
         bench.settle().await;
         let failure = bench.status().await.last_failure.expect("failure");
         assert_eq!(failure.code, refusal::NEW_BINARY_CHECK_FAILED);
-        assert_eq!(failure.version.as_deref(), Some("9.1-scryer.4"));
-        assert_eq!(failure.kept_version.as_deref(), Some("9.1-scryer.3"));
+        assert_eq!(failure.version.as_deref(), Some("9.1-scryer.6"));
+        assert_eq!(failure.kept_version.as_deref(), Some("9.1-scryer.5"));
         assert_eq!(failure.check_reason.as_deref(), Some(reason));
     }
 }
@@ -608,21 +608,21 @@ async fn an_install_whose_binary_fails_its_check_leaves_nothing_active() {
 
 #[tokio::test]
 async fn an_archive_that_does_not_match_its_digest_is_refused() {
-    let mut broken = Release::good("9.1-scryer.4");
+    let mut broken = Release::good("9.1-scryer.6");
     broken.artifact()["blake3"] = serde_json::json!("0".repeat(64));
     a_failed_update_leaves_the_old_binary(broken, refusal::ARCHIVE_MISMATCH).await;
 }
 
 #[tokio::test]
 async fn an_archive_whose_sha256_differs_is_refused() {
-    let mut broken = Release::good("9.1-scryer.4");
+    let mut broken = Release::good("9.1-scryer.6");
     broken.artifact()["sha256"] = serde_json::json!("f".repeat(64));
     a_failed_update_leaves_the_old_binary(broken, refusal::ARCHIVE_MISMATCH).await;
 }
 
 #[tokio::test]
 async fn an_archive_shorter_than_its_manifest_is_refused() {
-    let mut broken = Release::good("9.1-scryer.4");
+    let mut broken = Release::good("9.1-scryer.6");
     let size = broken.archive.len() + 1;
     broken.artifact()["size"] = serde_json::json!(size);
     a_failed_update_leaves_the_old_binary(broken, refusal::ARCHIVE_MISMATCH).await;
@@ -630,14 +630,14 @@ async fn an_archive_shorter_than_its_manifest_is_refused() {
 
 #[tokio::test]
 async fn a_binary_that_does_not_match_its_digest_is_refused() {
-    let mut broken = Release::good("9.1-scryer.4");
+    let mut broken = Release::good("9.1-scryer.6");
     broken.artifact()["binary_blake3"] = serde_json::json!("0".repeat(64));
     a_failed_update_leaves_the_old_binary(broken, refusal::BINARY_MISMATCH).await;
 }
 
 #[tokio::test]
 async fn an_archive_with_a_link_is_refused() {
-    let version = v("9.1-scryer.4");
+    let version = v("9.1-scryer.6");
     let binary = binary_of(&version);
     let archive = tar_zst(&[
         Entry::File(b"bin/ffmpeg", &binary),
@@ -649,10 +649,10 @@ async fn an_archive_with_a_link_is_refused() {
 
 #[tokio::test]
 async fn an_archive_that_climbs_out_is_refused() {
-    let version = v("9.1-scryer.4");
+    let version = v("9.1-scryer.6");
     let binary = binary_of(&version);
     let archive = tar_zst(&[
-        Entry::File(b"../ffmpeg-9.1-scryer.3", b"overwrite"),
+        Entry::File(b"../ffmpeg-9.1-scryer.5", b"overwrite"),
         Entry::File(b"bin/ffmpeg", &binary),
     ]);
     let broken = Release::of(version, archive, &binary, "bin/ffmpeg");
@@ -661,7 +661,7 @@ async fn an_archive_that_climbs_out_is_refused() {
 
 #[tokio::test]
 async fn an_archive_with_an_absolute_path_is_refused() {
-    let version = v("9.1-scryer.4");
+    let version = v("9.1-scryer.6");
     let binary = binary_of(&version);
     let archive = tar_zst(&[Entry::File(b"/bin/ffmpeg", &binary)]);
     let broken = Release::of(version, archive, &binary, "bin/ffmpeg");
@@ -670,31 +670,31 @@ async fn an_archive_with_an_absolute_path_is_refused() {
 
 #[tokio::test]
 async fn a_manifest_for_another_release_is_refused() {
-    let mut broken = Release::good("9.1-scryer.4");
-    broken.manifest["version"] = serde_json::json!("9.1-scryer.5");
+    let mut broken = Release::good("9.1-scryer.6");
+    broken.manifest["version"] = serde_json::json!("9.1-scryer.7");
     a_failed_update_leaves_the_old_binary(broken, refusal::RELEASE_MANIFEST_INVALID).await;
 }
 
 #[tokio::test]
 async fn a_manifest_of_another_schema_is_refused() {
-    let mut broken = Release::good("9.1-scryer.4");
+    let mut broken = Release::good("9.1-scryer.6");
     broken.manifest["schema"] = serde_json::json!("scryer.ffmpeg.release.v2");
     a_failed_update_leaves_the_old_binary(broken, refusal::RELEASE_MANIFEST_INVALID).await;
 }
 
 #[tokio::test]
 async fn a_release_without_this_platform_is_refused_cleanly() {
-    let mut broken = Release::good("9.1-scryer.4");
+    let mut broken = Release::good("9.1-scryer.6");
     broken.artifact()["target"] = serde_json::json!("plan9-mips");
     a_failed_update_leaves_the_old_binary(broken, refusal::PLATFORM_UNSUPPORTED).await;
 }
 
 #[tokio::test]
 async fn a_signature_by_anyone_else_is_refused() {
-    let broken = Release::good("9.1-scryer.4");
+    let broken = Release::good("9.1-scryer.6");
     let bench_manifest = serde_json::to_vec(&broken.manifest).expect("manifest");
     // Signed at another tag: the signer the release must have does not match.
-    let bundle = synthetic_bundle(&bench_manifest, "refs/tags/n9.1-scryer.3");
+    let bundle = synthetic_bundle(&bench_manifest, "refs/tags/n9.1-scryer.5");
     let bench = Bench::new().await;
     bench.plant_neighbours();
     Release::good(release::DEFAULT_VERSION)
@@ -702,7 +702,7 @@ async fn a_signature_by_anyone_else_is_refused() {
         .await;
     bench.install().await;
     let before = names(&bench.managed);
-    answer_latest(&bench.server, "n9.1-scryer.4").await;
+    answer_latest(&bench.server, "n9.1-scryer.6").await;
     broken
         .publish_signed(&bench.server, bench_manifest, bundle)
         .await;
@@ -886,7 +886,7 @@ async fn auto_update_is_idle_until_turned_on_and_never_goes_back() {
         bench.app.managed_ffmpeg_auto_update_pass().await;
     }
     let status = bench.status().await;
-    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.3"));
+    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.5"));
     assert_eq!(status.update_version, None);
 }
 
@@ -903,18 +903,18 @@ async fn auto_update_moves_to_a_newer_release() {
         .set_transcode_managed_ffmpeg_auto_update(&bench.admin, true)
         .await
         .expect("auto-update on");
-    Release::good("9.1-scryer.4").publish(&bench.server).await;
-    answer_latest(&bench.server, "n9.1-scryer.4").await;
+    Release::good("9.1-scryer.6").publish(&bench.server).await;
+    answer_latest(&bench.server, "n9.1-scryer.6").await;
 
     bench.app.managed_ffmpeg_auto_update_pass().await;
 
     let status = bench.status().await;
-    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.4"));
+    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.6"));
     assert_eq!(
         bench.active().as_deref(),
-        Some(bench.binary("9.1-scryer.4").as_path())
+        Some(bench.binary("9.1-scryer.6").as_path())
     );
-    assert!(!bench.binary("9.1-scryer.3").exists());
+    assert!(!bench.binary("9.1-scryer.5").exists());
     bench.neighbours_survive();
 }
 
@@ -955,7 +955,7 @@ async fn an_update_pass_that_waited_keeps_the_binary_installed_meanwhile() {
         .respond_with(HeldLatest {
             arrived: arrived_tx,
             release: std::sync::Mutex::new(release_rx),
-            tag: "n9.1-scryer.4",
+            tag: "n9.1-scryer.6",
         })
         .expect(1)
         .mount(&gate)
@@ -991,7 +991,7 @@ async fn an_update_pass_that_waited_keeps_the_binary_installed_meanwhile() {
         .await
         .expect("update started");
     bench.settle().await;
-    let current = bench.binary("9.1-scryer.3");
+    let current = bench.binary("9.1-scryer.5");
     assert_eq!(bench.active().as_deref(), Some(current.as_path()));
     assert!(!bench.binary("9.1-scryer.2").exists());
 
@@ -1006,12 +1006,12 @@ async fn an_update_pass_that_waited_keeps_the_binary_installed_meanwhile() {
         status.last_failure.map(|failure| failure.code),
         Some(refusal::RELEASE_UNREACHABLE)
     );
-    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.3"));
+    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.5"));
     assert!(!status.binary_missing);
     assert_eq!(bench.active().as_deref(), Some(current.as_path()));
     assert_eq!(
         std::fs::read(&current).expect("the active binary"),
-        binary_of(&v("9.1-scryer.3"))
+        binary_of(&v("9.1-scryer.5"))
     );
 }
 
@@ -1022,21 +1022,21 @@ async fn a_missing_binary_is_reported_and_put_back() {
         .publish(&bench.server)
         .await;
     assert!(!bench.install().await.binary_missing);
-    let binary = bench.binary("9.1-scryer.3");
+    let binary = bench.binary("9.1-scryer.5");
 
     std::fs::remove_file(&binary).expect("binary gone");
     let status = bench.status().await;
     assert!(status.binary_missing);
-    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.3"));
+    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.5"));
 
     // Install puts the recorded release back.
     let status = bench.install().await;
     assert_eq!(status.last_failure, None);
     assert!(!status.binary_missing);
-    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.3"));
+    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.5"));
     assert_eq!(
         std::fs::read(&binary).expect("binary"),
-        binary_of(&v("9.1-scryer.3"))
+        binary_of(&v("9.1-scryer.5"))
     );
 
     // So does update, with nothing newer known.
@@ -1052,7 +1052,7 @@ async fn a_missing_binary_is_reported_and_put_back() {
     assert_eq!(bench.active().as_deref(), Some(binary.as_path()));
     assert_eq!(
         std::fs::read(&binary).expect("binary"),
-        binary_of(&v("9.1-scryer.3"))
+        binary_of(&v("9.1-scryer.5"))
     );
 }
 
@@ -1171,7 +1171,7 @@ async fn only_a_lookup_that_asked_moves_the_last_check() {
         .and(path("/latest"))
         .respond_with(
             ResponseTemplate::new(200)
-                .set_body_json(serde_json::json!({ "tag_name": "n9.1-scryer.3" })),
+                .set_body_json(serde_json::json!({ "tag_name": "n9.1-scryer.5" })),
         )
         .expect(1)
         .mount(&bench.server)
@@ -1190,7 +1190,7 @@ async fn only_a_lookup_that_asked_moves_the_last_check() {
         .await
         .expect("checked again");
     assert_eq!(second.last_checked_at, Some(first));
-    assert_eq!(second.latest_version.as_deref(), Some("9.1-scryer.3"));
+    assert_eq!(second.latest_version.as_deref(), Some("9.1-scryer.5"));
 }
 
 async fn answer_latest_once(server: &MockServer, tag: &str) -> wiremock::MockGuard {
@@ -1225,7 +1225,7 @@ async fn a_failure_settles_once_a_later_check_shows_it_no_longer_holds() {
         Some(refusal::RELEASE_UNREACHABLE)
     );
     {
-        let _up = answer_latest_once(&bench.server, "n9.1-scryer.3").await;
+        let _up = answer_latest_once(&bench.server, "n9.1-scryer.5").await;
         bench
             .app
             .check_transcode_managed_ffmpeg_update(&bench.admin)
@@ -1239,11 +1239,11 @@ async fn a_failure_settles_once_a_later_check_shows_it_no_longer_holds() {
         .publish(&bench.server)
         .await;
     bench.install().await;
-    let mut broken = Release::good("9.1-scryer.4");
+    let mut broken = Release::good("9.1-scryer.6");
     broken.artifact()["blake3"] = serde_json::json!("0".repeat(64));
     broken.publish(&bench.server).await;
     {
-        let _four = answer_latest_once(&bench.server, "n9.1-scryer.4").await;
+        let _four = answer_latest_once(&bench.server, "n9.1-scryer.6").await;
         bench
             .app
             .look_up_latest_managed_ffmpeg(Duration::ZERO)
@@ -1258,7 +1258,7 @@ async fn a_failure_settles_once_a_later_check_shows_it_no_longer_holds() {
     bench.settle().await;
     assert_eq!(bench.failure_code().await, Some(refusal::ARCHIVE_MISMATCH));
     {
-        let _four = answer_latest_once(&bench.server, "n9.1-scryer.4").await;
+        let _four = answer_latest_once(&bench.server, "n9.1-scryer.6").await;
         bench
             .app
             .look_up_latest_managed_ffmpeg(Duration::ZERO)
@@ -1269,7 +1269,7 @@ async fn a_failure_settles_once_a_later_check_shows_it_no_longer_holds() {
 
     // A newer release replaces it as the one to take, which settles it.
     {
-        let _five = answer_latest_once(&bench.server, "n9.1-scryer.5").await;
+        let _five = answer_latest_once(&bench.server, "n9.1-scryer.7").await;
         bench
             .app
             .look_up_latest_managed_ffmpeg(Duration::ZERO)
@@ -1278,7 +1278,7 @@ async fn a_failure_settles_once_a_later_check_shows_it_no_longer_holds() {
     }
     let status = bench.status().await;
     assert_eq!(status.last_failure, None);
-    assert_eq!(status.update_version.as_deref(), Some("9.1-scryer.5"));
+    assert_eq!(status.update_version.as_deref(), Some("9.1-scryer.7"));
 }
 
 #[tokio::test]
@@ -1308,18 +1308,18 @@ async fn an_older_glibc_is_refused_before_the_archive_is_downloaded() {
     bench.app.managed_install().set_host_glibc(Some("2.28"));
     let status = bench.install().await;
     assert_eq!(status.last_failure, None);
-    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.3"));
+    assert_eq!(status.installed_version.as_deref(), Some("9.1-scryer.5"));
 }
 
 /// The manifest and Sigstore bundle published with the default release, as
 /// downloaded.
 const PUBLISHED_MANIFEST: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/test-fixtures/sigstore/scryer-ffmpeg-n9.1-scryer.3.json"
+    "/test-fixtures/sigstore/scryer-ffmpeg-n9.1-scryer.5.json"
 ));
 const PUBLISHED_BUNDLE: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/test-fixtures/sigstore/scryer-ffmpeg-n9.1-scryer.3.sigstore.json"
+    "/test-fixtures/sigstore/scryer-ffmpeg-n9.1-scryer.5.sigstore.json"
 ));
 
 /// The published default release passes the shared verifier as the default
@@ -1352,7 +1352,7 @@ async fn the_published_default_release_passes_the_real_signature_check() {
         .position(|byte| *byte == b'3')
         .expect("a digit to change");
     altered[at] = b'4';
-    let other_tag = v("9.1-scryer.4").signer();
+    let other_tag = v("9.1-scryer.6").signer();
     let other_workflow = RequiredSigner {
         github_workflow: Some(".github/workflows/release.yml".to_string()),
         ..signer.clone()
