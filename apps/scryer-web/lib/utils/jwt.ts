@@ -4,11 +4,6 @@ export type JwtPayload = {
   iat: number;
   iss: string;
   username: string;
-  appPermissions?: string[];
-  libraryPermissions?: {
-    libraryId: string;
-    permissions: string[];
-  }[];
   mfaVerifiedUntil?: number | string | null;
   securityActionVerifiedUntil?: number | string | null;
   mfaStepUpVerifiedUntil?: number | string | null;

@@ -4945,10 +4945,15 @@ pub(crate) struct JwtClaims {
     pub iss: String,
     #[serde(default)]
     pub username: String,
-    #[serde(default, rename = "appPermissions")]
+    /// Tokens Scryer issues carry no permissions: every request loads them
+    /// live. The claim is still read so a token that carries app permissions
+    /// is refused where it must not (OAuth access tokens).
+    #[serde(
+        default,
+        rename = "appPermissions",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub app_permissions: Vec<String>,
-    #[serde(default, rename = "libraryPermissions")]
-    pub library_permissions: Vec<JwtLibraryPermissionClaim>,
     #[serde(default, rename = "mfaVerifiedUntil")]
     pub mfa_verified_until: Option<i64>,
     #[serde(default, rename = "mfaStepUpVerifiedUntil")]
@@ -4975,13 +4980,6 @@ pub(crate) struct JwtClaims {
     pub oauth_authorization_source: OAuthAuthorizationSource,
     #[serde(default, rename = "actorCapabilities")]
     pub actor_capabilities: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub(crate) struct JwtLibraryPermissionClaim {
-    #[serde(rename = "libraryId")]
-    pub library_id: String,
-    pub permissions: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]

@@ -2609,50 +2609,13 @@ pub(super) enum TestPermissionPreset {
     ConfigManagement,
 }
 
-/// Derive a per-user JWT signing key (mirrors `AppUseCase::derive_jwt_key`).
+/// Derive a per-user JWT signing key (mirrors `AppUseCase::derive_jwt_key`)
+/// for a user with no session version.
 // Mirrors the HMAC-SHA256 JWT key derivation the fixture signs tokens with.
 #[allow(clippy::disallowed_methods)]
-pub(super) fn test_derive_jwt_key(
-    salt: &str,
-    password_hash: &str,
-    permissions: &[TestPermissionPreset],
-) -> Vec<u8> {
+pub(super) fn test_derive_jwt_key(salt: &str, password_hash: &str) -> Vec<u8> {
     use aws_lc_rs::hmac;
-    let app_permissions = test_app_permissions_from_presets(permissions);
-    let library_grants = test_library_grants_from_presets(permissions);
-    let mut app_claims = app_permissions
-        .to_permissions()
-        .into_iter()
-        .map(AppUseCase::app_permission_claim_string)
-        .map(str::to_string)
-        .collect::<Vec<_>>();
-    app_claims.sort();
-    app_claims.dedup();
-    let mut library_claims = library_grants
-        .into_iter()
-        .map(|grant| {
-            let mut permissions = grant
-                .permissions
-                .to_permissions()
-                .into_iter()
-                .map(AppUseCase::library_permission_claim_string)
-                .map(str::to_string)
-                .collect::<Vec<_>>();
-            permissions.sort();
-            permissions.dedup();
-            format!("{}:{}", grant.library_id, permissions.join(","))
-        })
-        .collect::<Vec<_>>();
-    library_claims.sort();
-    let authorization_fingerprint = crate::helpers::blake3_identity_hex(
-        crate::helpers::HashDomain::AuthorizationFingerprint,
-        format!(
-            "app\n{}\nlibrary\n{}",
-            app_claims.join("\n"),
-            library_claims.join("\n")
-        ),
-    );
-    let signing_material = format!("{password_hash}\n{authorization_fingerprint}");
+    let signing_material = format!("{password_hash}\n");
     let hmac_key = hmac::Key::new(hmac::HMAC_SHA256, salt.as_bytes());
     hmac::sign(&hmac_key, signing_material.as_bytes())
         .as_ref()

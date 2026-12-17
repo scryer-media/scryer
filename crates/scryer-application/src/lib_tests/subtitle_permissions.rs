@@ -1380,16 +1380,6 @@ async fn granting_manage_subtitles_survives_storage_normalization() {
     ));
 }
 
-#[tokio::test]
-async fn manage_subtitles_appears_in_the_jwt_claim_vocabulary() {
-    assert_eq!(
-        AppUseCase::library_permission_claim_string(
-            scryer_domain::LibraryPermission::ManageSubtitles
-        ),
-        "manageSubtitles"
-    );
-}
-
 // The explicit episode action uses the same subtitle policy, but only a bounded selection.
 async fn seed_subtitle_batch() -> (SubtitleFixture, String, Vec<String>) {
     let mut fixture = seed_fixture(true, StubProviders::Ready).await;

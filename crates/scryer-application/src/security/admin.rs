@@ -1340,8 +1340,6 @@ impl AppUseCase {
                 ),
             )
             .await?;
-        self.evict_cached_jwt_signing_key(user_id).await;
-        self.refresh_cached_jwt_signing_key(&user).await?;
         self.emit_configuration_changed_event(
             actor,
             "user_permissions",
@@ -1387,8 +1385,6 @@ impl AppUseCase {
             .libraries
             .set_grants_for_user(user_id, grants)
             .await?;
-        self.evict_cached_jwt_signing_key(user_id).await;
-        self.refresh_cached_jwt_signing_key(&user).await?;
         self.emit_configuration_changed_event(
             actor,
             "user_permissions",

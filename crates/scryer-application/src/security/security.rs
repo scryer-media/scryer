@@ -14,7 +14,7 @@ use crate::services::{
 };
 use crate::types::{
     AuthenticatedTokenClaims, BackupDownloadTicket, BackupDownloadTokenClaims,
-    JwtLibraryPermissionClaim, JwtSessionScope, LoginFailureTimingClass, OAuthAuthorizationSource,
+    JwtSessionScope, LoginFailureTimingClass, OAuthAuthorizationSource,
     ReleaseCandidateTokenClaims,
 };
 
@@ -39,37 +39,11 @@ impl AppUseCase {
     const RELEASE_CANDIDATE_TOKEN_KIND: &'static str = "release_candidate_v1";
     const RELEASE_CANDIDATE_TOKEN_TTL_SECONDS: i64 = 15 * 60;
 
-    pub(crate) fn app_permission_claim_string(
-        permission: scryer_domain::AppPermission,
-    ) -> &'static str {
-        match permission {
-            scryer_domain::AppPermission::ManageUsers => "manageUsers",
-            scryer_domain::AppPermission::ManagePermissions => "managePermissions",
-            scryer_domain::AppPermission::ManageSystemSettings => "manageSystemSettings",
-            scryer_domain::AppPermission::ManageCatalogSettings => "manageCatalogSettings",
-            scryer_domain::AppPermission::ManageLists => "manageLists",
-        }
-    }
-
     pub(crate) fn actor_capability_claim_string(
         capability: scryer_domain::ActorCapability,
     ) -> &'static str {
         match capability {
             scryer_domain::ActorCapability::ManageOwnAccount => "manageOwnAccount",
-        }
-    }
-
-    pub(crate) fn library_permission_claim_string(
-        permission: scryer_domain::LibraryPermission,
-    ) -> &'static str {
-        match permission {
-            scryer_domain::LibraryPermission::View => "view",
-            scryer_domain::LibraryPermission::ManageTitles => "manageTitles",
-            scryer_domain::LibraryPermission::ResolveImports => "resolveImports",
-            scryer_domain::LibraryPermission::ManageLibrary => "manageLibrary",
-            scryer_domain::LibraryPermission::Request => "request",
-            scryer_domain::LibraryPermission::AutoApproveRequests => "autoApproveRequests",
-            scryer_domain::LibraryPermission::ManageSubtitles => "manageSubtitles",
         }
     }
 
@@ -429,20 +403,6 @@ impl AppUseCase {
         validate_password_hash_format(password_hash)
     }
 
-    fn canonical_app_permission_claims(user: &User) -> Vec<String> {
-        let mut claims = user
-            .authorization
-            .app
-            .to_permissions()
-            .into_iter()
-            .map(Self::app_permission_claim_string)
-            .map(str::to_string)
-            .collect::<Vec<_>>();
-        claims.sort();
-        claims.dedup();
-        claims
-    }
-
     fn canonical_actor_capability_claims(user: &User) -> Vec<String> {
         let mut claims = user
             .authorization
@@ -478,48 +438,7 @@ impl AppUseCase {
         Ok(mask)
     }
 
-    fn canonical_library_permission_claims(user: &User) -> Vec<JwtLibraryPermissionClaim> {
-        let mut claims = user
-            .authorization
-            .libraries
-            .iter()
-            .map(|(library_id, permissions)| {
-                let mut permissions = permissions
-                    .to_permissions()
-                    .into_iter()
-                    .map(Self::library_permission_claim_string)
-                    .map(str::to_string)
-                    .collect::<Vec<_>>();
-                permissions.sort();
-                permissions.dedup();
-                JwtLibraryPermissionClaim {
-                    library_id: library_id.clone(),
-                    permissions,
-                }
-            })
-            .collect::<Vec<_>>();
-        claims.sort_by(|left, right| left.library_id.cmp(&right.library_id));
-        claims
-    }
-
-    fn authorization_fingerprint(user: &User) -> String {
-        let app_claims = Self::canonical_app_permission_claims(user).join("\n");
-        let library_claims = Self::canonical_library_permission_claims(user)
-            .into_iter()
-            .map(|grant| format!("{}:{}", grant.library_id, grant.permissions.join(",")))
-            .collect::<Vec<_>>()
-            .join("\n");
-        crate::helpers::blake3_identity_hex(
-            crate::helpers::HashDomain::AuthorizationFingerprint,
-            format!("app\n{app_claims}\nlibrary\n{library_claims}"),
-        )
-    }
-
-    async fn auth_session_fingerprint(
-        &self,
-        user_id: &str,
-        authorization_fingerprint: String,
-    ) -> AppResult<String> {
+    async fn auth_session_fingerprint(&self, user_id: &str) -> AppResult<String> {
         let auth_session_version = self
             .services
             .identity
@@ -527,25 +446,22 @@ impl AppUseCase {
             .auth_session_version(user_id)
             .await?;
         Ok(Self::auth_session_fingerprint_for_version(
-            authorization_fingerprint,
             auth_session_version.as_deref(),
         ))
     }
 
-    fn auth_session_fingerprint_for_version(
-        authorization_fingerprint: String,
-        auth_session_version: Option<&str>,
-    ) -> String {
+    /// The session part of a user's signing key. Permissions are not part of
+    /// it: every request loads them live, so changing a user's permissions or
+    /// groups leaves their sessions signed in with the new permissions.
+    fn auth_session_fingerprint_for_version(auth_session_version: Option<&str>) -> String {
         match auth_session_version {
-            Some(auth_session_version) => {
-                format!("{authorization_fingerprint}\nauth_session:{auth_session_version}")
-            }
-            None => authorization_fingerprint,
+            Some(auth_session_version) => format!("auth_session:{auth_session_version}"),
+            None => String::new(),
         }
     }
 
     /// Derive a per-user JWT signing key:
-    /// HMAC-SHA256(key=session_signing_salt, msg="{password_hash}\n{authorization_and_session_fingerprint}").
+    /// HMAC-SHA256(key=session_signing_salt, msg="{password_hash}\n{session_fingerprint}").
     ///
     /// The session signing salt is `SCRYER_JWT_SIGNING_SECRET` when the
     /// operator sets it, and otherwise is derived from the instance's
@@ -553,27 +469,12 @@ impl AppUseCase {
     /// dump alone, or the binary, therefore cannot forge tokens.
     // HMAC-SHA256 JWT and session key derivation is a documented signing contract; see helpers.rs.
     #[allow(clippy::disallowed_methods)]
-    pub(crate) fn derive_jwt_key(
-        &self,
-        password_hash: &str,
-        authorization_fingerprint: &str,
-    ) -> Vec<u8> {
-        let signing_material = format!("{password_hash}\n{authorization_fingerprint}");
+    pub(crate) fn derive_jwt_key(&self, password_hash: &str, session_fingerprint: &str) -> Vec<u8> {
+        let signing_material = format!("{password_hash}\n{session_fingerprint}");
         let hmac_key = hmac::Key::new(hmac::HMAC_SHA256, self.auth.session_signing_salt.as_bytes());
         hmac::sign(&hmac_key, signing_material.as_bytes())
             .as_ref()
             .to_vec()
-    }
-
-    async fn user_with_authorization(&self, user: &User) -> AppResult<User> {
-        if user.authorization.loaded {
-            return Ok(user.clone());
-        }
-        let mut user = user.clone();
-        let login_status = user.login_status();
-        user.authorization = self.load_user_authorization(&user).await?;
-        user.set_login_status(login_status);
-        Ok(user)
     }
 
     pub async fn load_user_for_auth_payload(&self, user: &User) -> AppResult<User> {
@@ -609,18 +510,13 @@ impl AppUseCase {
     }
 
     async fn derive_jwt_key_for_user(&self, user: &User) -> AppResult<Option<Vec<u8>>> {
-        let user = self.user_with_authorization(user).await?;
         let signing_seed = user
             .password_hash
             .clone()
             .unwrap_or_else(|| format!("federated:{}", user.id));
 
-        let authorization_fingerprint = self
-            .auth_session_fingerprint(&user.id, Self::authorization_fingerprint(&user))
-            .await?;
-        Ok(Some(
-            self.derive_jwt_key(&signing_seed, &authorization_fingerprint),
-        ))
+        let session_fingerprint = self.auth_session_fingerprint(&user.id).await?;
+        Ok(Some(self.derive_jwt_key(&signing_seed, &session_fingerprint)))
     }
 
     async fn write_cached_jwt_signing_key(&self, user: &User, evict_first: bool) -> AppResult<()> {
@@ -983,26 +879,14 @@ impl AppUseCase {
                 "authentication session was invalidated",
             ));
         }
-        let authorization_fingerprint = Self::auth_session_fingerprint_for_version(
-            Self::authorization_fingerprint(&actor),
-            auth_session_version.as_deref(),
-        );
+        let session_fingerprint =
+            Self::auth_session_fingerprint_for_version(auth_session_version.as_deref());
 
         let now = Utc::now();
         let iat = now.timestamp();
         let exp = (now + Duration::seconds(ttl_seconds)).timestamp();
 
         let is_oauth = oauth.is_some();
-        let app_permissions = if is_oauth || auth_scope != JwtSessionScope::Full {
-            Vec::new()
-        } else {
-            Self::canonical_app_permission_claims(&actor)
-        };
-        let library_permissions = if auth_scope == JwtSessionScope::Full {
-            Self::canonical_library_permission_claims(&actor)
-        } else {
-            Vec::new()
-        };
         let actor_capabilities = if is_oauth
             || matches!(
                 auth_scope,
@@ -1024,8 +908,7 @@ impl AppUseCase {
             iat,
             iss: self.auth.issuer.clone(),
             username: actor.username.clone(),
-            app_permissions,
-            library_permissions,
+            app_permissions: Vec::new(),
             mfa_verified_until: mfa_verified_until.map(|value| value.timestamp()),
             mfa_step_up_verified_until: mfa_step_up_verified_until.map(|value| value.timestamp()),
             security_action_verified_until: security_action_verified_until
@@ -1041,7 +924,7 @@ impl AppUseCase {
         };
 
         let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-        let signing_key = self.derive_jwt_key(&signing_seed, &authorization_fingerprint);
+        let signing_key = self.derive_jwt_key(&signing_seed, &session_fingerprint);
         let key = jsonwebtoken::EncodingKey::from_secret(&signing_key)
             .map_err(|err| AppError::Repository(format!("invalid JWT signing key: {err}")))?;
 

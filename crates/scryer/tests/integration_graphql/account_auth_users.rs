@@ -2211,6 +2211,51 @@ async fn permission_edits_and_deletion_revoke_only_the_edited_users_connections(
     );
 }
 
+/// A session keeps working after its user loses a permission, and every
+/// request made with the old token is judged by the new permissions.
+#[tokio::test]
+async fn demoted_users_old_token_is_refused_what_it_lost_over_http() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let manager = ctx
+        .app
+        .create_user(
+            &admin,
+            "demoted-manager".to_string(),
+            "s3cr3t!!".to_string(),
+            AppPermissionMask::MANAGE_USERS,
+            vec![],
+        )
+        .await
+        .expect("create manager");
+    let token = ctx
+        .app
+        .issue_access_token(&manager)
+        .await
+        .expect("issue manager token");
+    ctx.auth_runtime.apply_saved_security_settings(true, false);
+
+    let allowed = gql_with_token(&ctx, "{ users { id } }", json!({}), &token).await;
+    assert_no_errors(&allowed);
+
+    ctx.app
+        .set_user_app_permissions(&admin, &manager.id, AppPermissionMask::NONE)
+        .await
+        .expect("demote manager");
+
+    let refused = gql_with_token(&ctx, "{ users { id } }", json!({}), &token).await;
+    assert!(refused["data"].is_null(), "{refused}");
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"],
+        "AUTHORIZATION_ACTION_PERMISSION_DENIED",
+        "{refused}"
+    );
+    let me = gql_with_token(&ctx, "{ me { id appPermissions } }", json!({}), &token).await;
+    assert_no_errors(&me);
+    assert_eq!(me["data"]["me"]["id"], manager.id.as_str());
+    assert_eq!(me["data"]["me"]["appPermissions"], json!([]));
+}
+
 #[tokio::test]
 async fn graphql_reset_user_mfa_clears_all_authentication_factors() {
     let ctx = TestContext::new().await;
