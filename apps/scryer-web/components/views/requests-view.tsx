@@ -811,6 +811,8 @@ export function RequestsView({
   const headingCopy = mode === "admin" ? null : t("requests.myCopy");
   const filters = statusFilterOptions(mode, t);
   const showReports = canReviewMediaIssues && queueType !== "title";
+  // Bumped by Refresh so the report queue loads afresh with the requests.
+  const [reportsReloadCount, setReportsReloadCount] = React.useState(0);
   const showTitleRequests = !canReviewMediaIssues || queueType !== "report";
   const [adminFacetFilters, setAdminFacetFilters] = React.useState<
     Record<RequestFacetFilter, boolean>
@@ -1666,22 +1668,23 @@ export function RequestsView({
               ))}
             </ToggleGroup>
           ) : null}
-          {mode === "mine" ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10 w-10 rounded-[11px] p-0"
-              onClick={onRefresh}
-              disabled={loading}
-              aria-label={t("uiAttr.Refresh_requests")}
-            >
-              {loading ? (
-                <LoadingMark className="h-4 w-4" />
-              ) : (
-                <RefreshCw className="h-4 w-4" />
-              )}
-            </Button>
-          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 w-10 rounded-[11px] p-0"
+            onClick={() => {
+              onRefresh();
+              if (showReports) setReportsReloadCount((count) => count + 1);
+            }}
+            disabled={loading}
+            aria-label={t("uiAttr.Refresh_requests")}
+          >
+            {loading ? (
+              <LoadingMark className="h-4 w-4" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
+            )}
+          </Button>
         </div>
 
         <div className="border-b border-[var(--scry-border3)]">
@@ -1714,6 +1717,7 @@ export function RequestsView({
                 reportLibraries.map(({ id }) => id),
                 statusFilter,
                 selectedRequesterId,
+                reportsReloadCount,
               ])}
               libraries={reportLibraries}
               status={statusFilter === "all" ? null : statusFilter}

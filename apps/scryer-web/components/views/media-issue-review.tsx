@@ -3,7 +3,6 @@ import {
   BookOpen,
   Check,
   History,
-  RefreshCw,
   ScrollText,
   SlidersVertical,
   Trash2,
@@ -182,19 +181,16 @@ export function MixedRequestQueue({
       ) : !loading && !error && queue.length === 0 ? (
         empty
       ) : null}
-      {libraries.length > 0 ? (
+      {page && page.length > PAGE_SIZE ? (
         <div className="flex flex-wrap items-center gap-2">
-          <RefreshButton busy={fetching} onClick={reload} />
-          {page && page.length > PAGE_SIZE ? (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={fetching}
-              onClick={() => setPreviousPages(issues)}
-            >
-              {t("requests.loadOlderReports")}
-            </Button>
-          ) : null}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={fetching}
+            onClick={() => setPreviousPages(issues)}
+          >
+            {t("requests.loadOlderReports")}
+          </Button>
         </div>
       ) : null}
     </>
@@ -538,22 +534,6 @@ function ReviewConfirmation({
         {failure ? <ReviewError message={failure} /> : null}
       </div>
     </ConfirmDialog>
-  );
-}
-
-function RefreshButton({
-  busy,
-  onClick,
-}: {
-  busy: boolean;
-  onClick: () => void;
-}) {
-  const t = useTranslate();
-  return (
-    <Button size="sm" variant="outline" disabled={busy} onClick={onClick}>
-      <RefreshCw aria-hidden="true" />
-      {t(busy ? "label.refreshing" : "label.refresh")}
-    </Button>
   );
 }
 
