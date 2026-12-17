@@ -14548,6 +14548,9 @@ const pl: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "Żadne elementy kolejki nie pasują do tych filtrów.",
   "requests.myTitle": "Moje prośby",
+  "requests.myCopy":
+    "Śledź tytuły, o które poprosiłeś Scryer. Otrzymasz powiadomienie, gdy będą dostępne.",
+  "requests.facetFilter.label": "Typy multimediów",
   "requests.status.dismissed": "Odrzucona",
   "label.movie": "Film",
   "label.all": "Wszystkie",

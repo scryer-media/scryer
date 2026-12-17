@@ -14456,6 +14456,9 @@ const uk: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "Жоден елемент черги не відповідає цим фільтрам.",
   "requests.myTitle": "Мої запити",
+  "requests.myCopy":
+    "Стежте за тайтлами, які ви запросили у Scryer. Ви отримаєте сповіщення, коли вони стануть доступні.",
+  "requests.facetFilter.label": "Типи медіа",
   "requests.status.dismissed": "Відхилено",
   "label.movie": "Фільм",
   "label.all": "Усі",

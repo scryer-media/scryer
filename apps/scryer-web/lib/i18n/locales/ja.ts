@@ -14053,6 +14053,9 @@ const ja: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "この絞り込み条件に一致する項目はありません。",
   "requests.myTitle": "自分のリクエスト",
+  "requests.myCopy":
+    "Scryer にリクエストしたタイトルを確認できます。利用可能になると通知されます。",
+  "requests.facetFilter.label": "メディアの種類",
   "requests.status.dismissed": "却下済み",
   "label.movie": "映画",
   "label.all": "すべて",

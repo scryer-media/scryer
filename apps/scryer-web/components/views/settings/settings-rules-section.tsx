@@ -2,6 +2,7 @@ import {
   formatRegoValidationError,
   regoDiagnostics,
 } from "@/lib/utils/rego-diagnostics";
+import { Panel } from "@/components/common/panel";
 import * as React from "react";
 import {
   BookOpen,
@@ -793,44 +794,46 @@ export function SettingsRulesSection({
           </>
         ) : (
           <>
-            <div className="overflow-hidden rounded border border-border bg-card">
-              <div className="flex items-center justify-between border-b border-border px-3 py-2">
-                <CardTitle className="text-base text-foreground">
-                  {t("settings.rules")}
-                </CardTitle>
-                <div className="flex items-center gap-2">
-                  <RegoAiPromptDialog
-                    id="settings-rules-ai-prompt"
-                    ruleKind="scoring"
-                    inputContract={ruleInputContract}
-                    outputContract={
-                      'One or more score_entry["stable_id"] := 100 if { ... }'
-                    }
-                  />
-                  <TextActionButton
-                    id="settings-rules-arr-custom-format-import"
-                    tone="accentBright"
-                    size="default"
-                    onClick={() => setIsArrImportOpen(true)}
-                    disabled={mutatingRuleSetId !== null}
-                    leadingIcon={
-                      <span aria-hidden className="flex items-center gap-1">
-                        <img
-                          src={productLogoUrl("SONARR") ?? undefined}
-                          alt=""
-                          className="h-4 w-4"
-                        />
-                        <img
-                          src={productLogoUrl("RADARR") ?? undefined}
-                          alt=""
-                          className="h-4 w-4"
-                        />
-                      </span>
-                    }
-                    label={t("settings.arrImportAction")}
-                  />
-                </div>
-              </div>
+            <Panel
+              title={t("settings.rules")}
+              actions={
+                <>
+                  <div className="flex items-center gap-2">
+                    <RegoAiPromptDialog
+                      id="settings-rules-ai-prompt"
+                      ruleKind="scoring"
+                      inputContract={ruleInputContract}
+                      outputContract={
+                        'One or more score_entry["stable_id"] := 100 if { ... }'
+                      }
+                    />
+                    <TextActionButton
+                      id="settings-rules-arr-custom-format-import"
+                      tone="accentBright"
+                      size="default"
+                      onClick={() => setIsArrImportOpen(true)}
+                      disabled={mutatingRuleSetId !== null}
+                      leadingIcon={
+                        <span aria-hidden className="flex items-center gap-1">
+                          <img
+                            src={productLogoUrl("SONARR") ?? undefined}
+                            alt=""
+                            className="h-4 w-4"
+                          />
+                          <img
+                            src={productLogoUrl("RADARR") ?? undefined}
+                            alt=""
+                            className="h-4 w-4"
+                          />
+                        </span>
+                      }
+                      label={t("settings.arrImportAction")}
+                    />
+                  </div>
+                </>
+              }
+              flush
+            >
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
@@ -985,7 +988,7 @@ export function SettingsRulesSection({
                 page={rulePage}
                 onPageChange={setRulePageIndex}
               />
-            </div>
+            </Panel>
 
             {isEditorOpen ? (
               <>

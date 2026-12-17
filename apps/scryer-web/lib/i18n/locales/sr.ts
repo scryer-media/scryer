@@ -14440,6 +14440,9 @@ const sr: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "Ниједна ставка реда не одговара овим филтерима.",
   "requests.myTitle": "Моји захтеви",
+  "requests.myCopy":
+    "Пратите наслове које сте затражили од Scryer-а. Добићете обавештење када постану доступни.",
+  "requests.facetFilter.label": "Врсте медија",
   "requests.status.dismissed": "Одбачено",
   "label.movie": "Филм",
   "label.all": "Све",

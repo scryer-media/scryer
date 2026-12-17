@@ -2,6 +2,7 @@ import {
   formatRegoValidationError,
   regoDiagnostics,
 } from "@/lib/utils/rego-diagnostics";
+import { Panel } from "@/components/common/panel";
 import { formatBytes } from "@/lib/utils/activity-utils";
 import * as React from "react";
 import { LifecycleSubjectPicker } from "@/components/common/lifecycle-subject-picker";
@@ -905,23 +906,25 @@ export function SettingsLifecycleRulesSection({
         className="mx-auto w-full max-w-[1280px] space-y-4"
       >
         <div className="pb-2">{pageHead}</div>
-        <div className="overflow-hidden rounded border border-border bg-card">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
-            <CardTitle className="text-base text-foreground">
-              {t("settings.lifecycleRules")}
-            </CardTitle>
-            <div className="flex flex-wrap items-center gap-2">
-              <RegoAiPromptDialog
-                id="settings-lifecycle-rules-ai-prompt"
-                ruleKind="lifecycle"
-                inputContract={lifecycleInputContract}
-                outputContract={
-                  'Actions: unmonitor, monitor, search, fetch_subtitles, delete_files, delete_title if { ... }; string literals set_quality_profile := "name", move_to_library := "name", move_to_root := "/path", notify := "text"; add_tags, remove_tags := ["tag"]. delete_title and move_* act on whole titles. Series season (input.season): monitor_season, unmonitor_season, delete_season_files, fetch_season_subtitles if { ... }, notify_season := "text". Episode (input.episode): same with _episode. Other names are your helpers. Built-in days_since(ts): whole days since RFC3339 ts; do not redefine. Optional reasons contains "id" if { ... }; unknown if { ... } holds the subject.'
-                }
-              />
-              {importActions}
-            </div>
-          </div>
+        <Panel
+          title={t("settings.lifecycleRules")}
+          actions={
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <RegoAiPromptDialog
+                  id="settings-lifecycle-rules-ai-prompt"
+                  ruleKind="lifecycle"
+                  inputContract={lifecycleInputContract}
+                  outputContract={
+                    'Actions: unmonitor, monitor, search, fetch_subtitles, delete_files, delete_title if { ... }; string literals set_quality_profile := "name", move_to_library := "name", move_to_root := "/path", notify := "text"; add_tags, remove_tags := ["tag"]. delete_title and move_* act on whole titles. Series season (input.season): monitor_season, unmonitor_season, delete_season_files, fetch_season_subtitles if { ... }, notify_season := "text". Episode (input.episode): same with _episode. Other names are your helpers. Built-in days_since(ts): whole days since RFC3339 ts; do not redefine. Optional reasons contains "id" if { ... }; unknown if { ... } holds the subject.'
+                  }
+                />
+                {importActions}
+              </div>
+            </>
+          }
+          flush
+        >
           <div className="overflow-x-auto">
             <Table className="min-w-[min(900px,100%)]">
               <TableHeader>
@@ -1138,7 +1141,7 @@ export function SettingsLifecycleRulesSection({
             page={rulePage}
             onPageChange={setRulePageIndex}
           />
-        </div>
+        </Panel>
 
         {isEditorOpen ? (
           <Card id="settings-lifecycle-rule-editor">

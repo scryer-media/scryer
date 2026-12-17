@@ -13912,6 +13912,9 @@ const ru: LocaleDictionary = {
   "requests.loadOlderReports": "Загрузить более ранние жалобы",
   "requests.noMatchingQueueItems": "Нет записей, соответствующих фильтрам.",
   "requests.myTitle": "Мои запросы",
+  "requests.myCopy":
+    "Следите за тайтлами, которые вы запросили у Scryer. Вы получите уведомление, когда они станут доступны.",
+  "requests.facetFilter.label": "Типы медиа",
   "requests.status.dismissed": "Отклонено",
   "label.movie": "Фильм",
   "label.all": "Все",

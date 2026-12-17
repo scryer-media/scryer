@@ -14737,6 +14737,9 @@ const el: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "Κανένα στοιχείο της ουράς δεν ταιριάζει με αυτά τα φίλτρα.",
   "requests.myTitle": "Τα αιτήματά μου",
+  "requests.myCopy":
+    "Παρακολουθήστε τους τίτλους που ζητήσατε από το Scryer. Θα ειδοποιηθείτε όταν είναι διαθέσιμοι.",
+  "requests.facetFilter.label": "Τύποι μέσων",
   "requests.status.dismissed": "Απορρίφθηκε",
   "label.movie": "Ταινία",
   "label.all": "Όλα",

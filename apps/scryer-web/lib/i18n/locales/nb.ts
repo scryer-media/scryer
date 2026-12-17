@@ -14441,6 +14441,9 @@ const nb: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "Ingen elementer i køen passer til disse filtrene.",
   "requests.myTitle": "Mine forespørsler",
+  "requests.myCopy":
+    "Følg titlene du har bedt Scryer om å hente. Du får beskjed når de er tilgjengelige.",
+  "requests.facetFilter.label": "Medietyper",
   "requests.status.dismissed": "Avvist",
   "label.movie": "Film",
   "label.all": "Alle",

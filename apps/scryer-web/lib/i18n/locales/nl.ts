@@ -14067,6 +14067,9 @@ const nl: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "Geen items in de wachtrij komen overeen met deze filters.",
   "requests.myTitle": "Mijn aanvragen",
+  "requests.myCopy":
+    "Volg de titels die je Scryer hebt gevraagd op te halen. Je krijgt een melding zodra ze beschikbaar zijn.",
+  "requests.facetFilter.label": "Mediatypen",
   "requests.status.dismissed": "Verworpen",
   "label.movie": "Film",
   "label.all": "Alle",

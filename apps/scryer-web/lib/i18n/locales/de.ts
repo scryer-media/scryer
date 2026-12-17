@@ -14242,6 +14242,9 @@ const de: LocaleDictionary = {
   "requests.loadOlderReports": "Ältere Meldungen laden",
   "requests.noMatchingQueueItems": "Keine Einträge entsprechen diesen Filtern.",
   "requests.myTitle": "Meine Anfragen",
+  "requests.myCopy":
+    "Verfolge die Titel, die Scryer für dich holen soll. Du wirst benachrichtigt, sobald sie verfügbar sind.",
+  "requests.facetFilter.label": "Medientypen",
   "requests.status.dismissed": "Verworfen",
   "label.movie": "Film",
   "label.all": "Alle",

@@ -12608,6 +12608,8 @@ const zh_CN: LocaleDictionary = {
   "requests.loadOlderReports": "加载更早的报告",
   "requests.noMatchingQueueItems": "队列中没有符合这些筛选条件的项目。",
   "requests.myTitle": "我的请求",
+  "requests.myCopy": "跟踪你请求 Scryer 获取的影片。可用时你会收到通知。",
+  "requests.facetFilter.label": "媒体类型",
   "requests.status.dismissed": "已驳回",
   "label.movie": "电影",
   "label.all": "全部",

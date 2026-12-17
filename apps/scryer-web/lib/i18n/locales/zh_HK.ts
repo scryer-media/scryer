@@ -6292,6 +6292,8 @@ const zh_HK: LocaleDictionary = {
   "requests.loadOlderReports": "載入較早的報告",
   "requests.noMatchingQueueItems": "隊列中沒有符合這些篩選條件的項目。",
   "requests.myTitle": "我的請求",
+  "requests.myCopy": "追蹤你要求 Scryer 取得的影片。可用時你會收到通知。",
+  "requests.facetFilter.label": "媒體類型",
   "requests.status.dismissed": "已駁回",
   "label.movie": "電影",
   "label.all": "全部",
