@@ -5981,6 +5981,7 @@ dependencies = [
  "scryer-logging",
  "scryer-matroska-join",
  "scryer-media-types",
+ "scryer-oauth",
  "scryer-outbound-http",
  "scryer-plugin-sdk",
  "scryer-release-parser",
