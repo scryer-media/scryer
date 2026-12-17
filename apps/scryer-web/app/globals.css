@@ -1136,6 +1136,12 @@ body {
   }
 }
 
+/* Inset wells inside a pane: chips, rows, inline fields. Styles may give
+   wells their own fill; otherwise they take the page colour. */
+@utility bg-well {
+  background-color: var(--scry-well, var(--scry-bg));
+}
+
 @utility animate-loading-reveal {
   animation: scryer-loading-reveal 200ms ease-out 400ms both;
 }

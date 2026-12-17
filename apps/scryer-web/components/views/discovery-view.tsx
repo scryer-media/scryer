@@ -1173,7 +1173,7 @@ function DiscoveryFilters({
               type="button"
               aria-label={t("discovery.closeFilters")}
               onClick={onRequestClose}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[var(--scry-muted)]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--scry-border2)] bg-well text-[var(--scry-muted)]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1193,7 +1193,7 @@ function DiscoveryFilters({
             type="button"
             aria-pressed={selectedContentTypes.includes(entry.key)}
             onClick={() => onToggleContentType(entry.key)}
-            className="flex items-center justify-between rounded-[9px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] px-3 py-2 text-[13px] text-[var(--scry-text2)]"
+            className="flex items-center justify-between rounded-[9px] border border-[var(--scry-border2)] bg-well px-3 py-2 text-[13px] text-[var(--scry-text2)]"
           >
             <span className="inline-flex items-center gap-2">
               <span
@@ -1254,7 +1254,7 @@ function DiscoveryFilters({
                     "inline-flex max-w-full items-center rounded-[8px] border px-3 py-1.5 text-xs font-semibold transition",
                     active
                       ? "border-[rgba(var(--scry-accent-rgb),0.48)] bg-[rgba(var(--scry-accent-rgb),0.22)] text-[var(--scry-accent-text)]"
-                      : "border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[var(--scry-text2)] hover:border-[rgba(var(--scry-accent-rgb),0.34)]",
+                      : "border-[var(--scry-border2)] bg-well text-[var(--scry-text2)] hover:border-[rgba(var(--scry-accent-rgb),0.34)]",
                   )}
                 >
                   <span className="truncate">
@@ -1340,7 +1340,7 @@ function DiscoveryFilters({
           <button
             type="button"
             onClick={onShowHidden}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] px-3 py-2 text-[12.5px] font-semibold text-[var(--scry-text2)] transition hover:border-[rgba(var(--scry-accent-rgb),0.34)]"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-well px-3 py-2 text-[12.5px] font-semibold text-[var(--scry-text2)] transition hover:border-[rgba(var(--scry-accent-rgb),0.34)]"
           >
             <Eye className="h-3.5 w-3.5 text-[var(--scry-accent-text)]" />
             {t("discovery.showHidden")}
@@ -1947,7 +1947,7 @@ export function DiscoveryView({
             type="button"
             aria-label={t("discovery.openFilters")}
             onClick={() => setFiltersOpen(true)}
-            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] px-3 text-[12.5px] font-semibold text-[var(--scry-ink2)] max-xl:inline-flex xl:hidden"
+            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-well px-3 text-[12.5px] font-semibold text-[var(--scry-ink2)] max-xl:inline-flex xl:hidden"
           >
             <SlidersHorizontal className="h-4 w-4 text-[var(--scry-accent-text)]" />
             {t("discovery.filters")}

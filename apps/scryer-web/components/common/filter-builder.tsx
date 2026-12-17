@@ -34,7 +34,7 @@ export const FILTER_SMALL_SELECT_CLASS =
 export const FILTER_SMALL_INPUT_CLASS =
   "h-8 rounded-[9px] border-[var(--scry-border2)] bg-[var(--scry-inset)] px-2 text-center text-[12.5px] shadow-none";
 const ROW_CARD_CLASS =
-  "rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] p-2";
+  "rounded-[10px] border border-[var(--scry-border2)] bg-well p-2";
 const ADD_ROW_CLASS =
   "mt-2 flex h-8 w-full items-center justify-center gap-1.5 rounded-[9px] border border-dashed border-[var(--scry-border2)] text-xs font-semibold text-[var(--scry-accent-ring)] transition hover:border-[rgba(var(--scry-accent-rgb),0.48)] disabled:opacity-40";
 const LIST_LABEL_CLASS = "text-[11.5px] font-semibold text-[var(--scry-text2)]";
@@ -130,7 +130,7 @@ export function FilterMatchToggle({
             "px-2.5 py-1 transition",
             value === option.key
               ? "bg-[rgba(var(--scry-accent-rgb),0.22)] text-[var(--scry-accent-text)]"
-              : "bg-[var(--scry-bg)] text-[var(--scry-muted)]",
+              : "bg-well text-[var(--scry-muted)]",
           )}
         >
           {option.label}
@@ -305,7 +305,7 @@ export function TriStateChips({
                 state === "exclude" &&
                   "border-[rgba(255,112,112,0.4)] bg-[rgba(255,80,80,0.12)] text-[var(--scry-danger-text)]",
                 state === "off" &&
-                  "border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[var(--scry-text2)] hover:border-[rgba(var(--scry-accent-rgb),0.34)]",
+                  "border-[var(--scry-border2)] bg-well text-[var(--scry-text2)] hover:border-[rgba(var(--scry-accent-rgb),0.34)]",
               )}
             >
               {state === "include" ? (
@@ -364,7 +364,7 @@ export function ChoiceChips({
                 "inline-flex max-w-full items-center gap-1 rounded-[8px] border px-2 py-1 text-xs font-semibold transition",
                 on
                   ? "border-[rgba(var(--scry-accent-rgb),0.48)] bg-[rgba(var(--scry-accent-rgb),0.22)] text-[var(--scry-accent-text)]"
-                  : "border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[var(--scry-text2)] hover:border-[rgba(var(--scry-accent-rgb),0.34)]",
+                  : "border-[var(--scry-border2)] bg-well text-[var(--scry-text2)] hover:border-[rgba(var(--scry-accent-rgb),0.34)]",
               )}
             >
               {on ? <Check className="h-3 w-3" aria-hidden="true" /> : null}

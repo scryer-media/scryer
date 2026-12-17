@@ -1722,6 +1722,11 @@ html[data-style="GLASS"]
 
 /* Buttons are flat: the inset top highlight of other styles shows as a
    sliver inside a rounded tinted fill. The focus ring is kept. */
+/* Wells (chips, rows and inset boxes inside a pane) take the field fill. */
+html[data-style="GLASS"] {
+  --scry-well: var(--glass-field);
+}
+
 html[data-style="GLASS"] [data-slot="button"]:not(:focus-visible) {
   box-shadow: none !important;
 }

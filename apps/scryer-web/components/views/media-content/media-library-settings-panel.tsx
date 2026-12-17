@@ -1678,7 +1678,8 @@ export const MediaLibrarySettingsPanel = React.memo(
                           id={selectorId("media-library-root-row", rf.path)}
                           className="space-y-1"
                         >
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[11px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] py-2 pl-3.5 pr-2 @xl/facet-page:flex-nowrap @xl/facet-page:py-1.5">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[11px] border border-[var(--scry-border2)] bg-well py-2 pl-3.5 pr-2 @xl/facet-page:flex-nowrap @xl/facet-page:py-1.5"
+                          >
                             <div className="flex min-w-0 flex-1 items-center gap-2.5">
                               <FolderOpen className="h-4 w-4 shrink-0 text-[var(--scry-faint)]" />
                               <span
@@ -2039,7 +2040,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                             "flex h-[42px] cursor-pointer items-center gap-2.5 rounded-[10px] border px-3.5 text-[13px] font-semibold transition",
                             checked
                               ? "border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.1)] text-[var(--scry-ink2)]"
-                              : "border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[var(--scry-text2)]",
+                              : "border-[var(--scry-border2)] bg-well text-[var(--scry-text2)]",
                           )}
                         >
                           <Checkbox

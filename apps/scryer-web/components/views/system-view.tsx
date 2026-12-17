@@ -753,7 +753,10 @@ function LogViewer() {
           ref={selectionRegionRef}
           className={`grid min-h-0 gap-4 ${selectedLine ? "xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.45fr)]" : ""}`}
         >
-          <div className="flex flex-col overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-bg)]">
+          <div
+            data-slot="glass-pane"
+            className="flex flex-col overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-bg)]"
+          >
             <div className="flex items-center justify-between gap-3 border-b border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 text-xs text-[var(--scry-muted3)]">
               <span>{t("uiText.line")}</span>
               <span>
@@ -800,7 +803,7 @@ function LogViewer() {
             </div>
           </div>
           {selectedLine ? (
-            <aside className="flex min-h-[240px] flex-col overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-bg)]">
+            <aside data-slot="glass-pane" className="flex min-h-[240px] flex-col overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-bg)]">
               <div className="min-h-0 flex-1 overflow-auto p-3" data-code-font>
                 {selectedJson ? (
                   <LazyCodeEditor

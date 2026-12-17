@@ -225,7 +225,7 @@ export function NetworkBindPanel({ onSaved }: { onSaved?: () => void }) {
                 setReach("custom");
                 setSaved(false);
               }}
-              className="w-full rounded-md border border-[var(--scry-border)] bg-[var(--scry-bg)] p-3 font-mono text-sm disabled:opacity-50"
+              className="w-full rounded-md border border-[var(--scry-border)] bg-well p-3 font-mono text-sm disabled:opacity-50"
             />
             <p className="text-[var(--scry-muted)]">
               {t("settings.networkCustomHelp")}
