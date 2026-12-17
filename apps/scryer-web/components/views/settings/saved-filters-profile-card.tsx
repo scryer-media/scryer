@@ -133,7 +133,9 @@ export function SavedFiltersProfileCard() {
       name: trimmed,
     });
     setBusyId(null);
-    if (!result.ok) fail(result.error, "savedFilters.saveFailed");
+    if (!result.ok && !result.superseded) {
+      fail(result.error, "savedFilters.saveFailed");
+    }
   };
 
   const toggleDefault = async (
@@ -147,7 +149,9 @@ export function SavedFiltersProfileCard() {
       isSavedFilterDefaultFor(item, scope) ? null : item.id,
     );
     setBusyId(null);
-    if (!result.ok) fail(result.error, "savedFilters.defaultFailed");
+    if (!result.ok && !result.superseded) {
+      fail(result.error, "savedFilters.defaultFailed");
+    }
   };
 
   const remove = async (item: SavedFilterRecord) => {
@@ -155,7 +159,9 @@ export function SavedFiltersProfileCard() {
     setBusyId(item.id);
     const result = await deleteSavedFilter(client, item);
     setBusyId(null);
-    if (!result.ok) fail(result.error, "savedFilters.deleteFailed");
+    if (!result.ok && !result.superseded) {
+      fail(result.error, "savedFilters.deleteFailed");
+    }
   };
 
   return (

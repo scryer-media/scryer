@@ -150,8 +150,12 @@ export function CatalogSavedFiltersBar({
       writing.current = false;
       setBusy(false);
     });
-    if (!result.ok || !result.record) {
-      fail(result.ok ? null : result.error, "savedFilters.saveFailed");
+    if (!result.ok) {
+      if (!result.superseded) fail(result.error, "savedFilters.saveFailed");
+      return;
+    }
+    if (!result.record) {
+      fail(null, "savedFilters.saveFailed");
       return;
     }
     setActiveSavedFilterId(scope, result.record.id);
@@ -174,7 +178,9 @@ export function CatalogSavedFiltersBar({
       writing.current = false;
       setBusy(false);
     });
-    if (!result.ok) fail(result.error, "savedFilters.saveFailed");
+    if (!result.ok && !result.superseded) {
+      fail(result.error, "savedFilters.saveFailed");
+    }
   };
 
   return (
