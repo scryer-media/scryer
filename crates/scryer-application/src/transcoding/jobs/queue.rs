@@ -1171,6 +1171,25 @@ struct RequeueReason {
     detail: Option<String>,
 }
 
+/// Put a job taken off its worker back in the queue, with `why` its run did
+/// not hold when there is one. Returns the worker it was on.
+fn prepare_transcode_requeue(job: &mut TranscodeJob, why: Option<RequeueReason>) -> Option<String> {
+    let worker = job.worker_id.take();
+    job.state = TranscodeJobState::Queued;
+    match why {
+        Some(why) => {
+            job.reason = Some(why.code);
+            job.reason_facts = why.facts;
+            job.detail = why.detail;
+        }
+        None => {
+            job.reason = None;
+            job.reason_facts.clear();
+        }
+    }
+    worker
+}
+
 fn held_by_allowance(reason: Option<&str>) -> bool {
     matches!(
         reason,
@@ -3001,25 +3020,29 @@ impl AppUseCase {
         let Some(mut job) = state.jobs.get(job_id).cloned() else {
             return Ok(());
         };
-        super::served_taps::ServedTaps::process().drop_job(job_id);
-        let worker = job.worker_id.take();
-        if tell_worker && let Some(worker) = &worker {
-            self.stop_transcode_job_on(worker, &job.id);
-        }
-        job.state = TranscodeJobState::Queued;
-        match why {
-            Some(why) => {
-                job.reason = Some(why.code);
-                job.reason_facts = why.facts;
-                job.detail = why.detail;
-            }
-            None => {
-                job.reason = None;
-                job.reason_facts.clear();
-            }
-        }
+        let worker = prepare_transcode_requeue(&mut job, why);
         self.store_transcode_job(state, job).await?;
-        Self::transcode_worker_freed(state, worker.as_deref());
+        self.finish_transcode_requeue(state, job_id, worker.as_deref(), tell_worker)
+            .await;
+        self.transcode_queue().ring();
+        Ok(())
+    }
+
+    /// What follows a requeued job's write: its served taps go, its worker is
+    /// told to stop it when `tell_worker` says, the worker is freed, and its
+    /// run shows it queued on Scryer again. The caller rings the dispatcher.
+    async fn finish_transcode_requeue(
+        &self,
+        state: &mut QueueState,
+        job_id: &str,
+        worker: Option<&str>,
+        tell_worker: bool,
+    ) {
+        super::served_taps::ServedTaps::process().drop_job(job_id);
+        if tell_worker && let Some(worker) = worker {
+            self.stop_transcode_job_on(worker, job_id);
+        }
+        Self::transcode_worker_freed(state, worker);
         self.set_transcode_run_status(state, job_id, JobRunStatus::Queued)
             .await;
         if let Some(run) = state.runs.get_mut(job_id) {
@@ -3029,8 +3052,6 @@ impl AppUseCase {
             })
             .await;
         }
-        self.transcode_queue().ring();
-        Ok(())
     }
 
     /// End an open job as failed, refused or cancelled: its pieces go, the
