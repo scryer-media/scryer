@@ -880,7 +880,7 @@ const pl: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Ponowiony krok akcji cyklu życia musi zwiększyć numer próby.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Ta reguła cyklu życia ma aktywnych kandydatów lub historię akcji; zamiast tego ją wyłącz.",
+    "Ta reguła cyklu życia ma historię akcji; zamiast tego ją wyłącz.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Krok akcji cyklu życia nie pasuje do zapisanej tożsamości sekwencji.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2544,7 +2544,7 @@ const pl: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Usuwanie elementu podrzędnego wymaga odcinka lub sezonu.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Ta reguła śledzi obecnie tytuły, a jej usunięcie porzuciłoby je bez śladu. Zamiast tego ją wyłącz albo najpierw wyczyść kandydatów.",
+    "Ta reguła śledzi obecnie tytuły, a jej usunięcie porzuciłoby je bez śladu. Zamiast tego ją wyłącz.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles ma niezgodny warunek wstępny Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

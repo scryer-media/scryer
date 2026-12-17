@@ -887,7 +887,7 @@ const el: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Ένα βήμα ενέργειας κύκλου ζωής που επαναλαμβάνεται πρέπει να αυξάνει την προσπάθειά του.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Αυτός ο κανόνας κύκλου ζωής έχει ενεργούς υποψηφίους ή ιστορικό ενεργειών· απενεργοποιήστε τον αντί γι' αυτό.",
+    "Αυτός ο κανόνας κύκλου ζωής έχει ιστορικό ενεργειών· απενεργοποιήστε τον αντί γι' αυτό.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Το βήμα ενέργειας κύκλου ζωής δεν ταιριάζει με την αποθηκευμένη ταυτότητα της ακολουθίας του.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2558,7 +2558,7 @@ const el: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Η διαγραφή θυγατρικού στοιχείου απαιτεί επεισόδιο ή σεζόν.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Αυτός ο κανόνας παρακολουθεί αυτή τη στιγμή τίτλους, και η διαγραφή του θα τους αφαιρούσε χωρίς ίχνος. Ορίστε τον σε Απενεργοποιημένο ή καθαρίστε πρώτα τους υποψηφίους.",
+    "Αυτός ο κανόνας παρακολουθεί αυτή τη στιγμή τίτλους, και η διαγραφή του θα τους αφαιρούσε χωρίς ίχνος. Ορίστε τον σε Απενεργοποιημένο.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "Το DeleteFiles έχει ασύμβατη προϋπόθεση Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

@@ -434,19 +434,38 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
                 // child FK inserts take a conflicting key-share lock; SQLite
                 // serializes the transaction's writers. Either insertion wins
                 // and is observed here, or deletion wins and insertion fails.
-                SqlRuntime::execute(SqlExec::Tx(tx),
-                    "UPDATE lifecycle_rule_sets SET id = id WHERE id = {}", &args).await?;
-                let used = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
-                    "SELECT id FROM lifecycle_action_runs WHERE rule_set_id = {} LIMIT 1", &args).await?.is_some()
-                    || SqlRuntime::fetch_optional(SqlExec::Tx(tx),
-                        "SELECT id FROM lifecycle_candidates WHERE rule_set_id = {} AND state NOT IN ('canceled', 'excluded', 'succeeded', 'failed') LIMIT 1", &args).await?.is_some();
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE lifecycle_rule_sets SET id = id WHERE id = {}",
+                    &args,
+                )
+                .await?;
+                let used = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "SELECT id FROM lifecycle_action_runs WHERE rule_set_id = {} LIMIT 1",
+                    &args,
+                )
+                .await?
+                .is_some();
                 if used {
-                    return Err(scryer_application::AppError::validation_refused(crate::error_reasons::CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY, "This lifecycle rule has live candidates or action history; disable it instead."));
+                    return Err(scryer_application::AppError::validation_refused(
+                        crate::error_reasons::CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY,
+                        "This lifecycle rule has action history; disable it instead.",
+                    ));
                 }
-                SqlRuntime::execute(SqlExec::Tx(tx), "DELETE FROM lifecycle_rule_sets WHERE id = {}", &args).await?;
+                // A rule that never acted has nothing to keep: its candidates,
+                // terminal or not, and their step rows go with it through the
+                // foreign keys' ON DELETE CASCADE, in this transaction.
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM lifecycle_rule_sets WHERE id = {}",
+                    &args,
+                )
+                .await?;
                 Ok(())
             })
-        }).await
+        })
+        .await
     }
 
     async fn update_rule_set_state(

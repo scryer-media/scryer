@@ -55,7 +55,7 @@ pub const CONFIGURATION_LIFECYCLE_RECEIPT_EXPECTED_STATES_REQUIRED: &str =
 pub const CONFIGURATION_LIFECYCLE_CANDIDATE_ALREADY_ACTIVE: &str =
     "CONFIGURATION_LIFECYCLE_CANDIDATE_ALREADY_ACTIVE";
 
-/// This lifecycle rule has live candidates or action history; disable it instead.
+/// This lifecycle rule has action history; disable it instead.
 pub const CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY: &str =
     "CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY";
 

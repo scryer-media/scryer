@@ -288,7 +288,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "重试的生命周期动作步骤必须推进其尝试次数。",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "此生命周期规则有进行中的候选项目或动作纪录；请改为禁用。",
+    "此生命周期规则有动作纪录；请改为禁用。",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "生命周期动作步骤与其已保存的序列身分不符。",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -1800,7 +1800,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "删除子项目需要指定集或季。",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "此规则当前正在追踪作品，删除它会让这些作品不留痕迹地被舍弃。请改为设为禁用，或先清除候选项目。",
+    "此规则当前正在追踪作品，删除它会让这些作品不留痕迹地被舍弃。请改为设为禁用。",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles 的 Unmonitor 前置条件不相容。",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

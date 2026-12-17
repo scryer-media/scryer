@@ -881,7 +881,7 @@ const ro: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Un pas de acțiune din ciclul de viață reîncercat trebuie să-și avanseze încercarea.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Această regulă de ciclu de viață are candidați activi sau istoric de acțiuni; dezactivați-o în schimb.",
+    "Această regulă de ciclu de viață are istoric de acțiuni; dezactivați-o în schimb.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Pasul de acțiune din ciclul de viață nu corespunde identității secvenței salvate.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2552,7 +2552,7 @@ const ro: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Ștergerea unui copil necesită un episod sau un sezon.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Această regulă urmărește în prezent titluri, iar ștergerea ei le-ar abandona fără urmă. Setați-o în schimb la Dezactivată sau eliminați mai întâi candidații.",
+    "Această regulă urmărește în prezent titluri, iar ștergerea ei le-ar abandona fără urmă. Setați-o în schimb la Dezactivată.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles are o condiție prealabilă Unmonitor incompatibilă.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

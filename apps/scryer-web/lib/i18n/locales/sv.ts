@@ -868,7 +868,7 @@ const sv: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Ett åtgärdssteg i livscykeln som försöks igen måste räkna upp sitt försök.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Den här livscykelregeln har aktiva kandidater eller åtgärdshistorik; inaktivera den i stället.",
+    "Den här livscykelregeln har åtgärdshistorik; inaktivera den i stället.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Åtgärdssteget i livscykeln stämmer inte med sin sparade sekvensidentitet.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2517,7 +2517,7 @@ const sv: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Radering av en underordnad kräver ett avsnitt eller en säsong.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Den här regeln spårar just nu titlar, och att radera den skulle släppa dem spårlöst. Sätt den till Inaktiverad i stället, eller rensa kandidaterna först.",
+    "Den här regeln spårar just nu titlar, och att radera den skulle släppa dem spårlöst. Sätt den till Inaktiverad i stället.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles har en inkompatibel Unmonitor-förutsättning.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

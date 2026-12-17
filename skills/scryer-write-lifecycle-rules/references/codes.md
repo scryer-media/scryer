@@ -34,7 +34,8 @@ Saving and validating:
 | `LIFECYCLE_RULE_REVISION_CONFLICT` | Someone saved in between; read the rule again. |
 | `LIFECYCLE_RULE_SET_NOT_FOUND` | Wrong rule id. |
 | `LIFECYCLE_SYSTEM_RULE_READ_ONLY`, `LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED`, `LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED` | The built-in rule's name and source are fixed. |
-| `LIFECYCLE_RULE_DELETE_HAS_ACTION_HISTORY`, `LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES` | Disable the rule instead. |
+| `LIFECYCLE_RULE_DELETE_HAS_ACTION_HISTORY` | The rule has acted; disable it instead. A rule that never acted is deleted with its candidates. |
+| `LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES` | No longer raised; disable the rule instead. |
 
 Preview:
 

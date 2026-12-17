@@ -337,7 +337,7 @@ const fr: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Une étape d'action de cycle de vie réessayée doit faire avancer sa tentative.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Cette règle de cycle de vie a des candidats actifs ou un historique d'actions ; désactivez-la plutôt.",
+    "Cette règle de cycle de vie a un historique d'actions ; désactivez-la plutôt.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "L'étape d'action de cycle de vie ne correspond pas à l'identité de séquence enregistrée.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2011,7 +2011,7 @@ const fr: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "La suppression d'un élément enfant nécessite un épisode ou une saison.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Cette règle suit actuellement des titres, et la supprimer les abandonnerait sans laisser de trace. Réglez-la plutôt sur Désactivée, ou effacez d'abord les candidats.",
+    "Cette règle suit actuellement des titres, et la supprimer les abandonnerait sans laisser de trace. Réglez-la plutôt sur Désactivée.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles a un prérequis Unmonitor incompatible.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

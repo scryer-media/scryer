@@ -867,7 +867,7 @@ const uk: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Повторений крок дії життєвого циклу має збільшити номер спроби.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Це правило життєвого циклу має активних кандидатів або історію дій; натомість вимкніть його.",
+    "Це правило життєвого циклу має історію дій; натомість вимкніть його.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Крок дії життєвого циклу не відповідає збереженій ідентичності послідовності.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2514,7 +2514,7 @@ const uk: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Видалення дочірнього елемента потребує епізоду або сезону.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Це правило зараз відстежує тайтли, і його видалення відкинуло б їх без сліду. Натомість встановіть для нього стан «Вимкнено» або спершу очистьте кандидатів.",
+    "Це правило зараз відстежує тайтли, і його видалення відкинуло б їх без сліду. Натомість встановіть для нього стан «Вимкнено».",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles має несумісну передумову Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

@@ -870,7 +870,7 @@ const hu: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Egy újrapróbált életciklus-műveleti lépésnek léptetnie kell a kísérletszámát.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Ennek az életciklus-szabálynak élő jelöltjei vagy műveleti előzményei vannak; tiltsa le helyette.",
+    "Ennek az életciklus-szabálynak műveleti előzményei vannak; tiltsa le helyette.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Az életciklus-műveleti lépés nem egyezik a tárolt sorozat-azonosságával.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2528,7 +2528,7 @@ const hu: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Az alárendelt elem törléséhez epizód vagy évad szükséges.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Ez a szabály jelenleg címeket követ, és a törlése nyomtalanul elejtené őket. Helyette állítsa Letiltva állapotra, vagy előbb ürítse a jelölteket.",
+    "Ez a szabály jelenleg címeket követ, és a törlése nyomtalanul elejtené őket. Helyette állítsa Letiltva állapotra.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "A DeleteFiles lépésnek nem kompatibilis Unmonitor előfeltétele van.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

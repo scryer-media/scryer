@@ -860,7 +860,7 @@ const sr: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Поновљени корак радње животног циклуса мора да повећа број покушаја.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Ово правило животног циклуса има активне кандидате или историју радњи; уместо тога га искључите.",
+    "Ово правило животног циклуса има историју радњи; уместо тога га искључите.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Корак радње животног циклуса не одговара сачуваном идентитету низа.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2511,7 +2511,7 @@ const sr: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Брисање подређених ставки захтева епизоду или сезону.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Ово правило тренутно прати наслове, а његово брисање би их одбацило без трага. Уместо тога га поставите на „Искључено“ или прво уклоните кандидате.",
+    "Ово правило тренутно прати наслове, а његово брисање би их одбацило без трага. Уместо тога га поставите на „Искључено“.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles има неусклађен предуслов Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

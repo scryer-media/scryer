@@ -849,7 +849,7 @@ const tr: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Yeniden denenen bir yaşam döngüsü eylem adımı denemesini ilerletmelidir.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Bu yaşam döngüsü kuralının canlı adayları veya eylem geçmişi var; bunun yerine devre dışı bırakın.",
+    "Bu yaşam döngüsü kuralının eylem geçmişi var; bunun yerine devre dışı bırakın.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Yaşam döngüsü eylem adımı kayıtlı dizi kimliğiyle eşleşmiyor.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2480,7 +2480,7 @@ const tr: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Alt öğe silme bir bölüm veya sezon gerektirir.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Bu kural şu anda yapımları izliyor ve silmek onları iz bırakmadan düşürür. Bunun yerine Devre dışı olarak ayarlayın ya da önce adayları temizleyin.",
+    "Bu kural şu anda yapımları izliyor ve silmek onları iz bırakmadan düşürür. Bunun yerine Devre dışı olarak ayarlayın.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles adımının Unmonitor ön koşulu uyumsuz.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

@@ -333,7 +333,7 @@ const nl: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Een opnieuw geprobeerde actiestap in de levenscyclus moet zijn poging ophogen.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Deze levenscyclusregel heeft actieve kandidaten of actiegeschiedenis; schakel hem in plaats daarvan uit.",
+    "Deze levenscyclusregel heeft actiegeschiedenis; schakel hem in plaats daarvan uit.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "De actiestap in de levenscyclus komt niet overeen met de opgeslagen reeksidentiteit.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -1997,7 +1997,7 @@ const nl: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Verwijderen van onderliggende items vereist een aflevering of seizoen.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Deze regel volgt momenteel titels, en als je hem verwijdert, verdwijnen die spoorloos. Zet hem in plaats daarvan op Uitgeschakeld, of wis eerst de kandidaten.",
+    "Deze regel volgt momenteel titels, en als je hem verwijdert, verdwijnen die spoorloos. Zet hem in plaats daarvan op Uitgeschakeld.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles heeft een incompatibele Unmonitor-voorwaarde.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

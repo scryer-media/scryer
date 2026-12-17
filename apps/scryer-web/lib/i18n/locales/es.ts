@@ -342,7 +342,7 @@ const es: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Un paso de acción del ciclo de vida reintentado debe avanzar su intento.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Esta regla de ciclo de vida tiene candidatos activos o historial de acciones; desactívala en su lugar.",
+    "Esta regla de ciclo de vida tiene historial de acciones; desactívala en su lugar.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "El paso de acción del ciclo de vida no coincide con la identidad de secuencia guardada.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2016,7 +2016,7 @@ const es: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "La eliminación de elementos hijos requiere un episodio o una temporada.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Esta regla está siguiendo títulos ahora mismo, y eliminarla los descartaría sin dejar rastro. Ponla en Desactivada en su lugar, o borra primero los candidatos.",
+    "Esta regla está siguiendo títulos ahora mismo, y eliminarla los descartaría sin dejar rastro. Ponla en Desactivada en su lugar.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles tiene un requisito previo de Unmonitor incompatible.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

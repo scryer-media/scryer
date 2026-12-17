@@ -340,7 +340,7 @@ const ja: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "再試行するライフサイクルのアクションステップは、試行回数を進める必要があります。",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "このライフサイクルルールには有効な候補またはアクション履歴があります。代わりに無効化してください。",
+    "このライフサイクルルールにはアクション履歴があります。代わりに無効化してください。",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "ライフサイクルのアクションステップが、保存されたシーケンスの識別情報と一致しません。",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2015,7 +2015,7 @@ const ja: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "子項目の削除にはエピソードまたはシーズンが必要です。",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "このルールは現在タイトルを追跡しており、削除するとそれらが痕跡なく外れます。代わりに「無効」に設定するか、先に候補をクリアしてください。",
+    "このルールは現在タイトルを追跡しており、削除するとそれらが痕跡なく外れます。代わりに「無効」に設定してください。",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles に互換性のない Unmonitor の前提ステップがあります。",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

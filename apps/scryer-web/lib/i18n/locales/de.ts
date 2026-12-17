@@ -338,7 +338,7 @@ const de: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Ein wiederholter Lebenszyklus-Aktionsschritt muss seinen Versuch weiterzählen.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Diese Lebenszyklusregel hat aktive Kandidaten oder einen Aktionsverlauf; deaktiviere sie stattdessen.",
+    "Diese Lebenszyklusregel hat einen Aktionsverlauf; deaktiviere sie stattdessen.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Der Lebenszyklus-Aktionsschritt passt nicht zur gespeicherten Sequenzidentität.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2015,7 +2015,7 @@ const de: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Das Löschen untergeordneter Elemente erfordert eine Folge oder Staffel.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Diese Regel verfolgt gerade Titel, und durch das Löschen würden sie spurlos verworfen. Setze sie stattdessen auf „Deaktiviert“ oder entferne zuerst die Kandidaten.",
+    "Diese Regel verfolgt gerade Titel, und durch das Löschen würden sie spurlos verworfen. Setze sie stattdessen auf „Deaktiviert“.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles hat eine inkompatible Unmonitor-Voraussetzung.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

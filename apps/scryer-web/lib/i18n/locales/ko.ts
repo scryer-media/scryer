@@ -331,7 +331,7 @@ const ko: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "재시도한 수명 주기 작업 단계는 시도 횟수를 늘려야 합니다.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "이 수명 주기 규칙에는 활성 후보나 작업 기록이 있습니다. 대신 비활성화하세요.",
+    "이 수명 주기 규칙에는 작업 기록이 있습니다. 대신 비활성화하세요.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "수명 주기 작업 단계가 저장된 시퀀스 식별 정보와 일치하지 않습니다.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -1985,7 +1985,7 @@ const ko: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "하위 항목 삭제에는 에피소드나 시즌이 필요합니다.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "이 규칙은 현재 타이틀을 추적하고 있으며, 삭제하면 흔적 없이 사라집니다. 대신 비활성으로 설정하거나 먼저 후보를 지우세요.",
+    "이 규칙은 현재 타이틀을 추적하고 있으며, 삭제하면 흔적 없이 사라집니다. 대신 비활성으로 설정하세요.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles의 Unmonitor 선행 단계가 호환되지 않습니다.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

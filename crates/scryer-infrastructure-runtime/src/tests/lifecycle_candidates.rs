@@ -2911,7 +2911,7 @@ async fn action_sequence_migration_preserves_pre_0232_in_flight_legacy_rows() {
 }
 
 #[tokio::test]
-async fn guarded_rule_deletion_cannot_erase_a_concurrently_created_candidate() {
+async fn guarded_rule_deletion_leaves_no_candidate_behind_a_concurrent_create() {
     let (services, db) = temp_services("guarded_lifecycle_delete").await;
     let rules = crate::LifecycleRuleSetStore::new(services.datastore());
     let evaluation = evaluation_store(&services);
@@ -2923,27 +2923,54 @@ async fn guarded_rule_deletion_cannot_erase_a_concurrently_created_candidate() {
             rules.delete_rule_set_if_unused(&rule_id),
             evaluation.create_candidate(&row)
         );
-        assert_ne!(
-            deleted.is_ok(),
-            inserted.is_ok(),
-            "one operation must win: {deleted:?} {inserted:?}"
+        // A rule that never acted is deleted whether or not the candidate
+        // landed first; one that landed goes with it, and one that came
+        // second finds no rule to belong to.
+        deleted.expect("a rule without action history is deletable");
+        assert!(rules.get_rule_set(&rule_id).await.unwrap().is_none());
+        let remaining: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM lifecycle_candidates WHERE rule_set_id = ?")
+                .bind(&rule_id)
+                .fetch_one(services.pool())
+                .await
+                .unwrap();
+        assert_eq!(
+            remaining, 0,
+            "no candidate outlives its rule ({inserted:?})"
         );
-        if inserted.is_ok() {
-            assert!(rules.get_rule_set(&rule_id).await.unwrap().is_some());
-            assert_eq!(
-                evaluation
-                    .get_active_subject_candidate(&rule_id, "title", "title", "")
-                    .await
-                    .unwrap()
-                    .unwrap()
-                    .id,
-                row.id
-            );
-            assert!(rules.delete_rule_set_if_unused(&rule_id).await.is_err());
-        } else {
-            assert!(rules.get_rule_set(&rule_id).await.unwrap().is_none());
-        }
     }
+    services.pool().close().await;
+    let _ = std::fs::remove_file(db);
+}
+
+#[tokio::test]
+async fn guarded_rule_deletion_takes_the_candidates_of_a_rule_that_never_acted() {
+    let (services, db) = temp_services("guarded_lifecycle_candidates").await;
+    seed_rule_set(&services, "matched-rule").await;
+    seed_rule_set(&services, "neighbour-rule").await;
+    let store = evaluation_store(&services);
+    let mut observing = candidate("observing-candidate", "matched-rule", "title-a", 1);
+    observing.state = LifecycleCandidateState::Observing;
+    store.create_candidate(&observing).await.unwrap();
+    let mut due = candidate("due-candidate", "matched-rule", "title-b", 1);
+    due.state = LifecycleCandidateState::Due;
+    store.create_candidate(&due).await.unwrap();
+    let neighbour = candidate("neighbour-candidate", "neighbour-rule", "title-a", 1);
+    store.create_candidate(&neighbour).await.unwrap();
+
+    let rules = crate::LifecycleRuleSetStore::new(services.datastore());
+    rules
+        .delete_rule_set_if_unused("matched-rule")
+        .await
+        .expect("a rule that never acted is deletable with live candidates");
+
+    assert!(rules.get_rule_set("matched-rule").await.unwrap().is_none());
+    let remaining: Vec<String> =
+        sqlx::query_scalar("SELECT id FROM lifecycle_candidates ORDER BY id")
+            .fetch_all(services.pool())
+            .await
+            .unwrap();
+    assert_eq!(remaining, vec!["neighbour-candidate".to_string()]);
     services.pool().close().await;
     let _ = std::fs::remove_file(db);
 }

@@ -858,7 +858,7 @@ const nb: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Et handlingstrinn i livssyklusen som prøves på nytt, må øke forsøket sitt.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Denne livssyklusregelen har aktive kandidater eller handlingshistorikk; deaktiver den i stedet.",
+    "Denne livssyklusregelen har handlingshistorikk; deaktiver den i stedet.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Handlingstrinnet i livssyklusen samsvarer ikke med den lagrede sekvensidentiteten.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2514,7 +2514,7 @@ const nb: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Sletting av underelementer krever en episode eller sesong.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Denne regelen sporer titler nå, og å slette den ville fjerne dem sporløst. Sett den til «Deaktivert» i stedet, eller fjern kandidatene først.",
+    "Denne regelen sporer titler nå, og å slette den ville fjerne dem sporløst. Sett den til «Deaktivert» i stedet.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles har en Unmonitor-forutsetning som ikke er kompatibel.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
