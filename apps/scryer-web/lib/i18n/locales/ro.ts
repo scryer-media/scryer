@@ -10420,6 +10420,10 @@ const ro: LocaleDictionary = {
   "setup.restoreSetup": "Restaurare din copie de rezervă",
   "setup.restoreSetupDescription":
     "Încărcați un pachet de copie de rezervă Scryer și restaurați această instanță nouă.",
+  "setup.stepAppearance": "Aspect",
+  "setup.appearanceTitle": "Alegeți aspectul",
+  "setup.appearanceDescription":
+    "Alegeți un stil și culori pentru contul dvs. Le puteți schimba oricând din profilul dvs.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Căi media",
   "setup.stepPlugins": "Pluginuri",

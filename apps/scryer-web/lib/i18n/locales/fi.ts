@@ -10188,6 +10188,10 @@ const fi: LocaleDictionary = {
   "setup.restoreSetup": "Palauta varmuuskopiosta",
   "setup.restoreSetupDescription":
     "Lähetä Scryerin varmuuskopiopaketti ja palauta tämä uusi instanssi.",
+  "setup.stepAppearance": "Ulkoasu",
+  "setup.appearanceTitle": "Valitse ulkoasu",
+  "setup.appearanceDescription":
+    "Valitse tilillesi tyyli ja värit. Voit vaihtaa ne milloin tahansa profiilissasi.",
   "setup.stepPersona": "Persoona",
   "setup.stepMediaPaths": "Mediapolut",
   "setup.stepPlugins": "Liitännäiset",

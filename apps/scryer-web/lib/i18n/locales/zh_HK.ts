@@ -6692,6 +6692,10 @@ const zh_HK: LocaleDictionary = {
   "setup.importSetupDescription": "將現有配置導入 Scryer。",
   "setup.restoreSetup": "從備份還原",
   "setup.restoreSetupDescription": "上傳 Scryer 備份套件並還原此全新實例。",
+  "setup.stepAppearance": "外觀",
+  "setup.appearanceTitle": "選擇外觀",
+  "setup.appearanceDescription":
+    "為您的帳戶選擇樣式和顏色。您可以隨時在個人資料中更改。",
   "setup.stepPersona": "人格",
   "setup.stepMediaPaths": "媒體路徑",
   "setup.stepPlugins": "插件",

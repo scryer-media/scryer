@@ -10257,6 +10257,10 @@ const sv: LocaleDictionary = {
   "setup.restoreSetup": "Återställ från säkerhetskopia",
   "setup.restoreSetupDescription":
     "Ladda upp ett säkerhetskopieringspaket från Scryer och återställ den här nya instansen.",
+  "setup.stepAppearance": "Utseende",
+  "setup.appearanceTitle": "Välj utseende",
+  "setup.appearanceDescription":
+    "Välj en stil och färger för ditt konto. Du kan ändra dem när som helst i din profil.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediesökvägar",
   "setup.stepPlugins": "Plugin",

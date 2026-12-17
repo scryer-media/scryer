@@ -10050,6 +10050,10 @@ const tr: LocaleDictionary = {
   "setup.restoreSetup": "Yedekten geri yükle",
   "setup.restoreSetupDescription":
     "Bir Scryer yedek paketi yükleyin ve bu yeni kurulumu geri yükleyin.",
+  "setup.stepAppearance": "Görünüm",
+  "setup.appearanceTitle": "Görünümünüzü seçin",
+  "setup.appearanceDescription":
+    "Hesabınız için bir stil ve renkler seçin. Bunları istediğiniz zaman profilinizden değiştirebilirsiniz.",
   "setup.stepPersona": "Kişilik",
   "setup.stepMediaPaths": "Medya yolları",
   "setup.stepPlugins": "Eklentiler",

@@ -7239,6 +7239,10 @@ const cs: LocaleDictionary = {
   "setup.restoreSetup": "Obnovit ze zálohy",
   "setup.restoreSetupDescription":
     "Nahrajte balíček zálohy Scryeru a obnovte tuto novou instanci.",
+  "setup.stepAppearance": "Vzhled",
+  "setup.appearanceTitle": "Zvolte si vzhled",
+  "setup.appearanceDescription":
+    "Vyberte styl a barvy pro svůj účet. Kdykoli je můžete změnit ve svém profilu.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediální cesty",
   "setup.stepPlugins": "Pluginy",

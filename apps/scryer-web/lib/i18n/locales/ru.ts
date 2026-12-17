@@ -4150,6 +4150,10 @@ const ru: LocaleDictionary = {
   "setup.restoreSetup": "Восстановить из резервной копии",
   "setup.restoreSetupDescription":
     "Загрузите резервную копию Scryer и восстановите этот новый экземпляр.",
+  "setup.stepAppearance": "Внешний вид",
+  "setup.appearanceTitle": "Выберите оформление",
+  "setup.appearanceDescription":
+    "Выберите стиль и цвета для своей учётной записи. Их можно изменить в любой момент в профиле.",
   "setup.stepPersona": "Профиль",
   "setup.stepMediaPaths": "Пути к медиафайлам",
   "setup.stepPlugins": "Плагины",

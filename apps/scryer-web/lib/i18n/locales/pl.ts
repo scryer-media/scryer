@@ -10314,6 +10314,10 @@ const pl: LocaleDictionary = {
   "setup.restoreSetup": "Przywróć z kopii zapasowej",
   "setup.restoreSetupDescription":
     "Prześlij pakiet kopii zapasowej Scryera i przywróć tę nową instancję.",
+  "setup.stepAppearance": "Wygląd",
+  "setup.appearanceTitle": "Wybierz wygląd",
+  "setup.appearanceDescription":
+    "Wybierz styl i kolory dla swojego konta. Możesz je zmienić w dowolnym momencie w swoim profilu.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Ścieżki mediów",
   "setup.stepPlugins": "Wtyczki",

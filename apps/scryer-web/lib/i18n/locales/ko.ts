@@ -9874,6 +9874,10 @@ const ko: LocaleDictionary = {
   "setup.restoreSetup": "백업에서 복원",
   "setup.restoreSetupDescription":
     "Scryer 백업 번들을 업로드하여 이 새 인스턴스를 복원합니다.",
+  "setup.stepAppearance": "모양",
+  "setup.appearanceTitle": "모양 선택",
+  "setup.appearanceDescription":
+    "계정의 스타일과 색상을 선택하세요. 프로필에서 언제든지 변경할 수 있습니다.",
   "setup.stepPersona": "페르소나",
   "setup.stepMediaPaths": "미디어 경로",
   "setup.stepPlugins": "플러그인",

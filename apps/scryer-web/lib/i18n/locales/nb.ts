@@ -10241,6 +10241,10 @@ const nb: LocaleDictionary = {
   "setup.restoreSetup": "Gjenopprett fra sikkerhetskopi",
   "setup.restoreSetupDescription":
     "Last opp en Scryer-sikkerhetskopipakke og gjenopprett denne nye instansen.",
+  "setup.stepAppearance": "Utseende",
+  "setup.appearanceTitle": "Velg utseende",
+  "setup.appearanceDescription":
+    "Velg en stil og farger for kontoen din. Du kan endre dem når som helst i profilen din.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediestier",
   "setup.stepPlugins": "Programtillegg",

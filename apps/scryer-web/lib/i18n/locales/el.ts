@@ -10441,6 +10441,10 @@ const el: LocaleDictionary = {
   "setup.restoreSetup": "Επαναφορά από αντίγραφο ασφαλείας",
   "setup.restoreSetupDescription":
     "Ανεβάστε ένα πακέτο αντιγράφου ασφαλείας του Scryer και επαναφέρετε αυτή τη νέα εγκατάσταση.",
+  "setup.stepAppearance": "Εμφάνιση",
+  "setup.appearanceTitle": "Επιλέξτε την εμφάνισή σας",
+  "setup.appearanceDescription":
+    "Επιλέξτε στυλ και χρώματα για τον λογαριασμό σας. Μπορείτε να τα αλλάξετε οποιαδήποτε στιγμή από το προφίλ σας.",
   "setup.stepPersona": "Προφίλ βαθμολόγησης",
   "setup.stepMediaPaths": "Διαδρομές πολυμέσων",
   "setup.stepPlugins": "Πρόσθετα",

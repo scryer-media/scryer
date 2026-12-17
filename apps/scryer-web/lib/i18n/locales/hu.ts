@@ -10249,6 +10249,10 @@ const hu: LocaleDictionary = {
   "setup.restoreSetup": "Visszaállítás biztonsági mentésből",
   "setup.restoreSetupDescription":
     "Scryer-biztonságimentés-csomag feltöltése és ennek az új példánynak a visszaállítása.",
+  "setup.stepAppearance": "Megjelenés",
+  "setup.appearanceTitle": "Válassza ki a megjelenést",
+  "setup.appearanceDescription":
+    "Válasszon stílust és színeket a fiókjához. Bármikor módosíthatja őket a profiljában.",
   "setup.stepPersona": "Perszóna",
   "setup.stepMediaPaths": "Médiaútvonalak",
   "setup.stepPlugins": "Bővítmények",

@@ -10025,6 +10025,10 @@ const en: LocaleDictionary = {
   "setup.restoreSetup": "Restore from Backup",
   "setup.restoreSetupDescription":
     "Upload a Scryer backup bundle and restore this fresh instance.",
+  "setup.stepAppearance": "Appearance",
+  "setup.appearanceTitle": "Choose your look",
+  "setup.appearanceDescription":
+    "Pick a style and colors for your account. You can change them any time in your profile.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Media Paths",
   "setup.stepPlugins": "Plugins",

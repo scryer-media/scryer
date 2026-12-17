@@ -10155,6 +10155,10 @@ const nl: LocaleDictionary = {
   "setup.restoreSetup": "Herstellen vanuit backup",
   "setup.restoreSetupDescription":
     "Upload een Scryer-backupbundle en herstel deze nieuwe instantie.",
+  "setup.stepAppearance": "Weergave",
+  "setup.appearanceTitle": "Kies je weergave",
+  "setup.appearanceDescription":
+    "Kies een stijl en kleuren voor je account. Je kunt ze altijd wijzigen in je profiel.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediapaden",
   "setup.stepPlugins": "Plugins",

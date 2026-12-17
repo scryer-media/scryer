@@ -10299,6 +10299,10 @@ const fr: LocaleDictionary = {
   "setup.restoreSetup": "Restaurer depuis une sauvegarde",
   "setup.restoreSetupDescription":
     "Envoyez une archive de sauvegarde Scryer et restaurez cette nouvelle instance.",
+  "setup.stepAppearance": "Apparence",
+  "setup.appearanceTitle": "Choisissez votre apparence",
+  "setup.appearanceDescription":
+    "Choisissez un style et des couleurs pour votre compte. Vous pourrez les modifier à tout moment dans votre profil.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Chemins des médias",
   "setup.stepPlugins": "Plugins",

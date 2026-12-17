@@ -10224,6 +10224,10 @@ const uk: LocaleDictionary = {
   "setup.restoreSetup": "Відновити з резервної копії",
   "setup.restoreSetupDescription":
     "Вивантажте пакет резервної копії Scryer і відновіть цей новий екземпляр.",
+  "setup.stepAppearance": "Вигляд",
+  "setup.appearanceTitle": "Виберіть оформлення",
+  "setup.appearanceDescription":
+    "Виберіть стиль і кольори для свого облікового запису. Їх можна змінити будь-коли в профілі.",
   "setup.stepPersona": "Персона",
   "setup.stepMediaPaths": "Шляхи до медіа",
   "setup.stepPlugins": "Плагіни",

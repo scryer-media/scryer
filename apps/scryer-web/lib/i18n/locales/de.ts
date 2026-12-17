@@ -10212,6 +10212,10 @@ const de: LocaleDictionary = {
   "setup.restoreSetup": "Aus Sicherung wiederherstellen",
   "setup.restoreSetupDescription":
     "Lade ein Scryer-Sicherungspaket hoch und stelle diese neue Instanz wieder her.",
+  "setup.stepAppearance": "Darstellung",
+  "setup.appearanceTitle": "Wähle dein Erscheinungsbild",
+  "setup.appearanceDescription":
+    "Wähle einen Stil und Farben für dein Konto. Du kannst sie jederzeit in deinem Profil ändern.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Medienpfade",
   "setup.stepPlugins": "Plugins",

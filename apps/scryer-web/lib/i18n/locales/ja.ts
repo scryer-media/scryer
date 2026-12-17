@@ -10125,6 +10125,10 @@ const ja: LocaleDictionary = {
   "setup.restoreSetup": "バックアップから復元",
   "setup.restoreSetupDescription":
     "Scryer のバックアップバンドルをアップロードして、この新しいインスタンスに復元します。",
+  "setup.stepAppearance": "外観",
+  "setup.appearanceTitle": "外観を選択",
+  "setup.appearanceDescription":
+    "アカウントのスタイルと色を選択します。プロフィールからいつでも変更できます。",
   "setup.stepPersona": "ペルソナ",
   "setup.stepMediaPaths": "メディアパス",
   "setup.stepPlugins": "プラグイン",

@@ -9003,6 +9003,10 @@ const zh_CN: LocaleDictionary = {
   "setup.importSetupDescription": "将现有配置导入 Scryer。",
   "setup.restoreSetup": "从备份还原",
   "setup.restoreSetupDescription": "上传 Scryer 备份套件并还原此全新实例。",
+  "setup.stepAppearance": "外观",
+  "setup.appearanceTitle": "选择外观",
+  "setup.appearanceDescription":
+    "为您的账号选择样式和颜色。您可以随时在个人资料中更改。",
   "setup.stepPersona": "人格",
   "setup.stepMediaPaths": "媒体路径",
   "setup.stepPlugins": "插件",

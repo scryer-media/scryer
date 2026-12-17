@@ -10203,6 +10203,10 @@ const sr: LocaleDictionary = {
   "setup.restoreSetup": "Врати из резервне копије",
   "setup.restoreSetupDescription":
     "Отпремите Scryer пакет резервне копије и вратите ову нову инстанцу.",
+  "setup.stepAppearance": "Изглед",
+  "setup.appearanceTitle": "Изаберите изглед",
+  "setup.appearanceDescription":
+    "Изаберите стил и боје за свој налог. Можете их променити у било ком тренутку у свом профилу.",
   "setup.stepPersona": "Персона",
   "setup.stepMediaPaths": "Медијске путање",
   "setup.stepPlugins": "Додаци",

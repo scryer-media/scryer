@@ -10242,6 +10242,10 @@ const da: LocaleDictionary = {
   "setup.restoreSetup": "Gendan fra sikkerhedskopi",
   "setup.restoreSetupDescription":
     "Upload en Scryer-sikkerhedskopipakke, og gendan denne nye instans.",
+  "setup.stepAppearance": "Udseende",
+  "setup.appearanceTitle": "Vælg dit udseende",
+  "setup.appearanceDescription":
+    "Vælg en stil og farver til din konto. Du kan altid ændre dem i din profil.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediestier",
   "setup.stepPlugins": "Plugins",
