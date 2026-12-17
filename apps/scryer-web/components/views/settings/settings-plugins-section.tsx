@@ -20,7 +20,6 @@ import { IconButton } from "@/components/ui/icon-button";
 import { TextActionButton } from "@/components/ui/text-action-button";
 import { CheckboxField } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Progress } from "@/components/ui/progress";
 import { SingleSelectField } from "@/components/ui/select";
@@ -948,19 +947,12 @@ export function SettingsPluginsSection({
         </div>
       )}
 
-      <section className={PANEL_CLASS} id="settings-plugins-auto-update">
-        <div
-          className={`${PANEL_BODY_CLASS} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}
-        >
-          <div className="space-y-1">
-            <Label htmlFor="settings-plugins-auto-update-toggle">
-              {t("settings.pluginAutoUpdateEnabled")}
-            </Label>
-            <p className={`text-xs ${PLUGIN_MUTED_TEXT_CLASS}`}>
-              {t("settings.pluginAutoUpdateEnabledHelp")}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
+      <Panel
+        id="settings-plugins-auto-update"
+        title={t("settings.pluginAutoUpdateEnabled")}
+        description={t("settings.pluginAutoUpdateEnabledHelp")}
+        actions={
+          <>
             {autoUpdateSaving ? <LoadingMark className="h-4 w-4" /> : null}
             <SettingsToggleSwitch
               id="settings-plugins-auto-update-toggle"
@@ -969,9 +961,9 @@ export function SettingsPluginsSection({
               ariaLabel={t("settings.pluginAutoUpdateEnabled")}
               onChange={onAutoUpdateEnabledChange}
             />
-          </div>
-        </div>
-      </section>
+          </>
+        }
+      />
 
       {initialLoading ? (
         <div

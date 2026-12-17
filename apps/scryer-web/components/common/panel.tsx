@@ -1,6 +1,11 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { PANEL_BODY_CLASS, PANEL_CLASS, PANEL_HEADER_CLASS, PANEL_TITLE_CLASS } from "@/lib/utils/panel-styles";
+import {
+  PANEL_BODY_CLASS,
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
 type PanelProps = Omit<ComponentProps<"section">, "title"> & {
   /** Shown in the header strip. With no title, actions or description the panel has no header. */
@@ -34,20 +39,23 @@ export function Panel({
             "flex flex-wrap items-center justify-between gap-x-4 gap-y-2",
           )}
         >
-          <div className="min-w-0 space-y-1">
+          {/* The column is as wide as its title. The description adds no
+              width of its own and wraps in the room the actions leave, so
+              a long description never pushes the actions onto a new row. */}
+          <div className="min-w-0 flex-auto space-y-1">
             {title != null ? (
               <h2 className={cn(PANEL_TITLE_CLASS, "flex items-center gap-2")}>
                 {title}
               </h2>
             ) : null}
             {description != null ? (
-              <div className="text-xs text-[var(--scry-muted3)]">
+              <div className="text-xs text-[var(--scry-muted3)] [contain:inline-size]">
                 {description}
               </div>
             ) : null}
           </div>
           {actions != null ? (
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
               {actions}
             </div>
           ) : null}
