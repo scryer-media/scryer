@@ -179,6 +179,19 @@ fn clearable(table: &str) -> String {
     )
 }
 
+/// Whether two image addresses name the same image, compared in the form
+/// the image store keeps them.
+fn same_image_address(left: Option<&str>, right: Option<&str>) -> bool {
+    let normalize = |url: &str| {
+        crate::media::images::normalize_title_image_source_url(url)
+            .unwrap_or_else(|_| url.trim().to_string())
+    };
+    match (left, right) {
+        (Some(left), Some(right)) => normalize(left) == normalize(right),
+        _ => false,
+    }
+}
+
 fn is_remote_url(url: &str) -> bool {
     let url = url.trim();
     url.starts_with("https://") || url.starts_with("http://")
@@ -2890,13 +2903,18 @@ impl PosterOverlayRepository for PosterOverlayStore {
         .collect()
     }
 
-    async fn active_output_hash(&self, title_id: &str) -> AppResult<Option<String>> {
-        Ok(SqlRuntime::fetch_optional(
+    async fn active_output_hash(
+        &self,
+        title_id: &str,
+        presented_url: Option<&str>,
+    ) -> AppResult<Option<String>> {
+        let Some(row) = SqlRuntime::fetch_optional(
             self.read(),
-            "SELECT s.output_hash
+            "SELECT s.output_hash, s.source_identity, t.poster_url, ti.source_url
                FROM poster_overlay_state s
                JOIN titles t ON t.id = s.title_id
                LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+               LEFT JOIN title_images ti ON ti.title_id = s.title_id AND ti.kind = 'poster'
               WHERE s.title_id = {} AND s.output_hash IS NOT NULL
                 AND (pol.enabled = {}
                      OR (s.countdown_only = {} AND s.served_countdown = {}))",
@@ -2908,8 +2926,38 @@ impl PosterOverlayRepository for PosterOverlayStore {
             ],
         )
         .await?
-        .map(|row| row.text("output_hash"))
-        .transpose()?)
+        else {
+            return Ok(None);
+        };
+        let poster_url = row.opt_text("poster_url")?;
+        if let Some(presented_url) = presented_url
+            && !same_image_address(Some(presented_url), poster_url.as_deref())
+        {
+            return Ok(None);
+        }
+        // The overlay must be drawn on the image the renderer draws on (see
+        // `load_inputs_many`): the stored image's address, else, before any
+        // image is stored, the remote poster address. A poster address the
+        // artwork job has not adopted yet keeps the last overlay of the
+        // stored image until adoption redraws it.
+        let current_url = match row.opt_text("source_url")? {
+            Some(url) => Some(url),
+            None => poster_url.filter(|url| is_remote_url(url)),
+        };
+        let drawn_on = row.opt_text("source_identity")?;
+        let current = match (current_url.as_deref(), drawn_on.as_deref()) {
+            (Some(url), Some(identity)) => {
+                let is_of = scryer_application::overlays::poster_source_identity_is_of;
+                is_of(identity, url.trim())
+                    || crate::media::images::normalize_title_image_source_url(url)
+                        .is_ok_and(|normalized| is_of(identity, &normalized))
+            }
+            _ => false,
+        };
+        if !current {
+            return Ok(None);
+        }
+        Ok(Some(row.text("output_hash")?))
     }
 
     async fn restore_presented_poster_versions(

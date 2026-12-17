@@ -16581,6 +16581,34 @@ const pt_BR: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Remover {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "O host e seus mapeamentos de armazenamento saem desta lista. Nada é alterado no host.",
+  "titleArtwork.rowLabel": "Imagens",
+  "titleArtwork.poster": "Pôster",
+  "titleArtwork.background": "Fundo",
+  "titleArtwork.automatic": "Automático",
+  "titleArtwork.chosenByYou": "Escolhido por você",
+  "titleArtwork.change": "Alterar",
+  "titleArtwork.changeArtwork": "Alterar imagem",
+  "titleArtwork.dialogTitle": "Escolher imagem",
+  "titleArtwork.useAutomatic": "Usar automático",
+  "titleArtwork.usePoster": "Usar este pôster",
+  "titleArtwork.useBackground": "Usar este fundo",
+  "titleArtwork.noText": "Sem texto",
+  "titleArtwork.unavailable": "Indisponível",
+  "titleArtwork.noLongerListed": "Não está mais na lista",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Nenhuma imagem disponível",
+  "titleArtwork.loadFailed": "Não foi possível carregar as imagens.",
+  "titleArtwork.saveFailed": "Não foi possível alterar a imagem.",
+  "titleArtwork.languageFilter": "Filtrar por idioma",
+  "titleArtwork.optionLabel": "Imagem do {{source}}, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "Imagem do {{source}}, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Essa imagem não está mais salva para este título. A lista foi recarregada; escolha novamente.",
+  "titleArtwork.refusal.unavailable":
+    "O servidor de imagens não fornece mais essa imagem. Escolha outra.",
+  "titleArtwork.refusal.fetchFailed":
+    "Não foi possível buscar essa imagem agora. Nada foi alterado; tente novamente em instantes.",
 };
 
 export default pt_BR;

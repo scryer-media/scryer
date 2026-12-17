@@ -224,6 +224,9 @@ impl HttpTitleImageProcessor {
             ));
         }
 
+        if let Some(gone) = super::image_source_gone(response.status()) {
+            return Err(gone);
+        }
         if !response.status().is_success() {
             return Err(AppError::Repository(format!(
                 "title image fetch failed with status {}",

@@ -16471,6 +16471,34 @@ const nl: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "{{name}} verwijderen?",
   "transcoding.sshHosts.removeHelp":
     "De host en zijn opslagkoppelingen verdwijnen uit deze lijst. Op de host verandert niets.",
+  "titleArtwork.rowLabel": "Artwork",
+  "titleArtwork.poster": "Poster",
+  "titleArtwork.background": "Achtergrond",
+  "titleArtwork.automatic": "Automatisch",
+  "titleArtwork.chosenByYou": "Door jou gekozen",
+  "titleArtwork.change": "Wijzigen",
+  "titleArtwork.changeArtwork": "Artwork wijzigen",
+  "titleArtwork.dialogTitle": "Artwork kiezen",
+  "titleArtwork.useAutomatic": "Automatisch gebruiken",
+  "titleArtwork.usePoster": "Deze poster gebruiken",
+  "titleArtwork.useBackground": "Deze achtergrond gebruiken",
+  "titleArtwork.noText": "Zonder tekst",
+  "titleArtwork.unavailable": "Niet beschikbaar",
+  "titleArtwork.noLongerListed": "Niet meer vermeld",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Geen artwork beschikbaar",
+  "titleArtwork.loadFailed": "Het artwork kon niet worden geladen.",
+  "titleArtwork.saveFailed": "Het artwork kon niet worden gewijzigd.",
+  "titleArtwork.languageFilter": "Filteren op taal",
+  "titleArtwork.optionLabel": "{{source}}-artwork, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "{{source}}-artwork, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Dit artwork is niet meer opgeslagen voor deze titel. De lijst is opnieuw geladen; kies opnieuw.",
+  "titleArtwork.refusal.unavailable":
+    "De afbeeldingshost levert dit artwork niet meer. Kies een ander.",
+  "titleArtwork.refusal.fetchFailed":
+    "Het artwork kon nu niet worden opgehaald. Er is niets gewijzigd; probeer het zo opnieuw.",
 };
 
 export default nl;

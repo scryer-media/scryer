@@ -308,7 +308,12 @@ impl AppUseCase {
                     summary.missing_artwork_results += 1;
                     summary.missing_incoming_image_urls += 1;
                 }
-                if let Some(update) = title_artwork_update(title, poster_url, background_url) {
+                if let Some(update) = title_artwork_update(
+                    title,
+                    poster_url,
+                    background_url,
+                    Some(&movie.artworks),
+                ) {
                     title_updates.push(update);
                 }
             }
@@ -337,6 +342,7 @@ impl AppUseCase {
                         self.collect_series_artwork_updates(
                             title,
                             &urls,
+                            &series.artworks,
                             &mut summary,
                             &mut title_updates,
                             &mut episode_updates,
@@ -377,6 +383,7 @@ impl AppUseCase {
         &self,
         title: &Title,
         urls: &crate::SeriesArtworkUrls,
+        artworks: &[crate::TitleArtworkListing],
         summary: &mut TitleImageCacheRefreshSummary,
         title_updates: &mut Vec<TitleArtworkUrlUpdate>,
         episode_updates: &mut Vec<EpisodeImageUrlUpdate>,
@@ -394,6 +401,7 @@ impl AppUseCase {
             title,
             urls.poster_url.as_ref(),
             urls.background_url.as_ref(),
+            Some(artworks),
         ) {
             title_updates.push(update);
         }
@@ -499,6 +507,7 @@ fn title_artwork_update(
     title: &Title,
     incoming_poster_url: Option<&String>,
     incoming_background_url: Option<&String>,
+    artworks: Option<&[crate::TitleArtworkListing]>,
 ) -> Option<TitleArtworkUrlUpdate> {
     let current_poster = title
         .poster_source_url
@@ -515,7 +524,10 @@ fn title_artwork_update(
         .cloned()
         .or(current_background.clone());
 
-    if next_poster == current_poster && next_background == current_background {
+    // SMG's artworks always go to the store, which writes only what differs:
+    // they decide the addresses when the title has any.
+    if artworks.is_none() && next_poster == current_poster && next_background == current_background
+    {
         return None;
     }
 
@@ -523,6 +535,7 @@ fn title_artwork_update(
         title_id: title.id.clone(),
         poster_url: next_poster,
         background_url: next_background,
+        artworks: artworks.map(<[_]>::to_vec),
     })
 }
 
@@ -622,7 +635,7 @@ mod title_image_cache_refresh_tests {
     fn title_artwork_update_preserves_existing_urls_when_incoming_is_missing() {
         let title = test_title();
 
-        assert!(title_artwork_update(&title, None, None).is_none());
+        assert!(title_artwork_update(&title, None, None, None).is_none());
     }
 
     #[test]
@@ -630,7 +643,7 @@ mod title_image_cache_refresh_tests {
         let title = test_title();
         let incoming_poster = "https://new.example/poster.jpg".to_string();
 
-        let update = title_artwork_update(&title, Some(&incoming_poster), None)
+        let update = title_artwork_update(&title, Some(&incoming_poster), None, None)
             .expect("changed poster should create update");
 
         assert_eq!(update.title_id, "title-1");

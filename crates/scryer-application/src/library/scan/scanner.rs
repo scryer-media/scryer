@@ -767,6 +767,8 @@ pub struct MovieMetadata {
     pub overview: String,
     pub poster_url: String,
     pub background_url: Option<String>,
+    /// Every poster and background SMG lists, in its order.
+    pub artworks: Vec<crate::TitleArtworkListing>,
     pub language: String,
     pub original_language: Option<String>,
     pub runtime_minutes: i32,
@@ -853,6 +855,8 @@ pub struct SeriesMetadata {
     pub runtime_minutes: i32,
     pub poster_url: String,
     pub background_url: Option<String>,
+    /// Every poster and background SMG lists, in its order.
+    pub artworks: Vec<crate::TitleArtworkListing>,
     pub original_language: Option<String>,
     pub country: String,
     pub canonical_tags: Vec<CanonicalMediaTag>,

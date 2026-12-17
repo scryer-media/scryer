@@ -56,7 +56,13 @@ const PROXY_VARIANTS: [(&str, &[ImageProxyVariant]); 4] = [
         "poster",
         &[variant("w250", 300, "w300"), variant("w70", 70, "w92")],
     ),
-    ("fanart", &[variant("w1280", 1280, "w1280")]),
+    (
+        "fanart",
+        &[
+            variant("w1280", 1280, "w1280"),
+            variant("w300", 300, "w300"),
+        ],
+    ),
     ("episode_still", &[variant("w300", 300, "w300")]),
     ("person", &[variant("w185", 185, "w185")]),
 ];
@@ -176,6 +182,7 @@ mod tests {
                 ("poster", "w250", 300, "w300"),
                 ("poster", "w70", 70, "w92"),
                 ("fanart", "w1280", 1280, "w1280"),
+                ("fanart", "w300", 300, "w300"),
                 ("episode_still", "w300", 300, "w300"),
                 ("person", "w185", 185, "w185"),
             ]

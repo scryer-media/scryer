@@ -306,6 +306,7 @@ mod tests {
                         credits: None,
                         content_ratings: None,
                         awards: None,
+                        artworks: None,
                         extra_external_ids: Vec::new(),
                         extra_tags: Vec::new(),
                         removed_tag_prefixes: Vec::new(),

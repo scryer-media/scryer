@@ -172,6 +172,11 @@ pub struct TitleMetadataUpdate {
     /// Complete credit set returned by SMG. `Some(vec![])` clears the stale cache;
     /// `None` leaves the existing rows untouched for callers that do not hydrate.
     pub credits: Option<Vec<TitleCredit>>,
+    /// Every poster and background SMG lists for the title, in its order.
+    /// `Some` replaces the stored artworks and lets them decide the title's
+    /// addresses, `poster_url` and `background_url` being SMG's own pick;
+    /// `None` keeps the stored artworks and writes the two addresses as given.
+    pub artworks: Option<Vec<TitleArtworkListing>>,
     /// Additional external IDs to merge onto the title (e.g. MAL, AniList from anime mappings).
     pub extra_external_ids: Vec<ExternalId>,
     /// Additional tags to merge onto the title (e.g. MAL score, anime media type).
@@ -886,7 +891,7 @@ pub struct DownloadQueueCommandRecord {
     pub updated_at: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TitleImageKind {
     Poster,
@@ -939,6 +944,32 @@ pub struct TitleImageSourceResult {
     pub variants: Vec<TitleImageVariantRecord>,
 }
 
+/// What storing a fetched title image did.
+#[derive(Clone, Debug)]
+pub struct TitleImageUpsert {
+    /// `false` when the title presents another address by now and nothing
+    /// was stored.
+    pub stored: bool,
+    /// The change event, appended when the presented image changed.
+    pub event: Option<scryer_domain::DomainEvent>,
+}
+
+impl TitleImageUpsert {
+    pub fn stored(event: Option<scryer_domain::DomainEvent>) -> Self {
+        Self {
+            stored: true,
+            event,
+        }
+    }
+
+    pub fn superseded() -> Self {
+        Self {
+            stored: false,
+            event: None,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct TitleImageSyncTask {
     pub title_id: String,
@@ -952,6 +983,97 @@ pub struct TitleImageBlob {
     pub content_type: String,
     pub etag: String,
     pub bytes: Vec<u8>,
+}
+
+/// The variants Scryer stores of a title's poster and background, in the
+/// order the nightly artwork run fills them: key and width.
+pub const TITLE_IMAGE_VARIANTS: &[(TitleImageKind, &str, u32)] = &[
+    (TitleImageKind::Poster, "w250", 250),
+    (TitleImageKind::Poster, "w70", 70),
+    (TitleImageKind::Fanart, "w1280", 1280),
+];
+
+/// Every variant stored for `kind`.
+pub fn title_image_variant_specs(kind: TitleImageKind) -> Vec<TitleImageVariantSpec> {
+    TITLE_IMAGE_VARIANTS
+        .iter()
+        .filter(|(candidate, _, _)| *candidate == kind)
+        .map(|(_, variant_key, width)| TitleImageVariantSpec {
+            variant_key: (*variant_key).to_string(),
+            width: *width,
+        })
+        .collect()
+}
+
+/// Most artworks kept for one title and kind. The gateway lists them in rank
+/// order; past this many, the lowest ranks are kept.
+pub const TITLE_ARTWORK_LIMIT_PER_KIND: usize = 500;
+
+/// One artwork the metadata gateway lists for a title, as hydration hands it
+/// to the catalog. `rank` orders it within its kind, lowest first.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleArtworkListing {
+    pub kind: TitleImageKind,
+    pub url: String,
+    pub thumbnail_url: Option<String>,
+    pub source: String,
+    pub language: Option<String>,
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+    pub rank: i32,
+}
+
+/// One stored artwork of a title, with what the picker shows about it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleArtworkRecord {
+    pub id: String,
+    pub title_id: String,
+    pub kind: TitleImageKind,
+    pub url: String,
+    pub thumbnail_url: Option<String>,
+    pub source: String,
+    pub language: Option<String>,
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+    pub rank: i32,
+    /// Whether the gateway still lists it. A chosen artwork the gateway
+    /// stopped listing is kept, unlisted, so the choice still resolves.
+    pub listed: bool,
+    /// Set when the image host answered that the image is gone.
+    pub unavailable: bool,
+}
+
+/// A title's artworks of one kind, in rank order, and its choice.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TitleArtworkCatalog {
+    pub artworks: Vec<TitleArtworkRecord>,
+    /// The id of the chosen artwork, when a choice is saved.
+    pub chosen_artwork_id: Option<String>,
+}
+
+/// What the catalog says a title's address of one kind should be, when a
+/// rule picked one: the chosen artwork, else the best listed one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleArtworkResolution {
+    pub kind: TitleImageKind,
+    /// The address the title holds after the resolution.
+    pub url: Option<String>,
+    /// Whether the title's address changed.
+    pub changed: bool,
+}
+
+/// The identity of one artwork: the title, the kind and the address.
+pub fn title_artwork_id(title_id: &str, kind: TitleImageKind, url: &str) -> String {
+    crate::helpers::blake3_identity_hex_of_parts(
+        crate::helpers::HashDomain::TitleArtworkIdentity,
+        &[
+            title_id.as_bytes(),
+            &[0u8],
+            kind.as_str().as_bytes(),
+            &[0u8],
+            url.as_bytes(),
+        ],
+    )
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

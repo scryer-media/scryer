@@ -16196,6 +16196,34 @@ const cs: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Odebrat {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Hostitel a jeho mapování úložiště zmizí z tohoto seznamu. Na hostiteli se nic nezmění.",
+  "titleArtwork.rowLabel": "Grafika",
+  "titleArtwork.poster": "Plakát",
+  "titleArtwork.background": "Pozadí",
+  "titleArtwork.automatic": "Automaticky",
+  "titleArtwork.chosenByYou": "Vybráno vámi",
+  "titleArtwork.change": "Změnit",
+  "titleArtwork.changeArtwork": "Změnit grafiku",
+  "titleArtwork.dialogTitle": "Vybrat grafiku",
+  "titleArtwork.useAutomatic": "Použít automatickou",
+  "titleArtwork.usePoster": "Použít tento plakát",
+  "titleArtwork.useBackground": "Použít toto pozadí",
+  "titleArtwork.noText": "Bez textu",
+  "titleArtwork.unavailable": "Nedostupné",
+  "titleArtwork.noLongerListed": "Již není v nabídce",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Žádná grafika není k dispozici",
+  "titleArtwork.loadFailed": "Grafiku se nepodařilo načíst.",
+  "titleArtwork.saveFailed": "Grafiku se nepodařilo změnit.",
+  "titleArtwork.languageFilter": "Filtrovat podle jazyka",
+  "titleArtwork.optionLabel": "Grafika {{source}}, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "Grafika {{source}}, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Tato grafika už u tohoto titulu není uložena. Seznam byl znovu načten; vyberte znovu.",
+  "titleArtwork.refusal.unavailable":
+    "Server s obrázky tuto grafiku už neposkytuje. Vyberte jinou.",
+  "titleArtwork.refusal.fetchFailed":
+    "Grafiku teď nelze stáhnout. Nic se nezměnilo; zkuste to za chvíli znovu.",
 };
 
 export default cs;

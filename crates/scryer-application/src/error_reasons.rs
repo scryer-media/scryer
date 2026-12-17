@@ -622,6 +622,12 @@ pub mod external_import {
 pub mod catalog {
     /// The title was not found.
     pub const TITLE_NOT_FOUND: &str = "TITLE_NOT_FOUND";
+    /// The artwork is not one of the title's stored artworks of that kind.
+    pub const TITLE_ARTWORK_NOT_FOUND: &str = "TITLE_ARTWORK_NOT_FOUND";
+    /// The image host no longer serves the artwork, so it cannot be used.
+    pub const TITLE_ARTWORK_UNAVAILABLE: &str = "TITLE_ARTWORK_UNAVAILABLE";
+    /// The artwork could not be fetched right now; nothing changed.
+    pub const TITLE_ARTWORK_FETCH_FAILED: &str = "TITLE_ARTWORK_FETCH_FAILED";
     /// Search query is required.
     pub const SEARCH_QUERY_REQUIRED: &str = "CATALOG_SEARCH_QUERY_REQUIRED";
     /// A raw page read must explicitly select exactly one source.
@@ -858,6 +864,9 @@ pub mod catalog {
         ADDITIONAL_FILE_QUEUEING_REQUIRES_TITLE_EPISODE_SCOPE,
         BLOCKLIST_ENTRY_NOT_FOUND,
         ADDITIONAL_FILE_QUEUEING_CANNOT_REPLACE_EXISTING_MEDIA,
+        TITLE_ARTWORK_NOT_FOUND,
+        TITLE_ARTWORK_UNAVAILABLE,
+        TITLE_ARTWORK_FETCH_FAILED,
         RELEASE_SIZE_DOES_NOT_MATCH_SIGNED_CANDIDATE,
         RELEASE_NO_PROTOCOL,
         DOWNLOAD_CLIENT_UNAVAILABLE,
@@ -6855,8 +6864,12 @@ pub mod media {
     pub const VIDEO_NOT_FOUND: &str = "MEDIA_VIDEO_NOT_FOUND";
     /// The media analysis result is invalid.
     pub const ANALYSIS_INVALID: &str = "MEDIA_ANALYSIS_INVALID";
+    /// An image host answered that the address no longer serves an image
+    /// (HTTP 403, 404 or 410).
+    pub const IMAGE_SOURCE_GONE: &str = "MEDIA_IMAGE_SOURCE_GONE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        IMAGE_SOURCE_GONE,
         IMPORT_MATCHES_BAD_FILE,
         BAD_FILE_LOOKUP_FAILED,
         UPGRADE_REPLACES_BAD_FILE,

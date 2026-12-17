@@ -16766,6 +16766,34 @@ const el: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Αφαίρεση {{name}};",
   "transcoding.sshHosts.removeHelp":
     "Ο κεντρικός υπολογιστής και οι αντιστοιχίσεις αποθήκευσής του φεύγουν από αυτή τη λίστα. Τίποτα δεν αλλάζει στον κεντρικό υπολογιστή.",
+  "titleArtwork.rowLabel": "Εικαστικά",
+  "titleArtwork.poster": "Αφίσα",
+  "titleArtwork.background": "Φόντο",
+  "titleArtwork.automatic": "Αυτόματα",
+  "titleArtwork.chosenByYou": "Επιλογή σας",
+  "titleArtwork.change": "Αλλαγή",
+  "titleArtwork.changeArtwork": "Αλλαγή εικαστικού",
+  "titleArtwork.dialogTitle": "Επιλογή εικαστικού",
+  "titleArtwork.useAutomatic": "Χρήση αυτόματου",
+  "titleArtwork.usePoster": "Χρήση αυτής της αφίσας",
+  "titleArtwork.useBackground": "Χρήση αυτού του φόντου",
+  "titleArtwork.noText": "Χωρίς κείμενο",
+  "titleArtwork.unavailable": "Μη διαθέσιμο",
+  "titleArtwork.noLongerListed": "Δεν εμφανίζεται πλέον",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Δεν υπάρχουν διαθέσιμα εικαστικά",
+  "titleArtwork.loadFailed": "Δεν ήταν δυνατή η φόρτωση των εικαστικών.",
+  "titleArtwork.saveFailed": "Δεν ήταν δυνατή η αλλαγή του εικαστικού.",
+  "titleArtwork.languageFilter": "Φιλτράρισμα κατά γλώσσα",
+  "titleArtwork.optionLabel": "Εικαστικό {{source}}, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "Εικαστικό {{source}}, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Αυτό το εικαστικό δεν είναι πλέον αποθηκευμένο για αυτόν τον τίτλο. Η λίστα φορτώθηκε ξανά· επιλέξτε ξανά.",
+  "titleArtwork.refusal.unavailable":
+    "Ο διακομιστής εικόνων δεν διαθέτει πλέον αυτό το εικαστικό. Επιλέξτε άλλο.",
+  "titleArtwork.refusal.fetchFailed":
+    "Δεν ήταν δυνατή η λήψη του εικαστικού αυτή τη στιγμή. Δεν άλλαξε τίποτα· δοκιμάστε ξανά σε λίγο.",
 };
 
 export default el;

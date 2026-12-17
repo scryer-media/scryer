@@ -16395,6 +16395,34 @@ const da: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Fjern {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Værten og dens lagertilknytninger fjernes fra denne liste. Intet på værten ændres.",
+  "titleArtwork.rowLabel": "Billeder",
+  "titleArtwork.poster": "Plakat",
+  "titleArtwork.background": "Baggrund",
+  "titleArtwork.automatic": "Automatisk",
+  "titleArtwork.chosenByYou": "Valgt af dig",
+  "titleArtwork.change": "Skift",
+  "titleArtwork.changeArtwork": "Skift billede",
+  "titleArtwork.dialogTitle": "Vælg billede",
+  "titleArtwork.useAutomatic": "Brug automatisk",
+  "titleArtwork.usePoster": "Brug denne plakat",
+  "titleArtwork.useBackground": "Brug denne baggrund",
+  "titleArtwork.noText": "Ingen tekst",
+  "titleArtwork.unavailable": "Ikke tilgængelig",
+  "titleArtwork.noLongerListed": "Ikke længere på listen",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Ingen billeder tilgængelige",
+  "titleArtwork.loadFailed": "Billederne kunne ikke indlæses.",
+  "titleArtwork.saveFailed": "Billedet kunne ikke skiftes.",
+  "titleArtwork.languageFilter": "Filtrer efter sprog",
+  "titleArtwork.optionLabel": "{{source}}-billede, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "{{source}}-billede, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Det billede er ikke længere gemt for denne titel. Listen er indlæst igen; vælg igen.",
+  "titleArtwork.refusal.unavailable":
+    "Billedværten leverer ikke længere det billede. Vælg et andet.",
+  "titleArtwork.refusal.fetchFailed":
+    "Billedet kunne ikke hentes lige nu. Intet blev ændret; prøv igen om lidt.",
 };
 
 export default da;

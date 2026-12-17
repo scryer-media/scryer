@@ -168,6 +168,9 @@ pub struct TitleArtworkUrlUpdate {
     pub title_id: String,
     pub poster_url: Option<String>,
     pub background_url: Option<String>,
+    /// SMG's artworks for the title, under the contract of
+    /// [`crate::TitleMetadataUpdate::artworks`].
+    pub artworks: Option<Vec<crate::TitleArtworkListing>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -4647,7 +4650,7 @@ pub trait TitleImageRepository: Send + Sync {
         title_id: &str,
         result: TitleImageSourceResult,
         event: Option<NewDomainEvent>,
-    ) -> AppResult<Option<DomainEvent>>;
+    ) -> AppResult<crate::TitleImageUpsert>;
 
     async fn get_title_image_blob(
         &self,
@@ -4655,6 +4658,97 @@ pub trait TitleImageRepository: Send + Sync {
         kind: TitleImageKind,
         variant_key: &str,
     ) -> AppResult<Option<TitleImageBlob>>;
+
+    /// [`Self::get_title_image_blob`], but only while the stored image was
+    /// made from `source_url`: an address the title no longer presents is
+    /// never answered with the image of another.
+    async fn get_title_image_blob_for_source(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+        variant_key: &str,
+        source_url: &str,
+    ) -> AppResult<Option<TitleImageBlob>>;
+
+    /// A title's stored artworks of one kind, in rank order, with its choice.
+    /// At most [`crate::TITLE_ARTWORK_LIMIT_PER_KIND`] listed artworks, plus a
+    /// chosen one the gateway stopped listing.
+    async fn list_title_artworks(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+    ) -> AppResult<crate::TitleArtworkCatalog> {
+        let _ = (title_id, kind);
+        Ok(crate::TitleArtworkCatalog::default())
+    }
+
+    /// Whether the title has a choice of the kind that names an artwork it
+    /// holds.
+    async fn has_title_artwork_choice(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+    ) -> AppResult<bool> {
+        let _ = (title_id, kind);
+        Ok(false)
+    }
+
+    /// One stored artwork of the title and kind.
+    async fn get_title_artwork(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+        artwork_id: &str,
+    ) -> AppResult<Option<crate::TitleArtworkRecord>> {
+        let _ = (title_id, kind, artwork_id);
+        Ok(None)
+    }
+
+    /// Save a choice in one transaction: the artwork's gone mark is cleared,
+    /// the choice saved, the title's address resolved to it and `adopted`,
+    /// the image fetched from it, stored. `event` is written with them when
+    /// the presented image changed.
+    async fn choose_title_artwork(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+        artwork_id: &str,
+        chosen_by: Option<String>,
+        adopted: TitleImageSourceResult,
+        event: NewDomainEvent,
+    ) -> AppResult<crate::TitleArtworkResolution> {
+        let _ = (title_id, artwork_id, chosen_by, adopted, event);
+        Err(AppError::Repository(format!(
+            "title artwork choices are not stored here ({})",
+            kind.as_str()
+        )))
+    }
+
+    /// Delete the choice and resolve the title's address of that kind.
+    async fn clear_title_artwork_choice(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+    ) -> AppResult<crate::TitleArtworkResolution> {
+        let _ = title_id;
+        Err(AppError::Repository(format!(
+            "title artwork choices are not stored here ({})",
+            kind.as_str()
+        )))
+    }
+
+    /// Mark the artwork at `url` gone and resolve the title's address of that
+    /// kind, in one transaction. `None` when no stored artwork has that
+    /// address or it is already marked: nothing is written then.
+    async fn mark_title_artwork_unavailable(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+        url: &str,
+    ) -> AppResult<Option<crate::TitleArtworkResolution>> {
+        let _ = (title_id, kind, url);
+        Ok(None)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

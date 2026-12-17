@@ -1264,6 +1264,46 @@ body {
   }
 }
 
+/*
+ * A table row another control sent the user to, such as a settings row opened
+ * from a shortcut: ringed for as long as the class stays on, with one short
+ * pulse of its tint unless motion is reduced. The ring is drawn on the cells,
+ * since a table row cannot carry a box shadow of its own in every browser.
+ */
+.table-row-attention > :is(th, td) {
+  background-color: rgba(var(--scry-accent-rgb), 0.1);
+  box-shadow:
+    inset 0 2px 0 var(--scry-accent-ring),
+    inset 0 -2px 0 var(--scry-accent-ring);
+  animation: scry-row-attention 0.75s ease-in-out 2;
+}
+
+.table-row-attention > :first-child {
+  box-shadow:
+    inset 2px 0 0 var(--scry-accent-ring),
+    inset 0 2px 0 var(--scry-accent-ring),
+    inset 0 -2px 0 var(--scry-accent-ring);
+}
+
+.table-row-attention > :last-child {
+  box-shadow:
+    inset -2px 0 0 var(--scry-accent-ring),
+    inset 0 2px 0 var(--scry-accent-ring),
+    inset 0 -2px 0 var(--scry-accent-ring);
+}
+
+@keyframes scry-row-attention {
+  50% {
+    background-color: rgba(var(--scry-accent-rgb), 0.24);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-row-attention > :is(th, td) {
+    animation: none;
+  }
+}
+
 .dark [data-slot="dialog-content"],
 .dark [data-slot="sheet-content"],
 .dark [data-slot="select-content"] {

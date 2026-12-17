@@ -863,8 +863,12 @@ impl PosterOverlayRepository for CountingStore {
             .list_push_states_for_connection(connection_id, after, limit)
             .await
     }
-    async fn active_output_hash(&self, title_id: &str) -> AppResult<Option<String>> {
-        self.inner.active_output_hash(title_id).await
+    async fn active_output_hash(
+        &self,
+        title_id: &str,
+        presented_url: Option<&str>,
+    ) -> AppResult<Option<String>> {
+        self.inner.active_output_hash(title_id, presented_url).await
     }
     async fn restore_presented_poster_versions(
         &self,

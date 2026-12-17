@@ -16622,6 +16622,34 @@ const de: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "{{name}} entfernen?",
   "transcoding.sshHosts.removeHelp":
     "Der Host und seine Speicherzuordnungen verschwinden aus dieser Liste. Auf dem Host wird nichts geändert.",
+  "titleArtwork.rowLabel": "Artwork",
+  "titleArtwork.poster": "Poster",
+  "titleArtwork.background": "Hintergrund",
+  "titleArtwork.automatic": "Automatisch",
+  "titleArtwork.chosenByYou": "Von dir gewählt",
+  "titleArtwork.change": "Ändern",
+  "titleArtwork.changeArtwork": "Artwork ändern",
+  "titleArtwork.dialogTitle": "Artwork auswählen",
+  "titleArtwork.useAutomatic": "Automatisch verwenden",
+  "titleArtwork.usePoster": "Dieses Poster verwenden",
+  "titleArtwork.useBackground": "Diesen Hintergrund verwenden",
+  "titleArtwork.noText": "Ohne Text",
+  "titleArtwork.unavailable": "Nicht verfügbar",
+  "titleArtwork.noLongerListed": "Nicht mehr gelistet",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Kein Artwork verfügbar",
+  "titleArtwork.loadFailed": "Das Artwork konnte nicht geladen werden.",
+  "titleArtwork.saveFailed": "Das Artwork konnte nicht geändert werden.",
+  "titleArtwork.languageFilter": "Nach Sprache filtern",
+  "titleArtwork.optionLabel": "{{source}}-Artwork, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "{{source}}-Artwork, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Dieses Artwork ist für diesen Titel nicht mehr gespeichert. Die Liste wurde neu geladen; wähle erneut.",
+  "titleArtwork.refusal.unavailable":
+    "Der Bildserver liefert dieses Artwork nicht mehr aus. Wähle ein anderes.",
+  "titleArtwork.refusal.fetchFailed":
+    "Das Artwork konnte gerade nicht abgerufen werden. Nichts wurde geändert; versuche es gleich noch einmal.",
 };
 
 export default de;

@@ -16435,6 +16435,34 @@ const uk: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Вилучити {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Хост і його зіставлення сховища зникнуть із цього списку. На хості нічого не змінюється.",
+  "titleArtwork.rowLabel": "Оформлення",
+  "titleArtwork.poster": "Постер",
+  "titleArtwork.background": "Фон",
+  "titleArtwork.automatic": "Автоматично",
+  "titleArtwork.chosenByYou": "Вибрано вами",
+  "titleArtwork.change": "Змінити",
+  "titleArtwork.changeArtwork": "Змінити оформлення",
+  "titleArtwork.dialogTitle": "Вибір оформлення",
+  "titleArtwork.useAutomatic": "Використати автоматичне",
+  "titleArtwork.usePoster": "Використати цей постер",
+  "titleArtwork.useBackground": "Використати цей фон",
+  "titleArtwork.noText": "Без тексту",
+  "titleArtwork.unavailable": "Недоступно",
+  "titleArtwork.noLongerListed": "Більше не в списку",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Немає доступних зображень",
+  "titleArtwork.loadFailed": "Не вдалося завантажити зображення.",
+  "titleArtwork.saveFailed": "Не вдалося змінити зображення.",
+  "titleArtwork.languageFilter": "Фільтр за мовою",
+  "titleArtwork.optionLabel": "Зображення {{source}}, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "Зображення {{source}}, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Це зображення більше не збережене для цього тайтлу. Список завантажено знову; виберіть ще раз.",
+  "titleArtwork.refusal.unavailable":
+    "Сервер зображень більше не надає це зображення. Виберіть інше.",
+  "titleArtwork.refusal.fetchFailed":
+    "Зараз не вдалося отримати це зображення. Нічого не змінено; спробуйте ще раз трохи згодом.",
 };
 
 export default uk;

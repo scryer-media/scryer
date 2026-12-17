@@ -16431,6 +16431,34 @@ const hu: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Eltávolítja: {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "A gazdagép és tárolóleképezései kikerülnek a listából. A gazdagépen semmi sem változik.",
+  "titleArtwork.rowLabel": "Képek",
+  "titleArtwork.poster": "Poszter",
+  "titleArtwork.background": "Háttér",
+  "titleArtwork.automatic": "Automatikus",
+  "titleArtwork.chosenByYou": "Saját választás",
+  "titleArtwork.change": "Módosítás",
+  "titleArtwork.changeArtwork": "Kép módosítása",
+  "titleArtwork.dialogTitle": "Kép kiválasztása",
+  "titleArtwork.useAutomatic": "Automatikus használata",
+  "titleArtwork.usePoster": "Ez a poszter legyen",
+  "titleArtwork.useBackground": "Ez a háttér legyen",
+  "titleArtwork.noText": "Szöveg nélkül",
+  "titleArtwork.unavailable": "Nem érhető el",
+  "titleArtwork.noLongerListed": "Már nem szerepel a listán",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Nincs elérhető kép",
+  "titleArtwork.loadFailed": "A képeket nem sikerült betölteni.",
+  "titleArtwork.saveFailed": "A képet nem sikerült módosítani.",
+  "titleArtwork.languageFilter": "Szűrés nyelv szerint",
+  "titleArtwork.optionLabel": "{{source}} kép, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "{{source}} kép, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Ez a kép már nincs tárolva ehhez a címhez. A lista újratöltődött; válasszon újra.",
+  "titleArtwork.refusal.unavailable":
+    "A képkiszolgáló már nem szolgálja ki ezt a képet. Válasszon másikat.",
+  "titleArtwork.refusal.fetchFailed":
+    "A képet most nem sikerült letölteni. Semmi sem változott; próbálja újra kicsit később.",
 };
 
 export default hu;

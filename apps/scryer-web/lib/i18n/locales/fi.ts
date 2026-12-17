@@ -16363,6 +16363,34 @@ const fi: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Poistetaanko {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Isäntä ja sen tallennustilan kohdistukset poistuvat tästä luettelosta. Isännällä ei muuteta mitään.",
+  "titleArtwork.rowLabel": "Kuvat",
+  "titleArtwork.poster": "Juliste",
+  "titleArtwork.background": "Tausta",
+  "titleArtwork.automatic": "Automaattinen",
+  "titleArtwork.chosenByYou": "Itse valittu",
+  "titleArtwork.change": "Vaihda",
+  "titleArtwork.changeArtwork": "Vaihda kuva",
+  "titleArtwork.dialogTitle": "Valitse kuva",
+  "titleArtwork.useAutomatic": "Käytä automaattista",
+  "titleArtwork.usePoster": "Käytä tätä julistetta",
+  "titleArtwork.useBackground": "Käytä tätä taustaa",
+  "titleArtwork.noText": "Ei tekstiä",
+  "titleArtwork.unavailable": "Ei saatavilla",
+  "titleArtwork.noLongerListed": "Ei enää listalla",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Kuvia ei ole saatavilla",
+  "titleArtwork.loadFailed": "Kuvia ei voitu ladata.",
+  "titleArtwork.saveFailed": "Kuvaa ei voitu vaihtaa.",
+  "titleArtwork.languageFilter": "Suodata kielen mukaan",
+  "titleArtwork.optionLabel": "{{source}}-kuva, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "{{source}}-kuva, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Tätä kuvaa ei ole enää tallennettu tälle nimikkeelle. Luettelo ladattiin uudelleen; valitse uudelleen.",
+  "titleArtwork.refusal.unavailable":
+    "Kuvapalvelin ei enää tarjoa tätä kuvaa. Valitse toinen.",
+  "titleArtwork.refusal.fetchFailed":
+    "Kuvaa ei voitu hakea juuri nyt. Mitään ei muutettu; yritä hetken päästä uudelleen.",
 };
 
 export default fi;

@@ -16565,6 +16565,34 @@ const ru: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Удалить {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Хост и его сопоставления хранилища исчезнут из этого списка. На самом хосте ничего не изменится.",
+  "titleArtwork.rowLabel": "Оформление",
+  "titleArtwork.poster": "Постер",
+  "titleArtwork.background": "Фон",
+  "titleArtwork.automatic": "Автоматически",
+  "titleArtwork.chosenByYou": "Выбрано вами",
+  "titleArtwork.change": "Изменить",
+  "titleArtwork.changeArtwork": "Изменить оформление",
+  "titleArtwork.dialogTitle": "Выбор оформления",
+  "titleArtwork.useAutomatic": "Использовать автоматическое",
+  "titleArtwork.usePoster": "Использовать этот постер",
+  "titleArtwork.useBackground": "Использовать этот фон",
+  "titleArtwork.noText": "Без текста",
+  "titleArtwork.unavailable": "Недоступно",
+  "titleArtwork.noLongerListed": "Больше не в списке",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Нет доступных изображений",
+  "titleArtwork.loadFailed": "Не удалось загрузить изображения.",
+  "titleArtwork.saveFailed": "Не удалось изменить изображение.",
+  "titleArtwork.languageFilter": "Фильтр по языку",
+  "titleArtwork.optionLabel": "Изображение {{source}}, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "Изображение {{source}}, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Это изображение больше не сохранено для этого тайтла. Список загружен заново; выберите ещё раз.",
+  "titleArtwork.refusal.unavailable":
+    "Сервер изображений больше не отдаёт это изображение. Выберите другое.",
+  "titleArtwork.refusal.fetchFailed":
+    "Сейчас не удалось получить это изображение. Ничего не изменено; повторите попытку чуть позже.",
 };
 
 export default ru;

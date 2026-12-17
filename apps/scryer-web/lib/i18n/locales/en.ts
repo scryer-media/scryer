@@ -16093,6 +16093,34 @@ const en: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Remove {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "The host and its storage mappings leave this list. Nothing on the host is changed.",
+  "titleArtwork.rowLabel": "Artwork",
+  "titleArtwork.poster": "Poster",
+  "titleArtwork.background": "Background",
+  "titleArtwork.automatic": "Automatic",
+  "titleArtwork.chosenByYou": "Chosen by you",
+  "titleArtwork.change": "Change",
+  "titleArtwork.changeArtwork": "Change artwork",
+  "titleArtwork.dialogTitle": "Choose artwork",
+  "titleArtwork.useAutomatic": "Use automatic",
+  "titleArtwork.usePoster": "Use this poster",
+  "titleArtwork.useBackground": "Use this background",
+  "titleArtwork.noText": "No text",
+  "titleArtwork.unavailable": "Unavailable",
+  "titleArtwork.noLongerListed": "No longer listed",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "No artwork available",
+  "titleArtwork.loadFailed": "Could not load the artwork.",
+  "titleArtwork.saveFailed": "Could not change the artwork.",
+  "titleArtwork.languageFilter": "Filter by language",
+  "titleArtwork.optionLabel": "{{source}} artwork, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "{{source}} artwork, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "That artwork is no longer stored for this title. The list has been reloaded; pick again.",
+  "titleArtwork.refusal.unavailable":
+    "The image host no longer serves that artwork. Pick another one.",
+  "titleArtwork.refusal.fetchFailed":
+    "That artwork could not be fetched right now. Nothing was changed; try again shortly.",
 };
 
 export default en;

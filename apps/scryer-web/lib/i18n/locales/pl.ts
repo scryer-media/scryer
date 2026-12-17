@@ -16534,6 +16534,34 @@ const pl: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Usunąć {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Host i jego mapowania magazynu znikną z tej listy. Na hoście nic się nie zmieni.",
+  "titleArtwork.rowLabel": "Grafika",
+  "titleArtwork.poster": "Plakat",
+  "titleArtwork.background": "Tło",
+  "titleArtwork.automatic": "Automatycznie",
+  "titleArtwork.chosenByYou": "Wybrane przez Ciebie",
+  "titleArtwork.change": "Zmień",
+  "titleArtwork.changeArtwork": "Zmień grafikę",
+  "titleArtwork.dialogTitle": "Wybierz grafikę",
+  "titleArtwork.useAutomatic": "Użyj automatycznej",
+  "titleArtwork.usePoster": "Użyj tego plakatu",
+  "titleArtwork.useBackground": "Użyj tego tła",
+  "titleArtwork.noText": "Bez tekstu",
+  "titleArtwork.unavailable": "Niedostępne",
+  "titleArtwork.noLongerListed": "Nie ma już na liście",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Brak dostępnych grafik",
+  "titleArtwork.loadFailed": "Nie udało się wczytać grafik.",
+  "titleArtwork.saveFailed": "Nie udało się zmienić grafiki.",
+  "titleArtwork.languageFilter": "Filtruj według języka",
+  "titleArtwork.optionLabel": "Grafika {{source}}, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "Grafika {{source}}, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Ta grafika nie jest już zapisana dla tego tytułu. Lista została wczytana ponownie; wybierz jeszcze raz.",
+  "titleArtwork.refusal.unavailable":
+    "Serwer obrazów nie udostępnia już tej grafiki. Wybierz inną.",
+  "titleArtwork.refusal.fetchFailed":
+    "Nie udało się teraz pobrać tej grafiki. Nic nie zostało zmienione; spróbuj ponownie za chwilę.",
 };
 
 export default pl;

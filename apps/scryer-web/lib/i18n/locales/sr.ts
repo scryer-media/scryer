@@ -16412,6 +16412,34 @@ const sr: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Уклонити {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Хост и његова мапирања складишта напуштају ову листу. Ништа се на хосту не мења.",
+  "titleArtwork.rowLabel": "Слике",
+  "titleArtwork.poster": "Постер",
+  "titleArtwork.background": "Позадина",
+  "titleArtwork.automatic": "Аутоматски",
+  "titleArtwork.chosenByYou": "Ваш избор",
+  "titleArtwork.change": "Промени",
+  "titleArtwork.changeArtwork": "Промени слику",
+  "titleArtwork.dialogTitle": "Изабери слику",
+  "titleArtwork.useAutomatic": "Користи аутоматски",
+  "titleArtwork.usePoster": "Користи овај постер",
+  "titleArtwork.useBackground": "Користи ову позадину",
+  "titleArtwork.noText": "Без текста",
+  "titleArtwork.unavailable": "Недоступно",
+  "titleArtwork.noLongerListed": "Више није на листи",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Нема доступних слика",
+  "titleArtwork.loadFailed": "Слике није могуће учитати.",
+  "titleArtwork.saveFailed": "Слику није могуће променити.",
+  "titleArtwork.languageFilter": "Филтрирај по језику",
+  "titleArtwork.optionLabel": "Слика са {{source}}, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "Слика са {{source}}, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Ова слика више није сачувана за овај наслов. Листа је поново учитана; изаберите поново.",
+  "titleArtwork.refusal.unavailable":
+    "Сервер слика више не нуди ову слику. Изаберите другу.",
+  "titleArtwork.refusal.fetchFailed":
+    "Слику тренутно није могуће преузети. Ништа није промењено; покушајте поново ускоро.",
 };
 
 export default sr;

@@ -293,6 +293,7 @@ fn title_event_is_catalog_level(payload: &DomainEventPayload) -> bool {
             | DomainEventPayload::TitleRematched(_)
             | DomainEventPayload::TitleDeleted(_)
             | DomainEventPayload::MetadataHydrationUpdated(_)
+            | DomainEventPayload::TitleArtworkChanged(_)
             | DomainEventPayload::MediaRequestSubmitted(_)
             | DomainEventPayload::MediaRequestUpdated(_)
             | DomainEventPayload::MediaRequestReopened(_)

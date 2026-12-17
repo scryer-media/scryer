@@ -16425,6 +16425,34 @@ const nb: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Fjerne {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Verten og lagringstilordningene dens forsvinner fra denne listen. Ingenting på verten endres.",
+  "titleArtwork.rowLabel": "Bilder",
+  "titleArtwork.poster": "Plakat",
+  "titleArtwork.background": "Bakgrunn",
+  "titleArtwork.automatic": "Automatisk",
+  "titleArtwork.chosenByYou": "Valgt av deg",
+  "titleArtwork.change": "Endre",
+  "titleArtwork.changeArtwork": "Endre bilde",
+  "titleArtwork.dialogTitle": "Velg bilde",
+  "titleArtwork.useAutomatic": "Bruk automatisk",
+  "titleArtwork.usePoster": "Bruk denne plakaten",
+  "titleArtwork.useBackground": "Bruk denne bakgrunnen",
+  "titleArtwork.noText": "Uten tekst",
+  "titleArtwork.unavailable": "Utilgjengelig",
+  "titleArtwork.noLongerListed": "Ikke lenger oppført",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Ingen bilder tilgjengelig",
+  "titleArtwork.loadFailed": "Kunne ikke laste inn bildene.",
+  "titleArtwork.saveFailed": "Kunne ikke endre bildet.",
+  "titleArtwork.languageFilter": "Filtrer etter språk",
+  "titleArtwork.optionLabel": "{{source}}-bilde, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "{{source}}-bilde, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Dette bildet er ikke lenger lagret for denne tittelen. Listen er lastet inn på nytt; velg igjen.",
+  "titleArtwork.refusal.unavailable":
+    "Bildeverten leverer ikke lenger dette bildet. Velg et annet.",
+  "titleArtwork.refusal.fetchFailed":
+    "Bildet kunne ikke hentes akkurat nå. Ingenting ble endret; prøv igjen om litt.",
 };
 
 export default nb;

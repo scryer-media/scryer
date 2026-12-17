@@ -16622,6 +16622,34 @@ const it: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Rimuovere {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "L'host e le sue mappature di archiviazione escono da questo elenco. Sull'host non cambia nulla.",
+  "titleArtwork.rowLabel": "Immagini",
+  "titleArtwork.poster": "Poster",
+  "titleArtwork.background": "Sfondo",
+  "titleArtwork.automatic": "Automatico",
+  "titleArtwork.chosenByYou": "Scelto da te",
+  "titleArtwork.change": "Cambia",
+  "titleArtwork.changeArtwork": "Cambia immagine",
+  "titleArtwork.dialogTitle": "Scegli immagine",
+  "titleArtwork.useAutomatic": "Usa automatico",
+  "titleArtwork.usePoster": "Usa questo poster",
+  "titleArtwork.useBackground": "Usa questo sfondo",
+  "titleArtwork.noText": "Senza testo",
+  "titleArtwork.unavailable": "Non disponibile",
+  "titleArtwork.noLongerListed": "Non più elencata",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Nessuna immagine disponibile",
+  "titleArtwork.loadFailed": "Impossibile caricare le immagini.",
+  "titleArtwork.saveFailed": "Impossibile cambiare l'immagine.",
+  "titleArtwork.languageFilter": "Filtra per lingua",
+  "titleArtwork.optionLabel": "Immagine {{source}}, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "Immagine {{source}}, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Questa immagine non è più salvata per questo titolo. L'elenco è stato ricaricato; scegli di nuovo.",
+  "titleArtwork.refusal.unavailable":
+    "L'host delle immagini non fornisce più questa immagine. Scegline un'altra.",
+  "titleArtwork.refusal.fetchFailed":
+    "Impossibile recuperare l'immagine in questo momento. Non è stato modificato nulla; riprova tra poco.",
 };
 
 export default it;

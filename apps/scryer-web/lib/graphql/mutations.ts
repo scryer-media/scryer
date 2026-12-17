@@ -3918,3 +3918,15 @@ export const clearToastHistoryMutation = `mutation ClearToastHistory {
   clearToastHistory {${TOAST_HISTORY_FIELDS}
   }
 }`;
+
+export const setTitleArtworkMutation = `mutation SetTitleArtwork($input: SetTitleArtworkInput!) {
+  setTitleArtwork(input: $input) {
+    id
+  }
+}`;
+
+export const clearTitleArtworkChoiceMutation = `mutation ClearTitleArtworkChoice($input: ClearTitleArtworkChoiceInput!) {
+  clearTitleArtworkChoice(input: $input) {
+    id
+  }
+}`;

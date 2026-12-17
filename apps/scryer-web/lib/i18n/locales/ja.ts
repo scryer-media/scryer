@@ -16398,6 +16398,34 @@ const ja: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "{{name}} を削除しますか？",
   "transcoding.sshHosts.removeHelp":
     "ホストとそのストレージマッピングがこの一覧から外れます。ホスト上では何も変更されません。",
+  "titleArtwork.rowLabel": "アートワーク",
+  "titleArtwork.poster": "ポスター",
+  "titleArtwork.background": "背景",
+  "titleArtwork.automatic": "自動",
+  "titleArtwork.chosenByYou": "手動で選択",
+  "titleArtwork.change": "変更",
+  "titleArtwork.changeArtwork": "アートワークを変更",
+  "titleArtwork.dialogTitle": "アートワークを選択",
+  "titleArtwork.useAutomatic": "自動に戻す",
+  "titleArtwork.usePoster": "このポスターを使用",
+  "titleArtwork.useBackground": "この背景を使用",
+  "titleArtwork.noText": "テキストなし",
+  "titleArtwork.unavailable": "利用不可",
+  "titleArtwork.noLongerListed": "一覧に表示されなくなりました",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "利用できるアートワークはありません",
+  "titleArtwork.loadFailed": "アートワークを読み込めませんでした。",
+  "titleArtwork.saveFailed": "アートワークを変更できませんでした。",
+  "titleArtwork.languageFilter": "言語で絞り込む",
+  "titleArtwork.optionLabel": "{{source}} のアートワーク、{{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "{{source}} のアートワーク、{{language}}、{{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "このアートワークはこのタイトルに保存されていません。一覧を再読み込みしたので、もう一度選択してください。",
+  "titleArtwork.refusal.unavailable":
+    "画像ホストはこのアートワークを提供しなくなりました。別のものを選択してください。",
+  "titleArtwork.refusal.fetchFailed":
+    "現在このアートワークを取得できません。何も変更されていません。しばらくしてからもう一度お試しください。",
 };
 
 export default ja;

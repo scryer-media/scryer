@@ -64,9 +64,11 @@ pub struct AppRuntimeCatalogState {
     pub poster_wake: Arc<tokio::sync::Notify>,
     pub fanart_wake: Arc<tokio::sync::Notify>,
     pub(crate) title_hydration_wake: Arc<tokio::sync::Notify>,
-    /// Per-title exclusion between concurrent hydrations of the same title. See
-    /// [`TitleHydrationLocks`].
+    /// Per-title exclusion between concurrent hydrations of the same title,
+    /// and between a hydration and an artwork pick, reset or gone mark of it.
+    /// See [`TitleHydrationLocks`].
     pub(crate) title_hydration_locks: TitleHydrationLocks,
+    pub(crate) title_artwork_gone_reports: crate::catalog::title_artwork::TitleArtworkGoneReports,
     pub(crate) title_recommendation_refresh_queue:
         Arc<tokio::sync::Mutex<crate::catalog_workflow::TitleRecommendationRefreshQueue>>,
     pub(crate) title_recommendation_refresh_wake: Arc<tokio::sync::Notify>,
@@ -3031,6 +3033,7 @@ impl AppRuntimeState {
                 fanart_wake: Arc::new(tokio::sync::Notify::new()),
                 title_hydration_wake: Arc::new(tokio::sync::Notify::new()),
                 title_hydration_locks: TitleHydrationLocks::default(),
+                title_artwork_gone_reports: Default::default(),
                 title_recommendation_refresh_queue: Arc::new(tokio::sync::Mutex::new(
                     crate::catalog_workflow::TitleRecommendationRefreshQueue::default(),
                 )),

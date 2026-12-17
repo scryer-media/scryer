@@ -279,7 +279,7 @@ impl Passes for AppPosterOverlayServices {
         assert_eq!(seen, 1, "one title, one outcome: {summary:?}");
         if summary.rendered == 1 {
             let read = self
-                .image_or_answer(title_id, "w250", |etag| Some(etag.to_string()))
+                .image_or_answer(title_id, "w250", None, |etag| Some(etag.to_string()))
                 .await
                 .unwrap();
             let PosterOverlayImageRead::Answered(etag) = read else {
@@ -305,7 +305,7 @@ impl Passes for AppPosterOverlayServices {
     ) -> AppResult<Option<PosterOverlayImage>> {
         Ok(
             match self
-                .image_or_answer(title_id, variant, |_| None::<()>)
+                .image_or_answer(title_id, variant, None, |_| None::<()>)
                 .await?
             {
                 PosterOverlayImageRead::Image(image) => Some(image),
@@ -411,7 +411,7 @@ async fn render_then_rebuild_only_when_inputs_change(
     // A revalidation is offered the same ETag and, when it answers, no image
     // is read; when it does not, the same image is served.
     match overlays
-        .image_or_answer(TITLE, "w250", |etag| Some(etag.to_string()))
+        .image_or_answer(TITLE, "w250", None, |etag| Some(etag.to_string()))
         .await
         .unwrap()
     {
@@ -419,7 +419,7 @@ async fn render_then_rebuild_only_when_inputs_change(
         other => panic!("expected an answer from the ETag, got {other:?}"),
     }
     match overlays
-        .image_or_answer(TITLE, "w250", |_| None::<()>)
+        .image_or_answer(TITLE, "w250", None, |_| None::<()>)
         .await
         .unwrap()
     {
@@ -5915,4 +5915,104 @@ async fn a_deleted_title_loses_its_master_and_copies_only() {
     assert_eq!(f.overlays.pass_title(TITLE).await, Outcome::Skipped);
     assert!(!f.master().exists() && !f.outputs().exists());
     f.assert_unrelated_survive();
+}
+
+/// An overlay is served only on the poster it was drawn on: a token issued
+/// for another poster address gets none, and once the title presents other
+/// artwork the old render is not served until it is drawn again.
+#[tokio::test]
+async fn overlays_are_served_only_for_the_poster_they_were_drawn_on() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    let drawn_on = "https://image.tmdb.org/t/p/w500/a.jpg";
+    exec(
+        &datastore,
+        "UPDATE titles SET poster_url = {} WHERE id = {}",
+        vec![SqlArg::Text(drawn_on.into()), SqlArg::Text(TITLE.into())],
+    )
+    .await;
+
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(dir.path(), fetch.clone()).unwrap()),
+    );
+    store
+        .set_library_config(&library_switches(LIBRARY, true, false))
+        .await
+        .unwrap();
+    rendered_hash(overlays.pass_title(TITLE).await);
+
+    let served_for = |presented: Option<&'static str>| {
+        let overlays = &overlays;
+        async move {
+            matches!(
+                overlays
+                    .image_or_answer(TITLE, "w250", presented, |etag| Some(etag.to_string()))
+                    .await
+                    .unwrap(),
+                PosterOverlayImageRead::Answered(_)
+            )
+        }
+    };
+    assert!(served_for(None).await);
+    assert!(served_for(Some(drawn_on)).await);
+    assert!(
+        !served_for(Some("https://image.tmdb.org/t/p/w500/other.jpg")).await,
+        "a token for another poster gets no overlay"
+    );
+
+    // Hydration moves the poster address; the artwork job has not adopted
+    // it. The renderer still draws on the stored image, so the last overlay
+    // keeps being served and nothing is redrawn.
+    let adopted = "https://image.tmdb.org/t/p/w500/b.jpg";
+    exec(
+        &datastore,
+        "UPDATE titles SET poster_url = {} WHERE id = {}",
+        vec![SqlArg::Text(adopted.into()), SqlArg::Text(TITLE.into())],
+    )
+    .await;
+    assert!(
+        served_for(None).await,
+        "the overlay of the stored image stays served until adoption"
+    );
+    assert!(served_for(Some(adopted)).await);
+    assert!(
+        !served_for(Some("https://image.tmdb.org/t/p/w500/other.jpg")).await,
+        "an unrelated address gets no overlay"
+    );
+    let fetches = fetch.fetches();
+    assert!(
+        matches!(overlays.pass_title(TITLE).await, Outcome::Unchanged),
+        "an address not adopted yet is not drawn on"
+    );
+    assert_eq!(fetch.fetches(), fetches);
+
+    // Adoption stores the new image: the old overlay is of the earlier
+    // poster now.
+    exec(
+        &datastore,
+        "UPDATE title_images SET source_url = {}, source_etag = 'etag-2' WHERE id = 'image-1'",
+        vec![SqlArg::Text(adopted.into())],
+    )
+    .await;
+    assert!(
+        !served_for(None).await,
+        "the render is of the earlier poster"
+    );
+    assert!(!served_for(Some(drawn_on)).await);
+    assert!(!served_for(Some(adopted)).await);
+
+    // Drawn again on the adopted poster, it is served for it.
+    fetch.serve(poster(40));
+    rendered_hash(overlays.pass_title(TITLE).await);
+    assert!(served_for(None).await);
+    assert!(served_for(Some(adopted)).await);
+    assert!(!served_for(Some(drawn_on)).await);
 }
