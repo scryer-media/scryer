@@ -41,6 +41,7 @@ import {
   transcodeErrorMessage,
   transcodeRefusalMappingIndex,
 } from "@/lib/utils/transcode-error-message";
+import { storageMappingsLoad } from "@/lib/utils/transcode-storage-mappings-load";
 
 /** The most mappings the server keeps for one worker or SSH host. */
 const MAX_MAPPINGS = 64;
@@ -75,32 +76,45 @@ export function TranscodeStorageMappingsDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorRow, setErrorRow] = useState<number | null>(null);
+  // Set when the stored list could not be read: nothing is editable or
+  // saved then, so a save cannot replace the stored list with an empty one.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const idPrefix = selectorId("settings-transcoding-mappings", executorId);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const { data, error: loadError } = await client
-        .query<{ transcodeStorageMappings?: TranscodeStorageMapping[] | null }>(
-          transcodeStorageMappingsQuery,
-          { executorKind, executorId },
-          { requestPolicy: "network-only" },
-        )
-        .toPromise();
+      const loaded = storageMappingsLoad(
+        await client
+          .query<{
+            transcodeStorageMappings?: TranscodeStorageMapping[] | null;
+          }>(
+            transcodeStorageMappingsQuery,
+            { executorKind, executorId },
+            { requestPolicy: "network-only" },
+          )
+          .toPromise(),
+      );
       if (cancelled) return;
-      if (loadError) {
-        setError(transcodeErrorMessage(loadError, t, t("status.failedToLoad")));
-        setRows([]);
+      if (!loaded.ok) {
+        setLoadError(
+          transcodeErrorMessage(loaded.error, t, t("status.failedToLoad")),
+        );
         return;
       }
-      const loaded = data?.transcodeStorageMappings ?? [];
-      setRows(loaded.map((mapping, key) => ({ ...mapping, key })));
-      setNextKey(loaded.length);
+      setRows(loaded.mappings.map((mapping, key) => ({ ...mapping, key })));
+      setNextKey(loaded.mappings.length);
     })();
     return () => {
       cancelled = true;
     };
-  }, [client, executorId, executorKind, t]);
+  }, [client, executorId, executorKind, loadAttempt, t]);
+
+  const retryLoad = () => {
+    setLoadError(null);
+    setLoadAttempt((attempt) => attempt + 1);
+  };
 
   const editRow = (key: number, change: Partial<TranscodeStorageMapping>) =>
     setRows((current) =>
@@ -165,7 +179,34 @@ export function TranscodeStorageMappingsDialog({
           {t("transcoding.mappings.checkHelp")}
         </p>
 
-        {rows === null ? (
+        {rows === null && loadError ? (
+          <div className="space-y-4">
+            <div
+              id={selectorId(idPrefix, "load-error")}
+              role="alert"
+              className={cn(
+                "flex flex-wrap items-center gap-2 text-sm",
+                STATUS_TONE_CLASS.bad,
+              )}
+            >
+              <span className="min-w-0 flex-1">{loadError}</span>
+              <Button
+                id={selectorId(idPrefix, "retry")}
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={retryLoad}
+              >
+                {t("label.retry")}
+              </Button>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={onClose}>
+                {t("label.cancel")}
+              </Button>
+            </DialogFooter>
+          </div>
+        ) : rows === null ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <LoadingMark className="h-4 w-4" />
             {t("label.loading")}
