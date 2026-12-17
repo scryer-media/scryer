@@ -830,6 +830,16 @@ export function SettingsRulesSection({
                       label={t("settings.arrImportAction")}
                     />
                   </div>
+                  {!isEditorOpen || editorMode === "edit" ? (
+                    <AddNewButton
+                      id="settings-rule-create"
+                      size="header"
+                      icon={Plus}
+                      label={t("settings.ruleCreateNew")}
+                      onClick={startCreateRuleSet}
+                      disabled={mutatingRuleSetId !== null}
+                    />
+                  ) : null}
                 </>
               }
               flush
@@ -1188,29 +1198,8 @@ export function SettingsRulesSection({
                     })}
                   </CardContent>
                 </Card>
-                {editorMode === "edit" ? (
-                  <div className="flex justify-center">
-                    <AddNewButton
-                      id="settings-rule-create-new"
-                      icon={Plus}
-                      label={t("settings.ruleCreateNew")}
-                      onClick={startCreateRuleSet}
-                      disabled={mutatingRuleSetId !== null}
-                    />
-                  </div>
-                ) : null}
               </>
-            ) : (
-              <div className="flex justify-center">
-                <AddNewButton
-                  id="settings-rule-create"
-                  icon={Plus}
-                  label={t("settings.ruleCreateNew")}
-                  onClick={startCreateRuleSet}
-                  disabled={mutatingRuleSetId !== null}
-                />
-              </div>
-            )}
+            ) : null}
             <TrashLocalePacksCard
               ruleSetRecords={ruleSetRecords}
               mutatingRuleSetId={mutatingRuleSetId}

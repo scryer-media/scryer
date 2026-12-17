@@ -1280,6 +1280,14 @@ export function SettingsRequestRulesSection({
                   'At least one vote or change. Votes: approve, deny, manual if { ... }. Changes, literals only: set_quality_profile := "name"; set_lease_days := 30 (0 forever, else 1-3650); set_monitor := MONITORED|UNMONITORED (movies), FUTURE_EPISODES|MISSING_AND_FUTURE_EPISODES|ALL_EPISODES|PILOT|ALL_SEASON_PILOTS|NONE (series, anime); set_monitor_seasons := [1] (series, anime; not with set_monitor); set_required_audio_languages, set_preferred_audio_languages := ["eng"] (ISO 639-2); add_tags := ["tag"]; notify := "text". Optional reasons contains "id" if { ... }. Only reasons or notify is refused. No schedule.'
                 }
               />
+              <AddNewButton
+                id="settings-request-rule-create"
+                size="header"
+                icon={Plus}
+                label={t("settings.requestRuleCreateNew")}
+                onClick={startCreateRuleSet}
+                disabled={mutatingRuleSetId !== null}
+              />
             </>
           }
           flush
@@ -1563,16 +1571,6 @@ export function SettingsRequestRulesSection({
             </CardContent>
           </Card>
         ) : null}
-
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-request-rule-create"
-            icon={Plus}
-            label={t("settings.requestRuleCreateNew")}
-            onClick={startCreateRuleSet}
-            disabled={mutatingRuleSetId !== null}
-          />
-        </div>
       </div>
       <GutterPanel
         id={REQUEST_TEMPLATES_PANEL_ID}

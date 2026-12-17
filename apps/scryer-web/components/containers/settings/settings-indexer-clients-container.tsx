@@ -556,6 +556,16 @@ export function SettingsIndexerClientsContainer() {
                 <RefreshCw className="h-4 w-4" />
               )}
             </IconButton>
+            {clients !== null && !(editorOpen && editing === null) ? (
+              <AddNewButton
+                id="settings-indexer-client-create"
+                size="header"
+                icon={Plus}
+                label={t("indexerClients.create")}
+                onClick={startCreate}
+                disabled={busy}
+              />
+            ) : null}
           </>
         }
         flush
@@ -1122,18 +1132,6 @@ export function SettingsIndexerClientsContainer() {
             </CardContent>
           </form>
         </Card>
-      ) : null}
-
-      {clients !== null && !(editorOpen && editing === null) ? (
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-indexer-client-create"
-            icon={Plus}
-            label={t("indexerClients.create")}
-            onClick={startCreate}
-            disabled={busy}
-          />
-        </div>
       ) : null}
 
       <ConfirmDialog

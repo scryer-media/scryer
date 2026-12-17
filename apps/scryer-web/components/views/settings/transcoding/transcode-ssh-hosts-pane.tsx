@@ -545,6 +545,18 @@ export function TranscodeSshHostsPane({
         id="settings-transcoding-ssh-hosts"
         title={t("transcoding.sshHosts.title")}
         help={t("transcoding.sshHosts.help")}
+        aside={
+          draft ? null : (
+            <AddNewButton
+              id="settings-transcoding-add-ssh-host"
+              size="header"
+              icon={Plus}
+              label={t("transcoding.sshHosts.add")}
+              disabled={busy || loading || proxies.length === 0}
+              onClick={openAdd}
+            />
+          )
+        }
       >
         <Table id="settings-transcoding-ssh-hosts-table">
           <TableHeader>
@@ -884,17 +896,7 @@ export function TranscodeSshHostsPane({
             </div>
           </TranscodeSectionCard>
         </form>
-      ) : (
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-transcoding-add-ssh-host"
-            icon={Plus}
-            label={t("transcoding.sshHosts.add")}
-            disabled={busy || loading || proxies.length === 0}
-            onClick={openAdd}
-          />
-        </div>
-      )}
+      ) : null}
 
       <ConfirmDialog
         open={pendingDraft !== null}

@@ -782,6 +782,18 @@ export function SettingsDownloadClientsSection({
   return (
     <div id="settings-download-clients-section" className="space-y-4 text-sm">
       <Panel
+        actions={
+          !isEditorOpen || isEditing ? (
+            <AddNewButton
+              id="settings-download-client-create"
+              size="header"
+              icon={Plus}
+              label={t("settings.downloadClientCreateNew")}
+              onClick={startCreateDownloadClient}
+              disabled={mutatingDownloadClientId !== null}
+            />
+          ) : null
+        }
         id="settings-download-clients-table-card"
         title={t("settings.downloadClients")}
         flush
@@ -1495,28 +1507,8 @@ export function SettingsDownloadClientsSection({
               </div>
             </form>
           </Panel>
-          {isEditing ? (
-            <div className="flex justify-center">
-              <AddNewButton
-                id="settings-download-client-create"
-                icon={Plus}
-                label={t("settings.downloadClientCreateNew")}
-                onClick={startCreateDownloadClient}
-                disabled={mutatingDownloadClientId !== null}
-              />
-            </div>
-          ) : null}
         </>
-      ) : (
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-download-client-create"
-            icon={Plus}
-            label={t("settings.downloadClientCreateNew")}
-            onClick={startCreateDownloadClient}
-          />
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

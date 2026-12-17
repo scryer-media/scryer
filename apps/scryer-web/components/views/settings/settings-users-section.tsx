@@ -193,7 +193,20 @@ export function SettingsUsersSection({
     password.length < passwordMinLength;
   return (
     <div id="settings-users-section" className="space-y-4 text-sm">
-      <Panel title={t("settings.knownUsers")}>
+      <Panel
+        title={t("settings.knownUsers")}
+        actions={
+          isCreateUserOpen ? null : (
+            <AddNewButton
+              id="settings-user-create-open"
+              size="header"
+              icon={Plus}
+              label={t("settings.createUser")}
+              onClick={() => setIsCreateUserOpen(true)}
+            />
+          )
+        }
+      >
         <div className={USERS_TABLE_SHELL_CLASS}>
           <div className="overflow-x-auto">
             <Table
@@ -626,16 +639,7 @@ export function SettingsUsersSection({
             </div>
           </form>
         </Panel>
-      ) : (
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-user-create-open"
-            icon={Plus}
-            label={t("settings.createUser")}
-            onClick={() => setIsCreateUserOpen(true)}
-          />
-        </div>
-      )}
+      ) : null}
 
       <ConfirmDialog
         open={passwordResetUser !== null}

@@ -95,6 +95,18 @@ export const SettingsPostProcessingSection = React.memo(
             <div className="mx-auto w-full max-w-[1280px] space-y-4">
               {/* Scripts Table */}
               <Panel
+                actions={
+                  !isEditorOpen || editorMode === "edit" ? (
+                    <AddNewButton
+                      id="settings-post-processing-create"
+                      size="header"
+                      icon={Plus}
+                      label={t("settings.pp.createNewScript")}
+                      onClick={startCreateScript}
+                      disabled={mutatingScriptId !== null}
+                    />
+                  ) : null
+                }
                 title={t("settings.pp.title")}
                 description={t("settings.pp.description")}
                 flush
@@ -277,29 +289,8 @@ export const SettingsPostProcessingSection = React.memo(
                       onCancel={resetDraft}
                     />
                   </Panel>
-                  {editorMode === "edit" ? (
-                    <div className="flex justify-center">
-                      <AddNewButton
-                        id="settings-post-processing-create-new"
-                        icon={Plus}
-                        label={t("settings.pp.createNewScript")}
-                        onClick={startCreateScript}
-                        disabled={mutatingScriptId !== null}
-                      />
-                    </div>
-                  ) : null}
                 </>
-              ) : (
-                <div className="flex justify-center">
-                  <AddNewButton
-                    id="settings-post-processing-create"
-                    icon={Plus}
-                    label={t("settings.pp.createNewScript")}
-                    onClick={startCreateScript}
-                    disabled={mutatingScriptId !== null}
-                  />
-                </div>
-              )}
+              ) : null}
             </div>
           </div>
           <div className="@container w-full space-y-4 xl:w-[44%] xl:max-w-[880px] xl:shrink-0">

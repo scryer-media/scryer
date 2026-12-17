@@ -278,6 +278,21 @@ export function SettingsProxiesSection({
               />
             </span>
           }
+          actions={
+            isProxyEditorOpen ? null : (
+              <AddNewButton
+                id="settings-indexer-proxy-create"
+                size="header"
+                icon={Plus}
+                label={t("settings.proxyCreateNew")}
+                onClick={() => {
+                  setIsWireguardDetailsOpen(false);
+                  startCreateProxy();
+                }}
+                disabled={mutatingProxyId !== null}
+              />
+            )
+          }
           flush
         >
           <div className="overflow-x-auto">
@@ -1305,20 +1320,7 @@ export function SettingsProxiesSection({
               </div>
             </form>
           </Panel>
-        ) : (
-          <div className="flex justify-center">
-            <AddNewButton
-              id="settings-indexer-proxy-create"
-              icon={Plus}
-              label={t("settings.proxyCreateNew")}
-              onClick={() => {
-                setIsWireguardDetailsOpen(false);
-                startCreateProxy();
-              }}
-              disabled={mutatingProxyId !== null}
-            />
-          </div>
-        )}
+        ) : null}
       </div>
     </div>
   );

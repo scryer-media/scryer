@@ -644,6 +644,7 @@ function TemplateListPanel({
         canManage && !drafting ? (
           <AddNewButton
             id={`${prefix}-new`}
+            size="header"
             icon={Plus}
             label={t(
               episode

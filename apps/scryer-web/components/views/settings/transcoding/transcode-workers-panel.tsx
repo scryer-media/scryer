@@ -376,6 +376,19 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
         id="settings-transcoding-workers"
         title={t("transcoding.workers.title")}
         help={t("transcoding.workers.help")}
+        aside={
+          <AddNewButton
+            id="settings-transcoding-register-worker"
+            size="header"
+            icon={Plus}
+            label={t("transcoding.workers.register")}
+            disabled={!canManage || busy}
+            onClick={() => {
+              setRegisterName("");
+              setRegisterOpen(true);
+            }}
+          />
+        }
       >
         <Table id="settings-transcoding-workers-table">
           <TableHeader>
@@ -616,19 +629,6 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
           </TableBody>
         </Table>
       </TranscodeSectionCard>
-
-      <div className="flex justify-center">
-        <AddNewButton
-          id="settings-transcoding-register-worker"
-          icon={Plus}
-          label={t("transcoding.workers.register")}
-          disabled={!canManage || busy}
-          onClick={() => {
-            setRegisterName("");
-            setRegisterOpen(true);
-          }}
-        />
-      </div>
 
       <Dialog
         open={registerOpen}

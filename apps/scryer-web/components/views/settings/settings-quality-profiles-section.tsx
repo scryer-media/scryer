@@ -825,6 +825,18 @@ export function SettingsQualityProfilesSection({
         }}
       >
         <Panel
+          actions={
+            !isEditorOpen || editorMode === "edit" ? (
+              <AddNewButton
+                id="settings-quality-profile-create"
+                size="header"
+                icon={Plus}
+                label={t("qualityProfile.createNewProfile")}
+                onClick={handleStartCreateProfile}
+                disabled={mediaSettingsLoading || qualityProfilesSaving}
+              />
+            ) : null
+          }
           id="settings-quality-profiles-table-card"
           title={t("settings.qualityProfiles")}
           flush
@@ -1905,29 +1917,8 @@ export function SettingsQualityProfilesSection({
                 qualityProfileId={qualityProfileDraft.id}
               />
             ) : null}
-            {editorMode === "edit" ? (
-              <div className="flex justify-center">
-                <AddNewButton
-                  id="settings-quality-profile-create"
-                  icon={Plus}
-                  label={t("qualityProfile.createNewProfile")}
-                  onClick={handleStartCreateProfile}
-                  disabled={mediaSettingsLoading || qualityProfilesSaving}
-                />
-              </div>
-            ) : null}
           </>
-        ) : (
-          <div className="flex justify-center">
-            <AddNewButton
-              id="settings-quality-profile-create"
-              icon={Plus}
-              label={t("qualityProfile.createNewProfile")}
-              onClick={handleStartCreateProfile}
-              disabled={mediaSettingsLoading || qualityProfilesSaving}
-            />
-          </div>
-        )}
+        ) : null}
 
         <Panel
           id="settings-quality-profiles-defaults-card"

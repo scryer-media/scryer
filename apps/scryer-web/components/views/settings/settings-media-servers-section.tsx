@@ -380,6 +380,18 @@ export function SettingsMediaServersSection({
   return (
     <div id="settings-media-servers-section" className="space-y-4 text-sm">
       <Panel
+        actions={
+          !isEditorOpen || isEditing ? (
+            <AddNewButton
+              id="settings-media-server-create"
+              size="header"
+              icon={Plus}
+              label={t("settings.mediaServerCreateNew")}
+              onClick={startCreateConnection}
+              disabled={mutatingConnectionId !== null}
+            />
+          ) : null
+        }
         id="settings-media-servers-table-card"
         title={t("settings.mediaServers")}
         flush
@@ -1442,28 +1454,8 @@ export function SettingsMediaServersSection({
               </div>
             </form>
           </Panel>
-          {isEditing ? (
-            <div className="flex justify-center">
-              <AddNewButton
-                id="settings-media-server-create"
-                icon={Plus}
-                label={t("settings.mediaServerCreateNew")}
-                onClick={startCreateConnection}
-                disabled={mutatingConnectionId !== null}
-              />
-            </div>
-          ) : null}
         </>
-      ) : (
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-media-server-create"
-            icon={Plus}
-            label={t("settings.mediaServerCreateNew")}
-            onClick={startCreateConnection}
-          />
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

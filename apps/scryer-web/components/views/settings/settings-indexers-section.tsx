@@ -1489,8 +1489,18 @@ export function SettingsIndexersSection({
                     setSettingsIndexerFilter(event.target.value)
                   }
                   placeholder={t("settings.indexerFilterPlaceholder")}
-                  className="max-w-64"
+                  className="w-56 max-w-full"
                 />
+                {!isEditorOpen || isEditing ? (
+                  <AddNewButton
+                    id="settings-indexer-create"
+                    size="header"
+                    icon={Plus}
+                    label={t("settings.indexerCreateNew")}
+                    onClick={startCreateIndexer}
+                    disabled={mutatingIndexerId !== null}
+                  />
+                ) : null}
               </>
             }
             flush
@@ -2412,28 +2422,8 @@ export function SettingsIndexersSection({
                   </div>
                 ) : null}
               </div>
-              {isEditing ? (
-                <div className="flex justify-center">
-                  <AddNewButton
-                    id="settings-indexer-create"
-                    icon={Plus}
-                    label={t("settings.indexerCreateNew")}
-                    onClick={startCreateIndexer}
-                    disabled={mutatingIndexerId !== null}
-                  />
-                </div>
-              ) : null}
             </>
-          ) : (
-            <div className="flex justify-center">
-              <AddNewButton
-                id="settings-indexer-create"
-                icon={Plus}
-                label={t("settings.indexerCreateNew")}
-                onClick={startCreateIndexer}
-              />
-            </div>
-          )}
+          ) : null}
         </>
       ) : null}
       <IndexerErrorHistoryModal

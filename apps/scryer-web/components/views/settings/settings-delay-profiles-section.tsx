@@ -156,7 +156,22 @@ export function SettingsDelayProfilesSection({
         </div>
       )}
 
-      <Panel title={t("settings.delayProfileExisting")} flush>
+      <Panel
+        actions={
+          !isEditorOpen || editorMode === "edit" ? (
+            <AddNewButton
+              id="settings-delay-profile-create"
+              size="header"
+              icon={Plus}
+              label={t("settings.delayProfileCreateNew")}
+              onClick={startCreateProfile}
+              disabled={saving}
+            />
+          ) : null
+        }
+        title={t("settings.delayProfileExisting")}
+        flush
+      >
         <div>
           {loading ? (
             <p
@@ -618,29 +633,8 @@ export function SettingsDelayProfilesSection({
               </div>
             </form>
           </Panel>
-          {editorMode === "edit" ? (
-            <div className="flex justify-center">
-              <AddNewButton
-                id="settings-delay-profile-create-new"
-                icon={Plus}
-                label={t("settings.delayProfileCreateNew")}
-                onClick={startCreateProfile}
-                disabled={saving}
-              />
-            </div>
-          ) : null}
         </>
-      ) : (
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-delay-profile-create"
-            icon={Plus}
-            label={t("settings.delayProfileCreateNew")}
-            onClick={startCreateProfile}
-            disabled={saving}
-          />
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

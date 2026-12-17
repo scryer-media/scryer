@@ -574,6 +574,18 @@ export function SettingsNotificationsSection({
             {t("settings.notificationChannels")}
           </span>
         }
+        actions={
+          !isChannelEditorOpen || isEditingChannel ? (
+            <AddNewButton
+              id="settings-notification-channel-create"
+              size="header"
+              icon={Plus}
+              label={t("settings.notificationChannelCreateNew")}
+              onClick={startCreateChannel}
+              disabled={mutatingChannelId !== null}
+            />
+          ) : null
+        }
         flush
       >
         <div className="overflow-x-auto">
@@ -961,28 +973,8 @@ export function SettingsNotificationsSection({
               </form>
             )}
           </Panel>
-          {isEditingChannel ? (
-            <div className="flex justify-center">
-              <AddNewButton
-                id="settings-notification-channel-create"
-                icon={Plus}
-                label={t("settings.notificationChannelCreateNew")}
-                onClick={startCreateChannel}
-                disabled={mutatingChannelId !== null}
-              />
-            </div>
-          ) : null}
         </>
-      ) : (
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-notification-channel-create"
-            icon={Plus}
-            label={t("settings.notificationChannelCreateNew")}
-            onClick={startCreateChannel}
-          />
-        </div>
-      )}
+      ) : null}
 
       {/* ── Subscriptions ─────────────────────────────── */}
       <Panel
@@ -991,6 +983,18 @@ export function SettingsNotificationsSection({
             <Bell className="h-4 w-4" />
             {t("settings.notificationSubscriptions")}
           </span>
+        }
+        actions={
+          !isSubscriptionEditorOpen || isEditingSubscription ? (
+            <AddNewButton
+              id="settings-notification-subscription-create"
+              size="header"
+              icon={Plus}
+              label={t("settings.notificationSubscriptionCreateNew")}
+              onClick={() => startCreateSubscription()}
+              disabled={mutatingSubscriptionId !== null}
+            />
+          ) : null
         }
         flush
       >
@@ -1404,28 +1408,8 @@ export function SettingsNotificationsSection({
               </form>
             )}
           </Panel>
-          {isEditingSubscription ? (
-            <div className="flex justify-center">
-              <AddNewButton
-                id="settings-notification-subscription-create"
-                icon={Plus}
-                label={t("settings.notificationSubscriptionCreateNew")}
-                onClick={() => startCreateSubscription()}
-                disabled={mutatingSubscriptionId !== null}
-              />
-            </div>
-          ) : null}
         </>
-      ) : (
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-notification-subscription-create"
-            icon={Plus}
-            label={t("settings.notificationSubscriptionCreateNew")}
-            onClick={() => startCreateSubscription()}
-          />
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

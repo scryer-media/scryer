@@ -921,6 +921,14 @@ export function SettingsLifecycleRulesSection({
                 />
                 {importActions}
               </div>
+              <AddNewButton
+                id="settings-lifecycle-rule-create"
+                size="header"
+                icon={Plus}
+                label={t("settings.lifecycleRuleCreateNew")}
+                onClick={startCreateRuleSet}
+                disabled={mutatingRuleSetId !== null}
+              />
             </>
           }
           flush
@@ -1410,16 +1418,6 @@ export function SettingsLifecycleRulesSection({
             </CardContent>
           </Card>
         ) : null}
-
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-lifecycle-rule-create"
-            icon={Plus}
-            label={t("settings.lifecycleRuleCreateNew")}
-            onClick={startCreateRuleSet}
-            disabled={mutatingRuleSetId !== null}
-          />
-        </div>
 
         {operationsPanels}
       </div>

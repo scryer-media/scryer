@@ -507,6 +507,18 @@ export function SettingsSubtitleProvidersSection({
   return (
     <div id="settings-subtitle-providers-section" className="space-y-4">
       <Panel
+        actions={
+          !isEditorOpen || isEditing ? (
+            <AddNewButton
+              id="settings-subtitle-provider-create"
+              size="header"
+              icon={Plus}
+              label={t("settings.subtitleProviderCreateNew")}
+              onClick={startCreateProvider}
+              disabled={mutatingProviderId !== null}
+            />
+          ) : null
+        }
         title={
           <>
             <PlugZap className="h-4 w-4" />
@@ -846,28 +858,8 @@ export function SettingsSubtitleProvidersSection({
               </div>
             </Panel>
           </form>
-          {isEditing ? (
-            <div className="flex justify-center">
-              <AddNewButton
-                id="settings-subtitle-provider-create-new"
-                icon={Plus}
-                label={t("settings.subtitleProviderCreateNew")}
-                onClick={startCreateProvider}
-                disabled={mutatingProviderId !== null}
-              />
-            </div>
-          ) : null}
         </>
-      ) : (
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-subtitle-provider-create"
-            icon={Plus}
-            label={t("settings.subtitleProviderCreateNew")}
-            onClick={startCreateProvider}
-          />
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

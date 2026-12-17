@@ -113,6 +113,18 @@ export function SettingsTitleTagsSection({
       ) : null}
 
       <Panel
+        actions={
+          canManageCatalogSettings && (!isEditorOpen || isEditing) ? (
+            <AddNewButton
+              id="settings-title-tag-create"
+              size="header"
+              icon={Plus}
+              label={t("settings.titleTagCreateNew")}
+              onClick={startCreateDefinition}
+              disabled={saving}
+            />
+          ) : null
+        }
         title={t("settings.titleTagsExisting")}
         description={t("settings.titleTagsHelp")}
         flush
@@ -290,29 +302,8 @@ export function SettingsTitleTagsSection({
               </div>
             </form>
           </Panel>
-          {isEditing ? (
-            <div className="flex justify-center">
-              <AddNewButton
-                id="settings-title-tag-create-new"
-                icon={Plus}
-                label={t("settings.titleTagCreateNew")}
-                onClick={startCreateDefinition}
-                disabled={saving}
-              />
-            </div>
-          ) : null}
         </>
-      ) : (
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-title-tag-create"
-            icon={Plus}
-            label={t("settings.titleTagCreateNew")}
-            onClick={startCreateDefinition}
-            disabled={saving}
-          />
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

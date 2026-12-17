@@ -371,7 +371,22 @@ export function SettingsSeedingProfilesSection({
         </div>
       </Panel>
 
-      <Panel title={t("settings.seedingProfileExisting")} flush>
+      <Panel
+        actions={
+          !isEditorOpen || isEditing ? (
+            <AddNewButton
+              id="settings-seeding-profile-create"
+              size="header"
+              icon={Plus}
+              label={t("settings.seedingProfileCreateNew")}
+              onClick={startCreateProfile}
+              disabled={saving}
+            />
+          ) : null
+        }
+        title={t("settings.seedingProfileExisting")}
+        flush
+      >
         <div>
           {loading ? (
             <p
@@ -966,29 +981,8 @@ export function SettingsSeedingProfilesSection({
               </div>
             </form>
           </Panel>
-          {isEditing ? (
-            <div className="flex justify-center">
-              <AddNewButton
-                id="settings-seeding-profile-create-new"
-                icon={Plus}
-                label={t("settings.seedingProfileCreateNew")}
-                onClick={startCreateProfile}
-                disabled={saving}
-              />
-            </div>
-          ) : null}
         </>
-      ) : (
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-seeding-profile-create"
-            icon={Plus}
-            label={t("settings.seedingProfileCreateNew")}
-            onClick={startCreateProfile}
-            disabled={saving}
-          />
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

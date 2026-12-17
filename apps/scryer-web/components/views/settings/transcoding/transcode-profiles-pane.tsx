@@ -277,6 +277,18 @@ export function TranscodeProfilesPane({
       <TranscodeSectionCard
         id="settings-transcoding-profiles-section"
         title={t("transcoding.profile.title")}
+        aside={
+          draft ? null : (
+            <AddNewButton
+              id="settings-transcoding-new-profile"
+              size="header"
+              icon={Plus}
+              label={t("transcoding.profile.new")}
+              disabled={disabled}
+              onClick={() => openEditor(emptyTranscodeProfileDraft())}
+            />
+          )
+        }
       >
         <Table id="settings-transcoding-profiles-table">
           <TableHeader>
@@ -393,17 +405,7 @@ export function TranscodeProfilesPane({
           onSave={() => void save()}
           onCancel={() => showEditor(null)}
         />
-      ) : (
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-transcoding-new-profile"
-            icon={Plus}
-            label={t("transcoding.profile.new")}
-            disabled={disabled}
-            onClick={() => openEditor(emptyTranscodeProfileDraft())}
-          />
-        </div>
-      )}
+      ) : null}
 
       <ConfirmDialog
         open={pendingDraft !== null}
