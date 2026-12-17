@@ -1141,14 +1141,14 @@ html.dark[data-palette="LAGOON"] {
 /* Psychosis: yellow and green, with cyan and hot pink sparks, on a green
    night; dark only. */
 html.dark[data-palette="PSYCHOSIS"] {
-  --palette-page: #06110c;
-  --palette-surface: #0f2119;
+  --palette-page: #07110a;
+  --palette-surface: #11210f;
   --palette-ink: #eefcf3;
   --scry-accent: #f9e900;
   /* The accent is too light for white text. */
-  --palette-on-accent: #06110c;
+  --palette-on-accent: #07110a;
   --scry-accent-rgb: 249, 233, 0;
-  --scry-accent2: #2bff88;
+  --scry-accent2: #64ff33;
   --scry-accent-text: color-mix(in srgb, var(--scry-accent) 60%, white);
   --scry-muted: color-mix(in srgb, var(--palette-ink) 62%, transparent);
 }
@@ -1370,8 +1370,8 @@ html[data-style="GLASS"]:is(
 }
 
 html.dark[data-palette="PSYCHOSIS"] {
-  --honeycomb-ground-from: #030b07;
-  --honeycomb-ground-to: #0a2014;
+  --honeycomb-ground-from: #030a03;
+  --honeycomb-ground-to: #0c1f0a;
 }
 
 html[data-palette="NEON"] {
