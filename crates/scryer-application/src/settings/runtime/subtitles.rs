@@ -9,6 +9,11 @@ const SUBTITLES_INCLUDE_MACHINE_TRANSLATED_KEY: &str = "subtitles.include_machin
 const SUBTITLES_SYNC_ENABLED_KEY: &str = "subtitles.sync_enabled";
 const SUBTITLES_SYNC_THRESHOLD_SERIES_KEY: &str = "subtitles.sync_threshold_series";
 const SUBTITLES_SYNC_THRESHOLD_MOVIE_KEY: &str = "subtitles.sync_threshold_movie";
+/// Every download is checked but those matched by the hash of the file they
+/// are for. A threshold at or below the minimum score would skip everything
+/// good enough to be downloaded.
+const DEFAULT_SYNC_THRESHOLD_SERIES: i64 = 99;
+const DEFAULT_SYNC_THRESHOLD_MOVIE: i64 = 98;
 const SUBTITLES_SYNC_MAX_OFFSET_SECONDS_KEY: &str = "subtitles.sync_max_offset_seconds";
 #[derive(Debug, Clone)]
 pub struct SubtitleSettings {
@@ -110,11 +115,11 @@ impl AppUseCase {
             sync_threshold_series: self
                 .read_setting_i64_value(SUBTITLES_SYNC_THRESHOLD_SERIES_KEY, None)
                 .await?
-                .unwrap_or(90) as i32,
+                .unwrap_or(DEFAULT_SYNC_THRESHOLD_SERIES) as i32,
             sync_threshold_movie: self
                 .read_setting_i64_value(SUBTITLES_SYNC_THRESHOLD_MOVIE_KEY, None)
                 .await?
-                .unwrap_or(70) as i32,
+                .unwrap_or(DEFAULT_SYNC_THRESHOLD_MOVIE) as i32,
             sync_max_offset_seconds: self
                 .read_setting_i64_value(SUBTITLES_SYNC_MAX_OFFSET_SECONDS_KEY, None)
                 .await?

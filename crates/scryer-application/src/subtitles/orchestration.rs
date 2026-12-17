@@ -1711,9 +1711,16 @@ async fn maybe_sync_downloaded_subtitle(
             .iter()
             .any(|provider_type| provider_type == "enhanced-subtitle-sync")
     });
-    let reference_subtitle_path =
-        reference_subtitle_path_for_sync(app, media_file_id, subtitle_path, download_id).await;
-    let media_metadata = subtitle_sync_media_metadata(app, media_file_id).await;
+    // Read only for a sync that is going to run.
+    let runs = subtitle_sync_client.is_some() && sync::policy_skip_reason(policy).is_none();
+    let (reference_subtitle_path, media_metadata) = if runs {
+        (
+            reference_subtitle_path_for_sync(app, media_file_id, subtitle_path, download_id).await,
+            subtitle_sync_media_metadata(app, media_file_id).await,
+        )
+    } else {
+        (None, None)
+    };
 
     match sync::sync_subtitle_with_policy_and_plugin_sync(
         video_path,
@@ -2391,6 +2398,7 @@ fn subtitle_sync_warning(result: Option<&sync::SyncResult>) -> Option<&'static s
                 sync::SyncSkipReason::Disabled
                 | sync::SyncSkipReason::ForcedSubtitle
                 | sync::SyncSkipReason::ScoreAboveThreshold
+                | sync::SyncSkipReason::SubtitleSyncPluginNotInstalled
                 | sync::SyncSkipReason::OffsetTooSmall,
             ) => None,
             Some(reason) => Some(reason.label()),

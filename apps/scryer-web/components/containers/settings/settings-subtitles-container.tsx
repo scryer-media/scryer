@@ -63,8 +63,8 @@ const DEFAULTS: SubtitleSettings = {
   includeAiTranslated: false,
   includeMachineTranslated: false,
   syncEnabled: true,
-  syncThresholdSeries: 90,
-  syncThresholdMovie: 70,
+  syncThresholdSeries: 99,
+  syncThresholdMovie: 98,
   syncMaxOffsetSeconds: 60,
 };
 

@@ -80,6 +80,8 @@ pub mod rule_set_runtime_wrapper;
 // disk-guard: test, example and build-script code may call the filesystem directly.
 #[allow(clippy::disallowed_methods)]
 mod single_connection_runner_tests;
+#[cfg(test)]
+mod subtitle_sync_threshold_upgrade_tests;
 pub mod synthetic_root_ids;
 #[cfg(test)]
 #[path = "synthetic_root_ids_upgrade_tests.rs"]

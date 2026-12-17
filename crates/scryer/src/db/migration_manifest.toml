@@ -4747,3 +4747,20 @@ kind = "sql"
 file = "postgres/migrations/0382_title_artworks.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 383
+description = "subtitle sync threshold default"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0383_subtitle_sync_threshold_default.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0383_subtitle_sync_threshold_default.sql"
+engine = "postgres"
+scope = "all"
