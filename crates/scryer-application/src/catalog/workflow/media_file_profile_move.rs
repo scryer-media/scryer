@@ -370,10 +370,10 @@ impl AppUseCase {
                 crate::acquisition::convergence::convergence_scope_key(scope, &title.id)
                     .map(|scope_key| profile_slot.scope_key(&scope_key))
             })
-            .collect::<std::collections::BTreeSet<_>>();
-        for scope_key in &coverage_keys {
-            self.prune_scope_key_coverage(scope_key, None).await;
-        }
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        self.prune_scope_keys_coverage(&coverage_keys).await;
         self.runtime.acquisition.target_cache.mark_title(&title.id);
         self.runtime.acquisition.acquisition_wake.notify_one();
     }

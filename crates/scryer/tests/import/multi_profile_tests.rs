@@ -3243,6 +3243,134 @@ async fn an_episode_file_moved_to_another_quality_profile_takes_each_episodes_ro
     assert_nothing_recycled(ctx, &show.app).await;
 }
 
+/// Coverage store that records each prune call and passes it on to `inner`.
+struct PruneCountingCoverage {
+    inner: Arc<dyn scryer_application::ScopeIndexerCoverageRepository>,
+    single_prunes: std::sync::Mutex<Vec<String>>,
+    batch_prunes: std::sync::Mutex<Vec<Vec<String>>>,
+}
+
+#[async_trait::async_trait]
+impl scryer_application::ScopeIndexerCoverageRepository for PruneCountingCoverage {
+    async fn record_coverage(
+        &self,
+        scope_key: &str,
+        facet: &str,
+        indexer_id: &str,
+        fingerprint: &str,
+    ) -> scryer_application::AppResult<()> {
+        self.inner
+            .record_coverage(scope_key, facet, indexer_id, fingerprint)
+            .await
+    }
+
+    async fn covered_indexers(
+        &self,
+        scope_key: &str,
+        facet: &str,
+        fingerprint: &str,
+        stale_before: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> scryer_application::AppResult<Vec<String>> {
+        self.inner
+            .covered_indexers(scope_key, facet, fingerprint, stale_before)
+            .await
+    }
+
+    async fn prune_scope(&self, scope_key: &str) -> scryer_application::AppResult<()> {
+        self.single_prunes
+            .lock()
+            .unwrap()
+            .push(scope_key.to_string());
+        self.inner.prune_scope(scope_key).await
+    }
+
+    async fn prune_scopes(&self, scope_keys: &[String]) -> scryer_application::AppResult<()> {
+        self.batch_prunes.lock().unwrap().push(scope_keys.to_vec());
+        self.inner.prune_scopes(scope_keys).await
+    }
+
+    async fn prune_scope_indexer(
+        &self,
+        scope_key: &str,
+        indexer_id: &str,
+    ) -> scryer_application::AppResult<()> {
+        self.inner.prune_scope_indexer(scope_key, indexer_id).await
+    }
+
+    async fn prune_indexer(&self, indexer_id: &str) -> scryer_application::AppResult<()> {
+        self.inner.prune_indexer(indexer_id).await
+    }
+
+    async fn list_coverage_for_scope_keys(
+        &self,
+        scope_keys: &[String],
+    ) -> scryer_application::AppResult<Vec<scryer_application::ScopeCoverageRow>> {
+        self.inner.list_coverage_for_scope_keys(scope_keys).await
+    }
+}
+
+/// A file covering two episodes forgets the search coverage of every scope
+/// it leaves and arrives at in one write.
+#[tokio::test]
+async fn a_multi_episode_move_forgets_its_scopes_coverage_in_one_write() {
+    let show = two_profile_show("title-profile-move-multi-episode").await;
+    let ctx = &show.ctx;
+    disable_rename(ctx, MediaFacet::Series).await;
+    let coverage = Arc::new(PruneCountingCoverage {
+        inner: Arc::new(
+            scryer_infrastructure_acquisition::indexers::scope_indexer_coverage_store::ScopeIndexerCoverageStore::new(
+                ctx.db.datastore(),
+            ),
+        ),
+        single_prunes: std::sync::Mutex::new(Vec::new()),
+        batch_prunes: std::sync::Mutex::new(Vec::new()),
+    });
+    let app = show.app.with_test_overrides({
+        let coverage = coverage.clone();
+        |builder| builder.with_scope_indexer_coverage_store(coverage)
+    });
+    let both = seed_profile_file(
+        ctx,
+        &show.title,
+        &show_folder(&show).join("Main E01-E02.mkv"),
+        1080,
+        scryer_application::MediaFileRole::Primary,
+        &ProfileSlot::main(),
+        Some(&show.episode_1),
+    )
+    .await;
+    ctx.media_files
+        .link_file_to_episode(&both, &show.episode_2.id)
+        .await
+        .expect("link the file to episode 2");
+    ctx.media_files
+        .set_primary_media_file_for_episodes(
+            &show.title.id,
+            std::slice::from_ref(&show.episode_2.id),
+            &both,
+        )
+        .await
+        .expect("make the file episode 2's primary");
+
+    let moved = app
+        .move_media_file_to_quality_profile(&show.user, &both, show.added.clone())
+        .await
+        .expect("move the two-episode file");
+    assert!(moved.arrived_as_primary, "{moved:#?}");
+
+    assert!(
+        coverage.single_prunes.lock().unwrap().is_empty(),
+        "no per-scope prune"
+    );
+    let batches = coverage.batch_prunes.lock().unwrap().clone();
+    assert_eq!(batches.len(), 1, "{batches:#?}");
+    assert_eq!(
+        batches[0].len(),
+        4,
+        "both episodes under the profile left and the one arrived at: {batches:#?}"
+    );
+}
+
 /// A move to the profile the file is already kept for, or to one the title
 /// does not have, is refused with its code and changes nothing.
 #[tokio::test]

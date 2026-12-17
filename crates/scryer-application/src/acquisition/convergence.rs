@@ -1749,6 +1749,27 @@ impl AppUseCase {
             );
         }
     }
+
+    /// Best-effort removal of the whole coverage of every scope key in
+    /// `scope_keys`, in one write. A failure is logged, not returned.
+    pub(crate) async fn prune_scope_keys_coverage(&self, scope_keys: &[String]) {
+        if scope_keys.is_empty() {
+            return;
+        }
+        if let Err(error) = self
+            .services
+            .integrations
+            .scope_indexer_coverage
+            .prune_scopes(scope_keys)
+            .await
+        {
+            tracing::warn!(
+                scope_keys = scope_keys.len(),
+                error = %error,
+                "failed to prune convergence coverage while re-opening acquisition scopes"
+            );
+        }
+    }
 }
 
 #[cfg(test)]
