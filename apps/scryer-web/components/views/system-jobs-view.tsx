@@ -3,6 +3,7 @@ import {
   jobDisplayName,
   jobScheduleDescription,
 } from "@/lib/i18n/native-jobs";
+import { Panel } from "@/components/common/panel";
 import { useFacets } from "@/lib/facets/use-facets";
 import { ArrowDown, ArrowUp, Edit, Plus, Power, Trash2 } from "lucide-react";
 import {
@@ -1384,16 +1385,12 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
   return (
     <>
       <div className="space-y-4 text-sm">
-        <section id="jobs-custom" className={PANEL_CLASS}>
-          <div
-            className={`${PANEL_HEADER_CLASS} flex items-center justify-between gap-3`}
-          >
-            <div className="min-w-0">
-              <h2 className={PANEL_TITLE_CLASS}>{t("jobs.custom.title")}</h2>
-              <p className={`text-xs ${JOBS_MUTED_TEXT_CLASS}`}>
-                {t("jobs.custom.description")}
-              </p>
-            </div>
+        <Panel
+          id="jobs-custom"
+          title={t("jobs.custom.title")}
+          description={t("jobs.custom.description")}
+          flush
+          actions={
             <Button
               id="jobs-custom-add"
               type="button"
@@ -1404,7 +1401,8 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
               <Plus className="h-4 w-4" />
               {t("jobs.custom.add")}
             </Button>
-          </div>
+          }
+        >
           {customJobRows.length === 0 ? (
             <p
               id="jobs-custom-empty"
@@ -1454,12 +1452,9 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
               </div>
             </>
           )}
-        </section>
+        </Panel>
 
-        <section className={PANEL_CLASS}>
-          <div className={PANEL_HEADER_CLASS}>
-            <h2 className={PANEL_TITLE_CLASS}>{t("jobs.builtin.title")}</h2>
-          </div>
+        <Panel title={t("jobs.builtin.title")} flush>
           <div className="p-4 sm:p-5 md:p-0">
             <div className="space-y-3 md:hidden">
               <div className="flex flex-wrap gap-2">
@@ -1520,7 +1515,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
               </Table>
             </div>
           </div>
-        </section>
+        </Panel>
         <SystemServicesCard
           className={PANEL_CLASS}
           headerClassName={PANEL_HEADER_CLASS}
