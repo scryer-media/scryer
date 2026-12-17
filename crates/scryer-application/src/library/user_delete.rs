@@ -2179,7 +2179,7 @@ impl AppUseCase {
         };
         crate::folder_ownership::ensure_title_folder_is_not_a_library_root(self, &title).await?;
         let owned_folder = required_title_delete_folder(title.folder_path.clone())?;
-        let owned_path = {
+        let (owned_path, links_below_folder) = {
             let owned_folder = owned_folder.clone();
             let file_path = media_file.file_path.clone();
             run_blocking_delete_check(move || {
@@ -2195,7 +2195,14 @@ impl AppUseCase {
                         "recorded media path is outside its title's owned folder",
                     ));
                 }
-                Ok(owned_path)
+                // The file resolves to where it is spelled unless a link lies
+                // between the owned folder and the file. No probe.
+                let spelled_below_folder = stored_path_to_path_buf(&file_path)
+                    .strip_prefix(stored_path_to_path_buf(&owned_folder))
+                    .ok()
+                    .map(|relative| owned_path.join(relative));
+                let links_below_folder = spelled_below_folder.as_ref() != Some(&source_path);
+                Ok((owned_path, links_below_folder))
             })
             .await?
         };
@@ -2239,46 +2246,73 @@ impl AppUseCase {
             .subtitle_downloads
             .list_for_media_file(file_id)
             .await?;
-        // A subtitle found in the `Subs` folder beside the file stays when the
-        // file is deleted, as it did before such subtitles were recorded.
+        // A subtitle in the `Subs` folder beside the file, or in the folder
+        // inside it named after the file, goes with the file like one beside
+        // it. One recorded for another media file as well stays while that
+        // row remains, and anything deeper in `Subs` stays.
         let video_path = stored_path_to_path_buf(&media_file.file_path);
-        let subtitles = subtitles
-            .into_iter()
-            .filter(|subtitle| {
-                !crate::subtitles::external::is_in_subtitle_folder(
-                    &video_path,
-                    &stored_path_to_path_buf(&subtitle.file_path),
-                )
-            })
-            .collect::<Vec<_>>();
-
-        if !subtitles.is_empty() {
-            let subtitle_paths = subtitles
-                .iter()
-                .map(|subtitle| subtitle.file_path.clone())
-                .collect::<Vec<_>>();
+        let mut subtitle_paths = Vec::with_capacity(subtitles.len());
+        let mut in_subs_folder = HashSet::new();
+        for subtitle in subtitles {
+            let path = stored_path_to_path_buf(&subtitle.file_path);
+            if crate::subtitles::external::is_in_videos_subtitle_folder(&video_path, &path) {
+                in_subs_folder.insert(subtitle.file_path.clone());
+            } else if crate::subtitles::external::is_in_subtitle_folder(&video_path, &path) {
+                continue;
+            }
+            subtitle_paths.push(subtitle.file_path);
+        }
+        if !in_subs_folder.is_empty() {
+            // One read for the title: a `Subs` folder is inside the title's
+            // own folder, so only its rows can share a file there.
+            let shared = self
+                .services
+                .workflow
+                .subtitle_downloads
+                .list_for_title(&media_file.title_id)
+                .await?
+                .into_iter()
+                .filter(|row| row.media_file_id != media_file.id)
+                .map(|row| row.file_path)
+                .filter(|path| in_subs_folder.contains(path))
+                .collect::<HashSet<_>>();
+            subtitle_paths.retain(|path| !shared.contains(path));
+            in_subs_folder.retain(|path| !shared.contains(path));
+        }
+        let subtitle_paths = if subtitle_paths.is_empty() {
+            subtitle_paths
+        } else {
             run_blocking_delete_check(move || {
-                for subtitle_path in &subtitle_paths {
-                    let path = crate::folder_ownership::resolved_folder_identity(
-                        &stored_path_to_path_buf(subtitle_path),
-                    )?;
-                    if path == owned_path || !path.starts_with(&owned_path) {
+                // A subtitle that is a link stays with its link and target:
+                // deleting the file never reaches what such a link names.
+                // Links are looked for only where one can be recorded, beside
+                // a file a link lies below, and in the `Subs` folder; one read
+                // per such subtitle.
+                let mut kept = Vec::with_capacity(subtitle_paths.len());
+                for subtitle_path in subtitle_paths {
+                    let path = stored_path_to_path_buf(&subtitle_path);
+                    if (links_below_folder || in_subs_folder.contains(&subtitle_path))
+                        && Disk::process().uncached_blocking(&path).kind()
+                            == Some(EntryKind::Symlink)
+                    {
+                        continue;
+                    }
+                    let resolved = crate::folder_ownership::resolved_folder_identity(&path)?;
+                    if resolved == owned_path || !resolved.starts_with(&owned_path) {
                         return Err(AppError::validation_refused(crate::error_reasons::library::RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER, "recorded subtitle path is outside its title's owned folder"));
                     }
+                    kept.push(subtitle_path);
                 }
-                Ok(())
+                Ok(kept)
             })
-            .await?;
-        }
+            .await?
+        };
 
         Ok(UserDeleteContext::MediaFile(MediaFileDeleteContext {
             title_id: media_file.title_id,
             file_id: media_file.id,
             file_path: media_file.file_path,
-            subtitle_paths: subtitles
-                .into_iter()
-                .map(|record| record.file_path)
-                .collect(),
+            subtitle_paths,
             root_folders,
             facet: title.facet,
         }))

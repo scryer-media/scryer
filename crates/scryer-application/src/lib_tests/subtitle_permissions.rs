@@ -2685,3 +2685,52 @@ async fn a_manual_download_onto_an_unrecorded_subtitle_is_refused_before_the_pro
     assert_eq!(std::fs::read(&operator).unwrap(), b"operator subtitle");
     assert_eq!(fixture.swedish_rows().await, 0);
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn deleting_a_linked_subtitle_removes_the_link_and_never_its_target() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let row = crate::SubtitleDownloadRepository::get(
+        fixture.subtitle_downloads.as_ref(),
+        &fixture.movie_subtitle_id,
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let link = std::path::PathBuf::from(&row.file_path);
+    let target = fixture
+        ._tempdir
+        .path()
+        .join("elsewhere/Lumen Drift.eng.srt");
+    let target_neighbour = target.with_file_name("keep-me.srt");
+    std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+    std::fs::write(&target, b"linked subtitle").unwrap();
+    std::fs::write(&target_neighbour, b"unrelated").unwrap();
+    std::fs::remove_file(&link).unwrap();
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    let video = link.with_file_name("Lumen Drift.mkv");
+
+    let preview = fixture
+        .app
+        .preview_delete_external_subtitle_file(&fixture.admin, &fixture.movie_subtitle_id)
+        .await
+        .expect("preview");
+    fixture
+        .app
+        .delete_external_subtitle(
+            &fixture.admin,
+            &fixture.movie_subtitle_id,
+            &preview.fingerprint,
+            None,
+        )
+        .await
+        .expect("delete the linked subtitle");
+
+    assert!(
+        std::fs::symlink_metadata(&link).is_err(),
+        "the link is gone"
+    );
+    assert_eq!(std::fs::read(&target).unwrap(), b"linked subtitle");
+    assert_eq!(std::fs::read(&target_neighbour).unwrap(), b"unrelated");
+    assert_eq!(std::fs::read(&video).unwrap(), b"video");
+}

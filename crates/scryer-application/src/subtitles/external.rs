@@ -33,6 +33,17 @@ struct ExternalSubtitleCandidate {
 /// The folder beside a video that release groups put subtitles in.
 const SUBTITLE_FOLDER_NAME: &str = "subs";
 
+/// Whether a folder of this name is a `Subs` folder, in any letter case.
+pub(crate) fn is_subtitle_folder_name(name: &str) -> bool {
+    name.eq_ignore_ascii_case(SUBTITLE_FOLDER_NAME)
+}
+
+/// Whether `path` is a subtitle named by its language alone, as discovery
+/// reads one in a `Subs` folder. Read from the name alone.
+pub(crate) fn is_language_named_subtitle(path: &Path) -> bool {
+    path_has_subtitle_extension(path) && parse_language_named_subtitle(path).is_some()
+}
+
 /// Whether `subtitle` sits in the `Subs` folder beside `video`, or in a
 /// folder inside it. Read from the paths alone.
 pub(crate) fn is_in_subtitle_folder(video: &Path, subtitle: &Path) -> bool {
@@ -47,9 +58,35 @@ pub(crate) fn is_in_subtitle_folder(video: &Path, subtitle: &Path) -> bool {
         first
             .as_os_str()
             .to_str()
-            .is_some_and(|name| name.eq_ignore_ascii_case(SUBTITLE_FOLDER_NAME))
+            .is_some_and(is_subtitle_folder_name)
     });
     in_subs && components.next().is_some()
+}
+
+/// Whether `subtitle` sits directly in the `Subs` folder beside `video`, or
+/// in the folder inside it named after the video: the places discovery
+/// matches a subtitle to that video. Read from the paths alone.
+pub(crate) fn is_in_videos_subtitle_folder(video: &Path, subtitle: &Path) -> bool {
+    let (Some(folder), Some(video_stem)) = (video.parent(), video.file_stem()) else {
+        return false;
+    };
+    let Ok(relative) = subtitle.strip_prefix(folder) else {
+        return false;
+    };
+    let names = relative
+        .components()
+        .map(|component| component.as_os_str().to_str())
+        .collect::<Option<Vec<_>>>();
+    let Some(video_stem) = video_stem.to_str() else {
+        return false;
+    };
+    match names.as_deref() {
+        Some([subs, _file]) => is_subtitle_folder_name(subs),
+        Some([subs, own, _file]) => {
+            is_subtitle_folder_name(subs) && own.eq_ignore_ascii_case(video_stem)
+        }
+        _ => false,
+    }
 }
 
 /// What one folder listing says about subtitles and the videos beside them.
@@ -480,7 +517,7 @@ async fn list_subtitle_folder(folder: &Path) -> AppResult<SubtitleFolderListing>
     Ok(listing)
 }
 
-fn path_has_subtitle_extension(path: &Path) -> bool {
+pub(crate) fn path_has_subtitle_extension(path: &Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
         .map(|ext| ext.to_ascii_lowercase())
