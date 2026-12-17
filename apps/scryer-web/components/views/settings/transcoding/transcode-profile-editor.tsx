@@ -366,9 +366,10 @@ export function TranscodeProfileEditor({
     >
       <div className="space-y-4 p-4 sm:p-5">
         <div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
             <Field id={id("name")} label={nameLabel}>
               <Input
+                className="w-72 max-w-full"
                 id={id("name")}
                 value={draft.name}
                 maxLength={TRANSCODE_PROFILE_NAME_MAX_CHARS}
