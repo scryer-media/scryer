@@ -26,6 +26,7 @@ import {
   restoreErrorMessage,
   restoreJobError,
 } from "@/lib/utils/restore-error-message";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 const INSPECT_RESTORE_BUNDLE_OPERATION = `
   mutation InspectRestoreBundle($bundleUpload: Upload!, $password: String, $setupCode: String) {
@@ -597,7 +598,9 @@ export function SetupRestoreView({
                 <h3 className="text-sm font-semibold text-[var(--scry-ink2)]">
                   {t("setup.restoreSummaryTitle")}
                 </h3>
-                <div className="max-h-64 overflow-y-auto rounded-[12px] border border-[var(--scry-border2)] bg-[var(--scry-page2)]">
+                <div
+                  className={`max-h-64 overflow-y-auto ${TABLE_FRAME_CLASS}`}
+                >
                   <Table>
                     <TableHeader>
                       <TableRow>

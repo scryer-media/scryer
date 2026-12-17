@@ -76,6 +76,7 @@ import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import type { BoxedActionButtonTone } from "@/lib/utils/action-button-styles";
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 function DownloadClientActionButton({
   label,
@@ -250,7 +251,7 @@ function DownloadClientRoutingDisclosure({
         overflow="auto"
         layout="fixed"
         density="dense"
-        wrapperClassName="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
+        wrapperClassName={TABLE_FRAME_CLASS}
         className="min-w-[1080px] [&_td]:align-middle [&_th]:align-middle"
       >
         <TableHeader>

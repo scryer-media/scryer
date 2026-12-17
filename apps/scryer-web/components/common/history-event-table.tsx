@@ -57,6 +57,7 @@ import {
   SUBTITLE_HISTORY_EVENT_TYPES,
 } from "./title-history-event-meta";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 /**
  * Panel chrome for the history table — the framed surface settings tables pass
@@ -65,8 +66,7 @@ import { LoadingMark } from "@/components/common/loading-mark";
  * and `hidden` clip the header gradient to the radius) because only they know
  * whether the table is the scroller or a block inside one.
  */
-export const HISTORY_TABLE_SHELL_CLASS =
-  "rounded-[14px] border border-[var(--scry-border2)] bg-background";
+export const HISTORY_TABLE_SHELL_CLASS = TABLE_FRAME_CLASS;
 
 /** Stand-in rendered when an event carries no name or path to show. */
 const HISTORY_EMPTY_VALUE = "\u2014";

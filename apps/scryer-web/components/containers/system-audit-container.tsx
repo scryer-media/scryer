@@ -23,6 +23,7 @@ import type { UiDateTimeFormat } from "@/lib/types/settings";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 const PAGE_SIZE = 100;
 const AUDIT_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
@@ -207,7 +208,7 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
       >
         <div
           data-slot="glass-pane"
-          className="overflow-hidden rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-bg)]"
+          className={`overflow-hidden ${TABLE_FRAME_CLASS}`}
         >
           <Table overflow="clip" layout="fixed" density="dense">
             <TableHeader>

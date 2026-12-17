@@ -100,6 +100,7 @@ import {
   indexerMonthlyRequestLimitDraftValue,
   indexerMonthlyGrabLimitDraftValue,
 } from "@/lib/utils/indexer-payload";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 type SettingsIndexersSectionProps = {
   /// Which pane of the Indexers page to render; the page's rail owns the choice.
@@ -1116,7 +1117,7 @@ function IndexerRoutingDisclosure({
       overflow="clip"
       layout="fixed"
       density="dense"
-      wrapperClassName="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
+      wrapperClassName={TABLE_FRAME_CLASS}
       className="[&_td]:align-middle [&_th]:align-middle"
     >
       <TableHeader>

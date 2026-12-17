@@ -22,6 +22,7 @@ import { useTitleTagDefinitions } from "@/lib/hooks/use-title-tag-definitions";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 export type TrackedRulePackMember = {
   templateId: string;
@@ -186,7 +187,7 @@ export function TrackedRulePacksSection({
           {t("uiText.installedRulePacks")}
         </h3>
       </div>
-      <div className="overflow-x-auto rounded border border-border bg-card">
+      <div className={`overflow-x-auto ${TABLE_FRAME_CLASS}`}>
         <Table
           layout="fixed"
           className="min-w-[1080px]"
@@ -363,7 +364,7 @@ export function TrackedRulePacksSection({
                           layout="fixed"
                           density="dense"
                           aria-label={`${pack.name} rules`}
-                          wrapperClassName="rounded border border-border bg-card"
+                          wrapperClassName={TABLE_FRAME_CLASS}
                         >
                           <TableHeader>
                             <TableRow>

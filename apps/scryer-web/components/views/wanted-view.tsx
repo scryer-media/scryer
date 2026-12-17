@@ -76,6 +76,7 @@ import type {
 } from "@/lib/types";
 import type { UiDateTimeFormat } from "@/lib/types/settings";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 type CutoffUnmetViewState = {
   items: CutoffUnmetItem[];
@@ -1013,7 +1014,7 @@ function WantedItemsCard({
           <div
             className={
               shouldScrollDesktopTable
-                ? "min-h-0 flex-1 overflow-auto rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
+                ? `min-h-0 flex-1 overflow-auto ${TABLE_FRAME_CLASS}`
                 : "overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
             }
           >
@@ -1237,7 +1238,7 @@ function WantedItemsCard({
                               overflow="clip"
                               layout="fixed"
                               density="dense"
-                              wrapperClassName="overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
+                              wrapperClassName={`overflow-hidden ${TABLE_FRAME_CLASS}`}
                             >
                               <TableHeader>
                                 <TableRow>
@@ -1677,7 +1678,7 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
               {t("pending.noItems")}
             </p>
           ) : (
-            <div className="overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]">
+            <div className={`overflow-hidden ${TABLE_FRAME_CLASS}`}>
               <Table overflow="clip" layout="fixed" density="dense">
                 <TableHeader>
                   <TableRow>

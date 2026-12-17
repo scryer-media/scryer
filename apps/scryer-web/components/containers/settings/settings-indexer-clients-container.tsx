@@ -87,6 +87,7 @@ import {
   type IndexerClientSort,
   type IndexerClientSortKey,
 } from "@/lib/utils/indexer-client-sort";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 /** Below 1279px these tables become one card per row, like the indexers table. */
 const NARROW_TABLE =
@@ -925,7 +926,7 @@ export function SettingsIndexerClientsContainer() {
                 <legend className="mb-1 text-sm font-medium">
                   {t("indexerClients.grants")}
                 </legend>
-                <div className="rounded border border-border">
+                <div className={TABLE_FRAME_CLASS}>
                   <Table
                     id="indexer-client-grants"
                     overflow="clip"

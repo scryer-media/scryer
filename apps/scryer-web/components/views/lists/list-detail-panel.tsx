@@ -61,6 +61,7 @@ import { PlexCollectionSetting } from "./plex-collection-setting";
 import { ProviderTile } from "./provider-tile";
 import { SimklAttribution } from "./simkl-attribution";
 import type { ListDetailState } from "./lists-view";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 type ListDetailPanelProps = {
   detail: ListDetailState | null;
@@ -341,7 +342,7 @@ export function ListDetailPanel({
                   <Table
                     id="list-detail-memberships"
                     density="dense"
-                    wrapperClassName="rounded-[12px] border border-[var(--scry-border3)]"
+                    wrapperClassName={TABLE_FRAME_CLASS}
                   >
                     <TableHeader>
                       <TableRow className={TITLE_TABLE_HEADER_ROW_CLASS}>

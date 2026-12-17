@@ -17,6 +17,7 @@ import {
   rulePackTemplatesQuery,
 } from "@/lib/graphql/queries";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 type CommunityPack = {
   id: string;
@@ -123,7 +124,7 @@ export function CommunityRulePacksSection({
           {t("settings.communityRulePacks")}
         </h3>
       </div>
-      <div className="overflow-x-auto rounded border border-border bg-card">
+      <div className={`overflow-x-auto ${TABLE_FRAME_CLASS}`}>
         <Table
           layout="fixed"
           className="min-w-[860px]"

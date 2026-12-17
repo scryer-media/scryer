@@ -41,6 +41,7 @@ import {
   qualityProfileRowLabel,
   type QualityProfileAssignment,
 } from "@/lib/types/title-quality-profiles";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 export type CutoffUnmetItem = {
   titleId: string;
@@ -449,7 +450,7 @@ export function CutoffUnmetView({ state }: { state: CutoffUnmetViewState }) {
             {t("cutoff.noItems")}
           </p>
         ) : (
-          <div className="overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]">
+          <div className={`overflow-hidden ${TABLE_FRAME_CLASS}`}>
             <Table
               overflow="auto"
               layout="fixed"

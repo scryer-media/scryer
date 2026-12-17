@@ -48,6 +48,7 @@ import {
   type ReleaseSearchSortKey,
   type ReleaseSearchSortDirection,
 } from "@/lib/utils/release-search-sort";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 export type {
   ReleaseSearchSortKey,
   ReleaseSearchSortDirection,
@@ -1080,7 +1081,8 @@ function SearchResultBucketsContent({
 
           <div
             className={cn(
-              "hidden overflow-x-auto rounded-md border border-border bg-background/30",
+              "hidden overflow-x-auto",
+              TABLE_FRAME_CLASS,
               !compact && "md:block",
             )}
           >

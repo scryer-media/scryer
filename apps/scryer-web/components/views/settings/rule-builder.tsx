@@ -59,6 +59,7 @@ import {
 } from "@/lib/utils/rule-builder-catalog-presentation";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { cn } from "@/lib/utils";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 /// Values for the builder's pickers, by the option source a schema names.
 /// Null while a catalog is still loading.
@@ -159,8 +160,7 @@ function ProblemText({
 }
 
 /// The builder's tables: conditions, actions and outputs share one frame.
-const TABLE_FRAME_CLASS =
-  "overflow-x-auto rounded-[12px] border border-[var(--scry-border3)]";
+const BUILDER_TABLE_FRAME_CLASS = `overflow-x-auto ${TABLE_FRAME_CLASS}`;
 const TABLE_HEAD_CLASS =
   "px-2 py-1.5 text-left text-xs font-medium text-[var(--scry-muted2)]";
 const TABLE_CELL_CLASS = "px-2 py-1.5 align-top";
@@ -993,7 +993,7 @@ function ConditionList({
         ) : null}
         {trailing ? <div className="ml-auto">{trailing}</div> : null}
       </div>
-      <div className={TABLE_FRAME_CLASS}>
+      <div className={BUILDER_TABLE_FRAME_CLASS}>
         <table
           id={selectorId(`${idBase}-table`, ...keys)}
           className="w-full border-collapse"
@@ -1348,7 +1348,7 @@ export function RuleBuilder({
           />
         </Label>
         {hasSubjects ? (
-          <div className={TABLE_FRAME_CLASS}>
+          <div className={BUILDER_TABLE_FRAME_CLASS}>
             <table id={`${prefix}-actions`} className="w-full border-collapse">
               <thead className="border-b border-[var(--scry-border3)]">
                 <tr>
@@ -1402,7 +1402,7 @@ export function RuleBuilder({
             </table>
           </div>
         ) : (
-          <div className={cn(TABLE_FRAME_CLASS, "max-w-3xl")}>
+          <div className={cn(BUILDER_TABLE_FRAME_CLASS, "max-w-3xl")}>
             <table id={`${prefix}-outputs`} className="w-full border-collapse">
               <tbody className="divide-y divide-[var(--scry-border3)]">
                 {outputTableRows(schema).map((row) =>

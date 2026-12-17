@@ -50,6 +50,7 @@ import type {
   LibraryRootRecord,
   MovieAvailabilityRecord,
 } from "@/lib/types/titles";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 const INHERIT_VALUE = "__inherit__";
 
@@ -446,7 +447,7 @@ export function TitleOptionsSettingsGrid({
       : t("settings.recapPolicyDownloadAll");
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-card">
+    <div className={`overflow-x-auto ${TABLE_FRAME_CLASS}`}>
       <table className="w-full min-w-[560px] table-fixed border-collapse align-middle">
         <colgroup>
           <col className="w-[24%]" />

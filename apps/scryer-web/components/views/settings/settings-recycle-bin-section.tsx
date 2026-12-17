@@ -33,7 +33,7 @@ import {
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { selectorId } from "@/lib/utils/dom-ids";
-import { PANEL_TITLE_CLASS } from "@/lib/utils/panel-styles";
+import { PANEL_TITLE_CLASS, TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 import { buildCalendarEventHref } from "@/lib/utils/calendar-event-href";
 import type { LibraryRecord } from "@/lib/types";
 import type { UiDateTimeFormat } from "@/lib/types/settings";
@@ -622,7 +622,7 @@ export function SettingsRecycleBinSection({
               ) : (
                 <Table
                   aria-label={t("settings.recycleBinSection")}
-                  wrapperClassName="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
+                  wrapperClassName={TABLE_FRAME_CLASS}
                   className="@max-[72rem]/recycle:block"
                 >
                   <TableHeader className="@max-[72rem]/recycle:block">

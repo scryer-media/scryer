@@ -82,6 +82,7 @@ import {
   type TranslateFn,
 } from "@/lib/utils/activity-utils";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 /**
  * Seeding rows are already imported, so only a handful stay on screen; the rest
@@ -1837,7 +1838,7 @@ export function ActivityView({
                 <div
                   ref={resultsScrollRef}
                   onScroll={handleResultsScroll}
-                  className={`${scrollHeightClass} overflow-y-auto rounded-xl border border-border/60`}
+                  className={`${scrollHeightClass} overflow-y-auto ${TABLE_FRAME_CLASS}`}
                 >
                   <Table overflow="clip" layout="fixed" density="dense">
                     <TableHeader

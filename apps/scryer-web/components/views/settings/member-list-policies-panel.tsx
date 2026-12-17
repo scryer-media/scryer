@@ -11,9 +11,9 @@ import {
 } from "@/components/ui/table";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { ListPolicy, MemberListPolicy } from "@/lib/types/lists";
-import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
-const TABLE_SHELL_CLASS = `${PANEL_INSET_CLASS} overflow-hidden`;
+const TABLE_SHELL_CLASS = `${TABLE_FRAME_CLASS} overflow-hidden`;
 const TABLE_HEADER_ROW_CLASS =
   "border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]";
 const TABLE_HEADER_CELL_CLASS = "font-semibold text-[var(--scry-muted2)]";

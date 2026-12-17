@@ -51,9 +51,9 @@ import { AuthenticatedAvatar } from "@/components/common/authenticated-avatar";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
-import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
-const EXTERNAL_INVITES_TABLE_SHELL_CLASS = `${PANEL_INSET_CLASS} overflow-hidden`;
+const EXTERNAL_INVITES_TABLE_SHELL_CLASS = `${TABLE_FRAME_CLASS} overflow-hidden`;
 const EXTERNAL_INVITES_TABLE_HEADER_ROW_CLASS =
   "border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]";
 const EXTERNAL_INVITES_TABLE_HEADER_CELL_CLASS =
