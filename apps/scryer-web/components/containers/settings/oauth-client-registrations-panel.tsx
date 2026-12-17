@@ -40,6 +40,11 @@ import {
   type OAuthClientRegistrationForJellyfin,
 } from "@/lib/utils/jellyfin-plugin-oauth-setup";
 import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_INSET_CLASS,
+} from "@/lib/utils/panel-styles";
 
 type OAuthClientRegistration = OAuthClientRegistrationForJellyfin & {
   displayName: string;
@@ -58,11 +63,6 @@ const EMPTY_DRAFT: OAuthClientDraft = {
 };
 
 const JELLYFIN_PLUGIN_DISPLAY_NAME = "Jellyfin Scryer plugin";
-
-const PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const INSET_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
 
 function redirectUrisFromDraft(value: string) {
   return value
@@ -454,7 +454,7 @@ export function OAuthClientRegistrationsPanel() {
 
   return (
     <div className={PANEL_CLASS}>
-      <div className="border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3">
+      <div className={PANEL_HEADER_CLASS}>
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
             <h3 className="text-[15px] font-semibold text-[var(--scry-ink2)]">
@@ -469,7 +469,7 @@ export function OAuthClientRegistrationsPanel() {
 
       <div className="space-y-5 p-4">
         <section
-          className={`${INSET_CLASS} space-y-3 p-3`}
+          className={`${PANEL_INSET_CLASS} space-y-3 p-3`}
           aria-labelledby="jellyfin-plugin-oauth-title"
         >
           <div className="space-y-1">
@@ -733,7 +733,7 @@ export function OAuthClientRegistrationsPanel() {
             {managedClients.map((registeredClient) => (
               <div
                 key={registeredClient.clientId}
-                className={`${INSET_CLASS} space-y-2 p-3`}
+                className={`${PANEL_INSET_CLASS} space-y-2 p-3`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium text-[var(--scry-ink2)]">
@@ -765,7 +765,7 @@ export function OAuthClientRegistrationsPanel() {
           </h4>
           {customClients.length === 0 && !loading ? (
             <p
-              className={`${INSET_CLASS} p-3 text-xs text-[var(--scry-muted3)]`}
+              className={`${PANEL_INSET_CLASS} p-3 text-xs text-[var(--scry-muted3)]`}
             >
               {t("uiText.noCustomOAuthApplicationsAreRegistered")}
             </p>
@@ -776,7 +776,7 @@ export function OAuthClientRegistrationsPanel() {
               id={`oauth-client-${registeredClient.clientId}`}
               data-ui="oauth-client-registration"
               data-client-name={registeredClient.displayName}
-              className={`${INSET_CLASS} space-y-3 p-3 ${registeredClient.enabled ? "" : "opacity-70"}`}
+              className={`${PANEL_INSET_CLASS} space-y-3 p-3 ${registeredClient.enabled ? "" : "opacity-70"}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1">
@@ -831,7 +831,7 @@ export function OAuthClientRegistrationsPanel() {
 
         <form
           id="oauth-client-form"
-          className={`${INSET_CLASS} space-y-4 p-3`}
+          className={`${PANEL_INSET_CLASS} space-y-4 p-3`}
           onSubmit={(event) => {
             event.preventDefault();
             void save();

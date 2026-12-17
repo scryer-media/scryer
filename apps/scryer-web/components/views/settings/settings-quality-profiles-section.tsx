@@ -47,19 +47,17 @@ import { decisionPipelineUsesTierCutoff } from "@/lib/utils/quality-decision-pip
 import { PointerReorderHandle } from "@/components/common/pointer-reorder-handle";
 import { QualityDecisionOrderEditor } from "@/components/views/settings/quality-decision-order-editor";
 import { QualityProfileTranscodingPanel } from "@/components/views/settings/transcoding/quality-profile-transcoding-panel";
+import {
+  PANEL_BODY_CLASS,
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_INSET_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
-const QUALITY_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const QUALITY_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const QUALITY_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const QUALITY_PANEL_BODY_CLASS = "p-4 sm:p-5";
 const QUALITY_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
-const QUALITY_EDITOR_FIELD_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4";
-const QUALITY_EDITOR_SECTION_CLASS =
-  "overflow-hidden rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
+const QUALITY_EDITOR_FIELD_CLASS = `${PANEL_INSET_CLASS} p-4`;
+const QUALITY_EDITOR_SECTION_CLASS = `${PANEL_INSET_CLASS} overflow-hidden`;
 const QUALITY_EDITOR_SECTION_SUMMARY_CLASS =
   "cursor-pointer select-none px-4 py-3 text-sm font-semibold text-[var(--scry-ink2)]";
 const QUALITY_EDITOR_SECTION_BODY_CLASS =
@@ -792,10 +790,10 @@ export function SettingsQualityProfilesSection({
       >
         <section
           id="settings-quality-profiles-table-card"
-          className={QUALITY_PANEL_CLASS}
+          className={PANEL_CLASS}
         >
-          <div className={QUALITY_PANEL_HEADER_CLASS}>
-            <h2 className={QUALITY_PANEL_TITLE_CLASS}>
+          <div className={PANEL_HEADER_CLASS}>
+            <h2 className={PANEL_TITLE_CLASS}>
               {t("settings.qualityProfiles")}
             </h2>
           </div>
@@ -1006,16 +1004,16 @@ export function SettingsQualityProfilesSection({
           <>
             <section
               id="settings-quality-profile-editor"
-              className={QUALITY_PANEL_CLASS}
+              className={PANEL_CLASS}
             >
-              <div className={QUALITY_PANEL_HEADER_CLASS}>
-                <h2 className={QUALITY_PANEL_TITLE_CLASS}>
+              <div className={PANEL_HEADER_CLASS}>
+                <h2 className={PANEL_TITLE_CLASS}>
                   {editorMode === "create"
                     ? t("qualityProfile.createNewProfile")
                     : t("qualityProfile.editProfile")}
                 </h2>
               </div>
-              <div className={`${QUALITY_PANEL_BODY_CLASS} space-y-4`}>
+              <div className={`${PANEL_BODY_CLASS} space-y-4`}>
                 <div className={QUALITY_EDITOR_FIELD_CLASS}>
                   <label className="block max-w-2xl">
                     <Label
@@ -1909,7 +1907,7 @@ export function SettingsQualityProfilesSection({
               <QualityProfileTranscodingPanel
                 key={qualityProfileDraft.id}
                 qualityProfileId={qualityProfileDraft.id}
-                className={`${QUALITY_PANEL_CLASS} ${QUALITY_PANEL_BODY_CLASS}`}
+                className={`${PANEL_CLASS} ${PANEL_BODY_CLASS}`}
               />
             ) : null}
             {editorMode === "edit" ? (
@@ -1938,14 +1936,14 @@ export function SettingsQualityProfilesSection({
 
         <section
           id="settings-quality-profiles-defaults-card"
-          className={QUALITY_PANEL_CLASS}
+          className={PANEL_CLASS}
         >
-          <div className={QUALITY_PANEL_HEADER_CLASS}>
-            <h2 className={QUALITY_PANEL_TITLE_CLASS}>
+          <div className={PANEL_HEADER_CLASS}>
+            <h2 className={PANEL_TITLE_CLASS}>
               {t("qualityProfile.defaultCategoryProfiles")}
             </h2>
           </div>
-          <div className={`${QUALITY_PANEL_BODY_CLASS} space-y-6`}>
+          <div className={`${PANEL_BODY_CLASS} space-y-6`}>
             <label className="space-y-2">
               <Label className="inline-flex items-center gap-2">
                 {t("settings.qualityProfileGlobalLabel")}

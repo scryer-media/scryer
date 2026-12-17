@@ -44,6 +44,12 @@ import type {
 import type { BoxedActionButtonTone } from "@/lib/utils/action-button-styles";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  PANEL_BODY_CLASS,
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
 type Props = {
   editingProviderId: string | null;
@@ -76,13 +82,6 @@ const SUBTITLE_FACETS = [
   { value: "ANIME", labelKey: "label.anime" },
 ] as const;
 
-const PROVIDER_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const PROVIDER_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const PROVIDER_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const PROVIDER_PANEL_BODY_CLASS = "p-4 sm:p-5";
 const PROVIDER_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 const PROVIDER_TABLE_HEADER_CELL_CLASS =
   "text-center font-semibold text-[var(--scry-muted3)]";
@@ -512,11 +511,9 @@ export function SettingsSubtitleProvidersSection({
 
   return (
     <div id="settings-subtitle-providers-section" className="space-y-4">
-      <section className={PROVIDER_PANEL_CLASS}>
-        <div className={PROVIDER_PANEL_HEADER_CLASS}>
-          <h2
-            className={`flex items-center gap-2 ${PROVIDER_PANEL_TITLE_CLASS}`}
-          >
+      <section className={PANEL_CLASS}>
+        <div className={PANEL_HEADER_CLASS}>
+          <h2 className={`flex items-center gap-2 ${PANEL_TITLE_CLASS}`}>
             <PlugZap className="h-4 w-4" />
             {t("settings.existingSubtitleProviders")}
           </h2>
@@ -663,13 +660,13 @@ export function SettingsSubtitleProvidersSection({
         <>
           <form
             id="settings-subtitle-provider-form"
-            className={PROVIDER_PANEL_CLASS}
+            className={PANEL_CLASS}
             onSubmit={submitProvider}
           >
             <div
-              className={`${PROVIDER_PANEL_HEADER_CLASS} flex items-center justify-between gap-3`}
+              className={`${PANEL_HEADER_CLASS} flex items-center justify-between gap-3`}
             >
-              <h2 className={PROVIDER_PANEL_TITLE_CLASS}>
+              <h2 className={PANEL_TITLE_CLASS}>
                 {isEditing
                   ? t("settings.subtitleProviderEdit")
                   : t("settings.subtitleProviderCreate")}
@@ -677,7 +674,7 @@ export function SettingsSubtitleProvidersSection({
               {mutatingProviderId ? <LoadingMark className="h-4 w-4" /> : null}
             </div>
 
-            <div className={`${PROVIDER_PANEL_BODY_CLASS} space-y-4`}>
+            <div className={`${PANEL_BODY_CLASS} space-y-4`}>
               <div className="grid gap-4 md:grid-cols-2">
                 <label>
                   <Label className="mb-2 block text-[var(--scry-ink2)]">

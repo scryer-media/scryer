@@ -32,12 +32,12 @@ import {
   removeDecisionGate,
   type DecisionPipelineNotice,
 } from "@/lib/utils/quality-decision-pipeline";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 const PIPELINE_LIST = "decision-pipeline";
 const AVAILABLE_LIST = "decision-available";
 
-const SECTION_CLASS =
-  "overflow-hidden rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
+const SECTION_CLASS = `${PANEL_INSET_CLASS} overflow-hidden`;
 const SECTION_SUMMARY_CLASS =
   "cursor-pointer select-none px-4 py-3 text-sm font-semibold text-[var(--scry-ink2)]";
 const SECTION_BODY_CLASS = "border-t border-[var(--scry-border3)] p-4";

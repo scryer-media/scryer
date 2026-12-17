@@ -5,14 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTranslate } from "@/lib/context/translate-context";
+import {
+  PANEL_BODY_CLASS,
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
-const SCRIPTS_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const SCRIPTS_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const SCRIPTS_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const SCRIPTS_PANEL_BODY_CLASS = "p-4 sm:p-5";
 const SCRIPTS_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
 const INTERPRETER_FIELDS: ReadonlyArray<{
@@ -41,19 +40,16 @@ export function SettingsScriptInterpretersSection({
   const t = useTranslate();
   return (
     <div id="settings-scripts-section" className="space-y-4 text-sm">
-      <section
-        id="settings-script-interpreters"
-        className={SCRIPTS_PANEL_CLASS}
-      >
-        <div className={SCRIPTS_PANEL_HEADER_CLASS}>
-          <h2 className={SCRIPTS_PANEL_TITLE_CLASS}>
+      <section id="settings-script-interpreters" className={PANEL_CLASS}>
+        <div className={PANEL_HEADER_CLASS}>
+          <h2 className={PANEL_TITLE_CLASS}>
             {t("settings.scriptInterpreters.title")}
           </h2>
           <p className={`mt-1 text-[12.5px] ${SCRIPTS_MUTED_TEXT_CLASS}`}>
             {t("settings.scriptInterpreters.description")}
           </p>
         </div>
-        <div className={SCRIPTS_PANEL_BODY_CLASS}>
+        <div className={PANEL_BODY_CLASS}>
           <form
             className="space-y-4"
             onSubmit={(event) => {

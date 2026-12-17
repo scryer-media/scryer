@@ -40,16 +40,14 @@ import { cn } from "@/lib/utils";
 import type { BoxedActionButtonTone } from "@/lib/utils/action-button-styles";
 import { formatByteCount } from "@/lib/utils/byte-size";
 import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  PANEL_BODY_CLASS,
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_INSET_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
-const PLUGIN_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const PLUGIN_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const PLUGIN_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const PLUGIN_PANEL_BODY_CLASS = "p-4 sm:p-5";
-const PLUGIN_INSET_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
 const PLUGIN_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 const PLUGIN_TABLE_HEADER_CELL_CLASS =
   "!bg-transparent text-xs font-semibold text-[var(--scry-muted3)]";
@@ -399,9 +397,7 @@ function PluginTable({
 
   if (plugins.length === 0) {
     return (
-      <p
-        className={`${PLUGIN_PANEL_BODY_CLASS} text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}
-      >
+      <p className={`${PANEL_BODY_CLASS} text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}>
         {emptyMessage}
       </p>
     );
@@ -951,9 +947,9 @@ export function SettingsPluginsSection({
         </div>
       )}
 
-      <section className={PLUGIN_PANEL_CLASS} id="settings-plugins-auto-update">
+      <section className={PANEL_CLASS} id="settings-plugins-auto-update">
         <div
-          className={`${PLUGIN_PANEL_BODY_CLASS} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}
+          className={`${PANEL_BODY_CLASS} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}
         >
           <div className="space-y-1">
             <Label htmlFor="settings-plugins-auto-update-toggle">
@@ -978,7 +974,7 @@ export function SettingsPluginsSection({
 
       {initialLoading ? (
         <div
-          className={`${PLUGIN_PANEL_CLASS} flex min-h-48 items-center justify-center`}
+          className={`${PANEL_CLASS} flex min-h-48 items-center justify-center`}
         >
           <div
             className={`flex items-center gap-3 text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}
@@ -990,14 +986,14 @@ export function SettingsPluginsSection({
       ) : null}
 
       {!initialLoading && showManualInstall ? (
-        <section className={PLUGIN_PANEL_CLASS}>
-          <div className={PLUGIN_PANEL_HEADER_CLASS}>
-            <h2 className={PLUGIN_PANEL_TITLE_CLASS}>
+        <section className={PANEL_CLASS}>
+          <div className={PANEL_HEADER_CLASS}>
+            <h2 className={PANEL_TITLE_CLASS}>
               {t("settings.pluginInstallManually")}
             </h2>
           </div>
-          <div className={`${PLUGIN_PANEL_BODY_CLASS} space-y-4`}>
-            <div className={`${PLUGIN_INSET_CLASS} p-4`}>
+          <div className={`${PANEL_BODY_CLASS} space-y-4`}>
+            <div className={`${PANEL_INSET_CLASS} p-4`}>
               <div className="space-y-1">
                 <h3 className="text-sm font-semibold text-[var(--scry-ink2)]">
                   {t("settings.pluginManualUploadTitle")}
@@ -1051,7 +1047,7 @@ export function SettingsPluginsSection({
               )}
             </div>
 
-            <div className={`${PLUGIN_INSET_CLASS} p-4`}>
+            <div className={`${PANEL_INSET_CLASS} p-4`}>
               <div className="space-y-1">
                 <h3 className="text-sm font-semibold text-[var(--scry-ink2)]">
                   {t("settings.pluginManualRepoTitle")}
@@ -1097,7 +1093,7 @@ export function SettingsPluginsSection({
             ) : null}
             {manualPreview ? (
               <div
-                className={`${PLUGIN_INSET_CLASS} flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between`}
+                className={`${PANEL_INSET_CLASS} flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between`}
               >
                 <div>
                   <div className="font-medium text-[var(--scry-ink2)]">
@@ -1125,21 +1121,21 @@ export function SettingsPluginsSection({
       ) : null}
 
       {!initialLoading && plugins.length === 0 ? (
-        <div className={PLUGIN_PANEL_CLASS}>
+        <div className={PANEL_CLASS}>
           <p
-            className={`${PLUGIN_PANEL_BODY_CLASS} text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}
+            className={`${PANEL_BODY_CLASS} text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}
           >
             {t("settings.pluginsNoPlugins")}
           </p>
         </div>
       ) : !initialLoading ? (
         <>
-          <section className={PLUGIN_PANEL_CLASS}>
+          <section className={PANEL_CLASS}>
             <div
-              className={`${PLUGIN_PANEL_HEADER_CLASS} flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between`}
+              className={`${PANEL_HEADER_CLASS} flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between`}
             >
               <div className="flex flex-wrap items-baseline gap-2">
-                <h2 className={PLUGIN_PANEL_TITLE_CLASS}>
+                <h2 className={PANEL_TITLE_CLASS}>
                   {t("settings.pluginsInstalled")}
                 </h2>
                 <span
@@ -1175,11 +1171,11 @@ export function SettingsPluginsSection({
             />
           </section>
 
-          <section className={PLUGIN_PANEL_CLASS}>
+          <section className={PANEL_CLASS}>
             <div
-              className={`${PLUGIN_PANEL_HEADER_CLASS} flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between`}
+              className={`${PANEL_HEADER_CLASS} flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between`}
             >
-              <h2 className={PLUGIN_PANEL_TITLE_CLASS}>
+              <h2 className={PANEL_TITLE_CLASS}>
                 {t("settings.pluginsAvailable")}
               </h2>
               <PluginFilters

@@ -39,6 +39,12 @@ import {
   type DelayProfileProtocolMode,
 } from "@/lib/utils/delay-profiles";
 import { selectorId } from "@/lib/utils/dom-ids";
+import {
+  PANEL_BODY_CLASS,
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
 type SettingsDelayProfilesSectionProps = {
   loading: boolean;
@@ -57,13 +63,6 @@ type SettingsDelayProfilesSectionProps = {
   startCreateProfile: () => void;
 };
 
-const DELAY_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const DELAY_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const DELAY_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const DELAY_PANEL_BODY_CLASS = "p-4 sm:p-5";
 const DELAY_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 const DELAY_TABLE_HEADER_CELL_CLASS =
   "text-center font-semibold text-[var(--scry-muted3)]";
@@ -161,22 +160,22 @@ export function SettingsDelayProfilesSection({
         </div>
       )}
 
-      <section className={DELAY_PANEL_CLASS}>
-        <div className={DELAY_PANEL_HEADER_CLASS}>
-          <h2 className={DELAY_PANEL_TITLE_CLASS}>
+      <section className={PANEL_CLASS}>
+        <div className={PANEL_HEADER_CLASS}>
+          <h2 className={PANEL_TITLE_CLASS}>
             {t("settings.delayProfileExisting")}
           </h2>
         </div>
         <div>
           {loading ? (
             <p
-              className={`${DELAY_PANEL_BODY_CLASS} text-sm ${DELAY_MUTED_TEXT_CLASS}`}
+              className={`${PANEL_BODY_CLASS} text-sm ${DELAY_MUTED_TEXT_CLASS}`}
             >
               {t("label.loading")}
             </p>
           ) : profiles.length === 0 ? (
             <p
-              className={`${DELAY_PANEL_BODY_CLASS} text-sm ${DELAY_MUTED_TEXT_CLASS}`}
+              className={`${PANEL_BODY_CLASS} text-sm ${DELAY_MUTED_TEXT_CLASS}`}
             >
               {t("settings.delayProfileNone")}
             </p>
@@ -339,15 +338,15 @@ export function SettingsDelayProfilesSection({
 
       {isEditorOpen ? (
         <>
-          <section className={DELAY_PANEL_CLASS}>
-            <div className={DELAY_PANEL_HEADER_CLASS}>
-              <h2 className={DELAY_PANEL_TITLE_CLASS}>
+          <section className={PANEL_CLASS}>
+            <div className={PANEL_HEADER_CLASS}>
+              <h2 className={PANEL_TITLE_CLASS}>
                 {isEditing
                   ? t("settings.delayProfileEdit")
                   : t("settings.delayProfileCreate")}
               </h2>
             </div>
-            <div className={DELAY_PANEL_BODY_CLASS}>
+            <div className={PANEL_BODY_CLASS}>
               <form onSubmit={saveProfile} className="space-y-4">
                 {/* Name */}
                 <div className="space-y-1.5">

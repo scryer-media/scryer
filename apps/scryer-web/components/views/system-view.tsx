@@ -49,6 +49,13 @@ import {
   prettyServiceLogLine,
   type ParsedServiceLogLine,
 } from "@/lib/utils/service-log-lines";
+import {
+  PANEL_BODY_CLASS,
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_INSET_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
 type SystemViewState = {
   systemHealth: SystemHealth | null;
@@ -105,15 +112,6 @@ const DATA_SOURCES: DataSource[] = [
   },
 ];
 
-const SYSTEM_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const SYSTEM_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const SYSTEM_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const SYSTEM_PANEL_BODY_CLASS = "p-4 sm:p-5";
-const SYSTEM_INSET_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
 const SYSTEM_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 const ignoreReadOnlyCodeChange = () => {};
 
@@ -400,7 +398,7 @@ function DiagnosticsBundleAction() {
 
   return (
     <div
-      className={`${SYSTEM_INSET_CLASS} flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between`}
+      className={`${PANEL_INSET_CLASS} flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between`}
     >
       <p className={`text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
         {t("system.diagnosticsBundle.helper")}
@@ -636,13 +634,11 @@ function LogViewer() {
   );
 
   return (
-    <section className={`${SYSTEM_PANEL_CLASS} flex min-h-0 flex-col`}>
-      <div className={SYSTEM_PANEL_HEADER_CLASS}>
+    <section className={`${PANEL_CLASS} flex min-h-0 flex-col`}>
+      <div className={PANEL_HEADER_CLASS}>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 space-y-1">
-            <h2
-              className={`flex items-center gap-2 ${SYSTEM_PANEL_TITLE_CLASS}`}
-            >
+            <h2 className={`flex items-center gap-2 ${PANEL_TITLE_CLASS}`}>
               <Terminal className="h-4 w-4 text-[var(--scry-accent-text)]" />
               {t("uiText.liveServiceOutput")}
             </h2>
@@ -665,10 +661,10 @@ function LogViewer() {
           </div>
         </div>
       </div>
-      <div className={`${SYSTEM_PANEL_BODY_CLASS} flex min-h-0 flex-col gap-4`}>
+      <div className={`${PANEL_BODY_CLASS} flex min-h-0 flex-col gap-4`}>
         <DiagnosticsBundleAction />
         <div
-          className={`${SYSTEM_INSET_CLASS} grid gap-3 p-3 lg:grid-cols-[150px_minmax(220px,1fr)_auto] lg:items-end`}
+          className={`${PANEL_INSET_CLASS} grid gap-3 p-3 lg:grid-cols-[150px_minmax(220px,1fr)_auto] lg:items-end`}
         >
           <div className="space-y-1">
             <SingleSelectField
@@ -803,7 +799,10 @@ function LogViewer() {
             </div>
           </div>
           {selectedLine ? (
-            <aside data-slot="glass-pane" className="flex min-h-[240px] flex-col overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-bg)]">
+            <aside
+              data-slot="glass-pane"
+              className="flex min-h-[240px] flex-col overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-bg)]"
+            >
               <div className="min-h-0 flex-1 overflow-auto p-3" data-code-font>
                 {selectedJson ? (
                   <LazyCodeEditor
@@ -843,9 +842,18 @@ export function SystemView({
   const healthPlaceholder = "\u2014";
   const statusReady = systemHealth?.serviceReady === true;
   const facetStats: Array<[string, string]> = [
-    [t("nav.movies"), systemHealth?.titlesMovie.toLocaleString() ?? healthPlaceholder],
-    [t("nav.series"), systemHealth?.titlesSeries.toLocaleString() ?? healthPlaceholder],
-    [t("nav.anime"), systemHealth?.titlesAnime.toLocaleString() ?? healthPlaceholder],
+    [
+      t("nav.movies"),
+      systemHealth?.titlesMovie.toLocaleString() ?? healthPlaceholder,
+    ],
+    [
+      t("nav.series"),
+      systemHealth?.titlesSeries.toLocaleString() ?? healthPlaceholder,
+    ],
+    [
+      t("nav.anime"),
+      systemHealth?.titlesAnime.toLocaleString() ?? healthPlaceholder,
+    ],
   ];
   const recentEventPreview = systemHealth?.recentEventPreview ?? [];
   const indexerStats = systemHealth?.indexerStats ?? null;
@@ -853,21 +861,19 @@ export function SystemView({
   return (
     <div className="space-y-4 text-sm">
       <ApplicationUpgradeSection />
-      <section className={SYSTEM_PANEL_CLASS}>
-        <div className={SYSTEM_PANEL_HEADER_CLASS}>
+      <section className={PANEL_CLASS}>
+        <div className={PANEL_HEADER_CLASS}>
           <div className="space-y-1">
-            <h2 className={SYSTEM_PANEL_TITLE_CLASS}>
-              {t("uiText.serviceHealth")}
-            </h2>
+            <h2 className={PANEL_TITLE_CLASS}>{t("uiText.serviceHealth")}</h2>
             <p className="min-h-4 text-xs font-medium text-[var(--scry-faint)]">
               {scryerVersion ? `Scryer v${scryerVersion}` : "\u00a0"}
             </p>
           </div>
         </div>
-        <div className={SYSTEM_PANEL_BODY_CLASS}>
+        <div className={PANEL_BODY_CLASS}>
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              <div className={`${SYSTEM_INSET_CLASS} min-h-[138px] p-4`}>
+              <div className={`${PANEL_INSET_CLASS} min-h-[138px] p-4`}>
                 <div className="mb-3 flex items-center gap-2">
                   <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
                     {statusReady ? (
@@ -893,7 +899,7 @@ export function SystemView({
                 </div>
               </div>
 
-              <div className={`${SYSTEM_INSET_CLASS} min-h-[138px] p-4`}>
+              <div className={`${PANEL_INSET_CLASS} min-h-[138px] p-4`}>
                 <div className="mb-3 flex items-center gap-2">
                   <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
                     <Film className="h-4 w-4" />
@@ -905,17 +911,19 @@ export function SystemView({
                       {t("system.totalTitlesLabel")}
                     </p>
                     <p className="text-base font-semibold text-[var(--scry-ink2)]">
-                      {systemHealth?.totalTitles.toLocaleString() ?? healthPlaceholder}
+                      {systemHealth?.totalTitles.toLocaleString() ??
+                        healthPlaceholder}
                     </p>
                   </div>
                 </div>
                 <p className={`text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
                   {t("system.monitoredTitlesLabel")}:{" "}
-                  {systemHealth?.monitoredTitles.toLocaleString() ?? healthPlaceholder}
+                  {systemHealth?.monitoredTitles.toLocaleString() ??
+                    healthPlaceholder}
                 </p>
               </div>
 
-              <div className={`${SYSTEM_INSET_CLASS} min-h-[138px] p-4`}>
+              <div className={`${PANEL_INSET_CLASS} min-h-[138px] p-4`}>
                 <div className="mb-3 flex items-center gap-2">
                   <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
                     <Users className="h-4 w-4" />
@@ -927,14 +935,15 @@ export function SystemView({
                       {t("system.usersLabel")}
                     </p>
                     <p className="text-base font-semibold text-[var(--scry-ink2)]">
-                      {systemHealth?.totalUsers.toLocaleString() ?? healthPlaceholder}
+                      {systemHealth?.totalUsers.toLocaleString() ??
+                        healthPlaceholder}
                     </p>
                   </div>
                 </div>
               </div>
 
               <div
-                className={`${SYSTEM_INSET_CLASS} min-h-[231px] p-4 sm:col-span-2 xl:col-span-3`}
+                className={`${PANEL_INSET_CLASS} min-h-[231px] p-4 sm:col-span-2 xl:col-span-3`}
               >
                 <div className="mb-3 flex items-center gap-2">
                   <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
@@ -978,7 +987,7 @@ export function SystemView({
               </div>
             </div>
 
-            <div className={`${SYSTEM_INSET_CLASS} min-h-[380px] p-4`}>
+            <div className={`${PANEL_INSET_CLASS} min-h-[380px] p-4`}>
               <p className="mb-3 font-semibold text-[var(--scry-ink2)]">
                 {t("system.facetLabel")}
               </p>
@@ -1026,14 +1035,14 @@ export function SystemView({
       <section
         id="system-indexer-stats"
         data-state={indexerStats === null ? "loading" : "ready"}
-        className={SYSTEM_PANEL_CLASS}
+        className={PANEL_CLASS}
       >
-        <div className={SYSTEM_PANEL_HEADER_CLASS}>
-          <h3 className={SYSTEM_PANEL_TITLE_CLASS}>
+        <div className={PANEL_HEADER_CLASS}>
+          <h3 className={PANEL_TITLE_CLASS}>
             {t("uiText.indexerStatsLast24h")}
           </h3>
         </div>
-        <div className={SYSTEM_PANEL_BODY_CLASS}>
+        <div className={PANEL_BODY_CLASS}>
           <p className={`mb-3 text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
             {t(
               "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally",
@@ -1047,7 +1056,7 @@ export function SystemView({
               {[0, 1, 2].map((item) => (
                 <div
                   key={item}
-                  className={`${SYSTEM_INSET_CLASS} min-h-[142px] p-4 opacity-70`}
+                  className={`${PANEL_INSET_CLASS} min-h-[142px] p-4 opacity-70`}
                 >
                   <div className="h-4 w-2/3 rounded bg-[var(--scry-border3)]" />
                   <div className="mt-3 h-3 w-1/2 rounded bg-[var(--scry-border3)]" />
@@ -1075,7 +1084,7 @@ export function SystemView({
                   data-ui="system-indexer-stats-card"
                   data-indexer-id={stat.indexerId}
                   data-indexer-name={stat.indexerName}
-                  className={`${SYSTEM_INSET_CLASS} p-4`}
+                  className={`${PANEL_INSET_CLASS} p-4`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -1183,7 +1192,7 @@ export function SystemView({
             </div>
           ) : (
             <div
-              className={`${SYSTEM_INSET_CLASS} min-h-[142px] p-4 ${SYSTEM_MUTED_TEXT_CLASS}`}
+              className={`${PANEL_INSET_CLASS} min-h-[142px] p-4 ${SYSTEM_MUTED_TEXT_CLASS}`}
             >
               {t("uiText.noIndexerActivityInTheLast24Hours")}
             </div>
@@ -1191,22 +1200,20 @@ export function SystemView({
         </div>
       </section>
 
-      <section className={SYSTEM_PANEL_CLASS}>
-        <div className={SYSTEM_PANEL_HEADER_CLASS}>
+      <section className={PANEL_CLASS}>
+        <div className={PANEL_HEADER_CLASS}>
           <div className="flex items-center gap-2">
             <Server className="h-4 w-4 text-[var(--scry-accent-text)]" />
-            <h3 className={SYSTEM_PANEL_TITLE_CLASS}>
-              {t("system.sourcesTitle")}
-            </h3>
+            <h3 className={PANEL_TITLE_CLASS}>{t("system.sourcesTitle")}</h3>
           </div>
         </div>
-        <div className={SYSTEM_PANEL_BODY_CLASS}>
+        <div className={PANEL_BODY_CLASS}>
           <p className={`mb-3 text-sm ${SYSTEM_MUTED_TEXT_CLASS}`}>
             {t("system.sourcesSupport")}
           </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {DATA_SOURCES.map((source) => (
-              <div key={source.href} className={`${SYSTEM_INSET_CLASS} p-4`}>
+              <div key={source.href} className={`${PANEL_INSET_CLASS} p-4`}>
                 <a
                   href={source.href}
                   target="_blank"

@@ -6,3 +6,6 @@ export const PANEL_HEADER_CLASS =
 export const PANEL_TITLE_CLASS =
   "text-[15px] font-semibold text-[var(--scry-ink2)]";
 export const PANEL_BODY_CLASS = "p-4 sm:p-5";
+/** A boxed group inside a panel body. */
+export const PANEL_INSET_CLASS =
+  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";

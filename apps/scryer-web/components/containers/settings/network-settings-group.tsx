@@ -5,6 +5,7 @@ import { TrustedProxiesPanel } from "@/components/containers/settings/trusted-pr
 import { useTranslate } from "@/lib/context/translate-context";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { APP_PERMISSIONS, hasAppPermission } from "@/lib/utils/permissions";
+import { PANEL_CLASS, PANEL_HEADER_CLASS } from "@/lib/utils/panel-styles";
 
 /** How Scryer is reached: who can connect, its public address, and proxies. */
 export function NetworkSettingsGroup() {
@@ -20,9 +21,9 @@ export function NetworkSettingsGroup() {
   return (
     <section
       aria-labelledby="settings-network-group-title"
-      className="overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]"
+      className={PANEL_CLASS}
     >
-      <div className="border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3">
+      <div className={PANEL_HEADER_CLASS}>
         <h3
           id="settings-network-group-title"
           className="text-[15px] font-semibold text-[var(--scry-ink2)]"

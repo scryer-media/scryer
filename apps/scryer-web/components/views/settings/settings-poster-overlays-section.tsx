@@ -54,14 +54,15 @@ import type {
   PosterPushTarget,
 } from "@/lib/types/poster-overlays";
 import { selectorId } from "@/lib/utils/dom-ids";
+import {
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
-const PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const PANEL_HEADER_CLASS =
-  "flex flex-wrap items-center justify-between gap-2 border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const PANEL_TITLE_CLASS = "text-[15px] font-semibold text-[var(--scry-ink2)]";
+const OVERLAY_PANEL_HEADER_CLASS = `${PANEL_HEADER_CLASS} flex flex-wrap items-center justify-between gap-2`;
 // Same side padding as the header, so a panel's text lines up with its title.
-const PANEL_BODY_CLASS = "p-4";
+const OVERLAY_PANEL_BODY_CLASS = "p-4";
 // One setting per row: what it does on the left, its control on the right.
 const SETTING_ROW_CLASS = "flex justify-between gap-x-8 gap-y-3 px-4 py-3.5";
 const SETTING_TEXT_CLASS = "min-w-0 max-w-[640px] space-y-1";
@@ -167,9 +168,9 @@ export function SettingsPosterOverlaysSection({
       <div id="settings-poster-overlays-section" className="space-y-5 text-sm">
         <SettingsCollectionPosters
           panelClass={PANEL_CLASS}
-          headerClass={PANEL_HEADER_CLASS}
+          headerClass={OVERLAY_PANEL_HEADER_CLASS}
           titleClass={PANEL_TITLE_CLASS}
-          bodyClass={PANEL_BODY_CLASS}
+          bodyClass={OVERLAY_PANEL_BODY_CLASS}
           mutedClass={MUTED_TEXT_CLASS}
         />
       </div>
@@ -239,7 +240,7 @@ export function SettingsPosterOverlaysSection({
       {pane === "sync" ? (
         <>
           <section className={PANEL_CLASS}>
-            <div className={PANEL_HEADER_CLASS}>
+            <div className={OVERLAY_PANEL_HEADER_CLASS}>
               <h3 className={PANEL_TITLE_CLASS}>
                 {t("settings.overlays.statusTitle")}
               </h3>
@@ -266,7 +267,7 @@ export function SettingsPosterOverlaysSection({
                 </Button>
               </div>
             </div>
-            <div className={PANEL_BODY_CLASS}>
+            <div className={OVERLAY_PANEL_BODY_CLASS}>
               <p id="settings-poster-overlays-counts">
                 {t("settings.overlays.counts", {
                   rendered: counts.rendered,
@@ -313,7 +314,7 @@ export function SettingsPosterOverlaysSection({
           </section>
 
           <section className={PANEL_CLASS}>
-            <div className={PANEL_HEADER_CLASS}>
+            <div className={OVERLAY_PANEL_HEADER_CLASS}>
               <h3 className={PANEL_TITLE_CLASS}>
                 {t("settings.overlays.renderingTitle")}
               </h3>
@@ -389,7 +390,7 @@ export function SettingsPosterOverlaysSection({
             id="settings-poster-overlays-libraries"
             className={PANEL_CLASS}
           >
-            <div className={PANEL_HEADER_CLASS}>
+            <div className={OVERLAY_PANEL_HEADER_CLASS}>
               <h3 className={PANEL_TITLE_CLASS}>
                 {t("settings.overlays.librariesTitle")}
               </h3>
@@ -653,7 +654,7 @@ function TemplateListPanel({
     : "settings-poster-overlays-template";
   return (
     <section id={`${prefix}s`} className={PANEL_CLASS}>
-      <div className={PANEL_HEADER_CLASS}>
+      <div className={OVERLAY_PANEL_HEADER_CLASS}>
         <h3 className={PANEL_TITLE_CLASS}>
           {t(
             episode
@@ -859,7 +860,7 @@ function EpisodeStillsProgress({
       id="settings-poster-overlays-episode-stills"
       className={PANEL_CLASS}
     >
-      <div className={PANEL_HEADER_CLASS}>
+      <div className={OVERLAY_PANEL_HEADER_CLASS}>
         <h3 className={PANEL_TITLE_CLASS}>
           {t("settings.overlays.episodeStillsTitle")}
         </h3>
@@ -883,7 +884,7 @@ function EpisodeStillsProgress({
           )}
         </Button>
       </div>
-      <div className={`${PANEL_BODY_CLASS} space-y-3`}>
+      <div className={`${OVERLAY_PANEL_BODY_CLASS} space-y-3`}>
         {failuresError ? (
           <p className="text-destructive">
             {t("settings.overlays.episodeStillsLoadError")}
@@ -964,12 +965,12 @@ function PushTargetsPanel({
   const t = useTranslate();
   return (
     <section id="settings-poster-overlays-push" className={PANEL_CLASS}>
-      <div className={PANEL_HEADER_CLASS}>
+      <div className={OVERLAY_PANEL_HEADER_CLASS}>
         <h3 className={PANEL_TITLE_CLASS}>
           {t("settings.overlays.pushTitle")}
         </h3>
       </div>
-      <div className={`${PANEL_BODY_CLASS} space-y-3`}>
+      <div className={`${OVERLAY_PANEL_BODY_CLASS} space-y-3`}>
         {targets && targets.length > 0 ? (
           <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
             {t("settings.overlays.pushHelp")}

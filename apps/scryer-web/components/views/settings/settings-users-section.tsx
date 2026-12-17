@@ -37,17 +37,15 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import { userAccountBadges } from "@/lib/utils/user-account-origin";
 import { externalAccountProviderLabel } from "@/lib/constants/integration-providers";
 import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_INSET_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
-const USERS_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const USERS_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const USERS_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const USERS_INSET_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3";
-const USERS_TABLE_SHELL_CLASS =
-  "overflow-hidden rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
+const USERS_INSET_CLASS = `${PANEL_INSET_CLASS} p-3`;
+const USERS_TABLE_SHELL_CLASS = `${PANEL_INSET_CLASS} overflow-hidden`;
 const USERS_TABLE_HEADER_ROW_CLASS =
   "border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]";
 const USERS_TABLE_HEADER_CELL_CLASS = "font-semibold text-[var(--scry-muted2)]";
@@ -199,11 +197,9 @@ export function SettingsUsersSection({
     password.length < passwordMinLength;
   return (
     <div id="settings-users-section" className="space-y-4 text-sm">
-      <div className={USERS_PANEL_CLASS}>
-        <div className={USERS_PANEL_HEADER_CLASS}>
-          <h3 className={USERS_PANEL_TITLE_CLASS}>
-            {t("settings.knownUsers")}
-          </h3>
+      <div className={PANEL_CLASS}>
+        <div className={PANEL_HEADER_CLASS}>
+          <h3 className={PANEL_TITLE_CLASS}>{t("settings.knownUsers")}</h3>
         </div>
         <div className="p-4 sm:p-5">
           <div className={USERS_TABLE_SHELL_CLASS}>
@@ -566,11 +562,9 @@ export function SettingsUsersSection({
       </div>
 
       {isCreateUserOpen ? (
-        <div className={USERS_PANEL_CLASS}>
-          <div className={USERS_PANEL_HEADER_CLASS}>
-            <h3 className={USERS_PANEL_TITLE_CLASS}>
-              {t("settings.createUser")}
-            </h3>
+        <div className={PANEL_CLASS}>
+          <div className={PANEL_HEADER_CLASS}>
+            <h3 className={PANEL_TITLE_CLASS}>{t("settings.createUser")}</h3>
           </div>
           <div className="p-4 sm:p-5">
             <form

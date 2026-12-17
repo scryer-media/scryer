@@ -92,15 +92,13 @@ import {
 import { SystemServicesCard } from "@/components/views/system-services-card";
 import { defaultLibraryIdForFacet } from "@/lib/utils/library-scan-sessions";
 import { cn } from "@/lib/utils";
+import {
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_INSET_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
-const JOBS_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const JOBS_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const JOBS_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const JOBS_INSET_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
 const JOBS_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
 /** A scheduled script and the job it runs as. */
@@ -543,7 +541,7 @@ function CustomJobCapturedOutput({
         </TableBody>
       </Table>
 
-      <div className={`${JOBS_INSET_CLASS} space-y-2 p-3`}>
+      <div className={`${PANEL_INSET_CLASS} space-y-2 p-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className={`text-xs ${JOBS_MUTED_TEXT_CLASS}`}>
             {t("jobs.custom.exitCode")}:{" "}
@@ -1146,7 +1144,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
           <div
             key={instanceKey}
             id={cardId()}
-            className={`${JOBS_INSET_CLASS} p-4`}
+            className={`${PANEL_INSET_CLASS} p-4`}
           >
             <div
               className="cursor-pointer space-y-3"
@@ -1265,7 +1263,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
 
   const renderMobileCards = (rows: JobTableRow[]) =>
     rows.map(({ instanceKey, job, activeRun, lastRun, status, isDisabled }) => (
-      <div key={instanceKey} className={`${JOBS_INSET_CLASS} p-4`}>
+      <div key={instanceKey} className={`${PANEL_INSET_CLASS} p-4`}>
         <div
           className="cursor-pointer space-y-3"
           onClick={() => onSelectJob(jobTargetOf(job))}
@@ -1386,14 +1384,12 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
   return (
     <>
       <div className="space-y-4 text-sm">
-        <section id="jobs-custom" className={JOBS_PANEL_CLASS}>
+        <section id="jobs-custom" className={PANEL_CLASS}>
           <div
-            className={`${JOBS_PANEL_HEADER_CLASS} flex items-center justify-between gap-3`}
+            className={`${PANEL_HEADER_CLASS} flex items-center justify-between gap-3`}
           >
             <div className="min-w-0">
-              <h2 className={JOBS_PANEL_TITLE_CLASS}>
-                {t("jobs.custom.title")}
-              </h2>
+              <h2 className={PANEL_TITLE_CLASS}>{t("jobs.custom.title")}</h2>
               <p className={`text-xs ${JOBS_MUTED_TEXT_CLASS}`}>
                 {t("jobs.custom.description")}
               </p>
@@ -1460,11 +1456,9 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
           )}
         </section>
 
-        <section className={JOBS_PANEL_CLASS}>
-          <div className={JOBS_PANEL_HEADER_CLASS}>
-            <h2 className={JOBS_PANEL_TITLE_CLASS}>
-              {t("jobs.builtin.title")}
-            </h2>
+        <section className={PANEL_CLASS}>
+          <div className={PANEL_HEADER_CLASS}>
+            <h2 className={PANEL_TITLE_CLASS}>{t("jobs.builtin.title")}</h2>
           </div>
           <div className="p-4 sm:p-5 md:p-0">
             <div className="space-y-3 md:hidden">
@@ -1528,9 +1522,9 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
           </div>
         </section>
         <SystemServicesCard
-          className={JOBS_PANEL_CLASS}
-          headerClassName={JOBS_PANEL_HEADER_CLASS}
-          titleClassName={JOBS_PANEL_TITLE_CLASS}
+          className={PANEL_CLASS}
+          headerClassName={PANEL_HEADER_CLASS}
+          titleClassName={PANEL_TITLE_CLASS}
         />
       </div>
 
@@ -1590,7 +1584,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
 
               <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-4">
                 {scheduledJob && (
-                  <div className={`${JOBS_INSET_CLASS} p-3`}>
+                  <div className={`${PANEL_INSET_CLASS} p-3`}>
                     <p
                       className={`text-xs uppercase tracking-wide ${JOBS_MUTED_TEXT_CLASS}`}
                     >
@@ -1705,7 +1699,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                             key={run.id}
                             id={`job-run-${run.id}`}
                             className={cn(
-                              JOBS_INSET_CLASS,
+                              PANEL_INSET_CLASS,
                               "p-3",
                               run.id === selectedJobRunId &&
                                 "ring-1 ring-[var(--scry-accent)]",
