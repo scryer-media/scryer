@@ -883,7 +883,11 @@ export function EpisodeProgressBar({
   return (
     <div
       data-ui="episode-progress"
-      className={cn("relative", compact ? "w-[8rem]" : "w-[10rem]", className)}
+      className={cn(
+        "relative mx-auto w-full",
+        compact ? "max-w-[8rem]" : "max-w-[10rem]",
+        className,
+      )}
     >
       <Progress
         value={progress.percent}
