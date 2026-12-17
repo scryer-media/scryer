@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /// The tab row across the top of a page: the tabs centred over the page's
-/// bottom rule in one row, and any page actions at the row's right end. Every page's
-/// tabs go through this so they sit the same way everywhere.
+/// bottom rule in one row, and any page actions at the row's right end.
+/// Every page's tabs go through this so they sit the same way everywhere.
 export function PageTabStrip({
   id,
   ariaLabel,

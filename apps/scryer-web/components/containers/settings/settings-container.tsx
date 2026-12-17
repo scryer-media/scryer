@@ -1,4 +1,8 @@
 import { LifecycleRulesIcon } from "@/components/common/lifecycle-rules-icon";
+import {
+  PAGE_HEADER_ACTIONS_SLOT_ID,
+  PageHeaderActionsSlot,
+} from "@/components/common/page-header-actions-slot";
 import { PageHeader } from "@/components/common/page-header";
 import { userFacingGraphQlErrorMessage } from "../../../lib/graphql/error-message.ts";
 
@@ -224,7 +228,7 @@ const SettingsBackupsContainer = lazy(async () => ({
 /** DOM id of the right reference rail. Inline plugin managers are portaled here
  * so they anchor to the top of the pane. */
 export const SETTINGS_REFERENCE_SLOT_ID = "settings-content-reference";
-export const SETTINGS_HEADER_ACTIONS_SLOT_ID = "settings-header-actions";
+export const SETTINGS_HEADER_ACTIONS_SLOT_ID = PAGE_HEADER_ACTIONS_SLOT_ID;
 const SETTINGS_PLUGINS_PANEL_ID = "settings-plugins-panel";
 
 /**
@@ -729,17 +733,22 @@ export const SettingsContainer = memo(function SettingsContainer({
                       id={SETTINGS_HEADER_ACTIONS_SLOT_ID}
                       className="flex min-h-10 shrink-0 flex-wrap items-center justify-end gap-2 sm:min-w-[29rem]"
                     />
-                  ) : showPluginsShortcut ? (
-                    <Button
-                      asChild
-                      variant="primary"
-                      className="h-10 shrink-0 rounded-[10px] px-3 text-[13px]"
-                    >
-                      <Link to="/settings/plugins">
-                        {t("settings.plugins")}
-                      </Link>
-                    </Button>
-                  ) : null
+                  ) : (
+                    <>
+                      {showPluginsShortcut ? (
+                        <Button
+                          asChild
+                          variant="primary"
+                          className="h-10 shrink-0 rounded-[10px] px-3 text-[13px]"
+                        >
+                          <Link to="/settings/plugins">
+                            {t("settings.plugins")}
+                          </Link>
+                        </Button>
+                      ) : null}
+                      <PageHeaderActionsSlot />
+                    </>
+                  )
                 }
               />
               {settingsSection === "indexers" ? (
