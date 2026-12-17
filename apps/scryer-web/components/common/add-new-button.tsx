@@ -28,6 +28,7 @@ export function AddNewButton({
   return (
     <button
       id={id}
+      data-slot="add-new-button"
       type={type}
       onClick={onClick}
       disabled={disabled}

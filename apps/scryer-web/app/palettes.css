@@ -2033,6 +2033,36 @@ html[data-style="GLASS"] [data-slot="switch"][data-state="checked"] {
   border-color: transparent !important;
 }
 
+/* The dashed add buttons stand on the open wallpaper, so they carry glass
+   under their accent wash to stay legible over a busy background. */
+html[data-style="GLASS"] [data-slot="add-new-button"] {
+  background:
+    linear-gradient(
+      rgba(var(--scry-accent-rgb), 0.1),
+      rgba(var(--scry-accent-rgb), 0.1)
+    ),
+    var(--glass-tint-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+html[data-style="GLASS"] [data-slot="add-new-button"]:hover {
+  background:
+    linear-gradient(
+      rgba(var(--scry-accent-rgb), 0.18),
+      rgba(var(--scry-accent-rgb), 0.18)
+    ),
+    var(--glass-tint-strong);
+}
+
+/* The calendar grid is one pane of frosted glass, so its cells and event
+   chips do not show the wallpaper sharp behind them. */
+html[data-style="GLASS"] .fc-scryer .fc-scryer-daygrid {
+  background: var(--glass-tint-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
 /* The thumb is painted with the page ground, which is glass here; it stays
    a solid knob so the switch's position reads at a glance. */
 html[data-style="GLASS"] [data-slot="switch"] > [data-slot="switch-thumb"] {
