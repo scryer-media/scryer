@@ -1890,6 +1890,58 @@ html[data-style="GLASS"] [data-slot="filter-rail"] {
     0 18px 40px rgb(0 0 0 / 0.28);
 }
 
+/* While the rail is open the results keep clear of it, but their poster
+   rails run on underneath it to the window edge. The rail's own next button
+   stays beside the pane. */
+@media (min-width: 1280px) {
+  html[data-style="GLASS"] #discovery-view:has(> [data-slot="filter-rail"]) {
+    --filter-rail-overhang: calc(284px + 12px);
+    position: relative;
+  }
+
+  html[data-style="GLASS"]
+    #discovery-view:has(> [data-slot="filter-rail"])
+    > [data-slot="filter-rail"] {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 20;
+  }
+
+  html[data-style="GLASS"]
+    #discovery-view:has(> [data-slot="filter-rail"])
+    > main {
+    padding-right: calc(var(--filter-rail-overhang) + 28px);
+  }
+
+  html[data-style="GLASS"]
+    #discovery-view:has(> [data-slot="filter-rail"])
+    [data-slot="horizontal-rail"] {
+    margin-right: calc(-1 * (var(--filter-rail-overhang) + 28px));
+  }
+
+  html[data-style="GLASS"]
+    #discovery-view:has(> [data-slot="filter-rail"])
+    [data-slot="horizontal-rail"]
+    > [data-slot="horizontal-rail-next"] {
+    right: calc(var(--filter-rail-overhang) + 40px);
+  }
+
+  html[data-style="GLASS"]
+    #discovery-view:has(> [data-slot="filter-rail"])
+    [data-slot="horizontal-rail"]
+    > [data-slot="horizontal-rail-end-fade"] {
+    display: none;
+  }
+  /* The last posters can still scroll out from under the pane. */
+  html[data-style="GLASS"]
+    #discovery-view:has(> [data-slot="filter-rail"])
+    [data-slot="horizontal-rail"]
+    > :first-child {
+    padding-right: calc(var(--filter-rail-overhang) + 28px);
+  }
+}
+
 /* Its content-type rows are choices on that pane, not panes of their own. */
 html[data-style="GLASS"] [data-slot="filter-rail-option"] {
   border-color: transparent;
