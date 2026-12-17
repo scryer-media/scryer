@@ -15443,8 +15443,6 @@ const fi: LocaleDictionary = {
   "notifications.recent": "Viimeaikaiset",
   "notifications.clearAll": "Tyhjennä kaikki",
   "transcoding.title": "Transkoodaus",
-  "transcoding.unavailable":
-    "Transkoodaus on käytettävissä, kun kokeelliset ominaisuudet ovat käytössä.",
   "transcoding.disabledByEnvironment":
     "Tämän palvelimen ylläpitäjä on poistanut transkoodauksen käytöstä muuttujalla {{variable}}. Sitä ei voi ottaa käyttöön Scryerissä.",
   "transcoding.refusal.disabledByEnvironment":

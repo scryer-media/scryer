@@ -15508,8 +15508,6 @@ const hu: LocaleDictionary = {
   "notifications.recent": "Legutóbbiak",
   "notifications.clearAll": "Összes törlése",
   "transcoding.title": "Átkódolás",
-  "transcoding.unavailable":
-    "Az átkódolás a kísérleti funkciók bekapcsolásával érhető el.",
   "transcoding.disabledByEnvironment":
     "A kiszolgáló üzemeltetője a(z) {{variable}} változóval kikapcsolta az átkódolást. A Scryerből nem kapcsolható be.",
   "transcoding.refusal.disabledByEnvironment":

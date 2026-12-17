@@ -15510,8 +15510,6 @@ const sr: LocaleDictionary = {
   "notifications.recent": "Недавно",
   "notifications.clearAll": "Очисти све",
   "transcoding.title": "Транскодирање",
-  "transcoding.unavailable":
-    "Транскодирање је доступно када су експерименталне функције укључене.",
   "transcoding.disabledByEnvironment":
     "Домаћин овог сервера је искључио транскодирање помоћу {{variable}}. Не може да се укључи из Scryer-а.",
   "transcoding.refusal.disabledByEnvironment":

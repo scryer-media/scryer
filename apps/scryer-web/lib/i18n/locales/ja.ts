@@ -15487,8 +15487,6 @@ const ja: LocaleDictionary = {
   "notifications.recent": "最近",
   "notifications.clearAll": "すべてクリア",
   "transcoding.title": "トランスコード",
-  "transcoding.unavailable":
-    "トランスコードは実験的機能が有効なときに使用できます。",
   "transcoding.disabledByEnvironment":
     "このサーバーのホストが {{variable}} でトランスコードを無効にしています。Scryer から有効にすることはできません。",
   "transcoding.refusal.disabledByEnvironment":

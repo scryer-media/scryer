@@ -15651,8 +15651,6 @@ const ru: LocaleDictionary = {
   "notifications.recent": "Недавние",
   "notifications.clearAll": "Очистить всё",
   "transcoding.title": "Перекодирование",
-  "transcoding.unavailable":
-    "Перекодирование доступно, когда включены экспериментальные функции.",
   "transcoding.disabledByEnvironment":
     "Хостинг этого сервера отключил перекодирование с помощью {{variable}}. Включить его в Scryer нельзя.",
   "transcoding.refusal.disabledByEnvironment":

@@ -15697,8 +15697,6 @@ const de: LocaleDictionary = {
   "notifications.recent": "Zuletzt",
   "notifications.clearAll": "Alle löschen",
   "transcoding.title": "Transkodierung",
-  "transcoding.unavailable":
-    "Transkodierung ist verfügbar, wenn experimentelle Funktionen aktiviert sind.",
   "transcoding.disabledByEnvironment":
     "Der Host dieses Servers hat die Transkodierung mit {{variable}} ausgeschaltet. Sie kann in Scryer nicht eingeschaltet werden.",
   "transcoding.refusal.disabledByEnvironment":

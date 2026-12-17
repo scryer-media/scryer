@@ -15528,8 +15528,6 @@ const uk: LocaleDictionary = {
   "notifications.recent": "Нещодавні",
   "notifications.clearAll": "Очистити все",
   "transcoding.title": "Перекодування",
-  "transcoding.unavailable":
-    "Перекодування доступне, коли ввімкнено експериментальні функції.",
   "transcoding.disabledByEnvironment":
     "Хостинг цього сервера вимкнув перекодування за допомогою {{variable}}. Увімкнути його у Scryer не можна.",
   "transcoding.refusal.disabledByEnvironment":

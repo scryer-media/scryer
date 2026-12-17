@@ -15191,8 +15191,6 @@ const en: LocaleDictionary = {
   "notifications.recent": "Recent",
   "notifications.clearAll": "Clear all",
   "transcoding.title": "Transcoding",
-  "transcoding.unavailable":
-    "Transcoding is available when experimental features are on.",
   "transcoding.disabledByEnvironment":
     "This server's host turned transcoding off with {{variable}}. It cannot be turned on from Scryer.",
   "transcoding.refusal.disabledByEnvironment":

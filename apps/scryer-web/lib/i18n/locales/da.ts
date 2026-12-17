@@ -15486,8 +15486,6 @@ const da: LocaleDictionary = {
   "notifications.recent": "Seneste",
   "notifications.clearAll": "Ryd alle",
   "transcoding.title": "Transkodning",
-  "transcoding.unavailable":
-    "Transkodning er tilgængelig, når eksperimentelle funktioner er slået til.",
   "transcoding.disabledByEnvironment":
     "Værten for denne server har slået transkodning fra med {{variable}}. Den kan ikke slås til fra Scryer.",
   "transcoding.refusal.disabledByEnvironment":

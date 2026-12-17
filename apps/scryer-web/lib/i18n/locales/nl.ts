@@ -15554,8 +15554,6 @@ const nl: LocaleDictionary = {
   "notifications.recent": "Recent",
   "notifications.clearAll": "Alles wissen",
   "transcoding.title": "Transcoderen",
-  "transcoding.unavailable":
-    "Transcoderen is beschikbaar wanneer experimentele functies zijn ingeschakeld.",
   "transcoding.disabledByEnvironment":
     "De host van deze server heeft transcoderen uitgeschakeld met {{variable}}. Het kan niet vanuit Scryer worden ingeschakeld.",
   "transcoding.refusal.disabledByEnvironment":

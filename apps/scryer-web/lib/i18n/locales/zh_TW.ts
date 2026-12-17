@@ -13961,7 +13961,6 @@ const zh_TW: LocaleDictionary = {
   "notifications.recent": "最近",
   "notifications.clearAll": "全部清除",
   "transcoding.title": "轉碼",
-  "transcoding.unavailable": "開啟實驗性功能後即可使用轉碼。",
   "transcoding.disabledByEnvironment":
     "此伺服器的託管方已透過 {{variable}} 關閉轉碼，無法在 Scryer 中開啟。",
   "transcoding.refusal.disabledByEnvironment": "此伺服器的託管方已關閉轉碼。",

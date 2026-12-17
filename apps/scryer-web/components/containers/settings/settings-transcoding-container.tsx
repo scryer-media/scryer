@@ -10,10 +10,7 @@ import { TranscodingSettingsPane } from "@/components/views/settings/transcoding
 import { useInstanceFeaturesLoaded } from "@/lib/context/instance-features-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useAuth } from "@/lib/hooks/use-auth";
-import {
-  useTranscodingAvailable,
-  useTranscodingDisabledByEnvironment,
-} from "@/lib/hooks/use-transcoding-available";
+import { useTranscodingDisabledByEnvironment } from "@/lib/hooks/use-transcoding-available";
 import { APP_PERMISSIONS, hasAnyAppPermission } from "@/lib/utils/permissions";
 import { transcodingSectionFromPath } from "@/lib/utils/routing";
 
@@ -22,7 +19,6 @@ export function SettingsTranscodingContainer() {
   const t = useTranslate();
   const { pathname } = useLocation();
   const { user } = useAuth();
-  const available = useTranscodingAvailable();
   const disabledByEnvironment = useTranscodingDisabledByEnvironment();
   const featuresLoaded = useInstanceFeaturesLoaded();
   const canManage = hasAnyAppPermission(user, [
@@ -53,16 +49,6 @@ export function SettingsTranscodingContainer() {
         {t("transcoding.disabledByEnvironment", {
           variable: "SCRYER_DISABLE_TRANSCODING",
         })}
-      </p>
-    );
-  }
-  if (!available) {
-    return (
-      <p
-        id="settings-transcoding-unavailable"
-        className="text-sm text-muted-foreground"
-      >
-        {t("transcoding.unavailable")}
       </p>
     );
   }

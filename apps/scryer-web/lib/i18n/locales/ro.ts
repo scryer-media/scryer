@@ -15798,8 +15798,6 @@ const ro: LocaleDictionary = {
   "notifications.recent": "Recente",
   "notifications.clearAll": "Golește tot",
   "transcoding.title": "Transcodare",
-  "transcoding.unavailable":
-    "Transcodarea este disponibilă când funcțiile experimentale sunt activate.",
   "transcoding.disabledByEnvironment":
     "Gazda acestui server a dezactivat transcodarea cu {{variable}}. Nu poate fi activată din Scryer.",
   "transcoding.refusal.disabledByEnvironment":

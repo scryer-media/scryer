@@ -15239,8 +15239,6 @@ const tr: LocaleDictionary = {
   "notifications.recent": "Son",
   "notifications.clearAll": "Tümünü temizle",
   "transcoding.title": "Dönüştürme",
-  "transcoding.unavailable":
-    "Dönüştürme, deneysel özellikler açıkken kullanılabilir.",
   "transcoding.disabledByEnvironment":
     "Bu sunucunun barındırıcısı dönüştürmeyi {{variable}} ile kapattı. Scryer içinden açılamaz.",
   "transcoding.refusal.disabledByEnvironment":

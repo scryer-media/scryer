@@ -15099,8 +15099,6 @@ const ko: LocaleDictionary = {
   "notifications.recent": "최근",
   "notifications.clearAll": "모두 지우기",
   "transcoding.title": "트랜스코딩",
-  "transcoding.unavailable":
-    "트랜스코딩은 실험적 기능이 켜져 있을 때 사용할 수 있습니다.",
   "transcoding.disabledByEnvironment":
     "이 서버의 호스트가 {{variable}}(으)로 트랜스코딩을 껐습니다. Scryer에서 켤 수 없습니다.",
   "transcoding.refusal.disabledByEnvironment":

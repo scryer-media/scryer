@@ -15815,8 +15815,6 @@ const fr: LocaleDictionary = {
   "notifications.recent": "Récentes",
   "notifications.clearAll": "Tout effacer",
   "transcoding.title": "Transcodage",
-  "transcoding.unavailable":
-    "Le transcodage est disponible lorsque les fonctionnalités expérimentales sont activées.",
   "transcoding.disabledByEnvironment":
     "L'hébergeur de ce serveur a désactivé le transcodage avec {{variable}}. Il ne peut pas être activé depuis Scryer.",
   "transcoding.refusal.disabledByEnvironment":

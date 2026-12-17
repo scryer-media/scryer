@@ -15830,8 +15830,6 @@ const el: LocaleDictionary = {
   "notifications.recent": "Πρόσφατα",
   "notifications.clearAll": "Εκκαθάριση όλων",
   "transcoding.title": "Διακωδικοποίηση",
-  "transcoding.unavailable":
-    "Η διακωδικοποίηση είναι διαθέσιμη όταν είναι ενεργές οι πειραματικές λειτουργίες.",
   "transcoding.disabledByEnvironment":
     "Ο πάροχος φιλοξενίας αυτού του διακομιστή απενεργοποίησε τη διακωδικοποίηση με το {{variable}}. Δεν μπορεί να ενεργοποιηθεί από το Scryer.",
   "transcoding.refusal.disabledByEnvironment":

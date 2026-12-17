@@ -44,11 +44,11 @@ function hooks(features: {
   return module.exports;
 }
 
-test("transcoding is offered only with experimental features on and the host not turning it off", () => {
+test("transcoding is offered unless the host turned it off, whatever the experimental switch says", () => {
   const cases: Array<[boolean, boolean, boolean]> = [
     [true, false, true],
     [true, true, false],
-    [false, false, false],
+    [false, false, true],
     [false, true, false],
   ];
   for (const [experimental, disabled, available] of cases) {

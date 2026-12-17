@@ -15292,8 +15292,6 @@ const cs: LocaleDictionary = {
   "notifications.recent": "Nedávné",
   "notifications.clearAll": "Vymazat vše",
   "transcoding.title": "Překódování",
-  "transcoding.unavailable":
-    "Překódování je dostupné, když jsou zapnuté experimentální funkce.",
   "transcoding.disabledByEnvironment":
     "Hostitel tohoto serveru vypnul překódování pomocí {{variable}}. Ve Scryeru jej nelze zapnout.",
   "transcoding.refusal.disabledByEnvironment":

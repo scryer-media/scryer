@@ -15542,8 +15542,6 @@ const sv: LocaleDictionary = {
   "notifications.recent": "Senaste",
   "notifications.clearAll": "Rensa alla",
   "transcoding.title": "Omkodning",
-  "transcoding.unavailable":
-    "Omkodning är tillgänglig när experimentella funktioner är påslagna.",
   "transcoding.disabledByEnvironment":
     "Värden för den här servern har stängt av omkodning med {{variable}}. Den kan inte slås på från Scryer.",
   "transcoding.refusal.disabledByEnvironment":

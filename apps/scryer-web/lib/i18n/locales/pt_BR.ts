@@ -15657,8 +15657,6 @@ const pt_BR: LocaleDictionary = {
   "notifications.recent": "Recentes",
   "notifications.clearAll": "Limpar tudo",
   "transcoding.title": "Transcodificação",
-  "transcoding.unavailable":
-    "A transcodificação fica disponível quando os recursos experimentais estão ativados.",
   "transcoding.disabledByEnvironment":
     "O provedor deste servidor desativou a transcodificação com {{variable}}. Ela não pode ser ativada pelo Scryer.",
   "transcoding.refusal.disabledByEnvironment":
