@@ -3362,6 +3362,7 @@ const cs: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Provozní úklid dočasných dat získávání stále probíhá a toto nijak neovlivňuje historii uchovávanou SABnzbdem, NZBGetem nebo Weaverem.",
   "settings.featuresHeader": "Funkce",
+  "settings.languageAndFormatTitle": "Jazyk a formát",
   "settings.apiExplorerLabel": "Zapnout API Explorer",
   "settings.apiExplorerHelp":
     "Přidá GraphiQL do navigační položky API uživatelům s oprávněním Správa systémových nastavení. Požadavky se spouští s oprávněními klíče API nebo knihovny OAuth.",

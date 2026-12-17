@@ -2906,6 +2906,7 @@ const zh_HK: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "採集臨時數據的運行級清理仍會繼續執行，並且此設定不控制 SABnzbd、NZBGet 或 Weaver 保留的歷史記錄。",
   "settings.featuresHeader": "功能",
+  "settings.languageAndFormatTitle": "語言和格式",
   "settings.apiExplorerLabel": "API 探索器",
   "settings.apiExplorerHelp": "在 Web UI 中啟用互動式 GraphQL API 探索器分頁。",
   "apiExplorer.accessMode": "存取身分",

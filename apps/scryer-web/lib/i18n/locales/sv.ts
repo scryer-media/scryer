@@ -6475,6 +6475,7 @@ const sv: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Driftrensning av mellanlagrade anskaffningsdata körs fortfarande, och det här styr inte historik som SABnzbd, NZBGet eller Weaver sparar.",
   "settings.featuresHeader": "Funktioner",
+  "settings.languageAndFormatTitle": "Språk och format",
   "settings.apiExplorerLabel": "Aktivera API-utforskaren",
   "settings.apiExplorerHelp":
     "Lägger till GraphiQL i navigeringsposten API för användare med behörigheten Hantera systeminställningar. Förfrågningar körs med API-nyckelns eller OAuth-bibliotekets behörigheter.",

@@ -1,0 +1,61 @@
+import type { ComponentProps, ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import {
+  PANEL_BODY_CLASS,
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
+
+type PanelProps = Omit<ComponentProps<"section">, "title"> & {
+  /** Shown in the header strip. With no title, actions or description the panel has no header. */
+  title?: ReactNode;
+  description?: ReactNode;
+  /** Controls at the right of the header. */
+  actions?: ReactNode;
+  bodyClassName?: string;
+};
+
+/** A page section: the bordered surface every settings and system page is built from. */
+export function Panel({
+  title,
+  description,
+  actions,
+  className,
+  bodyClassName,
+  children,
+  ...props
+}: PanelProps) {
+  const hasHeader = title != null || description != null || actions != null;
+  return (
+    <section className={cn(PANEL_CLASS, className)} {...props}>
+      {hasHeader ? (
+        <div
+          className={cn(
+            PANEL_HEADER_CLASS,
+            "flex flex-wrap items-center justify-between gap-x-4 gap-y-2",
+          )}
+        >
+          <div className="min-w-0 space-y-1">
+            {title != null ? (
+              <h2 className={PANEL_TITLE_CLASS}>{title}</h2>
+            ) : null}
+            {description != null ? (
+              <div className="text-xs text-[var(--scry-muted3)]">
+                {description}
+              </div>
+            ) : null}
+          </div>
+          {actions != null ? (
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {actions}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {children != null ? (
+        <div className={cn(PANEL_BODY_CLASS, bodyClassName)}>{children}</div>
+      ) : null}
+    </section>
+  );
+}

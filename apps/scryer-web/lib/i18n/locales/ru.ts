@@ -1370,6 +1370,7 @@ const ru: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Очистка временных данных, связанных с получением контента, всё равно будет выполняться. Этот параметр не влияет на историю, сохраняемую SABnzbd, NZBGet или Weaver.",
   "settings.featuresHeader": "Функции",
+  "settings.languageAndFormatTitle": "Язык и формат",
   "settings.experimentalFeaturesLabel": "Включить экспериментальные функции",
   "settings.experimentalFeaturesHelp":
     "Показывает функции, которые ещё дорабатываются для всех на этом экземпляре: перемещение тайтлов между библиотеками и корневыми каталогами, а также правила жизненного цикла.",

@@ -6368,6 +6368,7 @@ const tr: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Edinim geçici verilerinin işletimsel temizliği yine çalışır ve bu ayar SABnzbd, NZBGet veya Weaver'ın tuttuğu geçmişi denetlemez.",
   "settings.featuresHeader": "Özellikler",
+  "settings.languageAndFormatTitle": "Dil ve biçim",
   "settings.apiExplorerLabel": "API gezginini etkinleştir",
   "settings.apiExplorerHelp":
     "Sistem ayarlarını yönetme iznine sahip kullanıcılar için API gezinme öğesine GraphiQL ekler. İstekler API anahtarı veya OAuth kitaplık izinleriyle çalışır.",

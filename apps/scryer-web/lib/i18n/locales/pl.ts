@@ -6550,6 +6550,7 @@ const pl: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Porządkowanie roboczych danych pozyskiwania nadal działa, a to ustawienie nie wpływa na historię przechowywaną przez SABnzbd, NZBGet ani Weaver.",
   "settings.featuresHeader": "Funkcje",
+  "settings.languageAndFormatTitle": "Język i format",
   "settings.apiExplorerLabel": "Włącz eksplorator API",
   "settings.apiExplorerHelp":
     "Dodaje GraphiQL do pozycji nawigacji API dla użytkowników z uprawnieniem „Zarządzanie ustawieniami systemu”. Żądania działają z uprawnieniami klucza API lub biblioteki OAuth.",

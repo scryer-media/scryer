@@ -6322,6 +6322,7 @@ const ja: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "取得処理用の一時データに対する運用上のクリーンアップは引き続き実行され、この設定は SABnzbd、NZBGet、Weaver が保持する履歴には適用されません。",
   "settings.featuresHeader": "機能",
+  "settings.languageAndFormatTitle": "言語と表示形式",
   "settings.apiExplorerLabel": "API エクスプローラーを有効にする",
   "settings.apiExplorerHelp":
     "「システム設定の管理」権限を持つユーザーの API ナビゲーション項目に GraphiQL を追加します。リクエストは API キーまたは OAuth のライブラリ権限で実行されます。",

@@ -6472,6 +6472,7 @@ const fi: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Hankinnan väliaikaistietojen siivous jatkuu edelleen, eikä tämä määrää SABnzbd:n, NZBGetin tai Weaverin säilyttämää historiaa.",
   "settings.featuresHeader": "Ominaisuudet",
+  "settings.languageAndFormatTitle": "Kieli ja muoto",
   "settings.apiExplorerLabel": "Ota API-selain käyttöön",
   "settings.apiExplorerHelp":
     "Lisää GraphiQL:n API-navigointikohtaan käyttäjille, joilla on Järjestelmäasetusten hallinta -oikeus. Pyynnöt suoritetaan API-avaimen tai OAuthin kirjasto-oikeuksilla.",

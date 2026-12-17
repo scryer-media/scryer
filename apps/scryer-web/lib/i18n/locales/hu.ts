@@ -6505,6 +6505,7 @@ const hu: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "A beszerzési ideiglenes adatok üzemi takarítása továbbra is fut, és ez nem szabályozza a SABnzbd, az NZBGet vagy a Weaver által megőrzött előzményeket.",
   "settings.featuresHeader": "Funkciók",
+  "settings.languageAndFormatTitle": "Nyelv és formátum",
   "settings.apiExplorerLabel": "API-böngésző engedélyezése",
   "settings.apiExplorerHelp":
     "Hozzáadja a GraphiQL-t az API navigációs elemhez a Rendszerbeállítások kezelése jogosultsággal rendelkező felhasználóknak. A kérések API-kulcsos vagy OAuth könyvtárjogosultságokkal futnak.",
