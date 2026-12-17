@@ -379,6 +379,7 @@ impl AppUseCase {
     /// Queue the title and episode artwork updates one series' incoming
     /// artwork implies. Episodes are matched by TVDB id when both sides have
     /// one, else by season and episode number.
+    #[allow(clippy::too_many_arguments)]
     async fn collect_series_artwork_updates(
         &self,
         title: &Title,
