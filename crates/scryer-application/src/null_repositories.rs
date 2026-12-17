@@ -3484,6 +3484,9 @@ impl PendingReleaseRepository for NullPendingReleaseRepository {
     async fn update_pending_release_delay_until(&self, _: &str, _: &str) -> AppResult<()> {
         Ok(())
     }
+    async fn defer_waiting_pending_release(&self, _: &str, _: &str, _: &str) -> AppResult<()> {
+        Ok(())
+    }
     async fn list_standby_pending_releases_for_wanted_item(
         &self,
         _: &str,

@@ -30,9 +30,9 @@ pub(crate) enum PendingGrabOutcome {
     /// The release remains the best choice, but its delay profile still holds
     /// it. The caller must not try a lower-ranked release.
     Parked,
-    /// The indexer no longer serves this artifact. A standby walk expires only
-    /// that row and tries the next candidate; other callers defer without a
-    /// blocklist entry.
+    /// The indexer no longer serves this artifact. The standby walk and the
+    /// delay-expiry promoter expire only that row and try the next candidate;
+    /// nothing is blocklisted.
     SourceGone,
     Rejected,
     /// Admission refused the release because a release already queued or
@@ -135,6 +135,54 @@ pub(crate) fn pending_release_claims_scope(release: &PendingRelease) -> bool {
             crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadClientUnavailable
                 .as_str(),
         )
+}
+
+/// The shortest wait before a release no download client could take is tried
+/// again.
+const DOWNLOAD_CLIENT_UNAVAILABLE_MIN_BACKOFF_MINUTES: i64 = 15;
+/// The longest wait before a release no download client could take is tried
+/// again.
+const DOWNLOAD_CLIENT_UNAVAILABLE_MAX_BACKOFF_HOURS: i64 = 6;
+
+/// When a release parked because no download client could take it is tried
+/// again.
+///
+/// Every retry fetches the release's artifact from its indexer before the
+/// client is asked, so retries are spaced out: the wait is the time since the
+/// release was first seen, kept between 15 minutes and 6 hours. A release that
+/// keeps being refused therefore waits about twice as long each time.
+pub(crate) fn download_client_unavailable_retry_at(
+    first_seen_at: chrono::DateTime<Utc>,
+    now: chrono::DateTime<Utc>,
+) -> chrono::DateTime<Utc> {
+    let backoff = (now - first_seen_at).clamp(
+        Duration::minutes(DOWNLOAD_CLIENT_UNAVAILABLE_MIN_BACKOFF_MINUTES),
+        Duration::hours(DOWNLOAD_CLIENT_UNAVAILABLE_MAX_BACKOFF_HOURS),
+    );
+    now + backoff
+}
+
+/// The retry time of a row that was parked because no download client could
+/// take it and is still waiting out that backoff; `None` for any other row.
+/// Until then the row is not submitted again, so its artifact is not fetched.
+pub(crate) fn pending_release_client_backoff_until(
+    release: &PendingRelease,
+    now: &chrono::DateTime<Utc>,
+) -> Option<chrono::DateTime<Utc>> {
+    let parked_for_client = release
+        .last_decision_code
+        .as_deref()
+        .and_then(crate::acquisition_release_search::ReleaseAutoDecisionCode::parse)
+        == Some(
+            crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadClientUnavailable,
+        );
+    if !parked_for_client {
+        return None;
+    }
+    chrono::DateTime::parse_from_rfc3339(&release.delay_until)
+        .ok()
+        .map(|eligible_at| eligible_at.with_timezone(&Utc))
+        .filter(|eligible_at| eligible_at > now)
 }
 
 /// The pending lane's numbering translation. The parked release's posted date
@@ -590,7 +638,7 @@ impl AppUseCase {
     /// Process pending releases whose delay has expired.
     /// Called periodically from the acquisition poller.
     pub async fn process_expired_pending_releases(&self) -> AppResult<u32> {
-        let now = Utc::now();
+        let now = self.runtime.environment.now();
         let now_str = now.to_rfc3339();
 
         let expired = self
@@ -739,6 +787,40 @@ impl AppUseCase {
                             .expire_pending_release(&pr.id, "pending_release_rejected")
                             .await;
                     }
+                    Ok(PendingGrabOutcome::SubmitRefused(RefusedSubmission {
+                        submit_unavailable: true,
+                    })) => {
+                        // Each retry fetches the artifact again, so the row
+                        // waits out a backoff instead of coming due next tick.
+                        let retry_at = download_client_unavailable_retry_at(
+                            crate::quality_profile::parse_published_at(&pr.added_at).unwrap_or(now),
+                            now,
+                        );
+                        info!(
+                            release = pr.release_title.as_str(),
+                            retry_at = %retry_at,
+                            "pending release: download client unavailable, keeping release pending"
+                        );
+                        if let Err(error) = self
+                            .services
+                            .workflow
+                            .pending_releases
+                            .defer_waiting_pending_release(
+                                &pr.id,
+                                &retry_at.to_rfc3339(),
+                                crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadClientUnavailable
+                                    .as_str(),
+                            )
+                            .await
+                        {
+                            warn!(
+                                error = %error,
+                                release = pr.release_title.as_str(),
+                                "pending release: failed to record download client backoff"
+                            );
+                        }
+                        break;
+                    }
                     Ok(PendingGrabOutcome::Deferred | PendingGrabOutcome::SubmitRefused(_)) => {
                         info!(
                             release = pr.release_title.as_str(),
@@ -747,11 +829,22 @@ impl AppUseCase {
                         break;
                     }
                     Ok(PendingGrabOutcome::SourceGone) => {
+                        // Not blocklisted, but the indexer will not serve it
+                        // again: retire the row and try the next one.
                         info!(
                             release = pr.release_title.as_str(),
-                            "pending release: source gone outside standby walk; keeping it pending"
+                            "pending release: download source is gone, expiring it"
                         );
-                        break;
+                        let _ = self
+                            .services
+                            .workflow
+                            .pending_releases
+                            .expire_pending_release(
+                                &pr.id,
+                                crate::acquisition_release_search::ReleaseAutoDecisionCode::DownloadSourceGone
+                                    .as_str(),
+                            )
+                            .await;
                     }
                     Ok(PendingGrabOutcome::Parked) => {
                         info!(

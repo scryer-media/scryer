@@ -12759,6 +12759,15 @@ pub trait PendingReleaseRepository: Send + Sync {
         id: &str,
         delay_until: &str,
     ) -> AppResult<()>;
+    /// Keep a `waiting` row waiting until `delay_until` under
+    /// `decision_code`, as when no download client could take it. A row that
+    /// has left `waiting` meanwhile is left alone.
+    async fn defer_waiting_pending_release(
+        &self,
+        id: &str,
+        delay_until: &str,
+        decision_code: &str,
+    ) -> AppResult<()>;
     async fn list_standby_pending_releases_for_wanted_item(
         &self,
         wanted_item_id: &str,

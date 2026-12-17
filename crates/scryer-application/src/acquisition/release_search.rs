@@ -263,6 +263,10 @@ pub(crate) enum ReleaseAutoDecisionCode {
     ReleaseAgeUnknown,
     ProtocolDisabled,
     DownloadClientUnavailable,
+    /// The indexer no longer serves the release's download (it answered 404
+    /// or 410). Not a verdict on the release, so nothing is blocklisted; only
+    /// the pending row that waited for it is retired.
+    DownloadSourceGone,
     RepackGroupMismatch,
     MinimumSeeders,
     MovieAvailabilityBlocked,
@@ -324,6 +328,7 @@ impl ReleaseAutoDecisionCode {
             "release_age_unknown" => Some(Self::ReleaseAgeUnknown),
             "protocol_disabled" => Some(Self::ProtocolDisabled),
             "download_client_unavailable" => Some(Self::DownloadClientUnavailable),
+            "download_source_gone" => Some(Self::DownloadSourceGone),
             "repack_group_mismatch" => Some(Self::RepackGroupMismatch),
             "minimum_seeders" => Some(Self::MinimumSeeders),
             "movie_availability_blocked" => Some(Self::MovieAvailabilityBlocked),
@@ -366,6 +371,7 @@ impl ReleaseAutoDecisionCode {
             Self::ReleaseAgeUnknown => "release_age_unknown",
             Self::ProtocolDisabled => "protocol_disabled",
             Self::DownloadClientUnavailable => "download_client_unavailable",
+            Self::DownloadSourceGone => "download_source_gone",
             Self::RepackGroupMismatch => "repack_group_mismatch",
             Self::MinimumSeeders => "minimum_seeders",
             Self::MovieAvailabilityBlocked => "movie_availability_blocked",
@@ -431,6 +437,7 @@ impl ReleaseAutoDecisionCode {
             Self::ReleaseAgeUnknown => "release age is unavailable for an active age gate",
             Self::ProtocolDisabled => "release protocol is disabled by the delay profile",
             Self::DownloadClientUnavailable => "matching download clients are unavailable",
+            Self::DownloadSourceGone => "the indexer no longer serves this release's download",
             Self::RepackGroupMismatch => "repack group does not match the existing file",
             Self::MinimumSeeders => "too few seeders for this indexer's seeding profile",
             Self::MovieAvailabilityBlocked => "movie has not reached its configured availability",
