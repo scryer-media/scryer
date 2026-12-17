@@ -2040,6 +2040,16 @@ html[data-style="GLASS"] [data-slot="add-new-button"]:hover {
     var(--glass-tint-strong);
 }
 
+/* The page tabs sit on the open wallpaper, so the row is a frosted pane
+   that keeps the unselected labels legible. */
+html[data-style="GLASS"] [data-slot="page-tab-strip"] {
+  background: var(--glass-tint-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border-radius: 12px 12px 0 0;
+  padding-inline: 0.25rem;
+}
+
 /* The calendar grid is one pane of frosted glass, so its cells and event
    chips do not show the wallpaper sharp behind them. */
 html[data-style="GLASS"] .fc-scryer .fc-scryer-daygrid {

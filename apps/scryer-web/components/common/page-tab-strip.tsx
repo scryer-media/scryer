@@ -26,6 +26,7 @@ export function PageTabStrip({
     >
       <div
         id={id}
+        data-slot="page-tab-strip"
         role="tablist"
         aria-label={ariaLabel}
         // One row that scrolls sideways when the tabs do not fit. The auto
