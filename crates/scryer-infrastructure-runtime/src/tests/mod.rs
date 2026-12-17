@@ -58,6 +58,7 @@ mod settings_and_writer;
 mod sql_runtime_gated_write;
 mod sqlite_write_batching;
 mod stores_migrations_regressions;
+mod title_artworks;
 mod title_fuzzy_index;
 mod title_history_library_scope;
 mod title_images;

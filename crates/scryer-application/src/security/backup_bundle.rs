@@ -1452,6 +1452,19 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "title_images",
         classification: BackupTableClassification::ResetOnRestore,
     },
+    // The artwork the metadata gateway lists for a title; the next hydration
+    // lists it again.
+    BackupTableCatalogEntry {
+        table: "title_artworks",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    // The artwork a user picked for a title: their choice, restored with the
+    // title. A pick whose artwork the gateway no longer lists after the
+    // restore falls back to the automatic artwork.
+    BackupTableCatalogEntry {
+        table: "title_artwork_choices",
+        classification: BackupTableClassification::Export,
+    },
     BackupTableCatalogEntry {
         table: "title_more_like_this_items",
         classification: BackupTableClassification::ResetOnRestore,
@@ -1749,6 +1762,7 @@ pub fn validate_restore_manifest_table_set(
                     "user_saved_filters" => number < 382,
                     "user_saved_filter_defaults" => number < 383,
                     "library_quality_profile_slots" | "title_quality_profile_slots" => number < 384,
+                    "title_artwork_choices" => number < 382,
                     _ => false,
                 })
             })
@@ -3789,6 +3803,7 @@ mod tests {
                     entry.table,
                     "title_more_like_this_items"
                         | "title_images"
+                        | "title_artworks"
                         | "title_image_variants"
                         | "title_image_blobs"
                         | "indexer_search_candidates"
@@ -4137,5 +4152,22 @@ mod restore_gate_tests {
 
         validate_inspected_bundle_is_restorable(&summary_with(row_counts, Some("0235_later")))
             .expect_err("a bundle new enough to carry them must still provide them");
+    }
+
+    #[test]
+    fn a_bundle_from_before_artwork_choices_still_restores() {
+        let mut row_counts = backup_export_table_names()
+            .into_iter()
+            .map(|table| (table, 0))
+            .collect::<BTreeMap<_, _>>();
+        row_counts.remove("title_artwork_choices");
+
+        validate_inspected_bundle_is_restorable(&summary_with(
+            row_counts.clone(),
+            Some("0381_prior_change"),
+        ))
+        .expect("a bundle from before artwork choices restores without them");
+        validate_inspected_bundle_is_restorable(&summary_with(row_counts, Some("0382_later")))
+            .expect_err("a bundle new enough to carry them must provide them");
     }
 }

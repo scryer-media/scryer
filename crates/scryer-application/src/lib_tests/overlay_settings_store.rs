@@ -573,7 +573,11 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         Ok(Vec::new())
     }
 
-    async fn active_output_hash(&self, title_id: &str) -> AppResult<Option<String>> {
+    async fn active_output_hash(
+        &self,
+        _title_id: &str,
+        _presented_url: Option<&str>,
+    ) -> AppResult<Option<String>> {
         unimplemented!("only settings are stored")
     }
 

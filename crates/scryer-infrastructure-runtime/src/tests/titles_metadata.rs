@@ -605,6 +605,7 @@ async fn title_writes_generate_and_refresh_catalog_sort_key_sqlite() {
             credits: None,
             content_ratings: None,
             awards: None,
+            artworks: None,
             extra_external_ids: vec![],
             extra_tags: vec![],
             removed_tag_prefixes: vec![],
@@ -2556,7 +2557,7 @@ async fn replace_title_image_and_append_event_commits_image_and_event_atomically
         .expect("title image and event should commit");
 
     assert_eq!(
-        stored.expect("event should be stored").event_id,
+        stored.event.expect("event should be stored").event_id,
         event.event_id
     );
     let (storage_type, payload, import_status, delete_reason, download_id): (

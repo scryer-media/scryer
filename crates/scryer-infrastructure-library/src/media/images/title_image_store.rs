@@ -5,13 +5,14 @@ use crate::workflow::stores::{
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
-    AppError, AppResult, TitleImageBlob, TitleImageKind, TitleImageRepository,
-    TitleImageSourceResult, TitleImageSyncTask, TitleImageVariantRecord, TitleImageVariantSpec,
+    AppError, AppResult, TitleArtworkCatalog, TitleArtworkRecord, TitleArtworkResolution,
+    TitleImageBlob, TitleImageKind, TitleImageRepository, TitleImageSourceResult,
+    TitleImageSyncTask, TitleImageUpsert, TitleImageVariantRecord, TitleImageVariantSpec,
 };
-use scryer_domain::{DomainEvent, Id, NewDomainEvent};
+use scryer_domain::{Id, NewDomainEvent};
 use std::sync::Arc;
 
-use super::{normalize_title_image_source_url, title_image_blob_digest};
+use super::{normalize_title_image_source_url, title_artwork_store, title_image_blob_digest};
 
 #[derive(Clone)]
 pub struct TitleImageStore {
@@ -46,7 +47,7 @@ impl TitleImageRepository for TitleImageStore {
         title_id: &str,
         result: TitleImageSourceResult,
         event: Option<NewDomainEvent>,
-    ) -> AppResult<Option<DomainEvent>> {
+    ) -> AppResult<TitleImageUpsert> {
         let title_id = title_id.to_string();
         // Serialized and compressed here so the transaction only binds it.
         let event = event
@@ -78,13 +79,202 @@ impl TitleImageRepository for TitleImageStore {
     ) -> AppResult<Option<TitleImageBlob>> {
         fetch_title_image_blob(self.datastore.read_exec(), title_id, kind, variant_key).await
     }
+
+    async fn get_title_image_blob_for_source(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+        variant_key: &str,
+        source_url: &str,
+    ) -> AppResult<Option<TitleImageBlob>> {
+        // Stored sources are normalized; an address that does not normalize
+        // was never stored.
+        let Ok(source_url) = normalize_title_image_source_url(source_url) else {
+            return Ok(None);
+        };
+        fetch_optional_blob(
+            self.datastore.read_exec(),
+            "SELECT tib.format, tib.digest, tib.bytes
+             FROM title_image_variants tiv
+             INNER JOIN title_images ti ON ti.id = tiv.title_image_id
+             INNER JOIN title_image_blobs tib ON tib.digest = tiv.blob_digest
+             WHERE ti.title_id = {} AND ti.kind = {} AND tiv.variant_key = {}
+               AND ti.source_url = {}",
+            &[
+                SqlArg::Text(title_id.to_string()),
+                SqlArg::Text(kind.as_str().to_string()),
+                SqlArg::Text(variant_key.to_string()),
+                SqlArg::Text(source_url),
+            ],
+        )
+        .await
+    }
+
+    async fn list_title_artworks(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+    ) -> AppResult<TitleArtworkCatalog> {
+        title_artwork_store::list_title_artworks(self.datastore.read_exec(), title_id, kind).await
+    }
+
+    async fn has_title_artwork_choice(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+    ) -> AppResult<bool> {
+        title_artwork_store::has_title_artwork_choice(self.datastore.read_exec(), title_id, kind)
+            .await
+    }
+
+    async fn get_title_artwork(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+        artwork_id: &str,
+    ) -> AppResult<Option<TitleArtworkRecord>> {
+        title_artwork_store::get_title_artwork(
+            self.datastore.read_exec(),
+            title_id,
+            kind,
+            artwork_id,
+        )
+        .await
+    }
+
+    async fn choose_title_artwork(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+        artwork_id: &str,
+        chosen_by: Option<String>,
+        adopted: TitleImageSourceResult,
+        event: NewDomainEvent,
+    ) -> AppResult<TitleArtworkResolution> {
+        let title_id = title_id.to_string();
+        let artwork_id = artwork_id.to_string();
+        let event = Arc::new(prepare_domain_event(&event)?);
+        SqlRuntime::run_in_transaction(&self.datastore, "choose_title_artwork", move |tx| {
+            let title_id = title_id.clone();
+            let artwork_id = artwork_id.clone();
+            let chosen_by = chosen_by.clone();
+            let adopted = adopted.clone();
+            let event = event.clone();
+            Box::pin(async move {
+                title_artwork_store::lock_title_row_tx(tx, &title_id).await?;
+                if !title_artwork_store::save_title_artwork_choice_tx(
+                    tx,
+                    &title_id,
+                    kind,
+                    &artwork_id,
+                    chosen_by,
+                )
+                .await?
+                {
+                    return Err(AppError::not_found_reason(
+                        scryer_application::error_reasons::catalog::TITLE_ARTWORK_NOT_FOUND,
+                        format!("title artwork {artwork_id}"),
+                    ));
+                }
+                let resolution = resolve_one_tx(tx, &title_id, kind).await?;
+                // The chosen artwork is not gone now, so the title presents
+                // its address and the image is stored.
+                let _stored =
+                    upsert_title_image_source_result_tx(tx, &title_id, &adopted, Some(&event))
+                        .await?;
+                Ok(resolution)
+            })
+        })
+        .await
+    }
+
+    async fn clear_title_artwork_choice(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+    ) -> AppResult<TitleArtworkResolution> {
+        let title_id = title_id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "clear_title_artwork_choice", move |tx| {
+            let title_id = title_id.clone();
+            Box::pin(async move {
+                title_artwork_store::lock_title_row_tx(tx, &title_id).await?;
+                title_artwork_store::delete_title_artwork_choice_tx(tx, &title_id, kind).await?;
+                resolve_one_tx(tx, &title_id, kind).await
+            })
+        })
+        .await
+    }
+
+    async fn mark_title_artwork_unavailable(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+        url: &str,
+    ) -> AppResult<Option<TitleArtworkResolution>> {
+        // Most reports name an artwork already marked or not stored; they
+        // take no write transaction.
+        if !title_artwork_store::title_artwork_markable(
+            self.datastore.read_exec(),
+            title_id,
+            kind,
+            url,
+        )
+        .await?
+        {
+            return Ok(None);
+        }
+        let title_id = title_id.to_string();
+        let url = url.to_string();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "mark_title_artwork_unavailable",
+            move |tx| {
+                let title_id = title_id.clone();
+                let url = url.clone();
+                Box::pin(async move {
+                    title_artwork_store::lock_title_row_tx(tx, &title_id).await?;
+                    if !title_artwork_store::mark_title_artwork_unavailable_tx(
+                        tx, &title_id, kind, &url,
+                    )
+                    .await?
+                    {
+                        return Ok(None);
+                    }
+                    resolve_one_tx(tx, &title_id, kind).await.map(Some)
+                })
+            },
+        )
+        .await
+    }
 }
 
-const IMAGE_REFRESH_PRIORITIES: &[(TitleImageKind, &str, u32)] = &[
-    (TitleImageKind::Poster, "w250", 250),
-    (TitleImageKind::Poster, "w70", 70),
-    (TitleImageKind::Fanart, "w1280", 1280),
-];
+/// Resolve one title's address of one kind from its stored artworks alone.
+async fn resolve_one_tx(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    kind: TitleImageKind,
+) -> AppResult<TitleArtworkResolution> {
+    title_artwork_store::resolve_title_artwork_tx(
+        tx,
+        &[title_artwork_store::TitleArtworkResolveRequest {
+            title_id,
+            kind,
+            fallback: None,
+        }],
+    )
+    .await?
+    .pop()
+    .map(|(_, resolution)| resolution)
+    .ok_or_else(|| {
+        AppError::not_found_reason(
+            scryer_application::error_reasons::catalog::TITLE_NOT_FOUND,
+            format!("title {title_id}"),
+        )
+    })
+}
+
+const IMAGE_REFRESH_PRIORITIES: &[(TitleImageKind, &str, u32)] =
+    scryer_application::TITLE_IMAGE_VARIANTS;
 
 async fn list_prioritized_refresh_work(
     datastore: &StoreDatastore,
@@ -228,14 +418,7 @@ struct RefreshCandidate {
 }
 
 fn variant_specs_for_kind(kind: TitleImageKind) -> Vec<TitleImageVariantSpec> {
-    IMAGE_REFRESH_PRIORITIES
-        .iter()
-        .filter(|(candidate_kind, _, _)| *candidate_kind == kind)
-        .map(|(_, variant_key, width)| TitleImageVariantSpec {
-            variant_key: (*variant_key).to_string(),
-            width: *width,
-        })
-        .collect()
+    scryer_application::title_image_variant_specs(kind)
 }
 
 async fn missing_variant_specs(
@@ -313,7 +496,7 @@ async fn clear_title_image_cache_tx(tx: &mut SqlTx<'_>) -> AppResult<()> {
     Ok(())
 }
 
-fn title_image_source_columns(kind: TitleImageKind) -> (&'static str, &'static str) {
+pub(super) fn title_image_source_columns(kind: TitleImageKind) -> (&'static str, &'static str) {
     match kind {
         TitleImageKind::Poster => ("poster_url", "poster_local_path"),
         TitleImageKind::Fanart => ("background_url", "background_local_path"),
@@ -386,12 +569,12 @@ async fn clear_unrecoverable_local_title_image_source_tx(
     Ok(())
 }
 
-async fn upsert_title_image_source_result_tx(
+pub(super) async fn upsert_title_image_source_result_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
     result: &TitleImageSourceResult,
     event: Option<&PreparedDomainEvent>,
-) -> AppResult<Option<DomainEvent>> {
+) -> AppResult<TitleImageUpsert> {
     let now = Utc::now();
     let (remote_source_column, _) = title_image_source_columns(result.kind);
     let current_source_sql =
@@ -404,13 +587,13 @@ async fn upsert_title_image_source_result_tx(
     .await?
     .ok_or_else(|| {
         AppError::not_found_reason(
-            crate::error_reasons::TITLE_NOT_FOUND,
+            scryer_application::error_reasons::catalog::TITLE_NOT_FOUND,
             format!("title {title_id}"),
         )
     })?
     .opt_text("source_url")?;
     let Some(current_source) = current_source else {
-        return Ok(None);
+        return Ok(TitleImageUpsert::superseded());
     };
     let normalized_current_source = normalize_title_image_source_url(&current_source)?;
     let normalized_requested_source =
@@ -422,7 +605,7 @@ async fn upsert_title_image_source_result_tx(
         ));
     }
     if normalized_current_source != normalized_requested_source {
-        return Ok(None);
+        return Ok(TitleImageUpsert::superseded());
     }
 
     let canonicalize_source_sql = format!(
@@ -439,23 +622,34 @@ async fn upsert_title_image_source_result_tx(
     )
     .await?;
     if canonicalized.is_none() {
-        return Ok(None);
+        return Ok(TitleImageUpsert::superseded());
     }
 
     let existing = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
-        "SELECT id, source_url FROM title_images WHERE title_id = {} AND kind = {}",
+        "SELECT id, source_url, source_etag FROM title_images WHERE title_id = {} AND kind = {}",
         &[
             SqlArg::Text(title_id.to_string()),
             SqlArg::Text(result.kind.as_str().to_string()),
         ],
     )
     .await?
-    .map(|row| Ok::<_, AppError>((row.text("id")?, row.text("source_url")?)))
+    .map(|row| {
+        Ok::<_, AppError>((
+            row.text("id")?,
+            row.text("source_url")?,
+            row.opt_text("source_etag")?,
+        ))
+    })
     .transpose()?;
     let source_changed = existing
         .as_ref()
-        .is_some_and(|(_, source_url)| source_url != &result.source_url);
+        .is_some_and(|(_, source_url, _)| source_url != &result.source_url);
+    // The image Scryer presents changes with its address or its bytes; the
+    // first stored image is a change too.
+    let presented_changed = existing.as_ref().is_none_or(|(_, source_url, etag)| {
+        source_url != &result.source_url || etag != &result.source_etag
+    });
     let image_id = match tx {
         SqlTx::Sqlite(_) => upsert_title_image_sqlite_tx(tx, title_id, result, now).await?,
         SqlTx::Postgres(_) => upsert_title_image_postgres_tx(tx, title_id, result, now).await?,
@@ -480,11 +674,11 @@ async fn upsert_title_image_source_result_tx(
         update_title_local_image_path_tx(tx, title_id, result.kind, local_path).await?;
     }
 
-    if let Some(event) = event {
-        append_prepared_domain_event_tx(tx, event).await.map(Some)
-    } else {
-        Ok(None)
-    }
+    let event = match event {
+        Some(event) if presented_changed => Some(append_prepared_domain_event_tx(tx, event).await?),
+        _ => None,
+    };
+    Ok(TitleImageUpsert::stored(event))
 }
 
 fn preferred_local_variant_path(
@@ -621,7 +815,7 @@ async fn update_title_local_image_path_tx(
     .await?;
     if rows == 0 {
         return Err(AppError::not_found_reason(
-            crate::error_reasons::TITLE_NOT_FOUND,
+            scryer_application::error_reasons::catalog::TITLE_NOT_FOUND,
             format!("title {title_id}"),
         ));
     }

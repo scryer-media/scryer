@@ -1776,7 +1776,7 @@ impl TitleImageRepository for NullTitleImageRepository {
         _title_id: &str,
         _result: TitleImageSourceResult,
         _event: Option<NewDomainEvent>,
-    ) -> AppResult<Option<DomainEvent>> {
+    ) -> AppResult<crate::TitleImageUpsert> {
         Err(AppError::Repository(
             "title image repository is not configured".to_string(),
         ))
@@ -1789,6 +1789,16 @@ impl TitleImageRepository for NullTitleImageRepository {
         _variant_key: &str,
     ) -> AppResult<Option<TitleImageBlob>> {
         Ok(None)
+    }
+
+    async fn get_title_image_blob_for_source(
+        &self,
+        title_id: &str,
+        kind: TitleImageKind,
+        variant_key: &str,
+        _source_url: &str,
+    ) -> AppResult<Option<TitleImageBlob>> {
+        self.get_title_image_blob(title_id, kind, variant_key).await
     }
 }
 

@@ -187,6 +187,10 @@ impl AppUseCase {
             return Ok(summary);
         };
         let mut skipped = Vec::new();
+        // A title whose artwork the host called gone in this run is left for
+        // the next run: its next artwork waits instead of being fetched
+        // right behind the one that failed.
+        let mut gone = std::collections::HashSet::<(String, TitleImageKind)>::new();
         let mut jpeg_cursor: Option<(String, String)> = None;
         // Selection is decoupled from encode concurrency: the driving query scans
         // `titles` in `created_at` order, so asking it for one worker-sized batch per
@@ -236,18 +240,29 @@ impl AppUseCase {
             if token.is_cancelled() || (!manual && !artwork_window_open(&now())) {
                 continue;
             }
-            if pending.is_empty() {
-                pending.extend(
-                    self.services
-                        .library
-                        .title_images
-                        .list_title_image_refresh_work(ARTWORK_SELECTION_BATCH, &skipped)
-                        .await?,
-                );
+            let mut batch = Vec::with_capacity(workers);
+            while batch.len() < workers {
+                // Refilled only while nothing is taken yet: a refill would list
+                // the tasks already in this batch again.
+                if pending.is_empty() && batch.is_empty() {
+                    pending.extend(
+                        self.services
+                            .library
+                            .title_images
+                            .list_title_image_refresh_work(ARTWORK_SELECTION_BATCH, &skipped)
+                            .await?,
+                    );
+                }
+                let Some(task) = pending.pop_front() else {
+                    break;
+                };
+                if gone.contains(&(task.title_id.clone(), task.kind)) {
+                    // Skipped work is not listed again in this run.
+                    skipped.push(task);
+                } else {
+                    batch.push(task);
+                }
             }
-            let batch = pending
-                .drain(..workers.min(pending.len()))
-                .collect::<Vec<_>>();
             let jpegs = if batch.is_empty() {
                 self.services
                     .library
@@ -291,21 +306,13 @@ impl AppUseCase {
                 let app = self.clone();
                 tasks.spawn(async move {
                     let result = app
-                        .services
-                        .library
-                        .title_image_processor
-                        .fetch_and_process_image(task.kind, &task.source_url, task.variants.clone())
+                        .adopt_title_artwork(
+                            &task.title_id,
+                            task.kind,
+                            &task.source_url,
+                            task.variants.clone(),
+                        )
                         .await;
-                    let result = match result {
-                        Ok(image) => app
-                            .services
-                            .library
-                            .title_images
-                            .upsert_title_image_source_result(&task.title_id, image, None)
-                            .await
-                            .map(|_| true),
-                        Err(error) => Err(error),
-                    };
                     (Some(task), result)
                 });
             }
@@ -335,6 +342,9 @@ impl AppUseCase {
                     Ok((task, Err(error))) => {
                         if let Some(task) = task {
                             warn!(title_id = %task.title_id, %error, "artwork image failed; deferring");
+                            if crate::catalog::title_artwork::is_image_source_gone(&error) {
+                                gone.insert((task.title_id.clone(), task.kind));
+                            }
                             skipped.push(task);
                         }
                         summary.failed += 1;

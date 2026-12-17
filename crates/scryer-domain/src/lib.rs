@@ -5396,6 +5396,7 @@ pub enum DomainEventType {
     ListSubscriptionChanged,
     LifecycleRuleNotified,
     LifecycleDeletionDatesChanged,
+    TitleArtworkChanged,
 }
 
 impl DomainEventType {
@@ -5473,6 +5474,7 @@ impl DomainEventType {
             Self::ListSubscriptionChanged => "list_subscription_changed",
             Self::LifecycleRuleNotified => "lifecycle_rule_notified",
             Self::LifecycleDeletionDatesChanged => "lifecycle_deletion_dates_changed",
+            Self::TitleArtworkChanged => "title_artwork_changed",
         }
     }
 
@@ -5550,6 +5552,7 @@ impl DomainEventType {
             "list_subscription_changed" => Some(Self::ListSubscriptionChanged),
             "lifecycle_rule_notified" => Some(Self::LifecycleRuleNotified),
             "lifecycle_deletion_dates_changed" => Some(Self::LifecycleDeletionDatesChanged),
+            "title_artwork_changed" => Some(Self::TitleArtworkChanged),
             _ => None,
         }
     }
@@ -5730,6 +5733,16 @@ pub struct LifecycleDeletionDatesChangedEventData {
     /// The titles whose dates may have moved, each once, in a stable order.
     /// Empty when `library_id` is `None`.
     pub title_ids: Vec<String>,
+}
+
+/// The image Scryer presents for one of a title's artwork kinds changed: a
+/// different address, or new bytes at the same one. Written in the same
+/// transaction as the stored image, never by an adoption that changed nothing.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TitleArtworkChangedEventData {
+    pub title_id: String,
+    /// `poster` or `fanart`.
+    pub kind: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -6664,6 +6677,7 @@ pub enum DomainEventPayload {
     ListSubscriptionChanged(ListSubscriptionChangedEventData),
     LifecycleRuleNotified(LifecycleRuleNotifiedEventData),
     LifecycleDeletionDatesChanged(LifecycleDeletionDatesChangedEventData),
+    TitleArtworkChanged(TitleArtworkChangedEventData),
 }
 
 impl DomainEventPayload {
@@ -6745,6 +6759,7 @@ impl DomainEventPayload {
             Self::LifecycleDeletionDatesChanged(_) => {
                 DomainEventType::LifecycleDeletionDatesChanged
             }
+            Self::TitleArtworkChanged(_) => DomainEventType::TitleArtworkChanged,
         }
     }
 }

@@ -2232,6 +2232,20 @@ type ClearExternalImportSetupSecretDraftPayload {
 }
 
 """
+Go back to the artwork Scryer picks for a title.
+"""
+input ClearTitleArtworkChoiceInput {
+	"""
+	Title to change.
+	"""
+	titleId: ID!
+	"""
+	Poster or background.
+	"""
+	kind: TitleArtworkKindValue!
+}
+
+"""
 Accepted request to clear cached title images.
 """
 type ClearTitleImageCachePayload {
@@ -5901,6 +5915,10 @@ enum DomainEventTypeValue {
 	may have moved, for posters that show them.
 	"""
 	LIFECYCLE_DELETION_DATES_CHANGED
+	"""
+	The poster or background Scryer presents for a title changed.
+	"""
+	TITLE_ARTWORK_CHANGED
 }
 
 """
@@ -22136,6 +22154,27 @@ type MutationRoot {
 		input: UpdateTitleInput!
 	): TitlePayload!
 	"""
+	Present one of the title's listed artworks as its poster or
+	background. The artwork is fetched first and nothing changes unless it
+	arrives. Same permission as `updateTitle`.
+	"""
+	setTitleArtwork(
+		"""
+		Title, kind and the artwork to present.
+		"""
+		input: SetTitleArtworkInput!
+	): TitlePayload!
+	"""
+	Go back to the artwork Scryer picks for the title. Same permission as
+	`updateTitle`.
+	"""
+	clearTitleArtworkChoice(
+		"""
+		Title and kind whose choice is cleared.
+		"""
+		input: ClearTitleArtworkChoiceInput!
+	): TitlePayload!
+	"""
 	Add and remove user tags across a set of titles, returning the updated titles.
 	
 	A patch, not a replacement: reserved `scryer:` settings entries are left
@@ -29765,6 +29804,21 @@ type QueryRoot {
 		id: ID!
 	): TitlePayload
 	"""
+	A title's poster or background artworks to choose from, and whether
+	one is chosen. Requires permission to view the title. The artworks are
+	read only when `options` is selected.
+	"""
+	titleArtwork(
+		"""
+		Title whose artworks are listed.
+		"""
+		titleId: ID!,
+		"""
+		Poster or background.
+		"""
+		kind: TitleArtworkKindValue!
+	): TitleArtworkPayload!
+	"""
 	Series movies a movie about to be added under `rootPath` of
 	`libraryId` could share its film file with, and whether each sits on
 	that root's volume.
@@ -36555,6 +36609,24 @@ input SetSeriesMovieMonitoredInput {
 }
 
 """
+Choose the artwork a title presents.
+"""
+input SetTitleArtworkInput {
+	"""
+	Title to change.
+	"""
+	titleId: ID!
+	"""
+	Poster or background.
+	"""
+	kind: TitleArtworkKindValue!
+	"""
+	One of the title's artworks of that kind, from `titleArtwork`.
+	"""
+	artworkId: ID!
+}
+
+"""
 Monitoring state change for a title.
 """
 input SetTitleMonitoredInput {
@@ -38123,6 +38195,88 @@ type TitleAliasPayload {
 	Country code associated with this title, or null when unknown.
 	"""
 	country: String
+}
+
+"""
+Which of a title's artworks: its poster or its background.
+"""
+enum TitleArtworkKindValue {
+	"""
+	The title's poster.
+	"""
+	POSTER
+	"""
+	The title's background (fanart).
+	"""
+	BACKGROUND
+}
+
+"""
+One artwork the metadata gateway lists for a title, as a choice.
+"""
+type TitleArtworkOption {
+	"""
+	Opaque identity of the artwork, for `setTitleArtwork`.
+	"""
+	id: ID!
+	"""
+	Small preview of the artwork, served by Scryer's image proxy.
+	"""
+	thumbnailUrl: String!
+	"""
+	Where the artwork comes from, such as `tvdb` or `tmdb`; `unknown`
+	when the gateway does not say.
+	"""
+	source: String!
+	"""
+	The artwork's language code as the gateway gives it; null when it has
+	no language.
+	"""
+	language: String
+	"""
+	Width in pixels, when known.
+	"""
+	width: Int
+	"""
+	Height in pixels, when known.
+	"""
+	height: Int
+	"""
+	Whether this is the artwork Scryer picks on its own right now.
+	"""
+	automatic: Boolean!
+	"""
+	Whether this is the artwork chosen for the title.
+	"""
+	chosen: Boolean!
+	"""
+	Whether the image host answered that this artwork is gone.
+	"""
+	unavailable: Boolean!
+	"""
+	Whether the gateway still lists it. Only a chosen artwork is kept
+	after the gateway stops listing it.
+	"""
+	listed: Boolean!
+}
+
+"""
+A title's artworks of one kind and whether one is chosen.
+"""
+type TitleArtworkPayload {
+	"""
+	The kind of artwork listed.
+	"""
+	kind: TitleArtworkKindValue!
+	"""
+	The artworks, best first, at most 500 plus a chosen artwork the
+	gateway no longer lists. Read only when selected.
+	"""
+	options: [TitleArtworkOption!]!
+	"""
+	Whether an artwork is chosen; false means Scryer picks.
+	"""
+	hasChoice: Boolean!
 }
 
 """

@@ -20,6 +20,7 @@ pub(crate) mod _0020_payload_blob_compression;
 pub(crate) mod _0021_title_content_ratings_refresh;
 pub(crate) mod _0022_title_awards_refresh;
 pub(crate) mod _0023_empty_failed_import_files;
+pub(crate) mod _0024_title_artwork_catalog_refresh;
 pub(crate) mod compatibility_journal;
 pub(crate) mod runner;
 pub(crate) mod versioning;

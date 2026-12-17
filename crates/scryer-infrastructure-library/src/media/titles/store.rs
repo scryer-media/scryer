@@ -1584,6 +1584,21 @@ impl TitleRepository for TitleStore {
             let updates = updates.clone();
             Box::pin(async move {
                 let mut changed = 0_u64;
+                let (with_artworks, updates): (Vec<_>, Vec<_>) = updates
+                    .into_iter()
+                    .partition(|update| update.artworks.is_some());
+                if !with_artworks.is_empty() {
+                    let sets = with_artworks
+                        .iter()
+                        .map(|update| TitleArtworkSet {
+                            title_id: &update.title_id,
+                            listings: update.artworks.as_deref().unwrap_or_default(),
+                            poster_url: update.poster_url.as_deref(),
+                            background_url: update.background_url.as_deref(),
+                        })
+                        .collect::<Vec<_>>();
+                    changed += replace_and_resolve_title_artworks_tx(tx, &sets).await?;
+                }
                 for update in updates {
                     let rows = tx
                         .execute(
@@ -3958,6 +3973,16 @@ impl TitleRepository for TitleStore {
                     let awards = metadata.awards.clone();
                     let credits = metadata.credits.clone();
                     let canonical_tags = metadata.canonical_tags.clone();
+                    let mut metadata = metadata;
+                    // With SMG's artworks in hand the catalog decides the two
+                    // addresses below; SMG's own pick stands in only for a
+                    // kind it lists no artworks of, and need not be listed.
+                    let artworks = metadata.artworks.take();
+                    let (smg_poster, smg_background) = if artworks.is_some() {
+                        (metadata.poster_url.take(), metadata.background_url.take())
+                    } else {
+                        (None, None)
+                    };
                     let mut title = load_title_canonical_tx_or_not_found(tx, &id, true).await?;
                     apply_title_metadata_update(&mut title, metadata)?;
                     let hydration_state = if metadata_marks_fetched {
@@ -3996,6 +4021,18 @@ impl TitleRepository for TitleStore {
                     if let Some(awards) = awards {
                         crate::media::title_awards::replace_title_awards_tx(tx, &title.id, &awards)
                             .await?;
+                    }
+                    if let Some(artworks) = artworks {
+                        replace_and_resolve_title_artworks_tx(
+                            tx,
+                            &[TitleArtworkSet {
+                                title_id: &title.id,
+                                listings: &artworks,
+                                poster_url: smg_poster.as_deref(),
+                                background_url: smg_background.as_deref(),
+                            }],
+                        )
+                        .await?;
                     }
                     load_title_tx_or_not_found(tx, &id, true).await
                 })
@@ -4047,6 +4084,9 @@ impl TitleRepository for TitleStore {
                     &[SqlArg::Text(title.id.clone())],
                 )
                 .await?;
+                // The artworks and the choice were of the old match.
+                crate::media::images::title_artwork_store::clear_title_artworks_tx(tx, &title.id)
+                    .await?;
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "UPDATE titles
@@ -11974,4 +12014,57 @@ mod tests {
             "the renamed spelling is projected: {after:?}"
         );
     }
+}
+
+/// One title's SMG artworks and SMG's own pick of each kind.
+struct TitleArtworkSet<'a> {
+    title_id: &'a str,
+    listings: &'a [scryer_application::TitleArtworkListing],
+    poster_url: Option<&'a str>,
+    background_url: Option<&'a str>,
+}
+
+/// Store each title's artworks and decide both of its addresses from them,
+/// SMG's pick standing in for a title the gateway lists none of a kind for.
+/// Returns how many titles had an address changed.
+async fn replace_and_resolve_title_artworks_tx(
+    tx: &mut SqlTx<'_>,
+    sets: &[TitleArtworkSet<'_>],
+) -> AppResult<u64> {
+    use crate::media::images::title_artwork_store::{
+        TitleArtworkReplacement, TitleArtworkResolveRequest, replace_title_artworks_tx,
+        resolve_title_artwork_tx,
+    };
+    let replacements = sets
+        .iter()
+        .map(|set| TitleArtworkReplacement {
+            title_id: set.title_id,
+            listings: set.listings,
+        })
+        .collect::<Vec<_>>();
+    replace_title_artworks_tx(tx, &replacements).await?;
+    let requests = sets
+        .iter()
+        .flat_map(|set| {
+            [
+                TitleArtworkResolveRequest {
+                    title_id: set.title_id,
+                    kind: scryer_application::TitleImageKind::Poster,
+                    fallback: set.poster_url,
+                },
+                TitleArtworkResolveRequest {
+                    title_id: set.title_id,
+                    kind: scryer_application::TitleImageKind::Fanart,
+                    fallback: set.background_url,
+                },
+            ]
+        })
+        .collect::<Vec<_>>();
+    let changed = resolve_title_artwork_tx(tx, &requests)
+        .await?
+        .into_iter()
+        .filter(|(_, resolution)| resolution.changed)
+        .map(|(title_id, _)| title_id)
+        .collect::<std::collections::HashSet<_>>();
+    Ok(changed.len() as u64)
 }

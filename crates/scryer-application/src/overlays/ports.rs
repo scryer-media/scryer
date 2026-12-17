@@ -299,11 +299,32 @@ impl PosterOverlayInputs {
     /// title whose stored poster predates masters is fetched once more.
     pub fn source_identity(&self) -> Option<String> {
         let url = self.poster_source_url.as_deref()?;
-        Some(match self.poster_source_etag.as_deref() {
-            Some(etag) if !etag.is_empty() => format!("{MASTER_FORM}:{url}#{etag}"),
-            _ => format!("{MASTER_FORM}:{url}"),
-        })
+        Some(poster_source_identity(
+            url,
+            self.poster_source_etag.as_deref(),
+        ))
     }
+}
+
+/// The identity an overlay records for the poster it was drawn on: its
+/// address and, when the host gave one, its ETag.
+pub fn poster_source_identity(url: &str, etag: Option<&str>) -> String {
+    match etag {
+        Some(etag) if !etag.is_empty() => format!("{MASTER_FORM}:{url}#{etag}"),
+        _ => format!("{MASTER_FORM}:{url}"),
+    }
+}
+
+/// Whether an overlay recorded as drawn on `identity` was drawn on the
+/// poster at `url`, whatever its ETag. An overlay is served only while the
+/// title presents the address it was drawn on; a new image at the same
+/// address is redrawn by the next pass, and the last good overlay is served
+/// until then.
+pub fn poster_source_identity_is_of(identity: &str, url: &str) -> bool {
+    let bare = poster_source_identity(url, None);
+    identity
+        .strip_prefix(bare.as_str())
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('#'))
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -882,7 +903,16 @@ pub trait PosterOverlayRepository: Send + Sync {
     /// its library has overlays enabled. A countdown drawn alone, for a
     /// library with overlays off, is pushed to media servers but never
     /// served: Scryer keeps serving its stored poster.
-    async fn active_output_hash(&self, title_id: &str) -> AppResult<Option<String>>;
+    ///
+    /// The render is served only while it was drawn on the poster the title
+    /// presents now, and, when `presented_url` is given (the address an image
+    /// token was issued for), only while that is still the title's poster
+    /// address. One read either way.
+    async fn active_output_hash(
+        &self,
+        title_id: &str,
+        presented_url: Option<&str>,
+    ) -> AppResult<Option<String>>;
 
     /// Point each title's presented poster URL, given as `(title id,
     /// overlay version)`, back at the stored original variant, but only while
@@ -1549,4 +1579,29 @@ pub struct ItemBadgeCountdown {
 pub struct ItemBadgeTemplate {
     pub svg: Arc<str>,
     pub fields: OverlayFields,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{poster_source_identity, poster_source_identity_is_of};
+
+    #[test]
+    fn an_overlay_is_of_the_address_it_was_drawn_on_whatever_the_etag() {
+        let url = "https://image.tmdb.org/t/p/w500/a.jpg";
+        for identity in [
+            poster_source_identity(url, None),
+            poster_source_identity(url, Some("etag-1")),
+        ] {
+            assert!(poster_source_identity_is_of(&identity, url), "{identity}");
+            assert!(!poster_source_identity_is_of(
+                &identity,
+                "https://image.tmdb.org/t/p/w500/b.jpg"
+            ));
+            // A longer address that starts with this one is another poster.
+            assert!(!poster_source_identity_is_of(
+                &identity,
+                "https://image.tmdb.org/t/p/w500/a.jp"
+            ));
+        }
+    }
 }

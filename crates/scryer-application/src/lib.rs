@@ -466,6 +466,9 @@ pub use catalog::interactive_release_search::{
     RawSearchSourceProgress, SearchPrincipal,
 };
 pub use catalog::release_search::release_candidate_fingerprint;
+pub use catalog::title_artwork::{
+    TitleArtworkGoneReporter, TitleArtworkOptionView, TitleArtworkView, is_image_source_gone,
+};
 pub use catalog::title_hydration::start_background_title_hydration_loop;
 pub use catalog::title_images::start_background_title_image_loop;
 pub use catalog::workflow::{
@@ -989,23 +992,25 @@ pub use types::{
     ReleaseDecisionExplanation, ReleaseDownloadAttemptOutcome, ReleaseDownloadFailureRecord,
     ReleaseDownloadFailureSignature, ResolvePendingImportResult, RuntimePathStyle, SavedFilter,
     SavedFilterDraft, SavedFilterScope, SavedFilterUpdate, ScopedExternalId, SortDirection,
-    SystemHealth, TITLE_CATALOG_VALUE_OPTION_LIMIT, TitleAcquisitionDiagnostics, TitleAward,
-    TitleCatalogAggregates, TitleCatalogConditions, TitleCatalogContentStatus,
-    TitleCatalogDateCondition, TitleCatalogDateKind, TitleCatalogDateRange, TitleCatalogFilter,
-    TitleCatalogFilterCounts, TitleCatalogFilterOptions, TitleCatalogMonitoredShare,
-    TitleCatalogNumberComparison, TitleCatalogNumberCondition, TitleCatalogNumberField,
-    TitleCatalogPresence, TitleCatalogProfileNames, TitleCatalogRatingCondition,
-    TitleCatalogResult, TitleCatalogSort, TitleCatalogSortKey, TitleCatalogTagFilterOption,
-    TitleCatalogTextCondition, TitleCatalogTextField, TitleCatalogTextOperator,
-    TitleCatalogValueCondition, TitleCatalogValueField, TitleCredit, TitleEpisodeProgressSummary,
-    TitleExternalRating, TitleImageBlob, TitleImageKind, TitleImageSourceResult,
-    TitleImageSyncTask, TitleImageVariantRecord, TitleImageVariantSpec, TitleMediaFile,
-    TitleMediaSizeSummary, TitleMetadataUpdate, TitleMovieMediaSummary, TitleQualitySummary,
-    TitleRatingSummary, TitleReleaseBlocklistEntry, TitleReleaseDateWindow, TitleRequesters,
-    TitleTagDefinitionSummary, TitleTagDefinitionUpdate, TitleTagMembershipCounts,
-    TitleTagRewriteCounts, TotpCredentialRecord, TotpEnrollmentChallengeRecord,
-    TotpEnrollmentComplete, TotpEnrollmentStart, TotpFailedAttemptRecord, TotpRecoveryCodeRecord,
-    TotpStatus, UiCatalogSort, UiCatalogViewMode, UiCatalogViewSetting, UiCatalogViewUpdate,
+    SystemHealth, TITLE_ARTWORK_LIMIT_PER_KIND, TITLE_CATALOG_VALUE_OPTION_LIMIT,
+    TITLE_IMAGE_VARIANTS, TitleAcquisitionDiagnostics, TitleArtworkCatalog, TitleArtworkListing,
+    TitleArtworkRecord, TitleArtworkResolution, TitleAward, TitleCatalogAggregates,
+    TitleCatalogConditions, TitleCatalogContentStatus, TitleCatalogDateCondition,
+    TitleCatalogDateKind, TitleCatalogDateRange, TitleCatalogFilter, TitleCatalogFilterCounts,
+    TitleCatalogFilterOptions, TitleCatalogMonitoredShare, TitleCatalogNumberComparison,
+    TitleCatalogNumberCondition, TitleCatalogNumberField, TitleCatalogPresence,
+    TitleCatalogProfileNames, TitleCatalogRatingCondition, TitleCatalogResult, TitleCatalogSort,
+    TitleCatalogSortKey, TitleCatalogTagFilterOption, TitleCatalogTextCondition,
+    TitleCatalogTextField, TitleCatalogTextOperator, TitleCatalogValueCondition,
+    TitleCatalogValueField, TitleCredit, TitleEpisodeProgressSummary, TitleExternalRating,
+    TitleImageBlob, TitleImageKind, TitleImageSourceResult, TitleImageSyncTask, TitleImageUpsert,
+    TitleImageVariantRecord, TitleImageVariantSpec, TitleMediaFile, TitleMediaSizeSummary,
+    TitleMetadataUpdate, TitleMovieMediaSummary, TitleQualitySummary, TitleRatingSummary,
+    TitleReleaseBlocklistEntry, TitleReleaseDateWindow, TitleRequesters, TitleTagDefinitionSummary,
+    TitleTagDefinitionUpdate, TitleTagMembershipCounts, TitleTagRewriteCounts,
+    TotpCredentialRecord, TotpEnrollmentChallengeRecord, TotpEnrollmentComplete,
+    TotpEnrollmentStart, TotpFailedAttemptRecord, TotpRecoveryCodeRecord, TotpStatus,
+    UiCatalogSort, UiCatalogViewMode, UiCatalogViewSetting, UiCatalogViewUpdate,
     UiDashboardBreakpoint, UiDashboardLayout, UiDashboardLayoutItem, UiDateTimeFormat,
     UiDefaultLandingView, UiDensity, UiDeviceClass, UiPalette, UiSettings, UiSettingsFacet,
     UiSettingsUpdate, UiSidebarMode, UiStyle, UiTableColumnSetting, UiTableViewMode, UiTheme,
@@ -1013,7 +1018,7 @@ pub use types::{
     UpdatedLibrary, UserAccountTimestamps, UserAuthFactorStatus, UserLoginSnapshot,
     VerificationSettings, VerifiedLocalCredentials, WantedKind, WantedStatusCount,
     WebauthnChallengePurpose, WebauthnChallengeRecord, WebauthnChallengeStart,
-    WebauthnChallengeType, WebauthnCredentialRecord,
+    WebauthnChallengeType, WebauthnCredentialRecord, title_artwork_id, title_image_variant_specs,
 };
 pub use types::{
     CapturedIndexerHttpHeader, CapturedIndexerHttpResponse, INDEXER_PAGE_CURSOR_MAX_BYTES,

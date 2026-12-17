@@ -2177,6 +2177,7 @@ async fn bootstrap_application(
             }
         });
     }
+    image_proxy_runtime.set_title_artwork_gone_reporter(app_use_case.title_artwork_gone_reporter());
     {
         let runtime = image_proxy_runtime.clone();
         let maintenance_app = app_use_case.clone();
@@ -5158,8 +5159,8 @@ mod tests {
             _title_id: &str,
             _result: TitleImageSourceResult,
             _event: Option<scryer_domain::NewDomainEvent>,
-        ) -> AppResult<Option<scryer_domain::DomainEvent>> {
-            Ok(None)
+        ) -> AppResult<scryer_application::TitleImageUpsert> {
+            Ok(scryer_application::TitleImageUpsert::stored(None))
         }
 
         async fn get_title_image_blob(
@@ -5169,6 +5170,16 @@ mod tests {
             _variant_key: &str,
         ) -> AppResult<Option<TitleImageBlob>> {
             Ok(self.blob.clone())
+        }
+
+        async fn get_title_image_blob_for_source(
+            &self,
+            title_id: &str,
+            kind: TitleImageKind,
+            variant_key: &str,
+            _source_url: &str,
+        ) -> AppResult<Option<TitleImageBlob>> {
+            self.get_title_image_blob(title_id, kind, variant_key).await
         }
     }
 

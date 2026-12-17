@@ -422,6 +422,9 @@ pub enum HashDomain {
     EpisodeMasterSource,
     /// Bytes of a stored episode master or its small copy.
     EpisodeMasterBytes,
+    /// One artwork the metadata gateway lists for a title: the title, the
+    /// kind and the image's address.
+    TitleArtworkIdentity,
 }
 
 impl HashDomain {
@@ -462,6 +465,7 @@ impl HashDomain {
             Self::LifecyclePosterBadgeState => "scryer.lifecycle.poster-badge-state.v1",
             Self::EpisodeMasterSource => "scryer.poster-overlay.episode-master-source.v1",
             Self::EpisodeMasterBytes => "scryer.poster-overlay.episode-master.v1",
+            Self::TitleArtworkIdentity => "scryer.title-artwork.identity.v1",
         }
     }
 }

@@ -12,9 +12,9 @@ use reqwest::header::{
 use scryer_application::disk::{Access, Disk, DiskError, Parents, Remove, Replace, reason};
 use scryer_application::{
     AppError, AppResult, ImageFormat, ImageProxyCacheControl, ImageProxyCacheEntryRecord,
-    ImageProxyCacheUsage, ImageProxyRepository, ImageProxySourceRecord, TitleImageKind,
-    TitleImageProcessor, TitleImageRepository, image_proxy_variant, image_proxy_variants,
-    image_upstream_variant_url,
+    ImageProxyCacheUsage, ImageProxyRepository, ImageProxySourceRecord, TitleArtworkGoneReporter,
+    TitleImageKind, TitleImageProcessor, TitleImageRepository, image_proxy_variant,
+    image_proxy_variants, image_upstream_variant_url,
 };
 use scryer_outbound_http::{
     HostRpsProfile, OutboundHttpClient, OutboundHttpError, RateLimitRegistry, RequestPolicy,
@@ -73,6 +73,8 @@ pub struct ImageProxyRuntime {
     budget_dirty: Arc<AtomicBool>,
     jpeg_wake: Arc<Notify>,
     conversions: Arc<ActiveConversions>,
+    /// Told when a title's poster or fanart is gone at its host.
+    gone_reporter: Arc<std::sync::OnceLock<Arc<dyn TitleArtworkGoneReporter>>>,
     #[cfg(test)]
     jpeg_source_reads: Arc<AtomicU64>,
     #[cfg(test)]
@@ -163,10 +165,27 @@ impl ImageProxyRuntime {
             budget_dirty: Arc::new(AtomicBool::new(false)),
             jpeg_wake: Arc::new(Notify::new()),
             conversions: Arc::new(ActiveConversions::default()),
+            gone_reporter: Arc::new(std::sync::OnceLock::new()),
             #[cfg(test)]
             jpeg_source_reads: Arc::new(AtomicU64::new(0)),
             #[cfg(test)]
             stale_refreshes_started: Arc::new(AtomicU64::new(0)),
+        }
+    }
+
+    /// Set once at startup, after the application exists.
+    pub fn set_title_artwork_gone_reporter(&self, reporter: Arc<dyn TitleArtworkGoneReporter>) {
+        let _ = self.gone_reporter.set(reporter);
+    }
+
+    /// Tell the reporter when a fetch the host refused as gone was of a
+    /// title's own poster or fanart. See [`gone_title_artwork`].
+    fn report_gone(&self, source: &ImageProxySourceRecord, fetched_url: &str) {
+        let Some(reporter) = self.gone_reporter.get() else {
+            return;
+        };
+        if let Some((title_id, kind, url)) = gone_title_artwork(source, fetched_url) {
+            reporter.report(title_id, kind, url);
         }
     }
 
@@ -311,16 +330,27 @@ impl ImageProxyRuntime {
             "fanart" => TitleImageKind::Fanart,
             _ => return None,
         };
-        self.title_images
-            .get_title_image_blob(title_id, kind, variant)
-            .await
-            .ok()
-            .flatten()
-            .map(|blob| ImageProxyBlob {
-                content_type: blob.content_type,
-                etag: blob.etag,
-                bytes: blob.bytes,
-            })
+        // Only the image of the address the token was issued for: a token
+        // for an earlier poster never gets the title's newer one, and the
+        // stored image's ETag is the answer for exactly that address. A
+        // token issued without an address names no particular image.
+        let blob = match source.upstream_url.as_deref() {
+            Some(upstream_url) => {
+                self.title_images
+                    .get_title_image_blob_for_source(title_id, kind, variant, upstream_url)
+                    .await
+            }
+            None => {
+                self.title_images
+                    .get_title_image_blob(title_id, kind, variant)
+                    .await
+            }
+        };
+        blob.ok().flatten().map(|blob| ImageProxyBlob {
+            content_type: blob.content_type,
+            etag: blob.etag,
+            bytes: blob.bytes,
+        })
     }
 
     async fn read_cached(
@@ -502,6 +532,10 @@ impl ImageProxyRuntime {
             entry.last_accessed_at = entry.fetched_at;
             self.update_cache_metadata_in_background(entry.clone(), lifecycle_guard);
             return Ok(Some(cached_blob(&entry, bytes)));
+        }
+        if let Some(gone) = super::image_source_gone(response.status()) {
+            self.report_gone(source, &upstream_url);
+            return Err(gone);
         }
         if response.status().is_redirection() || !response.status().is_success() {
             return Err(AppError::Repository(format!(
@@ -1127,6 +1161,32 @@ fn same_cached_image(a: &ImageProxyCacheEntryRecord, b: &ImageProxyCacheEntryRec
         && a.upstream_last_modified == b.upstream_last_modified
 }
 
+/// The title artwork a refused fetch says is gone: the title, kind and
+/// address the token was issued for. Only a title-owned poster or fanart
+/// counts, and only a fetch of that exact address: a host that refuses a size
+/// variant (a TMDB `w300`, say) has said nothing about the original, and a
+/// picker thumbnail is not owned by any title.
+fn gone_title_artwork<'a>(
+    source: &'a ImageProxySourceRecord,
+    fetched_url: &str,
+) -> Option<(&'a str, TitleImageKind, &'a str)> {
+    let source_url = source.upstream_url.as_deref()?;
+    if approved_upstream_url(source_url).as_deref() != Some(fetched_url) {
+        return None;
+    }
+    let title_id = source
+        .owner_type
+        .as_deref()
+        .filter(|owner_type| *owner_type == "title")
+        .and(source.owner_id.as_deref())?;
+    let kind = match source.image_kind.as_str() {
+        "poster" => TitleImageKind::Poster,
+        "fanart" => TitleImageKind::Fanart,
+        _ => return None,
+    };
+    Some((title_id, kind, source_url))
+}
+
 fn image_outbound_http_client() -> OutboundHttpClient {
     OutboundHttpClient::new(no_redirect_reqwest_client(), RateLimitRegistry::isolated())
 }
@@ -1342,6 +1402,7 @@ mod tests {
         image_outbound_http_client, image_upstream_variant_url, valid_raster_bytes, valid_token,
         variant_allowed,
     };
+    use super::{approved_upstream_url, gone_title_artwork};
     use async_trait::async_trait;
     use chrono::Utc;
     use scryer_application::{
@@ -1349,7 +1410,7 @@ mod tests {
         ImageProxyRegistration, ImageProxyRepository, ImageProxySourceRecord, TitleImageBlob,
         TitleImageKind, TitleImageRepository, TitleImageSourceResult, TitleImageSyncTask,
     };
-    use scryer_domain::{DomainEvent, NewDomainEvent};
+    use scryer_domain::NewDomainEvent;
     use scryer_outbound_http::{HostKey, HostRpsProfile, HostRpsProfileSource, RateLimitRegistry};
     use tokio::sync::Notify;
 
@@ -2166,8 +2227,8 @@ mod tests {
             _title_id: &str,
             _result: TitleImageSourceResult,
             _event: Option<NewDomainEvent>,
-        ) -> AppResult<Option<DomainEvent>> {
-            Ok(None)
+        ) -> AppResult<scryer_application::TitleImageUpsert> {
+            Ok(scryer_application::TitleImageUpsert::stored(None))
         }
 
         async fn get_title_image_blob(
@@ -2183,6 +2244,97 @@ mod tests {
                 bytes: self.blob.bytes.clone(),
             }))
         }
+
+        async fn get_title_image_blob_for_source(
+            &self,
+            title_id: &str,
+            kind: TitleImageKind,
+            variant_key: &str,
+            _source_url: &str,
+        ) -> AppResult<Option<TitleImageBlob>> {
+            self.get_title_image_blob(title_id, kind, variant_key).await
+        }
+    }
+
+    #[test]
+    fn only_a_refused_fetch_of_a_titles_own_address_marks_its_artwork_gone() {
+        let record = |upstream: &str, owner: Option<&str>, kind: &str| ImageProxySourceRecord {
+            token: "e".repeat(64),
+            upstream_url: Some(upstream.to_string()),
+            owner_type: owner.map(|_| "title".to_string()),
+            owner_id: owner.map(str::to_string),
+            image_kind: kind.to_string(),
+            fallback_class: "portrait".to_string(),
+            last_seen_at: Utc::now(),
+        };
+        let fetched = |source: &ImageProxySourceRecord, variant: &str| {
+            image_upstream_variant_url(
+                source.upstream_url.as_deref().unwrap(),
+                &source.image_kind,
+                variant,
+            )
+            .and_then(|url| approved_upstream_url(&url))
+            .unwrap()
+        };
+        // A 403 is one of the answers that mean the image is gone.
+        assert!(super::super::image_source_gone(reqwest::StatusCode::FORBIDDEN).is_some());
+
+        let owned = record(
+            "https://artworks.thetvdb.com/banners/fixtures/poster-a.jpg",
+            Some("title-1"),
+            "poster",
+        );
+        assert_eq!(
+            gone_title_artwork(&owned, &fetched(&owned, "w250")),
+            Some((
+                "title-1",
+                TitleImageKind::Poster,
+                "https://artworks.thetvdb.com/banners/fixtures/poster-a.jpg"
+            )),
+            "a title-owned poster fetched at its own address is reported"
+        );
+
+        let picker = record(
+            "https://artworks.thetvdb.com/banners/fixtures/poster-b.jpg",
+            None,
+            "poster",
+        );
+        assert_eq!(
+            gone_title_artwork(&picker, &fetched(&picker, "w250")),
+            None,
+            "an unowned picker thumbnail never marks anything"
+        );
+
+        let tmdb = record(
+            "https://image.tmdb.org/t/p/original/fixture-backdrop.jpg",
+            Some("title-1"),
+            "fanart",
+        );
+        let variant = fetched(&tmdb, "w300");
+        assert_ne!(variant, tmdb.upstream_url.clone().unwrap());
+        assert_eq!(
+            gone_title_artwork(&tmdb, &variant),
+            None,
+            "a refused size variant says nothing about the original"
+        );
+        assert_eq!(
+            gone_title_artwork(&tmdb, tmdb.upstream_url.as_deref().unwrap()),
+            Some((
+                "title-1",
+                TitleImageKind::Fanart,
+                "https://image.tmdb.org/t/p/original/fixture-backdrop.jpg"
+            ))
+        );
+
+        let episode = record(
+            "https://artworks.thetvdb.com/banners/fixtures/still.jpg",
+            Some("title-1"),
+            "episode_still",
+        );
+        assert_eq!(
+            gone_title_artwork(&episode, &fetched(&episode, "w300")),
+            None
+        );
     }
 
     #[test]

@@ -14,6 +14,7 @@ pub mod processor;
 mod proxy_tests;
 #[cfg(feature = "image-processing")]
 pub(crate) mod sniff;
+pub(crate) mod title_artwork_store;
 pub mod title_image_store;
 pub use image_proxy_runtime::{ImageProxyBlob, ImageProxyRuntime};
 pub use image_proxy_store::ImageProxyStore;
@@ -111,6 +112,20 @@ pub fn synthesize_local_title_image_url(
     )
 }
 
+/// The failure for an image source that answered that the image is not
+/// there: 403, 404 or 410. Every other status, a timeout, a redirect or a
+/// wrong content type says nothing about whether the image exists.
+pub(crate) fn image_source_gone(status: reqwest::StatusCode) -> Option<AppError> {
+    matches!(
+        status,
+        reqwest::StatusCode::FORBIDDEN | reqwest::StatusCode::NOT_FOUND | reqwest::StatusCode::GONE
+    )
+    .then(|| AppError::RepositoryFailed {
+        message: format!("image source answered {status}"),
+        reason: scryer_application::error_reasons::media::IMAGE_SOURCE_GONE,
+    })
+}
+
 pub fn title_image_blob_digest(bytes: &[u8]) -> String {
     format!("blake3:{}", blake3::hash(bytes).to_hex())
 }
@@ -125,6 +140,38 @@ pub fn content_type_for_format(format: String) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// Only a host that says the image is not there marks it gone; a server
+    /// error, a rate limit, a redirect or success says nothing about that.
+    #[test]
+    fn only_forbidden_not_found_and_gone_mean_the_image_is_gone() {
+        use reqwest::StatusCode;
+        for status in [
+            StatusCode::FORBIDDEN,
+            StatusCode::NOT_FOUND,
+            StatusCode::GONE,
+        ] {
+            let error = super::image_source_gone(status).expect("gone");
+            assert!(scryer_application::is_image_source_gone(&error), "{status}");
+        }
+        for status in [
+            StatusCode::OK,
+            StatusCode::NOT_MODIFIED,
+            StatusCode::MOVED_PERMANENTLY,
+            StatusCode::UNAUTHORIZED,
+            StatusCode::REQUEST_TIMEOUT,
+            StatusCode::TOO_MANY_REQUESTS,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            StatusCode::BAD_GATEWAY,
+            StatusCode::SERVICE_UNAVAILABLE,
+            StatusCode::GATEWAY_TIMEOUT,
+        ] {
+            assert!(super::image_source_gone(status).is_none(), "{status}");
+        }
+        assert!(!scryer_application::is_image_source_gone(
+            &scryer_application::AppError::Repository("image source answered 404".into())
+        ));
+    }
+
     #[test]
     fn stored_formats_name_their_content_type() {
         for (format, content_type) in [

@@ -2418,6 +2418,7 @@ fn movie_metadata_from_item_for_release_market(
         overview: m.overview,
         poster_url: normalize_artwork_url(&m.poster_url),
         background_url: pick_artwork_url(&m.artworks, "background"),
+        artworks: artwork_listings(&m.artworks),
         language: m.language,
         original_language: m.original_language,
         runtime_minutes: m.runtime_minutes,
@@ -2469,6 +2470,7 @@ fn series_metadata_from_item(s: SeriesItem) -> SeriesMetadata {
         runtime_minutes: s.runtime_minutes,
         poster_url: normalize_artwork_url(&s.poster_url),
         background_url: pick_artwork_url(&s.artworks, "background"),
+        artworks: artwork_listings(&s.artworks),
         original_language: s.original_language,
         country: s.country,
         canonical_tags: canonical_tags_from_gateway(s.canonical_tags),
@@ -2590,13 +2592,13 @@ fn build_bulk_artwork_url_query(movie_ids: &[i64], series_ids: &[i64], language:
     for (i, &id) in movie_ids.iter().enumerate() {
         let _ = writeln!(
             q,
-            "  m{i}: movie(tvdbId: {id}, language: \"{language}\") {{ movie {{ tvdb_id poster_url artworks {{ kind url }} }} }}"
+            "  m{i}: movie(tvdbId: {id}, language: \"{language}\") {{ movie {{ tvdb_id poster_url artworks {{ kind url rank }} }} }}"
         );
     }
     for (i, &id) in series_ids.iter().enumerate() {
         let _ = writeln!(
             q,
-            "  s{i}: series(id: \"{id}\", includeEpisodes: true, language: \"{language}\") {{ series {{ tvdb_id poster_url artworks {{ kind url }} episodes {{ tvdb_id season_number episode_number image_url }} }} }}"
+            "  s{i}: series(id: \"{id}\", includeEpisodes: true, language: \"{language}\") {{ series {{ tvdb_id poster_url artworks {{ kind url rank }} episodes {{ tvdb_id season_number episode_number image_url }} }} }}"
         );
     }
     q.push_str("}\n");
@@ -2606,6 +2608,81 @@ fn build_bulk_artwork_url_query(movie_ids: &[i64], series_ids: &[i64], language:
 #[cfg(test)]
 #[path = "client_clock_skew_tests.rs"]
 mod clock_skew_tests;
+
+#[cfg(test)]
+mod artwork_listing_tests {
+    use super::{ArtworkItem, artwork_listings};
+    use scryer_application::TitleImageKind;
+
+    /// The rank is SMG's field, not the list position: SMG does not send
+    /// the list in rank order.
+    #[test]
+    fn posters_and_backgrounds_carry_the_gateways_rank_not_their_position() {
+        let artworks: Vec<ArtworkItem> = serde_json::from_value(serde_json::json!([
+            {"kind": "poster", "url": "https://artworks.example.invalid/c.jpg",
+             "source": null, "rank": 2},
+            {"kind": "banner", "url": "https://artworks.example.invalid/banner.jpg", "rank": 0},
+            {"kind": "background", "url": "https://artworks.example.invalid/b.jpg", "rank": 0},
+            {"kind": "poster", "url": "https://artworks.example.invalid/a.jpg",
+             "source": "tvdb", "thumbnail_url": "https://artworks.example.invalid/a_t.jpg",
+             "language": "eng", "width": 680, "height": 1000, "rank": 0},
+            {"kind": "poster", "url": "   ", "rank": 3},
+            {"kind": "poster", "url": "https://artworks.example.invalid/d.jpg", "rank": 1}
+        ]))
+        .expect("artworks");
+        let listed = artwork_listings(&artworks);
+        let summary = listed
+            .iter()
+            .map(|artwork| (artwork.kind, artwork.url.as_str(), artwork.rank))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            summary,
+            [
+                (
+                    TitleImageKind::Poster,
+                    "https://artworks.example.invalid/c.jpg",
+                    2
+                ),
+                (
+                    TitleImageKind::Fanart,
+                    "https://artworks.example.invalid/b.jpg",
+                    0
+                ),
+                (
+                    TitleImageKind::Poster,
+                    "https://artworks.example.invalid/a.jpg",
+                    0
+                ),
+                (
+                    TitleImageKind::Poster,
+                    "https://artworks.example.invalid/d.jpg",
+                    1
+                ),
+            ]
+        );
+        let first_pick = &listed[2];
+        assert_eq!(first_pick.source, "tvdb");
+        assert_eq!(first_pick.language.as_deref(), Some("eng"));
+        assert_eq!(
+            first_pick.thumbnail_url.as_deref(),
+            Some("https://artworks.example.invalid/a_t.jpg")
+        );
+        assert_eq!(
+            (first_pick.width, first_pick.height),
+            (Some(680), Some(1000))
+        );
+        assert_eq!(listed[0].source, "unknown");
+    }
+
+    /// SMG always sends a rank; an artwork without one is not SMG's shape.
+    #[test]
+    fn an_artwork_without_a_rank_is_refused() {
+        let missing = serde_json::from_value::<ArtworkItem>(serde_json::json!(
+            {"kind": "poster", "url": "https://artworks.example.invalid/a.jpg"}
+        ));
+        assert!(missing.is_err());
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -4775,7 +4852,7 @@ mod tests {
 
         assert!(query.contains("movie(tvdbId: 11"));
         assert!(query.contains("series(id: \"22\""));
-        assert!(query.contains("tvdb_id poster_url artworks { kind url }"));
+        assert!(query.contains("tvdb_id poster_url artworks { kind url rank }"));
         assert!(query.contains("episodes { tvdb_id season_number episode_number image_url }"));
         assert!(!query.contains("...MovieFields"));
         assert!(!query.contains("...SeriesFields"));
@@ -4938,10 +5015,12 @@ mod tests {
             ArtworkItem {
                 kind: "background".to_string(),
                 url: "   ".to_string(),
+                ..Default::default()
             },
             ArtworkItem {
                 kind: "background".to_string(),
                 url: "https://artworks.thetvdb.com/banners/backgrounds//usable.jpg".to_string(),
+                ..Default::default()
             },
         ];
 
@@ -6922,10 +7001,55 @@ fn canonical_tags_from_gateway(items: Vec<CanonicalTagItem>) -> Vec<CanonicalMed
 
 // --- Artwork helper ---
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 struct ArtworkItem {
     kind: String,
     url: String,
+    #[serde(default)]
+    source: Option<String>,
+    #[serde(default)]
+    thumbnail_url: Option<String>,
+    #[serde(default)]
+    language: Option<String>,
+    #[serde(default)]
+    width: Option<i32>,
+    #[serde(default)]
+    height: Option<i32>,
+    /// SMG's rank among the title's artworks of the same kind, best first
+    /// from 0 (SMG's pick). The list itself is not in rank order.
+    rank: i32,
+}
+
+/// SMG's posters and backgrounds with SMG's rank of each. Other kinds
+/// (banners, logos, clear art) are not title artwork Scryer presents.
+fn artwork_listings(artworks: &[ArtworkItem]) -> Vec<scryer_application::TitleArtworkListing> {
+    artworks
+        .iter()
+        .filter_map(|artwork| {
+            let kind = match artwork.kind.as_str() {
+                "poster" => scryer_application::TitleImageKind::Poster,
+                "background" => scryer_application::TitleImageKind::Fanart,
+                _ => return None,
+            };
+            let url = normalize_optional_artwork_url(Some(artwork.url.clone()))?;
+            Some(scryer_application::TitleArtworkListing {
+                kind,
+                url,
+                thumbnail_url: normalize_optional_artwork_url(artwork.thumbnail_url.clone()),
+                source: artwork
+                    .source
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|source| !source.is_empty())
+                    .unwrap_or("unknown")
+                    .to_string(),
+                language: artwork.language.clone(),
+                width: artwork.width,
+                height: artwork.height,
+                rank: artwork.rank,
+            })
+        })
+        .collect()
 }
 
 #[derive(Debug, Deserialize)]

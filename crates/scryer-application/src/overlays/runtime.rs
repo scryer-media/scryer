@@ -18,7 +18,8 @@ const OVERLAY_EVENT_RETRY_DELAY: Duration = Duration::from_secs(30);
 /// Events after which a title's badges or existence may have changed. Probe
 /// data lands with `MediaFileAnalyzed`, not with the import itself. A
 /// lifecycle deletion date that moved, appeared or went away, and the local
-/// midnight that moves every countdown on, change the countdown badge.
+/// midnight that moves every countdown on, change the countdown badge. A
+/// presented poster that changed is the image the overlay is drawn on.
 const POSTER_EVENT_TYPES: &[DomainEventType] = &[
     DomainEventType::MediaFileAnalyzed,
     DomainEventType::MediaFileImported,
@@ -27,6 +28,7 @@ const POSTER_EVENT_TYPES: &[DomainEventType] = &[
     DomainEventType::MediaFileRestored,
     DomainEventType::TitleDeleted,
     DomainEventType::LifecycleDeletionDatesChanged,
+    DomainEventType::TitleArtworkChanged,
 ];
 
 /// Events after which an episode of the named title may have gained a
@@ -91,6 +93,13 @@ impl OverlayEventScope {
                     self.libraries.insert(library_id.clone());
                 } else {
                     self.everything = true;
+                }
+            }
+            // Overlays are drawn on the poster only; a new background
+            // changes none of them.
+            DomainEventPayload::TitleArtworkChanged(data) => {
+                if data.kind == crate::TitleImageKind::Poster.as_str() {
+                    self.titles.insert(data.title_id.clone());
                 }
             }
             _ => {
@@ -762,6 +771,30 @@ mod tests {
                 ..OverlayEventScope::default()
             }
         );
+    }
+
+    /// A newly presented poster redraws its title; a new background does
+    /// not, since overlays are drawn on posters only.
+    #[test]
+    fn changed_poster_artwork_redraws_only_that_title() {
+        let artwork = |title_id: &str, kind: &str| {
+            DomainEventPayload::TitleArtworkChanged(scryer_domain::TitleArtworkChangedEventData {
+                title_id: title_id.to_string(),
+                kind: kind.to_string(),
+            })
+        };
+        let mut scope = OverlayEventScope::default();
+        scope.add_payload(None, &artwork("title-background", "fanart"));
+        assert!(!scope.has_poster_work());
+        scope.add_payload(None, &artwork("title-poster", "poster"));
+        assert_eq!(
+            scope,
+            OverlayEventScope {
+                titles: set(&["title-poster"]),
+                ..OverlayEventScope::default()
+            }
+        );
+        assert!(POSTER_EVENT_TYPES.contains(&DomainEventType::TitleArtworkChanged));
     }
 
     #[test]

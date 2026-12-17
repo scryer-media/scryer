@@ -670,6 +670,49 @@ impl TitleMutations {
         Ok(from_title(&app, title))
     }
 
+    /// Present one of the title's listed artworks as its poster or
+    /// background. The artwork is fetched first and nothing changes unless it
+    /// arrives. Same permission as `updateTitle`.
+    async fn set_title_artwork(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title, kind and the artwork to present.")] input: SetTitleArtworkInput,
+    ) -> GqlResult<TitlePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let title = app
+            .set_title_artwork(
+                &actor,
+                input.title_id.as_str(),
+                input.kind.into_application(),
+                input.artwork_id.as_str(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_title(&app, title))
+    }
+
+    /// Go back to the artwork Scryer picks for the title. Same permission as
+    /// `updateTitle`.
+    async fn clear_title_artwork_choice(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title and kind whose choice is cleared.")]
+        input: ClearTitleArtworkChoiceInput,
+    ) -> GqlResult<TitlePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let title = app
+            .clear_title_artwork_choice(
+                &actor,
+                input.title_id.as_str(),
+                input.kind.into_application(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_title(&app, title))
+    }
+
     /// Add and remove user tags across a set of titles, returning the updated titles.
     ///
     /// A patch, not a replacement: reserved `scryer:` settings entries are left

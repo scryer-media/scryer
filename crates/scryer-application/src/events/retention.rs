@@ -82,9 +82,8 @@ pub(crate) const fn retention_class_for_domain_event_type(
         | DomainEventType::DownloadQueueItemRemoved
         | DomainEventType::ListSyncFinished
         | DomainEventType::ListSubscriptionChanged
-        | DomainEventType::LifecycleDeletionDatesChanged => {
-            DomainEventRetentionClass::OperationalProjection
-        }
+        | DomainEventType::LifecycleDeletionDatesChanged
+        | DomainEventType::TitleArtworkChanged => DomainEventRetentionClass::OperationalProjection,
         DomainEventType::DiscoverySearchCompleted
         | DomainEventType::AcquisitionSearchCompleted
         | DomainEventType::AcquisitionCandidateRejected => {

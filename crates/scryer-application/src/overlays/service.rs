@@ -374,10 +374,15 @@ impl AppPosterOverlayServices {
     /// The overlaid poster for an image-route variant. The title's current
     /// overlay is read once: `answer_current` is given its ETag first, and
     /// when it answers (a matching revalidation) the image is not read.
+    ///
+    /// `presented_url` is the poster address an image token was issued for:
+    /// the overlay is served for it only while the title still presents that
+    /// poster, so a token for an earlier poster never gets a newer overlay.
     pub async fn image_or_answer<A: Send>(
         &self,
         title_id: &str,
         variant: &str,
+        presented_url: Option<&str>,
         answer_current: impl FnOnce(&str) -> Option<A> + Send,
     ) -> AppResult<PosterOverlayImageRead<A>> {
         if !self.may_serve_title_copies() {
@@ -386,7 +391,11 @@ impl AppPosterOverlayServices {
         let Some(variant) = PosterOverlayVariant::from_route(variant) else {
             return Ok(PosterOverlayImageRead::Original);
         };
-        let Some(output_hash) = self.repository.active_output_hash(title_id).await? else {
+        let Some(output_hash) = self
+            .repository
+            .active_output_hash(title_id, presented_url)
+            .await?
+        else {
             return Ok(PosterOverlayImageRead::Original);
         };
         let etag = format!("overlay:{output_hash}");
@@ -2725,7 +2734,7 @@ impl AppUseCase {
         match self.poster_overlays() {
             Some(overlays) => {
                 overlays
-                    .image_or_answer(title_id, variant, answer_current)
+                    .image_or_answer(title_id, variant, None, answer_current)
                     .await
             }
             None => Ok(PosterOverlayImageRead::Original),
@@ -2763,8 +2772,12 @@ impl AppUseCase {
             return Ok(PosterOverlayImageRead::Original);
         };
         if let Some(title_id) = overlay_title_for_proxy_source(&source).filter(|_| posters) {
+            // A token without an address cannot be tied to a poster.
+            let Some(presented_url) = source.upstream_url.as_deref() else {
+                return Ok(PosterOverlayImageRead::Original);
+            };
             return overlays
-                .image_or_answer(title_id, variant, answer_current)
+                .image_or_answer(title_id, variant, Some(presented_url), answer_current)
                 .await;
         }
         if let Some(episode_id) = master_episode_for_proxy_source(&source).filter(|_| episodes) {

@@ -99,8 +99,14 @@ query GetMovie($tvdbId: Int!, $language: String!) {
         episode_count
       }
       artworks {
+        source
         kind
         url
+        thumbnail_url
+        language
+        width
+        height
+        rank
       }
     }
   }

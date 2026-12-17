@@ -1908,6 +1908,50 @@ impl CatalogQueries {
         Ok(title.map(|title| from_title(&app, title)))
     }
 
+    /// A title's poster or background artworks to choose from, and whether
+    /// one is chosen. Requires permission to view the title. The artworks are
+    /// read only when `options` is selected.
+    async fn title_artwork(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title whose artworks are listed.")] title_id: ID,
+        #[graphql(desc = "Poster or background.")] kind: TitleArtworkKindValue,
+    ) -> GqlResult<TitleArtworkPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let with_options = ctx.look_ahead().field("options").exists();
+        let view = app
+            .title_artwork(
+                &actor,
+                title_id.as_str(),
+                kind.into_application(),
+                with_options,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(TitleArtworkPayload {
+            kind: TitleArtworkKindValue::from_application(view.kind),
+            has_choice: view.has_choice,
+            options: view
+                .options
+                .unwrap_or_default()
+                .into_iter()
+                .map(|option| TitleArtworkOption {
+                    id: option.id.into(),
+                    thumbnail_url: option.thumbnail_url,
+                    source: option.source,
+                    language: option.language,
+                    width: option.width,
+                    height: option.height,
+                    automatic: option.automatic,
+                    chosen: option.chosen,
+                    unavailable: option.unavailable,
+                    listed: option.listed,
+                })
+                .collect(),
+        })
+    }
+
     /// Series movies a movie about to be added under `rootPath` of
     /// `libraryId` could share its film file with, and whether each sits on
     /// that root's volume.

@@ -931,6 +931,8 @@ pub enum DomainEventTypeValue {
     /// The dates lifecycle rules will delete titles, seasons or episodes on
     /// may have moved, for posters that show them.
     LifecycleDeletionDatesChanged,
+    /// The poster or background Scryer presents for a title changed.
+    TitleArtworkChanged,
 }
 
 impl DomainEventTypeValue {
@@ -1008,6 +1010,7 @@ impl DomainEventTypeValue {
             DomainEventType::ListSubscriptionChanged => Self::ListSubscriptionChanged,
             DomainEventType::LifecycleRuleNotified => Self::LifecycleRuleNotified,
             DomainEventType::LifecycleDeletionDatesChanged => Self::LifecycleDeletionDatesChanged,
+            DomainEventType::TitleArtworkChanged => Self::TitleArtworkChanged,
         }
     }
 
@@ -1085,6 +1088,7 @@ impl DomainEventTypeValue {
             Self::ListSubscriptionChanged => DomainEventType::ListSubscriptionChanged,
             Self::LifecycleRuleNotified => DomainEventType::LifecycleRuleNotified,
             Self::LifecycleDeletionDatesChanged => DomainEventType::LifecycleDeletionDatesChanged,
+            Self::TitleArtworkChanged => DomainEventType::TitleArtworkChanged,
         }
     }
 }

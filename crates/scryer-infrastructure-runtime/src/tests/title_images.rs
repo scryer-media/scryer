@@ -654,6 +654,7 @@ async fn title_artwork_url_update_clears_stale_local_paths_for_changed_sources()
             title_id: title.id.clone(),
             poster_url: Some(new_poster_source.to_string()),
             background_url: Some(background_source.to_string()),
+            artworks: None,
         }])
         .await
         .expect("poster source update should apply");
@@ -687,6 +688,7 @@ async fn title_artwork_url_update_clears_stale_local_paths_for_changed_sources()
             title_id: title.id.clone(),
             poster_url: Some(new_poster_source.to_string()),
             background_url: Some(new_background_source.to_string()),
+            artworks: None,
         }])
         .await
         .expect("background source update should apply");
