@@ -44,6 +44,13 @@ function Badge({
   );
 }
 
+/** The track-count chips that open the audio and subtitle lists. They match
+ * the info badges around them. */
+const TRACKS_TRIGGER_CLASS =
+  "inline-flex cursor-pointer items-center gap-1 rounded border border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--scry-info-text)] hover:bg-[var(--scry-info-bg-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]";
+const SELECTED_TITLE_TRACKS_TRIGGER_CLASS =
+  "inline-flex cursor-pointer items-center gap-1 rounded-[6px] bg-[var(--scry-chip)] px-[9px] py-[3px] text-[10.5px] font-semibold text-[var(--scry-muted2)] hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]";
+
 function AudioRoles({ stream }: { stream: AudioStreamDetail }) {
   const t = useTranslate();
   const metadata = stream.metadata;
@@ -92,8 +99,8 @@ export function AudioTracksPopover({
           type="button"
           className={
             presentation === "selected-title"
-              ? "inline-flex cursor-pointer items-center gap-1 rounded-[6px] bg-[var(--scry-chip)] px-[9px] py-[3px] text-[10.5px] font-semibold text-[var(--scry-muted2)] hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
-              : "inline-flex cursor-pointer items-center gap-1 rounded border border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--scry-info-text)] hover:bg-[var(--scry-info-bg-strong)]"
+              ? SELECTED_TITLE_TRACKS_TRIGGER_CLASS
+              : TRACKS_TRIGGER_CLASS
           }
         >
           {t("mediaFile.audioCount", { count: streams.length })}
@@ -166,8 +173,8 @@ export function SubtitleTracksPopover({
           type="button"
           className={
             presentation === "selected-title"
-              ? "inline-flex cursor-pointer items-center gap-1 rounded-[6px] bg-[var(--scry-chip)] px-[9px] py-[3px] text-[10.5px] font-semibold text-[var(--scry-muted2)] hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
-              : "inline-flex cursor-pointer items-center gap-1 rounded border border-border bg-muted/50 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:bg-muted dark:hover:bg-muted/80"
+              ? SELECTED_TITLE_TRACKS_TRIGGER_CLASS
+              : TRACKS_TRIGGER_CLASS
           }
         >
           {t("mediaFile.subtitleCount", { count: streams.length })}
