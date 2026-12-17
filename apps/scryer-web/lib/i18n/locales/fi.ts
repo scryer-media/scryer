@@ -14960,24 +14960,30 @@ const fi: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Liitännäiset",
   "tours.onboarding.plugins.body":
     "Liitännäiset lisäävät hakupalveluita, latauspalveluita ja ilmoituspalveluita. Asenna ja päivitä ne täällä.",
-  "tours.release0234.welcome.title": "Uutta Scryerin versiossa 0.23.4",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Uutta Scryerin versiossa 0.24.0",
+  "tours.release0240.welcome.body":
     "Nopea katsaus tämän julkaisun tärkeimpiin uutuuksiin. Voit ohittaa sen milloin tahansa.",
-  "tours.release0234.qualityProfiles.title": "Säilytä nimike useassa laadussa",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.title": "Säilytä nimike useassa laadussa",
+  "tours.release0240.qualityProfiles.body":
     "Kirjasto voi nyt säilyttää tiedoston jokaiselle usealle laatuprofiilille, esimerkiksi saman nimikkeen 4K- ja 1080p-versiot. Lisää ne täällä kohdassa Lisälaatuprofiilit.",
-  "tours.release0234.filters.title": "Tallennettavat suodattimet",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Tallennettavat suodattimet",
+  "tours.release0240.filters.body":
     "Kokoa suodatin ehdoista ja tallenna se. Tallennetut suodattimet toimivat luetteloissa sekä sivuilla Löydä, Halutut, Kalenteri ja Historia.",
-  "tours.release0234.overlays.title": "Julisteiden peittokuvat",
-  "tours.release0234.overlays.body":
-    "Scryer voi piirtää laatumerkit julisteisiisi ja lähettää ne mediapalvelimillesi. Valitse kirjastot ja mallit täällä.",
-  "tours.release0234.jobs.title": "Pitkät tehtävät näkyvät Toiminnassa",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Julisteiden peittokuvat",
+  "tours.release0240.overlays.body":
+    "Scryer voi piirtää laatumerkit julisteisiisi ja jaksojen nimikortteihin ja lähettää ne mediapalvelimillesi. Valitse kirjastot ja mallit täällä.",
+  "tours.release0240.jobs.title": "Pitkät tehtävät näkyvät Toiminnassa",
+  "tours.release0240.jobs.body":
     "Tarkistukset, siirrot, transkoodaukset ja muut pitkät tehtävät näkyvät latausten yläpuolella niiden ollessa käynnissä. Epäonnistunut tehtävä pysyy siinä, kunnes ohitat sen.",
-  "tours.release0234.notifications.title": "Ilmoitukset yhdessä paikassa",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Ilmoitukset yhdessä paikassa",
+  "tours.release0240.notifications.body":
     "Kello säilyttää sulkemasi viestit ja näyttää taustalla yhä käynnissä olevat tehtävät.",
+  "tours.release0240.transcoding.title": "Transkoodaus, beta",
+  "tours.release0240.transcoding.body":
+    "Tallenna transkoodausprofiileja ja anna yksi laatuprofiilille, niin Scryer koodaa sen tiedostot uudelleen työntekijöillä: tällä palvelimella, koneilla, joilla on työntekijä, tai SSH-isännillä. Lisää työntekijät ja valitse niiden ajoajat täällä.",
+  "tours.release0240.appearance.title": "Uusia tyylejä ja paletteja",
+  "tours.release0240.appearance.body":
+    "Valitse tilillesi tyyli Vakio, Kulmikas tai Lasi ja valitse uusista paleteista, kuten Pääte, Suuri kontrasti ja Lasille tehdyt neonpaletit.",
   "tours.stepOf": "Vaihe {{current}}/{{total}}",
   "tours.skip": "Ohita esittely",
   "tours.back": "Takaisin",

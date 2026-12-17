@@ -14707,25 +14707,31 @@ const nl: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Plugins voegen indexers, downloadclients en meldingsdiensten toe. Installeer en werk ze hier bij.",
-  "tours.release0234.welcome.title": "Nieuw in Scryer 0.23.4",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Nieuw in Scryer 0.24.0",
+  "tours.release0240.welcome.body":
     "Een korte blik op de belangrijkste toevoegingen in deze release. Je kunt dit altijd overslaan.",
-  "tours.release0234.qualityProfiles.title":
+  "tours.release0240.qualityProfiles.title":
     "Bewaar een titel in meerdere kwaliteiten",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.body":
     "Een bibliotheek kan nu een bestand bewaren voor elk van meerdere kwaliteitsprofielen, zoals 4K en 1080p van dezelfde titel. Voeg ze hier toe, onder Extra kwaliteitsprofielen.",
-  "tours.release0234.filters.title": "Filters die je kunt opslaan",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Filters die je kunt opslaan",
+  "tours.release0240.filters.body":
     "Stel een filter samen uit voorwaarden en sla het op voor later. Opgeslagen filters werken in je catalogi, Ontdekken, Gezocht, Kalender en Geschiedenis.",
-  "tours.release0234.overlays.title": "Posteroverlays",
-  "tours.release0234.overlays.body":
-    "Scryer kan kwaliteitsbadges op je posters tekenen en ze naar je mediaservers sturen. Kies hier de bibliotheken en templates.",
-  "tours.release0234.jobs.title": "Lange taken staan in Activiteit",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Posteroverlays",
+  "tours.release0240.overlays.body":
+    "Scryer kan kwaliteitsbadges op je posters en afleveringsafbeeldingen tekenen en ze naar je mediaservers sturen. Kies hier de bibliotheken en templates.",
+  "tours.release0240.jobs.title": "Lange taken staan in Activiteit",
+  "tours.release0240.jobs.body":
     "Scans, verplaatsingen, transcoderingen en andere lange taken staan boven je downloads zolang ze lopen. Een mislukte taak blijft staan tot je die negeert.",
-  "tours.release0234.notifications.title": "Meldingen op één plek",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Meldingen op één plek",
+  "tours.release0240.notifications.body":
     "De bel bewaart de berichten die je hebt gesloten en toont taken die nog op de achtergrond lopen.",
+  "tours.release0240.transcoding.title": "Transcoderen, in bèta",
+  "tours.release0240.transcoding.body":
+    "Sla transcodeerprofielen op en geef er één aan een kwaliteitsprofiel; Scryer codeert de bestanden daarvan dan opnieuw op workers: deze server, machines met een worker of SSH-hosts. Voeg hier workers toe en kies wanneer ze draaien.",
+  "tours.release0240.appearance.title": "Nieuwe stijlen en paletten",
+  "tours.release0240.appearance.body":
+    "Kies voor je account de stijl Standaard, Hoekig of Glas en kies uit nieuwe paletten, waaronder Terminal, Hoog contrast en neonpaletten gemaakt voor Glas.",
   "tours.stepOf": "Stap {{current}} van {{total}}",
   "tours.skip": "Rondleiding overslaan",
   "tours.back": "Terug",

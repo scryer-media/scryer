@@ -15045,25 +15045,31 @@ const uk: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Плагіни",
   "tours.onboarding.plugins.body":
     "Плагіни додають індексатори, клієнти завантаження й сервіси сповіщень. Установлюйте й оновлюйте їх тут.",
-  "tours.release0234.welcome.title": "Що нового в Scryer 0.23.4",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Що нового в Scryer 0.24.0",
+  "tours.release0240.welcome.body":
     "Короткий огляд головних новинок цього випуску. Його можна пропустити будь-коли.",
-  "tours.release0234.qualityProfiles.title":
+  "tours.release0240.qualityProfiles.title":
     "Зберігайте тайтл у кількох якостях",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.body":
     "Тепер бібліотека може зберігати по файлу для кожного з кількох профілів якості, наприклад 4K і 1080p одного тайтлу. Додайте їх тут, у розділі «Додаткові профілі якості».",
-  "tours.release0234.filters.title": "Фільтри, які можна зберегти",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Фільтри, які можна зберегти",
+  "tours.release0240.filters.body":
     "Складіть фільтр з умов і збережіть його. Збережені фільтри працюють у каталогах, а також у розділах «Рекомендації», «Бажане», «Календар» та «Історія».",
-  "tours.release0234.overlays.title": "Оверлеї на постерах",
-  "tours.release0234.overlays.body":
-    "Scryer може малювати значки якості на постерах і надсилати їх на ваші медіасервери. Бібліотеки та шаблони вибираються тут.",
-  "tours.release0234.jobs.title": "Тривалі завдання — в Активності",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Оверлеї на постерах",
+  "tours.release0240.overlays.body":
+    "Scryer може малювати значки якості на постерах і картках епізодів та надсилати їх на ваші медіасервери. Бібліотеки та шаблони вибираються тут.",
+  "tours.release0240.jobs.title": "Тривалі завдання — в Активності",
+  "tours.release0240.jobs.body":
     "Сканування, переміщення, перекодування та інші тривалі завдання показуються над завантаженнями, поки виконуються. Завдання зі збоєм залишається там, доки ви його не приховаєте.",
-  "tours.release0234.notifications.title": "Сповіщення в одному місці",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Сповіщення в одному місці",
+  "tours.release0240.notifications.body":
     "Дзвіночок зберігає закриті вами повідомлення й показує завдання, які ще виконуються у фоні.",
+  "tours.release0240.transcoding.title": "Перекодування (бета)",
+  "tours.release0240.transcoding.body":
+    "Збережіть профілі перекодування й призначте один профілю якості — Scryer перекодує його файли на обробниках: на цьому сервері, на машинах із запущеним обробником або на SSH-хостах. Тут можна додати обробники й вибрати, коли вони працюють.",
+  "tours.release0240.appearance.title": "Нові стилі та палітри",
+  "tours.release0240.appearance.body":
+    "Виберіть для свого облікового запису стиль «Стандартний», «Квадратний» або «Скло» та одну з нових палітр, серед яких «Термінал», «Висока контрастність» і неонові палітри для стилю «Скло».",
   "tours.stepOf": "Крок {{current}} з {{total}}",
   "tours.skip": "Пропустити огляд",
   "tours.back": "Назад",

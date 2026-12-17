@@ -26,6 +26,7 @@ import {
   visibleSteps,
 } from "@/lib/tours/selection";
 import type { TourDefinition, TourGateContext } from "@/lib/tours/types";
+import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import type {
   RecordMyUiToursInput,
   UiSettings,
@@ -66,9 +67,10 @@ export function TourProvider({
   const isMobile = useIsMobile(ROOT_SHELL_MOBILE_BREAKPOINT);
   // The catalog the tour opens: the first one this account has.
   const catalogView = useCatalogFacets().viewIds[0] ?? null;
+  const transcodingAvailable = useTranscodingAvailable();
   const gateContext = React.useMemo<TourGateContext>(
-    () => ({ permissions, isMobile, catalogView }),
-    [permissions, isMobile, catalogView],
+    () => ({ permissions, isMobile, catalogView, transcodingAvailable }),
+    [permissions, isMobile, catalogView, transcodingAvailable],
   );
 
   // Tours ended in this page view, ahead of the server's answer, so a slow or

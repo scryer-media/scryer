@@ -14760,25 +14760,31 @@ const tr: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Eklentiler",
   "tours.onboarding.plugins.body":
     "Eklentiler indeksleyiciler, indirme istemcileri ve bildirim hizmetleri ekler. Onları buradan kurun ve güncelleyin.",
-  "tours.release0234.welcome.title": "Scryer 0.23.4'teki yenilikler",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Scryer 0.24.0'teki yenilikler",
+  "tours.release0240.welcome.body":
     "Bu sürümdeki başlıca yeniliklere hızlı bir bakış. İstediğiniz zaman atlayabilirsiniz.",
-  "tours.release0234.qualityProfiles.title":
+  "tours.release0240.qualityProfiles.title":
     "Bir yapımı birden fazla kalitede tutun",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.body":
     "Bir kitaplık artık birkaç kalite profilinin her biri için bir dosya tutabilir; örneğin aynı yapımın 4K ve 1080p sürümleri. Bunları burada, Ek kalite profilleri altında ekleyin.",
-  "tours.release0234.filters.title": "Kaydedebileceğiniz filtreler",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Kaydedebileceğiniz filtreler",
+  "tours.release0240.filters.body":
     "Koşullardan bir filtre oluşturup sonrası için kaydedin. Kayıtlı filtreler kataloglarınızda, Keşfet, Aranan, Takvim ve Geçmiş sayfalarında çalışır.",
-  "tours.release0234.overlays.title": "Afiş kaplamaları",
-  "tours.release0234.overlays.body":
-    "Scryer afişlerinize kalite rozetleri çizebilir ve bunları medya sunucularınıza gönderebilir. Kitaplıkları ve şablonları buradan seçin.",
-  "tours.release0234.jobs.title": "Uzun işler Etkinlik'te",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Afiş kaplamaları",
+  "tours.release0240.overlays.body":
+    "Scryer afişlerinize ve bölüm başlık kartlarınıza kalite rozetleri çizebilir ve bunları medya sunucularınıza gönderebilir. Kitaplıkları ve şablonları buradan seçin.",
+  "tours.release0240.jobs.title": "Uzun işler Etkinlik'te",
+  "tours.release0240.jobs.body":
     "Taramalar, taşımalar, dönüştürmeler ve diğer uzun işler çalışırken indirmelerinizin üzerinde görünür. Başarısız olan iş, siz kapatana kadar orada kalır.",
-  "tours.release0234.notifications.title": "Bildirimler tek yerde",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Bildirimler tek yerde",
+  "tours.release0240.notifications.body":
     "Zil, kapattığınız mesajları saklar ve arka planda hâlâ çalışan görevleri gösterir.",
+  "tours.release0240.transcoding.title": "Dönüştürme (beta)",
+  "tours.release0240.transcoding.body":
+    "Dönüştürme profillerini kaydedip birini bir kalite profiline atayın; Scryer o profilin dosyalarını çalışanlarda yeniden kodlar: bu sunucuda, çalışan çalıştıran makinelerde veya SSH ana makinelerinde. Çalışanları buradan ekleyin ve ne zaman çalışacaklarını seçin.",
+  "tours.release0240.appearance.title": "Yeni stiller ve paletler",
+  "tours.release0240.appearance.body":
+    "Hesabınız için Standart, Köşeli veya Cam stilini seçin ve Terminal, Yüksek kontrast ve Cam için hazırlanmış neon paletler gibi yeni paletlerden birini belirleyin.",
   "tours.stepOf": "Adım {{current}} / {{total}}",
   "tours.skip": "Turu atla",
   "tours.back": "Geri",

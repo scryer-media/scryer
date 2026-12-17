@@ -14878,25 +14878,31 @@ const pt_BR: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Plugins adicionam indexadores, clientes de download e serviços de notificação. Instale e atualize-os aqui.",
-  "tours.release0234.welcome.title": "Novidades do Scryer 0.23.4",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Novidades do Scryer 0.24.0",
+  "tours.release0240.welcome.body":
     "Uma olhada rápida nas principais novidades desta versão. Você pode pular a qualquer momento.",
-  "tours.release0234.qualityProfiles.title":
+  "tours.release0240.qualityProfiles.title":
     "Mantenha um título em mais de uma qualidade",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.body":
     "Uma biblioteca agora pode manter um arquivo para cada um de vários perfis de qualidade, como 4K e 1080p do mesmo título. Adicione-os aqui, em Perfis de qualidade adicionais.",
-  "tours.release0234.filters.title": "Filtros que você pode salvar",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Filtros que você pode salvar",
+  "tours.release0240.filters.body":
     "Monte um filtro com condições e salve-o para depois. Os filtros salvos funcionam nos seus catálogos, em Descoberta, Procurados, Calendário e Histórico.",
-  "tours.release0234.overlays.title": "Sobreposições de pôsteres",
-  "tours.release0234.overlays.body":
-    "O Scryer pode desenhar selos de qualidade nos seus pôsteres e enviá-los aos seus servidores de mídia. Escolha aqui as bibliotecas e os modelos.",
-  "tours.release0234.jobs.title": "Tarefas longas aparecem em Atividade",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Sobreposições de pôsteres",
+  "tours.release0240.overlays.body":
+    "O Scryer pode desenhar selos de qualidade nos seus pôsteres e imagens de episódio e enviá-los aos seus servidores de mídia. Escolha aqui as bibliotecas e os modelos.",
+  "tours.release0240.jobs.title": "Tarefas longas aparecem em Atividade",
+  "tours.release0240.jobs.body":
     "Varreduras, movimentações, transcodificações e outras tarefas longas aparecem acima dos seus downloads enquanto são executadas. Uma tarefa que falha fica ali até você dispensá-la.",
-  "tours.release0234.notifications.title": "Notificações em um só lugar",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Notificações em um só lugar",
+  "tours.release0240.notifications.body":
     "O sino guarda as mensagens que você fechou e mostra as tarefas que ainda estão em segundo plano.",
+  "tours.release0240.transcoding.title": "Transcodificação, em beta",
+  "tours.release0240.transcoding.body":
+    "Salve perfis de transcodificação e atribua um a um perfil de qualidade, e o Scryer recodifica os arquivos dele em workers: este servidor, máquinas que executam um worker ou hosts SSH. Adicione workers e escolha aqui quando eles são executados.",
+  "tours.release0240.appearance.title": "Novos estilos e paletas",
+  "tours.release0240.appearance.body":
+    "Escolha o estilo Padrão, Quadrado ou Vidro para sua conta e selecione entre novas paletas, como Terminal, Alto contraste e paletas neon feitas para o Vidro.",
   "tours.stepOf": "Etapa {{current}} de {{total}}",
   "tours.skip": "Pular tour",
   "tours.back": "Voltar",

@@ -13,6 +13,8 @@ export type TourGateContext = {
    * null when it sees none.
    */
   catalogView: string | null;
+  /** Transcoding is offered on this instance (see `useTranscodingAvailable`). */
+  transcodingAvailable: boolean;
 };
 
 export type TourGate = (context: TourGateContext) => boolean;

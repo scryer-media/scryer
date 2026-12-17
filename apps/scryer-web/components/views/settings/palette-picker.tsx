@@ -46,7 +46,11 @@ export function PalettePicker({ idPrefix }: { idPrefix: string }) {
     }
   };
   return (
-    <div className="@container space-y-4" aria-busy={appearanceSaving}>
+    <div
+      id={idPrefix}
+      className="@container space-y-4"
+      aria-busy={appearanceSaving}
+    >
       <section className="space-y-2">
         <h3 className="text-sm font-semibold">{t("palette.style")}</h3>
         <div

@@ -15020,24 +15020,30 @@ const hu: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Bővítmények",
   "tours.onboarding.plugins.body":
     "A bővítmények indexelőket, letöltőklienseket és értesítési szolgáltatásokat adnak hozzá. Itt telepítheti és frissítheti őket.",
-  "tours.release0234.welcome.title": "A Scryer 0.23.4 újdonságai",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "A Scryer 0.24.0 újdonságai",
+  "tours.release0240.welcome.body":
     "Gyors áttekintés a kiadás fő újdonságairól. Bármikor kihagyható.",
-  "tours.release0234.qualityProfiles.title": "Egy cím több minőségben",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.title": "Egy cím több minőségben",
+  "tours.release0240.qualityProfiles.body":
     "Egy könyvtár mostantól több minőségi profilhoz is megtarthat egy-egy fájlt, például ugyanannak a címnek a 4K és 1080p változatát. Itt, a További minőségi profilok alatt adhatók hozzá.",
-  "tours.release0234.filters.title": "Menthető szűrők",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Menthető szűrők",
+  "tours.release0240.filters.body":
     "Állítson össze szűrőt feltételekből, és mentse el későbbre. A mentett szűrők a katalógusokban, valamint a Felfedezés, Keresett, Naptár és Előzmények oldalon is működnek.",
-  "tours.release0234.overlays.title": "Poszter-overlayek",
-  "tours.release0234.overlays.body":
-    "A Scryer minőségjelvényeket rajzolhat a poszterekre, és elküldheti őket a médiaszerverekre. A könyvtárak és sablonok itt választhatók ki.",
-  "tours.release0234.jobs.title": "Hosszú feladatok a Tevékenységben",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Poszter-overlayek",
+  "tours.release0240.overlays.body":
+    "A Scryer minőségjelvényeket rajzolhat a poszterekre és az epizód-címkártyákra, és elküldheti őket a médiaszerverekre. A könyvtárak és sablonok itt választhatók ki.",
+  "tours.release0240.jobs.title": "Hosszú feladatok a Tevékenységben",
+  "tours.release0240.jobs.body":
     "Az átvizsgálások, áthelyezések, átkódolások és más hosszú feladatok futás közben a letöltések fölött jelennek meg. A sikertelen feladat ott marad, amíg el nem veti.",
-  "tours.release0234.notifications.title": "Értesítések egy helyen",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Értesítések egy helyen",
+  "tours.release0240.notifications.body":
     "A harang megőrzi a bezárt üzeneteket, és mutatja a háttérben még futó feladatokat.",
+  "tours.release0240.transcoding.title": "Átkódolás, béta",
+  "tours.release0240.transcoding.body":
+    "Mentsen átkódolási profilokat, és rendeljen egyet egy minőségi profilhoz: a Scryer ezután feldolgozókon kódolja újra a fájljait, ezen a szerveren, feldolgozót futtató gépeken vagy SSH-gazdagépeken. Itt adhat hozzá feldolgozókat, és itt választhatja ki, mikor fussanak.",
+  "tours.release0240.appearance.title": "Új stílusok és paletták",
+  "tours.release0240.appearance.body":
+    "Válassza ki fiókjához a Normál, Szögletes vagy Üveg stílust, és válogasson az új paletták közül, például Terminál, Nagy kontraszt és az Üveghez készült neonpaletták.",
   "tours.stepOf": "Lépés: {{current}}/{{total}}",
   "tours.skip": "Bemutató kihagyása",
   "tours.back": "Vissza",

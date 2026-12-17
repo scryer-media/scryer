@@ -14975,25 +14975,31 @@ const es: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Los plugins añaden indexadores, clientes de descarga y servicios de notificación. Instálalos y actualízalos aquí.",
-  "tours.release0234.welcome.title": "Novedades de Scryer 0.23.4",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Novedades de Scryer 0.24.0",
+  "tours.release0240.welcome.body":
     "Un vistazo rápido a las principales novedades de esta versión. Puedes omitirlo en cualquier momento.",
-  "tours.release0234.qualityProfiles.title":
+  "tours.release0240.qualityProfiles.title":
     "Conserva un título en más de una calidad",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.body":
     "Una biblioteca ahora puede conservar un archivo por cada uno de varios perfiles de calidad, como 4K y 1080p del mismo título. Añádelos aquí, en Perfiles de calidad adicionales.",
-  "tours.release0234.filters.title": "Filtros que puedes guardar",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Filtros que puedes guardar",
+  "tours.release0240.filters.body":
     "Crea un filtro con condiciones y guárdalo para más tarde. Los filtros guardados funcionan en tus catálogos, Descubrir, Buscados, Calendario e Historial.",
-  "tours.release0234.overlays.title": "Superposiciones de pósteres",
-  "tours.release0234.overlays.body":
-    "Scryer puede dibujar insignias de calidad en tus pósteres y enviarlos a tus servidores multimedia. Elige aquí las bibliotecas y las plantillas.",
-  "tours.release0234.jobs.title": "Las tareas largas están en Actividad",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Superposiciones de pósteres",
+  "tours.release0240.overlays.body":
+    "Scryer puede dibujar insignias de calidad en tus pósteres e imágenes de episodio y enviarlos a tus servidores multimedia. Elige aquí las bibliotecas y las plantillas.",
+  "tours.release0240.jobs.title": "Las tareas largas están en Actividad",
+  "tours.release0240.jobs.body":
     "Los escaneos, traslados, transcodificaciones y otras tareas largas aparecen encima de tus descargas mientras se ejecutan. Si una falla, se queda ahí hasta que la descartes.",
-  "tours.release0234.notifications.title": "Notificaciones en un solo lugar",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Notificaciones en un solo lugar",
+  "tours.release0240.notifications.body":
     "La campana guarda los mensajes que cerraste y muestra las tareas que siguen en segundo plano.",
+  "tours.release0240.transcoding.title": "Transcodificación, en beta",
+  "tours.release0240.transcoding.body":
+    "Guarda perfiles de transcodificación y asigna uno a un perfil de calidad, y Scryer recodifica sus archivos en workers: este servidor, equipos que ejecutan un worker o hosts SSH. Añade workers y elige aquí cuándo se ejecutan.",
+  "tours.release0240.appearance.title": "Nuevos estilos y paletas",
+  "tours.release0240.appearance.body":
+    "Elige el estilo Estándar, Cuadrado o Cristal para tu cuenta y escoge entre paletas nuevas, como Terminal, Alto contraste y paletas neón pensadas para Cristal.",
   "tours.stepOf": "Paso {{current}} de {{total}}",
   "tours.skip": "Omitir recorrido",
   "tours.back": "Atrás",

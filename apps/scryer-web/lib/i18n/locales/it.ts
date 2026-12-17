@@ -14915,25 +14915,31 @@ const it: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Plugin",
   "tours.onboarding.plugins.body":
     "I plugin aggiungono indexer, client di download e servizi di notifica. Installali e aggiornali qui.",
-  "tours.release0234.welcome.title": "Novità di Scryer 0.23.4",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Novità di Scryer 0.24.0",
+  "tours.release0240.welcome.body":
     "Una rapida occhiata alle principali novità di questa versione. Puoi saltarla in qualsiasi momento.",
-  "tours.release0234.qualityProfiles.title":
+  "tours.release0240.qualityProfiles.title":
     "Conserva un titolo in più qualità",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.body":
     "Una libreria ora può conservare un file per ciascuno di più profili qualità, ad esempio 4K e 1080p dello stesso titolo. Aggiungili qui, in Profili qualità aggiuntivi.",
-  "tours.release0234.filters.title": "Filtri da salvare",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Filtri da salvare",
+  "tours.release0240.filters.body":
     "Crea un filtro con delle condizioni e salvalo per dopo. I filtri salvati funzionano nei tuoi cataloghi, in Scopri, Ricercati, Calendario e Storico.",
-  "tours.release0234.overlays.title": "Overlay dei poster",
-  "tours.release0234.overlays.body":
-    "Scryer può disegnare badge di qualità sui tuoi poster e inviarli ai tuoi media server. Scegli qui le librerie e i modelli.",
-  "tours.release0234.jobs.title": "I job lunghi sono in Attività",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Overlay dei poster",
+  "tours.release0240.overlays.body":
+    "Scryer può disegnare badge di qualità sui tuoi poster e sulle immagini degli episodi e inviarli ai tuoi media server. Scegli qui le librerie e i modelli.",
+  "tours.release0240.jobs.title": "I job lunghi sono in Attività",
+  "tours.release0240.jobs.body":
     "Scansioni, spostamenti, transcodifiche e altri job lunghi compaiono sopra i download mentre sono in esecuzione. Un job non riuscito resta lì finché non lo chiudi.",
-  "tours.release0234.notifications.title": "Notifiche in un unico posto",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Notifiche in un unico posto",
+  "tours.release0240.notifications.body":
     "La campanella conserva i messaggi che hai chiuso e mostra le attività ancora in corso in background.",
+  "tours.release0240.transcoding.title": "Transcodifica, in beta",
+  "tours.release0240.transcoding.body":
+    "Salva profili di transcodifica e assegnane uno a un profilo qualità: Scryer ricodifica i suoi file sui worker, cioè questo server, le macchine che eseguono un worker o gli host SSH. Aggiungi i worker e scegli qui quando vengono eseguiti.",
+  "tours.release0240.appearance.title": "Nuovi stili e tavolozze",
+  "tours.release0240.appearance.body":
+    "Scegli per il tuo account lo stile Standard, Squadrato o Vetro e una delle nuove tavolozze, tra cui Terminale, Contrasto elevato e tavolozze neon pensate per Vetro.",
   "tours.stepOf": "Passaggio {{current}} di {{total}}",
   "tours.skip": "Salta il tour",
   "tours.back": "Indietro",

@@ -14347,24 +14347,30 @@ const ko: LocaleDictionary = {
   "tours.onboarding.plugins.title": "플러그인",
   "tours.onboarding.plugins.body":
     "플러그인은 인덱서, 다운로드 클라이언트, 알림 서비스를 추가합니다. 여기서 설치하고 업데이트하세요.",
-  "tours.release0234.welcome.title": "Scryer 0.23.4의 새로운 기능",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Scryer 0.24.0의 새로운 기능",
+  "tours.release0240.welcome.body":
     "이번 릴리스의 주요 추가 기능을 간단히 살펴봅니다. 언제든지 건너뛸 수 있습니다.",
-  "tours.release0234.qualityProfiles.title": "한 타이틀을 여러 품질로 보관",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.title": "한 타이틀을 여러 품질로 보관",
+  "tours.release0240.qualityProfiles.body":
     "이제 라이브러리는 같은 타이틀의 4K와 1080p처럼 여러 품질 프로필마다 파일을 하나씩 보관할 수 있습니다. 여기 추가 품질 프로필에서 추가하세요.",
-  "tours.release0234.filters.title": "저장할 수 있는 필터",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "저장할 수 있는 필터",
+  "tours.release0240.filters.body":
     "조건으로 필터를 만들어 저장해 두세요. 저장한 필터는 카탈로그, 추천, 찾는 항목, 캘린더, 기록에서 사용할 수 있습니다.",
-  "tours.release0234.overlays.title": "포스터 오버레이",
-  "tours.release0234.overlays.body":
-    "Scryer가 포스터에 품질 배지를 그려 미디어 서버로 보낼 수 있습니다. 라이브러리와 템플릿을 여기에서 선택하세요.",
-  "tours.release0234.jobs.title": "긴 작업은 활동에 표시됩니다",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "포스터 오버레이",
+  "tours.release0240.overlays.body":
+    "Scryer가 포스터와 에피소드 타이틀 카드에 품질 배지를 그려 미디어 서버로 보낼 수 있습니다. 라이브러리와 템플릿을 여기에서 선택하세요.",
+  "tours.release0240.jobs.title": "긴 작업은 활동에 표시됩니다",
+  "tours.release0240.jobs.body":
     "스캔, 이동, 트랜스코드 같은 긴 작업은 실행되는 동안 다운로드 위에 표시됩니다. 실패한 작업은 닫을 때까지 그대로 남습니다.",
-  "tours.release0234.notifications.title": "한곳에 모인 알림",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "한곳에 모인 알림",
+  "tours.release0240.notifications.body":
     "종 아이콘은 닫은 메시지를 보관하고 백그라운드에서 아직 실행 중인 작업을 보여 줍니다.",
+  "tours.release0240.transcoding.title": "트랜스코딩(베타)",
+  "tours.release0240.transcoding.body":
+    "트랜스코딩 프로필을 저장하고 품질 프로필에 하나를 지정하면 Scryer가 해당 파일을 워커에서 다시 인코딩합니다. 워커로는 이 서버, 워커를 실행하는 컴퓨터, SSH 호스트를 쓸 수 있습니다. 워커를 추가하고 실행 시간을 여기에서 정하세요.",
+  "tours.release0240.appearance.title": "새 스타일과 팔레트",
+  "tours.release0240.appearance.body":
+    "계정 스타일을 표준, 사각형, 글래스 중에서 고르고, 터미널, 고대비, 글래스용 네온 팔레트 등 새 팔레트에서 선택하세요.",
   "tours.stepOf": "{{total}}단계 중 {{current}}단계",
   "tours.skip": "둘러보기 건너뛰기",
   "tours.back": "뒤로",

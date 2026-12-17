@@ -15061,25 +15061,31 @@ const sv: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Plugin",
   "tours.onboarding.plugins.body":
     "Plugin lägger till indexerare, nedladdningsklienter och aviseringstjänster. Installera och uppdatera dem här.",
-  "tours.release0234.welcome.title": "Nyheter i Scryer 0.23.4",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Nyheter i Scryer 0.24.0",
+  "tours.release0240.welcome.body":
     "En snabb titt på de viktigaste nyheterna i den här versionen. Du kan hoppa över den när som helst.",
-  "tours.release0234.qualityProfiles.title":
+  "tours.release0240.qualityProfiles.title":
     "Behåll en titel i flera kvaliteter",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.body":
     "Ett bibliotek kan nu behålla en fil för var och en av flera kvalitetsprofiler, till exempel 4K och 1080p av samma titel. Lägg till dem här, under Ytterligare kvalitetsprofiler.",
-  "tours.release0234.filters.title": "Filter du kan spara",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Filter du kan spara",
+  "tours.release0240.filters.body":
     "Bygg ett filter av villkor och spara det till senare. Sparade filter fungerar i dina kataloger, Upptäck, Önskade, Kalender och Historik.",
-  "tours.release0234.overlays.title": "Affischöverlägg",
-  "tours.release0234.overlays.body":
-    "Scryer kan rita kvalitetsmärken på dina affischer och skicka dem till dina medieservrar. Välj bibliotek och mallar här.",
-  "tours.release0234.jobs.title": "Långa jobb visas i Aktivitet",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Affischöverlägg",
+  "tours.release0240.overlays.body":
+    "Scryer kan rita kvalitetsmärken på dina affischer och titelkort för avsnitt och skicka dem till dina medieservrar. Välj bibliotek och mallar här.",
+  "tours.release0240.jobs.title": "Långa jobb visas i Aktivitet",
+  "tours.release0240.jobs.body":
     "Skanningar, flyttar, omkodningar och andra långa jobb visas ovanför dina nedladdningar medan de körs. Ett jobb som misslyckas ligger kvar tills du avfärdar det.",
-  "tours.release0234.notifications.title": "Aviseringar på ett ställe",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Aviseringar på ett ställe",
+  "tours.release0240.notifications.body":
     "Klockan sparar meddelandena du har stängt och visar uppgifter som fortfarande körs i bakgrunden.",
+  "tours.release0240.transcoding.title": "Omkodning, i beta",
+  "tours.release0240.transcoding.body":
+    "Spara omkodningsprofiler och ge en till en kvalitetsprofil, så kodar Scryer om dess filer på arbetare: den här servern, datorer som kör en arbetare eller SSH-värdar. Lägg till arbetare och välj när de körs här.",
+  "tours.release0240.appearance.title": "Nya stilar och paletter",
+  "tours.release0240.appearance.body":
+    "Välj stilen Standard, Fyrkantig eller Glas för ditt konto och välj bland nya paletter, bland andra Terminal, Hög kontrast och neonpaletter gjorda för Glas.",
   "tours.stepOf": "Steg {{current}} av {{total}}",
   "tours.skip": "Hoppa över rundturen",
   "tours.back": "Tillbaka",

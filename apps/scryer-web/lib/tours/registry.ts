@@ -274,20 +274,20 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
     ],
   },
   {
-    id: "release-0.23.4",
+    id: "release-0.24.0",
     kind: "highlights",
-    release: "0.23.4",
+    release: "0.24.0",
     steps: [
       {
         id: "welcome",
-        titleKey: "tours.release0234.welcome.title",
-        bodyKey: "tours.release0234.welcome.body",
+        titleKey: "tours.release0240.welcome.title",
+        bodyKey: "tours.release0240.welcome.body",
         icon: "sparkles",
       },
       {
         id: "quality-profiles",
-        titleKey: "tours.release0234.qualityProfiles.title",
-        bodyKey: "tours.release0234.qualityProfiles.body",
+        titleKey: "tours.release0240.qualityProfiles.title",
+        bodyKey: "tours.release0240.qualityProfiles.body",
         icon: "library",
         path: {
           section: "catalogs",
@@ -310,8 +310,8 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
       },
       {
         id: "filters",
-        titleKey: "tours.release0234.filters.title",
-        bodyKey: "tours.release0234.filters.body",
+        titleKey: "tours.release0240.filters.title",
+        bodyKey: "tours.release0240.filters.body",
         icon: "search",
         path: {
           section: "automation",
@@ -329,8 +329,8 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
       },
       {
         id: "overlays",
-        titleKey: "tours.release0234.overlays.title",
-        bodyKey: "tours.release0234.overlays.body",
+        titleKey: "tours.release0240.overlays.title",
+        bodyKey: "tours.release0240.overlays.body",
         icon: "settings",
         path: {
           section: "integrations",
@@ -351,9 +351,33 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
         when: ({ permissions }) => permissions.canManageCatalogSettings,
       },
       {
+        id: "transcoding",
+        titleKey: "tours.release0240.transcoding.title",
+        bodyKey: "tours.release0240.transcoding.body",
+        icon: "system",
+        path: {
+          section: "automation",
+          hops: [
+            {
+              labelKey: "transcoding.title",
+              target: ["root-sidebar-settings-shortcut", "transcoding"],
+              route: "/automation/transcoding",
+            },
+          ],
+        },
+        load: () =>
+          loadSettingsPage(
+            () =>
+              import("@/components/containers/settings/settings-transcoding-container"),
+          ),
+        target: ["settings-transcoding-workers"],
+        when: ({ permissions, transcodingAvailable }) =>
+          transcodingAvailable && permissions.canManageCatalogSettings,
+      },
+      {
         id: "jobs",
-        titleKey: "tours.release0234.jobs.title",
-        bodyKey: "tours.release0234.jobs.body",
+        titleKey: "tours.release0240.jobs.title",
+        bodyKey: "tours.release0240.jobs.body",
         icon: "activity",
         path: {
           section: "automation",
@@ -375,14 +399,36 @@ export const TOUR_REGISTRY: readonly TourDefinition[] = [
       },
       {
         id: "notifications",
-        titleKey: "tours.release0234.notifications.title",
-        bodyKey: "tours.release0234.notifications.body",
+        titleKey: "tours.release0240.notifications.title",
+        bodyKey: "tours.release0240.notifications.body",
         icon: "notifications",
         panel: {
           id: "notifications",
           opener: ["notification-center-trigger"],
         },
         target: ["notification-center-preview"],
+      },
+      {
+        id: "appearance",
+        titleKey: "tours.release0240.appearance.title",
+        bodyKey: "tours.release0240.appearance.body",
+        icon: "sparkles",
+        path: {
+          section: "system",
+          hops: [
+            {
+              labelKey: "nav.settings",
+              target: ["root-sidebar-nav", "settings"],
+              route: "/settings/profile",
+            },
+          ],
+        },
+        load: () =>
+          loadSettingsPage(
+            () =>
+              import("@/components/containers/settings/settings-profile-container"),
+          ),
+        target: ["profile-palette"],
       },
     ],
   },

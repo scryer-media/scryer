@@ -13221,24 +13221,30 @@ const zh_CN: LocaleDictionary = {
   "tours.onboarding.plugins.title": "插件",
   "tours.onboarding.plugins.body":
     "插件可添加索引器、下载客户端和通知服务。在这里安装和更新它们。",
-  "tours.release0234.welcome.title": "Scryer 0.23.4 新功能",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Scryer 0.24.0 新功能",
+  "tours.release0240.welcome.body":
     "快速了解此版本的主要新增功能。您可以随时跳过。",
-  "tours.release0234.qualityProfiles.title": "以多种质量保留同一作品",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.title": "以多种质量保留同一作品",
+  "tours.release0240.qualityProfiles.body":
     "媒体库现在可以为多个质量配置文件各保留一个文件，例如同一作品的 4K 和 1080p 版本。在此处的“附加质量配置文件”中添加。",
-  "tours.release0234.filters.title": "可保存的筛选",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "可保存的筛选",
+  "tours.release0240.filters.body":
     "用条件组合出筛选并保存备用。已保存的筛选可用于媒体目录、探索、待寻、日历和历史记录。",
-  "tours.release0234.overlays.title": "海报叠加层",
-  "tours.release0234.overlays.body":
-    "Scryer 可以在海报上绘制质量徽章，并推送到您的媒体服务器。在此选择媒体库和模板。",
-  "tours.release0234.jobs.title": "长时间任务显示在活动中",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "海报叠加层",
+  "tours.release0240.overlays.body":
+    "Scryer 可以在海报和剧集标题卡上绘制质量徽章，并推送到您的媒体服务器。在此选择媒体库和模板。",
+  "tours.release0240.jobs.title": "长时间任务显示在活动中",
+  "tours.release0240.jobs.body":
     "扫描、移动、转码等长时间任务运行时会显示在下载上方。失败的任务会一直保留，直到您将其关闭。",
-  "tours.release0234.notifications.title": "通知集中在一处",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "通知集中在一处",
+  "tours.release0240.notifications.body":
     "铃铛会保留您关闭的消息，并显示仍在后台运行的任务。",
+  "tours.release0240.transcoding.title": "转码（测试版）",
+  "tours.release0240.transcoding.body":
+    "保存转码配置并将其指定给某个质量配置后，Scryer 会在工作节点上重新编码该质量配置的文件：可以是本服务器、运行工作节点的机器或 SSH 主机。在此添加工作节点并设置运行时间。",
+  "tours.release0240.appearance.title": "新的样式和色彩配置",
+  "tours.release0240.appearance.body":
+    "为您的账户选择标准、方正或玻璃样式，并从新的色彩配置中挑选，包括终端、高对比度以及为玻璃样式设计的霓虹色彩配置。",
   "tours.stepOf": "第 {{current}} 步，共 {{total}} 步",
   "tours.skip": "跳过导览",
   "tours.back": "上一步",

@@ -39,6 +39,7 @@ const pathTo = (...routes: string[]): TourPath => ({
 const context = {
   isMobile: false,
   catalogView: "movies",
+  transcodingAvailable: false,
   permissions: { canRequestMedia: true, canManageConfig: false },
 } as unknown as TourGateContext;
 
@@ -232,31 +233,43 @@ test("onboarding shows each account only the stops it can open", () => {
   assert.deepEqual(stepIds(admin, true), stepIds(admin));
 });
 
-test("the 0.23.4 tour shows each account only the additions it can use", () => {
-  const tour = TOUR_REGISTRY.find((item) => item.id === "release-0.23.4");
+test("the 0.24.0 tour shows each account only the additions it can use", () => {
+  const tour = TOUR_REGISTRY.find((item) => item.id === "release-0.24.0");
   assert.ok(tour);
-  const stepIds = (permissions: Record<string, boolean>): string[] =>
+  const stepIds = (
+    permissions: Record<string, boolean>,
+    transcodingAvailable = false,
+  ): string[] =>
     visibleSteps(tour, {
       isMobile: false,
       catalogView: "movies",
+      transcodingAvailable,
       permissions,
     } as unknown as TourGateContext).map((item) => item.id);
-  assert.deepEqual(
-    stepIds({
-      canViewCatalog: true,
-      canAccessActivity: true,
-      canViewLibraryInternals: true,
-      canManageLibrarySettings: true,
-      canManageCatalogSettings: true,
-    }),
-    [
-      "welcome",
-      "quality-profiles",
-      "filters",
-      "overlays",
-      "jobs",
-      "notifications",
-    ],
+  const manager = {
+    canViewCatalog: true,
+    canAccessActivity: true,
+    canViewLibraryInternals: true,
+    canManageLibrarySettings: true,
+    canManageCatalogSettings: true,
+  };
+  assert.deepEqual(stepIds(manager, true), [
+    "welcome",
+    "quality-profiles",
+    "filters",
+    "overlays",
+    "transcoding",
+    "jobs",
+    "notifications",
+    "appearance",
+  ]);
+  assert.ok(
+    !stepIds(manager, false).includes("transcoding"),
+    "transcoding is shown only where it is offered",
+  );
+  assert.ok(
+    !stepIds({ canViewCatalog: true }, true).includes("transcoding"),
+    "transcoding needs catalog settings management",
   );
   assert.ok(
     !stepIds({ canAccessActivity: true }).includes("jobs"),
@@ -266,6 +279,7 @@ test("the 0.23.4 tour shows each account only the additions it can use", () => {
     "welcome",
     "filters",
     "notifications",
+    "appearance",
   ]);
 });
 

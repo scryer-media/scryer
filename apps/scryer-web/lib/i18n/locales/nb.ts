@@ -15035,25 +15035,31 @@ const nb: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Programtillegg",
   "tours.onboarding.plugins.body":
     "Programtillegg legger til indeksere, nedlastingsklienter og varslingstjenester. Installer og oppdater dem her.",
-  "tours.release0234.welcome.title": "Nytt i Scryer 0.23.4",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Nytt i Scryer 0.24.0",
+  "tours.release0240.welcome.body":
     "En rask titt på hovednyhetene i denne utgaven. Du kan hoppe over den når som helst.",
-  "tours.release0234.qualityProfiles.title":
+  "tours.release0240.qualityProfiles.title":
     "Behold en tittel i flere kvaliteter",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.body":
     "Et bibliotek kan nå beholde en fil for hver av flere kvalitetsprofiler, for eksempel 4K og 1080p av samme tittel. Legg dem til her, under Ekstra kvalitetsprofiler.",
-  "tours.release0234.filters.title": "Filtre du kan lagre",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Filtre du kan lagre",
+  "tours.release0240.filters.body":
     "Bygg et filter av betingelser og lagre det til senere. Lagrede filtre virker i katalogene dine, Utforsk, Ønsket, Kalender og Historikk.",
-  "tours.release0234.overlays.title": "Plakatoverlegg",
-  "tours.release0234.overlays.body":
-    "Scryer kan tegne kvalitetsmerker på plakatene dine og sende dem til medieserverne dine. Velg biblioteker og maler her.",
-  "tours.release0234.jobs.title": "Lange jobber vises i Aktivitet",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Plakatoverlegg",
+  "tours.release0240.overlays.body":
+    "Scryer kan tegne kvalitetsmerker på plakatene og tittelkortene for episoder og sende dem til medieserverne dine. Velg biblioteker og maler her.",
+  "tours.release0240.jobs.title": "Lange jobber vises i Aktivitet",
+  "tours.release0240.jobs.body":
     "Skanninger, flyttinger, omkodinger og andre lange jobber vises over nedlastingene mens de kjører. En jobb som mislykkes, blir stående til du avviser den.",
-  "tours.release0234.notifications.title": "Varsler på ett sted",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Varsler på ett sted",
+  "tours.release0240.notifications.body":
     "Bjellen tar vare på meldingene du har lukket, og viser oppgaver som fortsatt kjører i bakgrunnen.",
+  "tours.release0240.transcoding.title": "Omkoding, i beta",
+  "tours.release0240.transcoding.body":
+    "Lagre omkodingsprofiler og gi én til en kvalitetsprofil, så omkoder Scryer filene dens på arbeidere: denne serveren, maskiner som kjører en arbeider, eller SSH-verter. Legg til arbeidere og velg når de kjører, her.",
+  "tours.release0240.appearance.title": "Nye stiler og paletter",
+  "tours.release0240.appearance.body":
+    "Velg stilen Standard, Firkantet eller Glass for kontoen din, og velg blant nye paletter, blant dem Terminal, Høy kontrast og neonpaletter laget for Glass.",
   "tours.stepOf": "Trinn {{current}} av {{total}}",
   "tours.skip": "Hopp over omvisningen",
   "tours.back": "Tilbake",

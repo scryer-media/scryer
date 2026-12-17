@@ -14711,25 +14711,31 @@ const en: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Plugins add indexers, download clients and notification services. Install and update them here.",
-  "tours.release0234.welcome.title": "What's new in Scryer 0.23.4",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "What's new in Scryer 0.24.0",
+  "tours.release0240.welcome.body":
     "A quick look at the main additions in this release. You can skip it at any time.",
-  "tours.release0234.qualityProfiles.title":
+  "tours.release0240.qualityProfiles.title":
     "Keep a title in more than one quality",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.body":
     "A library can now keep a file for each of several quality profiles, such as 4K and 1080p of the same title. Add them here, under Additional quality profiles.",
-  "tours.release0234.filters.title": "Filters you can save",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Filters you can save",
+  "tours.release0240.filters.body":
     "Build a filter from conditions and save it for later. Saved filters work on your catalogs, Discovery, Wanted, Calendar and History.",
-  "tours.release0234.overlays.title": "Poster overlays",
-  "tours.release0234.overlays.body":
-    "Scryer can draw quality badges on your posters and push them to your media servers. Choose the libraries and templates here.",
-  "tours.release0234.jobs.title": "Long jobs show in Activity",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Poster overlays",
+  "tours.release0240.overlays.body":
+    "Scryer can draw quality badges on your posters and episode title cards and push them to your media servers. Choose the libraries and templates here.",
+  "tours.release0240.jobs.title": "Long jobs show in Activity",
+  "tours.release0240.jobs.body":
     "Scans, moves, transcodes and other long jobs appear above your downloads while they run. One that fails stays there until you dismiss it.",
-  "tours.release0234.notifications.title": "Notifications in one place",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Notifications in one place",
+  "tours.release0240.notifications.body":
     "The bell keeps the messages you dismissed and shows tasks still running in the background.",
+  "tours.release0240.transcoding.title": "Transcoding, in beta",
+  "tours.release0240.transcoding.body":
+    "Save transcode profiles and give one to a quality profile, and Scryer re-encodes its files on workers: this server, machines that run a worker, or SSH hosts. Add workers and choose when they run here.",
+  "tours.release0240.appearance.title": "New styles and palettes",
+  "tours.release0240.appearance.body":
+    "Choose a Standard, Square or Glass style for your account, and pick from new palettes, among them Terminal, High contrast and neon palettes made for Glass.",
   "tours.stepOf": "Step {{current}} of {{total}}",
   "tours.skip": "Skip tour",
   "tours.back": "Back",

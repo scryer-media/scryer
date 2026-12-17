@@ -15027,24 +15027,30 @@ const sr: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Додаци",
   "tours.onboarding.plugins.body":
     "Додаци додају индексере, клијенте за преузимање и услуге обавештења. Инсталирајте их и ажурирајте овде.",
-  "tours.release0234.welcome.title": "Шта је ново у Scryer 0.23.4",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Шта је ново у Scryer 0.24.0",
+  "tours.release0240.welcome.body":
     "Кратак преглед главних новина у овом издању. Можете га прескочити у сваком тренутку.",
-  "tours.release0234.qualityProfiles.title": "Чувајте наслов у више квалитета",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.title": "Чувајте наслов у више квалитета",
+  "tours.release0240.qualityProfiles.body":
     "Библиотека сада може да чува по једну датотеку за сваки од више профила квалитета, на пример 4K и 1080p истог наслова. Додајте их овде, под Додатни профили квалитета.",
-  "tours.release0234.filters.title": "Филтери које можете сачувати",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Филтери које можете сачувати",
+  "tours.release0240.filters.body":
     "Саставите филтер од услова и сачувајте га за касније. Сачувани филтери раде у каталозима и на страницама Откривање, Тражено, Календар и Историја.",
-  "tours.release0234.overlays.title": "Преклопи постера",
-  "tours.release0234.overlays.body":
-    "Scryer може да исцрта значке квалитета на постерима и пошаље их на ваше медијске сервере. Овде изаберите библиотеке и шаблоне.",
-  "tours.release0234.jobs.title": "Дуги послови су у Активности",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Преклопи постера",
+  "tours.release0240.overlays.body":
+    "Scryer може да исцрта значке квалитета на постерима и картицама наслова епизода и пошаље их на ваше медијске сервере. Овде изаберите библиотеке и шаблоне.",
+  "tours.release0240.jobs.title": "Дуги послови су у Активности",
+  "tours.release0240.jobs.body":
     "Скенирања, премештања, транскодирања и други дуги послови приказују се изнад преузимања док се извршавају. Неуспели посао остаје ту док га не одбаците.",
-  "tours.release0234.notifications.title": "Обавештења на једном месту",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Обавештења на једном месту",
+  "tours.release0240.notifications.body":
     "Звоно чува поруке које сте затворили и приказује задатке који још раде у позадини.",
+  "tours.release0240.transcoding.title": "Транскодирање, у бета верзији",
+  "tours.release0240.transcoding.body":
+    "Сачувајте профиле транскодирања и доделите један профилу квалитета, а Scryer ће његове датотеке поново кодирати на радницима: овом серверу, рачунарима на којима ради радник или SSH хостовима. Овде додајте раднике и изаберите када раде.",
+  "tours.release0240.appearance.title": "Нови стилови и палете",
+  "tours.release0240.appearance.body":
+    "Изаберите за свој налог стил Стандардни, Четвртасти или Стакло и одаберите неку од нових палета, међу којима су Терминал, Висок контраст и неонске палете направљене за Стакло.",
   "tours.stepOf": "Корак {{current}} од {{total}}",
   "tours.skip": "Прескочи обилазак",
   "tours.back": "Назад",

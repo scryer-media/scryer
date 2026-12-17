@@ -14715,24 +14715,30 @@ const ja: LocaleDictionary = {
   "tours.onboarding.plugins.title": "プラグイン",
   "tours.onboarding.plugins.body":
     "プラグインはインデクサー、ダウンロードクライアント、通知サービスを追加します。ここでインストールと更新ができます。",
-  "tours.release0234.welcome.title": "Scryer 0.23.4 の新機能",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Scryer 0.24.0 の新機能",
+  "tours.release0240.welcome.body":
     "このリリースの主な追加機能を簡単に紹介します。いつでもスキップできます。",
-  "tours.release0234.qualityProfiles.title": "1 つのタイトルを複数の品質で保持",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.title": "1 つのタイトルを複数の品質で保持",
+  "tours.release0240.qualityProfiles.body":
     "同じタイトルの 4K と 1080p のように、ライブラリは複数の品質プロファイルごとにファイルを保持できるようになりました。ここの「追加の品質プロファイル」で追加します。",
-  "tours.release0234.filters.title": "保存できるフィルター",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "保存できるフィルター",
+  "tours.release0240.filters.body":
     "条件を組み合わせてフィルターを作り、保存できます。保存したフィルターは、カタログ、ディスカバリー、ウォンテッド、カレンダー、履歴で使えます。",
-  "tours.release0234.overlays.title": "ポスターオーバーレイ",
-  "tours.release0234.overlays.body":
-    "Scryer はポスターに品質バッジを描画し、メディアサーバーに送信できます。対象のライブラリとテンプレートはここで選びます。",
-  "tours.release0234.jobs.title": "長時間のジョブはアクティビティに表示",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "ポスターオーバーレイ",
+  "tours.release0240.overlays.body":
+    "Scryer はポスターとエピソードのタイトルカードに品質バッジを描画し、メディアサーバーに送信できます。対象のライブラリとテンプレートはここで選びます。",
+  "tours.release0240.jobs.title": "長時間のジョブはアクティビティに表示",
+  "tours.release0240.jobs.body":
     "スキャン、移動、トランスコードなどの長いジョブは、実行中にダウンロードの上に表示されます。失敗したジョブは、閉じるまでそこに残ります。",
-  "tours.release0234.notifications.title": "通知を 1 か所に",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "通知を 1 か所に",
+  "tours.release0240.notifications.body":
     "ベルには閉じたメッセージが残り、バックグラウンドで実行中のタスクも表示されます。",
+  "tours.release0240.transcoding.title": "トランスコード（ベータ）",
+  "tours.release0240.transcoding.body":
+    "トランスコードプロファイルを保存して品質プロファイルに割り当てると、Scryer がそのファイルをワーカーで再エンコードします。ワーカーにはこのサーバー、ワーカーを実行するマシン、SSH ホストを使えます。ワーカーの追加と実行時間の設定はここで行います。",
+  "tours.release0240.appearance.title": "新しいスタイルとパレット",
+  "tours.release0240.appearance.body":
+    "アカウントのスタイルを標準、スクエア、ガラスから選び、ターミナル、ハイコントラスト、ガラス向けのネオンパレットなど新しいパレットからも選べます。",
   "tours.stepOf": "ステップ {{current}} / {{total}}",
   "tours.skip": "ツアーをスキップ",
   "tours.back": "戻る",

@@ -15006,25 +15006,31 @@ const da: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Plugins tilføjer indeksere, downloadklienter og notifikationstjenester. Installer og opdater dem her.",
-  "tours.release0234.welcome.title": "Nyheder i Scryer 0.23.4",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Nyheder i Scryer 0.24.0",
+  "tours.release0240.welcome.body":
     "Et hurtigt kig på de vigtigste nyheder i denne udgave. Du kan springe det over når som helst.",
-  "tours.release0234.qualityProfiles.title":
+  "tours.release0240.qualityProfiles.title":
     "Behold en titel i flere kvaliteter",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.body":
     "Et bibliotek kan nu beholde en fil for hver af flere kvalitetsprofiler, f.eks. 4K og 1080p af samme titel. Tilføj dem her under Ekstra kvalitetsprofiler.",
-  "tours.release0234.filters.title": "Filtre, du kan gemme",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Filtre, du kan gemme",
+  "tours.release0240.filters.body":
     "Byg et filter af betingelser, og gem det til senere. Gemte filtre virker i dine kataloger, Opdagelse, Ønskede, Kalender og Historik.",
-  "tours.release0234.overlays.title": "Plakat-overlays",
-  "tours.release0234.overlays.body":
-    "Scryer kan tegne kvalitetsmærkater på dine plakater og sende dem til dine medieservere. Vælg biblioteker og skabeloner her.",
-  "tours.release0234.jobs.title": "Lange job vises i Aktivitet",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Plakat-overlays",
+  "tours.release0240.overlays.body":
+    "Scryer kan tegne kvalitetsmærkater på dine plakater og titelkort for afsnit og sende dem til dine medieservere. Vælg biblioteker og skabeloner her.",
+  "tours.release0240.jobs.title": "Lange job vises i Aktivitet",
+  "tours.release0240.jobs.body":
     "Scanninger, flytninger, transkodninger og andre lange job vises over dine downloads, mens de kører. Et job, der mislykkes, bliver stående, indtil du afviser det.",
-  "tours.release0234.notifications.title": "Notifikationer på ét sted",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Notifikationer på ét sted",
+  "tours.release0240.notifications.body":
     "Klokken gemmer de beskeder, du har lukket, og viser opgaver, der stadig kører i baggrunden.",
+  "tours.release0240.transcoding.title": "Transkodning, i beta",
+  "tours.release0240.transcoding.body":
+    "Gem transkodningsprofiler, og giv en af dem til en kvalitetsprofil, så transkoder Scryer dens filer på workers: denne server, maskiner der kører en worker, eller SSH-værter. Tilføj workers, og vælg her, hvornår de kører.",
+  "tours.release0240.appearance.title": "Nye stilarter og paletter",
+  "tours.release0240.appearance.body":
+    "Vælg stilen Standard, Firkantet eller Glas til din konto, og vælg mellem nye paletter, bl.a. Terminal, Høj kontrast og neonpaletter lavet til Glas.",
   "tours.stepOf": "Trin {{current}} af {{total}}",
   "tours.skip": "Spring rundvisningen over",
   "tours.back": "Tilbage",

@@ -15135,24 +15135,30 @@ const pl: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Wtyczki",
   "tours.onboarding.plugins.body":
     "Wtyczki dodają indeksery, klientów pobierania i usługi powiadomień. Instaluj je i aktualizuj tutaj.",
-  "tours.release0234.welcome.title": "Co nowego w Scryerze 0.23.4",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Co nowego w Scryerze 0.24.0",
+  "tours.release0240.welcome.body":
     "Szybki przegląd głównych nowości w tym wydaniu. Możesz go pominąć w każdej chwili.",
-  "tours.release0234.qualityProfiles.title": "Trzymaj tytuł w kilku jakościach",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.title": "Trzymaj tytuł w kilku jakościach",
+  "tours.release0240.qualityProfiles.body":
     "Biblioteka może teraz przechowywać plik dla każdego z kilku profili jakości, na przykład 4K i 1080p tego samego tytułu. Dodaj je tutaj, w sekcji Dodatkowe profile jakości.",
-  "tours.release0234.filters.title": "Filtry, które możesz zapisać",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Filtry, które możesz zapisać",
+  "tours.release0240.filters.body":
     "Zbuduj filtr z warunków i zapisz go na później. Zapisane filtry działają w katalogach oraz na stronach Odkrywaj, Poszukiwane, Kalendarz i Historia.",
-  "tours.release0234.overlays.title": "Nakładki na plakaty",
-  "tours.release0234.overlays.body":
-    "Scryer może rysować znaczki jakości na plakatach i wysyłać je na twoje serwery multimediów. Biblioteki i szablony wybierzesz tutaj.",
-  "tours.release0234.jobs.title": "Długie zadania w Aktywności",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Nakładki na plakaty",
+  "tours.release0240.overlays.body":
+    "Scryer może rysować znaczki jakości na plakatach i kartach tytułowych odcinków oraz wysyłać je na twoje serwery multimediów. Biblioteki i szablony wybierzesz tutaj.",
+  "tours.release0240.jobs.title": "Długie zadania w Aktywności",
+  "tours.release0240.jobs.body":
     "Skanowania, przenoszenia, transkodowania i inne długie zadania są widoczne nad pobieraniami, gdy trwają. Nieudane zadanie zostaje tam, dopóki go nie odrzucisz.",
-  "tours.release0234.notifications.title": "Powiadomienia w jednym miejscu",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Powiadomienia w jednym miejscu",
+  "tours.release0240.notifications.body":
     "Dzwonek przechowuje zamknięte wiadomości i pokazuje zadania, które wciąż działają w tle.",
+  "tours.release0240.transcoding.title": "Transkodowanie w wersji beta",
+  "tours.release0240.transcoding.body":
+    "Zapisz profile transkodowania i przypisz jeden do profilu jakości, a Scryer przekoduje jego pliki w procesach roboczych: na tym serwerze, na maszynach z procesem roboczym lub na hostach SSH. Tutaj dodasz procesy robocze i wybierzesz, kiedy działają.",
+  "tours.release0240.appearance.title": "Nowe style i palety",
+  "tours.release0240.appearance.body":
+    "Wybierz dla swojego konta styl Standardowy, Kanciasty lub Szkło i jedną z nowych palet, m.in. Terminal, Wysoki kontrast i neonowe palety stworzone dla stylu Szkło.",
   "tours.stepOf": "Krok {{current}} z {{total}}",
   "tours.skip": "Pomiń przewodnik",
   "tours.back": "Wstecz",

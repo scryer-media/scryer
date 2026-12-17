@@ -15030,25 +15030,31 @@ const fr: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Les plugins ajoutent des indexeurs, des clients de téléchargement et des services de notification. Installez-les et mettez-les à jour ici.",
-  "tours.release0234.welcome.title": "Nouveautés de Scryer 0.23.4",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Nouveautés de Scryer 0.24.0",
+  "tours.release0240.welcome.body":
     "Un rapide aperçu des principaux ajouts de cette version. Vous pouvez le passer à tout moment.",
-  "tours.release0234.qualityProfiles.title":
+  "tours.release0240.qualityProfiles.title":
     "Gardez un titre en plusieurs qualités",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.body":
     "Une bibliothèque peut désormais garder un fichier pour chacun de plusieurs profils de qualité, par exemple 4K et 1080p du même titre. Ajoutez-les ici, sous Profils de qualité supplémentaires.",
-  "tours.release0234.filters.title": "Des filtres à enregistrer",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Des filtres à enregistrer",
+  "tours.release0240.filters.body":
     "Composez un filtre à partir de conditions et enregistrez-le. Les filtres enregistrés fonctionnent dans vos catalogues, Découverte, À rechercher, Calendrier et Historique.",
-  "tours.release0234.overlays.title": "Superpositions d'affiches",
-  "tours.release0234.overlays.body":
-    "Scryer peut dessiner des badges de qualité sur vos affiches et les envoyer à vos serveurs multimédias. Choisissez ici les bibliothèques et les modèles.",
-  "tours.release0234.jobs.title": "Les tâches longues dans Activité",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Superpositions d'affiches",
+  "tours.release0240.overlays.body":
+    "Scryer peut dessiner des badges de qualité sur vos affiches et vos vignettes d'épisode et les envoyer à vos serveurs multimédias. Choisissez ici les bibliothèques et les modèles.",
+  "tours.release0240.jobs.title": "Les tâches longues dans Activité",
+  "tours.release0240.jobs.body":
     "Les analyses, déplacements, transcodages et autres tâches longues s’affichent au-dessus de vos téléchargements pendant leur exécution. Une tâche en échec y reste jusqu’à ce que vous la fermiez.",
-  "tours.release0234.notifications.title": "Vos notifications au même endroit",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Vos notifications au même endroit",
+  "tours.release0240.notifications.body":
     "La cloche conserve les messages que vous avez fermés et affiche les tâches encore en cours en arrière-plan.",
+  "tours.release0240.transcoding.title": "Transcodage, en bêta",
+  "tours.release0240.transcoding.body":
+    "Enregistrez des profils de transcodage et attribuez-en un à un profil de qualité : Scryer réencode alors ses fichiers sur des workers, que ce soit ce serveur, des machines qui exécutent un worker ou des hôtes SSH. Ajoutez des workers et choisissez ici quand ils s'exécutent.",
+  "tours.release0240.appearance.title": "Nouveaux styles et palettes",
+  "tours.release0240.appearance.body":
+    "Choisissez le style Standard, Carré ou Verre pour votre compte, et faites votre choix parmi de nouvelles palettes, dont Terminal, Contraste élevé et des palettes néon conçues pour Verre.",
   "tours.stepOf": "Étape {{current}} sur {{total}}",
   "tours.skip": "Passer la visite",
   "tours.back": "Retour",

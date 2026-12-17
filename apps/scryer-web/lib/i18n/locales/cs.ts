@@ -14473,24 +14473,30 @@ const cs: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Pluginy",
   "tours.onboarding.plugins.body":
     "Pluginy přidávají indexery, klienty pro stahování a služby oznámení. Zde je instalujete a aktualizujete.",
-  "tours.release0234.welcome.title": "Co je nového ve Scryeru 0.23.4",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Co je nového ve Scryeru 0.24.0",
+  "tours.release0240.welcome.body":
     "Rychlý pohled na hlavní novinky tohoto vydání. Můžete ho kdykoli přeskočit.",
-  "tours.release0234.qualityProfiles.title": "Mějte titul ve více kvalitách",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.title": "Mějte titul ve více kvalitách",
+  "tours.release0240.qualityProfiles.body":
     "Knihovna teď může uchovávat soubor pro každý z několika profilů kvality, například 4K i 1080p téhož titulu. Přidejte je zde v části Doplňkové profily kvality.",
-  "tours.release0234.filters.title": "Filtry, které si uložíte",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Filtry, které si uložíte",
+  "tours.release0240.filters.body":
     "Sestavte filtr z podmínek a uložte si ho. Uložené filtry fungují v katalozích, v Objevování, Požadovaných, Kalendáři i Historii.",
-  "tours.release0234.overlays.title": "Překryvy plakátů",
-  "tours.release0234.overlays.body":
-    "Scryer umí na plakáty kreslit odznaky kvality a odesílat je na vaše mediální servery. Knihovny a šablony vyberete zde.",
-  "tours.release0234.jobs.title": "Dlouhé úlohy jsou v Aktivitě",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Překryvy plakátů",
+  "tours.release0240.overlays.body":
+    "Scryer umí kreslit odznaky kvality na plakáty a titulní karty epizod a odesílat je na vaše mediální servery. Knihovny a šablony vyberete zde.",
+  "tours.release0240.jobs.title": "Dlouhé úlohy jsou v Aktivitě",
+  "tours.release0240.jobs.body":
     "Skenování, přesuny, překódování a další dlouhé úlohy se během běhu zobrazují nad stahováním. Úloha, která selže, tam zůstane, dokud ji nezavřete.",
-  "tours.release0234.notifications.title": "Oznámení na jednom místě",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Oznámení na jednom místě",
+  "tours.release0240.notifications.body":
     "Zvonek uchovává zprávy, které jste zavřeli, a ukazuje úlohy, které stále běží na pozadí.",
+  "tours.release0240.transcoding.title": "Překódování v betaverzi",
+  "tours.release0240.transcoding.body":
+    "Uložte profily překódování a přiřaďte jeden profilu kvality. Scryer pak jeho soubory překóduje na workerech: na tomto serveru, na strojích s workerem nebo na SSH hostitelích. Workery a dobu jejich běhu nastavíte zde.",
+  "tours.release0240.appearance.title": "Nové styly a palety",
+  "tours.release0240.appearance.body":
+    "Zvolte pro svůj účet styl Standardní, Hranatý nebo Sklo a vyberte si z nových palet, mezi nimi Terminál, Vysoký kontrast a neonové palety určené pro Sklo.",
   "tours.stepOf": "Krok {{current}} z {{total}}",
   "tours.skip": "Přeskočit prohlídku",
   "tours.back": "Zpět",

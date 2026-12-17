@@ -15307,25 +15307,31 @@ const ro: LocaleDictionary = {
   "tours.onboarding.plugins.title": "Pluginuri",
   "tours.onboarding.plugins.body":
     "Pluginurile adaugă indexatori, clienți de descărcare și servicii de notificare. Instalați-le și actualizați-le aici.",
-  "tours.release0234.welcome.title": "Noutăți în Scryer 0.23.4",
-  "tours.release0234.welcome.body":
+  "tours.release0240.welcome.title": "Noutăți în Scryer 0.24.0",
+  "tours.release0240.welcome.body":
     "O privire rapidă asupra principalelor noutăți din această versiune. O puteți omite oricând.",
-  "tours.release0234.qualityProfiles.title":
+  "tours.release0240.qualityProfiles.title":
     "Păstrați un titlu în mai multe calități",
-  "tours.release0234.qualityProfiles.body":
+  "tours.release0240.qualityProfiles.body":
     "O bibliotecă poate păstra acum câte un fișier pentru fiecare dintre mai multe profiluri de calitate, de exemplu 4K și 1080p ale aceluiași titlu. Adăugați-le aici, la Profiluri de calitate suplimentare.",
-  "tours.release0234.filters.title": "Filtre pe care le puteți salva",
-  "tours.release0234.filters.body":
+  "tours.release0240.filters.title": "Filtre pe care le puteți salva",
+  "tours.release0240.filters.body":
     "Construiți un filtru din condiții și salvați-l pentru mai târziu. Filtrele salvate funcționează în cataloage, Descoperire, Dorite, Calendar și Istoric.",
-  "tours.release0234.overlays.title": "Suprapuneri pe postere",
-  "tours.release0234.overlays.body":
-    "Scryer poate desena insigne de calitate pe postere și le poate trimite către serverele media. Alegeți aici bibliotecile și șabloanele.",
-  "tours.release0234.jobs.title": "Sarcinile lungi apar în Activitate",
-  "tours.release0234.jobs.body":
+  "tours.release0240.overlays.title": "Suprapuneri pe postere",
+  "tours.release0240.overlays.body":
+    "Scryer poate desena insigne de calitate pe postere și pe cardurile de titlu ale episoadelor și le poate trimite către serverele media. Alegeți aici bibliotecile și șabloanele.",
+  "tours.release0240.jobs.title": "Sarcinile lungi apar în Activitate",
+  "tours.release0240.jobs.body":
     "Scanările, mutările, transcodările și alte sarcini lungi apar deasupra descărcărilor cât timp rulează. O sarcină eșuată rămâne acolo până când o respingeți.",
-  "tours.release0234.notifications.title": "Notificări într-un singur loc",
-  "tours.release0234.notifications.body":
+  "tours.release0240.notifications.title": "Notificări într-un singur loc",
+  "tours.release0240.notifications.body":
     "Clopoțelul păstrează mesajele pe care le-ați închis și arată sarcinile care rulează încă în fundal.",
+  "tours.release0240.transcoding.title": "Transcodare, în beta",
+  "tours.release0240.transcoding.body":
+    "Salvați profiluri de transcodare și atribuiți unul unui profil de calitate, iar Scryer îi recodează fișierele pe lucrători: acest server, mașini care rulează un lucrător sau gazde SSH. Adăugați aici lucrători și alegeți când rulează.",
+  "tours.release0240.appearance.title": "Stiluri și palete noi",
+  "tours.release0240.appearance.body":
+    "Alegeți pentru contul dvs. stilul Standard, Pătrat sau Sticlă și alegeți dintre paletele noi, printre care Terminal, Contrast ridicat și palete neon create pentru Sticlă.",
   "tours.stepOf": "Pasul {{current}} din {{total}}",
   "tours.skip": "Sari peste tur",
   "tours.back": "Înapoi",
