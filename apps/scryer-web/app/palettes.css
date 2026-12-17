@@ -2033,6 +2033,15 @@ html[data-style="GLASS"] [data-slot="switch"][data-state="checked"] {
   border-color: transparent !important;
 }
 
+/* The thumb is painted with the page ground, which is glass here; it stays
+   a solid knob so the switch's position reads at a glance. */
+html[data-style="GLASS"] [data-slot="switch"] > [data-slot="switch-thumb"] {
+  background: #ffffff !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
 /* Groups framed in the accent (segmented filters, view toggles) become
    grey segmented controls, as on macOS. */
 html[data-style="GLASS"] [class*="border-[rgba(var(--scry-accent-rgb),0.55)]"] {
