@@ -478,7 +478,7 @@ export function TitleOptionsSettingsGrid({
               >
                 <SelectTrigger
                   id={`${idPrefix}-minimum-availability`}
-                  className="ml-auto h-9 w-[70%]"
+                  className="ml-auto h-9 w-full max-w-72"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -512,7 +512,7 @@ export function TitleOptionsSettingsGrid({
             >
               <SelectTrigger
                 id={`${idPrefix}-quality-profile`}
-                className="ml-auto h-9 w-[70%]"
+                className="ml-auto h-9 w-full max-w-72"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -585,7 +585,7 @@ export function TitleOptionsSettingsGrid({
               >
                 <SelectTrigger
                   id={`${idPrefix}-root-folder`}
-                  className="ml-auto h-9 w-[70%] font-[family-name:var(--font-code)] text-sm"
+                  className="ml-auto h-9 w-full max-w-72 font-[family-name:var(--font-code)] text-sm"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -628,7 +628,7 @@ export function TitleOptionsSettingsGrid({
               >
                 <SelectTrigger
                   id={`${idPrefix}-season-folder`}
-                  className="ml-auto h-9 w-[70%]"
+                  className="ml-auto h-9 w-full max-w-72"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -662,7 +662,7 @@ export function TitleOptionsSettingsGrid({
                 compact
                 disabled={audioSaving}
                 className="!flex w-full justify-end"
-                buttonClassName="w-[70%]"
+                buttonClassName="w-full max-w-72"
               />
             </div>
           </SettingsRow>
@@ -677,7 +677,7 @@ export function TitleOptionsSettingsGrid({
                 : effectivePreferredAudioLanguages
             }
           >
-            <div className="ml-auto w-[70%] space-y-1">
+            <div className="ml-auto w-full max-w-72 space-y-1">
               <PreferredAudioLanguageList
                 value={preferredAudioLanguages}
                 onChange={(codes) =>
@@ -718,7 +718,7 @@ export function TitleOptionsSettingsGrid({
                 : formatSearchLanguageLabels(searchLanguages)
             }
           >
-            <div className="ml-auto w-[70%] space-y-1">
+            <div className="ml-auto w-full max-w-72 space-y-1">
               <SearchLanguagePicker
                 value={searchLanguages}
                 onChange={(codes) =>
@@ -750,7 +750,7 @@ export function TitleOptionsSettingsGrid({
             <Input
               key={searchAliases.join("\n")}
               defaultValue={searchAliases.join("; ")}
-              className="ml-auto block h-9 w-[70%]"
+              className="ml-auto block h-9 w-full max-w-72"
               disabled={saving}
               aria-label={t("settings.searchAliases")}
               placeholder={t("settings.searchAliasesHelp")}
@@ -782,7 +782,7 @@ export function TitleOptionsSettingsGrid({
             >
               <SelectTrigger
                 id={`${idPrefix}-metadata-language`}
-                className="ml-auto h-9 w-[70%]"
+                className="ml-auto h-9 w-full max-w-72"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -821,7 +821,7 @@ export function TitleOptionsSettingsGrid({
               >
                 <SelectTrigger
                   id={`${idPrefix}-release-numbering`}
-                  className="ml-auto h-9 w-[70%]"
+                  className="ml-auto h-9 w-full max-w-72"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -869,7 +869,7 @@ export function TitleOptionsSettingsGrid({
               >
                 <SelectTrigger
                   id={`${idPrefix}-library-numbering`}
-                  className="ml-auto h-9 w-[70%]"
+                  className="ml-auto h-9 w-full max-w-72"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -907,7 +907,7 @@ export function TitleOptionsSettingsGrid({
                 >
                   <SelectTrigger
                     id={`${idPrefix}-filler-policy`}
-                    className="ml-auto h-9 w-[70%]"
+                    className="ml-auto h-9 w-full max-w-72"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -941,7 +941,7 @@ export function TitleOptionsSettingsGrid({
                 >
                   <SelectTrigger
                     id={`${idPrefix}-recap-policy`}
-                    className="ml-auto h-9 w-[70%]"
+                    className="ml-auto h-9 w-full max-w-72"
                   >
                     <SelectValue />
                   </SelectTrigger>
