@@ -435,6 +435,7 @@ impl AppUseCase {
         drop(proxy_assignment);
         info!(ssh_host_id = %host.id, "registered an SSH transcode host");
         self.reconcile_ssh_workers_after_change().await;
+        self.transcode_queue().note_workers_changed();
         // The dispatcher acts on host changes at its next pass: wake it.
         self.ring_transcode_queue();
         self.transcode_ssh_host_view(host).await
@@ -480,6 +481,7 @@ impl AppUseCase {
             .await?;
         drop(proxy_assignment);
         self.reconcile_ssh_workers_after_change().await;
+        self.transcode_queue().note_workers_changed();
         self.ring_transcode_queue();
         self.transcode_ssh_host_view(host).await
     }
@@ -517,6 +519,7 @@ impl AppUseCase {
         // A host turned off has its worker stopped, which gives its running
         // job back at once, with no loss counted.
         self.reconcile_ssh_workers_after_change().await;
+        self.transcode_queue().note_workers_changed();
         host.is_enabled = enabled;
         host.updated_at = now;
         self.transcode_ssh_host_view(host).await
@@ -533,6 +536,7 @@ impl AppUseCase {
         // The host's worker goes with it.
         self.remove_ssh_worker_after_host_removed(id);
         info!(ssh_host_id = %id, "removed an SSH transcode host");
+        self.transcode_queue().note_workers_changed();
         self.ring_transcode_queue();
         Ok(())
     }

@@ -756,6 +756,11 @@ export const localTranscodeWorkerChangedSubscription = `subscription LocalTransc
   localTranscodeWorkerChanged
 }`;
 
+/** Rings when the lists of workers or SSH hosts may read differently. */
+export const transcodeWorkersChangedSubscription = `subscription TranscodeWorkersChanged {
+  transcodeWorkersChanged
+}`;
+
 export const transcodeWorkersQuery = `query TranscodeWorkers {
   transcodeWorkers {
     latestVersion

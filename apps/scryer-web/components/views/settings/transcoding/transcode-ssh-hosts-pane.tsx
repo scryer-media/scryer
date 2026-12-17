@@ -1,5 +1,5 @@
 import { ChevronRight, Edit, Plus, Trash2, TriangleAlert } from "lucide-react";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useClient } from "urql";
 import { AddNewButton } from "@/components/common/add-new-button";
@@ -59,8 +59,10 @@ import {
 } from "@/lib/graphql/transcode-ssh-hosts";
 import {
   transcodeSshProxyOptionsQuery,
+  transcodeWorkersChangedSubscription,
   type TranscodeSshProxyOption,
 } from "@/lib/graphql/transcoding";
+import { useRefreshOnChange } from "@/lib/hooks/use-refresh-on-change";
 import { cn } from "@/lib/utils";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -174,8 +176,9 @@ export function TranscodeSshHostsPane({
     () => new Map(),
   );
 
+  const shown = useRef(false);
+
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const [hostsResult, proxiesResult] = await Promise.all([
         client
@@ -201,7 +204,10 @@ export function TranscodeSshHostsPane({
           .filter((proxy) => proxy.providerType === SSH_TUNNEL_PROVIDER)
           .sort((a, b) => a.name.localeCompare(b.name)),
       );
+      shown.current = true;
     } catch (error) {
+      // The list on screen stays, and the next change reads it again.
+      if (shown.current) return;
       setGlobalStatus(
         transcodeErrorMessage(error, t, t("status.failedToLoad")),
         { level: "ERROR" },
@@ -211,9 +217,11 @@ export function TranscodeSshHostsPane({
     }
   }, [client, setGlobalStatus, t]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useRefreshOnChange({
+    subscription: transcodeWorkersChangedSubscription,
+    requestKey: "transcodeWorkersChanged.sshHosts",
+    refresh: load,
+  });
 
   const replaceHost = (host: TranscodeSshHost) =>
     setHosts((current) =>
@@ -349,8 +357,6 @@ export function TranscodeSshHostsPane({
       setGlobalStatus(t("transcoding.sshHosts.resetWorkerKeyDone"), {
         level: "SUCCESS",
       });
-      // The worker's connection ended; read the hosts as they are now.
-      void load();
     } catch (error) {
       fail(error);
     } finally {

@@ -231,6 +231,7 @@ impl AppUseCase {
                 );
                 let parked = self.transcode_worker_parked_count(worker_id).await?;
                 self.transcode_worker_parked_gauge(worker_id, parked);
+                self.transcode_queue().note_workers_changed();
                 if let Err(refused) = worker_accepts_dispatch(parked) {
                     warn!(
                         worker_id = %worker_id,
@@ -424,6 +425,7 @@ impl AppUseCase {
         if !released {
             return Err(not_parked(worker_id, job_id));
         }
+        self.transcode_queue().note_workers_changed();
         let told = self
             .services
             .config

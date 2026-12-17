@@ -703,6 +703,20 @@ impl AppUseCase {
         self.transcode_queue().local.worker.subscribe()
     }
 
+    /// Rung whenever what [`Self::list_transcode_workers`] or the list of
+    /// SSH hosts answers may have changed: a worker connected, disconnected,
+    /// checked in or reported a new status, a host's worker ended or waits
+    /// to start again, or an administrator changed one.
+    pub fn subscribe_transcode_workers(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.transcode_queue().subscribe_workers()
+    }
+
+    /// Say that what a worker shows may have changed. Called by the link for
+    /// what it alone holds: connections and heartbeats. No write.
+    pub fn transcode_workers_changed(&self) {
+        self.transcode_queue().note_workers_changed();
+    }
+
     /// Every registered worker, with the newest release as last looked up.
     /// A worker Scryer starts itself is shown with what starts it, not here.
     pub async fn list_transcode_workers(&self, actor: &User) -> AppResult<TranscodeWorkers> {
@@ -861,6 +875,7 @@ impl AppUseCase {
             .enrolment_string(&token);
         let mut worker = view(worker, None, &latest, now);
         worker.parked_jobs = Some(0);
+        self.transcode_queue().note_workers_changed();
         Ok(RegisteredTranscodeWorker {
             worker,
             enrolment_token: token,
@@ -883,6 +898,7 @@ impl AppUseCase {
             .transcode_workers
             .rename(id, &name)
             .await?;
+        self.transcode_queue().note_workers_changed();
         self.transcode_worker_view(id).await
     }
 
@@ -912,6 +928,7 @@ impl AppUseCase {
             .end_connections(id)
             .await;
         info!(worker_id = %id, "revoked a transcode worker");
+        self.transcode_queue().note_workers_changed();
         self.ring_transcode_queue();
         self.transcode_worker_view(id).await
     }
@@ -930,6 +947,7 @@ impl AppUseCase {
         self.services.config.transcode_worker_metrics.forget(id);
         metrics::set_parked_jobs(id, 0);
         info!(worker_id = %id, "removed a transcode worker");
+        self.transcode_queue().note_workers_changed();
         self.ring_transcode_queue();
         Ok(())
     }
@@ -991,6 +1009,7 @@ impl AppUseCase {
         match &outcome {
             WorkerEnrolOutcome::Enrolled(worker_id) => {
                 info!(worker_id = %worker_id, "a transcode worker enrolled");
+                self.transcode_queue().note_workers_changed();
             }
             refused => info!(outcome = ?refused, "refused a transcode worker enrolment"),
         }
@@ -1009,7 +1028,9 @@ impl AppUseCase {
             .config
             .transcode_workers
             .record_heartbeat(worker_id, at)
-            .await
+            .await?;
+        self.transcode_queue().note_workers_changed();
+        Ok(())
     }
 
     /// Record a worker's check-in. Called by the link; the worker is
@@ -1064,6 +1085,7 @@ impl AppUseCase {
         if local_ffmpeg::is_local(worker_id) {
             self.transcode_queue().local.worker.ring();
         }
+        self.transcode_queue().note_workers_changed();
         Ok(())
     }
 

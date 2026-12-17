@@ -2127,7 +2127,19 @@ async fn a_worker_failing_passes_on_different_jobs_is_set_aside_until_it_checks_
         queue.note_failed_pass(&worker, "job-a");
     }
     assert!(!queue.worker_parked_for_failures(&worker));
+    let mut changed = f.app.subscribe_transcode_workers();
+    changed.borrow_and_update();
     queue.note_failed_pass(&worker, "job-b");
+    assert!(
+        changed.has_changed().unwrap(),
+        "the worker lists hear of it"
+    );
+    changed.borrow_and_update();
+    queue.note_failed_pass(&worker, "job-b");
+    assert!(
+        !changed.has_changed().unwrap(),
+        "a further failure changes nothing shown"
+    );
     assert_eq!(
         reason(f.app.transcode_worker_views_for_dispatch().await.unwrap()),
         Some(crate::transcoding::workers::refusal::PARKED_AFTER_FAILED_PASSES)
@@ -2137,7 +2149,9 @@ async fn a_worker_failing_passes_on_different_jobs_is_set_aside_until_it_checks_
     f.pass().await;
     assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
 
+    changed.borrow_and_update();
     f.app.transcode_worker_probed(&worker);
+    assert!(changed.has_changed().unwrap(), "and of its return");
     assert_eq!(
         reason(f.app.transcode_worker_views_for_dispatch().await.unwrap()),
         None

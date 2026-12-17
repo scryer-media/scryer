@@ -171,13 +171,22 @@ impl Registry {
         })
     }
 
-    /// A heartbeat arrived: kept in memory only.
-    pub fn heartbeat(&self, id: ConnectionId, status: WorkerLiveStatus, now: DateTime<Utc>) {
+    /// A heartbeat arrived: kept in memory only. Returns whether its status
+    /// differs from the connection's last one.
+    pub fn heartbeat(
+        &self,
+        id: ConnectionId,
+        status: WorkerLiveStatus,
+        now: DateTime<Utc>,
+    ) -> bool {
         let mut inner = self.lock();
-        if let Some(connection) = inner.connections.get_mut(&id) {
-            connection.last_seen = now;
-            connection.status = Some(status);
-        }
+        let Some(connection) = inner.connections.get_mut(&id) else {
+            return false;
+        };
+        connection.last_seen = now;
+        let changed = connection.status.as_ref() != Some(&status);
+        connection.status = Some(status);
+        changed
     }
 
     /// A check-in arrived with facts hashing to `digest`, saying whether

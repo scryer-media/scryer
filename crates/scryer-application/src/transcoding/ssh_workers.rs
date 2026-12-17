@@ -203,6 +203,7 @@ impl AppUseCase {
             .ok_or_else(|| crate::transcoding::ssh_hosts::not_found(host_id))?;
         self.reset_started_worker_key(&executor_id(host_id)).await?;
         info!(ssh_host_id = %host_id, user_id = %actor.id, "reset the key of an SSH host's transcode worker");
+        self.transcode_queue().note_workers_changed();
         // A worker that ended on the old key is not started again by its
         // loop: stop it and start it afresh.
         let app = self.clone();
@@ -447,6 +448,7 @@ impl StartedWorkerRunner for SshWorkerRunner {
                 state.last_exit_reason = reason;
                 state.last_exit_message = message;
             });
+        self.app.transcode_queue().note_workers_changed();
     }
 
     fn waiting(&self, until: Option<chrono::DateTime<chrono::Utc>>) {
@@ -456,6 +458,7 @@ impl StartedWorkerRunner for SshWorkerRunner {
             .update_state(&executor_id(&self.host.id), |state| {
                 state.starting_again_at = until;
             });
+        self.app.transcode_queue().note_workers_changed();
     }
 }
 

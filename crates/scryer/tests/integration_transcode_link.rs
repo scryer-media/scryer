@@ -490,9 +490,24 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
         seq: 1,
         status: status(1, vec![Problem::new(ProblemCode::ScratchBelowFloor)]),
     };
+    let mut changed = ctx.app.subscribe_transcode_workers();
+    changed.borrow_and_update();
     assert_eq!(
         call(&first.send, &Route::Heartbeat, heartbeat.encode().unwrap()).await,
         (204, None)
+    );
+    assert!(
+        changed.has_changed().expect("the signal is open"),
+        "a new status is signalled"
+    );
+    changed.borrow_and_update();
+    assert_eq!(
+        call(&first.send, &Route::Heartbeat, heartbeat.encode().unwrap()).await,
+        (204, None)
+    );
+    assert!(
+        !changed.has_changed().expect("the signal is open"),
+        "the same status again is not"
     );
     let view = listed(&ctx, &admin, &worker).await;
     assert_eq!(

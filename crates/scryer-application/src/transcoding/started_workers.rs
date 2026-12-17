@@ -637,6 +637,7 @@ impl AppUseCase {
             }
             started.forget_state(&executor_id);
         }
+        self.transcode_queue().note_workers_changed();
     }
 }
 

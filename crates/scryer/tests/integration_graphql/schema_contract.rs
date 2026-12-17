@@ -1277,7 +1277,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `waitingTranscodeJobsChanged`: 19->20.
     // The transcoding settings follow Scryer's own worker through
     // `localTranscodeWorkerChanged`: 20->21.
-    assert_eq!(subscription_field_count, 21);
+    // The lists of transcode workers and SSH hosts follow
+    // `transcodeWorkersChanged`: 21->22.
+    assert_eq!(subscription_field_count, 22);
     // Indexer search: the query subject on the interactive-search
     // job and the unlinked grab add the types below on top of the proxies
     // census. Combined with the location-surface fold above, the totals are

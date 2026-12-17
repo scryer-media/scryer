@@ -229,6 +229,9 @@ pub struct TranscodeQueue {
     /// Bumped whenever the jobs no run shows change: one is queued, starts,
     /// ends, is paused or resumed, or waits for something else.
     waiting_changed: tokio::sync::watch::Sender<u64>,
+    /// Bumped whenever what the lists of workers and SSH hosts show may have
+    /// changed.
+    workers_changed: tokio::sync::watch::Sender<u64>,
     /// The workers Scryer starts itself and keeps running.
     pub(crate) started: crate::transcoding::started_workers::StartedWorkers,
     /// Scryer's own worker: its supervisor, and the managed ffmpeg's install.
@@ -416,6 +419,18 @@ impl TranscodeQueue {
     /// Changes to the jobs no run shows, as a count that grows.
     pub fn subscribe_waiting(&self) -> tokio::sync::watch::Receiver<u64> {
         self.waiting_changed.subscribe()
+    }
+
+    /// What the lists of workers and SSH hosts show may have changed.
+    pub(crate) fn note_workers_changed(&self) {
+        self.workers_changed
+            .send_modify(|version| *version = version.wrapping_add(1));
+    }
+
+    /// Changes to what the lists of workers and SSH hosts show, as a count
+    /// that grows.
+    pub(crate) fn subscribe_workers(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.workers_changed.subscribe()
     }
 
     fn waiting_for(&self) -> std::sync::MutexGuard<'_, HashMap<String, &'static str>> {
@@ -638,9 +653,15 @@ impl TranscodeQueue {
             .lock()
             .unwrap_or_else(|poison| poison.into_inner());
         let streak = failing.entry(worker_id.to_string()).or_default();
+        let was_parked = streak.parks();
         streak.passes = streak.passes.saturating_add(1);
         if streak.jobs.len() < WORKER_FAILED_PASS_LIMIT as usize {
             streak.jobs.insert(job_id.to_string());
+        }
+        let parks = streak.parks() && !was_parked;
+        drop(failing);
+        if parks {
+            self.note_workers_changed();
         }
     }
 
@@ -655,6 +676,7 @@ impl TranscodeQueue {
             .is_some_and(|streak| streak.parks());
         if was_parked {
             self.ring();
+            self.note_workers_changed();
         }
     }
 
