@@ -304,21 +304,27 @@ function HoneycombCanvas({
       window.clearTimeout(timer);
       cancelAnimationFrame(frame);
     };
-    // Timers keep running in a hidden tab, so the loop stops itself there.
-    const onVisibility = () => {
+    // The loop runs only while the page is in front: it stops in a hidden
+    // tab, where timers keep running, and in a window without focus.
+    const active = () => !document.hidden && document.hasFocus();
+    const onActivity = () => {
       stop();
-      if (!document.hidden) frame = requestAnimationFrame(tick);
+      if (active()) frame = requestAnimationFrame(tick);
     };
 
     resize();
     window.addEventListener("resize", resize);
     if (!still) {
-      document.addEventListener("visibilitychange", onVisibility);
-      if (!document.hidden) frame = requestAnimationFrame(tick);
+      document.addEventListener("visibilitychange", onActivity);
+      window.addEventListener("focus", onActivity);
+      window.addEventListener("blur", onActivity);
+      if (active()) frame = requestAnimationFrame(tick);
     }
     return () => {
       window.removeEventListener("resize", resize);
-      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("visibilitychange", onActivity);
+      window.removeEventListener("focus", onActivity);
+      window.removeEventListener("blur", onActivity);
       stop();
     };
   }, [cells, dark, scheme, still]);
