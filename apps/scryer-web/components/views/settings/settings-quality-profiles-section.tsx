@@ -1119,12 +1119,10 @@ export function SettingsQualityProfilesSection({
                                   <span className="flex-1 text-xs">
                                     {getQualityTierLabel(qualityTier)}
                                   </span>
-                                  <Button
-                                    type="button"
-                                    variant="secondary"
-                                    size="sm"
+                                  <IconButton
+                                    tone="reorder"
                                     disabled={index === 0}
-                                    aria-label={t(
+                                    label={t(
                                       "qualityProfile.moveQualityTierUp",
                                       {
                                         value: getQualityTierLabel(qualityTier),
@@ -1138,16 +1136,14 @@ export function SettingsQualityProfilesSection({
                                       className="h-4 w-4"
                                       aria-hidden="true"
                                     />
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="secondary"
-                                    size="sm"
+                                  </IconButton>
+                                  <IconButton
+                                    tone="reorder"
                                     disabled={
                                       index ===
                                       activeQualityProfileTierOptions.length - 1
                                     }
-                                    aria-label={t(
+                                    label={t(
                                       "qualityProfile.moveQualityTierDown",
                                       {
                                         value: getQualityTierLabel(qualityTier),
@@ -1161,27 +1157,28 @@ export function SettingsQualityProfilesSection({
                                       className="h-4 w-4"
                                       aria-hidden="true"
                                     />
-                                  </Button>
-                                  <Button
+                                  </IconButton>
+                                  <IconButton
                                     id={selectorId(
                                       "settings-quality-profile-tier-remove",
                                       qualityTier,
                                     )}
-                                    type="button"
-                                    variant="destructive"
-                                    size="sm"
+                                    tone="delete"
                                     onClick={() =>
                                       removeQualityTier(qualityTier)
                                     }
-                                    aria-label={t(
+                                    label={t(
                                       "qualityProfile.removeQualityTier",
                                       {
                                         value: getQualityTierLabel(qualityTier),
                                       },
                                     )}
                                   >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
+                                    <Trash2
+                                      className="h-4 w-4"
+                                      aria-hidden="true"
+                                    />
+                                  </IconButton>
                                 </div>
                               ),
                             )
@@ -1243,23 +1240,23 @@ export function SettingsQualityProfilesSection({
                                 <span className="flex-1 text-xs">
                                   {option.label}
                                 </span>
-                                <Button
+                                <IconButton
                                   id={selectorId(
                                     "settings-quality-profile-tier-add",
                                     option.value,
                                   )}
-                                  type="button"
-                                  variant="secondary"
-                                  size="sm"
+                                  tone="auto"
+                                  className="shrink-0"
                                   onClick={() => addQualityTier(option.value)}
-                                  className="border border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)] hover:border-[var(--scry-success-border-strong)] hover:bg-[var(--scry-success-bg-strong)] hover:text-[var(--scry-success-text)]"
-                                  aria-label={t(
-                                    "qualityProfile.addQualityTier",
-                                    { value: option.label },
-                                  )}
+                                  label={t("qualityProfile.addQualityTier", {
+                                    value: option.label,
+                                  })}
                                 >
-                                  <Plus className="h-4 w-4" />
-                                </Button>
+                                  <Plus
+                                    className="h-4 w-4"
+                                    aria-hidden="true"
+                                  />
+                                </IconButton>
                               </div>
                             ))
                           )}
