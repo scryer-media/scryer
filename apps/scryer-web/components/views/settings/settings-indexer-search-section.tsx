@@ -362,7 +362,10 @@ function QueryCard({
   return (
     <div className="mb-3.5 rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surf)] p-4">
       <div className="flex flex-wrap items-center gap-2.5">
-        <div className="flex h-[46px] min-w-[280px] flex-1 items-center gap-2.5 rounded-[11px] border border-[var(--scry-baccent)] bg-well px-3.5 shadow-[0_0_0_3px_rgba(var(--scry-accent-rgb),0.10)]">
+        <div
+          data-slot="input-group"
+          className="flex h-[46px] min-w-[280px] flex-1 items-center gap-2.5 rounded-[11px] border border-[var(--scry-baccent)] bg-well px-3.5 shadow-[0_0_0_3px_rgba(var(--scry-accent-rgb),0.10)]"
+        >
           <Search className="h-[17px] w-[17px] shrink-0 text-[var(--scry-accent-text)]" />
           <Input
             id="indexer-search-query"
@@ -459,6 +462,8 @@ function QueryCard({
         <button
           id="indexer-search-advanced-toggle"
           type="button"
+          data-slot="button"
+          data-variant="outline"
           aria-expanded={advancedOpen}
           onClick={() => onAdvancedOpenChange(!advancedOpen)}
           className={cn(
@@ -476,6 +481,8 @@ function QueryCard({
             <button
               id="indexer-search-saved"
               type="button"
+              data-slot="button"
+              data-variant="outline"
               className={chipClassName}
             >
               <Bookmark className="h-3.5 w-3.5 text-[var(--scry-faint)]" />

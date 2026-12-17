@@ -2,6 +2,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { useTranslate } from "@/lib/context/translate-context";
 import { Button } from "@/components/ui/button";
+import { selectTriggerClassName } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Input,
@@ -582,11 +583,11 @@ export const IndexerCategoryPicker = React.memo(function IndexerCategoryPicker({
 
   return (
     <div ref={pickerRef} className="relative inline-block w-full">
-      <Button
+      <button
         id={triggerId}
         type="button"
-        variant="secondary"
-        className="h-auto w-full justify-between gap-2 border border-input bg-field px-3 py-2 text-sm"
+        data-slot="select-trigger"
+        className={selectTriggerClassName({ className: "w-full" })}
         onClick={() => setIsOpen((previous) => !previous)}
         disabled={disabled}
         aria-label={categoriesLabel || t("settings.indexerRoutingCategories")}
@@ -598,9 +599,9 @@ export const IndexerCategoryPicker = React.memo(function IndexerCategoryPicker({
             t("settings.indexerRoutingCategoriesPlaceholder")}
         </span>
         <ChevronDown
-          className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`}
+          className={`h-4 w-4 shrink-0 text-[var(--scry-faint)] transition-transform ${isOpen ? "rotate-180" : ""}`}
         />
-      </Button>
+      </button>
       {floatingPanel}
     </div>
   );

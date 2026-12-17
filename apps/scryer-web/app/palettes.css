@@ -2152,6 +2152,20 @@ html[data-style="GLASS"]
   background: var(--glass-field) !important;
 }
 
+/* A field drawn by its own wrapper (an icon, the input and a clear button
+   in one box) is one capsule; the bare input inside it stays clear. */
+html[data-style="GLASS"] [data-slot="input-group"] {
+  border-color: var(--glass-rim);
+  border-radius: 9999px;
+  background: var(--glass-field);
+  box-shadow: inset 0 1px 0 var(--glass-edge);
+}
+
+html[data-style="GLASS"] [data-slot="input-group"] [data-slot="input"] {
+  background: transparent !important;
+  border-radius: 0;
+}
+
 /* Switches fill with the accent when on. */
 html[data-style="GLASS"] [data-slot="switch"][data-state="checked"] {
   background: var(--scry-accent) !important;
