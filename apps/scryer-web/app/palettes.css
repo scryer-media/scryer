@@ -1263,9 +1263,9 @@ html.dark[data-palette="SYNTHWAVE"] {
   --scry-muted: color-mix(in srgb, var(--palette-ink) 62%, transparent);
 }
 
-/* Under Glass, the wave palettes are neutral glass over layered bands in
-   their own tones, with hard edges and no glow, so the glass has shapes to
-   blur. */
+/* Under Glass, the wave palettes are glass tinted with their own surface
+   colour over layered bands in their own tones, with hard edges and no
+   glow, so the glass has shapes to blur. */
 html[data-style="GLASS"]:is(
     [data-palette="ARCTIC"],
     [data-palette="DUNE"],
@@ -1273,11 +1273,12 @@ html[data-style="GLASS"]:is(
     [data-palette="DUSK"],
     [data-palette="LAGOON"]
   ) {
-  --palette-page: #eef0f7;
-  --palette-surface: #ffffff;
-  --scry-muted: rgba(60, 60, 67, 0.62);
-  --glass-tint: rgba(255, 255, 255, 0.42);
-  --glass-tint-strong: rgba(255, 255, 255, 0.5);
+  --glass-tint: color-mix(in srgb, var(--palette-surface) 42%, transparent);
+  --glass-tint-strong: color-mix(
+    in srgb,
+    var(--palette-surface) 50%,
+    transparent
+  );
   --glass-field: rgba(118, 118, 128, 0.12);
   --glass-line: rgba(29, 29, 31, 0.1);
   --glass-hover: rgba(29, 29, 31, 0.06);
@@ -1291,11 +1292,12 @@ html.dark[data-style="GLASS"]:is(
     [data-palette="DUSK"],
     [data-palette="LAGOON"]
   ) {
-  --palette-page: #121215;
-  --palette-surface: #1f1f23;
-  --scry-muted: rgba(235, 235, 245, 0.6);
-  --glass-tint: rgba(40, 40, 44, 0.34);
-  --glass-tint-strong: rgba(30, 30, 34, 0.42);
+  --glass-tint: color-mix(in srgb, var(--palette-surface) 40%, transparent);
+  --glass-tint-strong: color-mix(
+    in srgb,
+    var(--palette-surface) 50%,
+    transparent
+  );
   --glass-field: rgba(118, 118, 128, 0.24);
   --glass-line: rgba(255, 255, 255, 0.1);
   --glass-hover: rgba(255, 255, 255, 0.07);
