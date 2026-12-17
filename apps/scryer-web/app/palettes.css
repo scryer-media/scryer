@@ -2036,6 +2036,14 @@ html[data-style="GLASS"] [data-slot="add-new-button"]:hover {
     var(--glass-tint-strong);
 }
 
+/* On desktop the header sits above the page's own scroll area, so nothing
+   passes under it: a blur there would only smear the wallpaper in a strip
+   across the top. On phones the header floats over the page and keeps it. */
+html[data-style="GLASS"] [data-slot="root-header"]:not(.fixed) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 /* The page tabs sit on the open wallpaper, so the row is a frosted pane
    that keeps the unselected labels legible. */
 html[data-style="GLASS"] [data-slot="page-tab-strip"] {
