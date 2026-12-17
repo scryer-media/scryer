@@ -232,10 +232,22 @@ pub enum FfmpegDistribution {
     Unknown,
 }
 
+/// The worker that ran the pass, as it was named then. Kept as a copy: a
+/// worker can be renamed or removed later, and the record stays true.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecordWorker {
+    /// The dispatcher's id of the executor.
+    pub id: String,
+    pub name: String,
+}
+
 /// The tools that ran the pass, as the executor reported them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ToolIdentity {
     pub executor: RecordExecutor,
+    /// `None` in a record written before records named the worker.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker: Option<RecordWorker>,
     /// ffmpeg's name for the video encoder library, as `libsvtav1`.
     pub encoder_library: Option<String>,
     /// ffmpeg's version line as the executor reported it.
@@ -274,6 +286,7 @@ impl ToolIdentity {
         };
         Self {
             executor,
+            worker: None,
             encoder_library: encoder.map(|encoder| encoder.ffmpeg_name().to_string()),
             fork_release_tag: version.as_deref().and_then(fork_release_tag),
             ffmpeg_release: ffmpeg.and_then(|ffmpeg| ffmpeg.release),
@@ -281,6 +294,12 @@ impl ToolIdentity {
             distribution,
             fork_level,
         }
+    }
+
+    /// The same tools, run by `worker`.
+    pub fn on_worker(mut self, worker: RecordWorker) -> Self {
+        self.worker = Some(worker);
+        self
     }
 }
 
@@ -379,6 +398,7 @@ impl ToolIdentity {
         };
         Self {
             executor,
+            worker: None,
             encoder_library,
             ffmpeg_version: ffmpeg.version.clone(),
             ffmpeg_release: ffmpeg.release,
@@ -519,8 +539,9 @@ impl TranscodeRecord {
     }
 
     /// Keep what a worker reported running for `run`: its arguments and
-    /// its ffmpeg. Only the record of that run takes them; the encoder
-    /// library stays the one the pass named.
+    /// its ffmpeg. Only the record of that run takes them; the worker stays
+    /// the one the run was given to, and the encoder library the one the
+    /// pass named.
     pub fn with_reported(&mut self, run: u32, reported: ReportedRun) -> bool {
         if self.run != run {
             return false;
@@ -532,13 +553,16 @@ impl TranscodeRecord {
         input.cut = reported.cut;
         input.refused = None;
         input.origin = ArgumentsOrigin::ReportedByWorker;
-        let (executor, library) = self
+        let (executor, worker, library) = self
             .tool
-            .as_ref()
-            .map_or((RecordExecutor::RemoteWorker, None), |tool| {
-                (tool.executor, tool.encoder_library.clone())
+            .take()
+            .map_or((RecordExecutor::RemoteWorker, None, None), |tool| {
+                (tool.executor, tool.worker, tool.encoder_library)
             });
-        self.tool = Some(ToolIdentity::reported(executor, library, &reported.ffmpeg));
+        self.tool = Some(ToolIdentity {
+            worker,
+            ..ToolIdentity::reported(executor, library, &reported.ffmpeg)
+        });
         true
     }
 
@@ -777,6 +801,31 @@ mod tests {
             remote.input.as_ref().map(|input| input.origin),
             Some(ArgumentsOrigin::AwaitingReport)
         );
+    }
+
+    #[test]
+    fn a_record_keeps_the_worker_through_its_report_and_storage() {
+        let worker = RecordWorker {
+            id: "worker-1".to_string(),
+            name: "Synthetic worker".to_string(),
+        };
+        let mut record = record_of(
+            2,
+            EncoderInput::awaiting_report(&copy_pass()),
+            RecordExecutor::RemoteWorker,
+        );
+        record.tool = record.tool.map(|tool| tool.on_worker(worker.clone()));
+        let complete = ReportedRun::bounded(vec!["-y".to_string()], false, reported_ffmpeg());
+        assert!(record.with_reported(2, complete));
+        let stored = serde_json::to_value(&record).unwrap();
+        let read: TranscodeRecord = serde_json::from_value(stored.clone()).unwrap();
+        assert_eq!(read.tool.unwrap().worker, Some(worker));
+
+        // A record written before records named the worker reads without one.
+        let mut older = stored;
+        older["tool"].as_object_mut().unwrap().remove("worker");
+        let read: TranscodeRecord = serde_json::from_value(older).unwrap();
+        assert_eq!(read.tool.unwrap().worker, None);
     }
 
     #[test]

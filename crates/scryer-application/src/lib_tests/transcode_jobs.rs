@@ -2144,6 +2144,24 @@ async fn a_worker_failing_passes_on_different_jobs_is_set_aside_until_it_checks_
     );
     f.pass().await;
     assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
+
+    // The job's record names the worker, and still does once the job has
+    // ended and the worker is renamed.
+    f.app
+        .cancel_transcode_job(&f.admin, &job.id)
+        .await
+        .expect("cancelled");
+    f.app
+        .rename_transcode_worker(&f.admin, &worker, "Renamed")
+        .await
+        .expect("renamed");
+    let record = f
+        .app
+        .transcode_job_record(&f.admin, &job.id)
+        .await
+        .expect("record");
+    let ran_on = record.tool.and_then(|tool| tool.worker).expect("a worker");
+    assert_eq!((ran_on.id, ran_on.name), (worker, "Only".to_string()));
 }
 
 #[tokio::test]

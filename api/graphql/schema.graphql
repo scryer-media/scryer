@@ -42714,6 +42714,16 @@ type TranscodeRecordTool {
 	"""
 	executor: TranscodeRecordExecutor!
 	"""
+	The id of the worker that ran it, which may since have been removed.
+	Null for a run from before Scryer kept it.
+	"""
+	workerId: ID
+	"""
+	The worker's name when it ran it. Null for a run from before Scryer
+	kept it.
+	"""
+	workerName: String
+	"""
 	ffmpeg's name for the video encoder library, as `libsvtav1`.
 	"""
 	encoderLibrary: String

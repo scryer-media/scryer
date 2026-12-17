@@ -63,7 +63,9 @@ use crate::import::workflow::disc_import::{EndedDiscCopy, settle_ended_disc_copi
 use crate::transcoding::availability;
 use crate::transcoding::content::TitleContentSignals;
 use crate::transcoding::executors::ExecutorRef;
-use crate::transcoding::record::{EncoderInput, RecordExecutor, ToolIdentity, TranscodeRecord};
+use crate::transcoding::record::{
+    EncoderInput, RecordExecutor, RecordWorker, ToolIdentity, TranscodeRecord,
+};
 use crate::transcoding::schedule::{TranscodeBlock, transcode_allowance};
 use crate::transcoding::storage_mappings::{self, MappedSource};
 use crate::transcoding::threads::ExecutorThreads;
@@ -4170,7 +4172,10 @@ impl AppUseCase {
         let started = encoded_progress(0, job.plan.duration_us);
         let record = transcode_run_record(
             &job,
-            &view.worker.id,
+            RecordWorker {
+                id: view.worker.id.clone(),
+                name: view.worker.name.clone(),
+            },
             &start.pass,
             view.worker.check_in.as_ref(),
         );
@@ -4281,7 +4286,7 @@ impl AppUseCase {
         &self,
         worker_id: &str,
         job: &TranscodeJob,
-    ) -> AppResult<Option<(TranscodePass, ExecutorThreads, WorkerCheckIn)>> {
+    ) -> AppResult<Option<(TranscodePass, ExecutorThreads, WorkerCheckIn, RecordWorker)>> {
         let Some(worker) = self
             .services
             .config
@@ -4292,6 +4297,10 @@ impl AppUseCase {
             return Ok(None);
         };
         let threads = worker.cpu_threads;
+        let named = RecordWorker {
+            id: worker.id,
+            name: worker.name,
+        };
         Ok(worker.check_in.and_then(|check_in| {
             let depths = self
                 .transcode_queue()
@@ -4300,7 +4309,7 @@ impl AppUseCase {
             plan::choose_encoder(&job.plan, &check_in, Some(depths.as_ref()))
                 .map(|encoder| worker_pass_on(job, encoder, &check_in))
                 .filter(|pass| pass.read_by(&check_in))
-                .map(|pass| (pass, threads, check_in))
+                .map(|pass| (pass, threads, check_in, named))
         }))
     }
 
@@ -4317,7 +4326,8 @@ impl AppUseCase {
                 job_id: job_id.to_string(),
             });
         };
-        let Some((mut pass, threads, check_in)) = self.transcode_pass_for(worker_id, &job).await?
+        let Some((mut pass, threads, check_in, named)) =
+            self.transcode_pass_for(worker_id, &job).await?
         else {
             info!(
                 job_id,
@@ -4364,7 +4374,7 @@ impl AppUseCase {
         }
         let mapped = self.transcode_mapped_source(&mut job, worker_id);
         let source = transcode_source(&job);
-        let record = transcode_run_record(&job, worker_id, &pass, Some(&check_in));
+        let record = transcode_run_record(&job, named, &pass, Some(&check_in));
         self.store_transcode_job_with_record(state, job, Some(&record))
             .await?;
         state.marks.remove(job_id);
@@ -6313,11 +6323,11 @@ fn needs_proof(queue: &TranscodeQueue, job: &TranscodeJob, worker_id: &str) -> b
 /// from the worker's report, and until then says it is awaiting it.
 fn transcode_run_record(
     job: &TranscodeJob,
-    executor_id: &str,
+    worker: RecordWorker,
     pass: &TranscodePass,
     check_in: Option<&WorkerCheckIn>,
 ) -> TranscodeRecord {
-    let executor = RecordExecutor::of(executor_id);
+    let executor = RecordExecutor::of(&worker.id);
     let encoder = pass.video.as_ref().map(|video| video.encoder);
     let (input, tool) = if executor == RecordExecutor::SshHost {
         (
@@ -6330,7 +6340,7 @@ fn transcode_run_record(
             ToolIdentity::of(executor, encoder, None),
         )
     };
-    TranscodeRecord::of_run(&job.plan, job.run, pass, input, tool)
+    TranscodeRecord::of_run(&job.plan, job.run, pass, input, tool.on_worker(worker))
 }
 
 /// The audio languages a profile that keeps the original and preferred

@@ -594,6 +594,8 @@ export type TranscodeRecord = {
   } | null;
   tool: {
     executor: TranscodeRecordExecutor;
+    /** The worker's name when it ran it; null for an older run. */
+    workerName: string | null;
     encoderLibrary: string | null;
     ffmpegVersion: string | null;
     ffmpegRelease: string | null;
@@ -636,7 +638,7 @@ export const mediaFileTranscodeRecordQuery = `query MediaFileTranscodeRecord($me
     }
     input { origin arguments refused cut }
     tool {
-      executor encoderLibrary ffmpegVersion ffmpegRelease distribution
+      executor workerName encoderLibrary ffmpegVersion ffmpegRelease distribution
       forkReleaseTag forkLevel
     }
   }
