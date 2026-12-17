@@ -111,11 +111,18 @@ const RESERVED_PARAMETERS: &[&str] = &[
 
 /// A started authorization: the address to send the browser to, and what the
 /// caller keeps, server-side and single use, until the callback.
-#[derive(Debug)]
 pub struct AuthorizationStart {
     pub url: Url,
     pub state: Secret,
     pub code_verifier: Secret,
+}
+
+impl fmt::Debug for AuthorizationStart {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AuthorizationStart")
+            .field("url", &crate::http::RedactedUrl(&self.url))
+            .finish_non_exhaustive()
+    }
 }
 
 /// Validates one scope token (RFC 6749 section 3.3).
@@ -417,6 +424,16 @@ mod tests {
         );
         assert_eq!(query["nonce"], "n-1");
         assert!(!start.url.as_str().contains(start.code_verifier.expose()));
+        let debug = format!("{start:?}");
+        for value in [
+            start.state.expose(),
+            start.code_verifier.expose(),
+            "n-1",
+            query["code_challenge"].as_str(),
+        ] {
+            assert!(!debug.contains(value), "{debug}");
+        }
+        assert!(debug.contains("https://idp.example.com"), "{debug}");
     }
 
     #[test]

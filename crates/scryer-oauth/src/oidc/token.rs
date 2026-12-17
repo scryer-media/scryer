@@ -182,7 +182,7 @@ pub struct IdTokenExpectations<'a> {
 }
 
 /// A verified ID token's claims.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct IdTokenClaims {
     pub issuer: String,
     pub subject: String,
@@ -194,6 +194,21 @@ pub struct IdTokenClaims {
     pub session_id: Option<String>,
     /// Every claim of the token, for reading profile and group claims.
     pub claims: Object,
+}
+
+impl std::fmt::Debug for IdTokenClaims {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("IdTokenClaims")
+            .field("issuer", &self.issuer)
+            .field("subject", &self.subject)
+            .field("audiences", &self.audiences)
+            .field("expires_at", &self.expires_at)
+            .field("issued_at", &self.issued_at)
+            .field("auth_time", &self.auth_time)
+            .field("session_id", &self.session_id)
+            .field("claim_names", &self.claims.keys().collect::<Vec<_>>())
+            .finish()
+    }
 }
 
 pub(crate) fn check_id_token(

@@ -69,6 +69,12 @@ async fn a_valid_token_is_accepted() {
     assert_eq!(claims.subject, SUBJECT);
     assert_eq!(claims.issuer, idp.issuer);
     assert_eq!(claims.audiences, vec![CLIENT_ID.to_string()]);
+    // Debug names the claims but never prints their values.
+    let debug = format!("{claims:?}");
+    assert!(debug.contains("preferred_username"), "{debug}");
+    for value in ["synthetic@example.test", "Synthetic Person", NONCE] {
+        assert!(!debug.contains(value), "{debug}");
+    }
 }
 
 #[tokio::test]

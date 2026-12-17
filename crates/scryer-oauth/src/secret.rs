@@ -4,8 +4,9 @@ use std::fmt;
 
 /// A client secret, token, authorization code, PKCE verifier, `state` or
 /// `nonce`. `Debug` prints a placeholder and there is no `Display`; the value
-/// is read only through [`Secret::expose`].
-#[derive(Clone, PartialEq, Eq)]
+/// is read only through [`Secret::expose`], and compared only through
+/// [`Secret::matches`].
+#[derive(Clone)]
 pub struct Secret(String);
 
 impl Secret {

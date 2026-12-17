@@ -95,13 +95,21 @@ pub struct SignInOptions {
 }
 
 /// A started sign-in.
-#[derive(Debug)]
 pub struct SignInStart {
     /// Where to send the browser.
     pub url: Url,
     /// What the caller keeps, on the server and single use, until the
     /// callback.
     pub pending: PendingSignIn,
+}
+
+impl std::fmt::Debug for SignInStart {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SignInStart")
+            .field("url", &crate::http::RedactedUrl(&self.url))
+            .field("pending", &self.pending)
+            .finish()
+    }
 }
 
 /// The values of a started sign-in that the callback is checked against.

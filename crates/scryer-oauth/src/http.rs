@@ -237,6 +237,25 @@ pub(crate) fn parse_client_url(raw: &str, error: OAuthError) -> Result<Url, OAut
     Ok(url)
 }
 
+/// A URL for `Debug` output: its query, which can carry `state`, `nonce`
+/// or a PKCE challenge, is left out.
+pub(crate) struct RedactedUrl<'a>(pub &'a Url);
+
+impl std::fmt::Debug for RedactedUrl<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let url = self.0;
+        write!(f, "{}://{}", url.scheme(), url.host_str().unwrap_or(""))?;
+        if let Some(port) = url.port() {
+            write!(f, ":{port}")?;
+        }
+        f.write_str(url.path())?;
+        if url.query().is_some() {
+            f.write_str("?<redacted>")?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

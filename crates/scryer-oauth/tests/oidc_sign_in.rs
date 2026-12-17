@@ -111,9 +111,15 @@ async fn the_authorization_request_carries_pkce_state_nonce_and_scopes() {
     assert_eq!(start.pending.min_auth_time, Some(now_secs()));
     assert_ne!(start.pending.state.expose(), start.pending.nonce.expose());
     let debug = format!("{start:?}");
-    assert!(!debug.contains(start.pending.code_verifier.expose()));
-    assert!(!debug.contains(start.pending.nonce.expose()) || debug.contains("url"));
-    assert!(!format!("{:?}", start.pending).contains(start.pending.nonce.expose()));
+    for value in [
+        start.pending.state.expose(),
+        start.pending.nonce.expose(),
+        start.pending.code_verifier.expose(),
+        query["code_challenge"].as_str(),
+    ] {
+        assert!(!debug.contains(value), "{debug}");
+    }
+    assert!(debug.contains("/authorize?<redacted>"), "{debug}");
 }
 
 #[tokio::test]
