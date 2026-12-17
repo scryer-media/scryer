@@ -2760,12 +2760,15 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
     assert!(matches!(trial, TrialEnd::Passed { .. }), "{trial:?}");
 
     // A test that is still running is stopped by its user. The stand-in
-    // now holds a trial until the gate file exists, which it never does.
+    // now notes that it runs a trial, and holds it until the gate file
+    // exists, which it never does.
     let gate = tools.path().join("trial-gate");
+    let encoding = tools.path().join("trial-encoding");
     let held = std::fs::read_to_string(&ffmpeg).expect("stand-in").replace(
         "*lavfi*) exit 0 ;;",
         &format!(
-            "*lavfi*)\n  while [ ! -e '{}' ]; do sleep 0.05; done\n  exit 0 ;;",
+            "*lavfi*)\n  : > '{}'\n  while [ ! -e '{}' ]; do sleep 0.05; done\n  exit 0 ;;",
+            encoding.display(),
             gate.display()
         ),
     );
@@ -2777,14 +2780,41 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
             .expect("cancel"),
         "no test runs yet"
     );
+    let expert = scryer_application::transcode_profiles::TranscodeExpert {
+        video_arguments: Some("-c:v libsvtav1 -crf 30".to_string()),
+        audio_arguments: None,
+    };
+    let cancelled =
+        Some(scryer_application::transcode_profiles::arguments_test::refusal::CANCELLED);
+
+    // One cancel sent right behind the test stops it. The two run together,
+    // the test first, as two requests do.
+    let (stopped, asked_to_stop) = tokio::join!(
+        biased;
+        ctx.app.test_transcode_arguments(
+            &admin,
+            &expert,
+            scryer_application::transcode_profiles::arguments_test::TestMachine::ScryerFfmpeg,
+        ),
+        ctx.app.cancel_transcode_arguments_test(&admin),
+    );
+    assert!(
+        asked_to_stop.expect("cancel"),
+        "a test that has just begun takes a cancel"
+    );
+    let stopped = stopped.expect("a stopped test is a result");
+    assert!(!stopped.passed);
+    assert_eq!(stopped.reason.as_deref(), cancelled);
+    // Should the test have reached its worker first, its note goes, so the
+    // next one is read from its own run.
+    let _ = std::fs::remove_file(&encoding);
+
+    // One cancel stops a test its worker is encoding.
     let running = {
         let app = ctx.app.clone();
         let admin = admin.clone();
+        let expert = expert.clone();
         tokio::spawn(async move {
-            let expert = scryer_application::transcode_profiles::TranscodeExpert {
-                video_arguments: Some("-c:v libsvtav1 -crf 30".to_string()),
-                audio_arguments: None,
-            };
             app.test_transcode_arguments(
                 &admin,
                 &expert,
@@ -2793,23 +2823,23 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
             .await
         })
     };
-    // The stop goes out once the test has reached its worker.
-    wait_until("the running test to take a cancel", || async {
+    wait_until("the worker to encode the test", || async {
+        encoding.exists()
+    })
+    .await;
+    assert!(
         ctx.app
             .cancel_transcode_arguments_test(&admin)
             .await
-            .expect("cancel")
-    })
-    .await;
+            .expect("cancel"),
+        "a running test takes a cancel"
+    );
     let stopped = running
         .await
         .expect("the test's task ends")
         .expect("a stopped test is a result");
     assert!(!stopped.passed);
-    assert_eq!(
-        stopped.reason.as_deref(),
-        Some(scryer_application::transcode_profiles::arguments_test::refusal::CANCELLED)
-    );
+    assert_eq!(stopped.reason.as_deref(), cancelled);
     assert!(
         !ctx.app
             .cancel_transcode_arguments_test(&admin)

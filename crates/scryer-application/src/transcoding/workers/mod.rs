@@ -419,25 +419,29 @@ pub trait TranscodeWorkerConnections: Send + Sync {
     /// Push a trial of Expert arguments to a connection of the worker whose
     /// check-in said it runs them, and wait up to `deadline` for its end.
     /// The connection closing first ends the wait; a caller that goes away
-    /// leaves nothing waiting.
+    /// leaves nothing waiting. `stop` is read in the same step that makes the
+    /// trial one [`Self::cancel_trial`] finds: asked for by then, nothing is
+    /// pushed and the trial ends as cancelled.
     async fn run_trial(
         &self,
         worker_id: &str,
         trial_id: &str,
         spec: &scryer_transcode_command::TrialSpec,
         deadline: std::time::Duration,
+        stop: &crate::transcoding::trials::TrialStop,
     ) -> Result<scryer_transcode_command::TrialEnd, crate::transcoding::trials::TrialUnavailable>
     {
-        let _ = (worker_id, trial_id, spec, deadline);
+        let _ = (worker_id, trial_id, spec, deadline, stop);
         Err(crate::transcoding::trials::TrialUnavailable::NotConnected)
     }
 
     /// Ask the worker a waiting trial went to, on the connection it went
-    /// down, to stop it. Returns whether the request went out; the trial's
-    /// end still arrives through [`Self::run_trial`].
-    fn cancel_trial(&self, trial_id: &str) -> bool {
+    /// down, to stop it. Returns whether the request went out, or `None` when
+    /// no such trial waits; the trial's end still arrives through
+    /// [`Self::run_trial`].
+    fn cancel_trial(&self, trial_id: &str) -> Option<bool> {
         let _ = trial_id;
-        false
+        None
     }
 }
 

@@ -9,11 +9,11 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard};
 
 use chrono::{DateTime, Utc};
-use scryer_application::transcoding::trials::TrialUnavailable;
+use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
 use scryer_application::transcoding::workers::{LiveTranscodeWorker, WorkerLiveStatus};
 use scryer_transcode_command::{TrialEnd, TrialSpec};
 use scryer_transcode_link::accept::Closer;
-use scryer_transcode_link::messages::Push;
+use scryer_transcode_link::messages::{Push, TRIAL_CANCELLED};
 use tokio::sync::{mpsc, oneshot};
 
 /// Pushes waiting to go down one control stream. Far more than a release
@@ -331,13 +331,28 @@ impl Registry {
     /// said it runs trials and whose control stream is open, and keep a
     /// waiter for its end. The waiter goes when the end arrives, when that
     /// connection closes, when the worker ends, or by [`Self::forget_trial`].
+    /// With `stop` already asked for, nothing is pushed and the trial has
+    /// ended as cancelled. It is read under the lock [`Self::cancel_trial`]
+    /// takes, so a stop asked for before that call is seen here or finds the
+    /// waiter there.
     pub fn begin_trial(
         &self,
         worker_id: &str,
         trial_id: &str,
         spec: &TrialSpec,
+        stop: &TrialStop,
     ) -> Result<oneshot::Receiver<TrialEnd>, TrialUnavailable> {
         let mut inner = self.lock();
+        if stop.asked() {
+            let (answer, ended) = oneshot::channel();
+            let _ = answer.send(TrialEnd::Refused {
+                code: TRIAL_CANCELLED.to_string(),
+                detail: "the trial was cancelled before it reached the worker".to_string(),
+                argument: None,
+                accepted: None,
+            });
+            return Ok(ended);
+        }
         if inner.ended.contains(worker_id) {
             return Err(TrialUnavailable::NotConnected);
         }
@@ -411,25 +426,26 @@ impl Registry {
             .is_some_and(|waiter| waiter.answer.send(end).is_ok())
     }
 
-    /// Stop waiting for a trial's end.
     /// Ask the worker the waiting trial `trial_id` went to, on the
     /// connection it went down, to stop it. Returns whether the push went
-    /// out. The waiter stays: the trial's end arrives as any other.
-    pub fn cancel_trial(&self, trial_id: &str) -> bool {
+    /// out, or `None` when no such trial waits. The waiter stays: the
+    /// trial's end arrives as any other.
+    pub fn cancel_trial(&self, trial_id: &str) -> Option<bool> {
         let inner = self.lock();
-        let Some(waiter) = inner.trials.get(trial_id) else {
-            return false;
-        };
+        let waiter = inner.trials.get(trial_id)?;
         let push = Push::CancelTrial {
             trial: trial_id.to_string(),
         };
-        inner
-            .connections
-            .get(&waiter.connection)
-            .and_then(|connection| connection.control.as_ref())
-            .is_some_and(|control| control.try_send(push).is_ok())
+        Some(
+            inner
+                .connections
+                .get(&waiter.connection)
+                .and_then(|connection| connection.control.as_ref())
+                .is_some_and(|control| control.try_send(push).is_ok()),
+        )
     }
 
+    /// Stop waiting for a trial's end.
     pub fn forget_trial(&self, trial_id: &str) {
         self.lock().trials.remove(trial_id);
     }
@@ -669,7 +685,12 @@ mod tests {
         let (registry, mut pushed) = trialable(true);
         assert!(registry.live()["worker-a"].trials);
         let mut answer = registry
-            .begin_trial("worker-a", "trial-1", &TrialSpec::default())
+            .begin_trial(
+                "worker-a",
+                "trial-1",
+                &TrialSpec::default(),
+                &TrialStop::default(),
+            )
             .unwrap();
         match pushed.try_recv().unwrap() {
             Push::Trial { trial, spec } => {
@@ -694,7 +715,12 @@ mod tests {
         assert!(!registry.live()["worker-a"].trials);
         assert_eq!(
             registry
-                .begin_trial("worker-a", "trial-1", &TrialSpec::default())
+                .begin_trial(
+                    "worker-a",
+                    "trial-1",
+                    &TrialSpec::default(),
+                    &TrialStop::default()
+                )
                 .unwrap_err(),
             TrialUnavailable::TooOld
         );
@@ -708,7 +734,12 @@ mod tests {
         let now = Utc::now();
         let unavailable = |registry: &Registry| {
             registry
-                .begin_trial("worker-a", "trial-1", &TrialSpec::default())
+                .begin_trial(
+                    "worker-a",
+                    "trial-1",
+                    &TrialSpec::default(),
+                    &TrialStop::default(),
+                )
                 .unwrap_err()
         };
         assert_eq!(unavailable(&registry), TrialUnavailable::NotConnected);
@@ -737,7 +768,12 @@ mod tests {
     fn closing_the_connection_or_ending_the_worker_drops_the_wait() {
         let (registry, _pushed) = trialable(true);
         let mut answer = registry
-            .begin_trial("worker-a", "trial-1", &TrialSpec::default())
+            .begin_trial(
+                "worker-a",
+                "trial-1",
+                &TrialSpec::default(),
+                &TrialStop::default(),
+            )
             .unwrap();
         registry.close(1);
         assert_eq!(registry.waiting_trials(), 0);
@@ -748,7 +784,12 @@ mod tests {
 
         let (registry, _pushed) = trialable(true);
         let mut answer = registry
-            .begin_trial("worker-a", "trial-1", &TrialSpec::default())
+            .begin_trial(
+                "worker-a",
+                "trial-1",
+                &TrialSpec::default(),
+                &TrialStop::default(),
+            )
             .unwrap();
         registry.end("worker-a");
         assert_eq!(registry.waiting_trials(), 0);
@@ -758,17 +799,61 @@ mod tests {
         ));
         assert_eq!(
             registry
-                .begin_trial("worker-a", "trial-2", &TrialSpec::default())
+                .begin_trial(
+                    "worker-a",
+                    "trial-2",
+                    &TrialSpec::default(),
+                    &TrialStop::default()
+                )
                 .unwrap_err(),
             TrialUnavailable::NotConnected
         );
     }
 
     #[test]
+    fn a_trial_stopped_before_it_is_pushed_never_reaches_the_worker() {
+        let (registry, mut pushed) = trialable(true);
+        let stop = TrialStop::default();
+        stop.ask();
+        assert_eq!(registry.cancel_trial("trial-1"), None);
+        let mut answer = registry
+            .begin_trial("worker-a", "trial-1", &TrialSpec::default(), &stop)
+            .unwrap();
+        assert!(matches!(
+            answer.try_recv().unwrap(),
+            TrialEnd::Refused { code, .. } if code == TRIAL_CANCELLED
+        ));
+        assert!(pushed.try_recv().is_err(), "nothing is pushed");
+        assert_eq!(registry.waiting_trials(), 0);
+    }
+
+    #[test]
+    fn a_trial_stopped_after_it_is_pushed_is_cancelled_on_its_worker() {
+        let (registry, mut pushed) = trialable(true);
+        let stop = TrialStop::default();
+        let _answer = registry
+            .begin_trial("worker-a", "trial-1", &TrialSpec::default(), &stop)
+            .unwrap();
+        stop.ask();
+        assert_eq!(registry.cancel_trial("trial-1"), Some(true));
+        assert!(matches!(pushed.try_recv().unwrap(), Push::Trial { .. }));
+        assert!(matches!(
+            pushed.try_recv().unwrap(),
+            Push::CancelTrial { trial } if trial == "trial-1"
+        ));
+        assert_eq!(registry.waiting_trials(), 1, "its end still arrives");
+    }
+
+    #[test]
     fn a_forgotten_trial_takes_no_end() {
         let (registry, _pushed) = trialable(true);
         let _answer = registry
-            .begin_trial("worker-a", "trial-1", &TrialSpec::default())
+            .begin_trial(
+                "worker-a",
+                "trial-1",
+                &TrialSpec::default(),
+                &TrialStop::default(),
+            )
             .unwrap();
         registry.forget_trial("trial-1");
         assert_eq!(registry.waiting_trials(), 0);

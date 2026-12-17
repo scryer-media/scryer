@@ -79,6 +79,7 @@ impl TranscodeWorkerConnections for RecordingLink {
         _trial_id: &str,
         _spec: &scryer_transcode_command::TrialSpec,
         _deadline: Duration,
+        _stop: &crate::transcoding::trials::TrialStop,
     ) -> Result<scryer_transcode_command::TrialEnd, crate::transcoding::trials::TrialUnavailable>
     {
         let answer = self.trial_answer.lock().unwrap().take();
