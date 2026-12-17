@@ -21,6 +21,17 @@ async fn verify_at(
     access_token: Option<&Secret>,
     max_age: Option<u64>,
 ) -> Result<IdTokenClaims, OAuthError> {
+    verify_since(provider, token, offset, access_token, max_age, None).await
+}
+
+async fn verify_since(
+    provider: &OidcProvider,
+    token: &str,
+    offset: i64,
+    access_token: Option<&Secret>,
+    max_age: Option<u64>,
+    min_auth_time: Option<i64>,
+) -> Result<IdTokenClaims, OAuthError> {
     let nonce = Secret::new(NONCE);
     provider
         .verify_id_token(
@@ -29,6 +40,7 @@ async fn verify_at(
                 nonce: &nonce,
                 access_token,
                 max_age,
+                min_auth_time,
             },
             at(offset),
         )
@@ -406,6 +418,70 @@ async fn max_age_needs_a_recent_auth_time() {
         .await
         .unwrap();
     assert_eq!(claims.auth_time, Some(n - 2));
+
+    // The boundary: max_age plus the clock skew allowance.
+    let with_auth_time = |auth_time: i64| {
+        key.sign(&with(idp.id_claims(NONCE), |c| {
+            c.insert("auth_time".into(), auth_time.into());
+        }))
+    };
+    verify_at(&provider, &with_auth_time(n - 360), 0, None, Some(300))
+        .await
+        .unwrap();
+    assert_eq!(
+        verify_at(&provider, &with_auth_time(n - 361), 0, None, Some(300))
+            .await
+            .unwrap_err(),
+        OAuthError::AuthTimeTooOld
+    );
+}
+
+#[tokio::test]
+async fn min_auth_time_refuses_an_earlier_sign_in_with_no_skew() {
+    let (idp, key) = ready().await;
+    let provider = idp.provider();
+    let n = now_secs();
+    let with_auth_time = |auth_time: Option<i64>| {
+        key.sign(&with(idp.id_claims(NONCE), |c| {
+            if let Some(auth_time) = auth_time {
+                c.insert("auth_time".into(), auth_time.into());
+            }
+        }))
+    };
+    let started = Some(n - 10);
+    verify_since(
+        &provider,
+        &with_auth_time(Some(n - 10)),
+        0,
+        None,
+        None,
+        started,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        verify_since(
+            &provider,
+            &with_auth_time(Some(n - 11)),
+            0,
+            None,
+            None,
+            started
+        )
+        .await
+        .unwrap_err(),
+        OAuthError::AuthTimeBeforeRequest
+    );
+    assert_eq!(
+        OAuthError::AuthTimeBeforeRequest.reason(),
+        "OIDC_AUTH_TIME_BEFORE_REQUEST"
+    );
+    assert_eq!(
+        verify_since(&provider, &with_auth_time(None), 0, None, None, started)
+            .await
+            .unwrap_err(),
+        OAuthError::TokenClaimMissing { claim: "auth_time" }
+    );
 }
 
 #[tokio::test]

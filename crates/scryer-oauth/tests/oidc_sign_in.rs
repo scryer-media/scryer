@@ -86,6 +86,7 @@ async fn the_authorization_request_carries_pkce_state_nonce_and_scopes() {
             SignInOptions {
                 prompt: Some(Prompt::Login),
                 max_age: Some(0),
+                min_auth_time: Some(now_secs()),
             },
             now(),
         )
@@ -107,11 +108,44 @@ async fn the_authorization_request_carries_pkce_state_nonce_and_scopes() {
     assert_eq!(query["prompt"], "login");
     assert_eq!(query["max_age"], "0");
     assert_eq!(start.pending.max_age, Some(0));
+    assert_eq!(start.pending.min_auth_time, Some(now_secs()));
     assert_ne!(start.pending.state.expose(), start.pending.nonce.expose());
     let debug = format!("{start:?}");
     assert!(!debug.contains(start.pending.code_verifier.expose()));
     assert!(!debug.contains(start.pending.nonce.expose()) || debug.contains("url"));
     assert!(!format!("{:?}", start.pending).contains(start.pending.nonce.expose()));
+}
+
+#[tokio::test]
+async fn a_sign_in_from_before_the_request_is_refused() {
+    let idp = Idp::start().await;
+    let key = EcKey::new("k");
+    idp.ready(&key).await;
+    let provider = idp.provider();
+    let start = provider
+        .start_sign_in(
+            SignInOptions {
+                prompt: Some(Prompt::Login),
+                max_age: Some(0),
+                min_auth_time: Some(now_secs()),
+            },
+            now(),
+        )
+        .await
+        .unwrap();
+    let pending = start.pending;
+    let mut claims = idp.id_claims(pending.nonce.expose());
+    // Within max_age and its skew allowance, but before the request.
+    claims["auth_time"] = (now_secs() - 5).into();
+    claims["groups"] = json!([]);
+    mount_token(&idp, token_body(&key.sign(&claims))).await;
+    assert_eq!(
+        provider
+            .finish_sign_in(&callback(&pending, None), &pending, now())
+            .await
+            .unwrap_err(),
+        OAuthError::AuthTimeBeforeRequest
+    );
 }
 
 #[tokio::test]

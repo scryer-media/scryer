@@ -231,6 +231,7 @@ async fn token_types_are_not_interchangeable() {
                 nonce: &nonce,
                 access_token: None,
                 max_age: None,
+                min_auth_time: None,
             },
             now(),
         )

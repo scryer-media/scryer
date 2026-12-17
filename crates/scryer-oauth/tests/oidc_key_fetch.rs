@@ -29,6 +29,7 @@ async fn verify(
                 nonce: &nonce,
                 access_token: None,
                 max_age: None,
+                min_auth_time: None,
             },
             at(offset),
         )
@@ -199,6 +200,7 @@ async fn a_cancelled_key_fetch_does_not_hold_off_the_next_refresh() {
                         nonce: &nonce,
                         access_token: None,
                         max_age: None,
+                        min_auth_time: None,
                     },
                     at(60),
                 )

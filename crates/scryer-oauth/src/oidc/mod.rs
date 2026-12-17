@@ -83,11 +83,15 @@ impl Prompt {
 }
 
 /// Options for one sign-in. Confirming a protected change uses
-/// `prompt: Some(Prompt::Login)` and `max_age: Some(0)`.
+/// `prompt: Some(Prompt::Login)`, `max_age: Some(0)` and `min_auth_time`
+/// set to when the request began, so a sign-in from before it is refused
+/// even when the provider ignores `prompt` and `max_age`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SignInOptions {
     pub prompt: Option<Prompt>,
     pub max_age: Option<u64>,
+    /// The earliest acceptable `auth_time`, in Unix seconds.
+    pub min_auth_time: Option<i64>,
 }
 
 /// A started sign-in.
@@ -107,6 +111,7 @@ pub struct PendingSignIn {
     pub nonce: Secret,
     pub code_verifier: Secret,
     pub max_age: Option<u64>,
+    pub min_auth_time: Option<i64>,
 }
 
 /// A completed sign-in.
@@ -306,6 +311,7 @@ impl OidcProvider {
                 nonce,
                 code_verifier: start.code_verifier,
                 max_age: options.max_age,
+                min_auth_time: options.min_auth_time,
             },
         })
     }
@@ -340,6 +346,7 @@ impl OidcProvider {
                     nonce: &pending.nonce,
                     access_token: Some(&tokens.access_token),
                     max_age: pending.max_age,
+                    min_auth_time: pending.min_auth_time,
                 },
                 now,
             )

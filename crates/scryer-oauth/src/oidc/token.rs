@@ -175,6 +175,10 @@ pub struct IdTokenExpectations<'a> {
     pub access_token: Option<&'a Secret>,
     /// The `max_age` sent in the authorization request, if any.
     pub max_age: Option<u64>,
+    /// The earliest acceptable `auth_time`, in Unix seconds, if the sign-in
+    /// must have happened after a given moment. Checked with no clock skew
+    /// allowance.
+    pub min_auth_time: Option<i64>,
 }
 
 /// A verified ID token's claims.
@@ -243,6 +247,12 @@ pub(crate) fn check_id_token(
         let max_age = i64::try_from(max_age).unwrap_or(i64::MAX);
         if now.saturating_sub(auth_time) > max_age.saturating_add(CLOCK_SKEW_SECS) {
             return Err(OAuthError::AuthTimeTooOld);
+        }
+    }
+    if let Some(min_auth_time) = expected.min_auth_time {
+        let auth_time = auth_time.ok_or(OAuthError::TokenClaimMissing { claim: "auth_time" })?;
+        if auth_time < min_auth_time {
+            return Err(OAuthError::AuthTimeBeforeRequest);
         }
     }
 

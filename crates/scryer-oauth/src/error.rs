@@ -108,6 +108,9 @@ pub mod reason {
     pub const AT_HASH_MISMATCH: &str = "OIDC_AT_HASH_MISMATCH";
     /// `max_age` was requested and the provider's sign-in is older than it.
     pub const AUTH_TIME_TOO_OLD: &str = "OIDC_AUTH_TIME_TOO_OLD";
+    /// A fresh sign-in was required and the provider's sign-in happened
+    /// before the request began.
+    pub const AUTH_TIME_BEFORE_REQUEST: &str = "OIDC_AUTH_TIME_BEFORE_REQUEST";
     /// The UserInfo `sub` is not the ID token's `sub`.
     pub const USERINFO_SUBJECT_MISMATCH: &str = "OIDC_USERINFO_SUBJECT_MISMATCH";
     /// The UserInfo answer is a signed or encrypted JWT, which this client
@@ -174,6 +177,7 @@ pub mod reason {
         NONCE_MISMATCH,
         AT_HASH_MISMATCH,
         AUTH_TIME_TOO_OLD,
+        AUTH_TIME_BEFORE_REQUEST,
         USERINFO_SUBJECT_MISMATCH,
         USERINFO_FORMAT_UNSUPPORTED,
         LOGOUT_NOT_SUPPORTED,
@@ -406,6 +410,8 @@ pub enum OAuthError {
     AtHashMismatch,
     #[error("the provider sign-in is older than requested")]
     AuthTimeTooOld,
+    #[error("the provider sign-in happened before the request began")]
+    AuthTimeBeforeRequest,
     #[error("the user info belongs to another subject")]
     UserInfoSubjectMismatch,
     #[error("the user info answer is in an unsupported format")]
@@ -475,6 +481,7 @@ impl OAuthError {
             Self::NonceMismatch => r::NONCE_MISMATCH,
             Self::AtHashMismatch => r::AT_HASH_MISMATCH,
             Self::AuthTimeTooOld => r::AUTH_TIME_TOO_OLD,
+            Self::AuthTimeBeforeRequest => r::AUTH_TIME_BEFORE_REQUEST,
             Self::UserInfoSubjectMismatch => r::USERINFO_SUBJECT_MISMATCH,
             Self::UserInfoFormatUnsupported => r::USERINFO_FORMAT_UNSUPPORTED,
             Self::LogoutNotSupported => r::LOGOUT_NOT_SUPPORTED,
