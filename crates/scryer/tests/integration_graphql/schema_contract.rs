@@ -2082,9 +2082,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // and TitleArtworkKindValue, and the script interpreters the host can
     // run add ScriptInterpreterAvailabilityPayload,
     // ScriptInterpreterAvailability and ScriptInterpreterStatusValue: 1331.
+    // Clearing the recycle bin when free space runs low adds
+    // RecycleBinFreeSpaceClearingPayload, RecycleBinFreeSpaceClearingInput
+    // and RecycleBinFreeSpaceUnitValue: 1334.
     assert_eq!(
         public_types.len(),
-        1331,
+        1334,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2245,7 +2248,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"TranscodeComparisonPayload"));
     // The artwork choice and the script interpreters add two objects each:
     // 697->701.
-    assert_eq!(kind_count("OBJECT"), 701);
+    // RecycleBinFreeSpaceClearingPayload: 701->702.
+    assert_eq!(kind_count("OBJECT"), 702);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2286,7 +2290,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TranscodeComparisonInput: 305->306.
     assert!(public_type_names.contains(&"TranscodeComparisonInput"));
     // SetTitleArtworkInput and ClearTitleArtworkChoiceInput: 306->308.
-    assert_eq!(kind_count("INPUT_OBJECT"), 308);
+    // RecycleBinFreeSpaceClearingInput: 308->309.
+    assert_eq!(kind_count("INPUT_OBJECT"), 309);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2361,7 +2366,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TranscodeComparisonState: 307->308.
     assert!(public_type_names.contains(&"TranscodeComparisonState"));
     // TitleArtworkKindValue and ScriptInterpreterStatusValue: 308->310.
-    assert_eq!(kind_count("ENUM"), 310);
+    // RecycleBinFreeSpaceUnitValue: 310->311.
+    assert_eq!(kind_count("ENUM"), 311);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
