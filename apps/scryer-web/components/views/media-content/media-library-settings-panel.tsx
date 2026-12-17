@@ -1513,11 +1513,11 @@ export const MediaLibrarySettingsPanel = React.memo(
       <>
         {secondaryNavTarget
           ? createPortal(
-              <div className="flex flex-wrap items-center gap-2 @6xl/facet-shell:block">
-                <div className="w-full px-1 text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--scry-faint2)] @6xl/facet-shell:mb-2">
+              <div className="flex flex-wrap items-center gap-2 @3xl/facet-shell:block">
+                <div className="w-full px-1 text-[11px] font-bold uppercase tracking-[0.05em] text-[var(--scry-faint2)] @3xl/facet-shell:sr-only">
                   {t("settings.librariesLabel")}
                 </div>
-                <ul className="flex flex-wrap gap-2 @6xl/facet-shell:block @6xl/facet-shell:space-y-1">
+                <ul className="flex flex-wrap gap-2 @3xl/facet-shell:block @3xl/facet-shell:space-y-1">
                   {libraries.map((library) => {
                     const active =
                       mode !== "new" && selectedValue === library.id;
@@ -1530,7 +1530,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                           disabled={actionBusy}
                           aria-current={active ? "true" : undefined}
                           className={cn(
-                            "flex w-full items-center gap-2 rounded-[10px] border border-transparent px-3 py-2 text-left text-[13px] font-medium text-[var(--scry-muted)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] disabled:opacity-60",
+                            "flex w-full items-center gap-2 rounded-[9px] border border-transparent px-2.5 py-1.5 text-left text-[13px] font-medium text-[var(--scry-muted)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] disabled:opacity-60",
                             active &&
                               "border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.12)] text-[var(--scry-ink2)]",
                           )}
@@ -1560,10 +1560,11 @@ export const MediaLibrarySettingsPanel = React.memo(
                     icon={Plus}
                     label={t("settings.libraryNewButton")}
                     onClick={handleNewLibrary}
+                    size="header"
                     disabled={actionBusy}
                     aria-current={mode === "new" ? "true" : undefined}
                     className={cn(
-                      "justify-start @6xl/facet-shell:mt-2 @6xl/facet-shell:w-full",
+                      "justify-start @3xl/facet-shell:mt-1.5 @3xl/facet-shell:w-full",
                       mode === "new" &&
                         "bg-[rgba(var(--scry-accent-rgb),0.16)]",
                     )}
@@ -1678,8 +1679,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                           id={selectorId("media-library-root-row", rf.path)}
                           className="space-y-1"
                         >
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[11px] border border-[var(--scry-border2)] bg-well py-2 pl-3.5 pr-2 @xl/facet-page:flex-nowrap @xl/facet-page:py-1.5"
-                          >
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[11px] border border-[var(--scry-border2)] bg-well py-2 pl-3.5 pr-2 @xl/facet-page:flex-nowrap @xl/facet-page:py-1.5">
                             <div className="flex min-w-0 flex-1 items-center gap-2.5">
                               <FolderOpen className="h-4 w-4 shrink-0 text-[var(--scry-faint)]" />
                               <span

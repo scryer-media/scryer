@@ -44,8 +44,8 @@ const SECTION_META: Record<
   routing: { labelKey: "facetSettings.routing", icon: Route },
 };
 
-/** DOM id of the optional secondary-nav column. The per-library list gutter is
- * portaled into this slot so it stacks beside the section sub-nav. */
+/** DOM id of the library list slot. The per-library list is portaled into this
+ * slot, which sits under the Library entry of the section sub-nav. */
 export const LIBRARY_SECONDARY_NAV_SLOT_ID = "facet-library-secondary-nav";
 /** DOM id of the header-actions slot. The per-library scan button is portaled here
  * so it sits on the same row as the page header. */
@@ -71,7 +71,7 @@ type FacetSettingsSectionProps = {
   children: ReactNode;
   /** Optional status node rendered at the right of the page header (e.g. a live scan pill). */
   headerStatus?: ReactNode;
-  /** When true, render an empty secondary-nav column (portal target) beside the sub-nav. */
+  /** When true, render an empty library list slot (portal target) under the Library entry of the sub-nav. */
   showSecondaryNav?: boolean;
   /** Content column width. "full" suits the widest tables; "reference" keeps a form column plus side reference. */
   contentWidth?: "default" | "wide" | "full" | "reference";
@@ -111,6 +111,14 @@ export function FacetSettingsSection({
       ? SECTION_ORDER.filter((id) => id === "library")
       : [];
   const showSubnav = availableSections.length > 1;
+  const librarySlot = showSecondaryNav ? (
+    <div
+      key="library-list"
+      id={LIBRARY_SECONDARY_NAV_SLOT_ID}
+      data-slot="facet-library-list"
+      className="mt-3 @3xl/facet-shell:mt-0 @3xl/facet-shell:ml-[18px] @3xl/facet-shell:border-l @3xl/facet-shell:border-[var(--scry-border3)] @3xl/facet-shell:pl-2"
+    />
+  ) : null;
   const pageContent = (
     <div className="@container/facet-page min-w-0">
       <PageHeader
@@ -145,10 +153,10 @@ export function FacetSettingsSection({
   return (
     <div className="@container/facet-shell flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-transparent">
       <div className="flex min-h-0 w-full flex-1 flex-col @3xl/facet-shell:flex-row">
-        {showSubnav ? (
+        {showSubnav || showSecondaryNav ? (
           <aside
             data-slot="facet-settings-subnav"
-            className="w-full shrink-0 border-b border-[var(--scry-border3)] bg-[var(--scry-surfF)] p-3 @3xl/facet-shell:h-full @3xl/facet-shell:w-[218px] @3xl/facet-shell:overflow-y-auto @3xl/facet-shell:border-b-0 @3xl/facet-shell:border-r @3xl/facet-shell:p-[22px_14px]"
+            className="w-full shrink-0 border-b border-[var(--scry-border3)] bg-[var(--scry-surfF)] p-3 @3xl/facet-shell:h-full @3xl/facet-shell:w-[236px] @3xl/facet-shell:overflow-y-auto @3xl/facet-shell:border-b-0 @3xl/facet-shell:border-r @3xl/facet-shell:p-[22px_14px]"
           >
             <div className="flex items-center justify-between gap-3 px-2 text-[var(--scry-ink2)] @3xl/facet-shell:mb-4">
               <div className="flex min-w-0 items-center gap-2">
@@ -157,51 +165,53 @@ export function FacetSettingsSection({
                   {facetLabel}
                 </span>
               </div>
-              <Select
-                value={section}
-                onValueChange={(id) =>
-                  void navigate(
-                    buildViewPath(
-                      view,
-                      undefined,
-                      id as FacetSettingsSectionId,
-                    ),
-                  )
-                }
-              >
-                <SelectTrigger
-                  id={selectorId("facet-settings-section-select", view)}
-                  size="compact"
-                  chrome="toolbar"
-                  aria-label={t("nav.settings")}
-                  className="shrink-0 @3xl/facet-shell:hidden"
+              {showSubnav ? (
+                <Select
+                  value={section}
+                  onValueChange={(id) =>
+                    void navigate(
+                      buildViewPath(
+                        view,
+                        undefined,
+                        id as FacetSettingsSectionId,
+                      ),
+                    )
+                  }
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent position="popper" align="end">
-                  {availableSections.map((id) => {
-                    const ItemIcon = SECTION_META[id].icon;
-                    return (
-                      <SelectItem key={id} value={id}>
-                        <ItemIcon />
-                        {t(SECTION_META[id].labelKey)}
-                      </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
+                  <SelectTrigger
+                    id={selectorId("facet-settings-section-select", view)}
+                    size="compact"
+                    chrome="toolbar"
+                    aria-label={t("nav.settings")}
+                    className="shrink-0 @3xl/facet-shell:hidden"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper" align="end">
+                    {availableSections.map((id) => {
+                      const ItemIcon = SECTION_META[id].icon;
+                      return (
+                        <SelectItem key={id} value={id}>
+                          <ItemIcon />
+                          {t(SECTION_META[id].labelKey)}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              ) : null}
             </div>
-            <nav className="hidden flex-col gap-2 @3xl/facet-shell:flex">
-              {availableSections.map((id) => {
+            <nav className="flex flex-col gap-2">
+              {(showSubnav ? availableSections : []).flatMap((id) => {
                 const ItemIcon = SECTION_META[id].icon;
                 const active = section === id;
-                return (
+                const link = (
                   <Link
                     key={id}
                     id={selectorId("root-sidebar-media", view, id)}
                     to={buildViewPath(view, undefined, id)}
                     className={cn(
-                      "flex h-9 w-full shrink-0 items-center gap-2 rounded-[9px] px-3 text-[13px] font-medium text-[var(--scry-muted)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]",
+                      "hidden h-9 w-full shrink-0 items-center @3xl/facet-shell:flex gap-2 rounded-[9px] px-3 text-[13px] font-medium text-[var(--scry-muted)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]",
                       active &&
                         "bg-[linear-gradient(90deg,rgba(var(--scry-accent-rgb),0.26),rgba(var(--scry-accent-rgb),0.08))] text-[var(--scry-ink2)] shadow-[inset_2px_0_0_var(--scry-accent-ring)]",
                     )}
@@ -217,18 +227,15 @@ export function FacetSettingsSection({
                     </span>
                   </Link>
                 );
+                return id === "library" && librarySlot
+                  ? [link, librarySlot]
+                  : [link];
               })}
+              {showSubnav ? null : librarySlot}
             </nav>
           </aside>
         ) : null}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col @6xl/facet-shell:flex-row">
-          {showSecondaryNav ? (
-            <aside
-              id={LIBRARY_SECONDARY_NAV_SLOT_ID}
-              data-slot="facet-secondary-nav"
-              className="w-full shrink-0 border-b border-[var(--scry-border3)] bg-[var(--scry-surfF)] p-3 @6xl/facet-shell:h-full @6xl/facet-shell:w-[220px] @6xl/facet-shell:overflow-y-auto @6xl/facet-shell:border-b-0 @6xl/facet-shell:border-r @6xl/facet-shell:p-[22px_14px]"
-            />
-          ) : null}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-transparent">
             <div
               data-slot="facet-settings-scroll"

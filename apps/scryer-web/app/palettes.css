@@ -110,17 +110,12 @@ html[data-palette="PAPYRUS"]
   --palette-chrome-bg: #ddd5c8;
 }
 
-html[data-palette="PAPYRUS"] [data-slot="facet-secondary-nav"] {
-  --palette-chrome-bg: var(--palette-surface);
-}
-
 html[data-palette="PAPYRUS"]
   :is(
     [data-slot="sidebar"],
     [data-slot="root-header"],
     [data-slot="settings-subnav-scroll"],
-    [data-slot="facet-settings-subnav"],
-    [data-slot="facet-secondary-nav"]
+    [data-slot="facet-settings-subnav"]
   ) {
   --scry-border3: var(--palette-panel-divider);
   --border-color: var(--palette-panel-divider);
@@ -507,8 +502,7 @@ html:is(
   :is(
     [data-slot="sidebar-inner"],
     [data-slot="settings-subnav-scroll"],
-    [data-slot="facet-settings-subnav"],
-    [data-slot="facet-secondary-nav"]
+    [data-slot="facet-settings-subnav"]
   ) {
   background: var(--palette-chrome-bg);
   background-attachment: fixed;
@@ -1524,7 +1518,6 @@ html[data-style="GLASS"]
     [data-slot="glass-pane"],
     [data-slot="settings-subnav-scroll"],
     [data-slot="facet-settings-subnav"],
-    [data-slot="facet-secondary-nav"],
     [data-slot="provider-rail"]
   ) {
   background: var(--glass-tint) !important;
@@ -1539,6 +1532,32 @@ html[data-style="GLASS"]
 html[data-style="GLASS"]
   :is([data-slot="card"]:not(.bg-transparent), [data-slot="glass-pane"]) {
   border-color: transparent;
+}
+
+/* The facet settings menu floats as a rounded pane beside the page, like
+   the sidebar, only as tall as its entries, once it stands as a column. */
+@container facet-shell (min-width: 48rem) {
+  html[data-style="GLASS"] [data-slot="facet-settings-subnav"] {
+    align-self: flex-start;
+    height: auto;
+    max-height: calc(100% - 24px);
+    margin: 12px 0 12px 12px;
+    border-color: transparent;
+    border-radius: 20px;
+  }
+}
+
+/* The facet settings save bar floats as a pane under the page too. */
+html[data-style="GLASS"] [data-slot="facet-footer"] > div {
+  margin: 0 12px 12px;
+  border-color: transparent;
+  border-radius: 16px;
+  background: var(--glass-tint-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim);
 }
 
 /* Bordered table boxes become panes with the cards' corners. */
@@ -1985,6 +2004,39 @@ html[data-style="GLASS"]
   --scry-soft: var(--glass-field);
   --scry-inset: var(--glass-field);
   --scry-hover: var(--glass-select);
+}
+
+/* Their fill is faint, so they frost what is behind them and stay legible
+   where they stand on the wallpaper. */
+html[data-style="GLASS"]
+  [data-slot="button"]:is(
+    [data-variant="outline"],
+    [data-variant="secondary"]
+  ) {
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* Outside a pane there is nothing under them but the wallpaper, so they
+   carry the pane tint beneath their fill. */
+html[data-style="GLASS"]
+  [data-slot="button"]:is(
+    [data-variant="outline"],
+    [data-variant="secondary"]
+  ):not(
+    :is(
+        [data-slot="card"],
+        [data-slot="glass-pane"],
+        [data-slot="dialog-content"],
+        [data-slot="popover-content"],
+        [data-slot="sheet-content"],
+        section
+      )
+      *
+  ) {
+  background:
+    linear-gradient(var(--glass-field), var(--glass-field)),
+    var(--glass-tint-strong);
 }
 
 /* Buttons are flat: the inset top highlight of other styles shows as a
