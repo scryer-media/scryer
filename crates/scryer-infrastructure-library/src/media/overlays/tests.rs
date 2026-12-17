@@ -2025,7 +2025,7 @@ fn every_countdown_style_draws_each_day_and_the_side_ones_keep_the_top_badges() 
         )
         .unwrap();
     assert_eq!(
-        engine.countdown_style_template(PosterCountdownStyle::default()),
+        engine.countdown_style_template(PosterCountdownStyle::CornerRibbon),
         COUNTDOWN_TEMPLATE
     );
     let mut drawn = std::collections::HashSet::new();
@@ -2090,8 +2090,7 @@ fn every_landscape_countdown_style_draws_each_day_and_keeps_the_episode_badges()
             &sample_fields(),
         )
         .unwrap();
-    // The default episode template ships with the corner ribbon style, whose
-    // landscape form is the band along the bottom.
+    // The corner ribbon style's landscape form is the band along the bottom.
     assert_eq!(
         engine.landscape_countdown_template(PosterCountdownStyle::CornerRibbon),
         COUNTDOWN_LANDSCAPE_TEMPLATE

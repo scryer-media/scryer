@@ -57,11 +57,11 @@ impl OverlayLimitsPayload {
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(name = "PosterCountdownStyle", rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum PosterCountdownStyleValue {
-    /// A ribbon across the top-right corner. The default.
+    /// A ribbon across the top-right corner.
     CornerRibbon,
     /// A ribbon across the top-left corner.
     CornerRibbonLeft,
-    /// A flag flush to the right edge, below the top badges.
+    /// A flag flush to the right edge, below the top badges. The default.
     Flag,
     /// A bookmark hanging from the top edge, on the right.
     Bookmark,

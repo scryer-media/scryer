@@ -28386,7 +28386,7 @@ A built-in "leaving in N days" countdown.
 """
 enum PosterCountdownStyle {
 	"""
-	A ribbon across the top-right corner. The default.
+	A ribbon across the top-right corner.
 	"""
 	CORNER_RIBBON
 	"""
@@ -28394,7 +28394,7 @@ enum PosterCountdownStyle {
 	"""
 	CORNER_RIBBON_LEFT
 	"""
-	A flag flush to the right edge, below the top badges.
+	A flag flush to the right edge, below the top badges. The default.
 	"""
 	FLAG
 	"""

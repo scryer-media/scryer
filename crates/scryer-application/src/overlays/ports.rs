@@ -41,11 +41,11 @@ impl Default for PosterOverlaySettings {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum PosterCountdownStyle {
     /// A ribbon across the top-right corner.
-    #[default]
     CornerRibbon,
     /// A ribbon across the top-left corner.
     CornerRibbonLeft,
-    /// A flag flush to the right edge, below the top badges.
+    /// A flag flush to the right edge, below the top badges. The default.
+    #[default]
     Flag,
     /// A bookmark hanging from the top edge, on the right.
     Bookmark,
@@ -54,7 +54,7 @@ pub enum PosterCountdownStyle {
 }
 
 impl PosterCountdownStyle {
-    /// Every style, the default first.
+    /// Every style, in the order the picker lists them.
     pub const ALL: [Self; 5] = [
         Self::CornerRibbon,
         Self::CornerRibbonLeft,
@@ -184,10 +184,10 @@ pub const DEFAULT_POSTER_TEMPLATE_ID: &str = "poster-default";
 /// The id of the default episode template. See
 /// [`OverlayTemplateShape::default_template_id`].
 pub const DEFAULT_EPISODE_TEMPLATE_ID: &str = "episode-default";
-/// The countdown both default templates ship with: the corner ribbon on a
-/// poster, and in its landscape form the one-line band along the bottom of
-/// an episode title card.
-pub const DEFAULT_COUNTDOWN_STYLE: PosterCountdownStyle = PosterCountdownStyle::CornerRibbon;
+/// The countdown both default templates ship with: the flag, flush to the
+/// right edge below the top badges, on a poster and in its landscape form
+/// on an episode title card.
+pub const DEFAULT_COUNTDOWN_STYLE: PosterCountdownStyle = PosterCountdownStyle::Flag;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PosterOverlayTemplate {

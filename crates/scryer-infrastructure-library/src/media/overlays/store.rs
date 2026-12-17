@@ -244,8 +244,8 @@ fn stored_push_format(value: Option<String>) -> Option<PushImageFormat> {
 }
 
 /// A stored countdown style. An unknown one reads back as the default
-/// corner ribbon, as the columns' migrations document: the style only picks
-/// a built-in look, so a fallback draws nothing wrong.
+/// style: the style only picks a built-in look, so a fallback draws nothing
+/// wrong.
 fn countdown_style(value: Option<String>) -> PosterCountdownStyle {
     value
         .as_deref()
