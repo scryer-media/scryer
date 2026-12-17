@@ -4161,7 +4161,8 @@ const pl: LocaleDictionary = {
     "Wynik wtyczki archiwów wyszedł poza katalog wyjściowy.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Archiwum napisów nie zawierało obsługiwanego pliku napisów.",
-  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "Pod tą ścieżką są już napisy, których Scryer nie pobrał. Pozostawiono je bez zmian.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED":
+    "Pod tą ścieżką są już napisy, których Scryer nie pobrał. Pozostawiono je bez zmian.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Plik jest zbyt mały do obliczenia skrótu pliku dla napisów.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND":
@@ -9014,7 +9015,8 @@ const pl: LocaleDictionary = {
   "settings.sub.addFullRow": "Chcę też pełne",
   "settings.sub.removeLanguageRow": "Usuń ten wiersz",
   "settings.sub.countImageSubtitles": "Licz osadzone napisy obrazkowe",
-  "settings.sub.countImageSubtitlesHelp": "Ścieżki PGS i VobSub w filmie liczą się jako ten język. Wyłącz, aby mimo to pobrać napisy tekstowe. Ścieżki z komentarzem nigdy się nie liczą.",
+  "settings.sub.countImageSubtitlesHelp":
+    "Ścieżki PGS i VobSub w filmie liczą się jako ten język. Wyłącz, aby mimo to pobrać napisy tekstowe. Ścieżki z komentarzem nigdy się nie liczą.",
   "settings.sub.syncEnabled": "Automatycznie poprawiaj synchronizację napisów",
   "settings.sub.syncEnabledHelp":
     "Używa analizy dźwięku do korygowania rozjazdów czasowych w pobranych napisach.",

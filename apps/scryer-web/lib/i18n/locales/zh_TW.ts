@@ -3615,7 +3615,8 @@ const zh_TW: LocaleDictionary = {
     "壓縮檔外掛的輸出超出輸出根目錄。",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "字幕壓縮檔中沒有支援的字幕檔案。",
-  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "該路徑已有一個並非 Scryer 下載的字幕。已保持原樣。",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED":
+    "該路徑已有一個並非 Scryer 下載的字幕。已保持原樣。",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "檔案太小，無法計算字幕檔案雜湊。",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "找不到媒體檔案。",
@@ -5377,7 +5378,8 @@ const zh_TW: LocaleDictionary = {
   "settings.sub.addFullRow": "也需要完整字幕",
   "settings.sub.removeLanguageRow": "移除此列",
   "settings.sub.countImageSubtitles": "計入內嵌圖像字幕",
-  "settings.sub.countImageSubtitlesHelp": "影片內的 PGS 和 VobSub 音軌算作該語言。關閉後仍會下載文字字幕。評論音軌從不計入。",
+  "settings.sub.countImageSubtitlesHelp":
+    "影片內的 PGS 和 VobSub 音軌算作該語言。關閉後仍會下載文字字幕。評論音軌從不計入。",
   "settings.sub.syncEnabled": "自動校正字幕時間軸",
   "settings.sub.syncEnabledHelp": "使用音訊分析來修正已下載字幕的時間偏移。",
   "settings.sub.syncThresholdSeries": "自動更正低於此分數（影集）",

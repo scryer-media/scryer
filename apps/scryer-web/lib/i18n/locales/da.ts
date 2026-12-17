@@ -4123,7 +4123,8 @@ const da: LocaleDictionary = {
     "Arkivpluginnets output gik uden for outputrodmappen.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Undertekstarkivet indeholdt ingen understøttet undertekstfil.",
-  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "Der ligger allerede en undertekst, som Scryer ikke har hentet, på den sti. Den blev ladt urørt.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED":
+    "Der ligger allerede en undertekst, som Scryer ikke har hentet, på den sti. Den blev ladt urørt.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Filen er for lille til undertekstfilens hash.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Mediefilen blev ikke fundet.",
@@ -8931,7 +8932,8 @@ const da: LocaleDictionary = {
   "settings.sub.addFullRow": "Ønsk også fulde",
   "settings.sub.removeLanguageRow": "Fjern denne række",
   "settings.sub.countImageSubtitles": "Tæl indlejrede billedundertekster",
-  "settings.sub.countImageSubtitlesHelp": "PGS- og VobSub-spor i videoen tæller som det sprog. Slå dette fra for at hente en tekstundertekst alligevel. Kommentarspor tæller aldrig.",
+  "settings.sub.countImageSubtitlesHelp":
+    "PGS- og VobSub-spor i videoen tæller som det sprog. Slå dette fra for at hente en tekstundertekst alligevel. Kommentarspor tæller aldrig.",
   "settings.sub.syncEnabled": "Ret automatisk underteksttiming",
   "settings.sub.syncEnabledHelp":
     "Bruger lydanalyse til at rette tidsforskydning i hentede undertekster.",

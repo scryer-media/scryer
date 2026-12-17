@@ -4175,7 +4175,8 @@ const ro: LocaleDictionary = {
     "Ieșirea pluginului de arhivă a ieșit din rădăcina de ieșire.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Arhiva de subtitrări nu conținea un fișier de subtitrare acceptat.",
-  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "La acea cale există deja o subtitrare pe care Scryer nu a descărcat-o. A fost lăsată neatinsă.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED":
+    "La acea cale există deja o subtitrare pe care Scryer nu a descărcat-o. A fost lăsată neatinsă.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Fișierul este prea mic pentru hash-ul de fișier al subtitrărilor.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND":
@@ -9098,7 +9099,8 @@ const ro: LocaleDictionary = {
   "settings.sub.addFullRow": "Vreau și complete",
   "settings.sub.removeLanguageRow": "Elimină acest rând",
   "settings.sub.countImageSubtitles": "Numără subtitrările imagine încorporate",
-  "settings.sub.countImageSubtitlesHelp": "Pistele PGS și VobSub din video contează ca acea limbă. Dezactivează pentru a descărca totuși o subtitrare text. Pistele de comentariu nu contează niciodată.",
+  "settings.sub.countImageSubtitlesHelp":
+    "Pistele PGS și VobSub din video contează ca acea limbă. Dezactivează pentru a descărca totuși o subtitrare text. Pistele de comentariu nu contează niciodată.",
   "settings.sub.syncEnabled": "Corectează automat sincronizarea subtitrărilor",
   "settings.sub.syncEnabledHelp":
     "Folosește analiza audio pentru a corecta decalajul de sincronizare din subtitrările descărcate.",

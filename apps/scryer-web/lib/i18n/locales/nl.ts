@@ -7046,7 +7046,8 @@ const nl: LocaleDictionary = {
     "De uitvoer van de archiefplugin viel buiten de uitvoermap.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Het ondertitelarchief bevatte geen ondersteund ondertitelbestand.",
-  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "Op dat pad staat al een ondertitel die Scryer niet heeft gedownload. Die is ongemoeid gelaten.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED":
+    "Op dat pad staat al een ondertitel die Scryer niet heeft gedownload. Die is ongemoeid gelaten.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Het bestand is te klein voor een ondertitelbestandshash.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND":
@@ -8891,7 +8892,8 @@ const nl: LocaleDictionary = {
   "settings.sub.addFullRow": "Ook volledig",
   "settings.sub.removeLanguageRow": "Deze rij verwijderen",
   "settings.sub.countImageSubtitles": "Ingesloten beeldondertitels meetellen",
-  "settings.sub.countImageSubtitlesHelp": "PGS- en VobSub-sporen in de video tellen als die taal. Zet dit uit om toch een tekstondertitel te downloaden. Commentaarsporen tellen nooit.",
+  "settings.sub.countImageSubtitlesHelp":
+    "PGS- en VobSub-sporen in de video tellen als die taal. Zet dit uit om toch een tekstondertitel te downloaden. Commentaarsporen tellen nooit.",
   "settings.sub.syncEnabled": "Ondertiteltiming automatisch corrigeren",
   "settings.sub.syncEnabledHelp":
     "Gebruikt audio-analyse om timingafwijking in gedownloade ondertitels te herstellen.",

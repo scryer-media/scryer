@@ -4138,7 +4138,8 @@ const hu: LocaleDictionary = {
     "Az archívumbővítmény kimenete kilépett a kimeneti gyökérből.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "A feliratarchívum nem tartalmazott támogatott feliratfájlt.",
-  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "Ezen az útvonalon már van egy felirat, amelyet nem a Scryer töltött le. Változatlanul maradt.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED":
+    "Ezen az útvonalon már van egy felirat, amelyet nem a Scryer töltött le. Változatlanul maradt.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "A fájl túl kicsi a feliratkereséshez használt fájlhash-hez.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "A médiafájl nem található.",
@@ -8960,7 +8961,8 @@ const hu: LocaleDictionary = {
   "settings.sub.addFullRow": "Teljes is kell",
   "settings.sub.removeLanguageRow": "Sor eltávolítása",
   "settings.sub.countImageSubtitles": "Beágyazott képfeliratok beszámítása",
-  "settings.sub.countImageSubtitlesHelp": "A videóban lévő PGS- és VobSub-sávok az adott nyelvnek számítanak. Kapcsold ki, ha mégis szöveges feliratot szeretnél letölteni. A kommentársávok sosem számítanak.",
+  "settings.sub.countImageSubtitlesHelp":
+    "A videóban lévő PGS- és VobSub-sávok az adott nyelvnek számítanak. Kapcsold ki, ha mégis szöveges feliratot szeretnél letölteni. A kommentársávok sosem számítanak.",
   "settings.sub.syncEnabled": "Feliratidőzítés automatikus javítása",
   "settings.sub.syncEnabledHelp":
     "Hangelemzéssel javítja a letöltött feliratok időzítési csúszását.",

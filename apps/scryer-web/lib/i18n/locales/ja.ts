@@ -7100,7 +7100,8 @@ const ja: LocaleDictionary = {
     "アーカイブプラグインの出力が出力ルートの外に出ました。",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "字幕アーカイブにサポートされている字幕ファイルが含まれていませんでした。",
-  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "Scryer がダウンロードしていない字幕がそのパスに既にあります。そのまま残しました。",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED":
+    "Scryer がダウンロードしていない字幕がそのパスに既にあります。そのまま残しました。",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "ファイルが小さすぎるため、字幕用のファイルハッシュを計算できません。",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND":
@@ -8924,7 +8925,8 @@ const ja: LocaleDictionary = {
   "settings.sub.addFullRow": "通常字幕も必要",
   "settings.sub.removeLanguageRow": "この行を削除",
   "settings.sub.countImageSubtitles": "埋め込み画像字幕を数える",
-  "settings.sub.countImageSubtitlesHelp": "動画内の PGS と VobSub トラックはその言語として数えます。オフにすると、それでもテキスト字幕をダウンロードします。コメンタリートラックは数えません。",
+  "settings.sub.countImageSubtitlesHelp":
+    "動画内の PGS と VobSub トラックはその言語として数えます。オフにすると、それでもテキスト字幕をダウンロードします。コメンタリートラックは数えません。",
   "settings.sub.syncEnabled": "字幕タイミングを自動補正",
   "settings.sub.syncEnabledHelp":
     "音声解析を使用して、ダウンロードした字幕のタイミングのずれを修正します。",

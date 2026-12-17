@@ -7185,7 +7185,8 @@ const es: LocaleDictionary = {
     "La salida del plugin de archivos comprimidos salió de la raíz de salida.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "El archivo comprimido de subtítulos no contenía ningún archivo de subtítulos compatible.",
-  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "Ya hay en esa ruta un subtítulo que Scryer no descargó. Se ha dejado tal cual.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED":
+    "Ya hay en esa ruta un subtítulo que Scryer no descargó. Se ha dejado tal cual.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "El archivo es demasiado pequeño para el hash de archivo de subtítulos.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND":
@@ -9040,7 +9041,8 @@ const es: LocaleDictionary = {
   "settings.sub.addFullRow": "Querer también completos",
   "settings.sub.removeLanguageRow": "Quitar esta fila",
   "settings.sub.countImageSubtitles": "Contar subtítulos de imagen incrustados",
-  "settings.sub.countImageSubtitlesHelp": "Las pistas PGS y VobSub del vídeo cuentan como ese idioma. Desactívalo para descargar igualmente un subtítulo de texto. Las pistas de comentarios nunca cuentan.",
+  "settings.sub.countImageSubtitlesHelp":
+    "Las pistas PGS y VobSub del vídeo cuentan como ese idioma. Desactívalo para descargar igualmente un subtítulo de texto. Las pistas de comentarios nunca cuentan.",
   "settings.sub.syncEnabled":
     "Corregir automáticamente el sincronismo de subtítulos",
   "settings.sub.syncEnabledHelp":

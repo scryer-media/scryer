@@ -4114,7 +4114,8 @@ const sr: LocaleDictionary = {
     "Излаз додатка за архиве изашао је ван коренске фасцикле излаза.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Архива титлова не садржи подржану датотеку титла.",
-  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "На тој путањи већ постоји титл који Scryer није преузео. Остављен је нетакнут.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED":
+    "На тој путањи већ постоји титл који Scryer није преузео. Остављен је нетакнут.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Датотека је премала за хеш датотеке титла.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND":
@@ -8924,7 +8925,8 @@ const sr: LocaleDictionary = {
   "settings.sub.addFullRow": "Желим и пуне",
   "settings.sub.removeLanguageRow": "Уклони овај ред",
   "settings.sub.countImageSubtitles": "Рачунај уграђене сликовне титлове",
-  "settings.sub.countImageSubtitlesHelp": "PGS и VobSub нумере у видеу рачунају се као тај језик. Искључите да бисте ипак преузели текстуални титл. Нумере са коментаром се никада не рачунају.",
+  "settings.sub.countImageSubtitlesHelp":
+    "PGS и VobSub нумере у видеу рачунају се као тај језик. Искључите да бисте ипак преузели текстуални титл. Нумере са коментаром се никада не рачунају.",
   "settings.sub.syncEnabled": "Аутоматски исправи тајминг титлова",
   "settings.sub.syncEnabledHelp":
     "Користи анализу звука да исправи одступање тајминга у преузетим титловима.",

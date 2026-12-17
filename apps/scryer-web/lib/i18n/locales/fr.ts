@@ -7200,7 +7200,8 @@ const fr: LocaleDictionary = {
     "La sortie du plugin d'archives est sortie de la racine de sortie.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "L'archive de sous-titres ne contenait aucun fichier de sous-titres pris en charge.",
-  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "Un sous-titre que Scryer n'a pas téléchargé se trouve déjà à cet emplacement. Il a été laissé en place.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED":
+    "Un sous-titre que Scryer n'a pas téléchargé se trouve déjà à cet emplacement. Il a été laissé en place.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Fichier trop petit pour calculer l'empreinte de fichier des sous-titres.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND":
@@ -9070,7 +9071,8 @@ const fr: LocaleDictionary = {
   "settings.sub.addFullRow": "Vouloir aussi les complets",
   "settings.sub.removeLanguageRow": "Retirer cette ligne",
   "settings.sub.countImageSubtitles": "Compter les sous-titres image intégrés",
-  "settings.sub.countImageSubtitlesHelp": "Les pistes PGS et VobSub de la vidéo comptent pour cette langue. Désactivez pour télécharger quand même un sous-titre texte. Les pistes de commentaire ne comptent jamais.",
+  "settings.sub.countImageSubtitlesHelp":
+    "Les pistes PGS et VobSub de la vidéo comptent pour cette langue. Désactivez pour télécharger quand même un sous-titre texte. Les pistes de commentaire ne comptent jamais.",
   "settings.sub.syncEnabled":
     "Corriger automatiquement le timing des sous-titres",
   "settings.sub.syncEnabledHelp":

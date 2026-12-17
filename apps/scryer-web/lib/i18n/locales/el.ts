@@ -4190,7 +4190,8 @@ const el: LocaleDictionary = {
     "Η έξοδος του πρόσθετου αρχειοθηκών βγήκε έξω από τον ριζικό φάκελο εξόδου.",
   "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
     "Η αρχειοθήκη υποτίτλων δεν περιείχε υποστηριζόμενο αρχείο υποτίτλων.",
-  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED": "Υπάρχει ήδη σε αυτή τη διαδρομή υπότιτλος που δεν κατέβασε το Scryer. Παρέμεινε ως έχει.",
+  "error.reason.SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED":
+    "Υπάρχει ήδη σε αυτή τη διαδρομή υπότιτλος που δεν κατέβασε το Scryer. Παρέμεινε ως έχει.",
   "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
     "Το αρχείο είναι πολύ μικρό για hash αρχείου υποτίτλων.",
   "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND":
@@ -9115,7 +9116,8 @@ const el: LocaleDictionary = {
   "settings.sub.addFullRow": "Και πλήρεις",
   "settings.sub.removeLanguageRow": "Αφαίρεση αυτής της γραμμής",
   "settings.sub.countImageSubtitles": "Μέτρηση ενσωματωμένων υποτίτλων εικόνας",
-  "settings.sub.countImageSubtitlesHelp": "Τα κομμάτια PGS και VobSub μέσα στο βίντεο μετρούν ως αυτή η γλώσσα. Απενεργοποιήστε το για λήψη υποτίτλων κειμένου παρ' όλα αυτά. Τα κομμάτια σχολιασμού δεν μετρούν ποτέ.",
+  "settings.sub.countImageSubtitlesHelp":
+    "Τα κομμάτια PGS και VobSub μέσα στο βίντεο μετρούν ως αυτή η γλώσσα. Απενεργοποιήστε το για λήψη υποτίτλων κειμένου παρ' όλα αυτά. Τα κομμάτια σχολιασμού δεν μετρούν ποτέ.",
   "settings.sub.syncEnabled": "Αυτόματη διόρθωση χρονισμού υποτίτλων",
   "settings.sub.syncEnabledHelp":
     "Χρησιμοποιεί ανάλυση ήχου για να διορθώσει την απόκλιση χρονισμού στους ληφθέντες υπότιτλους.",
