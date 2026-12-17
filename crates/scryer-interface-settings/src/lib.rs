@@ -1821,6 +1821,45 @@ impl SettingsQueries {
             .collect())
     }
 
+    /// Lists subtitle language profiles, the default first, with the
+    /// libraries that name each. Needs the catalog-settings permission or the
+    /// manage-subtitles permission on a library.
+    async fn subtitle_language_profiles(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<SubtitleLanguageProfilePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        Ok(app
+            .list_subtitle_profiles(&actor)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(|listing| {
+                SubtitleLanguageProfilePayload::from_profile(listing.profile, listing.library_ids)
+            })
+            .collect())
+    }
+
+    /// The subtitle language profile a title names, and the one it uses.
+    async fn title_subtitle_language_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title to read.")] title_id: ID,
+    ) -> GqlResult<TitleSubtitleProfilePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let profile = app
+            .title_subtitle_profile(&actor, title_id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(TitleSubtitleProfilePayload {
+            title_id,
+            assigned_profile_id: profile.assigned_profile_id.map(ID::from),
+            effective_profile_id: ID::from(profile.effective_profile_id),
+        })
+    }
+
     /// Lists subtitle-provider configurations, optionally filtered by provider type.
     async fn subtitle_provider_configs(
         &self,

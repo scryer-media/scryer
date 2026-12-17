@@ -1615,6 +1615,200 @@ pub struct SubtitleLanguagePreferenceInput {
     pub forced: Option<bool>,
 }
 
+impl From<SubtitleLanguagePreferenceInput>
+    for scryer_application::subtitles::wanted::SubtitleLanguagePref
+{
+    fn from(language: SubtitleLanguagePreferenceInput) -> Self {
+        Self {
+            code: language.code,
+            hearing_impaired: language.hearing_impaired_mode.map(Into::into).unwrap_or_else(|| {
+                scryer_application::subtitles::wanted::SubtitleHearingImpaired::from_legacy_flag(
+                    language.hearing_impaired.unwrap_or(false),
+                )
+            }),
+            forced: language.forced.unwrap_or(false),
+        }
+    }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// When a language of a subtitle profile is wanted, given the file's audio.
+pub enum SubtitleAudioConditionValue {
+    /// Wanted whatever the audio.
+    Any,
+    /// Not wanted when the file has an audio track in this language.
+    SkipWhenAudioMatches,
+    /// Wanted only when the file has an audio track in this language.
+    OnlyWhenAudioMatches,
+}
+
+impl From<scryer_application::subtitles::profiles::SubtitleAudioCondition>
+    for SubtitleAudioConditionValue
+{
+    fn from(value: scryer_application::subtitles::profiles::SubtitleAudioCondition) -> Self {
+        use scryer_application::subtitles::profiles::SubtitleAudioCondition as App;
+        match value {
+            App::Any => Self::Any,
+            App::SkipWhenAudioMatches => Self::SkipWhenAudioMatches,
+            App::OnlyWhenAudioMatches => Self::OnlyWhenAudioMatches,
+        }
+    }
+}
+
+impl From<SubtitleAudioConditionValue>
+    for scryer_application::subtitles::profiles::SubtitleAudioCondition
+{
+    fn from(value: SubtitleAudioConditionValue) -> Self {
+        match value {
+            SubtitleAudioConditionValue::Any => Self::Any,
+            SubtitleAudioConditionValue::SkipWhenAudioMatches => Self::SkipWhenAudioMatches,
+            SubtitleAudioConditionValue::OnlyWhenAudioMatches => Self::OnlyWhenAudioMatches,
+        }
+    }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where a subtitle profile stops wanting further languages.
+pub enum SubtitleProfileCutoffValue {
+    /// Every language of the profile is wanted.
+    None,
+    /// Once a file has any language of the profile, no other is wanted.
+    Any,
+    /// Once a file has the language at `cutoffPosition`, the languages after
+    /// it are not wanted.
+    Item,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One language of a subtitle profile.
+pub struct SubtitleProfileItemPayload {
+    /// The language and its hearing-impaired and forced preferences.
+    pub language: SubtitleLanguagePreferencePayload,
+    /// When the language is wanted, given the file's audio.
+    pub audio_condition: SubtitleAudioConditionValue,
+}
+
+#[derive(SimpleObject, Clone)]
+/// An ordered list of wanted subtitle languages, used by libraries and titles.
+pub struct SubtitleLanguageProfilePayload {
+    /// Profile identity. The default profile's is `default`.
+    pub id: ID,
+    /// Display name.
+    pub name: String,
+    /// Whether this is the profile libraries use until they name another.
+    pub is_default: bool,
+    /// Wanted languages, in order.
+    pub items: Vec<SubtitleProfileItemPayload>,
+    /// Where the profile stops wanting further languages.
+    pub cutoff: SubtitleProfileCutoffValue,
+    /// Index into `items` of the cutoff language when `cutoff` is ITEM.
+    pub cutoff_position: Option<i32>,
+    /// Libraries that name this profile.
+    pub library_ids: Vec<ID>,
+}
+
+impl SubtitleLanguageProfilePayload {
+    pub fn from_profile(
+        profile: scryer_application::subtitles::profiles::SubtitleLanguageProfile,
+        library_ids: Vec<String>,
+    ) -> Self {
+        use scryer_application::subtitles::profiles::SubtitleProfileCutoff;
+        let (cutoff, cutoff_position) = match profile.cutoff {
+            SubtitleProfileCutoff::None => (SubtitleProfileCutoffValue::None, None),
+            SubtitleProfileCutoff::Any => (SubtitleProfileCutoffValue::Any, None),
+            SubtitleProfileCutoff::Item(position) => (
+                SubtitleProfileCutoffValue::Item,
+                i32::try_from(position).ok(),
+            ),
+        };
+        Self {
+            is_default: profile.is_default(),
+            id: ID::from(profile.id),
+            name: profile.name,
+            items: profile
+                .items
+                .into_iter()
+                .map(|item| SubtitleProfileItemPayload {
+                    language: item.language.into(),
+                    audio_condition: item.audio.into(),
+                })
+                .collect(),
+            cutoff,
+            cutoff_position,
+            library_ids: library_ids.into_iter().map(ID::from).collect(),
+        }
+    }
+}
+
+#[derive(InputObject, Clone)]
+/// One language of a subtitle profile.
+pub struct SubtitleProfileItemInput {
+    /// The language and its hearing-impaired and forced preferences.
+    pub language: SubtitleLanguagePreferenceInput,
+    /// When the language is wanted, given the file's audio. Omitted is ANY.
+    pub audio_condition: Option<SubtitleAudioConditionValue>,
+}
+
+#[derive(InputObject, Clone)]
+/// A subtitle profile's name, languages and cutoff.
+pub struct SubtitleLanguageProfileInput {
+    /// Display name; must be unique.
+    pub name: String,
+    /// Wanted languages, in order. A language listed twice is kept once.
+    pub items: Vec<SubtitleProfileItemInput>,
+    /// Where the profile stops wanting further languages. Omitted is NONE.
+    pub cutoff: Option<SubtitleProfileCutoffValue>,
+    /// Index into `items` of the cutoff language; read only when `cutoff`
+    /// is ITEM.
+    pub cutoff_position: Option<i32>,
+}
+
+impl From<SubtitleLanguageProfileInput>
+    for scryer_application::subtitles::profiles::SubtitleProfileInput
+{
+    fn from(input: SubtitleLanguageProfileInput) -> Self {
+        use scryer_application::subtitles::profiles::{SubtitleProfileCutoff, SubtitleProfileItem};
+        let cutoff = match input.cutoff.unwrap_or(SubtitleProfileCutoffValue::None) {
+            SubtitleProfileCutoffValue::None => SubtitleProfileCutoff::None,
+            SubtitleProfileCutoffValue::Any => SubtitleProfileCutoff::Any,
+            // A negative or missing position names no item; validation
+            // refuses it as outside the profile.
+            SubtitleProfileCutoffValue::Item => SubtitleProfileCutoff::Item(
+                input
+                    .cutoff_position
+                    .and_then(|position| usize::try_from(position).ok())
+                    .unwrap_or(usize::MAX),
+            ),
+        };
+        Self {
+            name: input.name,
+            items: input
+                .items
+                .into_iter()
+                .map(|item| SubtitleProfileItem {
+                    language: item.language.into(),
+                    audio: item.audio_condition.map(Into::into).unwrap_or_default(),
+                })
+                .collect(),
+            cutoff,
+        }
+    }
+}
+
+#[derive(SimpleObject, Clone)]
+/// The subtitle profile a title names, and the one it uses.
+pub struct TitleSubtitleProfilePayload {
+    /// Title identity.
+    pub title_id: ID,
+    /// The profile the title names; null when it uses its library's.
+    pub assigned_profile_id: Option<ID>,
+    /// The profile the title uses: its own, else its library's, else the
+    /// default.
+    pub effective_profile_id: ID,
+}
+
 #[derive(InputObject, Clone)]
 /// Delay and routing policy for a download source.
 pub struct DelayProfileInput {
