@@ -1509,6 +1509,25 @@ export const MediaLibrarySettingsPanel = React.memo(
         })
       : null;
 
+    const scanButton = (
+      <Button
+        id="media-library-scan"
+        type="button"
+        variant="outline"
+        onClick={handleScan}
+        disabled={libraryScanDisabled}
+      >
+        {scanLoading ? (
+          <LoadingMark className="mr-1.5 h-4 w-4" />
+        ) : (
+          <RefreshCw className="mr-1.5 h-4 w-4" />
+        )}
+        {scanLoading
+          ? t("settings.libraryScanRunning")
+          : t("settings.libraryScanButton")}
+      </Button>
+    );
+
     return (
       <>
         {secondaryNavTarget
@@ -1574,27 +1593,8 @@ export const MediaLibrarySettingsPanel = React.memo(
               secondaryNavTarget,
             )
           : null}
-        {headerActionsTarget && activeLibrary && mode !== "new"
-          ? createPortal(
-              <Button
-                id="media-library-scan"
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleScan}
-                disabled={libraryScanDisabled}
-              >
-                {scanLoading ? (
-                  <LoadingMark className="mr-1.5 h-4 w-4" />
-                ) : (
-                  <RefreshCw className="mr-1.5 h-4 w-4" />
-                )}
-                {scanLoading
-                  ? t("settings.libraryScanRunning")
-                  : t("settings.libraryScanButton")}
-              </Button>,
-              headerActionsTarget,
-            )
+        {headerActionsTarget && !footerTarget && activeLibrary && mode !== "new"
+          ? createPortal(scanButton, headerActionsTarget)
           : null}
         <div id="media-library-settings-panel" className="space-y-[18px]">
           {scanSummary ? (
@@ -2811,6 +2811,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                         {t("settings.libraryDeleteButton")}
                       </Button>
                     ) : null}
+                    {mode !== "new" && activeLibrary ? scanButton : null}
                     {hasDraftChanges ? (
                       <span className="text-xs text-[var(--scry-muted3)]">
                         {t("settings.libraryUnsavedChanges")}
