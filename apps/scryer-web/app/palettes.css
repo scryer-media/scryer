@@ -1578,8 +1578,10 @@ html[data-style="GLASS"]
 }
 
 /* The facet settings save bar floats as a pane across the bottom of the
-   form only, lined up with the form's edges. */
-html[data-style="GLASS"] [data-slot="facet-footer"]:has(> *) {
+   form only, lined up with the form's edges: glass on Glass, a bordered
+   card on Square. */
+html:is([data-style="GLASS"], [data-style="SQUARE"])
+  [data-slot="facet-footer"]:has(> *) {
   position: absolute;
   bottom: 0;
   left: 0;
@@ -1587,27 +1589,47 @@ html[data-style="GLASS"] [data-slot="facet-footer"]:has(> *) {
   z-index: 10;
 }
 
-html[data-style="GLASS"]
+html:is([data-style="GLASS"], [data-style="SQUARE"])
   [data-slot="facet-settings-scroll"]:has(+ [data-slot="facet-footer"] > *) {
   padding-bottom: 88px;
 }
 
-html[data-style="GLASS"] [data-slot="facet-footer"] > div {
+html:is([data-style="GLASS"], [data-style="SQUARE"])
+  [data-slot="facet-footer"]
+  > div {
   padding: 0 16px 12px;
   border-color: transparent;
   background: transparent;
 }
 
 @media (min-width: 640px) {
-  html[data-style="GLASS"] [data-slot="facet-footer"] > div {
+  html:is([data-style="GLASS"], [data-style="SQUARE"])
+    [data-slot="facet-footer"]
+    > div {
     padding-inline: 24px;
   }
 }
 
 @media (min-width: 768px) {
-  html[data-style="GLASS"] [data-slot="facet-footer"] > div {
+  html:is([data-style="GLASS"], [data-style="SQUARE"])
+    [data-slot="facet-footer"]
+    > div {
     padding-inline: 30px;
   }
+}
+
+/* Square seats its card on the bottom edge, so no content shows under it. */
+html[data-style="SQUARE"] [data-slot="facet-footer"] > div {
+  padding-bottom: 0;
+}
+
+html[data-style="SQUARE"] [data-slot="facet-footer"] > div > div {
+  max-width: 860px;
+  padding-inline: 14px;
+  padding-bottom: 0.875rem;
+  border: 1px solid var(--scry-border);
+  border-bottom: 0;
+  background: var(--popover);
 }
 
 html[data-style="GLASS"] [data-slot="facet-footer"] > div > div {
