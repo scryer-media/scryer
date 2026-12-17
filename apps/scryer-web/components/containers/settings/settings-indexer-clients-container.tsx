@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Panel } from "@/components/common/panel";
 import { createPortal } from "react-dom";
 import { useClient } from "urql";
 import {
@@ -484,16 +485,11 @@ export function SettingsIndexerClientsContainer() {
           )
         : null}
 
-      <div
+      <Panel
         id="settings-indexer-client-endpoints"
-        className="rounded border border-border"
+        title={t("indexerClients.endpoints")}
       >
-        <div className="border-b border-border px-3 py-2">
-          <CardTitle className="text-base">
-            {t("indexerClients.endpoints")}
-          </CardTitle>
-        </div>
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 p-3">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2">
           {PROTOCOLS.map((protocol) => (
             <Fragment key={protocol}>
               <span className="font-medium text-[var(--scry-ink2)]">
@@ -516,7 +512,7 @@ export function SettingsIndexerClientsContainer() {
             </Fragment>
           ))}
         </div>
-      </div>
+      </Panel>
 
       {error ? (
         <div
@@ -539,30 +535,30 @@ export function SettingsIndexerClientsContainer() {
         </div>
       ) : null}
 
-      <div
+      <Panel
         id="settings-indexer-clients-table-card"
-        className="rounded border border-border"
+        title={t("indexerClients.existing")}
+        actions={
+          <>
+            <IconButton
+              id="settings-indexer-clients-refresh"
+              label={t("label.refresh")}
+              disabled={busy || loading}
+              onClick={() => {
+                setError(null);
+                void load();
+              }}
+            >
+              {loading ? (
+                <LoadingMark className="h-4 w-4" />
+              ) : (
+                <RefreshCw className="h-4 w-4" />
+              )}
+            </IconButton>
+          </>
+        }
+        flush
       >
-        <div className="flex items-center justify-between gap-3 border-b border-border px-3 py-2">
-          <CardTitle className="text-base">
-            {t("indexerClients.existing")}
-          </CardTitle>
-          <IconButton
-            id="settings-indexer-clients-refresh"
-            label={t("label.refresh")}
-            disabled={busy || loading}
-            onClick={() => {
-              setError(null);
-              void load();
-            }}
-          >
-            {loading ? (
-              <LoadingMark className="h-4 w-4" />
-            ) : (
-              <RefreshCw className="h-4 w-4" />
-            )}
-          </IconButton>
-        </div>
         {accessRefusal && clients === null ? (
           <div
             id="settings-indexer-clients-access"
@@ -833,7 +829,7 @@ export function SettingsIndexerClientsContainer() {
             </TableBody>
           </Table>
         )}
-      </div>
+      </Panel>
 
       {clients !== null && editorOpen ? (
         <Card aria-busy={busy}>
