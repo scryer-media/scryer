@@ -1254,8 +1254,13 @@ impl AppUseCase {
             forced,
             hearing_impaired,
             crate::subtitles::download::SubtitleDownloadSelection {
+                season: episode_context.season,
                 episode: episode_context.episode,
                 absolute_episode: episode_context.absolute_episode,
+                community_season: episode_context
+                    .community_entry
+                    .as_ref()
+                    .map(|entry| entry.season),
                 community_episode: episode_context
                     .community_entry
                     .as_ref()
@@ -2703,8 +2708,10 @@ async fn search_automatic_subtitles_for_file(
             best.forced,
             best.hearing_impaired,
             crate::subtitles::download::SubtitleDownloadSelection {
+                season: query.season,
                 episode: query.episode,
                 absolute_episode: query.absolute_episode,
+                community_season: query.community_entry.as_ref().map(|entry| entry.season),
                 community_episode: query.community_entry.as_ref().map(|entry| entry.episode),
                 archive_provider: app
                     .services

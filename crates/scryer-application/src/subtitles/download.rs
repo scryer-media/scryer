@@ -12,8 +12,10 @@ use crate::{AppError, AppResult, ArchiveExtractorPluginProvider};
 
 #[derive(Clone, Default)]
 pub struct SubtitleDownloadSelection {
+    pub season: Option<i32>,
     pub episode: Option<i32>,
     pub absolute_episode: Option<i32>,
+    pub community_season: Option<i32>,
     pub community_episode: Option<i32>,
     pub archive_provider: Option<Arc<dyn ArchiveExtractorPluginProvider>>,
 }
@@ -21,8 +23,10 @@ pub struct SubtitleDownloadSelection {
 impl std::fmt::Debug for SubtitleDownloadSelection {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SubtitleDownloadSelection")
+            .field("season", &self.season)
             .field("episode", &self.episode)
             .field("absolute_episode", &self.absolute_episode)
+            .field("community_season", &self.community_season)
             .field("community_episode", &self.community_episode)
             .field("archive_provider", &self.archive_provider.is_some())
             .finish()
@@ -183,8 +187,10 @@ pub async fn download_and_save_staged(
         downloaded,
         SubtitleExtractionContext {
             language: Some(language.clone()),
+            season: selection.season,
             episode: selection.episode,
             absolute_episode: selection.absolute_episode,
+            community_season: selection.community_season,
             community_episode: selection.community_episode,
         },
         selection.archive_provider,
