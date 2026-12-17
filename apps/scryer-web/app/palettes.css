@@ -2182,12 +2182,44 @@ html[data-style="GLASS"] [data-slot="root-header"]:not(.fixed) {
 
 /* The page tabs sit on the open wallpaper, so the row is a frosted pane
    that keeps the unselected labels legible. */
+html[data-style="GLASS"] [data-slot="page-tab-row"] {
+  border-color: transparent;
+}
+
 html[data-style="GLASS"] [data-slot="page-tab-strip"] {
+  top: 0;
+  align-items: center;
+  align-self: center;
+  min-height: 0;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 14px;
   background: var(--glass-tint-strong);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
-  border-radius: 12px 12px 0 0;
-  padding-inline: 0.25rem;
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim);
+}
+
+/* On the pane the tabs are a segmented control: the selected one is a
+   rounded accent tile, without the underline of other styles. */
+html[data-style="GLASS"] [data-slot="page-tab-strip"] > [role="tab"] {
+  height: 2.5rem;
+  border-radius: 10px;
+}
+
+html[data-style="GLASS"]
+  [data-slot="page-tab-strip"]
+  > [role="tab"][aria-selected="true"] {
+  background: rgba(var(--scry-accent-rgb), 0.2);
+  box-shadow: inset 0 0 0 1px rgba(var(--scry-accent-rgb), 0.5);
+}
+
+html[data-style="GLASS"]
+  [data-slot="page-tab-strip"]
+  [data-slot="tab-indicator"] {
+  display: none;
 }
 
 /* The calendar grid is one pane of frosted glass, so its cells and event

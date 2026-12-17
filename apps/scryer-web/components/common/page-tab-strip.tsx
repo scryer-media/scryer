@@ -19,6 +19,7 @@ export function PageTabStrip({
 }) {
   return (
     <div
+      data-slot="page-tab-row"
       className={cn(
         "grid grid-cols-1 items-end gap-3 border-b border-[var(--scry-border3)] sm:grid-cols-[1fr_minmax(0,auto)_1fr]",
         className,

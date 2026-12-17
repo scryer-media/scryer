@@ -122,6 +122,7 @@ function UnderlineBadge({ label }: { label: string }) {
 function UnderlineIndicator({ large }: { large: boolean }) {
   return (
     <span
+      data-slot="tab-indicator"
       className={cn(
         "absolute bottom-[-1px] rounded-full bg-[var(--scry-accent-ring)]",
         large ? "left-0 right-0 h-[3px]" : "left-2 right-2 h-[2.5px]",
