@@ -1362,6 +1362,7 @@ html[data-style="GLASS"]
     [data-slot="dropdown-menu-content"],
     [data-slot="dialog-content"],
     [data-slot="sheet-content"],
+    [data-slot="tour-card"],
     [data-slot="global-search-panel"],
     [data-slot="floating-panel"],
     .fc-scryer-hover-card
