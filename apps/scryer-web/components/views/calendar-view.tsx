@@ -19,6 +19,7 @@ import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/classic/theme.css";
 import "@fullcalendar/react/themes/classic/palette.css";
 import type {
+  CalendarApi,
   DatesSetInfo,
   DayCellInfo,
   DayHeaderInfo,
@@ -180,12 +181,6 @@ const FACET_GRADIENTS: Record<string, string> = {
   series: "var(--scry-facet-series-grad)",
 };
 
-const FACET_GLOWS: Record<string, string> = {
-  anime: "rgba(var(--scry-facet-anime-rgb), .7)",
-  movie: "rgba(var(--scry-facet-movie-rgb), .7)",
-  series: "rgba(var(--scry-facet-series-rgb), .7)",
-};
-
 const FACET_RGB: Record<string, string> = {
   anime: "var(--scry-facet-anime-rgb)",
   movie: "var(--scry-facet-movie-rgb)",
@@ -197,6 +192,14 @@ const FACET_RGB: Record<string, string> = {
 // either hoisted here or memoized in CalendarView.
 const CALENDAR_PLUGINS = [dayGridPlugin, classicThemePlugin];
 const CALENDAR_LOCALES = [ruCalendarLocale];
+
+// A month grid scrolls to the row that holds the calendar's current date,
+// when it opens and when Today is pressed. Months are shown from their first
+// day, so the grid always opens at the top, while Today and Week still go to
+// the week that holds today.
+function startOfMonth(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
 
 function calendarButtonClass(arg: { isSelected: boolean }): string {
   return `fc-scryer-button${arg.isSelected ? " is-selected" : ""}`;
@@ -286,11 +289,11 @@ function CalendarLibraryFacetFilters({
               className="flex-1 gap-1.5 sm:flex-none"
             >
               <span
+                data-ui="calendar-facet-dot"
                 className="h-[9px] w-[9px] rounded-full"
                 style={{
                   background: color,
                   opacity: active ? 1 : 0.35,
-                  boxShadow: active ? `0 0 7px ${FACET_GLOWS[facet]}` : "none",
                 }}
               />
               {t(FACET_LABELS[facet])}
@@ -683,6 +686,12 @@ export function CalendarView({
   const t = useTranslate();
   const isMobile = useIsMobile();
   const [initialCalendarView] = useState(readStoredCalendarViewMode);
+  const [initialCalendarDate] = useState(() =>
+    initialCalendarView === "dayGridMonth"
+      ? startOfMonth(new Date())
+      : new Date(),
+  );
+  const calendarApiRef = useRef<CalendarApi | null>(null);
   const [selectedFacetFilter, setFacetFilter] = useState<string[]>([
     ...FACET_ORDER,
   ]);
@@ -799,6 +808,7 @@ export function CalendarView({
   const lastDateRangeRef = useRef<string | null>(null);
   const handleDatesSet = useCallback(
     (arg: DatesSetInfo) => {
+      calendarApiRef.current = arg.view.calendar;
       if (arg.view.type === "dayGridMonth" || arg.view.type === "dayGridWeek") {
         writeStoredCalendarViewMode(arg.view.type);
       }
@@ -971,9 +981,39 @@ export function CalendarView({
 
   const calendarButtons = useMemo(
     () => ({
-      today: { text: t("calendar.today") },
-      dayGridMonth: { text: t("calendar.month") },
-      dayGridWeek: { text: t("calendar.week") },
+      today: {
+        text: t("calendar.today"),
+        click: (event: MouseEvent) => {
+          const api = calendarApiRef.current;
+          if (!api) return;
+          event.preventDefault();
+          const now = new Date();
+          api.gotoDate(
+            api.view.type === "dayGridMonth" ? startOfMonth(now) : now,
+          );
+        },
+      },
+      dayGridMonth: {
+        text: t("calendar.month"),
+        click: (event: MouseEvent) => {
+          const api = calendarApiRef.current;
+          if (!api) return;
+          event.preventDefault();
+          api.changeView("dayGridMonth", startOfMonth(api.getDate()));
+        },
+      },
+      dayGridWeek: {
+        text: t("calendar.week"),
+        click: (event: MouseEvent) => {
+          const api = calendarApiRef.current;
+          if (!api) return;
+          event.preventDefault();
+          const now = new Date();
+          const showsToday =
+            api.view.currentStart <= now && now < api.view.currentEnd;
+          api.changeView("dayGridWeek", showsToday ? now : undefined);
+        },
+      },
     }),
     [t],
   );
@@ -1075,6 +1115,7 @@ export function CalendarView({
               locales={CALENDAR_LOCALES}
               locale={t("calendar.locale")}
               initialView={initialCalendarView}
+              initialDate={initialCalendarDate}
               headerToolbarClass="fc-scryer-header-toolbar"
               toolbarSectionClass="fc-scryer-toolbar-section"
               toolbarTitleClass="fc-scryer-toolbar-title"

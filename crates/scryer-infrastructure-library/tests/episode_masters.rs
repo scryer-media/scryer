@@ -1649,6 +1649,7 @@ impl EpisodeMasterFiles for HeldMasterFiles {
         _title_id: &str,
         _episode_id: &str,
         _template_svg: &str,
+        _countdown_svg: &str,
         _values: std::collections::BTreeMap<&'static str, String>,
         _input_hash: &str,
     ) -> AppResult<EpisodeMasterImage> {
@@ -3176,7 +3177,12 @@ fn episode_dated_pass(
         deletion_dates: None,
         now: Some(Utc::now()),
         item_badges: scryer_application::overlays::ItemBadges::On(source.clone()),
-        countdowns: scryer_application::overlays::Countdowns::uniform(""),
+        countdowns: scryer_application::overlays::Countdowns::new(
+            "",
+            std::iter::empty(),
+            "",
+            std::iter::empty(),
+        ),
     }
 }
 

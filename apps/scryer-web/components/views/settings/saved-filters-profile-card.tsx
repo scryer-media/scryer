@@ -27,12 +27,12 @@ import {
 import type { SavedFilterRecord, SavedFilterScope } from "@/lib/types/settings";
 import { cn } from "@/lib/utils";
 import { savedFilterConditionCount } from "@/lib/utils/saved-filter-conditions";
+import { PANEL_CLASS, PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 /** Longest name the server accepts for a saved filter. */
 const MAX_SAVED_FILTER_NAME_CHARS = 120;
 
-const CARD_CLASS =
-  "space-y-4 rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
+const CARD_CLASS = `${PANEL_CLASS} space-y-4 p-5`;
 
 /** Settings > Profile card that lists and manages the user's saved filters. */
 export function SavedFiltersProfileCard() {
@@ -203,7 +203,7 @@ export function SavedFiltersProfileCard() {
               return (
                 <div
                   key={item.id}
-                  className="flex flex-col gap-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4 md:flex-row md:items-center md:justify-between"
+                  className={`${PANEL_INSET_CLASS} flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between`}
                 >
                   <div className="min-w-0 space-y-1">
                     {renaming === item.id ? (

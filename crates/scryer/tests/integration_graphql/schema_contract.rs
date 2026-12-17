@@ -925,11 +925,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"transcodeProfileVideoChoices"));
     // Encoding in the Scryer process will not be built, so a profile names
     // no encoder and `transcodeProfileEncoders` goes: 250.
+    // Starting a default template again reads the shipped one through
+    // `overlayShippedTemplate`: 251.
+    assert!(query_field_names.contains(&"overlayShippedTemplate"));
     // A profile's encode is compared with its source through
-    // `transcodeComparison`: 251.
+    // `transcodeComparison`: 252.
     assert!(query_field_names.contains(&"transcodeComparison"));
     assert_eq!(
-        query_field_count, 251,
+        query_field_count, 252,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2053,12 +2056,15 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // update: 1322. A profile names no encoder and has no rav1e settings:
     // Rav1ESettings, Rav1eSettingsInput, Rav1ETuneValue and
     // TranscodeEncoderValue go (listed with the counts below): 1318.
+    // Starting a default overlay template again adds
+    // OverlayShippedTemplate, and the interface style apart from its colours
+    // adds UiStyleValue: 1320.
     // Comparing a profile's encode with its source adds
     // TranscodeComparisonPayload, TranscodeComparisonInput and
-    // TranscodeComparisonState (listed with the counts below): 1321.
+    // TranscodeComparisonState (listed with the counts below): 1323.
     assert_eq!(
         public_types.len(),
-        1321,
+        1323,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2212,9 +2218,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
     // Rav1ESettings goes with the encoder in the Scryer process: 695.
-    // TranscodeComparisonPayload: 695->696.
+    // Starting a default overlay template again adds OverlayShippedTemplate:
+    // 696.
+    assert!(public_type_names.contains(&"OverlayShippedTemplate"));
+    // TranscodeComparisonPayload: 696->697.
     assert!(public_type_names.contains(&"TranscodeComparisonPayload"));
-    assert_eq!(kind_count("OBJECT"), 696);
+    assert_eq!(kind_count("OBJECT"), 697);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2324,9 +2333,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The SSH host probe's scratch check goes with the probe: 309->308.
     // Rav1ETuneValue and TranscodeEncoderValue go with the encoder in the
     // Scryer process: 306.
-    // TranscodeComparisonState: 306->307.
+    // The interface style apart from its colours: 307.
+    assert!(public_type_names.contains(&"UiStyleValue"));
+    // TranscodeComparisonState: 307->308.
     assert!(public_type_names.contains(&"TranscodeComparisonState"));
-    assert_eq!(kind_count("ENUM"), 307);
+    assert_eq!(kind_count("ENUM"), 308);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PALETTES, effectiveTheme, normalizePalette } from "./palettes.ts";
+import {
+  PALETTES,
+  STYLES,
+  effectiveTheme,
+  normalizePalette,
+  normalizeStyle,
+} from "./palettes.ts";
 import { applyHighlightColor, deriveAccentCssVars } from "./theme.ts";
 
 test("fixed palettes choose their own mode without changing the saved Classic mode", () => {
@@ -26,6 +32,13 @@ test("unknown or missing palettes fall back to Classic", () => {
   }
   for (const palette of PALETTES)
     assert.equal(normalizePalette(palette.id), palette.id);
+});
+
+test("unknown or missing styles fall back to Standard", () => {
+  for (const value of [undefined, null, "ROUND", "", "glass"]) {
+    assert.equal(normalizeStyle(value), "STANDARD");
+  }
+  for (const style of STYLES) assert.equal(normalizeStyle(style.id), style.id);
 });
 
 test("both saved default identifiers resolve to one appearance and retain the mode preference", () => {

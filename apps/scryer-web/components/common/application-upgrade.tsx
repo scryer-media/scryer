@@ -21,6 +21,11 @@ import { formatByteCount } from "@/lib/utils/activity-utils";
 import { normalizeApplicationUpgradeProgress } from "@/lib/utils/application-upgrade-progress";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { normalizeJobRun } from "@/lib/utils/job-runs";
+import {
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_INSET_CLASS,
+} from "@/lib/utils/panel-styles";
 
 const INSTALLATION_KIND_KEYS: Record<ApplicationInstallationKind, string> = {
   PORTABLE: "appUpgrade.installationKind.portable",
@@ -219,7 +224,7 @@ function OperatorGuidance({ status }: { status: ApplicationUpgradeStatus }) {
         : null;
 
   return (
-    <div className="rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3 text-sm">
+    <div className={`${PANEL_INSET_CLASS} p-3 text-sm`}>
       <p className="font-medium text-[var(--scry-ink2)]">
         {t("appUpgrade.operatorGuidance")}
       </p>
@@ -263,8 +268,10 @@ export function ApplicationUpgradeSection() {
     latestProgress?.phase === "reboot_required";
 
   return (
-    <section className="overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]">
-      <div className="flex flex-col gap-3 border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <section className={PANEL_CLASS}>
+      <div
+        className={`${PANEL_HEADER_CLASS} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}
+      >
         <div>
           <h2 className="text-[15px] font-semibold text-[var(--scry-ink2)]">
             {t("appUpgrade.title")}
@@ -291,7 +298,7 @@ export function ApplicationUpgradeSection() {
         {status ? (
           <>
             <dl className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3">
+              <div className={`${PANEL_INSET_CLASS} p-3`}>
                 <dt className="text-xs uppercase tracking-[0.12em] text-[var(--scry-muted3)]">
                   {t("appUpgrade.currentVersion")}
                 </dt>
@@ -299,7 +306,7 @@ export function ApplicationUpgradeSection() {
                   {status.currentVersion || t("label.unknown")}
                 </dd>
               </div>
-              <div className="rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3">
+              <div className={`${PANEL_INSET_CLASS} p-3`}>
                 <dt className="text-xs uppercase tracking-[0.12em] text-[var(--scry-muted3)]">
                   {t("appUpgrade.availableVersion")}
                 </dt>
@@ -307,7 +314,7 @@ export function ApplicationUpgradeSection() {
                   {status.updateVersion ?? t("appUpgrade.noUpdate")}
                 </dd>
               </div>
-              <div className="rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3">
+              <div className={`${PANEL_INSET_CLASS} p-3`}>
                 <dt className="text-xs uppercase tracking-[0.12em] text-[var(--scry-muted3)]">
                   {t("appUpgrade.installationKind")}
                 </dt>
@@ -324,7 +331,7 @@ export function ApplicationUpgradeSection() {
             ) : null}
 
             {activeRun ? (
-              <div className="rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3 text-sm">
+              <div className={`${PANEL_INSET_CLASS} p-3 text-sm`}>
                 <p className="font-medium text-[var(--scry-ink2)]">
                   {t("appUpgrade.activeRun")}
                 </p>
@@ -356,7 +363,7 @@ export function ApplicationUpgradeSection() {
             ) : null}
 
             {latestRun ? (
-              <div className="rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3 text-sm">
+              <div className={`${PANEL_INSET_CLASS} p-3 text-sm`}>
                 <p className="font-medium text-[var(--scry-ink2)]">
                   {t("appUpgrade.latestRun")}
                 </p>

@@ -37,10 +37,11 @@ use scryer_image_processing::{Rgba8, Rgba8View, alpha, artwork};
 /// Inter Bold, SIL Open Font License 1.1: `assets/overlays/Inter-OFL.txt`.
 static EMBEDDED_FONT: &[u8] = include_bytes!("../../../assets/overlays/Inter-Bold.ttf");
 pub const EMBEDDED_FONT_FAMILY: &str = "Inter";
-pub static BUILTIN_TEMPLATE: &str = include_str!("../../../assets/overlays/default.svg");
+/// The SVG the default poster template ships with, and is stored with the
+/// first time overlays start.
+pub static POSTER_SHIPPED_TEMPLATE: &str = include_str!("../../../assets/overlays/default.svg");
 /// The default lifecycle countdown, a ribbon across the top-right corner,
-/// drawn over templates that do not place one unless the overlay settings
-/// choose another style or template for it.
+/// drawn over a poster whose template places none and chooses this style.
 pub static COUNTDOWN_TEMPLATE: &str = include_str!("../../../assets/overlays/countdown.svg");
 /// The other built-in countdown styles.
 pub static COUNTDOWN_CORNER_LEFT_TEMPLATE: &str =
@@ -51,9 +52,18 @@ pub static COUNTDOWN_BOOKMARK_TEMPLATE: &str =
     include_str!("../../../assets/overlays/countdown-bookmark.svg");
 pub static COUNTDOWN_BADGE_TEMPLATE: &str =
     include_str!("../../../assets/overlays/countdown-badge.svg");
-/// The countdown for 16:9 episode title cards.
+/// The countdown styles for 16:9 episode title cards: the default one, a
+/// band along the bottom, then the landscape forms of the other styles.
 pub static COUNTDOWN_LANDSCAPE_TEMPLATE: &str =
     include_str!("../../../assets/overlays/countdown-landscape.svg");
+pub static COUNTDOWN_LANDSCAPE_CORNER_LEFT_TEMPLATE: &str =
+    include_str!("../../../assets/overlays/countdown-landscape-corner-left.svg");
+pub static COUNTDOWN_LANDSCAPE_FLAG_TEMPLATE: &str =
+    include_str!("../../../assets/overlays/countdown-landscape-flag.svg");
+pub static COUNTDOWN_LANDSCAPE_BOOKMARK_TEMPLATE: &str =
+    include_str!("../../../assets/overlays/countdown-landscape-bookmark.svg");
+pub static COUNTDOWN_LANDSCAPE_BADGE_TEMPLATE: &str =
+    include_str!("../../../assets/overlays/countdown-landscape-badge.svg");
 
 /// Written as the EXIF image description of every pushed copy. Its presence
 /// is how an overlaid poster is recognised and never treated as an original,
@@ -271,8 +281,8 @@ impl OverlayRenderer {
     /// first and the countdown only where it shows no lifecycle field
     /// itself, so an episode master gets its overlay and countdown in one
     /// pass and one encode. `countdown_svg` is the countdown drawn: the
-    /// settings' one on a portrait image, [`COUNTDOWN_LANDSCAPE_TEMPLATE`]
-    /// on a landscape one. Dated values without it are refused.
+    /// poster template's one on a portrait image, the landscape form of
+    /// the episode template's one on a landscape one. Dated values without it are refused.
     #[allow(clippy::too_many_arguments)]
     pub fn render_badge_push(
         &self,
@@ -1261,7 +1271,7 @@ mod stage_measure {
                 || (),
                 |()| {
                     template::preprocess_measured(
-                        BUILTIN_TEMPLATE,
+                        POSTER_SHIPPED_TEMPLATE,
                         &values,
                         &template::ApproximateMeasure,
                     )
@@ -1275,7 +1285,7 @@ mod stage_measure {
                 || (),
                 |()| {
                     template::preprocess_measured(
-                        BUILTIN_TEMPLATE,
+                        POSTER_SHIPPED_TEMPLATE,
                         &values,
                         &FontMeasure::new(&options, &Mutex::default()),
                     )
@@ -1289,7 +1299,7 @@ mod stage_measure {
                 || (),
                 |()| {
                     template::preprocess_measured(
-                        BUILTIN_TEMPLATE,
+                        POSTER_SHIPPED_TEMPLATE,
                         &values,
                         &FontMeasure::new(&options, &renderer.widths),
                     )
@@ -1298,7 +1308,7 @@ mod stage_measure {
             ),
         );
         let resolved = template::preprocess_measured(
-            BUILTIN_TEMPLATE,
+            POSTER_SHIPPED_TEMPLATE,
             &values,
             &FontMeasure::new(&options, &renderer.widths),
         )
@@ -1349,7 +1359,12 @@ mod stage_measure {
             ),
         );
         let composed = renderer
-            .compose(&master, BUILTIN_TEMPLATE, COUNTDOWN_TEMPLATE, &values)
+            .compose(
+                &master,
+                POSTER_SHIPPED_TEMPLATE,
+                COUNTDOWN_TEMPLATE,
+                &values,
+            )
             .unwrap();
         row(
             "output digest of pixels (BLAKE3)",
@@ -1364,7 +1379,12 @@ mod stage_measure {
                 || (),
                 |()| {
                     renderer
-                        .compose(&master, BUILTIN_TEMPLATE, COUNTDOWN_TEMPLATE, &values)
+                        .compose(
+                            &master,
+                            POSTER_SHIPPED_TEMPLATE,
+                            COUNTDOWN_TEMPLATE,
+                            &values,
+                        )
                         .unwrap()
                 },
             ),

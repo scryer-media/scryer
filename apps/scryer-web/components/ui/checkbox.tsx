@@ -24,7 +24,7 @@ const CHECKBOX_SIZE_CLASS: Record<CheckboxSize, string> = {
   default: "size-5 rounded-[6px]",
   compact: "size-[18px] rounded-[5px]",
   table: "size-[18px] rounded-[5px]",
-  large: "size-[31px] rounded-md",
+  large: "size-[31px] rounded-[8px]",
 };
 
 const CHECKBOX_ICON_CLASS: Record<CheckboxSize, string> = {

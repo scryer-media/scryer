@@ -208,24 +208,41 @@ export function SettingsPosterOverlaysContainer({
     [overlays, settingsDraft, showStatus, t],
   );
 
-  const builtinTemplate = overview?.builtinTemplate;
-  const builtinEpisodeTemplate = overview?.builtinEpisodeTemplate;
-  // A new poster template starts with the countdown the built-in one draws.
-  const builtinCountdown = overview?.settings.countdownStyle;
+  // A shape's default template as it ships, read only when a new template
+  // starts from it or a default one is started again.
+  const { loadShippedTemplate } = overlays;
   const startTemplate = React.useCallback(
     (shape: OverlayTemplateShape) => {
-      setTemplateDraft({
-        id: "",
-        name: "",
-        svg:
-          (shape === "EPISODE" ? builtinEpisodeTemplate : builtinTemplate) ??
-          "",
-        shape,
-        ...(shape === "EPISODE" ? {} : { countdownStyle: builtinCountdown }),
+      void loadShippedTemplate(shape).then((shipped) => {
+        if (shipped) {
+          setTemplateDraft({
+            id: "",
+            name: "",
+            svg: shipped.svg,
+            shape,
+            countdownStyle: shipped.countdownStyle,
+          });
+        }
       });
     },
-    [builtinCountdown, builtinEpisodeTemplate, builtinTemplate],
+    [loadShippedTemplate],
   );
+  const resetTemplateToShipped = React.useCallback(() => {
+    const shape = templateDraft?.shape ?? "POSTER";
+    void loadShippedTemplate(shape).then((shipped) => {
+      if (shipped) {
+        setTemplateDraft((current) =>
+          current
+            ? {
+                ...current,
+                svg: shipped.svg,
+                countdownStyle: shipped.countdownStyle,
+              }
+            : current,
+        );
+      }
+    });
+  }, [loadShippedTemplate, templateDraft?.shape]);
 
   // The list carries no SVGs; the one opened is read when it is opened.
   const { loadTemplate } = overlays;
@@ -252,7 +269,7 @@ export function SettingsPosterOverlaysContainer({
             name: t("settings.overlays.templateCopyName", {
               name: template.name,
             }),
-            startSvg: template.svg,
+            isDefault: false,
           });
         }
       });
@@ -332,14 +349,12 @@ export function SettingsPosterOverlaysContainer({
         templateDraft={templateDraft}
         setTemplateDraft={setTemplateDraft}
         onStartTemplate={startTemplate}
-        onSetBuiltinCountdown={(style) =>
-          void overlays.setBuiltinCountdown(style)
-        }
         onEditTemplate={editTemplate}
         onDuplicateTemplate={duplicateTemplate}
         onRequestDeleteTemplate={setPendingDeleteId}
         onSaveTemplate={(event) => void saveTemplate(event)}
         onValidateTemplate={() => void validateTemplate()}
+        onResetTemplateToShipped={resetTemplateToShipped}
         validation={validation}
         preview={preview}
         previewFacet={activePreviewFacet}

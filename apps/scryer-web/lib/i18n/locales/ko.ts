@@ -3985,6 +3985,16 @@ const ko: LocaleDictionary = {
   "palette.graphite": "그래파이트",
   "palette.papyrus": "파피루스",
   "palette.terminal": "터미널",
+  "palette.arctic": "북극",
+  "palette.highContrast": "고대비",
+  "palette.dune": "사구",
+  "palette.sequoia": "세쿼이아",
+  "palette.dusk": "황혼",
+  "palette.lagoon": "라군",
+  "palette.style": "스타일",
+  "palette.styleStandard": "표준",
+  "palette.styleSquare": "사각형",
+  "palette.styleGlass": "글래스",
   "palette.choose": "색상 팔레트 선택",
   "palette.saveFailed":
     "테마를 저장하지 못했습니다. 이전 선택으로 되돌렸습니다.",
@@ -6184,6 +6194,7 @@ const ko: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "수집 임시 데이터에 대한 운영 정리는 계속 실행되며, 이 설정은 SABnzbd, NZBGet, Weaver가 보존하는 기록에는 적용되지 않습니다.",
   "settings.featuresHeader": "기능",
+  "settings.languageAndFormatTitle": "언어 및 형식",
   "settings.apiExplorerLabel": "API 탐색기 사용",
   "settings.apiExplorerHelp":
     "시스템 설정 관리 권한이 있는 사용자의 API 탐색 항목에 GraphiQL을 추가합니다. 요청은 API 키 또는 OAuth 라이브러리 권한으로 실행됩니다.",
@@ -13685,6 +13696,9 @@ const ko: LocaleDictionary = {
   "requests.loadOlderReports": "이전 신고 불러오기",
   "requests.noMatchingQueueItems": "이 필터와 일치하는 대기열 항목이 없습니다.",
   "requests.myTitle": "내 요청",
+  "requests.myCopy":
+    "Scryer에 요청한 타이틀을 확인하세요. 이용할 수 있게 되면 알림을 받습니다.",
+  "requests.facetFilter.label": "미디어 유형",
   "requests.status.dismissed": "닫힘",
   "label.movie": "영화",
   "label.all": "전체",
@@ -14458,11 +14472,7 @@ const ko: LocaleDictionary = {
     "에피소드 이미지 상태를 불러올 수 없습니다.",
   "settings.overlays.episodeStillsCountError": "에피소드를 집계할 수 없습니다.",
   "settings.overlays.turnOn": "켜기",
-  "settings.overlays.builtinTemplate": "기본 제공",
   "settings.overlays.countdownTitle": "삭제 카운트다운",
-  "settings.overlays.builtinCountdown": "기본 제공 템플릿 카운트다운",
-  "settings.overlays.builtinCountdownHelp":
-    "사용자 지정 포스터 템플릿은 각자 따로 설정합니다. 에피소드 타이틀 카드는 기본 제공 한 줄 배지를 유지합니다.",
   "settings.overlays.templateCountdownHelp":
     "라이프사이클 규칙이 곧 삭제할 작품에 표시됩니다. 템플릿이 라이프사이클 필드를 직접 표시하면 표시되지 않습니다.",
   "settings.overlays.countdownStyle.cornerRibbon": "오른쪽 위 모서리 리본",
@@ -14470,6 +14480,9 @@ const ko: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "깃발",
   "settings.overlays.countdownStyle.bookmark": "책갈피",
   "settings.overlays.countdownStyle.badge": "배지",
+  "settings.overlays.episodeCountdownStyle.band": "아래쪽 띠",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "왼쪽 아래 모서리 리본",
   "settings.overlays.renderingTitle": "그리기",
   "settings.overlays.reconcileHours": "안전 확인 주기(시간)",
   "settings.overlays.reconcileHelp":
@@ -14478,8 +14491,6 @@ const ko: LocaleDictionary = {
   "settings.overlays.settingsInvalid": "두 설정 모두에 숫자를 입력하세요.",
   "settings.overlays.templatesTitle": "템플릿",
   "settings.overlays.newTemplate": "새 템플릿",
-  "settings.overlays.noTemplates":
-    "사용자 지정 템플릿이 없습니다. 라이브러리는 기본 제공 템플릿을 사용합니다.",
   "settings.overlays.templateName": "이름",
   "settings.overlays.templateNameRequired": "템플릿 이름을 입력하세요.",
   "settings.overlays.templateSvg": "SVG",
@@ -14525,17 +14536,26 @@ const ko: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "자리 표시자에 표시합니다. 라이브러리의 에피소드 이미지가 아직 저장되지 않았습니다.",
   "settings.overlays.episodeTemplatesTitle": "에피소드 템플릿",
+  "settings.overlays.defaultTemplateBadge": "기본",
   "settings.overlays.newEpisodeTemplate": "새 에피소드 템플릿",
-  "settings.overlays.noEpisodeTemplates":
-    "사용자 지정 에피소드 템플릿이 없습니다. 라이브러리는 기본 제공 에피소드 템플릿을 사용합니다.",
   "settings.overlays.episodeTemplate": "에피소드 템플릿",
   "settings.overlays.episodeTemplateFor": "{{library}}의 에피소드 템플릿",
   "settings.overlays.duplicateTemplate": "복제",
   "settings.overlays.templateCopyName": "{{name}} (사본)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    '"{{name}}"을(를) 사용하는 라이브러리는 기본 제공 에피소드 템플릿으로 전환되고 에피소드 이미지가 다시 그려집니다.',
+    '"{{name}}"을(를) 사용하는 라이브러리는 기본 에피소드 템플릿으로 전환되고 에피소드 이미지가 다시 그려집니다.',
   "settings.overlays.refusal.templateShapeMismatch":
     "이 템플릿은 다른 이미지 모양용입니다. 포스터에는 포스터 템플릿을, 에피소드에는 에피소드 템플릿을 사용하세요.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "기본 템플릿은 삭제할 수 없습니다. 대신 편집하거나 다시 시작하세요.",
+  "settings.overlays.refusal.libraryNotFound":
+    "이 라이브러리는 더 이상 존재하지 않습니다.",
+  "settings.overlays.refusal.templateNotFound":
+    "이 템플릿은 더 이상 존재하지 않습니다.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "이 미디어 서버 연결은 더 이상 존재하지 않습니다.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "이 목록은 더 이상 존재하지 않습니다.",
   "settings.overlays.previewOnMovies": "영화",
   "settings.overlays.previewOnSeries": "시리즈",
   "settings.overlays.previewOnAnime": "애니메이션",
@@ -14577,7 +14597,7 @@ const ko: LocaleDictionary = {
   "settings.overlays.editAsSvg": "SVG로 편집",
   "settings.overlays.unsupportedTemplate":
     "이 템플릿은 시각적 편집기가 표시할 수 없는 SVG를 사용하므로 아래에서 SVG로만 편집할 수 있습니다.",
-  "settings.overlays.resetToBuiltin": "기본 제공 템플릿에서 다시 시작",
+  "settings.overlays.resetToShipped": "제공된 기본값에서 다시 시작",
   "settings.overlays.preview": "미리 보기",
   "settings.overlays.previewRendering": "미리 보기 그리는 중",
   "settings.overlays.previewLibraryPoster": "라이브러리의 포스터에 표시됨.",
@@ -14592,7 +14612,7 @@ const ko: LocaleDictionary = {
   "settings.overlays.templateValid": "템플릿이 유효합니다.",
   "settings.overlays.deleteTemplateTitle": "템플릿을 삭제할까요?",
   "settings.overlays.deleteTemplateConfirm":
-    '"{{name}}"을(를) 사용하는 라이브러리는 기본 제공 템플릿으로 전환되고 포스터가 다시 만들어집니다.',
+    '"{{name}}"을(를) 사용하는 라이브러리는 기본 포스터 템플릿으로 전환되고 포스터가 다시 만들어집니다.',
   "lists.plexCollection.heading": "Plex 컬렉션",
   "lists.plexCollection.toggle": "이 목록을 Plex에서 컬렉션으로 표시",
   "lists.plexCollection.help":

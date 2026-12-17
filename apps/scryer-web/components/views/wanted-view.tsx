@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { PageHeader } from "@/components/common/page-header";
 import { StandbyDownloadButton } from "@/components/common/standby-download-button";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { TitleAutocompletePicker } from "@/components/common/title-autocomplete-picker";
@@ -589,39 +590,28 @@ export function WantedView({
     <div className="md:flex md:h-full md:min-h-0 md:flex-row">
       <main className="min-w-0 flex-1 overflow-y-auto bg-transparent">
         <div className="mx-auto flex min-h-full w-full max-w-none flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
-          <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
-            <span>{t("nav.group.automation")}</span>
-            <ChevronRight className="h-3.5 w-3.5" />
-            <span className="font-semibold text-[var(--scry-accent-text)]">
-              {activeWantedNavItem.label}
-            </span>
-          </div>
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-4">
-              <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),rgba(123,91,255,0.22))] text-[var(--scry-accent-text)]">
-                <ActiveWantedIcon className="h-[23px] w-[23px]" />
-              </div>
-              <div className="min-w-0">
-                <h1 className="text-[25px] font-bold tracking-normal text-[var(--scry-ink2)]">
-                  {activeWantedNavItem.label}
-                </h1>
-              </div>
-            </div>
-            {activeRefresh ? (
-              <Button
-                className="h-10 shrink-0 rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] text-[var(--scry-body)] shadow-none hover:bg-[var(--scry-hover)]"
-                size="sm"
-                variant="secondary"
-                onClick={() => void activeRefresh.run()}
-                disabled={activeRefresh.busy}
-              >
-                <RefreshCw className="mr-1 h-3 w-3" />
-                {activeRefresh.busy
-                  ? t("wanted.refreshing")
-                  : t("label.refresh")}
-              </Button>
-            ) : null}
-          </div>
+          <PageHeader
+            className="mb-3"
+            trail={[t("nav.group.automation")]}
+            icon={ActiveWantedIcon}
+            title={activeWantedNavItem.label}
+            actions={
+              activeRefresh ? (
+                <Button
+                  className="h-10 shrink-0 rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] text-[var(--scry-body)] shadow-none hover:bg-[var(--scry-hover)]"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void activeRefresh.run()}
+                  disabled={activeRefresh.busy}
+                >
+                  <RefreshCw className="mr-1 h-3 w-3" />
+                  {activeRefresh.busy
+                    ? t("wanted.refreshing")
+                    : t("label.refresh")}
+                </Button>
+              ) : null
+            }
+          />
           <div className="min-h-0 flex-1">
             {section === "cutoff" ? (
               <CutoffUnmetView state={cutoffState} />
@@ -1625,7 +1615,7 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                         {formatDate(item.addedAt, dateTimeFormat)}
                       </p>
                       {expanded ? (
-                        <div className="mt-3 grid gap-2 rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-bg)] p-3 text-xs">
+                        <div className="mt-3 grid gap-2 rounded-[10px] border border-[var(--scry-border3)] bg-well p-3 text-xs">
                           <div>
                             <span className="block text-muted-foreground">
                               {t(

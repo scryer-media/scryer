@@ -16,11 +16,12 @@ use chrono::{DateTime, Duration, Utc};
 use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
-    AppPosterOverlayServices, Countdowns, ItemArtwork, ItemArtworkRead, ItemBadges, OverlayPass,
-    PageDeletionDates, PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem, PlexPosterUpload,
-    PosterCountdownStyle, PosterOverlayDeletionDates, PosterOverlayImage, PosterOverlayImageRead,
-    PosterOverlayJellyfinClient, PosterOverlayLibraryUpdate, PosterOverlayPlexClient,
-    PosterOverlayRepository, PosterPushState, PushImageFormat, change_key_countdown,
+    AppPosterOverlayServices, Countdowns, DEFAULT_POSTER_TEMPLATE_ID, ItemArtwork, ItemArtworkRead,
+    ItemBadges, OverlayPass, PageDeletionDates, PlexMaintenanceWindow, PlexMovieVersion,
+    PlexPosterItem, PlexPosterUpload, PosterCountdownStyle, PosterOverlayDeletionDates,
+    PosterOverlayImage, PosterOverlayImageRead, PosterOverlayJellyfinClient,
+    PosterOverlayLibraryUpdate, PosterOverlayPlexClient, PosterOverlayRepository,
+    PosterOverlayTemplate, PosterPushState, PushImageFormat, change_key_countdown,
     image_content_type, overlay_title_for_proxy_source, reasons,
 };
 use scryer_application::{
@@ -36,8 +37,8 @@ use scryer_infrastructure_datastore::{MigrationMode, SqliteServices};
 use scryer_infrastructure_library::images::ImageProxyStore;
 use scryer_infrastructure_library::media::canonical_tags::replace_title_metadata_ratings_tx;
 use scryer_infrastructure_library::overlays::{
-    COUNTDOWN_TEMPLATE, OverlayEngine, OverlaySourceFetch, PosterOverlayStore, has_marker,
-    marker_exif, marker_input_hash,
+    COUNTDOWN_LANDSCAPE_TEMPLATE, COUNTDOWN_TEMPLATE, OverlayEngine, OverlaySourceFetch,
+    POSTER_SHIPPED_TEMPLATE, PosterOverlayStore, has_marker, marker_exif, marker_input_hash,
 };
 use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
@@ -204,7 +205,12 @@ fn plain_pass() -> OverlayPass {
         deletion_dates: None,
         now: None,
         item_badges: ItemBadges::Off,
-        countdowns: Countdowns::uniform(COUNTDOWN_TEMPLATE),
+        countdowns: Countdowns::new(
+            COUNTDOWN_TEMPLATE,
+            std::iter::empty(),
+            COUNTDOWN_LANDSCAPE_TEMPLATE,
+            std::iter::empty(),
+        ),
     }
 }
 
@@ -644,6 +650,59 @@ impl PosterOverlayDeletionDates for ScriptedDates {
             .map(|id| ("rule-1".to_string(), id))
             .collect())
     }
+}
+
+/// A library that chooses no template draws the default poster template.
+/// Storing it as it ships draws nothing again; editing it draws its
+/// posters again from the stored row.
+#[tokio::test]
+async fn storing_the_default_poster_template_as_it_ships_redraws_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(dir.path(), fetch.clone()).unwrap()),
+    );
+    store
+        .set_library_config(&library_switches(LIBRARY, true, false))
+        .await
+        .unwrap();
+
+    // Drawn before the default is stored, as it ships.
+    rendered_hash(overlays.pass_title(TITLE).await);
+    let before = store.state_of(TITLE).await.unwrap().unwrap();
+
+    assert_eq!(overlays.ensure_default_templates().await.unwrap(), 1);
+    let stored = store
+        .get_template(DEFAULT_POSTER_TEMPLATE_ID)
+        .await
+        .unwrap()
+        .expect("the default poster template is stored");
+    assert_eq!(stored.svg, POSTER_SHIPPED_TEMPLATE);
+    assert_eq!(overlays.pass_title(TITLE).await, Outcome::Unchanged);
+    let after = store.state_of(TITLE).await.unwrap().unwrap();
+    assert_eq!(after.input_hash, before.input_hash);
+    assert_eq!(after.output_hash, before.output_hash);
+    assert_eq!(fetch.fetches(), 1);
+
+    // An edit to the stored default is what the library draws.
+    store
+        .save_template(&PosterOverlayTemplate {
+            svg: POSTER_SHIPPED_TEMPLATE.replacen("</svg>", "<!-- edited --></svg>", 1),
+            ..stored
+        })
+        .await
+        .unwrap();
+    rendered_hash(overlays.pass_title(TITLE).await);
+    let edited = store.state_of(TITLE).await.unwrap().unwrap();
+    assert_ne!(edited.input_hash, before.input_hash);
 }
 
 #[tokio::test]
@@ -4324,8 +4383,11 @@ async fn a_new_day_redraws_only_the_dated_copies_scryer_serves() {
         let probe = tempfile::tempdir().unwrap();
         let engine = OverlayEngine::new(probe.path(), Arc::new(ScriptedFetch::default())).unwrap();
         OverlayPass {
-            countdowns: Countdowns::uniform(
+            countdowns: Countdowns::new(
                 engine.countdown_style_template(PosterCountdownStyle::Flag),
+                std::iter::empty(),
+                engine.landscape_countdown_template(PosterCountdownStyle::Flag),
+                std::iter::empty(),
             ),
             ..dated_pass(&dates, tomorrow)
         }
@@ -4661,37 +4723,14 @@ async fn the_deletion_date_setting_starts_off_and_is_kept() {
         !initial.show_deletion_dates,
         "off until an operator turns it on"
     );
-    assert_eq!(
-        initial.countdown_style,
-        PosterCountdownStyle::CornerRibbon,
-        "the corner ribbon until an operator picks another"
-    );
 
     let wanted = scryer_application::overlays::PosterOverlaySettings {
         reconcile_interval_seconds: 7_200,
         show_deletion_dates: true,
-        countdown_style: PosterCountdownStyle::Flag,
     };
     store.save_settings(&wanted).await.expect("save settings");
     let stored = store.get_settings().await.expect("read settings");
     assert_eq!(stored, wanted);
-
-    // Every style is stored and read back as itself.
-    for style in PosterCountdownStyle::ALL {
-        let settings = scryer_application::overlays::PosterOverlaySettings {
-            countdown_style: style,
-            ..wanted.clone()
-        };
-        store.save_settings(&settings).await.expect("save settings");
-        assert_eq!(
-            store
-                .get_settings()
-                .await
-                .expect("read settings")
-                .countdown_style,
-            style
-        );
-    }
 }
 
 #[tokio::test]
@@ -4734,13 +4773,26 @@ async fn a_poster_template_keeps_its_countdown_style() {
         .save_template(&template("flagged", poster, PosterCountdownStyle::Bookmark))
         .await
         .expect("save template");
-    // Only poster templates draw a countdown, so only they are listed.
+    // Every template draws a countdown, each listed with its shape.
+    let mut styles = store
+        .list_template_countdown_styles()
+        .await
+        .expect("read styles");
+    styles.sort_by(|a, b| a.0.cmp(&b.0));
     assert_eq!(
-        store
-            .list_template_countdown_styles()
-            .await
-            .expect("read styles"),
-        [("flagged".to_string(), PosterCountdownStyle::Bookmark)]
+        styles,
+        [
+            (
+                "episode".to_string(),
+                episode,
+                PosterCountdownStyle::default()
+            ),
+            (
+                "flagged".to_string(),
+                poster,
+                PosterCountdownStyle::Bookmark
+            ),
+        ]
     );
     let listed = store
         .list_template_summaries()

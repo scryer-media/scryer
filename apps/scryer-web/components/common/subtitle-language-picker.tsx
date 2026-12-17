@@ -1,5 +1,5 @@
+import { selectTriggerClassName } from "@/components/ui/select";
 import * as React from "react";
-import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Popover,
@@ -262,11 +262,15 @@ export const SubtitleLanguagePicker = React.memo(
               aria-expanded={isOpen}
               aria-haspopup="dialog"
               aria-controls={panelId}
+              data-slot="select-trigger"
               className={cn(
-                buttonVariants({ variant: "secondary" }),
-                "h-auto min-h-10 w-full justify-between gap-2 border border-input bg-field px-3 py-2 text-sm",
-                "cursor-pointer",
-                compact && "h-9 min-h-9 py-0",
+                selectTriggerClassName({
+                  size: compact ? "compact" : "default",
+                  className: cn(
+                    "w-full cursor-pointer",
+                    compact ? "min-h-8" : "h-auto min-h-10 py-2",
+                  ),
+                }),
                 disabled && "pointer-events-none cursor-not-allowed opacity-50",
                 buttonClassName,
               )}

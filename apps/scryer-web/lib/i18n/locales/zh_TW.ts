@@ -1082,6 +1082,16 @@ const zh_TW: LocaleDictionary = {
   "palette.graphite": "石墨",
   "palette.papyrus": "莎草紙",
   "palette.terminal": "終端機",
+  "palette.arctic": "極地",
+  "palette.highContrast": "高對比",
+  "palette.dune": "沙丘",
+  "palette.sequoia": "紅杉",
+  "palette.dusk": "黃昏",
+  "palette.lagoon": "潟湖",
+  "palette.style": "樣式",
+  "palette.styleStandard": "標準",
+  "palette.styleSquare": "方正",
+  "palette.styleGlass": "玻璃",
   "palette.choose": "選擇色彩配置",
   "palette.saveFailed": "無法儲存您的外觀。已還原先前的選擇。",
   "titleDelete.refusal.selection": "請選取不重複的作品。",
@@ -2897,6 +2907,7 @@ const zh_TW: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "採集臨時資料的執行級清理仍會繼續執行，並且此設定不控制 SABnzbd、NZBGet 或 Weaver 保留的歷史記錄。",
   "settings.featuresHeader": "功能",
+  "settings.languageAndFormatTitle": "語言與格式",
   "settings.apiExplorerLabel": "API 探索器",
   "settings.apiExplorerHelp": "在 Web UI 中啟用互動式 GraphQL API 探索器分頁。",
   "apiExplorer.accessMode": "存取身分",
@@ -6287,6 +6298,8 @@ const zh_TW: LocaleDictionary = {
   "requests.loadOlderReports": "載入較早的回報",
   "requests.noMatchingQueueItems": "佇列中沒有符合這些篩選條件的項目。",
   "requests.myTitle": "我的請求",
+  "requests.myCopy": "追蹤你請 Scryer 取得的影片。可用時你會收到通知。",
+  "requests.facetFilter.label": "媒體類型",
   "requests.status.dismissed": "已駁回",
   "label.movie": "電影",
   "label.all": "全部",
@@ -13347,11 +13360,7 @@ const zh_TW: LocaleDictionary = {
   "settings.overlays.episodeStillsLoadError": "無法載入單集劇照進度。",
   "settings.overlays.episodeStillsCountError": "無法統計單集。",
   "settings.overlays.turnOn": "開啟",
-  "settings.overlays.builtinTemplate": "內建",
   "settings.overlays.countdownTitle": "刪除倒數",
-  "settings.overlays.builtinCountdown": "內建範本的倒數",
-  "settings.overlays.builtinCountdownHelp":
-    "自訂海報範本各自設定。單集標題卡保留內建的單行徽章。",
   "settings.overlays.templateCountdownHelp":
     "顯示在生命週期規則即將刪除的作品上，除非範本本身已顯示生命週期欄位。",
   "settings.overlays.countdownStyle.cornerRibbon": "右上角緞帶",
@@ -13359,6 +13368,8 @@ const zh_TW: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "旗幟",
   "settings.overlays.countdownStyle.bookmark": "書籤",
   "settings.overlays.countdownStyle.badge": "徽章",
+  "settings.overlays.episodeCountdownStyle.band": "底部橫條",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft": "左下角緞帶",
   "settings.overlays.renderingTitle": "繪製",
   "settings.overlays.reconcileHours": "保底檢查（小時）",
   "settings.overlays.reconcileHelp":
@@ -13367,7 +13378,6 @@ const zh_TW: LocaleDictionary = {
   "settings.overlays.settingsInvalid": "請為兩項設定都輸入數字。",
   "settings.overlays.templatesTitle": "範本",
   "settings.overlays.newTemplate": "新增範本",
-  "settings.overlays.noTemplates": "沒有自訂範本。媒體庫使用內建範本。",
   "settings.overlays.templateName": "名稱",
   "settings.overlays.templateNameRequired": "請為範本命名。",
   "settings.overlays.templateSvg": "SVG",
@@ -13413,17 +13423,23 @@ const zh_TW: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "顯示在預留位置圖上。尚未儲存媒體庫中的單集圖片。",
   "settings.overlays.episodeTemplatesTitle": "單集範本",
+  "settings.overlays.defaultTemplateBadge": "預設",
   "settings.overlays.newEpisodeTemplate": "新增單集範本",
-  "settings.overlays.noEpisodeTemplates":
-    "沒有自訂單集範本。媒體庫使用內建單集範本。",
   "settings.overlays.episodeTemplate": "單集範本",
   "settings.overlays.episodeTemplateFor": "{{library}} 的單集範本",
   "settings.overlays.duplicateTemplate": "複製",
   "settings.overlays.templateCopyName": "{{name}}（副本）",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "使用「{{name}}」的媒體庫會改用內建單集範本，其單集圖片將重新繪製。",
+    "使用「{{name}}」的媒體庫會改用預設單集範本，其單集圖片將重新繪製。",
   "settings.overlays.refusal.templateShapeMismatch":
     "此範本適用於另一種圖片形狀。海報請使用海報範本，單集請使用單集範本。",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "無法刪除預設範本。請改為編輯或重新開始。",
+  "settings.overlays.refusal.libraryNotFound": "此媒體庫已不存在。",
+  "settings.overlays.refusal.templateNotFound": "此範本已不存在。",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "此媒體伺服器連線已不存在。",
+  "settings.overlays.refusal.collectionListNotFound": "此清單已不存在。",
   "settings.overlays.previewOnMovies": "電影",
   "settings.overlays.previewOnSeries": "影集",
   "settings.overlays.previewOnAnime": "動畫",
@@ -13465,7 +13481,7 @@ const zh_TW: LocaleDictionary = {
   "settings.overlays.editAsSvg": "以 SVG 編輯",
   "settings.overlays.unsupportedTemplate":
     "此範本使用了視覺化編輯器無法顯示的 SVG，因此只能在下方以 SVG 編輯。",
-  "settings.overlays.resetToBuiltin": "從內建範本重新開始",
+  "settings.overlays.resetToShipped": "從隨附的預設範本重新開始",
   "settings.overlays.preview": "預覽",
   "settings.overlays.previewRendering": "正在繪製預覽",
   "settings.overlays.previewLibraryPoster": "顯示在您媒體庫中的一張海報上。",
@@ -13480,7 +13496,7 @@ const zh_TW: LocaleDictionary = {
   "settings.overlays.templateValid": "範本有效。",
   "settings.overlays.deleteTemplateTitle": "刪除範本？",
   "settings.overlays.deleteTemplateConfirm":
-    "使用「{{name}}」的媒體庫會改用內建範本，其海報將重建。",
+    "使用「{{name}}」的媒體庫會改用預設海報範本，其海報將重建。",
   "lists.plexCollection.heading": "Plex 合集",
   "lists.plexCollection.toggle": "在 Plex 中將此清單顯示為合集",
   "lists.plexCollection.help":

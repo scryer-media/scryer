@@ -25747,9 +25747,8 @@ type MutationRoot {
 		input: SetOverlayLibraryInput!
 	): Boolean!
 	"""
-	Change the safety-net reconcile interval, whether lifecycle deletion
-	dates show on posters, and the countdown the built-in template
-	draws.
+	Change the safety-net reconcile interval and whether lifecycle
+	deletion dates show on posters.
 	"""
 	updateOverlaySettings(
 		"""
@@ -25783,8 +25782,9 @@ type MutationRoot {
 		input: SaveOverlayTemplateInput!
 	): OverlayTemplate!
 	"""
-	Delete a template. Libraries using it fall back to the built-in
-	poster or episode template.
+	Delete a template. Libraries using it fall back to the default
+	template of its shape. A default template itself is refused with
+	`OVERLAY_TEMPLATE_DEFAULT_UNDELETABLE`.
 	"""
 	deleteOverlayTemplate(
 		"""
@@ -26390,12 +26390,12 @@ type OverlayLibrary {
 	"""
 	episodesOffered: Boolean!
 	"""
-	Null when the library uses the built-in template.
+	Null when the library uses the default poster template.
 	"""
 	templateId: ID
 	"""
 	The episode template drawn on the library's episode images; null
-	when it uses the built-in one.
+	when it uses the default episode template.
 	"""
 	episodeTemplateId: ID
 }
@@ -26428,22 +26428,13 @@ type OverlayOverview {
 	"""
 	libraries: [OverlayLibrary!]!
 	"""
-	Custom templates, by name.
+	The stored templates, by name, with each shape's default.
 	"""
 	templates: [OverlayTemplate!]!
 	"""
 	Render progress across enabled libraries.
 	"""
 	counts: OverlayCounts!
-	"""
-	The built-in template, a working example of the format.
-	"""
-	builtinTemplate: String!
-	"""
-	The built-in episode template, drawn on the episode images of a
-	library that chooses none.
-	"""
-	builtinEpisodeTemplate: String!
 	"""
 	Every built-in "leaving in N days" countdown style, the default
 	first.
@@ -26561,10 +26552,19 @@ type OverlaySettings {
 	poster push on, whether or not a library has overlays turned on.
 	"""
 	showDeletionDates: Boolean!
+}
+
+"""
+A default template as Scryer ships it, which starting it again
+restores.
+"""
+type OverlayShippedTemplate {
 	"""
-	The "leaving in N days" countdown the built-in template draws, on
-	posters in Scryer and on the ones pushed to media servers. A custom
-	poster template carries its own `countdownStyle`.
+	The shipped SVG.
+	"""
+	svg: String!
+	"""
+	The countdown it ships with.
 	"""
 	countdownStyle: PosterCountdownStyle!
 }
@@ -26595,12 +26595,17 @@ type OverlayTemplate {
 	"""
 	shape: OverlayTemplateShape!
 	"""
-	The countdown a poster template draws over a title a lifecycle rule
-	is about to delete, unless the template shows a lifecycle field
-	itself. Null for an episode template: episode title cards take the
-	built-in one-line badge.
+	The countdown the template draws over a title a lifecycle rule is
+	about to delete, unless the template shows a lifecycle field itself.
+	An episode template draws the landscape form of it.
 	"""
-	countdownStyle: PosterCountdownStyle
+	countdownStyle: PosterCountdownStyle!
+	"""
+	Whether this is its shape's default template, which libraries that
+	choose no template of that shape use. It can be edited and started
+	again, but not deleted (`OVERLAY_TEMPLATE_DEFAULT_UNDELETABLE`).
+	"""
+	isDefault: Boolean!
 	"""
 	When the template was created.
 	"""
@@ -28644,8 +28649,9 @@ input PreviewOverlayTemplateInput {
 	"""
 	shape: OverlayTemplateShape
 	"""
-	The countdown the draft poster template draws; the built-in
-	template's when omitted.
+	The countdown the draft template draws, in its landscape form on an
+	episode template. When omitted, the default template's of that
+	shape.
 	"""
 	countdownStyle: PosterCountdownStyle
 	"""
@@ -32030,6 +32036,18 @@ type QueryRoot {
 		id: ID!
 	): OverlayTemplate
 	"""
+	The default template of `shape` as Scryer ships it, which starting
+	it again restores; null for `EPISODE` where no episode overlay is
+	drawn. Reads no database. Requires catalog or library settings
+	access.
+	"""
+	overlayShippedTemplate(
+		"""
+		Whose default template to read.
+		"""
+		shape: OverlayTemplateShape!
+	): OverlayShippedTemplate
+	"""
 	The library-wide overlay pass in progress or queued. Cheap enough to
 	poll while a rebuild runs. Requires catalog or library settings
 	access.
@@ -35090,9 +35108,9 @@ input SaveOverlayTemplateInput {
 	"""
 	shape: OverlayTemplateShape
 	"""
-	The countdown a poster template draws. Omitted keeps a saved
-	template's style and gives a new one the default; an episode
-	template ignores it.
+	The countdown the template draws; an episode template draws its
+	landscape form. Omitted keeps a saved template's style and gives a
+	new one the default.
 	"""
 	countdownStyle: PosterCountdownStyle
 }
@@ -36401,6 +36419,10 @@ input SetMyUiSettingsInput {
 	"""
 	palette: UiPaletteValue
 	"""
+	Interface style; omitted or null preserves the existing selection.
+	"""
+	style: UiStyleValue
+	"""
 	Selected theme.
 	"""
 	theme: UiThemeValue!
@@ -36488,12 +36510,14 @@ input SetOverlayLibraryInput {
 	"""
 	episodesEnabled: Boolean
 	"""
-	Null selects the built-in template.
+	The poster template; null, or the default poster template's id,
+	selects the default one.
 	"""
 	templateId: ID
 	"""
-	The episode template, a template of shape `EPISODE`; null selects
-	the built-in one and omitted keeps the current choice. Only series
+	The episode template, a template of shape `EPISODE`; null, or the
+	default episode template's id, selects the default one and omitted
+	keeps the current choice. Only series
 	and anime libraries take one (`OVERLAY_EPISODE_FACET_UNSUPPORTED`
 	otherwise); a poster template is refused with
 	`OVERLAY_TEMPLATE_SHAPE_MISMATCH`.
@@ -44262,9 +44286,33 @@ enum UiPaletteValue {
 	"""
 	PAPYRUS
 	"""
-	Black with a terminal-green accent and square corners, always dark.
+	Black with a terminal-green accent, always dark.
 	"""
 	TERMINAL
+	"""
+	Ice grey and steel blue, light or dark; layered waves in the Glass style.
+	"""
+	ARCTIC
+	"""
+	Black and white with strong borders, light or dark.
+	"""
+	HIGH_CONTRAST
+	"""
+	Warm sand, light or dark; layered waves in the Glass style.
+	"""
+	DUNE
+	"""
+	Forest green, light or dark; layered waves in the Glass style.
+	"""
+	SEQUOIA
+	"""
+	Twilight violet, light or dark; layered waves in the Glass style.
+	"""
+	DUSK
+	"""
+	Sea teal, light or dark; layered waves in the Glass style.
+	"""
+	LAGOON
 }
 
 """
@@ -44293,6 +44341,10 @@ type UiSettingsPayload {
 	Selected curated color palette.
 	"""
 	palette: UiPaletteValue!
+	"""
+	Selected interface style.
+	"""
+	style: UiStyleValue!
 	"""
 	Selected theme.
 	"""
@@ -44387,6 +44439,24 @@ enum UiSidebarModeValue {
 }
 
 """
+Shape and material of the interface, chosen apart from its colours.
+"""
+enum UiStyleValue {
+	"""
+	Rounded panels with soft depth.
+	"""
+	STANDARD
+	"""
+	Square corners and flat surfaces.
+	"""
+	SQUARE
+	"""
+	Translucent, blurred panels with large radii.
+	"""
+	GLASS
+}
+
+"""
 Input form for one table-column preference.
 """
 input UiTableColumnSettingInput {
@@ -44472,10 +44542,6 @@ enum UiThemeValue {
 	Dark theme.
 	"""
 	DARK
-	"""
-	Legacy input alias for the dark theme.
-	"""
-	PRIDE @deprecated(reason: "use DARK; this legacy value is normalized to DARK")
 	"""
 	Follow the system theme.
 	"""
@@ -45326,11 +45392,6 @@ input UpdateOverlaySettingsInput {
 	value.
 	"""
 	showDeletionDates: Boolean
-	"""
-	The countdown the built-in template draws. Omitted keeps the current
-	style.
-	"""
-	countdownStyle: PosterCountdownStyle
 }
 
 """

@@ -1008,12 +1008,12 @@ pub use types::{
     TotpStatus, UiCatalogSort, UiCatalogViewMode, UiCatalogViewSetting, UiCatalogViewUpdate,
     UiDashboardBreakpoint, UiDashboardLayout, UiDashboardLayoutItem, UiDateTimeFormat,
     UiDefaultLandingView, UiDensity, UiDeviceClass, UiPalette, UiSettings, UiSettingsFacet,
-    UiSettingsUpdate, UiSidebarMode, UiTableColumnSetting, UiTableViewMode, UiTheme, UiTourOutcome,
-    UiTourProgress, UpdateRecycleBinSettings, UpdateVerificationSettings, UpdatedLibrary,
-    UserAccountTimestamps, UserAuthFactorStatus, UserLoginSnapshot, VerificationSettings,
-    VerifiedLocalCredentials, WantedKind, WantedStatusCount, WebauthnChallengePurpose,
-    WebauthnChallengeRecord, WebauthnChallengeStart, WebauthnChallengeType,
-    WebauthnCredentialRecord,
+    UiSettingsUpdate, UiSidebarMode, UiStyle, UiTableColumnSetting, UiTableViewMode, UiTheme,
+    UiTourOutcome, UiTourProgress, UpdateRecycleBinSettings, UpdateVerificationSettings,
+    UpdatedLibrary, UserAccountTimestamps, UserAuthFactorStatus, UserLoginSnapshot,
+    VerificationSettings, VerifiedLocalCredentials, WantedKind, WantedStatusCount,
+    WebauthnChallengePurpose, WebauthnChallengeRecord, WebauthnChallengeStart,
+    WebauthnChallengeType, WebauthnCredentialRecord,
 };
 pub use types::{
     CapturedIndexerHttpHeader, CapturedIndexerHttpResponse, INDEXER_PAGE_CURSOR_MAX_BYTES,

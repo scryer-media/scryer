@@ -203,6 +203,12 @@ mod tests {
             UiPaletteValue::Graphite,
             UiPaletteValue::Papyrus,
             UiPaletteValue::Terminal,
+            UiPaletteValue::Arctic,
+            UiPaletteValue::HighContrast,
+            UiPaletteValue::Dune,
+            UiPaletteValue::Sequoia,
+            UiPaletteValue::Dusk,
+            UiPaletteValue::Lagoon,
         ] {
             let app = to_app_ui_palette(palette);
             assert!(from_ui_palette(app) == palette);
@@ -215,12 +221,21 @@ mod tests {
     }
 
     #[test]
-    fn retired_ui_theme_inputs_normalize_to_dark() {
-        assert_eq!(
-            to_app_ui_theme(UiThemeValue::Pride),
-            scryer_application::UiTheme::Dark
-        );
-        assert!(from_ui_theme(to_app_ui_theme(UiThemeValue::Pride)) == UiThemeValue::Dark);
+    fn ui_styles_round_trip() {
+        for style in [
+            UiStyleValue::Standard,
+            UiStyleValue::Square,
+            UiStyleValue::Glass,
+        ] {
+            let app = to_app_ui_style(style);
+            assert!(from_ui_style(app) == style);
+            assert_eq!(scryer_application::UiStyle::parse(app.as_str()), Some(app));
+        }
+        assert_eq!(scryer_application::UiStyle::parse("ROUND"), None);
+    }
+
+    #[test]
+    fn ui_theme_values_round_trip() {
         for theme in [
             UiThemeValue::Light,
             UiThemeValue::Dark,
@@ -420,7 +435,7 @@ fn from_ui_theme(theme: scryer_application::UiTheme) -> UiThemeValue {
 fn to_app_ui_theme(theme: UiThemeValue) -> scryer_application::UiTheme {
     match theme {
         UiThemeValue::Light => scryer_application::UiTheme::Light,
-        UiThemeValue::Dark | UiThemeValue::Pride => scryer_application::UiTheme::Dark,
+        UiThemeValue::Dark => scryer_application::UiTheme::Dark,
         UiThemeValue::System => scryer_application::UiTheme::System,
     }
 }
@@ -593,6 +608,12 @@ fn from_ui_palette(value: scryer_application::UiPalette) -> UiPaletteValue {
         scryer_application::UiPalette::Graphite => UiPaletteValue::Graphite,
         scryer_application::UiPalette::Papyrus => UiPaletteValue::Papyrus,
         scryer_application::UiPalette::Terminal => UiPaletteValue::Terminal,
+        scryer_application::UiPalette::Arctic => UiPaletteValue::Arctic,
+        scryer_application::UiPalette::HighContrast => UiPaletteValue::HighContrast,
+        scryer_application::UiPalette::Dune => UiPaletteValue::Dune,
+        scryer_application::UiPalette::Sequoia => UiPaletteValue::Sequoia,
+        scryer_application::UiPalette::Dusk => UiPaletteValue::Dusk,
+        scryer_application::UiPalette::Lagoon => UiPaletteValue::Lagoon,
     }
 }
 
@@ -608,6 +629,28 @@ fn to_app_ui_palette(value: UiPaletteValue) -> scryer_application::UiPalette {
         UiPaletteValue::Graphite => scryer_application::UiPalette::Graphite,
         UiPaletteValue::Papyrus => scryer_application::UiPalette::Papyrus,
         UiPaletteValue::Terminal => scryer_application::UiPalette::Terminal,
+        UiPaletteValue::Arctic => scryer_application::UiPalette::Arctic,
+        UiPaletteValue::HighContrast => scryer_application::UiPalette::HighContrast,
+        UiPaletteValue::Dune => scryer_application::UiPalette::Dune,
+        UiPaletteValue::Sequoia => scryer_application::UiPalette::Sequoia,
+        UiPaletteValue::Dusk => scryer_application::UiPalette::Dusk,
+        UiPaletteValue::Lagoon => scryer_application::UiPalette::Lagoon,
+    }
+}
+
+fn from_ui_style(value: scryer_application::UiStyle) -> UiStyleValue {
+    match value {
+        scryer_application::UiStyle::Standard => UiStyleValue::Standard,
+        scryer_application::UiStyle::Square => UiStyleValue::Square,
+        scryer_application::UiStyle::Glass => UiStyleValue::Glass,
+    }
+}
+
+fn to_app_ui_style(value: UiStyleValue) -> scryer_application::UiStyle {
+    match value {
+        UiStyleValue::Standard => scryer_application::UiStyle::Standard,
+        UiStyleValue::Square => scryer_application::UiStyle::Square,
+        UiStyleValue::Glass => scryer_application::UiStyle::Glass,
     }
 }
 
@@ -615,6 +658,7 @@ pub(crate) fn from_ui_settings(settings: scryer_application::UiSettings) -> UiSe
     UiSettingsPayload {
         theme: from_ui_theme(settings.theme),
         palette: from_ui_palette(settings.palette),
+        style: from_ui_style(settings.style),
         date_time_format: from_ui_date_time_format(settings.date_time_format),
         highlight_color: settings.highlight_color,
         secondary_color: settings.secondary_color,
@@ -802,6 +846,7 @@ pub(crate) fn ui_settings_update_from_input(
             .palette
             .map(to_app_ui_palette)
             .unwrap_or(current.palette),
+        style: input.style.map(to_app_ui_style).unwrap_or(current.style),
         date_time_format: input
             .date_time_format
             .map(to_app_ui_date_time_format)

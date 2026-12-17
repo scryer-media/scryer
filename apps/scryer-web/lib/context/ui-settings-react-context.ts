@@ -3,7 +3,7 @@ import type { OperationResult } from "urql";
 import type { SetMyUiSettingsInput, UiSettings } from "@/lib/types/settings";
 
 export type AppearanceChange = Partial<
-  Pick<UiSettings, "palette" | "theme" | "highlightColor">
+  Pick<UiSettings, "palette" | "style" | "theme" | "highlightColor">
 >;
 
 export type UiSettingsContextValue = {

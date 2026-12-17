@@ -12,8 +12,9 @@ use scryer_application::overlays::{
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::{
     OverlayDiskEstimatePayload, OverlayEpisodeMastersPayload, OverlayLimitsPayload,
-    OverlayOverviewPayload, OverlayPassPayload, OverlayTemplatePayload,
-    OverlayTemplatePreviewPayload, OverlayTemplateThumbnailPayload, OverlayTemplateThumbnailsInput,
+    OverlayOverviewPayload, OverlayPassPayload, OverlayShippedTemplatePayload,
+    OverlayTemplatePayload, OverlayTemplatePreviewPayload, OverlayTemplateShapeValue,
+    OverlayTemplateThumbnailPayload, OverlayTemplateThumbnailsInput,
     OverlayTemplateValidationPayload, PlexCollectionListPayload, PlexCollectionPosterInput,
     PlexCollectionPosterPreviewPayload, PosterPushTargetPayload, PreviewOverlayTemplateInput,
 };
@@ -128,6 +129,24 @@ impl OverlayQueries {
             .await
             .map_err(to_gql_error)?;
         Ok(template.map(Into::into))
+    }
+
+    /// The default template of `shape` as Scryer ships it, which starting
+    /// it again restores; null for `EPISODE` where no episode overlay is
+    /// drawn. Reads no database. Requires catalog or library settings
+    /// access.
+    async fn overlay_shipped_template(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Whose default template to read.")] shape: OverlayTemplateShapeValue,
+    ) -> GqlResult<Option<OverlayShippedTemplatePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let shipped = app
+            .poster_overlay_shipped_template(&actor, shape.into())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(shipped.map(OverlayShippedTemplatePayload::shipped))
     }
 
     /// The library-wide overlay pass in progress or queued. Cheap enough to

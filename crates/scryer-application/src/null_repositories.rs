@@ -3484,6 +3484,9 @@ impl PendingReleaseRepository for NullPendingReleaseRepository {
     async fn update_pending_release_delay_until(&self, _: &str, _: &str) -> AppResult<()> {
         Ok(())
     }
+    async fn defer_waiting_pending_release(&self, _: &str, _: &str, _: &str) -> AppResult<()> {
+        Ok(())
+    }
     async fn list_standby_pending_releases_for_wanted_item(
         &self,
         _: &str,
@@ -4754,6 +4757,7 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
         current.highlight_color = settings.highlight_color;
         current.secondary_color = settings.secondary_color;
         current.high_contrast_mode = settings.high_contrast_mode;
+        current.style = settings.style;
         current.reduce_motion = settings.reduce_motion;
         current.hide_sponsor_button = settings.hide_sponsor_button;
         current.discovery_grid_hide_owned = settings.discovery_grid_hide_owned;

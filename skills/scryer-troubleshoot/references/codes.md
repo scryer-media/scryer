@@ -72,7 +72,10 @@ Format: code: meaning → usual next look.
 - `protocol_disabled`: delay profile disables this protocol → delay profile
   enableUsenet/enableTorrent
 - `download_client_unavailable`: no usable client for the protocol →
-  download clients
+  download clients. The release is retried after a wait that grows from 15
+  minutes to 6 hours
+- `download_source_gone`: the indexer no longer serves the download (404 or
+  410); the pending release was retired, nothing blocklisted → expected
 - `repack_group_mismatch`: repack from a different group than the file →
   expected
 - `minimum_seeders`: too few seeders for the seeding profile → seeding

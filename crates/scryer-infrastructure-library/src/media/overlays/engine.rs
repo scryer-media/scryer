@@ -60,9 +60,11 @@ use scryer_application::overlays::{
 use scryer_application::{AppError, AppResult};
 
 use super::render::{
-    self, BUILTIN_TEMPLATE, COUNTDOWN_BADGE_TEMPLATE, COUNTDOWN_BOOKMARK_TEMPLATE,
-    COUNTDOWN_CORNER_LEFT_TEMPLATE, COUNTDOWN_FLAG_TEMPLATE, COUNTDOWN_LANDSCAPE_TEMPLATE,
-    COUNTDOWN_TEMPLATE, OverlayRenderer, encode_master, normalize_collection_logo,
+    self, COUNTDOWN_BADGE_TEMPLATE, COUNTDOWN_BOOKMARK_TEMPLATE, COUNTDOWN_CORNER_LEFT_TEMPLATE,
+    COUNTDOWN_FLAG_TEMPLATE, COUNTDOWN_LANDSCAPE_BADGE_TEMPLATE,
+    COUNTDOWN_LANDSCAPE_BOOKMARK_TEMPLATE, COUNTDOWN_LANDSCAPE_CORNER_LEFT_TEMPLATE,
+    COUNTDOWN_LANDSCAPE_FLAG_TEMPLATE, COUNTDOWN_LANDSCAPE_TEMPLATE, COUNTDOWN_TEMPLATE,
+    OverlayRenderer, POSTER_SHIPPED_TEMPLATE, encode_master, normalize_collection_logo,
 };
 use crate::media::images::processor::HttpTitleImageProcessor;
 
@@ -598,7 +600,9 @@ impl PosterOverlayEngine for OverlayEngine {
                 OverlayTemplateShape::Poster => {
                     self.countdown_style_template(template.countdown_style)
                 }
-                OverlayTemplateShape::Episode => self.landscape_countdown_template(),
+                OverlayTemplateShape::Episode => {
+                    self.landscape_countdown_template(template.countdown_style)
+                }
             })
             .collect();
         self.on_request("overlay thumbnails", move |renderer| {
@@ -842,8 +846,8 @@ impl PosterOverlayEngine for OverlayEngine {
         self.renderer.validate(svg)
     }
 
-    fn builtin_template(&self) -> &'static str {
-        BUILTIN_TEMPLATE
+    fn shipped_poster_template(&self) -> &'static str {
+        POSTER_SHIPPED_TEMPLATE
     }
 
     fn countdown_style_template(&self, style: PosterCountdownStyle) -> &'static str {
@@ -856,8 +860,14 @@ impl PosterOverlayEngine for OverlayEngine {
         }
     }
 
-    fn landscape_countdown_template(&self) -> &'static str {
-        COUNTDOWN_LANDSCAPE_TEMPLATE
+    fn landscape_countdown_template(&self, style: PosterCountdownStyle) -> &'static str {
+        match style {
+            PosterCountdownStyle::CornerRibbon => COUNTDOWN_LANDSCAPE_TEMPLATE,
+            PosterCountdownStyle::CornerRibbonLeft => COUNTDOWN_LANDSCAPE_CORNER_LEFT_TEMPLATE,
+            PosterCountdownStyle::Flag => COUNTDOWN_LANDSCAPE_FLAG_TEMPLATE,
+            PosterCountdownStyle::Bookmark => COUNTDOWN_LANDSCAPE_BOOKMARK_TEMPLATE,
+            PosterCountdownStyle::Badge => COUNTDOWN_LANDSCAPE_BADGE_TEMPLATE,
+        }
     }
 }
 

@@ -18,6 +18,7 @@ import type { SubtitleSettings } from "@/lib/types/settings";
 import { getSubtitleLanguage } from "@/lib/constants/subtitle-languages";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 type Props = {
   settings: SubtitleSettings;
@@ -34,8 +35,7 @@ type Props = {
   onInstallSyncPlugin: () => void;
 };
 
-const SUBTITLES_INSET_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4";
+const SUBTITLES_INSET_CLASS = `${PANEL_INSET_CLASS} p-4`;
 const SUBTITLES_ROW_CLASS =
   "flex flex-col gap-2 rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 sm:flex-row sm:items-center sm:justify-between";
 const SUBTITLES_LABEL_CLASS = "text-[var(--scry-ink2)]";

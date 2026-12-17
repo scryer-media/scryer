@@ -50,7 +50,7 @@ function selectTriggerClassName({
   return cn(
     "flex w-fit items-center justify-between gap-2 whitespace-nowrap border px-3 text-sm text-[var(--scry-ink2)] outline-none transition-[border-color,background-color,box-shadow,color]",
     "border-[var(--scry-border2)] bg-[var(--scry-inset)] shadow-[0_1px_0_rgba(255,255,255,0.035)]",
-    "hover:border-[var(--scry-bhover2)] hover:bg-[var(--scry-bg)]",
+    "hover:border-[var(--scry-bhover2)] hover:bg-well",
     "focus-visible:border-[rgba(var(--scry-accent-rgb),0.72)] focus-visible:ring-2 focus-visible:ring-[rgba(var(--scry-accent-rgb),0.28)]",
     "disabled:cursor-not-allowed disabled:opacity-55",
     "aria-invalid:border-[var(--scry-danger-border)] aria-invalid:ring-2 aria-invalid:ring-[var(--scry-danger-ring)]",

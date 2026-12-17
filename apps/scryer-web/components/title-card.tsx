@@ -101,6 +101,12 @@ export type TitleCardProps = {
    * card only makes it clickable above the full-card target.
    */
   selectionControl?: React.ReactNode;
+  /**
+   * When false, the selection control is only revealed on hover or focus, and
+   * its slot collapses while hidden so the indicators beside it keep their
+   * place.
+   */
+  selectionControlShown?: boolean;
   /** Click the card body (opens overview/detail). When omitted, the body is inert. */
   onOpen?: () => void;
   onAdd?: () => void;
@@ -153,6 +159,7 @@ function TitleCardImpl({
   onDismiss,
   dismissLabel,
   selectionControl,
+  selectionControlShown,
   onOpen,
   onAdd,
   onRequest,
@@ -263,10 +270,16 @@ function TitleCardImpl({
       ) : null}
 
       {/* Top-left: optional selection control, facet badge + optional monitored
-          indicator (always visible) */}
+          indicator */}
       <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex items-center gap-1.5">
         {selectionControl ? (
-          <span className="pointer-events-auto flex items-center">
+          <span
+            className={cn(
+              "pointer-events-auto flex items-center transition-[max-width,margin] duration-200",
+              selectionControlShown === false &&
+                "-mr-1.5 max-w-0 overflow-hidden group-hover:mr-0 group-hover:max-w-6 group-hover:overflow-visible group-focus-within:mr-0 group-focus-within:max-w-6 group-focus-within:overflow-visible no-hover:mr-0 no-hover:max-w-6 no-hover:overflow-visible",
+            )}
+          >
             {selectionControl}
           </span>
         ) : null}
@@ -288,7 +301,15 @@ function TitleCardImpl({
           </span>
         ) : null}
         {monitored != null ? (
-          <span className="flex h-[25px] w-[25px] items-center justify-center rounded-[7px] border border-white/10 bg-[rgba(4,6,12,0.82)]">
+          <span
+            className={cn(
+              "flex h-[25px] w-[25px] items-center justify-center rounded-[7px] border border-white/10 bg-[rgba(4,6,12,0.82)]",
+              // A poster may carry its own overlay badges in this corner, so
+              // over art the state shows on hover and focus, like the title.
+              revealBaseTextOnHover &&
+                "opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 no-hover:opacity-100",
+            )}
+          >
             {monitored ? (
               <Eye className="h-3.5 w-3.5 text-[var(--scry-success-text-soft)]" />
             ) : (

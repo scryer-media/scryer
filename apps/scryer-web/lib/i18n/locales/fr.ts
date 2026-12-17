@@ -3940,6 +3940,16 @@ const fr: LocaleDictionary = {
   "palette.graphite": "Graphite",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminal",
+  "palette.arctic": "Arctique",
+  "palette.highContrast": "Contraste élevé",
+  "palette.dune": "Dune",
+  "palette.sequoia": "Séquoia",
+  "palette.dusk": "Crépuscule",
+  "palette.lagoon": "Lagon",
+  "palette.style": "Style",
+  "palette.styleStandard": "Standard",
+  "palette.styleSquare": "Carré",
+  "palette.styleGlass": "Verre",
   "palette.choose": "Choisir une palette de couleurs",
   "palette.saveFailed":
     "Impossible d'enregistrer votre apparence. Votre sélection précédente a été restaurée.",
@@ -6369,6 +6379,7 @@ const fr: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Le nettoyage opérationnel des données temporaires d’acquisition continue de s’exécuter, et ce réglage ne contrôle pas l’historique conservé par SABnzbd, NZBGet ou Weaver.",
   "settings.featuresHeader": "Fonctionnalités",
+  "settings.languageAndFormatTitle": "Langue et format",
   "settings.apiExplorerLabel": "Activer l'explorateur d'API",
   "settings.apiExplorerHelp":
     "Ajoute GraphiQL à l'élément de navigation API pour les utilisateurs disposant de Gérer les paramètres système. Les requêtes s'exécutent avec les autorisations de bibliothèque de la clé d'API ou d'OAuth.",
@@ -14334,6 +14345,9 @@ const fr: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "Aucun élément de la file ne correspond à ces filtres.",
   "requests.myTitle": "Mes demandes",
+  "requests.myCopy":
+    "Suivez les titres que vous avez demandés à Scryer. Vous serez averti dès qu'ils seront disponibles.",
+  "requests.facetFilter.label": "Types de médias",
   "requests.status.dismissed": "Ignorée",
   "label.movie": "Film",
   "label.all": "Tous",
@@ -15150,11 +15164,7 @@ const fr: LocaleDictionary = {
   "settings.overlays.episodeStillsCountError":
     "Les épisodes n’ont pas pu être comptés.",
   "settings.overlays.turnOn": "Activer",
-  "settings.overlays.builtinTemplate": "Intégré",
   "settings.overlays.countdownTitle": "Compte à rebours de suppression",
-  "settings.overlays.builtinCountdown": "Compte à rebours du modèle intégré",
-  "settings.overlays.builtinCountdownHelp":
-    "Les modèles d’affiche personnalisés choisissent le leur. Les vignettes d’épisode gardent le badge intégré sur une ligne.",
   "settings.overlays.templateCountdownHelp":
     "Affiché sur les titres qu’une règle de cycle de vie va bientôt supprimer, sauf si le modèle affiche déjà un champ de cycle de vie.",
   "settings.overlays.countdownStyle.cornerRibbon":
@@ -15164,6 +15174,9 @@ const fr: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Fanion",
   "settings.overlays.countdownStyle.bookmark": "Marque-page",
   "settings.overlays.countdownStyle.badge": "Pastille",
+  "settings.overlays.episodeCountdownStyle.band": "Bandeau en bas",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Ruban d’angle, en bas à gauche",
   "settings.overlays.renderingTitle": "Rendu",
   "settings.overlays.reconcileHours": "Vérification de sécurité (heures)",
   "settings.overlays.reconcileHelp":
@@ -15174,8 +15187,6 @@ const fr: LocaleDictionary = {
     "Saisissez un nombre pour les deux paramètres.",
   "settings.overlays.templatesTitle": "Modèles",
   "settings.overlays.newTemplate": "Nouveau modèle",
-  "settings.overlays.noTemplates":
-    "Aucun modèle personnalisé. Les bibliothèques utilisent le modèle intégré.",
   "settings.overlays.templateName": "Nom",
   "settings.overlays.templateNameRequired": "Donnez un nom au modèle.",
   "settings.overlays.templateSvg": "SVG",
@@ -15224,17 +15235,25 @@ const fr: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Affiché sur une image de substitution. Aucune image d’épisode de votre bibliothèque n’est encore enregistrée.",
   "settings.overlays.episodeTemplatesTitle": "Modèles d’épisode",
+  "settings.overlays.defaultTemplateBadge": "Par défaut",
   "settings.overlays.newEpisodeTemplate": "Nouveau modèle d’épisode",
-  "settings.overlays.noEpisodeTemplates":
-    "Aucun modèle d’épisode personnalisé. Les bibliothèques utilisent le modèle d’épisode intégré.",
   "settings.overlays.episodeTemplate": "Modèle d’épisode",
   "settings.overlays.episodeTemplateFor": "Modèle d’épisode pour {{library}}",
   "settings.overlays.duplicateTemplate": "Dupliquer",
   "settings.overlays.templateCopyName": "{{name}} (copie)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "Les bibliothèques qui utilisent « {{name}} » passent au modèle d’épisode intégré et leurs images d’épisode sont redessinées.",
+    "Les bibliothèques qui utilisent « {{name}} » passent au modèle d’épisode par défaut et leurs images d’épisode sont redessinées.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Ce modèle est prévu pour une autre forme d’image. Utilisez un modèle d’affiche pour les affiches et un modèle d’épisode pour les épisodes.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "Un modèle par défaut ne peut pas être supprimé. Modifiez-le ou repartez de zéro.",
+  "settings.overlays.refusal.libraryNotFound":
+    "Cette bibliothèque n'existe plus.",
+  "settings.overlays.refusal.templateNotFound": "Ce modèle n'existe plus.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Cette connexion au serveur multimédia n'existe plus.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Cette liste n'existe plus.",
   "settings.overlays.previewOnMovies": "Films",
   "settings.overlays.previewOnSeries": "Séries",
   "settings.overlays.previewOnAnime": "Anime",
@@ -15276,7 +15295,7 @@ const fr: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Modifier en SVG",
   "settings.overlays.unsupportedTemplate":
     "Ce modèle utilise du SVG que l’éditeur visuel ne peut pas afficher ; il ne peut donc être modifié qu’en SVG ci-dessous.",
-  "settings.overlays.resetToBuiltin": "Repartir du modèle intégré",
+  "settings.overlays.resetToShipped": "Repartir du modèle par défaut d’origine",
   "settings.overlays.preview": "Aperçu",
   "settings.overlays.previewRendering": "Rendu de l’aperçu",
   "settings.overlays.previewLibraryPoster":
@@ -15293,7 +15312,7 @@ const fr: LocaleDictionary = {
   "settings.overlays.templateValid": "Le modèle est valide.",
   "settings.overlays.deleteTemplateTitle": "Supprimer le modèle ?",
   "settings.overlays.deleteTemplateConfirm":
-    "Les bibliothèques qui utilisent « {{name}} » passent au modèle intégré et leurs affiches sont reconstruites.",
+    "Les bibliothèques qui utilisent « {{name}} » passent au modèle d’affiche par défaut et leurs affiches sont reconstruites.",
   "lists.plexCollection.heading": "Collection Plex",
   "lists.plexCollection.toggle":
     "Afficher cette liste dans Plex comme collection",

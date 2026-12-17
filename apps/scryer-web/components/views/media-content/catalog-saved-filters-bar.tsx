@@ -72,7 +72,7 @@ const CHIP_CLASS =
 const CHIP_ON_CLASS =
   "border-[rgba(var(--scry-accent-rgb),0.48)] bg-[rgba(var(--scry-accent-rgb),0.22)] text-[var(--scry-accent-text)]";
 const CHIP_OFF_CLASS =
-  "border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[var(--scry-text2)] hover:border-[rgba(var(--scry-accent-rgb),0.34)]";
+  "border-[var(--scry-border2)] bg-well text-[var(--scry-text2)] hover:border-[rgba(var(--scry-accent-rgb),0.34)]";
 const LINK_CLASS =
   "text-xs font-semibold text-[var(--scry-accent-ring)] hover:underline disabled:opacity-40";
 
@@ -335,7 +335,7 @@ export function CatalogSavedFiltersBar({
         </p>
       ) : null}
       {active && dirty ? (
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[8px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] px-2.5 py-1.5 text-xs text-[var(--scry-muted3)]">
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[8px] border border-[var(--scry-border2)] bg-well px-2.5 py-1.5 text-xs text-[var(--scry-muted3)]">
           <span className="min-w-0 flex-1">{t("savedFilters.unsaved")}</span>
           {updatable ? (
             <button

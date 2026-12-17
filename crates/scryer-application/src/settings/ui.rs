@@ -546,6 +546,7 @@ mod hidden_facet_tests {
         UiSettingsUpdate {
             theme: defaults.theme,
             palette: defaults.palette,
+            style: defaults.style,
             date_time_format: defaults.date_time_format,
             highlight_color: None,
             secondary_color: None,

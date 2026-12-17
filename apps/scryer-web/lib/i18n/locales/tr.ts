@@ -4507,6 +4507,16 @@ const tr: LocaleDictionary = {
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papirüs",
   "palette.terminal": "Terminal",
+  "palette.arctic": "Arktik",
+  "palette.highContrast": "Yüksek kontrast",
+  "palette.dune": "Kum Tepesi",
+  "palette.sequoia": "Sekoya",
+  "palette.dusk": "Alacakaranlık",
+  "palette.lagoon": "Lagün",
+  "palette.style": "Stil",
+  "palette.styleStandard": "Standart",
+  "palette.styleSquare": "Köşeli",
+  "palette.styleGlass": "Cam",
   "palette.choose": "Renk paleti seçin",
   "palette.saveFailed":
     "Görünümünüz kaydedilemedi. Önceki seçiminiz geri yüklendi.",
@@ -6358,6 +6368,7 @@ const tr: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Edinim geçici verilerinin işletimsel temizliği yine çalışır ve bu ayar SABnzbd, NZBGet veya Weaver'ın tuttuğu geçmişi denetlemez.",
   "settings.featuresHeader": "Özellikler",
+  "settings.languageAndFormatTitle": "Dil ve biçim",
   "settings.apiExplorerLabel": "API gezginini etkinleştir",
   "settings.apiExplorerHelp":
     "Sistem ayarlarını yönetme iznine sahip kullanıcılar için API gezinme öğesine GraphiQL ekler. İstekler API anahtarı veya OAuth kitaplık izinleriyle çalışır.",
@@ -8561,11 +8572,7 @@ const tr: LocaleDictionary = {
     "Bölüm karesi ilerlemesi yüklenemedi.",
   "settings.overlays.episodeStillsCountError": "Bölümler sayılamadı.",
   "settings.overlays.turnOn": "Aç",
-  "settings.overlays.builtinTemplate": "Yerleşik",
   "settings.overlays.countdownTitle": "Silme geri sayımı",
-  "settings.overlays.builtinCountdown": "Yerleşik şablonun geri sayımı",
-  "settings.overlays.builtinCountdownHelp":
-    "Özel afiş şablonları kendi geri sayımını seçer. Bölüm başlık kartları yerleşik tek satırlık rozeti korur.",
   "settings.overlays.templateCountdownHelp":
     "Bir yaşam döngüsü kuralının silmek üzere olduğu yapımlarda gösterilir; şablon kendisi bir yaşam döngüsü alanı gösteriyorsa gösterilmez.",
   "settings.overlays.countdownStyle.cornerRibbon": "Köşe şeridi, sağ üst",
@@ -8573,6 +8580,9 @@ const tr: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Bayrak",
   "settings.overlays.countdownStyle.bookmark": "Yer imi",
   "settings.overlays.countdownStyle.badge": "Rozet",
+  "settings.overlays.episodeCountdownStyle.band": "Alt kenar boyunca şerit",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Köşe şeridi, sol alt",
   "settings.overlays.renderingTitle": "Oluşturma",
   "settings.overlays.reconcileHours": "Güvenlik denetimi (saat)",
   "settings.overlays.reconcileHelp":
@@ -8581,8 +8591,6 @@ const tr: LocaleDictionary = {
   "settings.overlays.settingsInvalid": "Her iki ayar için de bir sayı girin.",
   "settings.overlays.templatesTitle": "Şablonlar",
   "settings.overlays.newTemplate": "Yeni şablon",
-  "settings.overlays.noTemplates":
-    "Özel şablon yok. Kitaplıklar yerleşik şablonu kullanır.",
   "settings.overlays.templateName": "Ad",
   "settings.overlays.templateNameRequired": "Şablona bir ad verin.",
   "settings.overlays.templateSvg": "SVG",
@@ -8628,17 +8636,23 @@ const tr: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Yer tutucu üzerinde gösteriliyor. Kitaplığınızdan henüz hiçbir bölüm görseli saklanmadı.",
   "settings.overlays.episodeTemplatesTitle": "Bölüm şablonları",
+  "settings.overlays.defaultTemplateBadge": "Varsayılan",
   "settings.overlays.newEpisodeTemplate": "Yeni bölüm şablonu",
-  "settings.overlays.noEpisodeTemplates":
-    "Özel bölüm şablonu yok. Kitaplıklar yerleşik bölüm şablonunu kullanır.",
   "settings.overlays.episodeTemplate": "Bölüm şablonu",
   "settings.overlays.episodeTemplateFor": "Bölüm şablonu: {{library}}",
   "settings.overlays.duplicateTemplate": "Çoğalt",
   "settings.overlays.templateCopyName": "{{name}} (kopya)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "“{{name}}” şablonunu kullanan kitaplıklar yerleşik bölüm şablonuna geçer ve bölüm görselleri yeniden çizilir.",
+    "“{{name}}” şablonunu kullanan kitaplıklar varsayılan bölüm şablonuna geçer ve bölüm görselleri yeniden çizilir.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Bu şablon farklı bir görsel biçimi içindir. Afişler için afiş şablonu, bölümler için bölüm şablonu kullanın.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "Varsayılan şablon silinemez. Bunun yerine düzenleyin ya da yeniden başlatın.",
+  "settings.overlays.refusal.libraryNotFound": "Bu kitaplık artık yok.",
+  "settings.overlays.refusal.templateNotFound": "Bu şablon artık yok.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Bu medya sunucusu bağlantısı artık yok.",
+  "settings.overlays.refusal.collectionListNotFound": "Bu liste artık yok.",
   "settings.overlays.previewOnMovies": "Filmler",
   "settings.overlays.previewOnSeries": "Diziler",
   "settings.overlays.previewOnAnime": "Anime",
@@ -8680,7 +8694,7 @@ const tr: LocaleDictionary = {
   "settings.overlays.editAsSvg": "SVG olarak düzenle",
   "settings.overlays.unsupportedTemplate":
     "Bu şablon, görsel düzenleyicinin gösteremediği SVG kullanıyor, bu yüzden yalnızca aşağıda SVG olarak düzenlenebilir.",
-  "settings.overlays.resetToBuiltin": "Yerleşik şablondan yeniden başla",
+  "settings.overlays.resetToShipped": "Gelen varsayılandan yeniden başla",
   "settings.overlays.preview": "Önizleme",
   "settings.overlays.previewRendering": "Önizleme oluşturuluyor",
   "settings.overlays.previewLibraryPoster":
@@ -8696,7 +8710,7 @@ const tr: LocaleDictionary = {
   "settings.overlays.templateValid": "Şablon geçerli.",
   "settings.overlays.deleteTemplateTitle": "Şablon silinsin mi?",
   "settings.overlays.deleteTemplateConfirm":
-    "“{{name}}” şablonunu kullanan kitaplıklar yerleşik şablona geçer ve afişleri yeniden oluşturulur.",
+    "“{{name}}” şablonunu kullanan kitaplıklar varsayılan afiş şablonuna geçer ve afişleri yeniden oluşturulur.",
   "settings.subtitlesDescription":
     "Altyazı dillerini, eşleşme eşiklerini, eşitleme davranışını ve sağlayıcı bağlantılarını yapılandırın.",
   "settings.existingSubtitleProviders": "Yapılandırılmış altyazı sağlayıcıları",
@@ -14159,6 +14173,9 @@ const tr: LocaleDictionary = {
   "requests.loadOlderReports": "Daha eski bildirimleri yükle",
   "requests.noMatchingQueueItems": "Bu filtrelerle eşleşen kuyruk öğesi yok.",
   "requests.myTitle": "İsteklerim",
+  "requests.myCopy":
+    "Scryer'dan istediğiniz başlıkları takip edin. Kullanılabilir olduklarında bildirim alırsınız.",
+  "requests.facetFilter.label": "Medya türleri",
   "requests.status.dismissed": "Kapatıldı",
   "label.movie": "Film",
   "label.all": "Tümü",

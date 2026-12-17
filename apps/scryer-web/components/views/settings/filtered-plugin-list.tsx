@@ -24,11 +24,15 @@ import { Badge } from "@/components/ui/badge";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_INSET_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
-const FILTERED_PLUGIN_PANEL_CLASS =
-  "flex min-h-0 flex-col overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const FILTERED_PLUGIN_HEADER_CLASS =
-  "flex flex-row items-center justify-between gap-2 border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
+const FILTERED_PLUGIN_PANEL_CLASS = `${PANEL_CLASS} flex min-h-0 flex-col`;
+const FILTERED_PLUGIN_HEADER_CLASS = `${PANEL_HEADER_CLASS} flex flex-row items-center justify-between gap-2`;
 // Inside a gutter panel the panel is the frame: a slim header stays in view
 // while a single column of plugins scrolls beneath it.
 const FILTERED_PLUGIN_PANEL_FLUSH_CLASS = "flex min-h-0 flex-col";
@@ -36,8 +40,6 @@ const FILTERED_PLUGIN_HEADER_FLUSH_CLASS =
   "sticky top-0 z-10 bg-none [background-color:var(--scry-bg)] py-1.5 pl-3 pr-1.5";
 const FILTERED_PLUGIN_TITLE_FLUSH_CLASS = "min-w-0 truncate text-[13px]";
 const FILTERED_PLUGIN_HEADER_BUTTON_FLUSH_CLASS = "size-7";
-const FILTERED_PLUGIN_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
 const FILTERED_PLUGIN_BODY_CLASS =
   "grid grid-cols-[repeat(auto-fit,minmax(min(100%,256px),1fr))] gap-2 p-4";
 const FILTERED_PLUGIN_BODY_FLUSH_CLASS = "grid grid-cols-1 gap-2 p-3";
@@ -184,7 +186,7 @@ export function FilteredPluginList({
         >
           <h2
             className={cn(
-              FILTERED_PLUGIN_TITLE_CLASS,
+              PANEL_TITLE_CLASS,
               gutterPanel && FILTERED_PLUGIN_TITLE_FLUSH_CLASS,
             )}
           >
@@ -281,7 +283,8 @@ export function FilteredPluginList({
               return (
                 <div
                   key={plugin.id}
-                  className="min-w-0 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3"
+                  data-slot="plugin-card"
+                  className={`${PANEL_INSET_CLASS} min-w-0 p-3`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-start gap-2">

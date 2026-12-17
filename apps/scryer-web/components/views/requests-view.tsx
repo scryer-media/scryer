@@ -1,4 +1,6 @@
 import * as React from "react";
+import { PageHeader } from "@/components/common/page-header";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { AuthenticatedAvatar } from "@/components/common/authenticated-avatar";
 import {
   BookOpen,
@@ -805,10 +807,7 @@ export function RequestsView({
   const headingTitle = t(
     mode === "admin" ? "requests.queueTitle" : "requests.myTitle",
   );
-  const headingCopy =
-    mode === "admin"
-      ? null
-      : "Track the titles you've asked Scryer to grab. You'll be notified when they're available.";
+  const headingCopy = mode === "admin" ? null : t("requests.myCopy");
   const filters = statusFilterOptions(mode, t);
   const showReports = canReviewMediaIssues && queueType !== "title";
   const showTitleRequests = !canReviewMediaIssues || queueType !== "report";
@@ -834,6 +833,15 @@ export function RequestsView({
   );
   const canFilterFacet = (facet: RequestFacetFilter) =>
     isFacetVisible(facet) || facetsWithRequests.has(facet);
+  // A hidden facet keeps its toggle only while requests for it exist: those
+  // are records to act on, not a choice.
+  const facetToggles = (
+    [
+      ["MOVIE", t("label.movie")],
+      ["SERIES", t("search.facetSeries")],
+      ["ANIME", t("search.facetAnime")],
+    ] as Array<[RequestFacetFilter, string]>
+  ).filter(([facet]) => canFilterFacet(facet));
   const reportLibraries = libraries.filter(
     (library) =>
       (selectedLibraries.size === 0 || selectedLibraries.has(library.id)) &&
@@ -1524,25 +1532,14 @@ export function RequestsView({
       id="requests-view"
       className="scry-scroll flex min-h-0 flex-1 overflow-y-auto bg-transparent [scrollbar-gutter:stable]"
     >
-      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-start gap-4">
-          <div className="flex h-11 w-11 flex-none items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.16)] text-[var(--scry-accent-text)]">
-            <HeadingIcon className="h-5 w-5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="font-display text-[25px] font-bold leading-tight text-[var(--scry-ink)]">
-              {headingTitle}
-            </h1>
-            {/* The subtitle line is held in both modes so switching between
-                Queue and Mine does not move the filters below it. */}
-            <p
-              aria-hidden={headingCopy ? undefined : true}
-              className="mt-1 min-h-5 max-w-2xl text-[13.5px] leading-5 text-[var(--scry-muted)]"
-            >
-              {headingCopy}
-            </p>
-          </div>
-        </div>
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 px-4 py-5 pb-[calc(env(safe-area-inset-bottom)+5rem)] sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+        <PageHeader
+          className="mb-2"
+          trail={[t("nav.group.discover")]}
+          icon={HeadingIcon}
+          title={headingTitle}
+          description={headingCopy ?? undefined}
+        />
 
         <div className="flex flex-wrap items-center gap-2">
           <LibraryMultiSelect
@@ -1605,6 +1602,46 @@ export function RequestsView({
               </SelectContent>
             </Select>
           ) : null}
+          {mode === "admin" && facetToggles.length > 0 ? (
+            <ToggleGroup
+              type="multiple"
+              variant="outline"
+              size="md"
+              aria-label={t("requests.facetFilter.label")}
+              value={facetToggles
+                .filter(([facet]) => adminFacetFilters[facet])
+                .map(([facet]) => facet)}
+              onValueChange={(values) =>
+                setAdminFacetFilters((current) => {
+                  const next = { ...current };
+                  for (const [facet] of facetToggles) {
+                    next[facet] = values.includes(facet);
+                  }
+                  return next;
+                })
+              }
+            >
+              {facetToggles.map(([facet, label]) => (
+                <ToggleGroupItem
+                  key={facet}
+                  value={facet}
+                  variant="outline"
+                  size="md"
+                  className="gap-1.5"
+                >
+                  <span>{label}</span>
+                  {showReports ? null : (
+                    <Badge
+                      tone="neutral"
+                      className="h-4 min-w-5 rounded-full px-1 py-0 text-[10px]"
+                    >
+                      {requestCountByFacet(statusRequests, facet)}
+                    </Badge>
+                  )}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          ) : null}
           {mode === "mine" ? (
             <Button
               type="button"
@@ -1645,37 +1682,6 @@ export function RequestsView({
                 />
               </>
             ) : null}
-            {mode === "admin"
-              ? (
-                  [
-                    ["MOVIE", t("label.movie")],
-                    ["SERIES", t("search.facetSeries")],
-                    ["ANIME", t("search.facetAnime")],
-                  ] as Array<[RequestFacetFilter, string]>
-                )
-                  // A hidden facet keeps its toggle only while requests for it
-                  // exist: those are records to act on, not a choice.
-                  .filter(([facet]) => canFilterFacet(facet))
-                  .map(([facet, label]) => (
-                    <UnderlineFilterButton
-                      key={facet}
-                      selected={adminFacetFilters[facet]}
-                      label={label}
-                      count={
-                        showReports
-                          ? undefined
-                          : requestCountByFacet(statusRequests, facet)
-                      }
-                      aria-pressed={adminFacetFilters[facet]}
-                      onClick={() =>
-                        setAdminFacetFilters((current) => ({
-                          ...current,
-                          [facet]: !current[facet],
-                        }))
-                      }
-                    />
-                  ))
-              : null}
             {filters.map((filter) => (
               <UnderlineFilterButton
                 key={filter.value}

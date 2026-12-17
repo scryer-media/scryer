@@ -4542,6 +4542,16 @@ const en: LocaleDictionary = {
   "palette.graphite": "Graphite",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminal",
+  "palette.arctic": "Arctic",
+  "palette.highContrast": "High contrast",
+  "palette.dune": "Dune",
+  "palette.sequoia": "Sequoia",
+  "palette.dusk": "Dusk",
+  "palette.lagoon": "Lagoon",
+  "palette.style": "Style",
+  "palette.styleStandard": "Standard",
+  "palette.styleSquare": "Square",
+  "palette.styleGlass": "Glass",
   "palette.choose": "Choose color palette",
   "palette.saveFailed":
     "Could not save your appearance. Your previous selection has been restored.",
@@ -6375,6 +6385,7 @@ const en: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Operational cleanup for acquisition scratch data still runs, and this does not control history retained by SABnzbd, NZBGet, or Weaver.",
   "settings.featuresHeader": "Features",
+  "settings.languageAndFormatTitle": "Language and format",
   "settings.apiExplorerLabel": "Enable API explorer",
   "settings.apiExplorerHelp":
     "Adds GraphiQL to the API navigation item for users with Manage System Settings. Requests run with API-key or OAuth library permissions.",
@@ -8553,11 +8564,7 @@ const en: LocaleDictionary = {
   "settings.overlays.episodeStillsCountError":
     "The episodes could not be counted.",
   "settings.overlays.turnOn": "Turn on",
-  "settings.overlays.builtinTemplate": "Built-in",
   "settings.overlays.countdownTitle": "Deletion countdown",
-  "settings.overlays.builtinCountdown": "Built-in template countdown",
-  "settings.overlays.builtinCountdownHelp":
-    "Custom poster templates set their own. Episode title cards keep the built-in one-line badge.",
   "settings.overlays.templateCountdownHelp":
     "Shown on titles a lifecycle rule is about to delete, unless the template shows a lifecycle field.",
   "settings.overlays.countdownStyle.cornerRibbon": "Corner ribbon, top right",
@@ -8566,6 +8573,9 @@ const en: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Flag",
   "settings.overlays.countdownStyle.bookmark": "Bookmark",
   "settings.overlays.countdownStyle.badge": "Badge",
+  "settings.overlays.episodeCountdownStyle.band": "Band along the bottom",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Corner ribbon, bottom left",
   "settings.overlays.renderingTitle": "Rendering",
   "settings.overlays.reconcileHours": "Safety-net check (hours)",
   "settings.overlays.reconcileHelp":
@@ -8574,8 +8584,6 @@ const en: LocaleDictionary = {
   "settings.overlays.settingsInvalid": "Enter a number for both settings.",
   "settings.overlays.templatesTitle": "Templates",
   "settings.overlays.newTemplate": "New template",
-  "settings.overlays.noTemplates":
-    "No custom templates. Libraries use the built-in template.",
   "settings.overlays.templateName": "Name",
   "settings.overlays.templateNameRequired": "Give the template a name.",
   "settings.overlays.templateSvg": "SVG",
@@ -8622,17 +8630,25 @@ const en: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Shown on a placeholder. No episode image from your library is stored yet.",
   "settings.overlays.episodeTemplatesTitle": "Episode templates",
+  "settings.overlays.defaultTemplateBadge": "Default",
   "settings.overlays.newEpisodeTemplate": "New episode template",
-  "settings.overlays.noEpisodeTemplates":
-    "No custom episode templates. Libraries use the built-in episode template.",
   "settings.overlays.episodeTemplate": "Episode template",
   "settings.overlays.episodeTemplateFor": "Episode template for {{library}}",
   "settings.overlays.duplicateTemplate": "Duplicate",
   "settings.overlays.templateCopyName": "{{name}} (copy)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    'Libraries using "{{name}}" switch to the built-in episode template and their episode images are redrawn.',
+    'Libraries using "{{name}}" switch to the default episode template and their episode images are redrawn.',
   "settings.overlays.refusal.templateShapeMismatch":
     "This template is for a different image shape. Use a poster template for posters and an episode template for episodes.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "A default template cannot be deleted. Edit it or start it again instead.",
+  "settings.overlays.refusal.libraryNotFound": "This library no longer exists.",
+  "settings.overlays.refusal.templateNotFound":
+    "This template no longer exists.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "This media server connection no longer exists.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "This list no longer exists.",
   "settings.overlays.previewOnMovies": "Movies",
   "settings.overlays.previewOnSeries": "Series",
   "settings.overlays.previewOnAnime": "Anime",
@@ -8674,7 +8690,7 @@ const en: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Edit as SVG",
   "settings.overlays.unsupportedTemplate":
     "This template uses SVG the visual editor cannot show, so it can only be edited as SVG below.",
-  "settings.overlays.resetToBuiltin": "Start again from the built-in template",
+  "settings.overlays.resetToShipped": "Start again from the shipped default",
   "settings.overlays.preview": "Preview",
   "settings.overlays.previewRendering": "Rendering preview",
   "settings.overlays.previewLibraryPoster":
@@ -8690,7 +8706,7 @@ const en: LocaleDictionary = {
   "settings.overlays.templateValid": "The template is valid.",
   "settings.overlays.deleteTemplateTitle": "Delete template?",
   "settings.overlays.deleteTemplateConfirm":
-    'Libraries using "{{name}}" switch to the built-in template and their posters are rebuilt.',
+    'Libraries using "{{name}}" switch to the default poster template and their posters are rebuilt.',
   "settings.subtitlesDescription":
     "Configure subtitle languages, matching thresholds, sync behavior, and provider connections.",
   "settings.existingSubtitleProviders": "Configured subtitle providers",
@@ -14110,6 +14126,9 @@ const en: LocaleDictionary = {
   "requests.loadOlderReports": "Load older reports",
   "requests.noMatchingQueueItems": "No queue items match these filters.",
   "requests.myTitle": "My Requests",
+  "requests.myCopy":
+    "Track the titles you've asked Scryer to grab. You'll be notified when they're available.",
+  "requests.facetFilter.label": "Media types",
   "requests.status.dismissed": "Dismissed",
   "label.movie": "Movie",
   "label.all": "All",

@@ -22,15 +22,14 @@ import type { UiDateTimeFormat } from "@/lib/types/settings";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  PANEL_BODY_CLASS,
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
 const PAGE_SIZE = 100;
-const AUDIT_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const AUDIT_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const AUDIT_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const AUDIT_PANEL_BODY_CLASS = "p-4 sm:p-5";
 const AUDIT_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 const AUDIT_TABLE_HEADER_CELL_CLASS = "font-semibold text-[var(--scry-muted3)]";
 
@@ -180,13 +179,11 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
 
   return (
     <div className="space-y-4">
-      <section id="system-audit-section" className={AUDIT_PANEL_CLASS}>
-        <div className={AUDIT_PANEL_HEADER_CLASS}>
+      <section id="system-audit-section" className={PANEL_CLASS}>
+        <div className={PANEL_HEADER_CLASS}>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 space-y-1">
-              <h2
-                className={`flex items-center gap-2 ${AUDIT_PANEL_TITLE_CLASS}`}
-              >
+              <h2 className={`flex items-center gap-2 ${PANEL_TITLE_CLASS}`}>
                 <TextSearch className="h-4 w-4 text-[var(--scry-accent-text)]" />
                 {t("system.auditTitle")}
               </h2>
@@ -212,8 +209,11 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
           </div>
         </div>
 
-        <div className={AUDIT_PANEL_BODY_CLASS}>
-          <div className="overflow-hidden rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-bg)]">
+        <div className={PANEL_BODY_CLASS}>
+          <div
+            data-slot="glass-pane"
+            className="overflow-hidden rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-bg)]"
+          >
             <Table overflow="clip" layout="fixed" density="dense">
               <TableHeader>
                 <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
@@ -357,7 +357,7 @@ export const SystemAuditContainer = React.memo(function SystemAuditContainer() {
                             className="bg-[var(--scry-card2)] p-3"
                           >
                             <pre
-                              className="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-bg)] p-4 text-xs text-[var(--scry-ink2)]"
+                              className="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-[10px] border border-[var(--scry-border3)] bg-well p-4 text-xs text-[var(--scry-ink2)]"
                               style={{ fontFamily: CODE_FONT }}
                             >
                               {payloadText(event.payloadJson)}

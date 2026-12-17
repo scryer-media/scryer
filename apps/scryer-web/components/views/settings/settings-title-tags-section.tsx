@@ -22,6 +22,12 @@ import type {
   TitleTagDefinitionDraft,
 } from "@/lib/types/title-tags";
 import { selectorId } from "@/lib/utils/dom-ids";
+import {
+  PANEL_BODY_CLASS,
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
 type SettingsTitleTagsSectionProps = {
   loading: boolean;
@@ -48,13 +54,6 @@ type SettingsTitleTagsSectionProps = {
   canManageCatalogSettings: boolean;
 };
 
-const TAG_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const TAG_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const TAG_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const TAG_PANEL_BODY_CLASS = "p-4 sm:p-5";
 const TAG_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
 export function SettingsTitleTagsSection({
@@ -117,9 +116,9 @@ export function SettingsTitleTagsSection({
         </div>
       ) : null}
 
-      <section className={TAG_PANEL_CLASS}>
-        <div className={TAG_PANEL_HEADER_CLASS}>
-          <h2 className={TAG_PANEL_TITLE_CLASS}>
+      <section className={PANEL_CLASS}>
+        <div className={PANEL_HEADER_CLASS}>
+          <h2 className={PANEL_TITLE_CLASS}>
             {t("settings.titleTagsExisting")}
           </h2>
           <p className={`mt-1 text-[12.5px] ${TAG_MUTED_TEXT_CLASS}`}>
@@ -129,13 +128,13 @@ export function SettingsTitleTagsSection({
         <div>
           {loading ? (
             <p
-              className={`${TAG_PANEL_BODY_CLASS} text-sm ${TAG_MUTED_TEXT_CLASS}`}
+              className={`${PANEL_BODY_CLASS} text-sm ${TAG_MUTED_TEXT_CLASS}`}
             >
               {t("label.loading")}
             </p>
           ) : definitions.length === 0 ? (
             <p
-              className={`${TAG_PANEL_BODY_CLASS} text-sm ${TAG_MUTED_TEXT_CLASS}`}
+              className={`${PANEL_BODY_CLASS} text-sm ${TAG_MUTED_TEXT_CLASS}`}
             >
               {t("settings.titleTagsNone")}
             </p>
@@ -232,15 +231,15 @@ export function SettingsTitleTagsSection({
 
       {!canManageCatalogSettings ? null : isEditorOpen ? (
         <>
-          <section className={TAG_PANEL_CLASS}>
-            <div className={TAG_PANEL_HEADER_CLASS}>
-              <h2 className={TAG_PANEL_TITLE_CLASS}>
+          <section className={PANEL_CLASS}>
+            <div className={PANEL_HEADER_CLASS}>
+              <h2 className={PANEL_TITLE_CLASS}>
                 {isEditing
                   ? t("settings.titleTagEdit")
                   : t("settings.titleTagCreate")}
               </h2>
             </div>
-            <div className={TAG_PANEL_BODY_CLASS}>
+            <div className={PANEL_BODY_CLASS}>
               <form onSubmit={saveDefinition} className="space-y-4">
                 <div className="space-y-1.5">
                   <Label

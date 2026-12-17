@@ -258,6 +258,7 @@ const PosterCard = React.memo(function PosterCard({
             ? "outline-2 -outline-offset-2 outline-[var(--scry-accent-ring)]"
             : undefined
         }
+        selectionControlShown={selectionMode || checked || selected}
         selectionControl={
           onToggleSelected ? (
             <Checkbox

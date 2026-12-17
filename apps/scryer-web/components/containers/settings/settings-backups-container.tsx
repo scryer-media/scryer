@@ -75,6 +75,13 @@ import type {
   UiDateTimeFormat,
 } from "@/lib/types/settings";
 import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  PANEL_BODY_CLASS,
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_INSET_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
 type BackupRowCount = {
   table: string;
@@ -155,15 +162,6 @@ type AutoBackupDraft = {
   key: string;
   clearKey: boolean;
 };
-const BACKUPS_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const BACKUPS_PANEL_HEADER_CLASS =
-  "border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3";
-const BACKUPS_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const BACKUPS_PANEL_BODY_CLASS = "p-4 sm:p-5";
-const BACKUPS_INSET_CLASS =
-  "rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)]";
 const BACKUPS_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
 function mutationErrorMessage(
@@ -862,10 +860,10 @@ export function SettingsBackupsContainer() {
   return (
     <>
       <div className="space-y-4 text-sm">
-        <section id="auto-backups-panel" className={BACKUPS_PANEL_CLASS}>
-          <div className={BACKUPS_PANEL_HEADER_CLASS}>
+        <section id="auto-backups-panel" className={PANEL_CLASS}>
+          <div className={PANEL_HEADER_CLASS}>
             <div className="flex items-center justify-between gap-4">
-              <h2 className={`min-w-0 ${BACKUPS_PANEL_TITLE_CLASS}`}>
+              <h2 className={`min-w-0 ${PANEL_TITLE_CLASS}`}>
                 {t("settings.autoBackupsTitle")}
               </h2>
               <div className="flex shrink-0">
@@ -893,11 +891,9 @@ export function SettingsBackupsContainer() {
               </div>
             </div>
           </div>
-          <div className={`${BACKUPS_PANEL_BODY_CLASS} space-y-4`}>
+          <div className={`${PANEL_BODY_CLASS} space-y-4`}>
             <div className="grid gap-4 md:grid-cols-2 md:items-stretch xl:grid-cols-3">
-              <div
-                className={`flex h-full flex-col p-4 ${BACKUPS_INSET_CLASS}`}
-              >
+              <div className={`flex h-full flex-col p-4 ${PANEL_INSET_CLASS}`}>
                 <Label
                   htmlFor="auto-backups-time"
                   className="text-sm font-medium text-[var(--scry-ink2)]"
@@ -925,7 +921,7 @@ export function SettingsBackupsContainer() {
               </div>
 
               <div
-                className={`flex h-full flex-col gap-3 p-4 ${BACKUPS_INSET_CLASS}`}
+                className={`flex h-full flex-col gap-3 p-4 ${PANEL_INSET_CLASS}`}
               >
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium text-[var(--scry-ink2)]">
@@ -1018,9 +1014,7 @@ export function SettingsBackupsContainer() {
                 </div>
               </div>
 
-              <div
-                className={`flex h-full flex-col p-4 ${BACKUPS_INSET_CLASS}`}
-              >
+              <div className={`flex h-full flex-col p-4 ${PANEL_INSET_CLASS}`}>
                 <p className="text-sm font-medium text-[var(--scry-ink2)]">
                   {t("settings.autoBackupsNextRun")}
                 </p>
@@ -1032,13 +1026,13 @@ export function SettingsBackupsContainer() {
           </div>
         </section>
 
-        <section className={BACKUPS_PANEL_CLASS}>
-          <div className={BACKUPS_PANEL_HEADER_CLASS}>
-            <h2 className={BACKUPS_PANEL_TITLE_CLASS}>
+        <section className={PANEL_CLASS}>
+          <div className={PANEL_HEADER_CLASS}>
+            <h2 className={PANEL_TITLE_CLASS}>
               {t("settings.backupLocationTitle")}
             </h2>
           </div>
-          <div className={`${BACKUPS_PANEL_BODY_CLASS} space-y-2`}>
+          <div className={`${PANEL_BODY_CLASS} space-y-2`}>
             <Label
               htmlFor="backup-location-path"
               className="text-[var(--scry-ink2)]"
@@ -1103,8 +1097,8 @@ export function SettingsBackupsContainer() {
           </div>
         </section>
 
-        <section className={BACKUPS_PANEL_CLASS}>
-          <div className={BACKUPS_PANEL_HEADER_CLASS}>
+        <section className={PANEL_CLASS}>
+          <div className={PANEL_HEADER_CLASS}>
             <div className="grid grid-cols-[1fr_auto_1fr] items-center">
               {selectedBackups.length > 0 ? (
                 <div className="col-start-2">
@@ -1138,7 +1132,7 @@ export function SettingsBackupsContainer() {
             </div>
           </div>
           {backups.length === 0 ? (
-            <div className={`${BACKUPS_PANEL_BODY_CLASS}`}>
+            <div className={`${PANEL_BODY_CLASS}`}>
               <div
                 className={`rounded-[12px] border border-dashed border-[var(--scry-border3)] px-4 py-8 text-center text-sm ${BACKUPS_MUTED_TEXT_CLASS}`}
               >

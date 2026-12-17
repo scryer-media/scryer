@@ -582,6 +582,17 @@ impl PendingReleaseRepository for TestLibraryStateStore {
             .await
     }
 
+    async fn defer_waiting_pending_release(
+        &self,
+        id: &str,
+        delay_until: &str,
+        decision_code: &str,
+    ) -> AppResult<()> {
+        self.pending_releases
+            .defer_waiting_pending_release(id, delay_until, decision_code)
+            .await
+    }
+
     async fn list_standby_pending_releases_for_wanted_item(
         &self,
         wanted_item_id: &str,

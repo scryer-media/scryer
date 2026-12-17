@@ -4661,6 +4661,16 @@ const el: LocaleDictionary = {
   "palette.graphite": "Γραφίτης",
   "palette.papyrus": "Πάπυρος",
   "palette.terminal": "Τερματικό",
+  "palette.arctic": "Αρκτικό",
+  "palette.highContrast": "Υψηλή αντίθεση",
+  "palette.dune": "Αμμόλοφος",
+  "palette.sequoia": "Σεκόγια",
+  "palette.dusk": "Σούρουπο",
+  "palette.lagoon": "Λιμνοθάλασσα",
+  "palette.style": "Στυλ",
+  "palette.styleStandard": "Τυπικό",
+  "palette.styleSquare": "Τετράγωνο",
+  "palette.styleGlass": "Γυαλί",
   "palette.choose": "Επιλογή χρωματικής παλέτας",
   "palette.saveFailed":
     "Δεν ήταν δυνατή η αποθήκευση της εμφάνισης. Η προηγούμενη επιλογή σας επαναφέρθηκε.",
@@ -6600,6 +6610,7 @@ const el: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Ο λειτουργικός καθαρισμός των προσωρινών δεδομένων απόκτησης εξακολουθεί να εκτελείται, και αυτό δεν ελέγχει το ιστορικό που διατηρούν το SABnzbd, το NZBGet ή το Weaver.",
   "settings.featuresHeader": "Λειτουργίες",
+  "settings.languageAndFormatTitle": "Γλώσσα και μορφή",
   "settings.apiExplorerLabel": "Ενεργοποίηση εξερευνητή API",
   "settings.apiExplorerHelp":
     "Προσθέτει το GraphiQL στο στοιχείο πλοήγησης API για χρήστες με το δικαίωμα Διαχείριση ρυθμίσεων συστήματος. Τα αιτήματα εκτελούνται με τα δικαιώματα βιβλιοθήκης του κλειδιού API ή του OAuth.",
@@ -8893,12 +8904,7 @@ const el: LocaleDictionary = {
   "settings.overlays.episodeStillsCountError":
     "Δεν ήταν δυνατή η καταμέτρηση των επεισοδίων.",
   "settings.overlays.turnOn": "Ενεργοποίηση",
-  "settings.overlays.builtinTemplate": "Ενσωματωμένο",
   "settings.overlays.countdownTitle": "Αντίστροφη μέτρηση διαγραφής",
-  "settings.overlays.builtinCountdown":
-    "Αντίστροφη μέτρηση ενσωματωμένου προτύπου",
-  "settings.overlays.builtinCountdownHelp":
-    "Τα δικά σας πρότυπα αφίσας ορίζουν τη δική τους. Οι κάρτες τίτλου επεισοδίων κρατούν το ενσωματωμένο σήμα μίας γραμμής.",
   "settings.overlays.templateCountdownHelp":
     "Εμφανίζεται στους τίτλους που πρόκειται να διαγράψει ένας κανόνας κύκλου ζωής, εκτός αν το πρότυπο δείχνει ήδη ένα πεδίο κύκλου ζωής.",
   "settings.overlays.countdownStyle.cornerRibbon": "Κορδέλα γωνίας, πάνω δεξιά",
@@ -8907,6 +8913,9 @@ const el: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Σημαία",
   "settings.overlays.countdownStyle.bookmark": "Σελιδοδείκτης",
   "settings.overlays.countdownStyle.badge": "Σήμα",
+  "settings.overlays.episodeCountdownStyle.band": "Λωρίδα στο κάτω μέρος",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Κορδέλα γωνίας, κάτω αριστερά",
   "settings.overlays.renderingTitle": "Απόδοση",
   "settings.overlays.reconcileHours": "Έλεγχος ασφαλείας (ώρες)",
   "settings.overlays.reconcileHelp":
@@ -8916,8 +8925,6 @@ const el: LocaleDictionary = {
     "Εισαγάγετε αριθμό και για τις δύο ρυθμίσεις.",
   "settings.overlays.templatesTitle": "Πρότυπα",
   "settings.overlays.newTemplate": "Νέο πρότυπο",
-  "settings.overlays.noTemplates":
-    "Δεν υπάρχουν προσαρμοσμένα πρότυπα. Οι βιβλιοθήκες χρησιμοποιούν το ενσωματωμένο πρότυπο.",
   "settings.overlays.templateName": "Όνομα",
   "settings.overlays.templateNameRequired": "Δώστε όνομα στο πρότυπο.",
   "settings.overlays.templateSvg": "SVG",
@@ -8965,18 +8972,27 @@ const el: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Εμφανίζεται σε δείγμα. Δεν έχει αποθηκευτεί ακόμα εικόνα επεισοδίου από τη βιβλιοθήκη σας.",
   "settings.overlays.episodeTemplatesTitle": "Πρότυπα επεισοδίων",
+  "settings.overlays.defaultTemplateBadge": "Προεπιλογή",
   "settings.overlays.newEpisodeTemplate": "Νέο πρότυπο επεισοδίου",
-  "settings.overlays.noEpisodeTemplates":
-    "Δεν υπάρχουν προσαρμοσμένα πρότυπα επεισοδίων. Οι βιβλιοθήκες χρησιμοποιούν το ενσωματωμένο πρότυπο επεισοδίου.",
   "settings.overlays.episodeTemplate": "Πρότυπο επεισοδίου",
   "settings.overlays.episodeTemplateFor":
     "Πρότυπο επεισοδίου για «{{library}}»",
   "settings.overlays.duplicateTemplate": "Δημιουργία αντιγράφου",
   "settings.overlays.templateCopyName": "{{name}} (αντίγραφο)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "Οι βιβλιοθήκες που χρησιμοποιούν το «{{name}}» περνούν στο ενσωματωμένο πρότυπο επεισοδίου και οι εικόνες επεισοδίων τους σχεδιάζονται ξανά.",
+    "Οι βιβλιοθήκες που χρησιμοποιούν το «{{name}}» περνούν στο προεπιλεγμένο πρότυπο επεισοδίου και οι εικόνες επεισοδίων τους σχεδιάζονται ξανά.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Αυτό το πρότυπο είναι για διαφορετικό σχήμα εικόνας. Χρησιμοποιήστε πρότυπο αφίσας για αφίσες και πρότυπο επεισοδίου για επεισόδια.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "Ένα προεπιλεγμένο πρότυπο δεν μπορεί να διαγραφεί. Επεξεργαστείτε το ή ξεκινήστε το από την αρχή.",
+  "settings.overlays.refusal.libraryNotFound":
+    "Αυτή η βιβλιοθήκη δεν υπάρχει πλέον.",
+  "settings.overlays.refusal.templateNotFound":
+    "Αυτό το πρότυπο δεν υπάρχει πλέον.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Αυτή η σύνδεση με διακομιστή πολυμέσων δεν υπάρχει πλέον.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Αυτή η λίστα δεν υπάρχει πλέον.",
   "settings.overlays.previewOnMovies": "Ταινίες",
   "settings.overlays.previewOnSeries": "Σειρές",
   "settings.overlays.previewOnAnime": "Anime",
@@ -9018,7 +9034,7 @@ const el: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Επεξεργασία ως SVG",
   "settings.overlays.unsupportedTemplate":
     "Αυτό το πρότυπο χρησιμοποιεί SVG που ο οπτικός επεξεργαστής δεν μπορεί να δείξει, οπότε η επεξεργασία του είναι δυνατή μόνο ως SVG παρακάτω.",
-  "settings.overlays.resetToBuiltin": "Νέα αρχή από το ενσωματωμένο πρότυπο",
+  "settings.overlays.resetToShipped": "Νέα αρχή από το αρχικό προεπιλεγμένο",
   "settings.overlays.preview": "Προεπισκόπηση",
   "settings.overlays.previewRendering": "Απόδοση προεπισκόπησης",
   "settings.overlays.previewLibraryPoster":
@@ -9036,7 +9052,7 @@ const el: LocaleDictionary = {
   "settings.overlays.templateValid": "Το πρότυπο είναι έγκυρο.",
   "settings.overlays.deleteTemplateTitle": "Διαγραφή προτύπου;",
   "settings.overlays.deleteTemplateConfirm":
-    "Οι βιβλιοθήκες που χρησιμοποιούν το «{{name}}» περνούν στο ενσωματωμένο πρότυπο και οι αφίσες τους αναδημιουργούνται.",
+    "Οι βιβλιοθήκες που χρησιμοποιούν το «{{name}}» περνούν στο προεπιλεγμένο πρότυπο αφίσας και οι αφίσες τους αναδημιουργούνται.",
   "settings.subtitlesDescription":
     "Ρυθμίστε γλώσσες υποτίτλων, όρια αντιστοίχισης, συμπεριφορά συγχρονισμού και συνδέσεις παρόχων.",
   "settings.existingSubtitleProviders": "Ρυθμισμένοι πάροχοι υποτίτλων",
@@ -14721,6 +14737,9 @@ const el: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "Κανένα στοιχείο της ουράς δεν ταιριάζει με αυτά τα φίλτρα.",
   "requests.myTitle": "Τα αιτήματά μου",
+  "requests.myCopy":
+    "Παρακολουθήστε τους τίτλους που ζητήσατε από το Scryer. Θα ειδοποιηθείτε όταν είναι διαθέσιμοι.",
+  "requests.facetFilter.label": "Τύποι μέσων",
   "requests.status.dismissed": "Απορρίφθηκε",
   "label.movie": "Ταινία",
   "label.all": "Όλα",

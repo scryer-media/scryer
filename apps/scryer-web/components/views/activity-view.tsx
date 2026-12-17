@@ -13,6 +13,7 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
+import { PageHeader } from "@/components/common/page-header";
 import type { LucideIcon } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
@@ -1545,25 +1546,12 @@ export function ActivityView({
       />
       <div className="min-w-0 flex-1 overflow-y-auto bg-transparent">
         <div className="mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
-          <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
-            <span>{t("nav.group.automation")}</span>
-            <ChevronRight className="h-3.5 w-3.5" />
-            <span className="font-semibold text-[var(--scry-accent-text)]">
-              {activeActivityLabel}
-            </span>
-          </div>
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-4">
-              <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),rgba(123,91,255,0.22))] text-[var(--scry-accent-text)]">
-                <ActivitySquare className="h-[23px] w-[23px]" />
-              </div>
-              <div className="min-w-0">
-                <h1 className="text-[25px] font-bold tracking-normal text-[var(--scry-ink2)]">
-                  {activeActivityLabel}
-                </h1>
-              </div>
-            </div>
-          </div>
+          <PageHeader
+            className="mb-3"
+            trail={[t("nav.group.automation")]}
+            icon={ActivitySquare}
+            title={activeActivityLabel}
+          />
           {operationPanel && <div className="mb-6">{operationPanel}</div>}
           <Card
             id={selectorId("activity-view", activeTab)}

@@ -4011,6 +4011,16 @@ const nl: LocaleDictionary = {
   "palette.graphite": "Grafiet",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminal",
+  "palette.arctic": "Arctisch",
+  "palette.highContrast": "Hoog contrast",
+  "palette.dune": "Duin",
+  "palette.sequoia": "Sequoia",
+  "palette.dusk": "Schemering",
+  "palette.lagoon": "Lagune",
+  "palette.style": "Stijl",
+  "palette.styleStandard": "Standaard",
+  "palette.styleSquare": "Hoekig",
+  "palette.styleGlass": "Glas",
   "palette.choose": "Kleurenpalet kiezen",
   "palette.saveFailed":
     "Je weergave kon niet worden opgeslagen. Je vorige keuze is hersteld.",
@@ -6192,6 +6202,7 @@ const nl: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Operationele opschoning van acquisitie-tijdelijke data blijft lopen, en dit regelt niet de geschiedenis die SABnzbd, NZBGet of Weaver bewaren.",
   "settings.featuresHeader": "Functies",
+  "settings.languageAndFormatTitle": "Taal en notatie",
   "settings.apiExplorerLabel": "API-verkenner inschakelen",
   "settings.apiExplorerHelp":
     "Voegt GraphiQL toe aan het navigatie-item API voor gebruikers met Systeeminstellingen beheren. Aanvragen worden uitgevoerd met de bibliotheekrechten van de API-sleutel of OAuth.",
@@ -14056,6 +14067,9 @@ const nl: LocaleDictionary = {
   "requests.noMatchingQueueItems":
     "Geen items in de wachtrij komen overeen met deze filters.",
   "requests.myTitle": "Mijn aanvragen",
+  "requests.myCopy":
+    "Volg de titels die je Scryer hebt gevraagd op te halen. Je krijgt een melding zodra ze beschikbaar zijn.",
+  "requests.facetFilter.label": "Mediatypen",
   "requests.status.dismissed": "Verworpen",
   "label.movie": "Film",
   "label.all": "Alle",
@@ -14890,11 +14904,7 @@ const nl: LocaleDictionary = {
   "settings.overlays.episodeStillsCountError":
     "De afleveringen konden niet worden geteld.",
   "settings.overlays.turnOn": "Inschakelen",
-  "settings.overlays.builtinTemplate": "Ingebouwd",
   "settings.overlays.countdownTitle": "Verwijderaftelling",
-  "settings.overlays.builtinCountdown": "Aftelling van de ingebouwde template",
-  "settings.overlays.builtinCountdownHelp":
-    "Eigen postertemplates kiezen hun eigen aftelling. Afleveringskaarten houden de ingebouwde badge van één regel.",
   "settings.overlays.templateCountdownHelp":
     "Verschijnt op titels die een levenscyclusregel binnenkort verwijdert, tenzij de template zelf een levenscyclusveld toont.",
   "settings.overlays.countdownStyle.cornerRibbon": "Hoeklint rechtsboven",
@@ -14902,6 +14912,9 @@ const nl: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Vlag",
   "settings.overlays.countdownStyle.bookmark": "Bladwijzer",
   "settings.overlays.countdownStyle.badge": "Badge",
+  "settings.overlays.episodeCountdownStyle.band": "Band langs de onderkant",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Hoeklint linksonder",
   "settings.overlays.renderingTitle": "Weergave",
   "settings.overlays.reconcileHours": "Vangnetcontrole (uren)",
   "settings.overlays.reconcileHelp":
@@ -14911,8 +14924,6 @@ const nl: LocaleDictionary = {
     "Vul voor beide instellingen een getal in.",
   "settings.overlays.templatesTitle": "Templates",
   "settings.overlays.newTemplate": "Nieuwe template",
-  "settings.overlays.noTemplates":
-    "Geen eigen templates. Bibliotheken gebruiken de ingebouwde template.",
   "settings.overlays.templateName": "Naam",
   "settings.overlays.templateNameRequired": "Geef de template een naam.",
   "settings.overlays.templateSvg": "SVG",
@@ -14959,18 +14970,27 @@ const nl: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Getoond op een tijdelijke afbeelding. Er is nog geen afleveringsafbeelding uit je bibliotheek opgeslagen.",
   "settings.overlays.episodeTemplatesTitle": "Afleveringstemplates",
+  "settings.overlays.defaultTemplateBadge": "Standaard",
   "settings.overlays.newEpisodeTemplate": "Nieuwe afleveringstemplate",
-  "settings.overlays.noEpisodeTemplates":
-    "Geen eigen afleveringstemplates. Bibliotheken gebruiken de ingebouwde afleveringstemplate.",
   "settings.overlays.episodeTemplate": "Afleveringstemplate",
   "settings.overlays.episodeTemplateFor":
     "Afleveringstemplate voor {{library}}",
   "settings.overlays.duplicateTemplate": "Dupliceren",
   "settings.overlays.templateCopyName": "{{name}} (kopie)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "Bibliotheken die ‘{{name}}’ gebruiken, schakelen over op de ingebouwde afleveringstemplate en hun afleveringsafbeeldingen worden opnieuw getekend.",
+    "Bibliotheken die ‘{{name}}’ gebruiken, schakelen over op de standaard afleveringstemplate en hun afleveringsafbeeldingen worden opnieuw getekend.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Deze template is voor een andere afbeeldingsvorm. Gebruik een postertemplate voor posters en een afleveringstemplate voor afleveringen.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "Een standaardtemplate kan niet worden verwijderd. Bewerk hem of begin opnieuw.",
+  "settings.overlays.refusal.libraryNotFound":
+    "Deze bibliotheek bestaat niet meer.",
+  "settings.overlays.refusal.templateNotFound":
+    "Deze template bestaat niet meer.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Deze mediaserververbinding bestaat niet meer.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Deze lijst bestaat niet meer.",
   "settings.overlays.previewOnMovies": "Films",
   "settings.overlays.previewOnSeries": "Series",
   "settings.overlays.previewOnAnime": "Anime",
@@ -15012,8 +15032,8 @@ const nl: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Bewerken als SVG",
   "settings.overlays.unsupportedTemplate":
     "Deze template gebruikt SVG die de visuele editor niet kan tonen, dus hij kan alleen hieronder als SVG worden bewerkt.",
-  "settings.overlays.resetToBuiltin":
-    "Opnieuw beginnen vanaf de ingebouwde template",
+  "settings.overlays.resetToShipped":
+    "Opnieuw beginnen vanaf de meegeleverde standaard",
   "settings.overlays.preview": "Voorbeeld",
   "settings.overlays.previewRendering": "Voorbeeld wordt getekend",
   "settings.overlays.previewLibraryPoster":
@@ -15029,7 +15049,7 @@ const nl: LocaleDictionary = {
   "settings.overlays.templateValid": "De template is geldig.",
   "settings.overlays.deleteTemplateTitle": "Template verwijderen?",
   "settings.overlays.deleteTemplateConfirm":
-    "Bibliotheken die ‘{{name}}’ gebruiken, schakelen over op de ingebouwde template en hun posters worden opnieuw opgebouwd.",
+    "Bibliotheken die ‘{{name}}’ gebruiken, schakelen over op de standaard postertemplate en hun posters worden opnieuw opgebouwd.",
   "lists.plexCollection.heading": "Plex-collectie",
   "lists.plexCollection.toggle": "Deze lijst in Plex als collectie tonen",
   "lists.plexCollection.help":

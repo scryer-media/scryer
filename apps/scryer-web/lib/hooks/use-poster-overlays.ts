@@ -20,6 +20,7 @@ import {
   overlayPosterDiskEstimateQuery,
   overlayProgressQuery,
   overlaysQuery,
+  overlayShippedTemplateQuery,
   overlayTemplateQuery,
   overlayTemplateThumbnailsQuery,
   posterPushTargetsQuery,
@@ -36,6 +37,7 @@ import type {
   OverlayOverview,
   OverlayPass,
   OverlaySettings,
+  OverlayShippedTemplate,
   OverlayTemplate,
   OverlayTemplateShape,
   OverlayPreviewFacet,
@@ -319,32 +321,6 @@ export function usePosterOverlays() {
     [reconcileIntervalSeconds, run],
   );
 
-  /** The countdown the built-in template draws, saved as soon as it is chosen. */
-  const setBuiltinCountdown = React.useCallback(
-    async (countdownStyle: PosterCountdownStyle) => {
-      if (reconcileIntervalSeconds === undefined) {
-        return false;
-      }
-      const chosen = { countdownStyle };
-      const saved = await run(
-        updateOverlaySettingsMutation,
-        { input: { reconcileIntervalSeconds, ...chosen } },
-        "settings.overlays.saveError",
-        (data, current) => ({
-          ...current,
-          settings: {
-            ...current.settings,
-            ...chosen,
-            ...(data.updateOverlaySettings as Partial<OverlaySettings>),
-          },
-        }),
-        false,
-      );
-      return saved !== null;
-    },
-    [reconcileIntervalSeconds, run],
-  );
-
   const saveTemplate = React.useCallback(
     async (draft: OverlayTemplateDraft) => {
       const saved = await run(
@@ -355,9 +331,7 @@ export function usePosterOverlays() {
             name: draft.name,
             svg: draft.svg,
             shape: draft.shape ?? "POSTER",
-            ...(draft.shape === "EPISODE"
-              ? {}
-              : { countdownStyle: draft.countdownStyle ?? null }),
+            countdownStyle: draft.countdownStyle ?? null,
           },
         },
         "settings.overlays.saveError",
@@ -394,7 +368,8 @@ export function usePosterOverlays() {
                 templates: current.templates.filter(
                   (template) => template.id !== id,
                 ),
-                // Libraries using it fall back to the built-in template.
+                // Libraries using it fall back to the built-in poster
+                // template or the default episode template.
                 libraries: current.libraries.map((library) =>
                   library.templateId === id || library.episodeTemplateId === id
                     ? {
@@ -480,7 +455,38 @@ export function usePosterOverlays() {
         svg: template.svg,
         shape: template.shape,
         countdownStyle: template.countdownStyle ?? undefined,
+        isDefault: template.isDefault ?? false,
       };
+    },
+    [client, showStatus, t],
+  );
+
+  /** A shape's default template as it ships, read when it is needed. */
+  const loadShippedTemplate = React.useCallback(
+    async (
+      shape: OverlayTemplateShape,
+    ): Promise<OverlayShippedTemplate | null> => {
+      const result = await client
+        .query(
+          overlayShippedTemplateQuery,
+          { shape },
+          { requestPolicy: "cache-first" },
+        )
+        .toPromise();
+      const shipped = result.data?.overlayShippedTemplate as
+        OverlayShippedTemplate | null | undefined;
+      if (result.error || !shipped) {
+        showStatus(
+          overlayErrorMessage(
+            result.error,
+            t,
+            t("settings.overlays.loadError"),
+          ),
+          { level: "ERROR" },
+        );
+        return null;
+      }
+      return shipped;
     },
     [client, showStatus, t],
   );
@@ -527,13 +533,13 @@ export function usePosterOverlays() {
     estimateDisk,
     saveSettings,
     setShowDeletionDates,
-    setBuiltinCountdown,
     saveTemplate,
     deleteTemplate,
     rebuild,
     revertAll,
     validateTemplate,
     loadTemplate,
+    loadShippedTemplate,
   };
 }
 
@@ -776,9 +782,8 @@ export function usePosterOverlayPreview(
                   : Number(sample.lifecycleDaysLeft),
               posterFacet: facet,
               posterTitleId: pinned,
-              ...(episode
-                ? { shape, stillShown }
-                : { countdownStyle: countdownStyle ?? null }),
+              countdownStyle: countdownStyle ?? null,
+              ...(episode ? { shape, stillShown } : {}),
             },
           },
           { requestPolicy: "network-only" },

@@ -51,6 +51,10 @@
 }
 
 :root {
+  /* How much of the page colour covers a title's backdrop art. Light mode
+     needs more for dark text to stay readable over the art. */
+  --scry-hero-scrim: 72%;
+  --scry-hero-scrim-strong: 84%;
   /* Font families (replaces next/font/google runtime injection) */
   --font-inter:
     "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -275,6 +279,8 @@
 }
 
 .dark {
+  --scry-hero-scrim: 52%;
+  --scry-hero-scrim-strong: 70%;
   /* Dark theme */
   --scry-page1: #070d1d;
   --scry-page2: #040814;
@@ -888,6 +894,17 @@ body {
   color: var(--foreground);
 }
 
+/* A table framed by a rounded border is clipped to the frame, so the header
+ * fill does not show square past the rounded corners. clip, not hidden, keeps
+ * the frame from becoming a scroll container, so the sticky actions column
+ * still pins inside the table's own scroller. */
+:is(.rounded, [class*="rounded-"]):has(
+  > [data-slot="table-wrapper"],
+  > * > [data-slot="table-wrapper"]
+) {
+  overflow: clip;
+}
+
 /* The checkbox and actions header cells replace the table-head slot with their
  * own, so every header rule has to name all three or those columns fall back to
  * the row background. */
@@ -973,7 +990,9 @@ body {
     [data-ui="subtitle-search-result-row"]
   ):not([data-ui="list-subscription-row"]):not(
     [data-ui="list-catalog-row"]
-  ):not([data-ui="list-catalog-preview"]):not([data-ui="episode-row"]):hover
+  ):not([data-ui="list-catalog-preview"]):not([data-ui="episode-row"]):not(
+    [data-ui="episode-panel-row"]
+  ):hover
   > :is(
     [data-slot="table-cell"],
     [data-slot="table-checkbox-cell"],
@@ -1121,6 +1140,12 @@ body {
   to {
     opacity: 1;
   }
+}
+
+/* Inset wells inside a pane: chips, rows, inline fields. Styles may give
+   wells their own fill; otherwise they take the page colour. */
+@utility bg-well {
+  background-color: var(--scry-well, var(--scry-bg));
 }
 
 @utility animate-loading-reveal {
@@ -1279,6 +1304,41 @@ body {
       "Source Code Pro", Menlo, Consolas, monospace;
   }
 
+  /* A label that stacks a caption over its control is a block, so the
+     spacing of the form around it applies. Inline, it ignores vertical
+     margins and sits flush against its neighbours. A layout utility on the
+     label (flex, grid) still wins. */
+  label[class*="space-y-"],
+  [class*="space-y-"] > label:has(> :is(div, label, button, p)) {
+    display: block;
+  }
+
+  /* Every disclosure gets the app's chevron instead of the browser's
+     triangle, turned down while the section is open. */
+  summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::before {
+    content: "";
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-inline-end: 0.375em;
+    vertical-align: -0.15em;
+    flex: none;
+    background-color: var(--scry-muted3);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition: transform 150ms ease;
+  }
+  details[open] > summary::before {
+    transform: rotate(90deg);
+  }
+
   h1,
   h2,
   h3,
@@ -1395,12 +1455,30 @@ body {
   --fc-scryer-panel-bg:
     linear-gradient(var(--popover), var(--popover)), var(--background);
 }
+.fc-scryer {
+  container: scryer-calendar / inline-size;
+}
+/* The side columns never shrink below their content, so the filters cannot
+   run under the title. */
 .fc-scryer .fc-scryer-header-toolbar {
   align-items: center;
   display: grid;
   gap: 1rem;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
   margin-bottom: 0.75rem;
+}
+/* Where the three groups do not fit on one line, the filters take their own
+   row above the title and the navigation. Phones use the layout below. */
+@media (min-width: 769px) {
+  @container scryer-calendar (width < 64rem) {
+    .fc-scryer .fc-scryer-header-toolbar {
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: 0.75rem;
+    }
+    .fc-scryer .fc-scryer-toolbar-section:first-child {
+      grid-column: 1 / -1;
+    }
+  }
 }
 .fc-scryer .fc-scryer-toolbar-section {
   align-items: center;
@@ -1449,7 +1527,7 @@ body {
 .fc-scryer .fc-scryer-button:not(:disabled).is-selected {
   background: linear-gradient(135deg, var(--scry-accent), var(--scry-accent2));
   border-color: transparent;
-  box-shadow: 0 10px 25px color-mix(in srgb, var(--primary) 24%, transparent);
+  box-shadow: none;
 }
 .fc-scryer .fc-scryer-daygrid {
   border: 1px solid var(--fc-scryer-grid-line);
@@ -1474,7 +1552,7 @@ body {
   color: var(--foreground);
 }
 .fc-scryer .fc-scryer-toolbar-title {
-  color: #fff;
+  color: var(--foreground);
   font-family: var(--font-space-grotesk), "Space Grotesk", sans-serif;
   font-size: 1.75rem;
   font-weight: 700;

@@ -3399,7 +3399,7 @@ impl EvaluationFixture {
         let interval = crate::overlays::DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS;
         let settings = self
             .app
-            .update_poster_overlay_settings(&self.user, interval, Some(show), None)
+            .update_poster_overlay_settings(&self.user, interval, Some(show))
             .await
             .expect("update overlay settings");
         assert_eq!(settings.show_deletion_dates, show);
@@ -3510,7 +3510,6 @@ async fn the_poster_date_setting_announces_only_a_change() {
             &fixture.user,
             crate::overlays::DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS,
             None,
-            None,
         )
         .await
         .expect("update overlay settings");
@@ -3534,10 +3533,24 @@ async fn a_countdown_style_change_announces_while_posters_show_dates() {
 
     let mut fixture = evaluation_app();
     let store = fixture.show_poster_dates();
-    let style = |style: PosterCountdownStyle| {
-        fixture.app.update_poster_overlay_settings(
+    let template = fixture
+        .app
+        .save_poster_overlay_template(
             &fixture.user,
-            crate::overlays::DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS,
+            None,
+            "Mine",
+            "<svg/>",
+            None,
+            Some(PosterCountdownStyle::CornerRibbon),
+        )
+        .await
+        .expect("template");
+    let style = |style: PosterCountdownStyle| {
+        fixture.app.save_poster_overlay_template(
+            &fixture.user,
+            Some(&template.id),
+            "Mine",
+            "<svg/>",
             None,
             Some(style),
         )

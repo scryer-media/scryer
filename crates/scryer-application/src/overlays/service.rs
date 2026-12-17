@@ -7,7 +7,7 @@ use chrono::{DateTime, Utc};
 use futures_util::StreamExt;
 use scryer_domain::{AppPermission, Id, MediaFacet, MediaServerProvider, User};
 
-use super::dated::Countdowns;
+use super::dated::{Countdown, Countdowns};
 use super::fields::{
     OverlayCountdown, OverlayFields, OverlaySampleValues, change_key_countdown, input_hash,
     push_change_key, source_digest, template_digest, template_version,
@@ -752,10 +752,10 @@ impl AppPosterOverlayServices {
                 );
             }
         };
-        let builtin = self.engine.builtin_template();
+        let shipped = self.engine.shipped_poster_template();
         let countdowns = &pass.countdowns;
         let template_for = |inputs: Option<&PosterOverlayInputs>| {
-            page.template_for(inputs, builtin, &countdowns.for_inputs(inputs).svg)
+            page.template_for(inputs, shipped, &countdowns.for_inputs(inputs).svg)
         };
         // A poster drawn again for Scryer is kept, fitted, for the push that
         // follows, but only when some connection is pushed to.
@@ -763,6 +763,10 @@ impl AppPosterOverlayServices {
             .push_targets()
             .await
             .is_ok_and(|targets| !targets.is_empty());
+        let page_render = PageRender {
+            excluded_facets,
+            keep_push_base,
+        };
         // Built up front: a lazy map over the slice would keep the iterator
         // and its closure inside this future, which then is not `Send` for
         // every lifetime the worker needs.
@@ -777,10 +781,8 @@ impl AppPosterOverlayServices {
                 inputs,
                 prior,
                 template_svg,
-                &countdown.svg,
-                &countdown.version,
-                excluded_facets,
-                keep_push_base,
+                countdown,
+                page_render,
             ));
         }
         let mut works = futures_util::stream::iter(renders).buffer_unordered(renders_in_flight(
@@ -950,11 +952,17 @@ impl AppPosterOverlayServices {
             .into_iter()
             .map(|state| (state.title_id.clone(), state))
             .collect::<HashMap<_, _>>();
-        // Only the templates this page draws with.
+        // Only the templates this page draws with: a library that chooses
+        // none draws the default poster template.
         let template_ids = inputs
             .values()
             .filter(|inputs| inputs.overlay_enabled)
-            .filter_map(|inputs| inputs.template_id.clone())
+            .map(|inputs| {
+                inputs
+                    .template_id
+                    .clone()
+                    .unwrap_or_else(|| super::DEFAULT_POSTER_TEMPLATE_ID.to_string())
+            })
             .collect::<HashSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
@@ -971,17 +979,14 @@ impl AppPosterOverlayServices {
         })
     }
 
-    #[allow(clippy::too_many_arguments)]
     async fn render_one(
         &self,
         title_id: &str,
         inputs: Option<&PosterOverlayInputs>,
         prior: Option<PosterOverlayState>,
         template_svg: &str,
-        countdown_svg: &Arc<str>,
-        countdown_key: &str,
-        excluded_facets: &[String],
-        keep_push_base: bool,
+        countdown: &Countdown,
+        page: PageRender<'_>,
     ) -> TitleWork {
         match self
             .render_title(
@@ -989,10 +994,8 @@ impl AppPosterOverlayServices {
                 inputs,
                 prior.clone(),
                 template_svg,
-                countdown_svg,
-                countdown_key,
-                excluded_facets,
-                keep_push_base,
+                countdown,
+                page,
             )
             .await
         {
@@ -1021,17 +1024,14 @@ impl AppPosterOverlayServices {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     async fn render_title(
         &self,
         title_id: &str,
         inputs: Option<&PosterOverlayInputs>,
         prior: Option<PosterOverlayState>,
         template_svg: &str,
-        countdown_svg: &Arc<str>,
-        countdown_key: &str,
-        excluded_facets: &[String],
-        keep_push_base: bool,
+        countdown: &Countdown,
+        page: PageRender<'_>,
     ) -> AppResult<TitleWork> {
         let engine = &self.engine;
         let Some(inputs) = inputs else {
@@ -1041,10 +1041,11 @@ impl AppPosterOverlayServices {
             engine.remove_master(title_id).await?;
             return Ok(TitleWork::new(title_id, PosterOverlayOutcome::Removed));
         };
-        let frozen = inputs
-            .facet
-            .as_deref()
-            .is_some_and(|facet| excluded_facets.iter().any(|excluded| excluded == facet));
+        let frozen = inputs.facet.as_deref().is_some_and(|facet| {
+            page.excluded_facets
+                .iter()
+                .any(|excluded| excluded == facet)
+        });
         if !frozen {
             return self
                 .draw_title(
@@ -1052,9 +1053,8 @@ impl AppPosterOverlayServices {
                     inputs,
                     prior,
                     template_svg,
-                    countdown_svg,
-                    countdown_key,
-                    keep_push_base,
+                    countdown,
+                    page.keep_push_base,
                 )
                 .await;
         }
@@ -1084,15 +1084,7 @@ impl AppPosterOverlayServices {
             ..inputs.clone()
         };
         let mut work = self
-            .draw_title(
-                title_id,
-                &undated,
-                prior,
-                template_svg,
-                countdown_svg,
-                countdown_key,
-                false,
-            )
+            .draw_title(title_id, &undated, prior, template_svg, countdown, false)
             .await?;
         work.push_key = None;
         work.push_base = None;
@@ -1101,15 +1093,13 @@ impl AppPosterOverlayServices {
     }
 
     /// Bring one title's copies up to date as its inputs say.
-    #[allow(clippy::too_many_arguments)]
     async fn draw_title(
         &self,
         title_id: &str,
         inputs: &PosterOverlayInputs,
         prior: Option<PosterOverlayState>,
         template_svg: &str,
-        countdown_svg: &Arc<str>,
-        countdown_key: &str,
+        countdown: &Countdown,
         keep_push_base: bool,
     ) -> AppResult<TitleWork> {
         let engine = &self.engine;
@@ -1168,7 +1158,7 @@ impl AppPosterOverlayServices {
             let push_key = push_change_key(
                 &input_hash(&original_hash, &version, &served_fields),
                 inputs.countdown,
-                countdown_key,
+                &countdown.version,
             );
             if state.output_hash.is_some() && state.input_hash.as_deref() == Some(push_key.as_str())
             {
@@ -1214,7 +1204,7 @@ impl AppPosterOverlayServices {
         let push_key = push_change_key(
             &input_hash(&original_hash, &version, &served_fields),
             inputs.countdown,
-            countdown_key,
+            &countdown.version,
         );
         if state.output_hash.is_some() && state.input_hash.as_deref() == Some(push_key.as_str()) {
             state.last_error = None;
@@ -1231,7 +1221,7 @@ impl AppPosterOverlayServices {
             .render(PosterOverlayRenderRequest {
                 original,
                 template_svg: template_svg.to_string(),
-                countdown_svg: countdown_svg.clone(),
+                countdown_svg: countdown.svg.clone(),
                 values,
                 keep_push_base,
             })
@@ -1395,11 +1385,56 @@ impl AppPosterOverlayServices {
             .repository
             .get_template(template_id)
             .await?
-            .ok_or_else(|| AppError::NotFound(format!("overlay template {template_id}")))?;
+            .ok_or_else(|| template_not_found(template_id))?;
         if template.shape != shape {
             return Err(shape_mismatch(&template, shape));
         }
         Ok(template)
+    }
+
+    /// The SVG `shape`'s default template ships with: `None` for episodes
+    /// where no episode overlay is drawn.
+    pub(crate) fn shipped_template(&self, shape: OverlayTemplateShape) -> Option<&'static str> {
+        match shape {
+            OverlayTemplateShape::Poster => Some(self.engine.shipped_poster_template()),
+            OverlayTemplateShape::Episode => self
+                .episode_masters
+                .as_ref()
+                .and_then(|files| files.overlay_template()),
+        }
+    }
+
+    /// Store each default template as it ships when it is missing: once,
+    /// when the overlay worker starts. One read of both; nothing is written
+    /// when they exist. Returns how many were stored.
+    pub async fn ensure_default_templates(&self) -> AppResult<usize> {
+        let ids = OverlayTemplateShape::ALL.map(|shape| shape.default_template_id().to_string());
+        let stored = self.repository.get_template_drawings(&ids).await?;
+        let now = Utc::now();
+        let mut written = 0;
+        for shape in OverlayTemplateShape::ALL {
+            let id = shape.default_template_id();
+            if stored.contains_key(id) {
+                continue;
+            }
+            let Some(shipped) = self.shipped_template(shape) else {
+                continue;
+            };
+            self.repository
+                .save_template(&PosterOverlayTemplate {
+                    id: id.to_string(),
+                    name: shape.default_template_name().to_string(),
+                    svg: shipped.to_string(),
+                    content_hash: template_digest(shipped),
+                    shape,
+                    countdown_style: super::DEFAULT_COUNTDOWN_STYLE,
+                    created_at: now,
+                    updated_at: now,
+                })
+                .await?;
+            written += 1;
+        }
+        Ok(written)
     }
 
     /// An episode template drawn for the editor. On a ready episode master
@@ -1428,6 +1463,9 @@ impl AppPosterOverlayServices {
             ));
         }
         let values = fields.template_values();
+        let countdown_svg = self
+            .countdown_of_style(OverlayTemplateShape::Episode, choice.countdown_style)
+            .await?;
         let mut chosen = None;
         if let Some(files) = self.episode_masters.as_ref() {
             for candidate in self
@@ -1459,7 +1497,7 @@ impl AppPosterOverlayServices {
                     background: None,
                     layer_only: false,
                     template_svg: svg.to_string(),
-                    countdown_svg: Arc::from(self.engine.landscape_countdown_template()),
+                    countdown_svg,
                     values,
                     shape: OverlayTemplateShape::Episode,
                 })
@@ -1482,7 +1520,7 @@ impl AppPosterOverlayServices {
                 background: None,
                 layer_only: true,
                 template_svg: svg.to_string(),
-                countdown_svg: Arc::from(self.engine.landscape_countdown_template()),
+                countdown_svg,
                 values,
                 shape: OverlayTemplateShape::Episode,
             })
@@ -1691,6 +1729,16 @@ impl AppPosterOverlayServices {
 }
 
 /// What one page reads before its titles are processed.
+/// What every title of one page is rendered with.
+#[derive(Clone, Copy)]
+struct PageRender<'a> {
+    /// The facets turned off for the instance.
+    excluded_facets: &'a [String],
+    /// Whether a poster drawn again is kept, fitted, for the push that
+    /// follows.
+    keep_push_base: bool,
+}
+
 pub(super) struct PageInputs {
     pub(super) inputs: HashMap<String, PosterOverlayInputs>,
     pub(super) states: HashMap<String, PosterOverlayState>,
@@ -1702,13 +1750,13 @@ pub(super) struct PageInputs {
 }
 
 impl PageInputs {
-    /// The template a title is drawn with: its library's, or `builtin`. A
-    /// title whose library has overlays off is pushed with `countdown`
-    /// alone.
+    /// The template a title is drawn with: its library's, or the default
+    /// poster template, as `shipped` until it is stored. A title whose
+    /// library has overlays off is pushed with `countdown` alone.
     pub(super) fn template_for<'a>(
         &'a self,
         inputs: Option<&PosterOverlayInputs>,
-        builtin: &'a str,
+        shipped: &'a str,
         countdown: &'a str,
     ) -> &'a str {
         match inputs {
@@ -1716,7 +1764,8 @@ impl PageInputs {
             _ => inputs
                 .and_then(|inputs| inputs.template_id.as_deref())
                 .and_then(|id| self.templates.get(id))
-                .map_or(builtin, String::as_str),
+                .or_else(|| self.templates.get(super::DEFAULT_POSTER_TEMPLATE_ID))
+                .map_or(shipped, String::as_str),
         }
     }
 }
@@ -1799,10 +1848,6 @@ pub struct PosterOverlayOverview {
     pub libraries: Vec<PosterOverlayLibraryConfig>,
     pub templates: Vec<PosterOverlayTemplate>,
     pub counts: PosterOverlayStatusCounts,
-    pub builtin_template: &'static str,
-    /// The built-in episode template, empty where no episode overlay is
-    /// drawn.
-    pub builtin_episode_template: &'static str,
     /// Every built-in countdown style with its SVG, the default first.
     pub countdown_styles: Vec<(PosterCountdownStyle, &'static str)>,
     pub pass: PosterOverlayPassProgress,
@@ -1891,8 +1936,8 @@ pub struct PosterOverlayPreviewChoice {
     pub title_id: Option<String>,
     /// Portrait poster or landscape episode preview.
     pub shape: OverlayTemplateShape,
-    /// The countdown the draft poster template draws; the built-in
-    /// template's when absent.
+    /// The countdown the draft template draws; when absent, the default
+    /// template's of its shape.
     pub countdown_style: Option<PosterCountdownStyle>,
     /// The browser already shows the still of the episode in `title_id`
     /// from an earlier preview, so only the template layer is sent.
@@ -2074,12 +2119,6 @@ impl AppUseCase {
                 true => repository.status_counts().await?,
                 false => PosterOverlayStatusCounts::default(),
             },
-            builtin_template: overlays.engine.builtin_template(),
-            builtin_episode_template: overlays
-                .episode_masters
-                .as_ref()
-                .and_then(|files| files.overlay_template())
-                .unwrap_or_default(),
             countdown_styles: PosterCountdownStyle::ALL
                 .into_iter()
                 .map(|style| (style, overlays.engine.countdown_style_template(style)))
@@ -2100,6 +2139,18 @@ impl AppUseCase {
             .repository
             .get_template(template_id)
             .await
+    }
+
+    /// The SVG `shape`'s default template ships with, which starting it
+    /// again restores, with [`super::DEFAULT_COUNTDOWN_STYLE`]. Reads no
+    /// database. `None` for episodes where no episode overlay is drawn.
+    pub async fn poster_overlay_shipped_template(
+        &self,
+        actor: &User,
+        shape: OverlayTemplateShape,
+    ) -> AppResult<Option<&'static str>> {
+        self.require_library_settings_read_permission(actor).await?;
+        Ok(self.require_poster_overlays()?.shipped_template(shape))
     }
 
     /// The library-wide pass in progress or queued. Reads no database, so
@@ -2175,7 +2226,10 @@ impl AppUseCase {
             Some(media_servers) => media_servers.get_by_id(connection_id).await?,
             None => None,
         }
-        .ok_or_else(|| AppError::NotFound(format!("media server connection {connection_id}")))?;
+        .ok_or_else(|| AppError::NotFoundReason {
+            message: format!("media server connection {connection_id}"),
+            reason: reasons::PUSH_CONNECTION_NOT_FOUND,
+        })?;
         let supported = match connection.provider {
             MediaServerProvider::Plex => overlays.plex.is_some(),
             MediaServerProvider::Jellyfin | MediaServerProvider::Emby => {
@@ -2224,8 +2278,19 @@ impl AppUseCase {
             .iter()
             .find(|library| library.library_id == library_id)
         else {
-            return Err(AppError::NotFound(format!("library {library_id}")));
+            return Err(AppError::NotFoundReason {
+                message: format!("library {library_id}"),
+                reason: reasons::LIBRARY_NOT_FOUND,
+            });
         };
+        // A facet turned off for the instance is frozen: its overlays can be
+        // switched off, but not on.
+        if enabled
+            && !library.enabled
+            && let Some(facet) = MediaFacet::parse(&library.facet)
+        {
+            self.ensure_facet_enabled(&facet, "poster overlays").await?;
+        }
         let episodes_enabled = episodes_enabled.unwrap_or(library.episodes_enabled);
         if episodes_enabled && !library.episodes_enabled {
             let facet = MediaFacet::parse(&library.facet)
@@ -2242,13 +2307,17 @@ impl AppUseCase {
             self.ensure_facet_enabled(&facet, "episode overlays")
                 .await?;
         }
+        // A default template is chosen by choosing none, so a library row
+        // never names one.
+        let template_id = template_id.filter(|id| *id != super::DEFAULT_POSTER_TEMPLATE_ID);
         if let Some(template_id) = template_id {
             overlays
                 .template_of_shape(template_id, OverlayTemplateShape::Poster)
                 .await?;
         }
-        let episode_template_id =
-            episode_template_id.filter(|chosen| *chosen != library.episode_template_id.as_deref());
+        let episode_template_id = episode_template_id
+            .map(|chosen| chosen.filter(|id| *id != super::DEFAULT_EPISODE_TEMPLATE_ID))
+            .filter(|chosen| *chosen != library.episode_template_id.as_deref());
         if let Some(Some(chosen)) = episode_template_id {
             if !episode_overlays_offered_for(&library.facet) {
                 return Err(AppError::validation_refused(
@@ -2286,17 +2355,14 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Update the reconcile interval, whether posters show lifecycle
-    /// deletion dates and the countdown the built-in template draws (`None`
-    /// keeps each of the last two). Turning dates on or off, or changing
-    /// the countdown while they show, announces it once, so badges appear,
-    /// change or come off without waiting for a pass.
+    /// Update the reconcile interval and whether posters show lifecycle
+    /// deletion dates (`None` keeps it). Turning dates on or off announces
+    /// it once, so badges appear or come off without waiting for a pass.
     pub async fn update_poster_overlay_settings(
         &self,
         actor: &User,
         reconcile_interval_seconds: u64,
         show_deletion_dates: Option<bool>,
-        countdown_style: Option<PosterCountdownStyle>,
     ) -> AppResult<PosterOverlaySettings> {
         self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
             .await?;
@@ -2314,16 +2380,9 @@ impl AppUseCase {
         let settings = PosterOverlaySettings {
             reconcile_interval_seconds,
             show_deletion_dates: show_deletion_dates.unwrap_or(shown_before),
-            countdown_style: countdown_style.unwrap_or(before.countdown_style),
         };
         overlays.repository.save_settings(&settings).await?;
-        // A new countdown changes the key of every dated copy, so the dated
-        // titles are visited again while dates are shown; undated copies
-        // keep their keys and are left alone.
-        let countdown_changed = settings.countdown_style != before.countdown_style;
-        if settings.show_deletion_dates != shown_before
-            || (settings.show_deletion_dates && countdown_changed)
-        {
+        if settings.show_deletion_dates != shown_before {
             self.announce_every_lifecycle_deletion_date_changed(actor)
                 .await;
         }
@@ -2360,7 +2419,7 @@ impl AppUseCase {
                     .repository
                     .get_template(id)
                     .await?
-                    .ok_or_else(|| AppError::NotFound(format!("overlay template {id}")))?,
+                    .ok_or_else(|| template_not_found(id))?,
             ),
             None => None,
         };
@@ -2380,12 +2439,9 @@ impl AppUseCase {
             svg: svg.to_string(),
             content_hash: template_digest(svg),
             shape,
-            countdown_style: match shape {
-                OverlayTemplateShape::Poster => countdown_style
-                    .or(existing.as_ref().map(|template| template.countdown_style))
-                    .unwrap_or_default(),
-                OverlayTemplateShape::Episode => PosterCountdownStyle::default(),
-            },
+            countdown_style: countdown_style
+                .or(existing.as_ref().map(|template| template.countdown_style))
+                .unwrap_or(super::DEFAULT_COUNTDOWN_STYLE),
             created_at: existing
                 .as_ref()
                 .map(|template| template.created_at)
@@ -2394,28 +2450,26 @@ impl AppUseCase {
         };
         overlays.repository.save_template(&template).await?;
         match shape {
-            OverlayTemplateShape::Poster => {
-                overlays.request_pass();
-                // A new countdown changes the keys of the dated copies drawn
-                // with it, seasons and libraries with overlays off included.
-                if existing
-                    .as_ref()
-                    .is_some_and(|existing| existing.countdown_style != template.countdown_style)
-                    && overlays
-                        .repository
-                        .get_settings()
-                        .await?
-                        .show_deletion_dates
-                {
-                    self.announce_every_lifecycle_deletion_date_changed(actor)
-                        .await;
-                }
-            }
+            OverlayTemplateShape::Poster => overlays.request_pass(),
             // Episode overlays drawn with it are drawn again; their pushes
             // follow from that pass.
             OverlayTemplateShape::Episode => {
                 overlays.request_episode_masters(super::EpisodeMasterScope::Renders);
             }
+        }
+        // A new countdown changes the keys of the dated copies drawn with
+        // it: posters, seasons, episodes and libraries with overlays off.
+        if existing
+            .as_ref()
+            .is_some_and(|existing| existing.countdown_style != template.countdown_style)
+            && overlays
+                .repository
+                .get_settings()
+                .await?
+                .show_deletion_dates
+        {
+            self.announce_every_lifecycle_deletion_date_changed(actor)
+                .await;
         }
         Ok(template)
     }
@@ -2428,6 +2482,12 @@ impl AppUseCase {
         self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
             .await?;
         let overlays = self.require_poster_overlays()?;
+        if OverlayTemplateShape::of_default_template(template_id).is_some() {
+            return Err(AppError::validation_refused(
+                reasons::TEMPLATE_DEFAULT_UNDELETABLE,
+                "a default template cannot be deleted",
+            ));
+        }
         let shape = overlays
             .repository
             .get_template(template_id)
@@ -2435,10 +2495,11 @@ impl AppUseCase {
             .map(|template| template.shape);
         let deleted = overlays.repository.delete_template(template_id).await?;
         match shape {
+            // Libraries that used it draw the default poster template.
             Some(OverlayTemplateShape::Poster) if deleted => {
                 overlays.request_pass();
             }
-            // Libraries that used it draw the built-in episode template.
+            // Libraries that used it draw the default episode template.
             Some(OverlayTemplateShape::Episode) if deleted => {
                 overlays.request_episode_masters(super::EpisodeMasterScope::Renders);
             }
@@ -2471,12 +2532,7 @@ impl AppUseCase {
             .await?;
         let overlays = self.require_poster_overlays()?;
         overlays.engine.validate_template(svg)?;
-        let fields = OverlayFields::from_sample(sample).map_err(|message| {
-            AppError::validation_refused(
-                reasons::PREVIEW_SAMPLE_INVALID,
-                format!("preview sample: {message}"),
-            )
-        })?;
+        let fields = OverlayFields::from_sample(sample)?;
         if choice.shape == OverlayTemplateShape::Episode {
             return overlays.preview_episode_template(svg, fields, choice).await;
         }
@@ -2536,7 +2592,9 @@ impl AppUseCase {
             None => sample_ratings(),
         };
         let values = fields.with_ratings(&ratings).template_values();
-        let countdown_svg = overlays.countdown_of_style(choice.countdown_style).await?;
+        let countdown_svg = overlays
+            .countdown_of_style(OverlayTemplateShape::Poster, choice.countdown_style)
+            .await?;
         let image = overlays
             .engine
             .render_preview(PosterOverlayPreviewRequest {
@@ -2569,12 +2627,7 @@ impl AppUseCase {
         if templates.is_empty() {
             return Ok(Vec::new());
         }
-        let fields = OverlayFields::from_sample(sample).map_err(|message| {
-            AppError::validation_refused(
-                reasons::PREVIEW_SAMPLE_INVALID,
-                format!("preview sample: {message}"),
-            )
-        })?;
+        let fields = OverlayFields::from_sample(sample)?;
         // As the editor draws them on the placeholder: sample ratings on a
         // poster, none on an episode.
         let episode_values = fields.template_values();
@@ -2729,8 +2782,8 @@ impl AppUseCase {
     }
 
     /// What every overlay pass reads once before it starts: the facets
-    /// turned off for the instance, whether countdowns are drawn, and the
-    /// countdown template. Countdowns are drawn when the overlay settings
+    /// turned off for the instance, whether countdowns are drawn, and each
+    /// template's countdown. Countdowns are drawn when the overlay settings
     /// show dates and lifecycle is on; otherwise no date is read. The
     /// settings are read once for both.
     pub(crate) async fn overlay_pass(&self) -> AppResult<OverlayPass> {
@@ -2744,7 +2797,7 @@ impl AppUseCase {
         let shows_dates = self
             .settings_show_lifecycle_deletion_dates(&settings)
             .await?;
-        let countdowns = overlays.countdowns_for(&settings).await?;
+        let countdowns = overlays.countdowns().await?;
         let (deletion_dates, item_badges) = if shows_dates {
             let candidates = self.services.customization.lifecycle_evaluation.clone();
             (
@@ -2771,6 +2824,13 @@ impl AppUseCase {
 }
 
 use crate::lifecycle_rules::poster_badges::LifecycleItemBadges;
+
+fn template_not_found(template_id: &str) -> AppError {
+    AppError::NotFoundReason {
+        message: format!("overlay template {template_id}"),
+        reason: reasons::TEMPLATE_NOT_FOUND,
+    }
+}
 
 /// Scores for previewing a ratings badge when no library poster is available.
 fn sample_ratings() -> Vec<crate::TitleExternalRating> {

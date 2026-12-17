@@ -50,6 +50,12 @@ import type {
   SubtitleSettings,
 } from "@/lib/types";
 import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  PANEL_BODY_CLASS,
+  PANEL_CLASS,
+  PANEL_HEADER_CLASS,
+  PANEL_TITLE_CLASS,
+} from "@/lib/utils/panel-styles";
 
 const DEFAULTS: SubtitleSettings = {
   enabled: false,
@@ -68,13 +74,7 @@ const DEFAULTS: SubtitleSettings = {
 
 const ENHANCED_SUBTITLE_SYNC_PLUGIN_ID = "enhanced-subtitle-sync";
 const ENHANCED_SUBTITLE_SYNC_PLUGIN_NAME = "Enhanced Subtitle Sync";
-const SUBTITLES_PANEL_CLASS =
-  "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
-const SUBTITLES_PANEL_HEADER_CLASS =
-  "flex flex-col gap-4 border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3 sm:flex-row sm:items-center sm:justify-between";
-const SUBTITLES_PANEL_TITLE_CLASS =
-  "text-[15px] font-semibold text-[var(--scry-ink2)]";
-const SUBTITLES_PANEL_BODY_CLASS = "p-4 sm:p-5";
+const SUBTITLES_PANEL_HEADER_CLASS = `${PANEL_HEADER_CLASS} flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between`;
 const SUBTITLES_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
 type PluginInstallProgressSubscriptionResult = {
@@ -1170,10 +1170,7 @@ export function SettingsSubtitlesContainer({
           )
         : null}
       <div className="space-y-4">
-        <section
-          id="settings-subtitles-section"
-          className={SUBTITLES_PANEL_CLASS}
-        >
+        <section id="settings-subtitles-section" className={PANEL_CLASS}>
           <div className={SUBTITLES_PANEL_HEADER_CLASS}>
             <button
               type="button"
@@ -1182,9 +1179,7 @@ export function SettingsSubtitlesContainer({
               aria-expanded={subtitlesExpanded}
             >
               <div className="min-w-0 flex-1 space-y-1">
-                <h2
-                  className={`flex items-center gap-2 ${SUBTITLES_PANEL_TITLE_CLASS}`}
-                >
+                <h2 className={`flex items-center gap-2 ${PANEL_TITLE_CLASS}`}>
                   <Subtitles className="h-4 w-4" />
                   {t("settings.subtitles")}
                   {saving ? <LoadingMark className="h-3.5 w-3.5" /> : null}
@@ -1210,7 +1205,7 @@ export function SettingsSubtitlesContainer({
             </div>
           </div>
           {subtitlesExpanded ? (
-            <div className={`${SUBTITLES_PANEL_BODY_CLASS} space-y-6`}>
+            <div className={`${PANEL_BODY_CLASS} space-y-6`}>
               <SettingsSubtitlesSection
                 settings={settings}
                 setSettings={setSettings}

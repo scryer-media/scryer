@@ -51,7 +51,80 @@ pub(crate) fn settings_only_overlays_keeping_masters(
     settings_only_overlays(store).with_episode_masters(std::sync::Arc::new(UnusedMasterFiles))
 }
 
+/// The SVG [`UnusedOverlayEngine`] ships its default poster template with.
+pub(crate) const SHIPPED_POSTER_SVG: &str = "<svg id=\"shipped-poster\"/>";
+
+/// The SVG [`ShippedMasterFiles`] ships its default episode template with.
+pub(crate) const SHIPPED_EPISODE_SVG: &str = "<svg id=\"shipped-episode\"/>";
+
+/// Overlay services that draw episode overlays with a shipped default
+/// episode template, and fetch and draw nothing.
+pub(crate) fn settings_only_overlays_shipping_episodes(
+    store: std::sync::Arc<SettingsOnlyOverlayStore>,
+) -> AppPosterOverlayServices {
+    settings_only_overlays(store).with_episode_masters(std::sync::Arc::new(ShippedMasterFiles))
+}
+
 struct UnusedMasterFiles;
+
+/// Master files that ship [`SHIPPED_EPISODE_SVG`] and hold no master.
+struct ShippedMasterFiles;
+
+#[async_trait]
+impl EpisodeMasterFiles for ShippedMasterFiles {
+    async fn make_master(
+        &self,
+        title_id: &str,
+        episode_id: &str,
+        source_url: &str,
+    ) -> AppResult<EpisodeMasterMade> {
+        UnusedMasterFiles
+            .make_master(title_id, episode_id, source_url)
+            .await
+    }
+
+    async fn read_master(
+        &self,
+        _title_id: &str,
+        _episode_id: &str,
+        _variant: EpisodeMasterVariant,
+    ) -> AppResult<Option<Vec<u8>>> {
+        Ok(None)
+    }
+
+    fn overlay_template(&self) -> Option<&'static str> {
+        Some(SHIPPED_EPISODE_SVG)
+    }
+
+    async fn render_overlay(
+        &self,
+        title_id: &str,
+        episode_id: &str,
+        template_svg: &str,
+        countdown_svg: &str,
+        values: std::collections::BTreeMap<&'static str, String>,
+        input_hash: &str,
+    ) -> AppResult<EpisodeMasterImage> {
+        UnusedMasterFiles
+            .render_overlay(
+                title_id,
+                episode_id,
+                template_svg,
+                countdown_svg,
+                values,
+                input_hash,
+            )
+            .await
+    }
+
+    fn sweep(&self, title_ids: Option<Vec<String>>) -> Box<dyn EpisodeMasterSweep> {
+        UnusedMasterFiles.sweep(title_ids)
+    }
+
+    async fn remove_master_files(&self, files: Vec<EpisodeMasterFileRef>) -> EpisodeMasterRemoval {
+        UnusedMasterFiles.remove_master_files(files).await
+    }
+}
 
 #[async_trait]
 impl EpisodeMasterFiles for UnusedMasterFiles {
@@ -82,6 +155,7 @@ impl EpisodeMasterFiles for UnusedMasterFiles {
         _title_id: &str,
         _episode_id: &str,
         _template_svg: &str,
+        _countdown_svg: &str,
         _values: std::collections::BTreeMap<&'static str, String>,
         _input_hash: &str,
     ) -> AppResult<EpisodeMasterImage> {
@@ -297,14 +371,19 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
 
     async fn list_template_countdown_styles(
         &self,
-    ) -> AppResult<Vec<(String, PosterCountdownStyle)>> {
+    ) -> AppResult<Vec<(String, OverlayTemplateShape, PosterCountdownStyle)>> {
         Ok(self
             .templates
             .lock()
             .expect("templates")
             .iter()
-            .filter(|template| template.shape == OverlayTemplateShape::Poster)
-            .map(|template| (template.id.clone(), template.countdown_style))
+            .map(|template| {
+                (
+                    template.id.clone(),
+                    template.shape,
+                    template.countdown_style,
+                )
+            })
             .collect())
     }
 
@@ -514,6 +593,28 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         _template_ids: &[String],
     ) -> AppResult<HashMap<String, String>> {
         unimplemented!("only settings are stored")
+    }
+
+    async fn get_template_drawings(
+        &self,
+        template_ids: &[String],
+    ) -> AppResult<HashMap<String, crate::overlays::StoredTemplateDrawing>> {
+        Ok(self
+            .templates
+            .lock()
+            .expect("templates")
+            .iter()
+            .filter(|template| template_ids.contains(&template.id))
+            .map(|template| {
+                (
+                    template.id.clone(),
+                    crate::overlays::StoredTemplateDrawing {
+                        svg: template.svg.clone(),
+                        countdown_style: template.countdown_style,
+                    },
+                )
+            })
+            .collect())
     }
 
     async fn load_inputs(&self, _title_id: &str) -> AppResult<Option<PosterOverlayInputs>> {
@@ -917,8 +1018,8 @@ impl PosterOverlayEngine for UnusedOverlayEngine {
         Ok(())
     }
 
-    fn builtin_template(&self) -> &'static str {
-        unimplemented!("no poster is rendered")
+    fn shipped_poster_template(&self) -> &'static str {
+        SHIPPED_POSTER_SVG
     }
 
     fn countdown_style_template(
@@ -935,8 +1036,15 @@ impl PosterOverlayEngine for UnusedOverlayEngine {
         }
     }
 
-    fn landscape_countdown_template(&self) -> &'static str {
-        ""
+    fn landscape_countdown_template(&self, style: PosterCountdownStyle) -> &'static str {
+        use PosterCountdownStyle as Style;
+        match style {
+            Style::CornerRibbon => "<svg id=\"landscape-band\"/>",
+            Style::CornerRibbonLeft => "<svg id=\"landscape-corner-ribbon-left\"/>",
+            Style::Flag => "<svg id=\"landscape-flag\"/>",
+            Style::Bookmark => "<svg id=\"landscape-bookmark\"/>",
+            Style::Badge => "<svg id=\"landscape-badge\"/>",
+        }
     }
 
     async fn render_preview_still(&self, _still: Vec<u8>) -> AppResult<Vec<u8>> {
@@ -1035,29 +1143,33 @@ fn style_svg(style: PosterCountdownStyle) -> &'static str {
 }
 
 #[tokio::test]
-async fn each_poster_template_draws_its_own_countdown_and_the_built_in_the_settings_one() {
+async fn each_poster_template_draws_its_own_countdown_and_the_default_for_none() {
     let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
+    let overlays = settings_only_overlays(store.clone());
+
+    // Before the default is stored, it draws the countdown it ships with.
+    *store.templates.lock().expect("templates") =
+        vec![poster_template("flagged", PosterCountdownStyle::Flag)];
+    let countdowns = overlays.countdowns().await.expect("resolved");
+    assert_eq!(
+        countdowns.for_template(None).svg.as_ref(),
+        style_svg(DEFAULT_COUNTDOWN_STYLE)
+    );
+
     *store.templates.lock().expect("templates") = vec![
         poster_template("flagged", PosterCountdownStyle::Flag),
         poster_template("ribboned", PosterCountdownStyle::CornerRibbon),
+        poster_template(DEFAULT_POSTER_TEMPLATE_ID, PosterCountdownStyle::Badge),
     ];
-    let overlays = settings_only_overlays(store.clone());
-    let countdowns = overlays
-        .countdowns_for(&PosterOverlaySettings {
-            countdown_style: PosterCountdownStyle::Badge,
-            ..PosterOverlaySettings::default()
-        })
-        .await
-        .expect("resolved");
-
+    let countdowns = overlays.countdowns().await.expect("resolved");
     let svg = |id: Option<&str>| countdowns.for_template(id).svg.to_string();
     assert_eq!(svg(Some("flagged")), style_svg(PosterCountdownStyle::Flag));
     assert_eq!(
         svg(Some("ribboned")),
         style_svg(PosterCountdownStyle::CornerRibbon)
     );
-    // The built-in template, and a template that is gone, draw the style
-    // the settings choose.
+    // A library that chooses none, or one that is gone, draws the default
+    // poster template's style.
     assert_eq!(svg(None), style_svg(PosterCountdownStyle::Badge));
     assert_eq!(svg(Some("gone")), style_svg(PosterCountdownStyle::Badge));
     // Each countdown keys the copies drawn with it apart from the others.
@@ -1106,23 +1218,210 @@ async fn a_saved_poster_template_keeps_its_countdown_unless_another_is_chosen() 
     assert_eq!(saved_again.countdown_style, PosterCountdownStyle::Flag);
 }
 
+async fn save_episode_template(
+    app: &crate::AppUseCase,
+    user: &scryer_domain::User,
+    template_id: Option<&str>,
+    svg: &str,
+    countdown_style: Option<PosterCountdownStyle>,
+) -> PosterOverlayTemplate {
+    app.save_poster_overlay_template(
+        user,
+        template_id,
+        "Fixture",
+        svg,
+        Some(OverlayTemplateShape::Episode),
+        countdown_style,
+    )
+    .await
+    .expect("template saved")
+}
+
 #[tokio::test]
-async fn an_episode_template_never_takes_a_countdown_style() {
+async fn an_episode_template_keeps_its_countdown_unless_another_is_chosen() {
     let (app, user) = super::bootstrap();
     let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
     let overlays = settings_only_overlays(store.clone());
     let app = app.with_test_overrides(|services| services.with_poster_overlays(Some(overlays)));
 
-    let episode = app
-        .save_poster_overlay_template(
-            &user,
-            None,
-            "Fixture",
-            "<svg/>",
-            Some(OverlayTemplateShape::Episode),
-            Some(PosterCountdownStyle::Flag),
-        )
-        .await
-        .expect("template saved");
-    assert_eq!(episode.countdown_style, PosterCountdownStyle::default());
+    let created = save_episode_template(&app, &user, None, "<svg/>", None).await;
+    assert_eq!(created.countdown_style, DEFAULT_COUNTDOWN_STYLE);
+    assert!(!created.is_default());
+    let flagged = save_episode_template(
+        &app,
+        &user,
+        Some(&created.id),
+        "<svg/>",
+        Some(PosterCountdownStyle::Flag),
+    )
+    .await;
+    assert_eq!(flagged.countdown_style, PosterCountdownStyle::Flag);
+    let saved_again = save_episode_template(&app, &user, Some(&created.id), "<svg/>", None).await;
+    assert_eq!(saved_again.countdown_style, PosterCountdownStyle::Flag);
+}
+
+fn stored_templates(store: &SettingsOnlyOverlayStore) -> Vec<PosterOverlayTemplate> {
+    store.templates.lock().expect("templates").clone()
+}
+
+#[tokio::test]
+async fn each_default_template_is_stored_once_as_it_ships() {
+    let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
+    let overlays = settings_only_overlays_shipping_episodes(store.clone());
+
+    assert_eq!(
+        overlays.ensure_default_templates().await.expect("seeded"),
+        2
+    );
+    let mut stored = stored_templates(&store);
+    stored.sort_by(|a, b| a.id.cmp(&b.id));
+    assert_eq!(stored.len(), 2, "exactly one default of each shape");
+    for (default, shape, svg) in [
+        (
+            &stored[0],
+            OverlayTemplateShape::Episode,
+            SHIPPED_EPISODE_SVG,
+        ),
+        (&stored[1], OverlayTemplateShape::Poster, SHIPPED_POSTER_SVG),
+    ] {
+        assert!(default.is_default());
+        assert_eq!(default.id, shape.default_template_id());
+        assert_eq!(default.name, shape.default_template_name());
+        assert_eq!(default.shape, shape);
+        assert_eq!(default.svg, svg);
+        assert_eq!(default.content_hash, template_digest(svg));
+        assert_eq!(default.countdown_style, DEFAULT_COUNTDOWN_STYLE);
+    }
+
+    // Once stored, a later start writes nothing, and edits stay.
+    let edited = stored
+        .iter()
+        .map(|default| PosterOverlayTemplate {
+            svg: "<svg id=\"edited\"/>".into(),
+            countdown_style: PosterCountdownStyle::Badge,
+            ..default.clone()
+        })
+        .collect::<Vec<_>>();
+    *store.templates.lock().expect("templates") = edited.clone();
+    assert_eq!(
+        overlays.ensure_default_templates().await.expect("checked"),
+        0
+    );
+    assert_eq!(stored_templates(&store), edited);
+
+    // Where no episode overlay is drawn, only the poster default is stored.
+    let bare = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
+    assert_eq!(
+        settings_only_overlays(bare.clone())
+            .ensure_default_templates()
+            .await
+            .expect("checked"),
+        1
+    );
+    let stored = stored_templates(&bare);
+    assert_eq!(stored.len(), 1);
+    assert_eq!(stored[0].id, DEFAULT_POSTER_TEMPLATE_ID);
+}
+
+#[tokio::test]
+async fn a_default_template_is_edited_and_started_again_but_never_deleted() {
+    let (app, user) = super::bootstrap();
+    let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
+    let overlays = settings_only_overlays_shipping_episodes(store.clone());
+    overlays.ensure_default_templates().await.expect("seeded");
+    let app = app.with_test_overrides(|services| services.with_poster_overlays(Some(overlays)));
+
+    for (shape, shipped_svg) in [
+        (OverlayTemplateShape::Poster, SHIPPED_POSTER_SVG),
+        (OverlayTemplateShape::Episode, SHIPPED_EPISODE_SVG),
+    ] {
+        let id = shape.default_template_id();
+        let save = |svg: &'static str, style| {
+            app.save_poster_overlay_template(&user, Some(id), "Mine", svg, Some(shape), Some(style))
+        };
+        let edited = save("<svg id=\"edited\"/>", PosterCountdownStyle::Bookmark)
+            .await
+            .expect("edited");
+        assert!(edited.is_default());
+        assert_eq!(edited.name, "Mine");
+        assert_eq!(edited.svg, "<svg id=\"edited\"/>");
+        assert_eq!(edited.countdown_style, PosterCountdownStyle::Bookmark);
+
+        // Starting it again saves the shipped SVG and countdown, as the
+        // editor sends them.
+        let shipped = app
+            .poster_overlay_shipped_template(&user, shape)
+            .await
+            .expect("read")
+            .expect("shipped");
+        assert_eq!(shipped, shipped_svg);
+        let restored = save(shipped, DEFAULT_COUNTDOWN_STYLE)
+            .await
+            .expect("restored");
+        assert_eq!(restored.svg, shipped_svg);
+        assert_eq!(restored.countdown_style, DEFAULT_COUNTDOWN_STYLE);
+
+        let error = app
+            .delete_poster_overlay_template(&user, id)
+            .await
+            .expect_err("the default stays");
+        assert_eq!(
+            error.validation_reason(),
+            Some(reasons::TEMPLATE_DEFAULT_UNDELETABLE)
+        );
+        assert!(
+            stored_templates(&store)
+                .iter()
+                .any(|template| template.id == id)
+        );
+    }
+}
+
+#[tokio::test]
+async fn each_episode_template_draws_its_own_landscape_countdown_and_the_default_for_none() {
+    let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
+    let episode = |id: &str, style| PosterOverlayTemplate {
+        shape: OverlayTemplateShape::Episode,
+        ..poster_template(id, style)
+    };
+    let landscape = |style| UnusedOverlayEngine.landscape_countdown_template(style);
+    let overlays = settings_only_overlays(store.clone());
+
+    // Before the default is stored, it draws the countdown it ships with.
+    *store.templates.lock().expect("templates") =
+        vec![episode("flagged", PosterCountdownStyle::Flag)];
+    let countdowns = overlays.countdowns().await.expect("resolved");
+    assert_eq!(
+        countdowns.for_episode_template(None).svg.as_ref(),
+        landscape(DEFAULT_COUNTDOWN_STYLE)
+    );
+
+    *store.templates.lock().expect("templates") = vec![
+        episode("flagged", PosterCountdownStyle::Flag),
+        episode(DEFAULT_EPISODE_TEMPLATE_ID, PosterCountdownStyle::Badge),
+        poster_template("poster-bookmark", PosterCountdownStyle::Bookmark),
+    ];
+    let countdowns = overlays.countdowns().await.expect("resolved");
+    let svg = |id: Option<&str>| countdowns.for_episode_template(id).svg.to_string();
+    assert_eq!(svg(Some("flagged")), landscape(PosterCountdownStyle::Flag));
+    // A library that chooses none, or one that is gone, draws the default
+    // episode template's style.
+    assert_eq!(svg(None), landscape(PosterCountdownStyle::Badge));
+    assert_eq!(svg(Some("gone")), landscape(PosterCountdownStyle::Badge));
+    // Poster templates keep to posters.
+    assert_eq!(
+        countdowns
+            .for_template(Some("poster-bookmark"))
+            .svg
+            .as_ref(),
+        style_svg(PosterCountdownStyle::Bookmark)
+    );
+    assert_eq!(
+        svg(Some("poster-bookmark")),
+        landscape(PosterCountdownStyle::Badge)
+    );
+    assert_ne!(
+        countdowns.for_episode_template(Some("flagged")).version,
+        countdowns.for_episode_template(None).version
+    );
 }

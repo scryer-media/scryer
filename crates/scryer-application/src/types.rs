@@ -5392,8 +5392,7 @@ impl UiTheme {
     pub fn parse(value: &str) -> Option<Self> {
         match value.trim() {
             "light" => Some(Self::Light),
-            // Normalize the retired theme when reading existing preferences.
-            "dark" | "pride" => Some(Self::Dark),
+            "dark" => Some(Self::Dark),
             "system" => Some(Self::System),
             _ => None,
         }
@@ -5753,6 +5752,12 @@ pub enum UiPalette {
     Graphite,
     Papyrus,
     Terminal,
+    Arctic,
+    HighContrast,
+    Dune,
+    Sequoia,
+    Dusk,
+    Lagoon,
 }
 
 impl UiPalette {
@@ -5768,6 +5773,12 @@ impl UiPalette {
             Self::Graphite => "GRAPHITE",
             Self::Papyrus => "PAPYRUS",
             Self::Terminal => "TERMINAL",
+            Self::Arctic => "ARCTIC",
+            Self::HighContrast => "HIGH_CONTRAST",
+            Self::Dune => "DUNE",
+            Self::Sequoia => "SEQUOIA",
+            Self::Dusk => "DUSK",
+            Self::Lagoon => "LAGOON",
         }
     }
 
@@ -5783,6 +5794,40 @@ impl UiPalette {
             "GRAPHITE" => Some(Self::Graphite),
             "PAPYRUS" => Some(Self::Papyrus),
             "TERMINAL" => Some(Self::Terminal),
+            "ARCTIC" => Some(Self::Arctic),
+            "HIGH_CONTRAST" => Some(Self::HighContrast),
+            "DUNE" => Some(Self::Dune),
+            "SEQUOIA" => Some(Self::Sequoia),
+            "DUSK" => Some(Self::Dusk),
+            "LAGOON" => Some(Self::Lagoon),
+            _ => None,
+        }
+    }
+}
+
+/// Shape and material of the interface, chosen apart from its colours.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UiStyle {
+    #[default]
+    Standard,
+    Square,
+    Glass,
+}
+
+impl UiStyle {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Standard => "STANDARD",
+            Self::Square => "SQUARE",
+            Self::Glass => "GLASS",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "STANDARD" => Some(Self::Standard),
+            "SQUARE" => Some(Self::Square),
+            "GLASS" => Some(Self::Glass),
             _ => None,
         }
     }
@@ -5826,6 +5871,7 @@ pub struct UiSettings {
     pub user_id: String,
     pub theme: UiTheme,
     pub palette: UiPalette,
+    pub style: UiStyle,
     pub date_time_format: UiDateTimeFormat,
     pub highlight_color: Option<String>,
     pub secondary_color: Option<String>,
@@ -5861,6 +5907,7 @@ pub struct UiSettings {
 pub struct UiSettingsUpdate {
     pub theme: UiTheme,
     pub palette: UiPalette,
+    pub style: UiStyle,
     pub date_time_format: UiDateTimeFormat,
     pub highlight_color: Option<String>,
     pub secondary_color: Option<String>,
@@ -5891,6 +5938,7 @@ impl UiSettings {
             user_id: user_id.into(),
             theme: UiTheme::default(),
             palette: UiPalette::default(),
+            style: UiStyle::default(),
             date_time_format: UiDateTimeFormat::default(),
             highlight_color: None,
             secondary_color: None,

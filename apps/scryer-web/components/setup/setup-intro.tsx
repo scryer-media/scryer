@@ -126,7 +126,7 @@ function SetupIntroLogo({
 /** Route loading keeps the background; only the boundary renders a splash. */
 export function SetupIntroLoading() {
   return (
-    <div className="min-h-screen bg-fixed [background-image:var(--scry-shell-bg)]" />
+    <div className="min-h-screen bg-cover bg-fixed bg-center bg-no-repeat [background-image:var(--scry-shell-bg)]" />
   );
 }
 

@@ -9,7 +9,7 @@ import { LocalRemotePathMappingsField } from "@/components/common/local-remote-p
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Panel } from "@/components/common/panel";
 import { Checkbox, CheckboxField } from "@/components/ui/checkbox";
 import { Input, signedIntegerInputProps } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -567,12 +567,15 @@ export function SettingsNotificationsSection({
   return (
     <div id="settings-notifications-section" className="space-y-6 text-sm">
       {/* ── Channels ──────────────────────────────────── */}
-      <CardTitle className="flex items-center gap-2 text-base">
-        <Bell className="h-4 w-4" />
-        {t("settings.notificationChannels")}
-      </CardTitle>
-
-      <div className="rounded border border-border">
+      <Panel
+        title={
+          <span className="flex items-center gap-2">
+            <Bell className="h-4 w-4" />
+            {t("settings.notificationChannels")}
+          </span>
+        }
+        flush
+      >
         <div className="overflow-x-auto">
           <Table id="settings-notification-channels-table">
             <TableHeader>
@@ -764,124 +767,144 @@ export function SettingsNotificationsSection({
             </TableBody>
           </Table>
         </div>
-      </div>
+      </Panel>
 
       {isChannelEditorOpen ? (
         <>
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">
+          <Panel
+            title={
+              <>
                 {isEditingChannel
                   ? t("settings.notificationChannelUpdate")
                   : t("settings.notificationChannelCreate")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {providerTypeOptions.length === 0 ? (
-                <div className="space-y-2 text-sm text-muted-foreground">
-                  <p>{t("settings.notificationNoProviders")}</p>
-                  <p>
-                    {t("uiText.toNotifyAMediaServerIeJellyfinFirstCreateA")}{" "}
-                    <Link
-                      className="underline hover:text-foreground"
-                      to="/settings/media-servers"
+              </>
+            }
+          >
+            {providerTypeOptions.length === 0 ? (
+              <div className="space-y-2 text-sm text-muted-foreground">
+                <p>{t("settings.notificationNoProviders")}</p>
+                <p>
+                  {t("uiText.toNotifyAMediaServerIeJellyfinFirstCreateA")}{" "}
+                  <Link
+                    className="underline hover:text-foreground"
+                    to="/settings/media-servers"
+                  >
+                    {t("uiText.mediaServerConnection")}
+                  </Link>
+                  .
+                </p>
+              </div>
+            ) : (
+              <form
+                id="settings-notification-channel-form"
+                className="space-y-3"
+                onSubmit={submitChannel}
+              >
+                <div className="grid gap-3 md:grid-cols-2">
+                  <label>
+                    <Label
+                      className="mb-2 block"
+                      htmlFor="settings-notification-channel-provider-type"
                     >
-                      {t("uiText.mediaServerConnection")}
-                    </Link>
-                    .
-                  </p>
-                </div>
-              ) : (
-                <form
-                  id="settings-notification-channel-form"
-                  className="space-y-3"
-                  onSubmit={submitChannel}
-                >
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <label>
-                      <Label
-                        className="mb-2 block"
-                        htmlFor="settings-notification-channel-provider-type"
+                      {t("settings.notificationProviderType")}
+                    </Label>
+                    <Select
+                      value={normalizedChannelType || undefined}
+                      onValueChange={(v) => {
+                        const provider = providerTypes.find(
+                          (pt) => pt.providerType === v,
+                        );
+                        setChannelDraft((prev) => ({
+                          ...prev,
+                          channelType: v,
+                          mediaServerConnectionId: "",
+                          name: provider?.name ?? "",
+                        }));
+                      }}
+                    >
+                      <SelectTrigger
+                        id="settings-notification-channel-provider-type"
+                        className="w-full"
                       >
-                        {t("settings.notificationProviderType")}
-                      </Label>
-                      <Select
-                        value={normalizedChannelType || undefined}
-                        onValueChange={(v) => {
-                          const provider = providerTypes.find(
-                            (pt) => pt.providerType === v,
-                          );
-                          setChannelDraft((prev) => ({
-                            ...prev,
-                            channelType: v,
-                            mediaServerConnectionId: "",
-                            name: provider?.name ?? "",
-                          }));
-                        }}
-                      >
-                        <SelectTrigger
-                          id="settings-notification-channel-provider-type"
-                          className="w-full"
+                        <SelectValue
+                          placeholder={t("settings.notificationProviderType")}
                         >
-                          <SelectValue
-                            placeholder={t("settings.notificationProviderType")}
+                          {selectedProvider ? (
+                            <PluginVisualLabel
+                              providerType={selectedProvider.providerType}
+                              pluginType="notification"
+                              label={selectedProvider.name}
+                            />
+                          ) : null}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {providerTypeOptions.map((opt) => (
+                          <SelectItem
+                            id={selectorId(
+                              "settings-notification-channel-provider-type-option",
+                              opt.value,
+                            )}
+                            key={opt.value}
+                            value={opt.value}
                           >
-                            {selectedProvider ? (
-                              <PluginVisualLabel
-                                providerType={selectedProvider.providerType}
-                                pluginType="notification"
-                                label={selectedProvider.name}
-                              />
-                            ) : null}
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {providerTypeOptions.map((opt) => (
-                            <SelectItem
-                              id={selectorId(
-                                "settings-notification-channel-provider-type-option",
-                                opt.value,
-                              )}
-                              key={opt.value}
-                              value={opt.value}
-                            >
-                              <PluginVisualLabel
-                                providerType={opt.value}
-                                pluginType="notification"
-                                label={opt.label}
-                              />
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </label>
-                    <label>
-                      <Label
-                        className="mb-2 block"
-                        htmlFor="settings-notification-channel-name"
-                      >
-                        {t("label.name")}
-                      </Label>
-                      <Input
-                        id="settings-notification-channel-name"
-                        value={channelDraft.name}
-                        onChange={(event) =>
-                          setChannelDraft((prev) => ({
-                            ...prev,
-                            name: event.target.value,
-                          }))
-                        }
-                        required
-                        placeholder={t("uiAttr.My_Webhook")}
-                      />
-                    </label>
-                  </div>
+                            <PluginVisualLabel
+                              providerType={opt.value}
+                              pluginType="notification"
+                              label={opt.label}
+                            />
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </label>
+                  <label>
+                    <Label
+                      className="mb-2 block"
+                      htmlFor="settings-notification-channel-name"
+                    >
+                      {t("label.name")}
+                    </Label>
+                    <Input
+                      id="settings-notification-channel-name"
+                      value={channelDraft.name}
+                      onChange={(event) =>
+                        setChannelDraft((prev) => ({
+                          ...prev,
+                          name: event.target.value,
+                        }))
+                      }
+                      required
+                      placeholder={t("uiAttr.My_Webhook")}
+                    />
+                  </label>
+                </div>
 
-                  {selectedProviderFields.length > 0 ? (
-                    <div className="space-y-3">
-                      <div className="grid gap-3 md:grid-cols-2">
+                {selectedProviderFields.length > 0 ? (
+                  <div className="space-y-3">
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {selectedProviderFields
+                        .filter((f) => f.fieldType !== "BOOL")
+                        .map((field) => (
+                          <DynamicConfigField
+                            key={field.key}
+                            field={field}
+                            value={
+                              channelDraft.configValues[field.key] ??
+                              field.defaultValue ??
+                              ""
+                            }
+                            onChange={handleConfigValueChange}
+                            localPathStyle={localPathStyle}
+                          />
+                        ))}
+                    </div>
+                    {selectedProviderFields.some(
+                      (f) => f.fieldType === "BOOL",
+                    ) ? (
+                      <div className="flex items-center gap-6">
                         {selectedProviderFields
-                          .filter((f) => f.fieldType !== "BOOL")
+                          .filter((f) => f.fieldType === "BOOL")
                           .map((field) => (
                             <DynamicConfigField
                               key={field.key}
@@ -889,76 +912,55 @@ export function SettingsNotificationsSection({
                               value={
                                 channelDraft.configValues[field.key] ??
                                 field.defaultValue ??
-                                ""
+                                "false"
                               }
                               onChange={handleConfigValueChange}
                               localPathStyle={localPathStyle}
                             />
                           ))}
                       </div>
-                      {selectedProviderFields.some(
-                        (f) => f.fieldType === "BOOL",
-                      ) ? (
-                        <div className="flex items-center gap-6">
-                          {selectedProviderFields
-                            .filter((f) => f.fieldType === "BOOL")
-                            .map((field) => (
-                              <DynamicConfigField
-                                key={field.key}
-                                field={field}
-                                value={
-                                  channelDraft.configValues[field.key] ??
-                                  field.defaultValue ??
-                                  "false"
-                                }
-                                onChange={handleConfigValueChange}
-                                localPathStyle={localPathStyle}
-                              />
-                            ))}
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
-
-                  <label className="flex items-center gap-2">
-                    <Checkbox
-                      id="settings-notification-channel-enabled"
-                      checked={channelDraft.isEnabled}
-                      onCheckedChange={(value) =>
-                        setChannelDraft((prev) => ({
-                          ...prev,
-                          isEnabled: value === true,
-                        }))
-                      }
-                    />
-                    <span className="text-sm">{t("label.enabled")}</span>
-                  </label>
-
-                  <div className="flex gap-2">
-                    <Button
-                      id="settings-notification-channel-save"
-                      type="submit"
-                      disabled={mutatingChannelId === "new"}
-                    >
-                      {mutatingChannelId === "new"
-                        ? t("label.saving")
-                        : editingChannelId
-                          ? t("settings.notificationChannelUpdate")
-                          : t("settings.notificationChannelCreate")}
-                    </Button>
-                    <Button
-                      id="settings-notification-channel-cancel"
-                      type="button"
-                      variant="outline"
-                      onClick={resetChannelDraft}
-                    >
-                      {t("label.cancel")}
-                    </Button>
+                    ) : null}
                   </div>
-                </form>
-              )}
-            </CardContent>
-          </Card>
+                ) : null}
+
+                <label className="flex items-center gap-2">
+                  <Checkbox
+                    id="settings-notification-channel-enabled"
+                    checked={channelDraft.isEnabled}
+                    onCheckedChange={(value) =>
+                      setChannelDraft((prev) => ({
+                        ...prev,
+                        isEnabled: value === true,
+                      }))
+                    }
+                  />
+                  <span className="text-sm">{t("label.enabled")}</span>
+                </label>
+
+                <div className="flex gap-2">
+                  <Button
+                    id="settings-notification-channel-save"
+                    type="submit"
+                    disabled={mutatingChannelId === "new"}
+                  >
+                    {mutatingChannelId === "new"
+                      ? t("label.saving")
+                      : editingChannelId
+                        ? t("settings.notificationChannelUpdate")
+                        : t("settings.notificationChannelCreate")}
+                  </Button>
+                  <Button
+                    id="settings-notification-channel-cancel"
+                    type="button"
+                    variant="outline"
+                    onClick={resetChannelDraft}
+                  >
+                    {t("label.cancel")}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </Panel>
           {isEditingChannel ? (
             <div className="flex justify-center">
               <AddNewButton
@@ -983,12 +985,15 @@ export function SettingsNotificationsSection({
       )}
 
       {/* ── Subscriptions ─────────────────────────────── */}
-      <CardTitle className="flex items-center gap-2 text-base">
-        <Bell className="h-4 w-4" />
-        {t("settings.notificationSubscriptions")}
-      </CardTitle>
-
-      <div className="rounded border border-border">
+      <Panel
+        title={
+          <span className="flex items-center gap-2">
+            <Bell className="h-4 w-4" />
+            {t("settings.notificationSubscriptions")}
+          </span>
+        }
+        flush
+      >
         <div className="overflow-x-auto">
           <Table id="settings-notification-subscriptions-table">
             <TableHeader>
@@ -1162,246 +1167,243 @@ export function SettingsNotificationsSection({
             </TableBody>
           </Table>
         </div>
-      </div>
+      </Panel>
 
       {isSubscriptionEditorOpen ? (
         <>
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">
+          <Panel
+            title={
+              <>
                 {isEditingSubscription
                   ? t("settings.notificationSubscriptionUpdate")
                   : t("settings.notificationSubscriptionCreate")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {notificationTargets.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  {t("settings.notificationNoChannels")}
-                </p>
-              ) : (
-                <form
-                  id="settings-notification-subscription-form"
-                  className="space-y-3"
-                  onSubmit={submitSubscription}
-                >
-                  <div className="grid gap-3 md:grid-cols-3">
-                    <label>
-                      <Label className="mb-2 block">
-                        {t("settings.notificationEventType")}
-                      </Label>
-                      <MultiSelectDropdown
-                        options={eventTypeOptions}
-                        selectedValues={subscriptionDraft.eventTypes}
-                        onSelectedValuesChange={(values) =>
-                          setSubscriptionDraft((prev) => ({
-                            ...prev,
-                            eventTypes: values,
-                          }))
-                        }
-                        triggerLabel={
-                          eventTypeOptions
-                            .filter((option) =>
-                              subscriptionDraft.eventTypes.includes(
-                                option.value,
-                              ),
-                            )
-                            .map((option) => option.label)
-                            .join(", ") || t("settings.notificationEventType")
-                        }
-                        placeholder={t("settings.notificationEventType")}
-                        id="settings-notification-subscription-event-types"
-                        optionIdPrefix="settings-notification-subscription-event-type-option"
-                      />
-                    </label>
-                    <label>
-                      <Label className="mb-2 block">
-                        {t("settings.notificationChannel")}
-                      </Label>
-                      <Select
-                        value={
-                          subscriptionDraft.targetId
-                            ? `${subscriptionDraft.targetKind}:${subscriptionDraft.targetId}`
-                            : undefined
-                        }
-                        onValueChange={(v) => {
-                          const target = parseNotificationTargetValue(v);
-                          if (!target) {
-                            return;
-                          }
-                          setSubscriptionDraft((prev) => ({
-                            ...prev,
-                            targetKind: target.targetKind,
-                            targetId: target.id,
-                          }));
-                        }}
-                      >
-                        <SelectTrigger
-                          id="settings-notification-subscription-target"
-                          className="w-full"
-                        >
-                          <SelectValue
-                            placeholder={t("settings.notificationChannel")}
-                          />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {notificationTargets
-                            .filter((target) => target.isEnabled)
-                            .map((target) => (
-                              <SelectItem
-                                id={selectorId(
-                                  "settings-notification-subscription-target-option",
-                                  target.name,
-                                )}
-                                key={notificationTargetValue(target)}
-                                value={notificationTargetValue(target)}
-                              >
-                                {target.name}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                    </label>
-                    <label>
-                      <Label className="mb-2 block">
-                        {t("settings.notificationScope")}
-                      </Label>
-                      <Select
-                        value={subscriptionDraft.scope || undefined}
-                        onValueChange={(value) =>
-                          setSubscriptionDraft((prev) => ({
-                            ...prev,
-                            scope: value,
-                          }))
-                        }
-                      >
-                        <SelectTrigger
-                          id="settings-notification-subscription-scope"
-                          className="w-full"
-                        >
-                          <SelectValue
-                            placeholder={t("settings.notificationScope")}
-                          />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {scopeOptions.map((option) => (
-                            <SelectItem
-                              id={selectorId(
-                                "settings-notification-subscription-scope-option",
-                                option.value,
-                              )}
-                              key={option.value}
-                              value={option.value}
-                            >
-                              {option.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </label>
-                  </div>
-
-                  {selectedSubscriptionProvider?.providerType === "jellyfin" ? (
-                    <p className="text-sm text-muted-foreground">
-                      {t("settings.notificationJellyfinSubscriptionHint")}
-                    </p>
-                  ) : null}
-
-                  {subscriptionDraft.scope === "facet" ? (
-                    <div>
-                      <Label className="mb-2 block">
-                        {t("settings.notificationScopeId")}
-                      </Label>
-                      <div className="flex flex-wrap gap-4 rounded-md border border-border bg-card/40 p-3">
-                        {visibleFacetValues(
-                          FACET_SCOPE_OPTIONS,
-                          selectedFacetScopeIds,
-                        ).map((facet) => (
-                          <label
-                            key={facet}
-                            className="flex items-center gap-2 text-sm"
-                          >
-                            <Checkbox
-                              checked={selectedFacetScopeIds.includes(facet)}
-                              onCheckedChange={(checked) =>
-                                handleFacetScopeCheckedChange(
-                                  facet,
-                                  checked === true,
-                                )
-                              }
-                            />
-                            {sectionLabelForFacet(t, facet)}
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {subscriptionDraft.scope === "title" ? (
-                    <label>
-                      <Label className="mb-2 block">
-                        {t("settings.notificationScopeId")}
-                      </Label>
-                      <TitleAutocompletePicker
-                        selectedTitle={subscriptionDraft.titleScopeTitle}
-                        selectedTitleId={subscriptionDraft.titleScopeId || null}
-                        onSelectedTitleChange={(title) =>
-                          setSubscriptionDraft((prev) => ({
-                            ...prev,
-                            titleScopeId: title?.id ?? "",
-                            titleScopeTitle: title,
-                          }))
-                        }
-                        placeholder={t(
-                          "settings.notificationScopeIdPlaceholderTitle",
-                        )}
-                        ariaLabel={t("settings.notificationScopeId")}
-                      />
-                    </label>
-                  ) : null}
-
-                  <label className="flex items-center gap-2">
-                    <Checkbox
-                      id="settings-notification-subscription-enabled"
-                      checked={subscriptionDraft.isEnabled}
-                      onCheckedChange={(value) =>
+              </>
+            }
+          >
+            {notificationTargets.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {t("settings.notificationNoChannels")}
+              </p>
+            ) : (
+              <form
+                id="settings-notification-subscription-form"
+                className="space-y-3"
+                onSubmit={submitSubscription}
+              >
+                <div className="grid gap-3 md:grid-cols-3">
+                  <label>
+                    <Label className="mb-2 block">
+                      {t("settings.notificationEventType")}
+                    </Label>
+                    <MultiSelectDropdown
+                      options={eventTypeOptions}
+                      selectedValues={subscriptionDraft.eventTypes}
+                      onSelectedValuesChange={(values) =>
                         setSubscriptionDraft((prev) => ({
                           ...prev,
-                          isEnabled: value === true,
+                          eventTypes: values,
                         }))
                       }
+                      triggerLabel={
+                        eventTypeOptions
+                          .filter((option) =>
+                            subscriptionDraft.eventTypes.includes(option.value),
+                          )
+                          .map((option) => option.label)
+                          .join(", ") || t("settings.notificationEventType")
+                      }
+                      placeholder={t("settings.notificationEventType")}
+                      id="settings-notification-subscription-event-types"
+                      optionIdPrefix="settings-notification-subscription-event-type-option"
                     />
-                    <span className="text-sm">{t("label.enabled")}</span>
                   </label>
-
-                  <div className="flex gap-2">
-                    <Button
-                      id="settings-notification-subscription-save"
-                      type="submit"
-                      disabled={
-                        !isSubscriptionDraftValid ||
-                        mutatingSubscriptionId !== null
+                  <label>
+                    <Label className="mb-2 block">
+                      {t("settings.notificationChannel")}
+                    </Label>
+                    <Select
+                      value={
+                        subscriptionDraft.targetId
+                          ? `${subscriptionDraft.targetKind}:${subscriptionDraft.targetId}`
+                          : undefined
+                      }
+                      onValueChange={(v) => {
+                        const target = parseNotificationTargetValue(v);
+                        if (!target) {
+                          return;
+                        }
+                        setSubscriptionDraft((prev) => ({
+                          ...prev,
+                          targetKind: target.targetKind,
+                          targetId: target.id,
+                        }));
+                      }}
+                    >
+                      <SelectTrigger
+                        id="settings-notification-subscription-target"
+                        className="w-full"
+                      >
+                        <SelectValue
+                          placeholder={t("settings.notificationChannel")}
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {notificationTargets
+                          .filter((target) => target.isEnabled)
+                          .map((target) => (
+                            <SelectItem
+                              id={selectorId(
+                                "settings-notification-subscription-target-option",
+                                target.name,
+                              )}
+                              key={notificationTargetValue(target)}
+                              value={notificationTargetValue(target)}
+                            >
+                              {target.name}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                  </label>
+                  <label>
+                    <Label className="mb-2 block">
+                      {t("settings.notificationScope")}
+                    </Label>
+                    <Select
+                      value={subscriptionDraft.scope || undefined}
+                      onValueChange={(value) =>
+                        setSubscriptionDraft((prev) => ({
+                          ...prev,
+                          scope: value,
+                        }))
                       }
                     >
-                      {mutatingSubscriptionId !== null
-                        ? t("label.saving")
-                        : editingSubscriptionId
-                          ? t("settings.notificationSubscriptionUpdate")
-                          : t("settings.notificationSubscriptionCreate")}
-                    </Button>
-                    <Button
-                      id="settings-notification-subscription-cancel"
-                      type="button"
-                      variant="outline"
-                      onClick={resetSubscriptionDraft}
-                    >
-                      {t("label.cancel")}
-                    </Button>
+                      <SelectTrigger
+                        id="settings-notification-subscription-scope"
+                        className="w-full"
+                      >
+                        <SelectValue
+                          placeholder={t("settings.notificationScope")}
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {scopeOptions.map((option) => (
+                          <SelectItem
+                            id={selectorId(
+                              "settings-notification-subscription-scope-option",
+                              option.value,
+                            )}
+                            key={option.value}
+                            value={option.value}
+                          >
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </label>
+                </div>
+
+                {selectedSubscriptionProvider?.providerType === "jellyfin" ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t("settings.notificationJellyfinSubscriptionHint")}
+                  </p>
+                ) : null}
+
+                {subscriptionDraft.scope === "facet" ? (
+                  <div>
+                    <Label className="mb-2 block">
+                      {t("settings.notificationScopeId")}
+                    </Label>
+                    <div className="flex flex-wrap gap-4 rounded-md border border-border bg-card/40 p-3">
+                      {visibleFacetValues(
+                        FACET_SCOPE_OPTIONS,
+                        selectedFacetScopeIds,
+                      ).map((facet) => (
+                        <label
+                          key={facet}
+                          className="flex items-center gap-2 text-sm"
+                        >
+                          <Checkbox
+                            checked={selectedFacetScopeIds.includes(facet)}
+                            onCheckedChange={(checked) =>
+                              handleFacetScopeCheckedChange(
+                                facet,
+                                checked === true,
+                              )
+                            }
+                          />
+                          {sectionLabelForFacet(t, facet)}
+                        </label>
+                      ))}
+                    </div>
                   </div>
-                </form>
-              )}
-            </CardContent>
-          </Card>
+                ) : null}
+
+                {subscriptionDraft.scope === "title" ? (
+                  <label>
+                    <Label className="mb-2 block">
+                      {t("settings.notificationScopeId")}
+                    </Label>
+                    <TitleAutocompletePicker
+                      selectedTitle={subscriptionDraft.titleScopeTitle}
+                      selectedTitleId={subscriptionDraft.titleScopeId || null}
+                      onSelectedTitleChange={(title) =>
+                        setSubscriptionDraft((prev) => ({
+                          ...prev,
+                          titleScopeId: title?.id ?? "",
+                          titleScopeTitle: title,
+                        }))
+                      }
+                      placeholder={t(
+                        "settings.notificationScopeIdPlaceholderTitle",
+                      )}
+                      ariaLabel={t("settings.notificationScopeId")}
+                    />
+                  </label>
+                ) : null}
+
+                <label className="flex items-center gap-2">
+                  <Checkbox
+                    id="settings-notification-subscription-enabled"
+                    checked={subscriptionDraft.isEnabled}
+                    onCheckedChange={(value) =>
+                      setSubscriptionDraft((prev) => ({
+                        ...prev,
+                        isEnabled: value === true,
+                      }))
+                    }
+                  />
+                  <span className="text-sm">{t("label.enabled")}</span>
+                </label>
+
+                <div className="flex gap-2">
+                  <Button
+                    id="settings-notification-subscription-save"
+                    type="submit"
+                    disabled={
+                      !isSubscriptionDraftValid ||
+                      mutatingSubscriptionId !== null
+                    }
+                  >
+                    {mutatingSubscriptionId !== null
+                      ? t("label.saving")
+                      : editingSubscriptionId
+                        ? t("settings.notificationSubscriptionUpdate")
+                        : t("settings.notificationSubscriptionCreate")}
+                  </Button>
+                  <Button
+                    id="settings-notification-subscription-cancel"
+                    type="button"
+                    variant="outline"
+                    onClick={resetSubscriptionDraft}
+                  >
+                    {t("label.cancel")}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </Panel>
           {isEditingSubscription ? (
             <div className="flex justify-center">
               <AddNewButton

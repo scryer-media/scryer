@@ -6,14 +6,14 @@ use chrono::{DateTime, Utc};
 use scryer_application::AppError;
 use scryer_application::overlays::reasons;
 use scryer_application::overlays::{
-    CHANNEL_LAYOUTS, EpisodeMasterLibraryCounts, ItemArtworkKind, ItemBadgeCounts, LogoChoice,
-    MAX_COLLECTION_LOGO_BYTES, MAX_COLLECTION_POSTER_TEXT, OverlayAudio, OverlayDiskEstimate,
-    OverlayDiskUsage, OverlayHdr, OverlayResolution, OverlaySampleValues, OverlaySeriesStatus,
-    OverlaySource, OverlayTemplateShape, OverlayVideoCodec, PlexCollectionListStatus,
-    PosterCountdownStyle, PosterOverlayLibraryConfig, PosterOverlayOverview,
-    PosterOverlayPassProgress, PosterOverlayPreviewChoice, PosterOverlaySettings,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget, TEMPLATE_FIELDS,
-    TEMPLATE_SPEC_VERSION, episode_overlays_offered,
+    CHANNEL_LAYOUTS, DEFAULT_COUNTDOWN_STYLE, EpisodeMasterLibraryCounts, ItemArtworkKind,
+    ItemBadgeCounts, LogoChoice, MAX_COLLECTION_LOGO_BYTES, MAX_COLLECTION_POSTER_TEXT,
+    OverlayAudio, OverlayDiskEstimate, OverlayDiskUsage, OverlayHdr, OverlayResolution,
+    OverlaySampleValues, OverlaySeriesStatus, OverlaySource, OverlayTemplateShape,
+    OverlayVideoCodec, PlexCollectionListStatus, PosterCountdownStyle, PosterOverlayLibraryConfig,
+    PosterOverlayOverview, PosterOverlayPassProgress, PosterOverlayPreviewChoice,
+    PosterOverlaySettings, PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget,
+    TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION, episode_overlays_offered,
 };
 use scryer_domain::{MediaFacet, MediaServerProvider};
 
@@ -30,10 +30,6 @@ pub struct OverlaySettingsPayload {
     /// a "leaving in N days" badge, in Scryer and on media servers with
     /// poster push on, whether or not a library has overlays turned on.
     pub show_deletion_dates: bool,
-    /// The "leaving in N days" countdown the built-in template draws, on
-    /// posters in Scryer and on the ones pushed to media servers. A custom
-    /// poster template carries its own `countdownStyle`.
-    pub countdown_style: PosterCountdownStyleValue,
 }
 
 /// Limits the server enforces on overlay input, so a client can bound its
@@ -113,7 +109,6 @@ impl From<PosterOverlaySettings> for OverlaySettingsPayload {
             reconcile_interval_seconds: i64::try_from(value.reconcile_interval_seconds)
                 .unwrap_or(i64::MAX),
             show_deletion_dates: value.show_deletion_dates,
-            countdown_style: value.countdown_style.into(),
         }
     }
 }
@@ -135,10 +130,10 @@ pub struct OverlayLibraryPayload {
     /// Whether the library can switch episode overlays on: true for series
     /// and anime libraries.
     pub episodes_offered: bool,
-    /// Null when the library uses the built-in template.
+    /// Null when the library uses the default poster template.
     pub template_id: Option<ID>,
     /// The episode template drawn on the library's episode images; null
-    /// when it uses the built-in one.
+    /// when it uses the default episode template.
     pub episode_template_id: Option<ID>,
 }
 
@@ -201,11 +196,14 @@ pub struct OverlayTemplatePayload {
     pub content_hash: String,
     /// What the template is drawn on; fixed when it is created.
     pub shape: OverlayTemplateShapeValue,
-    /// The countdown a poster template draws over a title a lifecycle rule
-    /// is about to delete, unless the template shows a lifecycle field
-    /// itself. Null for an episode template: episode title cards take the
-    /// built-in one-line badge.
-    pub countdown_style: Option<PosterCountdownStyleValue>,
+    /// The countdown the template draws over a title a lifecycle rule is
+    /// about to delete, unless the template shows a lifecycle field itself.
+    /// An episode template draws the landscape form of it.
+    pub countdown_style: PosterCountdownStyleValue,
+    /// Whether this is its shape's default template, which libraries that
+    /// choose no template of that shape use. It can be edited and started
+    /// again, but not deleted (`OVERLAY_TEMPLATE_DEFAULT_UNDELETABLE`).
+    pub is_default: bool,
     /// When the template was created.
     pub created_at: DateTime<Utc>,
     /// When the template was last changed.
@@ -214,14 +212,15 @@ pub struct OverlayTemplatePayload {
 
 impl From<PosterOverlayTemplate> for OverlayTemplatePayload {
     fn from(value: PosterOverlayTemplate) -> Self {
+        let is_default = value.is_default();
         Self {
             id: ID(value.id),
             name: value.name,
             svg: value.svg,
             content_hash: value.content_hash,
             shape: value.shape.into(),
-            countdown_style: (value.shape == OverlayTemplateShape::Poster)
-                .then(|| value.countdown_style.into()),
+            countdown_style: value.countdown_style.into(),
+            is_default,
             created_at: value.created_at,
             updated_at: value.updated_at,
         }
@@ -459,6 +458,26 @@ impl From<EpisodeMasterLibraryCounts> for OverlayEpisodeMastersPayload {
     }
 }
 
+/// A default template as Scryer ships it, which starting it again
+/// restores.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "OverlayShippedTemplate")]
+pub struct OverlayShippedTemplatePayload {
+    /// The shipped SVG.
+    pub svg: String,
+    /// The countdown it ships with.
+    pub countdown_style: PosterCountdownStyleValue,
+}
+
+impl OverlayShippedTemplatePayload {
+    pub fn shipped(svg: &str) -> Self {
+        Self {
+            svg: svg.to_string(),
+            countdown_style: DEFAULT_COUNTDOWN_STYLE.into(),
+        }
+    }
+}
+
 /// Everything the overlay settings page shows.
 #[derive(SimpleObject, Clone)]
 #[graphql(name = "OverlayOverview")]
@@ -467,15 +486,10 @@ pub struct OverlayOverviewPayload {
     pub settings: OverlaySettingsPayload,
     /// Overlay enablement and template for every library.
     pub libraries: Vec<OverlayLibraryPayload>,
-    /// Custom templates, by name.
+    /// The stored templates, by name, with each shape's default.
     pub templates: Vec<OverlayTemplatePayload>,
     /// Render progress across enabled libraries.
     pub counts: OverlayCountsPayload,
-    /// The built-in template, a working example of the format.
-    pub builtin_template: String,
-    /// The built-in episode template, drawn on the episode images of a
-    /// library that chooses none.
-    pub builtin_episode_template: String,
     /// Every built-in "leaving in N days" countdown style, the default
     /// first.
     pub countdown_styles: Vec<PosterCountdownStyleOptionPayload>,
@@ -568,8 +582,6 @@ impl From<PosterOverlayOverview> for OverlayOverviewPayload {
             libraries: value.libraries.into_iter().map(Into::into).collect(),
             templates: value.templates.into_iter().map(Into::into).collect(),
             counts: value.counts.into(),
-            builtin_template: value.builtin_template.to_string(),
-            builtin_episode_template: value.builtin_episode_template.to_string(),
             countdown_styles: value
                 .countdown_styles
                 .into_iter()
@@ -614,10 +626,12 @@ pub struct SetOverlayLibraryInput {
     /// Omitted keeps the current value. Only series and anime libraries can
     /// switch it on (`OVERLAY_EPISODE_FACET_UNSUPPORTED` otherwise).
     pub episodes_enabled: Option<bool>,
-    /// Null selects the built-in template.
+    /// The poster template; null, or the default poster template's id,
+    /// selects the default one.
     pub template_id: Option<ID>,
-    /// The episode template, a template of shape `EPISODE`; null selects
-    /// the built-in one and omitted keeps the current choice. Only series
+    /// The episode template, a template of shape `EPISODE`; null, or the
+    /// default episode template's id, selects the default one and omitted
+    /// keeps the current choice. Only series
     /// and anime libraries take one (`OVERLAY_EPISODE_FACET_UNSUPPORTED`
     /// otherwise); a poster template is refused with
     /// `OVERLAY_TEMPLATE_SHAPE_MISMATCH`.
@@ -634,9 +648,6 @@ pub struct UpdateOverlaySettingsInput {
     /// delete show a "leaving in N days" badge. Omitted keeps the current
     /// value.
     pub show_deletion_dates: Option<bool>,
-    /// The countdown the built-in template draws. Omitted keeps the current
-    /// style.
-    pub countdown_style: Option<PosterCountdownStyleValue>,
 }
 
 /// A custom template to create or replace.
@@ -653,9 +664,9 @@ pub struct SaveOverlayTemplateInput {
     /// template keeps its shape: naming another is refused with
     /// `OVERLAY_TEMPLATE_SHAPE_MISMATCH`.
     pub shape: Option<OverlayTemplateShapeValue>,
-    /// The countdown a poster template draws. Omitted keeps a saved
-    /// template's style and gives a new one the default; an episode
-    /// template ignores it.
+    /// The countdown the template draws; an episode template draws its
+    /// landscape form. Omitted keeps a saved template's style and gives a
+    /// new one the default.
     pub countdown_style: Option<PosterCountdownStyleValue>,
 }
 
@@ -695,8 +706,9 @@ pub struct PreviewOverlayTemplateInput {
     /// The template's shape; `POSTER` when omitted. An episode template is
     /// drawn on an episode still from a series or anime library.
     pub shape: Option<OverlayTemplateShapeValue>,
-    /// The countdown the draft poster template draws; the built-in
-    /// template's when omitted.
+    /// The countdown the draft template draws, in its landscape form on an
+    /// episode template. When omitted, the default template's of that
+    /// shape.
     pub countdown_style: Option<PosterCountdownStyleValue>,
     /// True when the browser already shows the still of the episode in
     /// `posterTitleId` from an earlier preview, so only the template layer

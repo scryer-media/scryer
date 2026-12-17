@@ -4578,6 +4578,16 @@ const sv: LocaleDictionary = {
   "palette.graphite": "Grafit",
   "palette.papyrus": "Papyrus",
   "palette.terminal": "Terminal",
+  "palette.arctic": "Arktisk",
+  "palette.highContrast": "Hög kontrast",
+  "palette.dune": "Dyn",
+  "palette.sequoia": "Sequoia",
+  "palette.dusk": "Skymning",
+  "palette.lagoon": "Lagun",
+  "palette.style": "Stil",
+  "palette.styleStandard": "Standard",
+  "palette.styleSquare": "Fyrkantig",
+  "palette.styleGlass": "Glas",
   "palette.choose": "Välj färgpalett",
   "palette.saveFailed":
     "Det gick inte att spara ditt utseende. Ditt tidigare val har återställts.",
@@ -6465,6 +6475,7 @@ const sv: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "Driftrensning av mellanlagrade anskaffningsdata körs fortfarande, och det här styr inte historik som SABnzbd, NZBGet eller Weaver sparar.",
   "settings.featuresHeader": "Funktioner",
+  "settings.languageAndFormatTitle": "Språk och format",
   "settings.apiExplorerLabel": "Aktivera API-utforskaren",
   "settings.apiExplorerHelp":
     "Lägger till GraphiQL i navigeringsposten API för användare med behörigheten Hantera systeminställningar. Förfrågningar körs med API-nyckelns eller OAuth-bibliotekets behörigheter.",
@@ -8730,11 +8741,7 @@ const sv: LocaleDictionary = {
     "Förloppet för avsnittens stillbilder kunde inte läsas in.",
   "settings.overlays.episodeStillsCountError": "Avsnitten kunde inte räknas.",
   "settings.overlays.turnOn": "Slå på",
-  "settings.overlays.builtinTemplate": "Inbyggd",
   "settings.overlays.countdownTitle": "Nedräkning till radering",
-  "settings.overlays.builtinCountdown": "Nedräkning för den inbyggda mallen",
-  "settings.overlays.builtinCountdownHelp":
-    "Egna affischmallar väljer sin egen. Titelkort för avsnitt behåller det inbyggda märket på en rad.",
   "settings.overlays.templateCountdownHelp":
     "Visas på titlar som en livscykelregel snart raderar, om inte mallen själv visar ett livscykelfält.",
   "settings.overlays.countdownStyle.cornerRibbon": "Hörnband, uppe till höger",
@@ -8743,6 +8750,9 @@ const sv: LocaleDictionary = {
   "settings.overlays.countdownStyle.flag": "Flagga",
   "settings.overlays.countdownStyle.bookmark": "Bokmärke",
   "settings.overlays.countdownStyle.badge": "Märke",
+  "settings.overlays.episodeCountdownStyle.band": "Band längs nederkanten",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft":
+    "Hörnband, nere till vänster",
   "settings.overlays.renderingTitle": "Rendering",
   "settings.overlays.reconcileHours": "Säkerhetskontroll (timmar)",
   "settings.overlays.reconcileHelp":
@@ -8751,8 +8761,6 @@ const sv: LocaleDictionary = {
   "settings.overlays.settingsInvalid": "Ange ett tal för båda inställningarna.",
   "settings.overlays.templatesTitle": "Mallar",
   "settings.overlays.newTemplate": "Ny mall",
-  "settings.overlays.noTemplates":
-    "Inga anpassade mallar. Biblioteken använder den inbyggda mallen.",
   "settings.overlays.templateName": "Namn",
   "settings.overlays.templateNameRequired": "Ge mallen ett namn.",
   "settings.overlays.templateSvg": "SVG",
@@ -8798,17 +8806,26 @@ const sv: LocaleDictionary = {
   "settings.overlays.previewEpisodePlaceholder":
     "Visas på en platshållare. Ingen avsnittsbild från ditt bibliotek har lagrats än.",
   "settings.overlays.episodeTemplatesTitle": "Avsnittsmallar",
+  "settings.overlays.defaultTemplateBadge": "Standard",
   "settings.overlays.newEpisodeTemplate": "Ny avsnittsmall",
-  "settings.overlays.noEpisodeTemplates":
-    "Inga anpassade avsnittsmallar. Biblioteken använder den inbyggda avsnittsmallen.",
   "settings.overlays.episodeTemplate": "Avsnittsmall",
   "settings.overlays.episodeTemplateFor": "Avsnittsmall för {{library}}",
   "settings.overlays.duplicateTemplate": "Duplicera",
   "settings.overlays.templateCopyName": "{{name}} (kopia)",
   "settings.overlays.deleteEpisodeTemplateConfirm":
-    "Bibliotek som använder ”{{name}}” byter till den inbyggda avsnittsmallen och deras avsnittsbilder ritas om.",
+    "Bibliotek som använder ”{{name}}” byter till standardmallen för avsnitt och deras avsnittsbilder ritas om.",
   "settings.overlays.refusal.templateShapeMismatch":
     "Den här mallen är för en annan bildform. Använd en affischmall för affischer och en avsnittsmall för avsnitt.",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "En standardmall kan inte tas bort. Redigera den eller börja om i stället.",
+  "settings.overlays.refusal.libraryNotFound":
+    "Det här biblioteket finns inte längre.",
+  "settings.overlays.refusal.templateNotFound":
+    "Den här mallen finns inte längre.",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "Den här anslutningen till medieservern finns inte längre.",
+  "settings.overlays.refusal.collectionListNotFound":
+    "Den här listan finns inte längre.",
   "settings.overlays.previewOnMovies": "Filmer",
   "settings.overlays.previewOnSeries": "Serier",
   "settings.overlays.previewOnAnime": "Anime",
@@ -8850,7 +8867,8 @@ const sv: LocaleDictionary = {
   "settings.overlays.editAsSvg": "Redigera som SVG",
   "settings.overlays.unsupportedTemplate":
     "Den här mallen använder SVG som den visuella redigeraren inte kan visa, så den kan bara redigeras som SVG nedan.",
-  "settings.overlays.resetToBuiltin": "Börja om från den inbyggda mallen",
+  "settings.overlays.resetToShipped":
+    "Börja om från den medföljande standarden",
   "settings.overlays.preview": "Förhandsvisning",
   "settings.overlays.previewRendering": "Renderar förhandsvisning",
   "settings.overlays.previewLibraryPoster":
@@ -8866,7 +8884,7 @@ const sv: LocaleDictionary = {
   "settings.overlays.templateValid": "Mallen är giltig.",
   "settings.overlays.deleteTemplateTitle": "Radera mallen?",
   "settings.overlays.deleteTemplateConfirm":
-    "Bibliotek som använder ”{{name}}” byter till den inbyggda mallen och deras affischer byggs om.",
+    "Bibliotek som använder ”{{name}}” byter till standardmallen för affischer och deras affischer byggs om.",
   "settings.subtitlesDescription":
     "Konfigurera undertextspråk, matchningsgränser, synkroniseringsbeteende och leverantörsanslutningar.",
   "settings.existingSubtitleProviders": "Konfigurerade undertextleverantörer",
@@ -14455,6 +14473,9 @@ const sv: LocaleDictionary = {
   "requests.loadOlderReports": "Läs in äldre rapporter",
   "requests.noMatchingQueueItems": "Inga köobjekt matchar de här filtren.",
   "requests.myTitle": "Mina förfrågningar",
+  "requests.myCopy":
+    "Följ titlarna du har bett Scryer att hämta. Du får ett meddelande när de är tillgängliga.",
+  "requests.facetFilter.label": "Medietyper",
   "requests.status.dismissed": "Avfärdad",
   "label.movie": "Film",
   "label.all": "Alla",
