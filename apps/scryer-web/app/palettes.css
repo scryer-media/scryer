@@ -1476,6 +1476,18 @@ html[data-style="GLASS"]
   background: var(--glass-tint-strong) !important;
 }
 
+/* A pinned column has cells scrolling under it, and the surface colours are
+   translucent here, so it frosts what passes beneath instead. */
+html[data-style="GLASS"]
+  :is(
+    [data-ui="settings-user-actions-head"],
+    [data-ui="settings-user-actions-cell"]
+  ) {
+  background: var(--glass-tint-strong) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
 /* Panels painted with a surface colour are translucent here, so they also
    blur what lies behind them; without the blur the wallpaper's edges would
    show through sharp. Poster tiles are covered by their art and skip it. */
