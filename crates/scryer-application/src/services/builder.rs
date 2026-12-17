@@ -623,6 +623,11 @@ impl AppServicesBuilder {
         Arc<dyn SubtitleDownloadRepository>
     );
     app_services_builder_setter!(
+        with_subtitle_wanted,
+        workflow.subtitle_wanted,
+        Arc<dyn crate::SubtitleWantedRepository>
+    );
+    app_services_builder_setter!(
         with_staged_nzb_store,
         workflow.staged_nzb_store,
         Arc<dyn StagedNzbStore>

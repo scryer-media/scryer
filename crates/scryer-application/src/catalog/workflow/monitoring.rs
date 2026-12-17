@@ -463,6 +463,9 @@ impl AppUseCase {
                     "consumed snapshot chunks are missing".into(),
                 ));
             }
+            // Titles changed past the activity cap raise no event; the
+            // missing-subtitle list hears of them through one batched mark.
+            let mut unannounced = Vec::new();
             for chunk in chunks {
                 after_chunk_index = Some(chunk.chunk_index);
                 for (line_index, line) in chunk.payload_ndjson.lines().enumerate() {
@@ -534,6 +537,8 @@ impl AppUseCase {
                         if emitted < MONITOR_APPLY_TITLE_ACTIVITY_LIMIT {
                             emitted += 1;
                             self.emit_title_updated_activity(None, &title).await;
+                        } else {
+                            unannounced.push(title.id.clone());
                         }
                         self.runtime.acquisition.target_cache.mark_title(&title.id);
                         self.runtime.acquisition.acquisition_wake.notify_one();
@@ -548,6 +553,7 @@ impl AppUseCase {
                 }
                 report.unprocessed_chunks = report.unprocessed_chunks.saturating_sub(1);
             }
+            self.mark_subtitle_missing_titles(&unannounced).await;
         }
         Ok(())
     }

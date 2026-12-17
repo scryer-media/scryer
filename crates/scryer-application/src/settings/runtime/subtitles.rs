@@ -1,5 +1,4 @@
 const SUBTITLES_ENABLED_KEY: &str = "subtitles.enabled";
-const SUBTITLES_LANGUAGES_KEY: &str = "subtitles.languages";
 const SUBTITLES_AUTO_DOWNLOAD_ON_IMPORT_KEY: &str = "subtitles.auto_download_on_import";
 const SUBTITLES_MINIMUM_SCORE_SERIES_KEY: &str = "subtitles.minimum_score_series";
 const SUBTITLES_MINIMUM_SCORE_MOVIE_KEY: &str = "subtitles.minimum_score_movie";
@@ -52,7 +51,7 @@ pub struct UpdateSubtitleSettings {
     /// `None` keeps the saved value, for clients that predate the setting.
     pub count_embedded_image_subtitles: Option<bool>,
 }
-fn normalize_subtitle_languages(languages: Vec<SubtitleLanguagePref>) -> Vec<SubtitleLanguagePref> {
+pub(crate) fn normalize_subtitle_languages(languages: Vec<SubtitleLanguagePref>) -> Vec<SubtitleLanguagePref> {
     let mut seen = HashSet::new();
     let mut normalized = Vec::with_capacity(languages.len());
 
@@ -93,14 +92,9 @@ impl AppUseCase {
                 .read_setting_bool_value(SUBTITLES_ENABLED_KEY, None)
                 .await?
                 .unwrap_or(false),
-            languages: normalize_subtitle_languages(
-                self.read_setting_json_value::<Vec<SubtitleLanguagePref>>(
-                    SUBTITLES_LANGUAGES_KEY,
-                    None,
-                )
-                .await?
-                .unwrap_or_default(),
-            ),
+            // The default language profile's languages, whatever their
+            // audio conditions: the list released clients read and send.
+            languages: self.default_subtitle_profile().await?.languages(),
             auto_download_on_import: self
                 .read_setting_bool_value(SUBTITLES_AUTO_DOWNLOAD_ON_IMPORT_KEY, None)
                 .await?
@@ -153,6 +147,69 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
+    /// The profile every library uses until it names another.
+    pub(crate) async fn default_subtitle_profile(
+        &self,
+    ) -> AppResult<crate::subtitles::profiles::SubtitleLanguageProfile> {
+        Ok(
+            crate::subtitles::missing::SubtitleProfileResolver::without_titles(
+                self.services.workflow.subtitle_wanted.as_ref(),
+            )
+            .await?
+            .default_profile()
+            .clone(),
+        )
+    }
+
+    /// Save `languages` as the default profile's list. A language kept from
+    /// the list before keeps its audio condition, and the cutoff stays on
+    /// the language it named. Returns whether the profile changed.
+    pub(crate) async fn save_default_subtitle_languages(
+        &self,
+        languages: Vec<SubtitleLanguagePref>,
+    ) -> AppResult<bool> {
+        use crate::subtitles::profiles::{
+            SubtitleLanguageProfile, SubtitleProfileCutoff, SubtitleProfileItem,
+            normalize_profile,
+        };
+        let current = self.default_subtitle_profile().await?;
+        let languages = normalize_subtitle_languages(languages);
+        if languages == current.languages() {
+            return Ok(false);
+        }
+        let items = languages
+            .into_iter()
+            .map(|language| SubtitleProfileItem {
+                audio: current
+                    .items
+                    .iter()
+                    .find(|item| item.language == language)
+                    .map(|item| item.audio)
+                    .unwrap_or_default(),
+                language,
+            })
+            .collect::<Vec<_>>();
+        let cutoff = match current.cutoff {
+            SubtitleProfileCutoff::Item(position) => current
+                .items
+                .get(position)
+                .and_then(|named| items.iter().position(|item| item.language == named.language))
+                .map_or(SubtitleProfileCutoff::None, SubtitleProfileCutoff::Item),
+            cutoff => cutoff,
+        };
+        let profile = normalize_profile(SubtitleLanguageProfile {
+            items,
+            cutoff,
+            ..current
+        });
+        self.services
+            .workflow
+            .subtitle_wanted
+            .save_subtitle_profile(&profile)
+            .await?;
+        Ok(true)
+    }
+
     pub(crate) async fn subtitle_settings(&self) -> AppResult<SubtitleSettings> {
         self.load_subtitle_settings().await
     }
@@ -202,19 +259,22 @@ impl AppUseCase {
             ));
         }
 
-        let languages = normalize_subtitle_languages(input.languages);
         self.upsert_system_setting_json(
             SUBTITLES_ENABLED_KEY,
             &input.enabled,
             Some(actor.id.clone()),
         )
         .await?;
-        self.upsert_system_setting_json(
-            SUBTITLES_LANGUAGES_KEY,
-            &languages,
-            Some(actor.id.clone()),
-        )
-        .await?;
+        let languages_changed = self.save_default_subtitle_languages(input.languages).await?;
+        let image_setting_changed = match input.count_embedded_image_subtitles {
+            Some(count) => {
+                self.read_setting_bool_value(SUBTITLES_COUNT_EMBEDDED_IMAGE_SUBTITLES_KEY, None)
+                    .await?
+                    .unwrap_or(true)
+                    != count
+            }
+            None => false,
+        };
         self.upsert_system_setting_json(
             SUBTITLES_AUTO_DOWNLOAD_ON_IMPORT_KEY,
             &input.auto_download_on_import,
@@ -286,7 +346,6 @@ impl AppUseCase {
 
         let changed_keys = vec![
             SUBTITLES_ENABLED_KEY.to_string(),
-            SUBTITLES_LANGUAGES_KEY.to_string(),
             SUBTITLES_AUTO_DOWNLOAD_ON_IMPORT_KEY.to_string(),
             SUBTITLES_MINIMUM_SCORE_SERIES_KEY.to_string(),
             SUBTITLES_MINIMUM_SCORE_MOVIE_KEY.to_string(),
@@ -312,6 +371,11 @@ impl AppUseCase {
             .events
             .settings_changed_broadcast
             .send(changed_keys);
+        // What every title misses follows the default profile and the image
+        // setting; it is worked out again off the request path.
+        if languages_changed || image_setting_changed {
+            self.request_subtitle_missing_rebuild(None).await;
+        }
         self.load_subtitle_settings().await
     }
 }

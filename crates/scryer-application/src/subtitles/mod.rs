@@ -22,7 +22,9 @@ pub mod extraction;
 #[path = "extraction_stub.rs"]
 pub mod extraction;
 pub mod language;
+pub mod missing;
 pub mod orchestration;
+pub mod profiles;
 pub mod provider;
 pub mod scoring;
 pub mod search;

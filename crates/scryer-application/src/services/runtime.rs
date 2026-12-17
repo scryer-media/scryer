@@ -2758,6 +2758,9 @@ pub struct AppRuntimePluginState {
     /// opens it again at once, a success clears it. In memory on purpose; a
     /// restart simply gives every provider a fresh start.
     pub(crate) subtitle_providers_on_probation: Arc<std::sync::Mutex<HashSet<String>>>,
+    /// Rung when titles are marked for the stored missing-subtitle list to be
+    /// worked out again, or a rebuild of it is asked for.
+    pub(crate) subtitle_missing_wake: Arc<tokio::sync::Notify>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -3162,6 +3165,7 @@ impl AppRuntimeState {
                 compatibility_blockers: Arc::new(tokio::sync::RwLock::new(HashMap::new())),
                 dynamic_config_fields_cache: Arc::default(),
                 subtitle_providers_on_probation: Arc::default(),
+                subtitle_missing_wake: Arc::default(),
             },
             integrations: AppRuntimeIntegrationState {
                 routing_settings_write_lock: Default::default(),

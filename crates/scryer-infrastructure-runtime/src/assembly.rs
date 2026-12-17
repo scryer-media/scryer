@@ -44,8 +44,8 @@ use crate::{
     ProxyConfigStore, QualityProfileStore, ReferenceBundleStore, ReleaseStore,
     RequestRuleDecisionStore, RequestRuleSetStore, RuleSetStore, SeedingProfileStore,
     SettingsStore, ShowStore, SmgEnrollmentConfig, SqliteLogicalBackupExporter, SqliteServices,
-    SubtitleDownloadStore, SubtitleProviderConfigStore, TitleImageStore, TitleMergeStore,
-    TitleStore, TotpStore, WantedStore, WebauthnStore, WorkflowOperationStore,
+    SubtitleDownloadStore, SubtitleProviderConfigStore, SubtitleWantedStore, TitleImageStore,
+    TitleMergeStore, TitleStore, TotpStore, WantedStore, WebauthnStore, WorkflowOperationStore,
 };
 use crate::{LibraryStore, UserStore};
 
@@ -1879,6 +1879,7 @@ impl DatastoreAssembly {
                 .with_image_proxy(image_proxy_store.clone())
                 .with_housekeeping(housekeeping_store.clone())
                 .with_subtitle_downloads(subtitle_download_store.clone())
+                .with_subtitle_wanted(Arc::new(SubtitleWantedStore::new(self.datastore())))
                 .with_rule_set_store(rule_set_store.clone())
                 .with_lifecycle_rule_set_store(self.lifecycle_rule_set_store())
                 .with_lifecycle_evaluation_store(self.lifecycle_evaluation_store())
@@ -2023,6 +2024,7 @@ impl DatastoreAssembly {
                 .with_image_proxy(image_proxy_store.clone())
                 .with_housekeeping(housekeeping_store.clone())
                 .with_subtitle_downloads(subtitle_download_store.clone())
+                .with_subtitle_wanted(Arc::new(SubtitleWantedStore::new(self.datastore())))
                 .with_rule_set_store(rule_set_store.clone())
                 .with_lifecycle_rule_set_store(self.lifecycle_rule_set_store())
                 .with_lifecycle_evaluation_store(self.lifecycle_evaluation_store())

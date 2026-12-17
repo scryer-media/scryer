@@ -2687,6 +2687,12 @@ async fn bootstrap_application(
         app_use_case.clone(),
         restore_workers.shutdown_workers.child_token(),
     ));
+    restore_workers.spawn_worker(
+        scryer_application::subtitles::missing::start_subtitle_missing_worker(
+            app_use_case.clone(),
+            restore_workers.shutdown_workers.child_token(),
+        ),
+    );
     restore_workers.spawn_worker(start_background_auto_backup_scheduler(
         app_use_case.clone(),
         restore_workers.shutdown_workers.child_token(),

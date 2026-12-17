@@ -1,0 +1,1199 @@
+//! The stored list of media files still missing a wanted subtitle.
+//!
+//! A row exists only while a file misses at least one language its title's
+//! profile wants, and says whether the file is monitored, its facet, and when
+//! an automatic search may next look for it. The automatic search reads the
+//! due rows from it instead of walking the catalog.
+//!
+//! Rows are worked out per title, from batched reads, and only the rows that
+//! changed are written. Events about files and subtitles name the titles to
+//! work out again; changes that raise no event (monitoring, a profile
+//! assignment, a sidecar found on disk) mark their titles in a durable table;
+//! a change to the default or a library's profile asks for a rebuild that
+//! walks the titles in bounded, resumable pages. A slow repair pass walks
+//! every title and writes nothing when the list is right. Rows have no foreign
+//! keys: working out a title again removes the rows of files it no longer
+//! has, and the repair pass removes rows whose title is gone.
+
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Mutex;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use scryer_domain::{
+    DomainEvent, DomainEventFilter, DomainEventPayload, DomainEventType, SubtitleDownload, Title,
+};
+use tokio_util::sync::CancellationToken;
+
+use super::profiles::{
+    DEFAULT_SUBTITLE_PROFILE_ID, SubtitleLanguageProfile, normalize_profile, resolve_profile_id,
+};
+use super::search_backoff::{SubtitleSearchBackoff, wanted_languages_key};
+use super::wanted::{EmbeddedSubtitlePolicy, SubtitleLanguagePref};
+use crate::{AppError, AppResult, AppUseCase, SubtitleWantedRepository, TitleMediaFile};
+
+/// The event-log subscriber that keeps the list current.
+pub(crate) const SUBTITLE_MISSING_SUBSCRIBER: &str = "subtitle_missing";
+/// Titles worked out together: one read of each kind per page.
+pub(crate) const SUBTITLE_MISSING_TITLE_PAGE: usize = 100;
+const SUBTITLE_MISSING_EVENT_PAGE: usize = 500;
+const SUBTITLE_MISSING_RETRY_DELAY: Duration = Duration::from_secs(30);
+/// How often the repair pass walks every title.
+const SUBTITLE_MISSING_REPAIR_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// Events after which a title's files, subtitles, monitoring or analysis may
+/// have changed what it misses.
+const SUBTITLE_MISSING_EVENT_TYPES: &[DomainEventType] = &[
+    DomainEventType::ImportCompleted,
+    DomainEventType::MediaFileImported,
+    DomainEventType::MediaFileAnalyzed,
+    DomainEventType::MediaFileRenamed,
+    DomainEventType::MediaFileReassigned,
+    DomainEventType::MediaFileDeleted,
+    DomainEventType::MediaFileRestored,
+    DomainEventType::MediaFileUpgraded,
+    DomainEventType::FilmFileLinked,
+    DomainEventType::FilmFileLinkBroken,
+    DomainEventType::FilmFileLinkCleared,
+    DomainEventType::SubtitleDownloaded,
+    DomainEventType::SubtitleDeleted,
+    DomainEventType::SubtitleBlocklisted,
+    DomainEventType::TitleAdded,
+    DomainEventType::TitleUpdated,
+    DomainEventType::TitleDeleted,
+    DomainEventType::LibraryScanTitleDiscovered,
+];
+
+/// One media file that misses at least one wanted subtitle.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SubtitleMissingRow {
+    pub media_file_id: String,
+    pub title_id: String,
+    /// The title's facet, as `MediaFacet::as_str` writes it.
+    pub facet: String,
+    /// Whether the title is monitored and the file carries a monitored
+    /// episode, or none at all.
+    pub monitored: bool,
+    /// The wanted languages the file misses, in profile order.
+    pub missing: Vec<SubtitleLanguagePref>,
+    /// When an automatic search may next look for the file: the earliest
+    /// time one of its missing languages is out of its nothing-found
+    /// backoff, or the epoch when one has none.
+    pub due_at: DateTime<Utc>,
+}
+
+/// Where a page of due rows continues.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SubtitleMissingCursor {
+    pub due_at: DateTime<Utc>,
+    pub media_file_id: String,
+}
+
+impl From<&SubtitleMissingRow> for SubtitleMissingCursor {
+    fn from(row: &SubtitleMissingRow) -> Self {
+        Self {
+            due_at: row.due_at,
+            media_file_id: row.media_file_id.clone(),
+        }
+    }
+}
+
+/// A rebuild asked for and not finished: every title, or one library's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SubtitleMissingRebuild {
+    pub library_id: Option<String>,
+    /// The last title worked out, in id order.
+    pub after_title_id: Option<String>,
+    /// Which request this is; a later request starts the rebuild over.
+    pub version: i64,
+}
+
+/// The due time of a file one of whose missing languages has no backoff.
+pub fn due_now() -> DateTime<Utc> {
+    DateTime::<Utc>::UNIX_EPOCH
+}
+
+/// Profiles, assignments and settings that one pass over titles reads once.
+#[derive(Clone, Debug)]
+pub(crate) struct SubtitleProfileResolver {
+    profiles: HashMap<String, SubtitleLanguageProfile>,
+    libraries: HashMap<String, String>,
+    titles: HashMap<String, String>,
+    loaded_titles: HashSet<String>,
+    default: SubtitleLanguageProfile,
+}
+
+impl SubtitleProfileResolver {
+    /// Read the profiles and library assignments, and the assignments of
+    /// `title_ids`.
+    pub(crate) async fn load(app: &AppUseCase, title_ids: &[String]) -> AppResult<Self> {
+        let repo = &app.services.workflow.subtitle_wanted;
+        let mut resolver = Self::without_titles(repo.as_ref()).await?;
+        resolver.load_titles(repo.as_ref(), title_ids).await?;
+        Ok(resolver)
+    }
+
+    pub(crate) async fn without_titles(repo: &dyn SubtitleWantedRepository) -> AppResult<Self> {
+        let profiles = repo
+            .list_subtitle_profiles()
+            .await?
+            .into_iter()
+            .map(|profile| (profile.id.clone(), normalize_profile(profile)))
+            .collect::<HashMap<_, _>>();
+        let default = profiles
+            .get(DEFAULT_SUBTITLE_PROFILE_ID)
+            .cloned()
+            .unwrap_or_else(SubtitleLanguageProfile::empty_default);
+        Ok(Self {
+            libraries: repo
+                .list_library_subtitle_profiles()
+                .await?
+                .into_iter()
+                .collect(),
+            titles: HashMap::new(),
+            loaded_titles: HashSet::new(),
+            profiles,
+            default,
+        })
+    }
+
+    /// Read the assignments of these titles, replacing those read before.
+    pub(crate) async fn load_titles(
+        &mut self,
+        repo: &dyn SubtitleWantedRepository,
+        title_ids: &[String],
+    ) -> AppResult<()> {
+        self.loaded_titles = title_ids.iter().cloned().collect();
+        self.titles = if title_ids.is_empty() {
+            HashMap::new()
+        } else {
+            repo.list_title_subtitle_profiles(title_ids)
+                .await?
+                .into_iter()
+                .collect()
+        };
+        Ok(())
+    }
+
+    /// Whether this title's assignment was read.
+    pub(crate) fn covers(&self, title_id: &str) -> bool {
+        self.loaded_titles.contains(title_id)
+    }
+
+    pub(crate) fn default_profile(&self) -> &SubtitleLanguageProfile {
+        &self.default
+    }
+
+    /// The profile `title` uses.
+    pub(crate) fn for_title(&self, title: &Title) -> &SubtitleLanguageProfile {
+        let id = resolve_profile_id(
+            self.titles.get(&title.id).map(String::as_str),
+            self.libraries.get(&title.library_id).map(String::as_str),
+            |id| self.profiles.contains_key(id),
+        );
+        self.profiles.get(id).unwrap_or(&self.default)
+    }
+}
+
+/// The rows of one title's files. `files` holds one row per episode a file
+/// carries; `unmonitored` the title's unmonitored episodes.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn missing_rows_for_title(
+    title: &Title,
+    profile: &SubtitleLanguageProfile,
+    files: &[&TitleMediaFile],
+    unmonitored: &HashSet<String>,
+    downloads: &HashMap<&str, Vec<SubtitleDownload>>,
+    backoffs: &HashMap<&str, Vec<&SubtitleSearchBackoff>>,
+    providers_key: &str,
+    policy: EmbeddedSubtitlePolicy,
+) -> Vec<SubtitleMissingRow> {
+    if profile.items.is_empty() {
+        return Vec::new();
+    }
+    let wanted_key = wanted_languages_key(&profile.languages());
+    let mut order = Vec::new();
+    let mut by_file: HashMap<&str, Vec<&TitleMediaFile>> = HashMap::new();
+    for file in files {
+        let rows = by_file.entry(file.id.as_str()).or_default();
+        if rows.is_empty() {
+            order.push(file.id.as_str());
+        }
+        rows.push(file);
+    }
+    let mut out = Vec::new();
+    for file_id in order {
+        let rows = &by_file[file_id];
+        let file = rows[0];
+        let existing = downloads.get(file_id).map(Vec::as_slice).unwrap_or(&[]);
+        let embedded = super::orchestration::embedded_subtitle_streams(file);
+        let missing = profile.missing_for_file(&file.audio_languages, existing, &embedded, policy);
+        if missing.is_empty() {
+            continue;
+        }
+        let carries_monitored_episode = rows.iter().any(|row| {
+            row.episode_id
+                .as_ref()
+                .is_none_or(|episode| !unmonitored.contains(episode))
+        });
+        let file_backoffs = backoffs.get(file_id).map(Vec::as_slice).unwrap_or(&[]);
+        let due_at = missing
+            .iter()
+            .map(|pref| {
+                file_backoffs
+                    .iter()
+                    .find(|row| row.applies_to(file, pref, &wanted_key, providers_key))
+                    .and_then(|row| DateTime::parse_from_rfc3339(&row.retry_after).ok())
+                    .map_or_else(due_now, |at| at.with_timezone(&Utc))
+            })
+            .min()
+            .unwrap_or_else(due_now);
+        out.push(SubtitleMissingRow {
+            media_file_id: file.id.clone(),
+            title_id: title.id.clone(),
+            facet: title.facet.as_str().to_string(),
+            monitored: title.monitored && carries_monitored_episode,
+            missing,
+            due_at,
+        });
+    }
+    out
+}
+
+/// What a recompute writes: rows that are new or differ, and files whose
+/// row goes.
+pub(crate) fn diff_missing_rows(
+    current: Vec<SubtitleMissingRow>,
+    computed: Vec<SubtitleMissingRow>,
+) -> (Vec<SubtitleMissingRow>, Vec<String>) {
+    let mut current = current
+        .into_iter()
+        .map(|row| (row.media_file_id.clone(), row))
+        .collect::<HashMap<_, _>>();
+    let mut upserts = Vec::new();
+    for row in computed {
+        match current.remove(&row.media_file_id) {
+            Some(existing) if existing == row => {}
+            _ => upserts.push(row),
+        }
+    }
+    let mut removed = current.into_keys().collect::<Vec<_>>();
+    removed.sort();
+    (upserts, removed)
+}
+
+/// A version for marks and rebuild requests: later requests get larger
+/// values.
+fn request_version(app: &AppUseCase) -> i64 {
+    app.runtime.environment.now().timestamp_micros()
+}
+
+impl AppUseCase {
+    /// The profile `title` uses.
+    pub(crate) async fn subtitle_profile_for_title(
+        &self,
+        title: &Title,
+    ) -> AppResult<SubtitleLanguageProfile> {
+        Ok(
+            SubtitleProfileResolver::load(self, std::slice::from_ref(&title.id))
+                .await?
+                .for_title(title)
+                .clone(),
+        )
+    }
+
+    /// The key of the providers asked for each facet, as the automatic
+    /// search writes it into backoff rows.
+    async fn subtitle_providers_keys(&self) -> AppResult<HashMap<String, String>> {
+        let mut keys = HashMap::new();
+        let Some(plugin_provider) = self
+            .services
+            .integrations
+            .subtitle_plugin_provider
+            .available()
+        else {
+            return Ok(keys);
+        };
+        let Some(repo) = self
+            .services
+            .integrations
+            .subtitle_provider_configs
+            .available()
+        else {
+            return Ok(keys);
+        };
+        let configs = repo
+            .list(None)
+            .await?
+            .into_iter()
+            .filter(|config| config.is_enabled)
+            .filter(|config| {
+                plugin_provider.supports_catalog_search_for_provider(&config.provider_type)
+            })
+            .collect::<Vec<_>>();
+        for facet in [
+            scryer_domain::MediaFacet::Movie,
+            scryer_domain::MediaFacet::Series,
+            scryer_domain::MediaFacet::Anime,
+        ] {
+            let facet = facet.as_str();
+            keys.insert(
+                facet.to_string(),
+                super::search_backoff::enabled_providers_key(
+                    configs
+                        .iter()
+                        .filter(|config| {
+                            config
+                                .enabled_facets
+                                .iter()
+                                .any(|enabled| enabled.eq_ignore_ascii_case(facet))
+                        })
+                        .map(|config| config.id.as_str()),
+                ),
+            );
+        }
+        Ok(keys)
+    }
+
+    /// Work out the rows of these titles again and write those that
+    /// changed. Returns how many rows were written or removed.
+    pub(crate) async fn recompute_subtitle_missing(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<usize> {
+        if title_ids.is_empty() {
+            return Ok(0);
+        }
+        let repo = self.services.workflow.subtitle_wanted.clone();
+        let mut resolver = SubtitleProfileResolver::without_titles(repo.as_ref()).await?;
+        let providers_keys = self.subtitle_providers_keys().await?;
+        let policy = EmbeddedSubtitlePolicy {
+            count_image_streams: self
+                .subtitle_settings()
+                .await?
+                .count_embedded_image_subtitles,
+        };
+        let mut written = 0;
+        let mut seen = HashSet::new();
+        let title_ids = title_ids
+            .iter()
+            .filter(|id| seen.insert(id.as_str()))
+            .cloned()
+            .collect::<Vec<_>>();
+        for page in title_ids.chunks(SUBTITLE_MISSING_TITLE_PAGE) {
+            resolver.load_titles(repo.as_ref(), page).await?;
+            written += self
+                .recompute_subtitle_missing_page(&resolver, &providers_keys, policy, page)
+                .await?;
+        }
+        Ok(written)
+    }
+
+    async fn recompute_subtitle_missing_page(
+        &self,
+        resolver: &SubtitleProfileResolver,
+        providers_keys: &HashMap<String, String>,
+        policy: EmbeddedSubtitlePolicy,
+        title_ids: &[String],
+    ) -> AppResult<usize> {
+        let repo = &self.services.workflow.subtitle_wanted;
+        let titles = self.services.catalog.titles.get_by_ids(title_ids).await?;
+        let files = if titles.is_empty() {
+            Vec::new()
+        } else {
+            let ids = titles
+                .iter()
+                .map(|title| title.id.clone())
+                .collect::<Vec<_>>();
+            self.services
+                .library
+                .media_files
+                .list_media_files_for_titles(&ids)
+                .await?
+        };
+        let mut file_ids = files.iter().map(|file| file.id.clone()).collect::<Vec<_>>();
+        file_ids.sort();
+        file_ids.dedup();
+        let downloads = self
+            .services
+            .workflow
+            .subtitle_downloads
+            .list_for_media_files(&file_ids)
+            .await?;
+        let backoffs = self
+            .services
+            .workflow
+            .subtitle_downloads
+            .list_search_backoffs_for_media_files(&file_ids)
+            .await?;
+        let episode_titles = files
+            .iter()
+            .filter(|file| file.episode_id.is_some())
+            .map(|file| file.title_id.clone())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let unmonitored = if episode_titles.is_empty() {
+            HashSet::new()
+        } else {
+            self.services
+                .catalog
+                .shows
+                .list_unmonitored_episode_ids_for_titles(&episode_titles)
+                .await?
+                .into_iter()
+                .collect::<HashSet<_>>()
+        };
+        let current = repo.list_subtitle_missing_for_titles(title_ids).await?;
+
+        let mut downloads_by_file: HashMap<&str, Vec<SubtitleDownload>> = HashMap::new();
+        for download in &downloads {
+            downloads_by_file
+                .entry(download.media_file_id.as_str())
+                .or_default()
+                .push(download.clone());
+        }
+        let mut backoffs_by_file: HashMap<&str, Vec<&SubtitleSearchBackoff>> = HashMap::new();
+        for row in &backoffs {
+            backoffs_by_file
+                .entry(row.media_file_id.as_str())
+                .or_default()
+                .push(row);
+        }
+        let mut files_by_title: HashMap<&str, Vec<&TitleMediaFile>> = HashMap::new();
+        for file in &files {
+            files_by_title
+                .entry(file.title_id.as_str())
+                .or_default()
+                .push(file);
+        }
+        let mut computed = Vec::new();
+        for title in &titles {
+            let Some(title_files) = files_by_title.get(title.id.as_str()) else {
+                continue;
+            };
+            computed.extend(missing_rows_for_title(
+                title,
+                resolver.for_title(title),
+                title_files,
+                &unmonitored,
+                &downloads_by_file,
+                &backoffs_by_file,
+                providers_keys
+                    .get(title.facet.as_str())
+                    .map(String::as_str)
+                    .unwrap_or(""),
+                policy,
+            ));
+        }
+        let (upserts, removed) = diff_missing_rows(current, computed);
+        if upserts.is_empty() && removed.is_empty() {
+            return Ok(0);
+        }
+        repo.apply_subtitle_missing_changes(&upserts, &removed)
+            .await?;
+        Ok(upserts.len() + removed.len())
+    }
+
+    /// Ask for these titles' rows to be worked out again by the worker, for
+    /// a change no event reports.
+    pub(crate) async fn mark_subtitle_missing_titles(&self, title_ids: &[String]) {
+        if title_ids.is_empty() {
+            return;
+        }
+        if let Err(error) = self
+            .services
+            .workflow
+            .subtitle_wanted
+            .mark_subtitle_missing_titles(title_ids, request_version(self))
+            .await
+        {
+            tracing::warn!(%error, "failed to mark titles for the missing-subtitle list");
+            return;
+        }
+        self.runtime.plugins.subtitle_missing_wake.notify_one();
+    }
+
+    /// Ask for every title's rows, or one library's, to be worked out again
+    /// by the worker, from the start.
+    pub(crate) async fn request_subtitle_missing_rebuild(&self, library_id: Option<&str>) {
+        if let Err(error) = self
+            .services
+            .workflow
+            .subtitle_wanted
+            .request_subtitle_missing_rebuild(library_id, request_version(self))
+            .await
+        {
+            tracing::warn!(%error, "failed to ask for a missing-subtitle list rebuild");
+            return;
+        }
+        self.runtime.plugins.subtitle_missing_wake.notify_one();
+    }
+
+    /// Work out the titles marked, a page at a time. Returns whether any
+    /// were.
+    pub(crate) async fn process_subtitle_missing_marks(&self) -> AppResult<bool> {
+        let repo = self.services.workflow.subtitle_wanted.clone();
+        let mut worked = false;
+        loop {
+            let marks = repo
+                .list_marked_subtitle_missing_titles(SUBTITLE_MISSING_TITLE_PAGE)
+                .await?;
+            if marks.is_empty() {
+                return Ok(worked);
+            }
+            worked = true;
+            let ids = marks.iter().map(|(id, _)| id.clone()).collect::<Vec<_>>();
+            self.recompute_subtitle_missing(&ids).await?;
+            repo.clear_subtitle_missing_marks(&marks).await?;
+        }
+    }
+
+    /// Work through one page of each rebuild asked for. Returns whether any
+    /// rebuild is left.
+    pub(crate) async fn step_subtitle_missing_rebuilds(&self) -> AppResult<bool> {
+        let repo = self.services.workflow.subtitle_wanted.clone();
+        let rebuilds = repo.list_subtitle_missing_rebuilds().await?;
+        let mut left = false;
+        for rebuild in rebuilds {
+            let ids = self
+                .services
+                .catalog
+                .titles
+                .list_title_ids_after(
+                    rebuild.library_id.as_deref(),
+                    rebuild.after_title_id.as_deref().unwrap_or(""),
+                    SUBTITLE_MISSING_TITLE_PAGE,
+                )
+                .await?;
+            self.recompute_subtitle_missing(&ids).await?;
+            let next = (ids.len() == SUBTITLE_MISSING_TITLE_PAGE)
+                .then(|| ids.last().cloned())
+                .flatten();
+            left |= next.is_some();
+            repo.advance_subtitle_missing_rebuild(&rebuild, next.as_deref())
+                .await?;
+        }
+        Ok(left)
+    }
+
+    /// Work out every title again, a page at a time, writing only rows that
+    /// are wrong, then remove rows whose title is gone. Returns how many rows
+    /// it wrote or removed.
+    pub(crate) async fn repair_subtitle_missing(
+        &self,
+        token: &CancellationToken,
+    ) -> AppResult<usize> {
+        let mut written = self.repair_subtitle_missing_titles(token).await?;
+        written += self.remove_subtitle_missing_orphans(token).await?;
+        Ok(written)
+    }
+
+    /// Rows of titles that no longer exist: a page of stored title ids at a
+    /// time, one batched title read each.
+    async fn remove_subtitle_missing_orphans(&self, token: &CancellationToken) -> AppResult<usize> {
+        let repo = self.services.workflow.subtitle_wanted.clone();
+        let mut after = String::new();
+        let mut written = 0;
+        loop {
+            if token.is_cancelled() {
+                return Ok(written);
+            }
+            let ids = repo
+                .list_subtitle_missing_title_ids_after(&after, SUBTITLE_MISSING_TITLE_PAGE)
+                .await?;
+            let Some(last) = ids.last().cloned() else {
+                return Ok(written);
+            };
+            let present = self
+                .services
+                .catalog
+                .titles
+                .get_by_ids(&ids)
+                .await?
+                .into_iter()
+                .map(|title| title.id)
+                .collect::<HashSet<_>>();
+            let gone = ids
+                .into_iter()
+                .filter(|id| !present.contains(id))
+                .collect::<Vec<_>>();
+            let full = gone.len() + present.len() == SUBTITLE_MISSING_TITLE_PAGE;
+            written += self.recompute_subtitle_missing(&gone).await?;
+            if !full {
+                return Ok(written);
+            }
+            after = last;
+        }
+    }
+
+    async fn repair_subtitle_missing_titles(&self, token: &CancellationToken) -> AppResult<usize> {
+        let mut after = String::new();
+        let mut written = 0;
+        loop {
+            if token.is_cancelled() {
+                return Ok(written);
+            }
+            let ids = self
+                .services
+                .catalog
+                .titles
+                .list_title_ids_after(None, &after, SUBTITLE_MISSING_TITLE_PAGE)
+                .await?;
+            let Some(last) = ids.last().cloned() else {
+                return Ok(written);
+            };
+            written += self.recompute_subtitle_missing(&ids).await?;
+            if ids.len() < SUBTITLE_MISSING_TITLE_PAGE {
+                return Ok(written);
+            }
+            after = last;
+        }
+    }
+}
+
+/// The titles a batch of events names.
+fn titles_named_by(events: &[DomainEvent]) -> Vec<String> {
+    let mut titles = BTreeSet::new();
+    for event in events {
+        if let Some(title_id) = &event.title_id {
+            titles.insert(title_id.clone());
+        }
+        match &event.payload {
+            DomainEventPayload::FilmFileLinked(data)
+            | DomainEventPayload::FilmFileLinkBroken(data)
+            | DomainEventPayload::FilmFileLinkCleared(data) => {
+                titles.insert(data.other_title_id.clone());
+            }
+            DomainEventPayload::LibraryScanTitleDiscovered(data) => {
+                titles.insert(data.title_id.clone());
+            }
+            _ => {}
+        }
+    }
+    titles.into_iter().collect()
+}
+
+/// Read the events after `offset` and work out the titles they name. Returns
+/// the sequence read up to.
+async fn drain_subtitle_missing_events(app: &AppUseCase, mut offset: i64) -> AppResult<i64> {
+    let events = app.services.events.domain_events.clone();
+    loop {
+        let batch = events
+            .list(&DomainEventFilter {
+                event_types: Some(SUBTITLE_MISSING_EVENT_TYPES.to_vec()),
+                after_sequence: Some(offset),
+                limit: SUBTITLE_MISSING_EVENT_PAGE,
+                ..Default::default()
+            })
+            .await?;
+        let Some(last) = batch.iter().map(|event| event.sequence).max() else {
+            return Ok(offset);
+        };
+        app.recompute_subtitle_missing(&titles_named_by(&batch))
+            .await?;
+        offset = last;
+        events
+            .set_subscriber_offset(SUBTITLE_MISSING_SUBSCRIBER, offset)
+            .await?;
+        if batch.len() < SUBTITLE_MISSING_EVENT_PAGE {
+            return Ok(offset);
+        }
+    }
+}
+
+/// Keep the missing-subtitle list current: events, marks and rebuilds as
+/// they come, and a repair pass once a day.
+pub async fn start_subtitle_missing_worker(app: AppUseCase, token: CancellationToken) {
+    let events = app.services.events.domain_events.clone();
+    let mut event_rx = app.runtime.events.domain_event_broadcast.subscribe();
+    let wake = app.runtime.plugins.subtitle_missing_wake.clone();
+    // A fresh install starts at the head of the log: the rebuild the
+    // migration asked for covers everything before it.
+    let mut offset = match events
+        .get_subscriber_offset(SUBTITLE_MISSING_SUBSCRIBER)
+        .await
+    {
+        Ok(0) => match events.latest_sequence().await {
+            Ok(latest) => {
+                let _ = events
+                    .set_subscriber_offset(SUBTITLE_MISSING_SUBSCRIBER, latest)
+                    .await;
+                latest
+            }
+            Err(_) => 0,
+        },
+        Ok(sequence) => sequence,
+        Err(error) => {
+            tracing::warn!(%error, "failed to load the missing-subtitle event offset; starting at 0");
+            0
+        }
+    };
+    let mut next_repair = tokio::time::Instant::now() + SUBTITLE_MISSING_REPAIR_EVERY;
+    let mut work = true;
+    loop {
+        if work {
+            let result = async {
+                offset = drain_subtitle_missing_events(&app, offset).await?;
+                app.process_subtitle_missing_marks().await?;
+                app.step_subtitle_missing_rebuilds().await
+            }
+            .await;
+            match result {
+                // A rebuild with pages left goes on at once, after any
+                // events that came meanwhile.
+                Ok(more) => work = more,
+                Err(error) => {
+                    tracing::warn!(%error, "missing-subtitle list update failed; will retry");
+                    tokio::select! {
+                        _ = token.cancelled() => return,
+                        _ = tokio::time::sleep(SUBTITLE_MISSING_RETRY_DELAY) => {}
+                    }
+                    work = true;
+                    continue;
+                }
+            }
+            if work {
+                tokio::task::yield_now().await;
+                continue;
+            }
+        }
+        tokio::select! {
+            _ = token.cancelled() => return,
+            _ = wake.notified() => work = true,
+            result = event_rx.recv() => match result {
+                Ok(high_water) => work = high_water > offset,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => work = true,
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+            },
+            _ = tokio::time::sleep_until(next_repair) => {
+                match app.repair_subtitle_missing(&token).await {
+                    Ok(0) => {}
+                    Ok(written) => tracing::info!(written, "repaired the missing-subtitle list"),
+                    Err(error) => tracing::warn!(%error, "missing-subtitle list repair failed"),
+                }
+                next_repair = tokio::time::Instant::now() + SUBTITLE_MISSING_REPAIR_EVERY;
+            }
+        }
+    }
+}
+
+/// Profiles, assignments and the missing list kept in memory, for tests and
+/// for an app built without a database.
+#[derive(Default)]
+pub struct InMemorySubtitleWantedRepository {
+    state: Mutex<InMemoryWantedState>,
+}
+
+#[derive(Default)]
+struct InMemoryWantedState {
+    profiles: Vec<SubtitleLanguageProfile>,
+    libraries: HashMap<String, String>,
+    titles: HashMap<String, String>,
+    missing: HashMap<String, SubtitleMissingRow>,
+    marks: HashMap<String, i64>,
+    rebuilds: HashMap<String, SubtitleMissingRebuild>,
+    writes: usize,
+}
+
+impl InMemorySubtitleWantedRepository {
+    fn state(&self) -> std::sync::MutexGuard<'_, InMemoryWantedState> {
+        self.state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// How many write calls changed something, for tests of idle passes.
+    pub fn writes(&self) -> usize {
+        self.state().writes
+    }
+
+    /// Every stored missing row, for tests.
+    pub fn missing_rows(&self) -> Vec<SubtitleMissingRow> {
+        let mut rows = self.state().missing.values().cloned().collect::<Vec<_>>();
+        rows.sort_by(|a, b| a.media_file_id.cmp(&b.media_file_id));
+        rows
+    }
+}
+
+/// The key a rebuild is stored under: every title, or one library's.
+pub fn rebuild_scope(library_id: Option<&str>) -> String {
+    library_id.map_or_else(|| "all".to_string(), |id| format!("library:{id}"))
+}
+
+#[async_trait]
+impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
+    async fn list_subtitle_profiles(&self) -> AppResult<Vec<SubtitleLanguageProfile>> {
+        let mut profiles = self.state().profiles.clone();
+        if !profiles.iter().any(SubtitleLanguageProfile::is_default) {
+            profiles.push(SubtitleLanguageProfile::empty_default());
+        }
+        profiles.sort_by(|a, b| {
+            b.is_default()
+                .cmp(&a.is_default())
+                .then_with(|| a.name.cmp(&b.name))
+        });
+        Ok(profiles)
+    }
+
+    async fn save_subtitle_profile(&self, profile: &SubtitleLanguageProfile) -> AppResult<()> {
+        let mut state = self.state();
+        if state
+            .profiles
+            .iter()
+            .any(|existing| existing.id != profile.id && existing.name == profile.name)
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::subtitles::PROFILE_NAME_TAKEN,
+                "another subtitle language profile has this name",
+            ));
+        }
+        state.profiles.retain(|existing| existing.id != profile.id);
+        state.profiles.push(profile.clone());
+        state.writes += 1;
+        Ok(())
+    }
+
+    async fn delete_subtitle_profile(&self, profile_id: &str) -> AppResult<bool> {
+        let mut state = self.state();
+        let before = state.profiles.len();
+        state.profiles.retain(|profile| profile.id != profile_id);
+        let deleted = state.profiles.len() != before;
+        state.writes += usize::from(deleted);
+        Ok(deleted)
+    }
+
+    async fn count_subtitle_profile_users(&self, profile_id: &str) -> AppResult<i64> {
+        let state = self.state();
+        Ok((state
+            .libraries
+            .values()
+            .filter(|id| *id == profile_id)
+            .count()
+            + state.titles.values().filter(|id| *id == profile_id).count()) as i64)
+    }
+
+    async fn list_library_subtitle_profiles(&self) -> AppResult<Vec<(String, String)>> {
+        Ok(self
+            .state()
+            .libraries
+            .iter()
+            .map(|(library, profile)| (library.clone(), profile.clone()))
+            .collect())
+    }
+
+    async fn set_library_subtitle_profile(
+        &self,
+        library_id: &str,
+        profile_id: Option<&str>,
+    ) -> AppResult<()> {
+        let mut state = self.state();
+        match profile_id {
+            Some(profile_id) => state
+                .libraries
+                .insert(library_id.to_string(), profile_id.to_string()),
+            None => state.libraries.remove(library_id),
+        };
+        state.writes += 1;
+        Ok(())
+    }
+
+    async fn list_title_subtitle_profiles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        let state = self.state();
+        Ok(title_ids
+            .iter()
+            .filter_map(|id| {
+                state
+                    .titles
+                    .get(id)
+                    .map(|profile| (id.clone(), profile.clone()))
+            })
+            .collect())
+    }
+
+    async fn set_title_subtitle_profile(
+        &self,
+        title_id: &str,
+        profile_id: Option<&str>,
+    ) -> AppResult<()> {
+        let mut state = self.state();
+        match profile_id {
+            Some(profile_id) => state
+                .titles
+                .insert(title_id.to_string(), profile_id.to_string()),
+            None => state.titles.remove(title_id),
+        };
+        state.writes += 1;
+        Ok(())
+    }
+
+    async fn list_subtitle_missing_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<SubtitleMissingRow>> {
+        let ids = title_ids.iter().collect::<HashSet<_>>();
+        Ok(self
+            .state()
+            .missing
+            .values()
+            .filter(|row| ids.contains(&row.title_id))
+            .cloned()
+            .collect())
+    }
+
+    async fn list_subtitle_missing_title_ids_after(
+        &self,
+        after: &str,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        let ids = self
+            .state()
+            .missing
+            .values()
+            .filter(|row| row.title_id.as_str() > after)
+            .map(|row| row.title_id.clone())
+            .collect::<BTreeSet<_>>();
+        Ok(ids.into_iter().take(limit).collect())
+    }
+
+    async fn apply_subtitle_missing_changes(
+        &self,
+        upserts: &[SubtitleMissingRow],
+        removed: &[String],
+    ) -> AppResult<()> {
+        if upserts.is_empty() && removed.is_empty() {
+            return Ok(());
+        }
+        let mut state = self.state();
+        for id in removed {
+            state.missing.remove(id);
+        }
+        for row in upserts {
+            state.missing.insert(row.media_file_id.clone(), row.clone());
+        }
+        state.writes += 1;
+        Ok(())
+    }
+
+    async fn list_due_subtitle_missing(
+        &self,
+        facet: &str,
+        now: DateTime<Utc>,
+        after: Option<&SubtitleMissingCursor>,
+        limit: usize,
+    ) -> AppResult<Vec<SubtitleMissingRow>> {
+        let mut rows = self
+            .state()
+            .missing
+            .values()
+            .filter(|row| row.monitored && row.facet == facet && row.due_at <= now)
+            .filter(|row| {
+                after.is_none_or(|after| {
+                    (row.due_at, row.media_file_id.as_str())
+                        > (after.due_at, after.media_file_id.as_str())
+                })
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        rows.sort_by(|a, b| (a.due_at, &a.media_file_id).cmp(&(b.due_at, &b.media_file_id)));
+        rows.truncate(limit);
+        Ok(rows)
+    }
+
+    async fn set_subtitle_missing_due_at(
+        &self,
+        media_file_id: &str,
+        due_at: DateTime<Utc>,
+    ) -> AppResult<()> {
+        let mut state = self.state();
+        if let Some(row) = state.missing.get_mut(media_file_id) {
+            row.due_at = due_at;
+            state.writes += 1;
+        }
+        Ok(())
+    }
+
+    async fn mark_subtitle_missing_titles(
+        &self,
+        title_ids: &[String],
+        version: i64,
+    ) -> AppResult<()> {
+        let mut state = self.state();
+        for id in title_ids {
+            state.marks.insert(id.clone(), version);
+        }
+        state.writes += 1;
+        Ok(())
+    }
+
+    async fn list_marked_subtitle_missing_titles(
+        &self,
+        limit: usize,
+    ) -> AppResult<Vec<(String, i64)>> {
+        let mut marks = self
+            .state()
+            .marks
+            .iter()
+            .map(|(id, version)| (id.clone(), *version))
+            .collect::<Vec<_>>();
+        marks.sort();
+        marks.truncate(limit);
+        Ok(marks)
+    }
+
+    async fn clear_subtitle_missing_marks(&self, marks: &[(String, i64)]) -> AppResult<()> {
+        let mut state = self.state();
+        for (id, version) in marks {
+            if state.marks.get(id) == Some(version) {
+                state.marks.remove(id);
+            }
+        }
+        Ok(())
+    }
+
+    async fn request_subtitle_missing_rebuild(
+        &self,
+        library_id: Option<&str>,
+        version: i64,
+    ) -> AppResult<()> {
+        let mut state = self.state();
+        state.rebuilds.insert(
+            rebuild_scope(library_id),
+            SubtitleMissingRebuild {
+                library_id: library_id.map(str::to_string),
+                after_title_id: None,
+                version,
+            },
+        );
+        state.writes += 1;
+        Ok(())
+    }
+
+    async fn list_subtitle_missing_rebuilds(&self) -> AppResult<Vec<SubtitleMissingRebuild>> {
+        Ok(self.state().rebuilds.values().cloned().collect())
+    }
+
+    async fn advance_subtitle_missing_rebuild(
+        &self,
+        rebuild: &SubtitleMissingRebuild,
+        after_title_id: Option<&str>,
+    ) -> AppResult<()> {
+        let mut state = self.state();
+        let scope = rebuild_scope(rebuild.library_id.as_deref());
+        let Some(current) = state.rebuilds.get_mut(&scope) else {
+            return Ok(());
+        };
+        if current.version != rebuild.version {
+            return Ok(());
+        }
+        match after_title_id {
+            Some(after) => current.after_title_id = Some(after.to_string()),
+            None => {
+                state.rebuilds.remove(&scope);
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+impl AppUseCase {
+    /// Bring the stored list up to date with everything the test changed,
+    /// then run one automatic search cycle over it.
+    pub(crate) async fn run_subtitle_search_job_settled(&self) -> AppResult<String> {
+        self.repair_subtitle_missing(&CancellationToken::new())
+            .await?;
+        self.run_subtitle_search_job().await
+    }
+
+    /// Do what the worker does once: read the events after its offset, then
+    /// the marks, then every rebuild page.
+    pub(crate) async fn settle_subtitle_missing(&self) -> AppResult<()> {
+        let offset = self
+            .services
+            .events
+            .domain_events
+            .get_subscriber_offset(SUBTITLE_MISSING_SUBSCRIBER)
+            .await?;
+        drain_subtitle_missing_events(self, offset).await?;
+        self.process_subtitle_missing_marks().await?;
+        while self.step_subtitle_missing_rebuilds().await? {}
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use scryer_domain::{DomainEventStream, FilmFileLinkEventData};
+
+    /// Every change the list follows through the event log names the title
+    /// it works out again; a film link names both titles.
+    #[test]
+    fn the_events_the_list_follows_name_their_titles() {
+        for event_type in [
+            DomainEventType::ImportCompleted,
+            DomainEventType::MediaFileImported,
+            DomainEventType::MediaFileAnalyzed,
+            DomainEventType::MediaFileRenamed,
+            DomainEventType::MediaFileReassigned,
+            DomainEventType::MediaFileDeleted,
+            DomainEventType::MediaFileRestored,
+            DomainEventType::MediaFileUpgraded,
+            DomainEventType::FilmFileLinked,
+            DomainEventType::FilmFileLinkBroken,
+            DomainEventType::FilmFileLinkCleared,
+            DomainEventType::SubtitleDownloaded,
+            DomainEventType::SubtitleDeleted,
+            DomainEventType::SubtitleBlocklisted,
+            DomainEventType::TitleAdded,
+            DomainEventType::TitleUpdated,
+            DomainEventType::TitleDeleted,
+            DomainEventType::LibraryScanTitleDiscovered,
+        ] {
+            assert!(
+                SUBTITLE_MISSING_EVENT_TYPES.contains(&event_type),
+                "{event_type:?} is not followed"
+            );
+        }
+
+        let link = FilmFileLinkEventData {
+            title: scryer_domain::TitleContextSnapshot {
+                title_name: "Harbor Lantern".to_string(),
+                facet: scryer_domain::MediaFacet::Series,
+                external_ids: Default::default(),
+                poster_url: None,
+                year: None,
+            },
+            series_movie_link_id: "link-1".to_string(),
+            other_title_id: "title-film".to_string(),
+            other_title_name: "Lumen Drift".to_string(),
+            reason: None,
+        };
+        let event = DomainEvent {
+            sequence: 1,
+            event_id: "event-1".to_string(),
+            occurred_at: Utc::now(),
+            actor_kind: scryer_domain::DomainEventActorKind::System,
+            actor_user_id: None,
+            actor_display_name: String::new(),
+            title_id: Some("title-series".to_string()),
+            facet: None,
+            correlation_id: None,
+            causation_id: None,
+            schema_version: 1,
+            stream: DomainEventStream::Title {
+                title_id: "title-series".to_string(),
+            },
+            payload: DomainEventPayload::FilmFileLinked(link),
+        };
+        assert_eq!(
+            titles_named_by(&[event]),
+            vec!["title-film".to_string(), "title-series".to_string()]
+        );
+    }
+}

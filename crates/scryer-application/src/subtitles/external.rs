@@ -348,6 +348,11 @@ pub(crate) async fn reconcile_external_subtitles_for_media_file_with_cache(
         }
     }
 
+    // Sidecars found or gone on disk raise no event of their own.
+    if changed {
+        app.mark_subtitle_missing_titles(&[title_id.to_string()])
+            .await;
+    }
     Ok(changed)
 }
 

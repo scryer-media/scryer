@@ -20,9 +20,7 @@ use crate::subtitles::scoring::{
 use crate::subtitles::search::SubtitleSearchOrchestrator;
 use crate::subtitles::search_backoff::{self, SubtitleSearchBackoff, SubtitleSearchBackoffKey};
 use crate::subtitles::sync;
-use crate::subtitles::wanted::{
-    EmbeddedSubtitlePolicy, SubtitleLanguagePref, compute_missing_subtitles_from_streams,
-};
+use crate::subtitles::wanted::{EmbeddedSubtitlePolicy, SubtitleLanguagePref};
 use crate::{
     AccountQuotaKey, AppError, AppResult, AppUseCase, EstimatedCost, JobKey, JobTriggerSource,
     ParsedReleaseMetadata, RateLimitCooldownAction, RateLimitSignal, SchedulerAdmission,
@@ -98,10 +96,10 @@ pub struct SubtitleSearchOutcome {
     pub results: Vec<SubtitleMatch>,
 }
 
-/// The wanted languages an administrator configured, in configured order.
-fn configured_wanted_languages(settings: &AppSubtitleSettings) -> Vec<String> {
-    let mut languages = Vec::with_capacity(settings.languages.len());
-    for language in &settings.languages {
+/// The wanted languages of a profile, in profile order, each once.
+fn configured_wanted_languages(wanted: &[SubtitleLanguagePref]) -> Vec<String> {
+    let mut languages = Vec::with_capacity(wanted.len());
+    for language in wanted {
         let code = language.code.trim();
         if code.is_empty() || languages.iter().any(|seen| seen == code) {
             continue;
@@ -1189,7 +1187,9 @@ impl AppUseCase {
         .await?;
         let settings = self.subtitle_settings().await?;
 
-        let available_languages = configured_wanted_languages(&settings);
+        let available_languages = configured_wanted_languages(
+            &self.subtitle_profile_for_title(&title).await?.languages(),
+        );
         let language = language
             .map(str::trim)
             .filter(|value| !value.is_empty())
@@ -2420,7 +2420,7 @@ fn build_subtitle_query(
     }
 }
 
-fn embedded_subtitle_streams(
+pub(crate) fn embedded_subtitle_streams(
     media_file: &crate::TitleMediaFile,
 ) -> Vec<crate::SubtitleStreamDetail> {
     if !media_file.subtitle_streams.is_empty() {
@@ -2456,11 +2456,6 @@ pub(crate) async fn run_subtitle_search_for_file(
         return Ok(());
     }
 
-    let wanted_languages: Vec<SubtitleLanguagePref> = settings.languages.clone();
-    if wanted_languages.is_empty() {
-        return Ok(());
-    }
-
     let title = app
         .services
         .catalog
@@ -2473,6 +2468,14 @@ pub(crate) async fn run_subtitle_search_for_file(
                 "title not found",
             )
         })?;
+    if app
+        .subtitle_profile_for_title(&title)
+        .await?
+        .items
+        .is_empty()
+    {
+        return Ok(());
+    }
     let monitored_only = trigger == SubtitleFileSearchTrigger::Import;
     if monitored_only && !title.monitored {
         return Ok(());
@@ -2527,49 +2530,14 @@ async fn carries_only_unmonitored_episodes(
     Ok(episode_ids.iter().all(|id| unmonitored.contains(id)))
 }
 
-/// The files of one title whose episodes are all unmonitored, from its file
-/// rows, which hold one row for each episode a file carries.
-async fn files_with_only_unmonitored_episodes(
-    app: &AppUseCase,
-    rows: &[TitleMediaFile],
-) -> AppResult<HashSet<String>> {
-    let Some(title_id) = rows
-        .iter()
-        .find(|row| row.episode_id.is_some())
-        .map(|row| row.title_id.as_str())
-    else {
-        return Ok(HashSet::new());
-    };
-    let unmonitored: HashSet<String> = app
-        .services
-        .catalog
-        .shows
-        .list_unmonitored_episode_ids(title_id)
-        .await?
-        .into_iter()
-        .collect();
-    let searched: HashSet<&str> = rows
-        .iter()
-        .filter(|row| {
-            row.episode_id
-                .as_ref()
-                .is_none_or(|id| !unmonitored.contains(id))
-        })
-        .map(|row| row.id.as_str())
-        .collect();
-    Ok(rows
-        .iter()
-        .filter(|row| !searched.contains(row.id.as_str()))
-        .map(|row| row.id.clone())
-        .collect())
-}
-
 #[path = "batch.rs"]
 mod batch;
 
 #[derive(Default)]
 struct AutomaticSubtitleSearch {
     providers: Option<Vec<PluginSubtitleProviderAdapter>>,
+    /// The profiles of the titles a cycle page covers, read once per page.
+    profiles: Option<crate::subtitles::missing::SubtitleProfileResolver>,
     circuit: SubtitleProviderCircuit,
     unusable_files: HashSet<(String, String)>,
     backoffs: SubtitleSearchBackoffCache,
@@ -2754,7 +2722,11 @@ async fn search_automatic_subtitles_for_file(
         ));
     }
     let settings = app.subtitle_settings().await?;
-    if !settings.enabled || settings.languages.is_empty() {
+    let profile = match &search.profiles {
+        Some(resolver) if resolver.covers(&title.id) => resolver.for_title(title).clone(),
+        _ => app.subtitle_profile_for_title(title).await?,
+    };
+    if !settings.enabled || profile.items.is_empty() {
         return Err(AppError::validation_refused(
             crate::error_reasons::subtitles::BATCH_DISABLED,
             "Subtitle search is disabled or no languages are configured",
@@ -2764,7 +2736,7 @@ async fn search_automatic_subtitles_for_file(
     let include_machine = settings.include_machine_translated;
     let min_score_series = settings.minimum_score_series;
     let min_score_movie = settings.minimum_score_movie;
-    let wanted_languages = &settings.languages;
+    let wanted_languages = &profile.languages();
     let sync_settings = read_subtitle_sync_settings(&settings);
 
     let existing = app
@@ -2776,8 +2748,8 @@ async fn search_automatic_subtitles_for_file(
 
     let embedded = embedded_subtitle_streams(mf);
 
-    let missing = compute_missing_subtitles_from_streams(
-        wanted_languages,
+    let missing = profile.missing_for_file(
+        &mf.audio_languages,
         &existing,
         &embedded,
         EmbeddedSubtitlePolicy {
@@ -3247,12 +3219,15 @@ fn best_automatic_subtitle<'a>(
 }
 
 /// Run a single subtitle search cycle across all monitored titles.
+/// Rows of the stored missing list one cycle page covers.
+const SUBTITLE_CYCLE_PAGE: usize = 200;
+
 async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
     let settings = app.subtitle_settings().await?;
-    if !settings.enabled || settings.languages.is_empty() {
+    if !settings.enabled {
         return Ok(());
     }
-    // Resolve once before walking the library. An unavailable provider must not
+    // Resolve once before walking the list. An unavailable provider must not
     // repeat initialization for every file in a periodic cycle.
     let providers = match configured_runtime_subtitle_providers(app, &settings).await {
         Ok(providers) => providers,
@@ -3261,12 +3236,6 @@ async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
             return Ok(());
         }
     };
-    let titles = app
-        .services
-        .catalog
-        .titles
-        .list_for_matching(None, None)
-        .await?;
     let circuit = SubtitleProviderCircuit::with_probation(std::mem::take(
         &mut *app
             .runtime
@@ -3280,49 +3249,110 @@ async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
         circuit,
         ..Default::default()
     };
-    // A facet turned off for the instance is frozen: no subtitles are fetched
-    // for its titles.
-    let disabled_facets = app.disabled_facets().await?;
-    'titles: for title in titles
-        .iter()
-        .filter(|title| title.monitored && !disabled_facets.contains(&title.facet))
-    {
-        let media_files = app
-            .services
-            .library
-            .media_files
-            .list_media_files_for_title(&title.id)
-            .await?;
-        let unmonitored = files_with_only_unmonitored_episodes(app, &media_files).await?;
-        search
-            .backoffs
-            .start_title(media_files.iter().map(|file| file.id.clone()).collect());
-        for mf in media_files
-            .iter()
-            .filter(|file| !unmonitored.contains(&file.id))
-        {
-            if app.restore_coordinator().shutdown_workers.is_cancelled() {
-                return Ok(());
-            }
-            if search.providers.as_ref().is_some_and(|providers| {
-                providers
-                    .iter()
-                    .all(|provider| search.circuit.is_open(&provider.config_id))
-            }) {
-                break 'titles;
-            }
-            if let Err(error) =
-                search_automatic_subtitles_for_file(app, title, mf, None, &mut search).await
-            {
-                warn!(%error, media_file_id = %mf.id, "automatic subtitle search failed");
-            }
-        }
-    }
+    let result = walk_due_subtitle_rows(app, &mut search).await;
     *app.runtime
         .plugins
         .subtitle_providers_on_probation
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = search.circuit.into_probation();
+    result
+}
+
+/// Search the files the stored list says are due, a page at a time, facet by
+/// facet. A facet turned off for the instance is frozen: no subtitles are
+/// fetched for its titles. Each page's titles are worked out again after it,
+/// which moves the rows of files still missing a language past their new
+/// backoff.
+async fn walk_due_subtitle_rows(
+    app: &AppUseCase,
+    search: &mut AutomaticSubtitleSearch,
+) -> AppResult<()> {
+    let disabled_facets = app.disabled_facets().await?;
+    let repo = app.services.workflow.subtitle_wanted.clone();
+    let now = app.runtime.environment.now();
+    for facet in [
+        scryer_domain::MediaFacet::Movie,
+        scryer_domain::MediaFacet::Series,
+        scryer_domain::MediaFacet::Anime,
+    ] {
+        if disabled_facets.contains(&facet) {
+            continue;
+        }
+        let mut after: Option<crate::subtitles::missing::SubtitleMissingCursor> = None;
+        loop {
+            let rows = repo
+                .list_due_subtitle_missing(facet.as_str(), now, after.as_ref(), SUBTITLE_CYCLE_PAGE)
+                .await?;
+            let Some(last) = rows.last() else {
+                break;
+            };
+            after = Some(last.into());
+            let mut title_ids = rows
+                .iter()
+                .map(|row| row.title_id.clone())
+                .collect::<Vec<_>>();
+            title_ids.sort();
+            title_ids.dedup();
+            let titles = app
+                .services
+                .catalog
+                .titles
+                .get_by_ids(&title_ids)
+                .await?
+                .into_iter()
+                .map(|title| (title.id.clone(), title))
+                .collect::<HashMap<_, _>>();
+            let files = app
+                .services
+                .library
+                .media_files
+                .list_media_files_for_titles(&title_ids)
+                .await?;
+            let mut files_by_id: HashMap<&str, &TitleMediaFile> = HashMap::new();
+            for file in &files {
+                files_by_id.entry(file.id.as_str()).or_insert(file);
+            }
+            search.profiles = Some(
+                crate::subtitles::missing::SubtitleProfileResolver::load(app, &title_ids).await?,
+            );
+            search
+                .backoffs
+                .start_title(rows.iter().map(|row| row.media_file_id.clone()).collect());
+            let mut stopped = false;
+            for row in &rows {
+                if app.restore_coordinator().shutdown_workers.is_cancelled() {
+                    return Ok(());
+                }
+                if search.providers.as_ref().is_some_and(|providers| {
+                    providers
+                        .iter()
+                        .all(|provider| search.circuit.is_open(&provider.config_id))
+                }) {
+                    stopped = true;
+                    break;
+                }
+                let (Some(title), Some(mf)) = (
+                    titles.get(&row.title_id),
+                    files_by_id.get(row.media_file_id.as_str()),
+                ) else {
+                    continue;
+                };
+                if let Err(error) =
+                    search_automatic_subtitles_for_file(app, title, mf, None, search).await
+                {
+                    warn!(%error, media_file_id = %mf.id, "automatic subtitle search failed");
+                }
+            }
+            search.profiles = None;
+            app.recompute_subtitle_missing(&title_ids).await?;
+            if stopped {
+                return Ok(());
+            }
+            if rows.len() < SUBTITLE_CYCLE_PAGE {
+                break;
+            }
+        }
+    }
     Ok(())
 }
 

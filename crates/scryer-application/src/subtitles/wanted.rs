@@ -107,7 +107,7 @@ impl<'de> serde::Deserialize<'de> for SubtitleHearingImpaired {
 }
 
 /// Language preference for subtitle downloading.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SubtitleLanguagePref {
     /// ISO 639-2 code (e.g., "eng").
     pub code: String,

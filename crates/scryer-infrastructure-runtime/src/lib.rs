@@ -127,7 +127,7 @@ pub(crate) use scryer_infrastructure_library::media::{
         scan_unmatched_store::LibraryScanUnmatchedStore,
         state_store::{
             BlocklistStore, HousekeepingStore, LibraryProbeStore, PendingReleaseStore,
-            SubtitleDownloadStore, WantedStore,
+            SubtitleDownloadStore, SubtitleWantedStore, WantedStore,
         },
         store::LibraryStore,
         title_merge_store::TitleMergeStore,

@@ -5472,6 +5472,19 @@ pub mod subtitles {
     /// A subtitle Scryer did not download already sits where the download
     /// would be saved, and Scryer does not overwrite it.
     pub const EXISTING_SUBTITLE_NOT_DOWNLOADED: &str = "SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED";
+    /// No subtitle language profile has this id.
+    pub const PROFILE_NOT_FOUND: &str = "SUBTITLES_PROFILE_NOT_FOUND";
+    /// A library or title uses the subtitle language profile, so it is not
+    /// deleted.
+    pub const PROFILE_IN_USE: &str = "SUBTITLES_PROFILE_IN_USE";
+    /// The default subtitle language profile cannot be deleted.
+    pub const PROFILE_DEFAULT_NOT_DELETABLE: &str = "SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE";
+    /// A subtitle language profile needs a name.
+    pub const PROFILE_NAME_REQUIRED: &str = "SUBTITLES_PROFILE_NAME_REQUIRED";
+    /// Another subtitle language profile already has this name.
+    pub const PROFILE_NAME_TAKEN: &str = "SUBTITLES_PROFILE_NAME_TAKEN";
+    /// The profile's cutoff names a language the profile does not list.
+    pub const PROFILE_CUTOFF_NOT_IN_PROFILE: &str = "SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BATCH_SELECTION_INVALID,
@@ -5505,6 +5518,12 @@ pub mod subtitles {
         ARCHIVE_PLUGIN_OUTPUT_ESCAPED_OUTPUT_ROOT,
         SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT,
         EXISTING_SUBTITLE_NOT_DOWNLOADED,
+        PROFILE_NOT_FOUND,
+        PROFILE_IN_USE,
+        PROFILE_DEFAULT_NOT_DELETABLE,
+        PROFILE_NAME_REQUIRED,
+        PROFILE_NAME_TAKEN,
+        PROFILE_CUTOFF_NOT_IN_PROFILE,
     ];
 }
 

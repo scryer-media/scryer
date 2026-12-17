@@ -1411,14 +1411,6 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_SUBTITLES,
             scope: SETTINGS_SCOPE_SYSTEM,
-            key_name: "subtitles.languages",
-            data_type: "json",
-            default_value_json: "[]",
-            is_sensitive: false,
-        },
-        ServiceSettingSeed {
-            category: SETTINGS_CATEGORY_SUBTITLES,
-            scope: SETTINGS_SCOPE_SYSTEM,
             key_name: "subtitles.auto_download_on_import",
             data_type: "boolean",
             default_value_json: "false",

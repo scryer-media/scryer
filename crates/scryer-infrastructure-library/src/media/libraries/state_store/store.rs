@@ -4392,6 +4392,37 @@ impl SubtitleDownloadRepository for SubtitleDownloadStore {
         Ok(())
     }
 
+    async fn list_for_media_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<SubtitleDownload>> {
+        if media_file_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let exec = self.datastore.read_exec();
+        let (ids, per_statement) = id_list_statements(
+            media_file_ids,
+            1,
+            0,
+            max_binds(&exec),
+            SEARCH_BACKOFF_ID_CHUNK,
+        );
+        let mut downloads = Vec::new();
+        for chunk in ids.chunks(per_statement) {
+            let sql = format!(
+                "SELECT {SUBTITLE_DOWNLOAD_COLUMNS}
+                   FROM subtitle_downloads
+                  WHERE media_file_id IN ({})
+                  ORDER BY media_file_id, downloaded_at DESC",
+                placeholders(chunk.len())
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            downloads
+                .extend(fetch_subtitle_downloads(self.datastore.read_exec(), &sql, &args).await?);
+        }
+        Ok(downloads)
+    }
+
     async fn list_search_backoffs_for_media_files(
         &self,
         media_file_ids: &[String],

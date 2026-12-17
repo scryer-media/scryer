@@ -350,8 +350,10 @@ impl AppUseCase {
         let subtitle_settings = self.subtitle_settings().await?;
         let subtitles = HttpSubtitlePreferences {
             enabled: subtitle_settings.enabled,
-            languages: subtitle_settings
-                .languages
+            languages: self
+                .subtitle_profile_for_title(&request.title)
+                .await?
+                .languages()
                 .iter()
                 .map(|language| language.code.clone())
                 .collect(),

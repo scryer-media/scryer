@@ -1612,7 +1612,7 @@ async fn subtitle_batch_validates_selection_and_permissions_before_acceptance() 
     app.upsert_system_setting_json("subtitles.enabled", &true, None)
         .await
         .unwrap();
-    app.upsert_system_setting_json("subtitles.languages", &Vec::<String>::new(), None)
+    app.save_default_subtitle_languages(Vec::new())
         .await
         .unwrap();
     assert_eq!(
@@ -1750,15 +1750,11 @@ async fn subtitle_batch_rechecks_current_settings_and_file_state_after_waiting()
         .start_episode_subtitle_search(&fixture.admin, &title_id, episodes[..2].to_vec())
         .await
         .unwrap();
-    app.upsert_system_setting_json(
-        "subtitles.languages",
-        &vec![crate::subtitles::wanted::SubtitleLanguagePref {
-            code: "eng".into(),
-            forced: false,
-            hearing_impaired: crate::subtitles::wanted::SubtitleHearingImpaired::Exclude,
-        }],
-        None,
-    )
+    app.save_default_subtitle_languages(vec![crate::subtitles::wanted::SubtitleLanguagePref {
+        code: "eng".into(),
+        forced: false,
+        hearing_impaired: crate::subtitles::wanted::SubtitleHearingImpaired::Exclude,
+    }])
     .await
     .unwrap();
     drop(guard);
@@ -1796,15 +1792,11 @@ async fn subtitle_batch_applies_forced_preferences() {
     let (fixture, title_id, episodes) = seed_subtitle_batch().await;
     let app = &fixture.app;
     let mut events = app.runtime.jobs.job_run_tracker.subscribe();
-    app.upsert_system_setting_json(
-        "subtitles.languages",
-        &vec![crate::subtitles::wanted::SubtitleLanguagePref {
-            code: "swe".into(),
-            forced: true,
-            hearing_impaired: crate::subtitles::wanted::SubtitleHearingImpaired::Exclude,
-        }],
-        None,
-    )
+    app.save_default_subtitle_languages(vec![crate::subtitles::wanted::SubtitleLanguagePref {
+        code: "swe".into(),
+        forced: true,
+        hearing_impaired: crate::subtitles::wanted::SubtitleHearingImpaired::Exclude,
+    }])
     .await
     .unwrap();
     let run = app
@@ -1948,7 +1940,8 @@ async fn subtitle_batch_and_periodic_cycle_share_file_deduplication() {
         .await
         .unwrap();
     let periodic_app = app.clone();
-    let periodic = tokio::spawn(async move { periodic_app.run_subtitle_search_job().await });
+    let periodic =
+        tokio::spawn(async move { periodic_app.run_subtitle_search_job_settled().await });
     drop(guard);
     let done = wait_subtitle_batch(&mut events, &run.id).await;
     assert_eq!(done.status, crate::JobRunStatus::Completed);
@@ -2168,11 +2161,7 @@ impl SubtitleFixture {
 
     async fn set_languages(&self, codes: &[&str]) {
         self.app
-            .upsert_system_setting_json(
-                "subtitles.languages",
-                &codes.iter().map(|code| wanted(code)).collect::<Vec<_>>(),
-                None,
-            )
+            .save_default_subtitle_languages(codes.iter().map(|code| wanted(code)).collect())
             .await
             .unwrap();
     }
@@ -2192,7 +2181,7 @@ async fn automatic_subtitle_search_waits_longer_after_each_empty_search_up_to_th
     fixture.search_control.find_only(&[]);
 
     fixture.at(chrono::Duration::zero());
-    app.run_subtitle_search_job().await.unwrap();
+    app.run_subtitle_search_job_settled().await.unwrap();
     assert_eq!(
         fixture.search_control.searches(),
         vec![("Lumen Drift".to_string(), "swe".to_string())]
@@ -2212,7 +2201,7 @@ async fn automatic_subtitle_search_waits_longer_after_each_empty_search_up_to_th
         // A tick before the delay passes searches nothing and writes nothing.
         let writes = fixture.backoff_writes();
         fixture.at(searched_at + delay - chrono::Duration::minutes(1));
-        app.run_subtitle_search_job().await.unwrap();
+        app.run_subtitle_search_job_settled().await.unwrap();
         assert_eq!(fixture.search_control.searches().len(), searches);
         assert_eq!(fixture.backoff_writes(), writes);
         assert_eq!(fixture.backoffs_for(&file).await, rows);
@@ -2220,7 +2209,7 @@ async fn automatic_subtitle_search_waits_longer_after_each_empty_search_up_to_th
         // Once it has passed, the next tick searches again and records one write.
         searched_at += delay;
         fixture.at(searched_at);
-        app.run_subtitle_search_job().await.unwrap();
+        app.run_subtitle_search_job_settled().await.unwrap();
         searches += 1;
         assert_eq!(fixture.search_control.searches().len(), searches);
         assert_eq!(fixture.backoff_writes(), writes + 1);
@@ -2244,7 +2233,7 @@ async fn subtitle_backoff_is_per_file_and_per_language_and_resets_when_found() {
     let first = fixture.movie_media_file_id.clone();
 
     fixture.at(chrono::Duration::zero());
-    fixture.app.run_subtitle_search_job().await.unwrap();
+    fixture.app.run_subtitle_search_job_settled().await.unwrap();
     let rows = fixture.backoffs_for(&first).await;
     assert_eq!(
         rows.iter()
@@ -2286,7 +2275,7 @@ async fn subtitle_backoff_is_per_file_and_per_language_and_resets_when_found() {
         .await
         .unwrap();
     fixture.at(chrono::Duration::hours(12));
-    fixture.app.run_subtitle_search_job().await.unwrap();
+    fixture.app.run_subtitle_search_job_settled().await.unwrap();
     let mut asked = fixture.search_control.searches()[2..]
         .iter()
         .map(|(_, language)| language.clone())
@@ -2314,7 +2303,7 @@ async fn subtitle_backoff_is_per_file_and_per_language_and_resets_when_found() {
     // A day later Finnish turns up: it downloads and its row goes; Swedish waits longer.
     fixture.search_control.find_only(&["fin"]);
     fixture.at(chrono::Duration::days(1));
-    fixture.app.run_subtitle_search_job().await.unwrap();
+    fixture.app.run_subtitle_search_job_settled().await.unwrap();
     let rows = fixture.backoffs_for(&first).await;
     assert_eq!(
         rows.iter()
@@ -2345,7 +2334,7 @@ async fn subtitle_backoff_is_per_file_and_per_language_and_resets_when_found() {
         .retain(|row| !(row.media_file_id == first && row.language == "fin"));
     fixture.search_control.find_only(&[]);
     fixture.at(chrono::Duration::days(2));
-    fixture.app.run_subtitle_search_job().await.unwrap();
+    fixture.app.run_subtitle_search_job_settled().await.unwrap();
     let rows = fixture.backoffs_for(&first).await;
     assert_eq!(
         rows.iter()
@@ -2367,15 +2356,15 @@ async fn subtitle_backoff_stops_applying_when_the_file_or_wanted_languages_chang
     fixture.search_control.find_only(&[]);
 
     fixture.at(chrono::Duration::zero());
-    app.run_subtitle_search_job().await.unwrap();
+    app.run_subtitle_search_job_settled().await.unwrap();
     fixture.at(chrono::Duration::days(1));
-    app.run_subtitle_search_job().await.unwrap();
+    app.run_subtitle_search_job_settled().await.unwrap();
     assert_eq!(fixture.backoffs_for(&file).await[0].empty_searches, 2);
 
     // The wanted-language list changes: the old row no longer holds Swedish back.
     fixture.set_languages(&["eng", "swe", "fin"]).await;
     fixture.at(chrono::Duration::days(1) + chrono::Duration::hours(1));
-    app.run_subtitle_search_job().await.unwrap();
+    app.run_subtitle_search_job_settled().await.unwrap();
     let rows = fixture.backoffs_for(&file).await;
     assert_eq!(
         rows.iter()
@@ -2402,7 +2391,7 @@ async fn subtitle_backoff_stops_applying_when_the_file_or_wanted_languages_chang
         .await
         .unwrap();
     fixture.at(chrono::Duration::days(1) + chrono::Duration::hours(2));
-    app.run_subtitle_search_job().await.unwrap();
+    app.run_subtitle_search_job_settled().await.unwrap();
     assert_eq!(fixture.search_control.searches().len(), 6);
     let rows = fixture.backoffs_for(&file).await;
     assert!(
@@ -2464,7 +2453,7 @@ async fn operator_subtitle_search_ignores_the_backoff_and_clears_it_on_download(
         .push(held);
 
     // The periodic cycle leaves the file alone.
-    app.run_subtitle_search_job().await.unwrap();
+    app.run_subtitle_search_job_settled().await.unwrap();
     assert!(fixture.search_control.searches().is_empty());
 
     let mut events = app.runtime.jobs.job_run_tracker.subscribe();
@@ -2514,7 +2503,7 @@ async fn subtitle_backoff_resets_when_the_providers_asked_change_but_not_the_min
     fixture.search_control.find_only(&[]);
 
     fixture.at(chrono::Duration::zero());
-    app.run_subtitle_search_job().await.unwrap();
+    app.run_subtitle_search_job_settled().await.unwrap();
     assert_eq!(fixture.search_control.searches().len(), 1);
     let held = fixture.backoffs_for(&file).await;
     assert_eq!(held[0].empty_searches, 1);
@@ -2526,7 +2515,7 @@ async fn subtitle_backoff_resets_when_the_providers_asked_change_but_not_the_min
         .unwrap();
     let writes = fixture.backoff_writes();
     fixture.at(chrono::Duration::hours(1));
-    app.run_subtitle_search_job().await.unwrap();
+    app.run_subtitle_search_job_settled().await.unwrap();
     assert_eq!(fixture.search_control.searches().len(), 1);
     assert_eq!(fixture.backoff_writes(), writes);
     assert_eq!(fixture.backoffs_for(&file).await, held);
@@ -2537,7 +2526,7 @@ async fn subtitle_backoff_resets_when_the_providers_asked_change_but_not_the_min
     ashgrove.name = "Ashgrove subtitles".to_string();
     configs.configs.lock().await.push(ashgrove);
     fixture.at(chrono::Duration::hours(2));
-    app.run_subtitle_search_job().await.unwrap();
+    app.run_subtitle_search_job_settled().await.unwrap();
     assert_eq!(fixture.search_control.searches().len(), 3);
     let rows = fixture.backoffs_for(&file).await;
     assert_eq!(rows[0].empty_searches, 1);
@@ -2546,7 +2535,7 @@ async fn subtitle_backoff_resets_when_the_providers_asked_change_but_not_the_min
     // Held again under the new set: an idle tick does nothing.
     let writes = fixture.backoff_writes();
     fixture.at(chrono::Duration::hours(3));
-    app.run_subtitle_search_job().await.unwrap();
+    app.run_subtitle_search_job_settled().await.unwrap();
     assert_eq!(fixture.search_control.searches().len(), 3);
     assert_eq!(fixture.backoff_writes(), writes);
 
@@ -2557,7 +2546,7 @@ async fn subtitle_backoff_resets_when_the_providers_asked_change_but_not_the_min
         .await
         .retain(|config| config.id != "ashgrove-config");
     fixture.at(chrono::Duration::hours(4));
-    app.run_subtitle_search_job().await.unwrap();
+    app.run_subtitle_search_job_settled().await.unwrap();
     assert_eq!(fixture.search_control.searches().len(), 4);
     let rows = fixture.backoffs_for(&file).await;
     assert_eq!(rows[0].empty_searches, 1);
@@ -2615,7 +2604,7 @@ async fn automatic_search_downloads_nothing_onto_an_operators_subtitle_and_backs
     let operator = fixture.place_operator_subtitle("srt").await;
 
     fixture.at(chrono::Duration::zero());
-    app.run_subtitle_search_job().await.unwrap();
+    app.run_subtitle_search_job_settled().await.unwrap();
     assert_eq!(fixture.search_control.searches().len(), 1);
     assert_eq!(fixture.downloads(), 0, "no provider download is spent");
     let rows = fixture.backoffs_for(&file).await;
@@ -2625,7 +2614,7 @@ async fn automatic_search_downloads_nothing_onto_an_operators_subtitle_and_backs
 
     // The language waits out the backoff like an empty search.
     fixture.at(chrono::Duration::hours(1));
-    app.run_subtitle_search_job().await.unwrap();
+    app.run_subtitle_search_job_settled().await.unwrap();
     assert_eq!(fixture.search_control.searches().len(), 1);
     assert_eq!(fixture.downloads(), 0);
 
@@ -2642,7 +2631,7 @@ async fn a_refused_save_in_another_format_backs_off_instead_of_failing_every_cyc
     let operator = fixture.place_operator_subtitle("ass").await;
 
     fixture.at(chrono::Duration::zero());
-    app.run_subtitle_search_job().await.unwrap();
+    app.run_subtitle_search_job_settled().await.unwrap();
     assert_eq!(
         fixture.downloads(),
         1,
@@ -2653,7 +2642,7 @@ async fn a_refused_save_in_another_format_backs_off_instead_of_failing_every_cyc
     assert_eq!(rows[0].language, "swe");
 
     fixture.at(chrono::Duration::hours(1));
-    app.run_subtitle_search_job().await.unwrap();
+    app.run_subtitle_search_job_settled().await.unwrap();
     assert_eq!(fixture.search_control.searches().len(), 1);
     assert_eq!(fixture.downloads(), 1);
 
@@ -2733,4 +2722,298 @@ async fn deleting_a_linked_subtitle_removes_the_link_and_never_its_target() {
     assert_eq!(std::fs::read(&target).unwrap(), b"linked subtitle");
     assert_eq!(std::fs::read(&target_neighbour).unwrap(), b"unrelated");
     assert_eq!(std::fs::read(&video).unwrap(), b"video");
+}
+
+// ── Missing-subtitle list ─────────────────────────────────────────────────
+
+/// The fixture with an event log the list can follow, and its list worked
+/// out once. Returns the movie's title id.
+async fn seed_missing_fixture() -> (SubtitleFixture, String) {
+    let mut fixture = seed_fixture(true, StubProviders::Ready).await;
+    let events = Arc::new(MockDomainEventRepo::default());
+    fixture.app = fixture
+        .app
+        .with_test_overrides(|services| services.with_domain_events(events.clone()));
+    fixture
+        .app
+        .repair_subtitle_missing(&tokio_util::sync::CancellationToken::new())
+        .await
+        .expect("work out the list");
+    let movie_title_id = fixture
+        .app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_id(&fixture.movie_media_file_id)
+        .await
+        .unwrap()
+        .unwrap()
+        .title_id;
+    (fixture, movie_title_id)
+}
+
+/// The stored row of one file: whether it is monitored and the languages it
+/// misses.
+async fn missing_row(
+    app: &AppUseCase,
+    title_id: &str,
+    media_file_id: &str,
+) -> Option<(bool, Vec<String>)> {
+    app.services
+        .workflow
+        .subtitle_wanted
+        .list_subtitle_missing_for_titles(&[title_id.to_string()])
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|row| row.media_file_id == media_file_id)
+        .map(|row| {
+            (
+                row.monitored,
+                row.missing
+                    .iter()
+                    .map(|language| language.code.clone())
+                    .collect(),
+            )
+        })
+}
+
+async fn series_title_id(fixture: &SubtitleFixture) -> String {
+    fixture
+        .app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_id(&fixture.series_media_file_id)
+        .await
+        .unwrap()
+        .unwrap()
+        .title_id
+}
+
+fn subtitle_settings_with(languages: &[&str]) -> UpdateSubtitleSettings {
+    UpdateSubtitleSettings {
+        enabled: true,
+        languages: languages.iter().map(|code| wanted(code)).collect(),
+        auto_download_on_import: false,
+        minimum_score_series: 90,
+        minimum_score_movie: 70,
+        search_interval_hours: 6,
+        include_ai_translated: false,
+        include_machine_translated: false,
+        sync_enabled: false,
+        sync_threshold_series: 90,
+        sync_threshold_movie: 70,
+        sync_max_offset_seconds: 60,
+        count_embedded_image_subtitles: None,
+    }
+}
+
+fn english_only() -> crate::subtitles::profiles::SubtitleProfileInput {
+    crate::subtitles::profiles::SubtitleProfileInput {
+        name: "English only".to_string(),
+        items: vec![crate::subtitles::profiles::SubtitleProfileItem {
+            language: wanted("eng"),
+            audio: crate::subtitles::profiles::SubtitleAudioCondition::Any,
+        }],
+        cutoff: crate::subtitles::profiles::SubtitleProfileCutoff::None,
+    }
+}
+
+#[tokio::test]
+async fn the_missing_list_follows_downloads_deletes_and_monitoring() {
+    let (fixture, movie_title_id) = seed_missing_fixture().await;
+    let app = &fixture.app;
+    let movie = fixture.movie_media_file_id.as_str();
+    assert_eq!(
+        missing_row(app, &movie_title_id, movie).await,
+        Some((true, vec!["swe".to_string()]))
+    );
+    // Nothing changed: the repair pass writes nothing.
+    assert_eq!(
+        app.repair_subtitle_missing(&tokio_util::sync::CancellationToken::new())
+            .await
+            .unwrap(),
+        0
+    );
+
+    // A manual download of the missing language clears the row.
+    app.download_subtitle_for_media_file(
+        &fixture.admin,
+        DownloadSubtitleForMediaFileRequest {
+            language: "swe".to_string(),
+            provider_file_id: "stub-file-swe".to_string(),
+            ..download_request(movie)
+        },
+    )
+    .await
+    .expect("download swe");
+    app.settle_subtitle_missing().await.unwrap();
+    assert_eq!(missing_row(app, &movie_title_id, movie).await, None);
+
+    // Deleting a subtitle puts its language back on the list.
+    let preview = app
+        .preview_delete_external_subtitle_file(&fixture.admin, &fixture.movie_subtitle_id)
+        .await
+        .unwrap();
+    app.delete_external_subtitle(
+        &fixture.admin,
+        &fixture.movie_subtitle_id,
+        &preview.fingerprint,
+        None,
+    )
+    .await
+    .expect("delete eng");
+    app.settle_subtitle_missing().await.unwrap();
+    assert_eq!(
+        missing_row(app, &movie_title_id, movie).await,
+        Some((true, vec!["eng".to_string()]))
+    );
+
+    // Unmonitoring the title keeps the row but takes it out of the search.
+    app.set_title_monitored(&fixture.admin, &movie_title_id, false)
+        .await
+        .unwrap();
+    app.settle_subtitle_missing().await.unwrap();
+    assert_eq!(
+        missing_row(app, &movie_title_id, movie).await,
+        Some((false, vec!["eng".to_string()]))
+    );
+    assert_eq!(
+        app.repair_subtitle_missing(&tokio_util::sync::CancellationToken::new())
+            .await
+            .unwrap(),
+        0
+    );
+}
+
+#[tokio::test]
+async fn the_missing_list_follows_profile_changes_and_a_profile_in_use_is_kept() {
+    let (fixture, movie_title_id) = seed_missing_fixture().await;
+    let app = &fixture.app;
+    let series_title_id = series_title_id(&fixture).await;
+    let movie = fixture.movie_media_file_id.as_str();
+    let series = fixture.series_media_file_id.as_str();
+
+    // A title profile that wants only the language the movie has.
+    let profile = app
+        .create_subtitle_profile(&fixture.admin, english_only())
+        .await
+        .unwrap();
+    app.set_title_subtitle_profile(&fixture.admin, &movie_title_id, Some(&profile.id))
+        .await
+        .unwrap();
+    app.settle_subtitle_missing().await.unwrap();
+    assert_eq!(missing_row(app, &movie_title_id, movie).await, None);
+    assert_eq!(
+        missing_row(app, &series_title_id, series).await,
+        Some((true, vec!["swe".to_string()]))
+    );
+
+    // A library profile reaches the titles that have none of their own.
+    app.set_library_subtitle_profile(
+        &fixture.admin,
+        &fixture.series_library_id,
+        Some(&profile.id),
+    )
+    .await
+    .unwrap();
+    app.settle_subtitle_missing().await.unwrap();
+    assert_eq!(missing_row(app, &series_title_id, series).await, None);
+
+    // In use: refused, with its reason.
+    let error = app
+        .delete_subtitle_profile(&fixture.admin, &profile.id)
+        .await
+        .expect_err("a profile in use is kept");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::subtitles::PROFILE_IN_USE)
+    );
+    let error = app
+        .delete_subtitle_profile(
+            &fixture.admin,
+            crate::subtitles::profiles::DEFAULT_SUBTITLE_PROFILE_ID,
+        )
+        .await
+        .expect_err("the default profile is kept");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::subtitles::PROFILE_DEFAULT_NOT_DELETABLE)
+    );
+
+    // Back on the default, then a change to the default's languages.
+    app.set_title_subtitle_profile(&fixture.admin, &movie_title_id, None)
+        .await
+        .unwrap();
+    app.settle_subtitle_missing().await.unwrap();
+    assert_eq!(
+        missing_row(app, &movie_title_id, movie).await,
+        Some((true, vec!["swe".to_string()]))
+    );
+    app.update_subtitle_settings(&fixture.admin, subtitle_settings_with(&["eng"]))
+        .await
+        .unwrap();
+    app.settle_subtitle_missing().await.unwrap();
+    assert_eq!(missing_row(app, &movie_title_id, movie).await, None);
+
+    // Unassigned, it can go.
+    app.set_library_subtitle_profile(&fixture.admin, &fixture.series_library_id, None)
+        .await
+        .unwrap();
+    app.delete_subtitle_profile(&fixture.admin, &profile.id)
+        .await
+        .expect("an unused profile is deleted");
+}
+
+#[tokio::test]
+async fn the_automatic_search_reads_only_the_stored_rows() {
+    let (fixture, _) = seed_missing_fixture().await;
+    let app = &fixture.app;
+    app.services
+        .workflow
+        .subtitle_wanted
+        .apply_subtitle_missing_changes(&[], &[fixture.movie_media_file_id.clone()])
+        .await
+        .unwrap();
+
+    app.run_subtitle_search_job().await.unwrap();
+    let searched = fixture
+        .search_control
+        .searches()
+        .into_iter()
+        .map(|(title, _)| title)
+        .collect::<HashSet<_>>();
+    assert!(searched.contains("Harbor Lantern"), "{searched:?}");
+    assert!(!searched.contains("Lumen Drift"), "{searched:?}");
+}
+
+#[tokio::test]
+async fn the_repair_pass_removes_rows_of_a_title_that_is_gone() {
+    let (fixture, _) = seed_missing_fixture().await;
+    let app = &fixture.app;
+    let orphan = crate::subtitles::missing::SubtitleMissingRow {
+        media_file_id: "file-gone".to_string(),
+        title_id: "title-gone".to_string(),
+        facet: "movie".to_string(),
+        monitored: true,
+        missing: vec![wanted("swe")],
+        due_at: crate::subtitles::missing::due_now(),
+    };
+    let repo = app.services.workflow.subtitle_wanted.clone();
+    repo.apply_subtitle_missing_changes(&[orphan], &[])
+        .await
+        .unwrap();
+    assert_eq!(
+        app.repair_subtitle_missing(&tokio_util::sync::CancellationToken::new())
+            .await
+            .unwrap(),
+        1
+    );
+    assert!(
+        repo.list_subtitle_missing_for_titles(&["title-gone".to_string()])
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }

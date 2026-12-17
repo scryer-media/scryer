@@ -494,7 +494,7 @@ async fn circuit_fixture_with(
 async fn subtitle_cycle_stops_calling_a_provider_after_three_failures_in_a_row() {
     let (app, calls, _tempdir) = circuit_fixture(5, false).await;
 
-    app.run_subtitle_search_job()
+    app.run_subtitle_search_job_settled()
         .await
         .expect("subtitle cycle runs");
 
@@ -513,12 +513,12 @@ async fn subtitle_cycle_stops_calling_a_provider_after_three_failures_in_a_row()
 #[tokio::test(start_paused = true)]
 async fn the_next_subtitle_cycle_tries_a_tripped_provider_once() {
     let (app, calls, _tempdir) = circuit_fixture(5, false).await;
-    app.run_subtitle_search_job()
+    app.run_subtitle_search_job_settled()
         .await
         .expect("first subtitle cycle runs");
     assert_eq!(calls.failing_searches.load(Ordering::SeqCst), 3);
 
-    app.run_subtitle_search_job()
+    app.run_subtitle_search_job_settled()
         .await
         .expect("second subtitle cycle runs");
 
@@ -534,7 +534,7 @@ async fn the_next_subtitle_cycle_tries_a_tripped_provider_once() {
 async fn a_tripped_provider_does_not_stop_downloads_from_a_healthy_one() {
     let (app, calls, _tempdir) = circuit_fixture(4, true).await;
 
-    app.run_subtitle_search_job()
+    app.run_subtitle_search_job_settled()
         .await
         .expect("subtitle cycle runs");
 
@@ -552,7 +552,7 @@ async fn searches_that_run_into_the_plugin_deadline_trip_the_circuit() {
     let (app, calls, _tempdir) =
         circuit_fixture_with(5, false, &[SLOW_SEARCH_PROVIDER, HEALTHY_PROVIDER]).await;
 
-    app.run_subtitle_search_job()
+    app.run_subtitle_search_job_settled()
         .await
         .expect("subtitle cycle runs");
 
@@ -569,7 +569,7 @@ async fn downloads_that_run_into_the_plugin_deadline_trip_the_circuit() {
     // The searches answer every time, so only the downloads can trip it.
     let (app, calls, _tempdir) = circuit_fixture_with(6, false, &[SLOW_DOWNLOAD_PROVIDER]).await;
 
-    app.run_subtitle_search_job()
+    app.run_subtitle_search_job_settled()
         .await
         .expect("subtitle cycle runs");
 
@@ -589,7 +589,7 @@ async fn downloads_that_run_into_the_plugin_deadline_trip_the_circuit() {
 async fn a_file_the_provider_says_is_gone_is_not_fetched_again_this_cycle() {
     let (app, calls, _tempdir) = circuit_fixture_with(4, false, &[DEAD_FILE_PROVIDER]).await;
 
-    app.run_subtitle_search_job()
+    app.run_subtitle_search_job_settled()
         .await
         .expect("subtitle cycle runs");
 
@@ -848,10 +848,14 @@ async fn the_scheduled_cycle_skips_files_with_only_unmonitored_episodes() {
     };
 
     monitor(false).await.expect("unmonitor the episode");
-    app.run_subtitle_search_job().await.expect("cycle runs");
+    app.run_subtitle_search_job_settled()
+        .await
+        .expect("cycle runs");
     assert_eq!(calls.healthy_searches.load(Ordering::SeqCst), 0);
 
     monitor(true).await.expect("monitor the episode");
-    app.run_subtitle_search_job().await.expect("cycle runs");
+    app.run_subtitle_search_job_settled()
+        .await
+        .expect("cycle runs");
     assert_eq!(calls.healthy_searches.load(Ordering::SeqCst), 1);
 }

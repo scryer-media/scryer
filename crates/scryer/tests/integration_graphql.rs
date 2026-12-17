@@ -1510,15 +1510,6 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
             SettingDefinitionSeed {
                 category: "subtitles".into(),
                 scope: "system".into(),
-                key_name: "subtitles.languages".into(),
-                data_type: "json".into(),
-                default_value_json: "[]".into(),
-                is_sensitive: false,
-                validation_json: None,
-            },
-            SettingDefinitionSeed {
-                category: "subtitles".into(),
-                scope: "system".into(),
                 key_name: "subtitles.auto_download_on_import".into(),
                 data_type: "boolean".into(),
                 default_value_json: "false".into(),

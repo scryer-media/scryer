@@ -1,0 +1,611 @@
+//! Subtitle language profiles, their assignments, and the stored list of
+//! media files missing a wanted subtitle.
+
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use scryer_application::subtitles::missing::{
+    SubtitleMissingCursor, SubtitleMissingRebuild, SubtitleMissingRow, rebuild_scope,
+};
+use scryer_application::subtitles::profiles::{
+    SubtitleLanguageProfile, SubtitleProfileCutoff, SubtitleProfileItem,
+};
+use scryer_application::subtitles::wanted::SubtitleLanguagePref;
+use scryer_application::{AppError, AppResult, SubtitleWantedRepository};
+
+use crate::media::id_list_statements::{id_list_statements, max_binds};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
+
+/// Ids one `IN (...)` statement binds when the whole list does not fit.
+const ID_CHUNK: usize = 900;
+/// Marks one `DELETE` clears: two binds each.
+const MARK_CHUNK: usize = 400;
+
+#[derive(Clone)]
+pub struct SubtitleWantedStore {
+    datastore: StoreDatastore,
+}
+
+impl SubtitleWantedStore {
+    pub fn new(datastore: StoreDatastore) -> Self {
+        Self { datastore }
+    }
+}
+
+fn placeholders(count: usize) -> String {
+    std::iter::repeat_n("{}", count)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// A due time as fixed-width UTC text, so that SQLite's text order is time
+/// order. Postgres parses it into a timestamptz.
+fn due_text(value: DateTime<Utc>) -> String {
+    value.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()
+}
+
+fn now_text() -> String {
+    due_text(Utc::now())
+}
+
+fn json_err(error: serde_json::Error) -> AppError {
+    AppError::Repository(format!("subtitle profile JSON: {error}"))
+}
+
+fn profile_from_row(row: &SqlRow) -> AppResult<SubtitleLanguageProfile> {
+    let items: Vec<SubtitleProfileItem> =
+        serde_json::from_str(&row.text("items_json")?).map_err(json_err)?;
+    Ok(SubtitleLanguageProfile {
+        id: row.text("id")?,
+        name: row.text("name")?,
+        items,
+        cutoff: SubtitleProfileCutoff::from_stored(
+            &row.text("cutoff_kind")?,
+            row.opt_i64("cutoff_position")?,
+        ),
+    })
+}
+
+fn missing_from_row(row: &SqlRow) -> AppResult<SubtitleMissingRow> {
+    let missing: Vec<SubtitleLanguagePref> =
+        serde_json::from_str(&row.text("missing_json")?).map_err(json_err)?;
+    Ok(SubtitleMissingRow {
+        media_file_id: row.text("media_file_id")?,
+        title_id: row.text("title_id")?,
+        facet: row.text("facet")?,
+        monitored: row.bool("monitored")?,
+        missing,
+        due_at: row.timestamp("due_at")?,
+    })
+}
+
+const MISSING_COLUMNS: &str = "media_file_id, title_id, facet, monitored, missing_json, due_at";
+
+#[async_trait]
+impl SubtitleWantedRepository for SubtitleWantedStore {
+    async fn list_subtitle_profiles(&self) -> AppResult<Vec<SubtitleLanguageProfile>> {
+        let mut profiles = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT id, name, items_json, cutoff_kind, cutoff_position
+               FROM subtitle_language_profiles
+              ORDER BY name",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(profile_from_row)
+        .collect::<AppResult<Vec<_>>>()?;
+        if !profiles.iter().any(SubtitleLanguageProfile::is_default) {
+            profiles.push(SubtitleLanguageProfile::empty_default());
+        }
+        profiles.sort_by_key(|profile| !profile.is_default());
+        Ok(profiles)
+    }
+
+    async fn save_subtitle_profile(&self, profile: &SubtitleLanguageProfile) -> AppResult<()> {
+        let items_json = serde_json::to_string(&profile.items).map_err(json_err)?;
+        let profile = profile.clone();
+        let now = now_text();
+        SqlRuntime::run_in_transaction(&self.datastore, "save_subtitle_profile", move |tx| {
+            let profile = profile.clone();
+            let items_json = items_json.clone();
+            let now = now.clone();
+            Box::pin(async move {
+                let taken = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "SELECT id FROM subtitle_language_profiles WHERE name = {} AND id <> {}",
+                    &[
+                        SqlArg::Text(profile.name.clone()),
+                        SqlArg::Text(profile.id.clone()),
+                    ],
+                )
+                .await?;
+                if taken.is_some() {
+                    return Err(AppError::validation_refused(
+                        scryer_application::error_reasons::subtitles::PROFILE_NAME_TAKEN,
+                        "another subtitle language profile has this name",
+                    ));
+                }
+                let now_arg = tx.timestamp_text_arg(&now)?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "INSERT INTO subtitle_language_profiles
+                         (id, name, items_json, cutoff_kind, cutoff_position, created_at, updated_at)
+                     VALUES ({}, {}, {}, {}, {}, {}, {})
+                     ON CONFLICT (id) DO UPDATE SET
+                         name = excluded.name,
+                         items_json = excluded.items_json,
+                         cutoff_kind = excluded.cutoff_kind,
+                         cutoff_position = excluded.cutoff_position,
+                         updated_at = excluded.updated_at",
+                    &[
+                        SqlArg::Text(profile.id.clone()),
+                        SqlArg::Text(profile.name.clone()),
+                        SqlArg::Text(items_json),
+                        SqlArg::Text(profile.cutoff.kind().to_string()),
+                        SqlArg::OptI64(profile.cutoff.position()),
+                        now_arg.clone(),
+                        now_arg,
+                    ],
+                )
+                .await?;
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    async fn delete_subtitle_profile(&self, profile_id: &str) -> AppResult<bool> {
+        let deleted = SqlRuntime::execute_write(
+            &self.datastore,
+            "delete_subtitle_profile",
+            "DELETE FROM subtitle_language_profiles
+              WHERE id = {}
+                AND NOT EXISTS (SELECT 1 FROM library_subtitle_profiles WHERE profile_id = {})
+                AND NOT EXISTS (SELECT 1 FROM title_subtitle_profiles WHERE profile_id = {})",
+            vec![
+                SqlArg::Text(profile_id.to_string()),
+                SqlArg::Text(profile_id.to_string()),
+                SqlArg::Text(profile_id.to_string()),
+            ],
+        )
+        .await?;
+        Ok(deleted > 0)
+    }
+
+    async fn count_subtitle_profile_users(&self, profile_id: &str) -> AppResult<i64> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT (SELECT COUNT(*) FROM library_subtitle_profiles WHERE profile_id = {})
+                  + (SELECT COUNT(*) FROM title_subtitle_profiles WHERE profile_id = {}) AS users",
+            &[
+                SqlArg::Text(profile_id.to_string()),
+                SqlArg::Text(profile_id.to_string()),
+            ],
+        )
+        .await?;
+        row.map_or(Ok(0), |row| row.i64("users"))
+    }
+
+    async fn list_library_subtitle_profiles(&self) -> AppResult<Vec<(String, String)>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT library_id, profile_id FROM library_subtitle_profiles",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(|row| Ok((row.text("library_id")?, row.text("profile_id")?)))
+        .collect()
+    }
+
+    async fn set_library_subtitle_profile(
+        &self,
+        library_id: &str,
+        profile_id: Option<&str>,
+    ) -> AppResult<()> {
+        set_assignment(
+            &self.datastore,
+            "set_library_subtitle_profile",
+            "library_subtitle_profiles",
+            "library_id",
+            library_id,
+            profile_id,
+        )
+        .await
+    }
+
+    async fn list_title_subtitle_profiles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        let rows = fetch_in(&self.datastore, title_ids, |list| {
+            format!(
+                "SELECT title_id, profile_id FROM title_subtitle_profiles
+                      WHERE title_id IN ({list})"
+            )
+        })
+        .await?;
+        rows.iter()
+            .map(|row| Ok((row.text("title_id")?, row.text("profile_id")?)))
+            .collect()
+    }
+
+    async fn set_title_subtitle_profile(
+        &self,
+        title_id: &str,
+        profile_id: Option<&str>,
+    ) -> AppResult<()> {
+        set_assignment(
+            &self.datastore,
+            "set_title_subtitle_profile",
+            "title_subtitle_profiles",
+            "title_id",
+            title_id,
+            profile_id,
+        )
+        .await
+    }
+
+    async fn list_subtitle_missing_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<SubtitleMissingRow>> {
+        let rows = fetch_in(&self.datastore, title_ids, |list| {
+            format!("SELECT {MISSING_COLUMNS} FROM subtitle_missing WHERE title_id IN ({list})")
+        })
+        .await?;
+        rows.iter().map(missing_from_row).collect()
+    }
+
+    async fn list_subtitle_missing_title_ids_after(
+        &self,
+        after: &str,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        let args = vec![
+            SqlArg::Text(after.to_string()),
+            SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
+        ];
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT DISTINCT title_id FROM subtitle_missing
+              WHERE title_id > {}
+              ORDER BY title_id
+              LIMIT {}",
+            &args,
+        )
+        .await?
+        .iter()
+        .map(|row| row.text("title_id"))
+        .collect()
+    }
+
+    async fn apply_subtitle_missing_changes(
+        &self,
+        upserts: &[SubtitleMissingRow],
+        removed: &[String],
+    ) -> AppResult<()> {
+        if upserts.is_empty() && removed.is_empty() {
+            return Ok(());
+        }
+        let now = now_text();
+        let mut rows = Vec::with_capacity(upserts.len());
+        for row in upserts {
+            rows.push((
+                row.media_file_id.clone(),
+                row.title_id.clone(),
+                row.facet.clone(),
+                row.monitored,
+                serde_json::to_string(&row.missing).map_err(json_err)?,
+                due_text(row.due_at),
+            ));
+        }
+        let removed = removed.to_vec();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "apply_subtitle_missing_changes",
+            move |tx| {
+                let rows = rows.clone();
+                let removed = removed.clone();
+                let now = now.clone();
+                Box::pin(async move {
+                    let limit = max_binds(&SqlExec::Tx(tx));
+                    let (removed, per_statement) =
+                        id_list_statements(&removed, 1, 0, limit, ID_CHUNK);
+                    for chunk in removed.chunks(per_statement) {
+                        if chunk.is_empty() {
+                            continue;
+                        }
+                        let sql = format!(
+                            "DELETE FROM subtitle_missing WHERE media_file_id IN ({})",
+                            placeholders(chunk.len())
+                        );
+                        let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+                        tx.execute(&sql, &args).await?;
+                    }
+                    let mut values = Vec::with_capacity(rows.len());
+                    for (media_file_id, title_id, facet, monitored, missing, due_at) in rows {
+                        values.push(vec![
+                            SqlArg::Text(media_file_id),
+                            SqlArg::Text(title_id),
+                            SqlArg::Text(facet),
+                            SqlArg::Bool(monitored),
+                            SqlArg::Text(missing),
+                            tx.timestamp_text_arg(&due_at)?,
+                            tx.timestamp_text_arg(&now)?,
+                        ]);
+                    }
+                    SqlRuntime::execute_batch_insert(
+                        tx,
+                        "INSERT INTO subtitle_missing
+                             (media_file_id, title_id, facet, monitored, missing_json, due_at,
+                              updated_at)
+                         VALUES",
+                        7,
+                        values,
+                        "ON CONFLICT (media_file_id) DO UPDATE SET
+                             title_id = excluded.title_id,
+                             facet = excluded.facet,
+                             monitored = excluded.monitored,
+                             missing_json = excluded.missing_json,
+                             due_at = excluded.due_at,
+                             updated_at = excluded.updated_at",
+                    )
+                    .await?;
+                    Ok(())
+                })
+            },
+        )
+        .await
+    }
+
+    async fn list_due_subtitle_missing(
+        &self,
+        facet: &str,
+        now: DateTime<Utc>,
+        after: Option<&SubtitleMissingCursor>,
+        limit: usize,
+    ) -> AppResult<Vec<SubtitleMissingRow>> {
+        let mut args = vec![
+            SqlArg::Bool(true),
+            SqlArg::Text(facet.to_string()),
+            self.datastore.timestamp_text_arg(&due_text(now))?,
+        ];
+        let keyset = match after {
+            Some(after) => {
+                let due = self.datastore.timestamp_text_arg(&due_text(after.due_at))?;
+                args.push(due.clone());
+                args.push(due);
+                args.push(SqlArg::Text(after.media_file_id.clone()));
+                "AND (due_at > {} OR (due_at = {} AND media_file_id > {}))"
+            }
+            None => "",
+        };
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        let sql = format!(
+            "SELECT {MISSING_COLUMNS}
+               FROM subtitle_missing
+              WHERE monitored = {{}} AND facet = {{}} AND due_at <= {{}} {keyset}
+              ORDER BY due_at, media_file_id
+              LIMIT {{}}"
+        );
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .iter()
+            .map(missing_from_row)
+            .collect()
+    }
+
+    async fn set_subtitle_missing_due_at(
+        &self,
+        media_file_id: &str,
+        due_at: DateTime<Utc>,
+    ) -> AppResult<()> {
+        let due = self.datastore.timestamp_text_arg(&due_text(due_at))?;
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "set_subtitle_missing_due_at",
+            "UPDATE subtitle_missing SET due_at = {} WHERE media_file_id = {} AND due_at <> {}",
+            vec![due.clone(), SqlArg::Text(media_file_id.to_string()), due],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn mark_subtitle_missing_titles(
+        &self,
+        title_ids: &[String],
+        version: i64,
+    ) -> AppResult<()> {
+        let mut ids = title_ids.to_vec();
+        ids.sort();
+        ids.dedup();
+        if ids.is_empty() {
+            return Ok(());
+        }
+        SqlRuntime::run_in_transaction(&self.datastore, "mark_subtitle_missing_titles", move |tx| {
+            let ids = ids.clone();
+            Box::pin(async move {
+                let rows = ids
+                    .into_iter()
+                    .map(|id| vec![SqlArg::Text(id), SqlArg::I64(version)])
+                    .collect();
+                SqlRuntime::execute_batch_insert(
+                    tx,
+                    "INSERT INTO subtitle_missing_marks (title_id, version) VALUES",
+                    2,
+                    rows,
+                    "ON CONFLICT (title_id) DO UPDATE SET version = excluded.version",
+                )
+                .await?;
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    async fn list_marked_subtitle_missing_titles(
+        &self,
+        limit: usize,
+    ) -> AppResult<Vec<(String, i64)>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT title_id, version FROM subtitle_missing_marks ORDER BY title_id LIMIT {}",
+            &[SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX))],
+        )
+        .await?
+        .iter()
+        .map(|row| Ok((row.text("title_id")?, row.i64("version")?)))
+        .collect()
+    }
+
+    async fn clear_subtitle_missing_marks(&self, marks: &[(String, i64)]) -> AppResult<()> {
+        if marks.is_empty() {
+            return Ok(());
+        }
+        let marks = marks.to_vec();
+        SqlRuntime::run_in_transaction(&self.datastore, "clear_subtitle_missing_marks", move |tx| {
+            let marks = marks.clone();
+            Box::pin(async move {
+                for chunk in marks.chunks(MARK_CHUNK) {
+                    let sql = format!(
+                        "DELETE FROM subtitle_missing_marks WHERE {}",
+                        std::iter::repeat_n("(title_id = {} AND version = {})", chunk.len())
+                            .collect::<Vec<_>>()
+                            .join(" OR ")
+                    );
+                    let args = chunk
+                        .iter()
+                        .flat_map(|(id, version)| [SqlArg::Text(id.clone()), SqlArg::I64(*version)])
+                        .collect::<Vec<_>>();
+                    tx.execute(&sql, &args).await?;
+                }
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    async fn request_subtitle_missing_rebuild(
+        &self,
+        library_id: Option<&str>,
+        version: i64,
+    ) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "request_subtitle_missing_rebuild",
+            "INSERT INTO subtitle_missing_rebuilds (scope, library_id, after_title_id, version)
+             VALUES ({}, {}, NULL, {})
+             ON CONFLICT (scope) DO UPDATE SET
+                 after_title_id = NULL,
+                 version = excluded.version",
+            vec![
+                SqlArg::Text(rebuild_scope(library_id)),
+                SqlArg::OptText(library_id.map(str::to_string)),
+                SqlArg::I64(version),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn list_subtitle_missing_rebuilds(&self) -> AppResult<Vec<SubtitleMissingRebuild>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT library_id, after_title_id, version FROM subtitle_missing_rebuilds
+              ORDER BY scope",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(SubtitleMissingRebuild {
+                library_id: row.opt_text("library_id")?,
+                after_title_id: row.opt_text("after_title_id")?,
+                version: row.i64("version")?,
+            })
+        })
+        .collect()
+    }
+
+    async fn advance_subtitle_missing_rebuild(
+        &self,
+        rebuild: &SubtitleMissingRebuild,
+        after_title_id: Option<&str>,
+    ) -> AppResult<()> {
+        let scope = rebuild_scope(rebuild.library_id.as_deref());
+        let (sql, args) = match after_title_id {
+            Some(after) => (
+                "UPDATE subtitle_missing_rebuilds SET after_title_id = {}
+                  WHERE scope = {} AND version = {}",
+                vec![
+                    SqlArg::Text(after.to_string()),
+                    SqlArg::Text(scope),
+                    SqlArg::I64(rebuild.version),
+                ],
+            ),
+            None => (
+                "DELETE FROM subtitle_missing_rebuilds WHERE scope = {} AND version = {}",
+                vec![SqlArg::Text(scope), SqlArg::I64(rebuild.version)],
+            ),
+        };
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "advance_subtitle_missing_rebuild",
+            sql,
+            args,
+        )
+        .await?;
+        Ok(())
+    }
+}
+
+/// Name a profile for one library or title, or remove the row to inherit.
+async fn set_assignment(
+    datastore: &StoreDatastore,
+    op_name: &'static str,
+    table: &'static str,
+    key_column: &'static str,
+    key: &str,
+    profile_id: Option<&str>,
+) -> AppResult<()> {
+    let (sql, args) = match profile_id {
+        Some(profile_id) => (
+            format!(
+                "INSERT INTO {table} ({key_column}, profile_id) VALUES ({{}}, {{}})
+                 ON CONFLICT ({key_column}) DO UPDATE SET profile_id = excluded.profile_id"
+            ),
+            vec![
+                SqlArg::Text(key.to_string()),
+                SqlArg::Text(profile_id.to_string()),
+            ],
+        ),
+        None => (
+            format!("DELETE FROM {table} WHERE {key_column} = {{}}"),
+            vec![SqlArg::Text(key.to_string())],
+        ),
+    };
+    SqlRuntime::execute_write(datastore, op_name, &sql, args).await?;
+    Ok(())
+}
+
+/// Rows of a read keyed by an id list, one statement when the list fits.
+async fn fetch_in(
+    datastore: &StoreDatastore,
+    ids: &[String],
+    sql_for: impl Fn(&str) -> String,
+) -> AppResult<Vec<SqlRow>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let exec = datastore.read_exec();
+    let limit = max_binds(&exec);
+    let (ids, per_statement) = id_list_statements(ids, 1, 0, limit, ID_CHUNK);
+    let mut rows = Vec::new();
+    for chunk in ids.chunks(per_statement) {
+        let sql = sql_for(&placeholders(chunk.len()));
+        let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+        rows.extend(SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await?);
+    }
+    Ok(rows)
+}
