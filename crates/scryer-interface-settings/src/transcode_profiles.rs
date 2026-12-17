@@ -872,13 +872,16 @@ impl From<transcoding::compare::TranscodeComparison> for TranscodeComparisonPayl
     }
 }
 
-/// What to compare: a library file, a profile, and where to start.
+/// What to compare: a library file, a profile's settings, and where to
+/// start.
 #[derive(InputObject)]
 pub struct TranscodeComparisonInput {
     /// The library file whose video is compared.
     media_file_id: ID,
-    /// The profile whose encode is compared.
-    profile_id: ID,
+    /// The profile's settings as they stand, saved or not. They are checked
+    /// as a save checks them, except that the name may be blank, and nothing
+    /// is stored.
+    profile: TranscodeProfileInput,
     /// Where the stretch starts, in seconds from the file's start.
     start_seconds: f64,
     /// Where the copy and the encode run.
@@ -1035,7 +1038,8 @@ impl TranscodeProfileMutations {
 
     /// Compare a profile's encode with its source: the machine copies 30
     /// seconds of the file's video from the key frame at or before the
-    /// start, and encodes that copy with the profile as a job would. Replaces
+    /// start, and encodes that copy with the given settings as a job would.
+    /// The settings need not be saved, and are not saved by this. Replaces
     /// the viewer's last comparison. Returns once the machine has it; read
     /// its end with `transcodeComparison`. A comparison the machine cannot
     /// take now, or a file or profile it cannot show, is refused with a
@@ -1051,7 +1055,7 @@ impl TranscodeProfileMutations {
             &actor,
             transcoding::compare::ComparisonRequest {
                 media_file_id: input.media_file_id.0,
-                profile_id: input.profile_id.0,
+                profile: input.profile.into(),
                 start_seconds: input.start_seconds,
                 machine: input.machine.into(),
             },

@@ -42,6 +42,10 @@ import { cn } from "@/lib/utils";
 import { formatBytes } from "@/lib/utils/activity-utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
+  transcodeProfileInput,
+  type TranscodeProfileDraft,
+} from "@/lib/utils/transcode-profile-form";
+import {
   clampFraction,
   fetchTranscodeComparisonFile,
   fileNameOf,
@@ -67,17 +71,18 @@ type HalfSource =
 type Layout = "side" | "divider";
 
 /**
- * Compare a saved profile's encode with its source: pick a library file,
- * a start and a machine; the machine copies 30 seconds of the video and
- * encodes the copy, and the two play here together.
+ * Compare a profile's encode with its source: pick a library file, a start
+ * and a machine; the machine copies 30 seconds of the video and encodes the
+ * copy with the form's settings as they stand, saved or not, and the two
+ * play here together.
  */
 export function TranscodeCompareDialog({
   id,
-  profileId,
+  draft,
   onOpenChange,
 }: {
   id: string;
-  profileId: string;
+  draft: TranscodeProfileDraft;
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useTranslate();
@@ -150,6 +155,15 @@ export function TranscodeCompareDialog({
 
   const run = async () => {
     if (!chosen || !fileId || startSeconds === null) return;
+    const profile = transcodeProfileInput(draft);
+    if (!profile.ok) {
+      setRefusal(
+        profile.problem === "NOTHING_ENCODED"
+          ? t("transcoding.profile.nothingEncoded")
+          : t("transcoding.expert.argumentsBlank"),
+      );
+      return;
+    }
     setStarting(true);
     setRefusal(null);
     try {
@@ -159,7 +173,7 @@ export function TranscodeCompareDialog({
           {
             input: {
               mediaFileId: fileId,
-              profileId,
+              profile: profile.input,
               startSeconds,
               machine: { kind: chosen.kind, id: chosen.id },
             },

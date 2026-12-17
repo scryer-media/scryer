@@ -539,6 +539,11 @@ impl TranscodeProfileDraft {
     /// Checks the draft against its kind and level. The name's uniqueness
     /// is checked where it is stored.
     pub fn validate(&self) -> AppResult<()> {
+        self.validate_name()?;
+        self.validate_settings()
+    }
+
+    fn validate_name(&self) -> AppResult<()> {
         if self.name.is_empty() {
             return Err(refused(
                 refusal::NAME_REQUIRED,
@@ -553,6 +558,12 @@ impl TranscodeProfileDraft {
                 format!("A transcode profile's name is at most {NAME_MAX_CHARS} characters."),
             ));
         }
+        Ok(())
+    }
+
+    /// Checks everything but the name: what a profile produces. A draft
+    /// that is tried before it is saved may not be named yet.
+    pub fn validate_settings(&self) -> AppResult<()> {
         let level = match self.kind {
             TranscodeProfileKind::Remux => return self.validate_remux(),
             TranscodeProfileKind::Encode => self.level.ok_or_else(|| setting_required("level"))?,

@@ -1053,37 +1053,39 @@ async fn seed_source_with(
 
 /// A remote-worker AV1 profile the synthetic worker's libsvtav1 and libopus
 /// can run.
+/// The settings of the synthetic AV1 profile, under `name`.
+fn profile_draft(name: &str) -> TranscodeProfileDraft {
+    TranscodeProfileDraft {
+        name: name.to_string(),
+        kind: TranscodeProfileKind::Encode,
+        level: Some(TranscodeLevel::Intermediate),
+        video: Some(TranscodeVideo {
+            format: TranscodeVideoFormat::Av1,
+            resolution: TranscodeResolution::SameAsSource,
+            quality_preset: None,
+            quality_scale: Some(7),
+            hdr: TranscodeHdr::Keep,
+            bit_depth: TranscodeBitDepth::Ten,
+            effort: TranscodeEffort::Slow,
+            hardware: TranscodeHardware::CpuOnly,
+            by_content: true,
+        }),
+        audio: Some(TranscodeAudio {
+            action: TranscodeAudioAction::ConvertEveryTrack,
+            format: TranscodeAudioFormat::Opus,
+            quality_preset: None,
+            bitrate_per_channel_kbps: Some(64),
+            channels: TranscodeAudioChannels::SameAsSource,
+            lossless: TranscodeLosslessAudio::Keep,
+            languages: TranscodeAudioLanguages::All,
+        }),
+        expert: None,
+    }
+}
+
 async fn seed_profile(ctx: &TestContext, admin: &scryer_domain::User) -> String {
     ctx.app
-        .create_transcode_profile(
-            admin,
-            TranscodeProfileDraft {
-                name: "Synthetic AV1".to_string(),
-                kind: TranscodeProfileKind::Encode,
-                level: Some(TranscodeLevel::Intermediate),
-                video: Some(TranscodeVideo {
-                    format: TranscodeVideoFormat::Av1,
-                    resolution: TranscodeResolution::SameAsSource,
-                    quality_preset: None,
-                    quality_scale: Some(7),
-                    hdr: TranscodeHdr::Keep,
-                    bit_depth: TranscodeBitDepth::Ten,
-                    effort: TranscodeEffort::Slow,
-                    hardware: TranscodeHardware::CpuOnly,
-                    by_content: true,
-                }),
-                audio: Some(TranscodeAudio {
-                    action: TranscodeAudioAction::ConvertEveryTrack,
-                    format: TranscodeAudioFormat::Opus,
-                    quality_preset: None,
-                    bitrate_per_channel_kbps: Some(64),
-                    channels: TranscodeAudioChannels::SameAsSource,
-                    lossless: TranscodeLosslessAudio::Keep,
-                    languages: TranscodeAudioLanguages::All,
-                }),
-                expert: None,
-            },
-        )
+        .create_transcode_profile(admin, profile_draft("Synthetic AV1"))
         .await
         .expect("profile created")
         .id
@@ -2900,12 +2902,12 @@ async fn a_comparison_runs_on_scryers_own_worker_and_the_next_one_replaces_it() 
     wait_for_local_ffmpeg(&ctx, &admin, "8.1.1").await;
 
     let library = tempfile::tempdir().expect("library folder");
-    let profile = seed_profile(&ctx, &admin).await;
     let source = source_bytes(2 * UNIT as usize + 1000, 23);
     let file = seed_source(&ctx, library.path(), "Compare", &source).await;
+    // The form as it stands: never saved, and not named yet.
     let request = ComparisonRequest {
         media_file_id: file.clone(),
-        profile_id: profile.clone(),
+        profile: profile_draft(""),
         start_seconds: 12.5,
         machine: TestMachine::ScryerFfmpeg,
     };
@@ -2916,6 +2918,14 @@ async fn a_comparison_runs_on_scryers_own_worker_and_the_next_one_replaces_it() 
         .await
         .expect("the comparison starts");
     assert_eq!(first.state, ComparisonState::Running);
+    assert!(
+        ctx.app
+            .list_transcode_profiles(&admin)
+            .await
+            .expect("profiles list")
+            .is_empty(),
+        "a comparison stores no profile"
+    );
     let ended = |id: String| {
         let ctx = &ctx;
         let admin = &admin;

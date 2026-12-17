@@ -628,7 +628,7 @@ export function TranscodeProfileEditor({
         ) : null}
       </div>
       <div className={cn(SECTION_FOOTER_CLASS, "flex justify-end gap-2")}>
-        {encode && draft.id && canManageSystem ? (
+        {encode && canManageSystem ? (
           <Button
             id={id("compare")}
             type="button"
@@ -659,10 +659,10 @@ export function TranscodeProfileEditor({
           {t("label.save")}
         </Button>
       </div>
-      {comparing && draft.id ? (
+      {comparing ? (
         <TranscodeCompareDialog
           id={id("compare-dialog")}
-          profileId={draft.id}
+          draft={draft}
           onOpenChange={setComparing}
         />
       ) : null}

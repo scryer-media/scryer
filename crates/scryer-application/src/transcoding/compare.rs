@@ -27,6 +27,7 @@ use tracing::{debug, info, warn};
 
 use crate::disk::{Disk, Remove};
 use crate::transcode_profiles::arguments_test::{TestMachine, refusal, unavailable_refusal};
+use crate::transcode_profiles::{TranscodeLevel, TranscodeProfile, TranscodeProfileDraft};
 use crate::transcoding::jobs::executor_ref;
 use crate::transcoding::jobs::{
     TranscodePassEnd, TranscodePassOutcome, TranscodeRunAnswer, TranscodeSource,
@@ -111,7 +112,8 @@ fn built_names() -> Vec<String> {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ComparisonRequest {
     pub media_file_id: String,
-    pub profile_id: String,
+    /// The profile's settings as the operator has them, saved or not.
+    pub profile: TranscodeProfileDraft,
     /// Where the stretch starts, in seconds from the source's start.
     pub start_seconds: f64,
     pub machine: TestMachine,
@@ -464,18 +466,26 @@ impl AppUseCase {
                     format!("media file {}", request.media_file_id),
                 )
             })?;
-        let profile = self
-            .services
-            .config
-            .transcode_profiles
-            .get(&request.profile_id)
-            .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(
-                    crate::transcoding::jobs::refusal::PROFILE_NOT_FOUND,
-                    format!("transcode profile {}", request.profile_id),
-                )
-            })?;
+        // The settings are checked as a save checks them, and nothing is
+        // stored: the comparison is of the form as it stands.
+        let draft = request.profile.clone().normalized();
+        draft.validate_settings()?;
+        if draft.level == Some(TranscodeLevel::Expert) {
+            self.ensure_may_write_expert_arguments(actor).await?;
+        }
+        let now = chrono::Utc::now();
+        let profile = TranscodeProfile {
+            id: String::new(),
+            name: draft.name,
+            kind: draft.kind,
+            level: draft.level,
+            video: draft.video,
+            audio: draft.audio,
+            expert: draft.expert,
+            revision: 0,
+            created_at: now,
+            updated_at: now,
+        };
         if plan::changes_nothing(&profile) {
             return Err(no_video_encode());
         }
