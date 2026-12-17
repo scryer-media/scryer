@@ -1,5 +1,6 @@
 import * as React from "react";
 import { PageHeader } from "@/components/common/page-header";
+import { PageTabStrip } from "@/components/common/page-tab-strip";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { AuthenticatedAvatar } from "@/components/common/authenticated-avatar";
 import {
@@ -1541,6 +1542,29 @@ export function RequestsView({
           description={headingCopy ?? undefined}
         />
 
+        {showModeSwitch ? (
+          <PageTabStrip ariaLabel={t("nav.requests")}>
+            <UnderlineFilterButton
+              id="requests-mode-admin"
+              role="tab"
+              size="lg"
+              aria-selected={mode === "admin"}
+              selected={mode === "admin"}
+              label={t("requests.mode.admin")}
+              onClick={() => onModeChange("admin")}
+            />
+            <UnderlineFilterButton
+              id="requests-mode-mine"
+              role="tab"
+              size="lg"
+              aria-selected={mode === "mine"}
+              selected={mode === "mine"}
+              label={t("requests.mode.mine")}
+              onClick={() => onModeChange("mine")}
+            />
+          </PageTabStrip>
+        ) : null}
+
         <div className="flex flex-wrap items-center gap-2">
           <LibraryMultiSelect
             libraries={libraries}
@@ -1666,22 +1690,6 @@ export function RequestsView({
             aria-label={t("uiAttr.Request_filters")}
             className="relative top-px flex min-h-10 min-w-0 max-w-full flex-wrap items-center justify-start gap-x-5 gap-y-1 border-0 bg-transparent p-0 shadow-none"
           >
-            {showModeSwitch ? (
-              <>
-                <UnderlineFilterButton
-                  id="requests-mode-admin"
-                  selected={mode === "admin"}
-                  label={t("requests.mode.admin")}
-                  onClick={() => onModeChange("admin")}
-                />
-                <UnderlineFilterButton
-                  id="requests-mode-mine"
-                  selected={mode === "mine"}
-                  label={t("requests.mode.mine")}
-                  onClick={() => onModeChange("mine")}
-                />
-              </>
-            ) : null}
             {filters.map((filter) => (
               <UnderlineFilterButton
                 key={filter.value}
