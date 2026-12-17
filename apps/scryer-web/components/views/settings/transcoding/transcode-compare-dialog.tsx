@@ -318,11 +318,7 @@ export function TranscodeCompareDialog({
               disabled={running || !chosen || !fileId || startSeconds === null}
               onClick={() => void run()}
             >
-              {running ? (
-                <LoadingMark className="h-4 w-4" />
-              ) : (
-                <Play className="h-4 w-4" />
-              )}
+              <Play className="h-4 w-4" />
               {t("transcoding.compare.run")}
             </Button>
           </div>
@@ -333,7 +329,7 @@ export function TranscodeCompareDialog({
               <CircleX className="h-4 w-4" />
               {refusal}
             </p>
-          ) : comparison?.state === "RUNNING" ? (
+          ) : running ? (
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">
                 {t("transcoding.compare.running")}
@@ -342,6 +338,7 @@ export function TranscodeCompareDialog({
                 id={field("progress")}
                 aria-label={t("transcoding.compare.running")}
                 value={
+                  comparison?.state === "RUNNING" &&
                   comparison.lengthSeconds > 0
                     ? (comparison.encodedSeconds / comparison.lengthSeconds) *
                       100
