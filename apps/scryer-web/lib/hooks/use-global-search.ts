@@ -42,6 +42,7 @@ import {
   QUALITY_PROFILE_INHERIT_VALUE,
   REQUEST_QUALITY_PROFILE_IDS_KEY,
   REQUIRED_AUDIO_LANGUAGES_KEY,
+  SERIES_MONITOR_SPECIALS_KEY,
 } from "@/lib/constants/settings";
 import {
   coerceProfileSetting,
@@ -137,9 +138,14 @@ export type MetadataCatalogRequestOptions = {
   requestedPreferredAudioLanguages?: string[];
 };
 
-export type AnimeCatalogDefaults = {
-  /** Null until the instance's anime settings have been read. */
-  monitorSpecials: boolean | null;
+/** Each facet's "Monitor specials" setting, null until it has been read. */
+export type MonitorSpecialsByFacet = {
+  SERIES: boolean | null;
+  ANIME: boolean | null;
+};
+
+export type CatalogAddDefaults = {
+  monitorSpecials: MonitorSpecialsByFacet;
   interSeasonMovies: boolean;
 };
 
@@ -386,7 +392,7 @@ export interface UseGlobalSearchResult {
   ensureCatalogConfigReady: (facet: Facet) => Promise<void>;
   isCatalogConfigReady: (facet: Facet) => boolean;
   resolveDefaultQualityProfileIdForFacet: (facet: Facet) => string;
-  animeCatalogDefaults: AnimeCatalogDefaults;
+  catalogAddDefaults: CatalogAddDefaults;
   addMetadataSearchResultToCatalog: (
     result: MetadataTvdbSearchItem,
     facet: Facet,
@@ -625,9 +631,9 @@ export function useGlobalSearch({
   const [globalQualityProfileId, setGlobalQualityProfileId] = useState<string>(
     QUALITY_PROFILE_INHERIT_VALUE,
   );
-  const [animeCatalogDefaults, setAnimeCatalogDefaults] =
-    useState<AnimeCatalogDefaults>({
-      monitorSpecials: null,
+  const [catalogAddDefaults, setCatalogAddDefaults] =
+    useState<CatalogAddDefaults>({
+      monitorSpecials: { SERIES: null, ANIME: null },
       interSeasonMovies: true,
     });
   const [categoryQualityProfileOverrides, setCategoryQualityProfileOverrides] =
@@ -836,15 +842,21 @@ export function useGlobalSearch({
         );
 
         if (canManageTitle) {
-          const nextAnimeDefaults: AnimeCatalogDefaults = {
-            monitorSpecials: data.animeSettings?.monitorSpecials ?? false,
+          const nextAddDefaults: CatalogAddDefaults = {
+            monitorSpecials: {
+              SERIES: data.seriesSettings?.monitorSpecials ?? false,
+              ANIME: data.animeSettings?.monitorSpecials ?? false,
+            },
             interSeasonMovies: data.animeSettings?.interSeasonMovies ?? true,
           };
-          setAnimeCatalogDefaults((previous) =>
-            previous.monitorSpecials === nextAnimeDefaults.monitorSpecials &&
-            previous.interSeasonMovies === nextAnimeDefaults.interSeasonMovies
+          setCatalogAddDefaults((previous) =>
+            previous.monitorSpecials.SERIES ===
+              nextAddDefaults.monitorSpecials.SERIES &&
+            previous.monitorSpecials.ANIME ===
+              nextAddDefaults.monitorSpecials.ANIME &&
+            previous.interSeasonMovies === nextAddDefaults.interSeasonMovies
               ? previous
-              : nextAnimeDefaults,
+              : nextAddDefaults,
           );
 
           const nextRootFolders: Record<Facet, RootFolderOption[]> = {
@@ -1008,6 +1020,7 @@ export function useGlobalSearch({
         ...FACET_REGISTRY.map((f) => f.rootFoldersKey),
         ...FACET_REGISTRY.map((f) => f.folderSettingKey),
         ANIME_MONITOR_SPECIALS_KEY,
+        SERIES_MONITOR_SPECIALS_KEY,
         ANIME_INTER_SEASON_MOVIES_KEY,
       ]),
     [],
@@ -1974,7 +1987,7 @@ export function useGlobalSearch({
     ensureCatalogConfigReady,
     isCatalogConfigReady,
     resolveDefaultQualityProfileIdForFacet,
-    animeCatalogDefaults,
+    catalogAddDefaults,
     addMetadataSearchResultToCatalog,
     requestMetadataSearchResult,
     isMetadataSearchResultInCatalog,

@@ -4078,6 +4078,7 @@ const ro: LocaleDictionary = {
     "Limba metadatelor trebuie să fie una dintre eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces sau rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Monitorizarea episoadelor speciale și OVA este disponibilă doar pentru bibliotecile anime.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Monitorizarea episoadelor speciale nu este disponibilă pentru filme.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Setările tabelului de filme nu pot include coloana de episoade.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9746,6 +9747,8 @@ const ro: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Monitorizează episoadele speciale și OVA",
   "settings.monitorSpecialsDescription":
     "Monitorizează automat episoadele speciale și OVA la adăugarea anime-urilor",
+  "settings.monitorSpecialsSeriesLabel": "Monitorizează episoadele speciale",
+  "settings.monitorSpecialsSeriesDescription": "Monitorizează automat episoadele speciale la adăugarea serialelor",
   "settings.interSeasonMoviesLabel": "Filme între sezoane",
   "settings.interSeasonMoviesDescription":
     "Creează intrări narative pentru filmele canonice dintre sezoane",

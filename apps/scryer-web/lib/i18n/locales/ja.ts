@@ -7004,6 +7004,7 @@ const ja: LocaleDictionary = {
     "メタデータの言語は eng、spa、fra、deu、ita、por、kor、zho、jpn、nld、ces、rus のいずれかである必要があります。",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "「特別編・OVAのモニタリング」はアニメライブラリでのみ使用できます。",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "特別編のモニタリングは映画では使用できません。",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "映画のテーブル設定にエピソード列を含めることはできません。",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9523,6 +9524,8 @@ const ja: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "特別編・OVAのモニタリング",
   "settings.monitorSpecialsDescription":
     "アニメ追加時に特別編とOVAを自動モニタリングします",
+  "settings.monitorSpecialsSeriesLabel": "特別編のモニタリング",
+  "settings.monitorSpecialsSeriesDescription": "シリーズの追加時に特別編を自動的にモニタリングする",
   "settings.interSeasonMoviesLabel": "シーズン間劇場版",
   "settings.interSeasonMoviesDescription":
     "シーズン間の正典劇場版のナラティブエントリを作成します",

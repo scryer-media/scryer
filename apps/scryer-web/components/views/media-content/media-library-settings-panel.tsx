@@ -865,7 +865,7 @@ export const MediaLibrarySettingsPanel = React.memo(
           isAnimeFacet && draftRecapPolicy !== INHERIT_VALUE
             ? (draftRecapPolicy as "DOWNLOAD_ALL" | "SKIP_RECAP")
             : null,
-        monitorSpecials: isAnimeFacet
+        monitorSpecials: isEpisodicFacet
           ? booleanOverrideFromSelectValue(draftMonitorSpecials)
           : null,
         interSeasonMovies: isAnimeFacet
@@ -1508,6 +1508,46 @@ export const MediaLibrarySettingsPanel = React.memo(
           unmatched: scanSummary.unmatched,
         })
       : null;
+
+    // Series and Anime libraries both override the facet's specials setting.
+    const monitorSpecialsField = (
+      <div className="space-y-2">
+        <Label>
+          {t(
+            isAnimeFacet
+              ? "settings.monitorSpecialsLabel"
+              : "settings.monitorSpecialsSeriesLabel",
+          )}
+        </Label>
+        <Select
+          value={draftMonitorSpecials}
+          onValueChange={setDraftMonitorSpecials}
+          disabled={settingsBusy}
+        >
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {BOOLEAN_OVERRIDE_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {t(option.labelKey)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {savedSettings?.monitorSpecials != null ? (
+          <p className="text-xs text-muted-foreground">
+            {t("settings.libraryEffectiveProfile", {
+              value: t(
+                savedSettings.monitorSpecials
+                  ? "label.enabled"
+                  : "label.disabled",
+              ),
+            })}
+          </p>
+        ) : null}
+      </div>
+    );
 
     const scanButton = (
       <Button
@@ -2629,6 +2669,17 @@ export const MediaLibrarySettingsPanel = React.memo(
                 </LibrarySettingsSection>
               ) : null}
 
+              {currentFacet === "SERIES" ? (
+                <LibrarySettingsSection
+                  icon={SlidersVertical}
+                  title={t("settings.seriesSettings")}
+                >
+                  <div className="grid grid-cols-1 gap-3 @xl/facet-page:grid-cols-2 @3xl/facet-page:grid-cols-3">
+                    {monitorSpecialsField}
+                  </div>
+                </LibrarySettingsSection>
+              ) : null}
+
               {isAnimeFacet ? (
                 <LibrarySettingsSection
                   icon={SlidersVertical}
@@ -2697,36 +2748,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                         </p>
                       ) : null}
                     </div>
-                    <div className="space-y-2">
-                      <Label>{t("settings.monitorSpecialsLabel")}</Label>
-                      <Select
-                        value={draftMonitorSpecials}
-                        onValueChange={setDraftMonitorSpecials}
-                        disabled={settingsBusy}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {BOOLEAN_OVERRIDE_OPTIONS.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                              {t(option.labelKey)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {savedSettings?.monitorSpecials != null ? (
-                        <p className="text-xs text-muted-foreground">
-                          {t("settings.libraryEffectiveProfile", {
-                            value: t(
-                              savedSettings.monitorSpecials
-                                ? "label.enabled"
-                                : "label.disabled",
-                            ),
-                          })}
-                        </p>
-                      ) : null}
-                    </div>
+                    {monitorSpecialsField}
                     <div className="space-y-2">
                       <Label>{t("settings.interSeasonMoviesLabel")}</Label>
                       <Select

@@ -1387,14 +1387,13 @@ impl AppUseCase {
             } else {
                 None
             },
-            monitor_specials: if facet == MediaFacet::Anime {
-                Some(
-                    self.read_setting_bool_value(ANIME_MONITOR_SPECIALS_KEY, Some(facet.as_str()))
+            monitor_specials: match crate::settings::keys::monitor_specials_key(&facet) {
+                Some(key_name) => Some(
+                    self.read_setting_bool_value(key_name, Some(facet.as_str()))
                         .await?
                         .unwrap_or(false),
-                )
-            } else {
-                None
+                ),
+                None => None,
             },
             inter_season_movies: if facet == MediaFacet::Anime {
                 Some(
@@ -1509,6 +1508,12 @@ impl AppUseCase {
                 || input.use_season_folders.is_some())
         {
             return Err(AppError::validation_refused(crate::error_reasons::settings::SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME, "season folder templates are only supported for series and anime".to_string()));
+        }
+        if facet == MediaFacet::Movie && input.monitor_specials.is_some() {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES,
+                "monitor_specials is not valid for movies".to_string(),
+            ));
         }
         let movie_availability = input.movie_availability.clone().normalized()?;
         if facet != MediaFacet::Movie && !movie_availability.is_empty() {
@@ -1900,6 +1905,24 @@ impl AppUseCase {
             changed_keys.push(CHOWN_GROUP_KEY.to_string());
         }
 
+        if let Some(value) = input.monitor_specials
+            && let Some(key_name) = crate::settings::keys::monitor_specials_key(&facet)
+        {
+            self.services
+                .config
+                .settings
+                .upsert_setting_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    key_name,
+                    Some(facet.as_str().to_string()),
+                    encode_setting_json(&value)?,
+                    SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    Some(actor.id.clone()),
+                )
+                .await?;
+            changed_keys.push(key_name.to_string());
+        }
+
         if facet == MediaFacet::Anime {
             if let Some(value) = normalize_optional_string(input.filler_policy) {
                 self.services
@@ -1930,21 +1953,6 @@ impl AppUseCase {
                     )
                     .await?;
                 changed_keys.push(ANIME_RECAP_POLICY_KEY.to_string());
-            }
-            if let Some(value) = input.monitor_specials {
-                self.services
-                    .config
-                    .settings
-                    .upsert_setting_json(
-                        SETTINGS_SCOPE_SYSTEM,
-                        ANIME_MONITOR_SPECIALS_KEY,
-                        Some(facet.as_str().to_string()),
-                        encode_setting_json(&value)?,
-                        SETTINGS_SOURCE_TYPED_GRAPHQL,
-                        Some(actor.id.clone()),
-                    )
-                    .await?;
-                changed_keys.push(ANIME_MONITOR_SPECIALS_KEY.to_string());
             }
             if let Some(value) = input.inter_season_movies {
                 self.services
@@ -1978,7 +1986,6 @@ impl AppUseCase {
             }
         } else if input.filler_policy.is_some()
             || input.recap_policy.is_some()
-            || input.monitor_specials.is_some()
             || input.inter_season_movies.is_some()
             || input.monitor_filler_movies.is_some()
         {

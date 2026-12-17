@@ -4027,6 +4027,7 @@ const da: LocaleDictionary = {
     "Metadatasproget skal være et af eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces eller rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "»Overvåg specialafsnit og OVA'er« er kun tilgængelig for animebiblioteker.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Overvågning af specialafsnit er ikke tilgængelig for film.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Indstillingerne for filmtabellen kan ikke indeholde kolonnen for afsnit.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9565,6 +9566,8 @@ const da: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Overvåg specialafsnit og OVA'er",
   "settings.monitorSpecialsDescription":
     "Overvåg automatisk specialafsnit og OVA'er, når der tilføjes anime",
+  "settings.monitorSpecialsSeriesLabel": "Overvåg specialafsnit",
+  "settings.monitorSpecialsSeriesDescription": "Overvåg automatisk specialafsnit, når serier tilføjes",
   "settings.interSeasonMoviesLabel": "Film mellem sæsoner",
   "settings.interSeasonMoviesDescription":
     "Opret handlingsposter for kanoniske film mellem sæsoner",

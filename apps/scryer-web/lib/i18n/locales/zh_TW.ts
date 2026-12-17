@@ -3527,6 +3527,7 @@ const zh_TW: LocaleDictionary = {
     "中繼資料語言必須是 eng、spa、fra、deu、ita、por、kor、zho、jpn、nld、ces 或 rus 其中之一。",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "「監控特別篇和 OVA」僅適用於動畫媒體庫。",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "電影不支援監控特別篇。",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "電影表格設定不能包含集數欄。",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -5952,6 +5953,8 @@ const zh_TW: LocaleDictionary = {
   "settings.libraryNumberingSwitched": "媒體庫編號已變更",
   "settings.monitorSpecialsLabel": "監控特別篇和 OVA",
   "settings.monitorSpecialsDescription": "新增動漫時自動監控特別篇和 OVA",
+  "settings.monitorSpecialsSeriesLabel": "監控特別篇",
+  "settings.monitorSpecialsSeriesDescription": "新增影集時自動監控特別篇",
   "settings.interSeasonMoviesLabel": "季間劇場版",
   "settings.interSeasonMoviesDescription": "為季間的正典劇場版建立敘事條目",
   "settings.monitorFillerMoviesLabel": "監控填充電影",

@@ -4042,6 +4042,7 @@ const hu: LocaleDictionary = {
     "A metaadatok nyelve csak eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces vagy rus lehet.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "A különkiadások és OVA-k figyelése csak animekönyvtárakban érhető el.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "A különkiadások figyelése filmeknél nem érhető el.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "A filmtáblázat beállításai nem tartalmazhatják az epizódok oszlopot.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9594,6 +9595,8 @@ const hu: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Különkiadások és OVA-k figyelése",
   "settings.monitorSpecialsDescription":
     "Anime hozzáadásakor a különkiadások és az OVA-k automatikus figyelése",
+  "settings.monitorSpecialsSeriesLabel": "Különkiadások figyelése",
+  "settings.monitorSpecialsSeriesDescription": "Különkiadások automatikus figyelése sorozatok hozzáadásakor",
   "settings.interSeasonMoviesLabel": "Évadok közötti filmek",
   "settings.interSeasonMoviesDescription":
     "Történetbeli bejegyzések létrehozása az évadok közötti kanonikus filmekhez",

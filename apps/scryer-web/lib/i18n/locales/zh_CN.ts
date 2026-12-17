@@ -6577,6 +6577,7 @@ const zh_CN: LocaleDictionary = {
     "中继数据语言必须是 eng、spa、fra、deu、ita、por、kor、zho、jpn、nld、ces 或 rus 其中之一。",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "“监控特别篇和 OVA”仅适用于动画媒体库。",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "电影不支持监控特别篇。",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "电影表格设置不能包含集数栏。",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -8476,6 +8477,8 @@ const zh_CN: LocaleDictionary = {
   "settings.libraryNumberingSwitched": "媒体库编号已变更",
   "settings.monitorSpecialsLabel": "监控特别篇和 OVA",
   "settings.monitorSpecialsDescription": "添加动漫时自动监控特别篇和 OVA",
+  "settings.monitorSpecialsSeriesLabel": "监控特别篇",
+  "settings.monitorSpecialsSeriesDescription": "添加剧集时自动监控特别篇",
   "settings.interSeasonMoviesLabel": "季间剧场版",
   "settings.interSeasonMoviesDescription": "为季间的正典剧场版创建叙事条目",
   "settings.monitorFillerMoviesLabel": "监控填充电影",

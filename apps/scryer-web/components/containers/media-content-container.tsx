@@ -670,7 +670,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     requestMetadataSearchResult,
     resolveDefaultQualityProfileIdForFacet,
     rootFoldersByFacet,
-    animeCatalogDefaults,
+    catalogAddDefaults,
     runTvdbSearch,
     setQueueFacet,
     tvdbCandidates,
@@ -5830,7 +5830,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           )}
           manageableLibraries={librariesByFacet[addDiscoveryFacet] ?? []}
           rootFolderOptions={rootFoldersByFacet[addDiscoveryFacet] ?? []}
-          animeMonitorSpecials={animeCatalogDefaults.monitorSpecials}
+          monitorSpecialsByFacet={catalogAddDefaults.monitorSpecials}
           onAdd={(result, facet, options) =>
             // The catalog reload rides the catalog-titles event, same as an add
             // made from global search.

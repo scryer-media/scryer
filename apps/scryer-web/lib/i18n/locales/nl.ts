@@ -6950,6 +6950,7 @@ const nl: LocaleDictionary = {
     "De metadatataal moet een van eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces of rus zijn.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "‘Specials & OVA's monitoren’ is alleen beschikbaar voor animebibliotheken.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Specials monitoren is niet beschikbaar voor films.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "De tabelinstellingen voor films kunnen geen afleveringenkolom bevatten.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9525,6 +9526,8 @@ const nl: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Specials & OVA's monitoren",
   "settings.monitorSpecialsDescription":
     "Monitor automatisch speciale afleveringen en OVA's bij het toevoegen van anime",
+  "settings.monitorSpecialsSeriesLabel": "Specials monitoren",
+  "settings.monitorSpecialsSeriesDescription": "Speciale afleveringen automatisch monitoren bij het toevoegen van series",
   "settings.interSeasonMoviesLabel": "Tussenseizoensfilms",
   "settings.interSeasonMoviesDescription":
     "Maak narratieve entries voor canonische films tussen seizoenen",

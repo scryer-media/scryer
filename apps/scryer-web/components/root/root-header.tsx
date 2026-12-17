@@ -170,7 +170,7 @@ export const RootHeader = React.memo(function RootHeader({
     isCatalogConfigReady,
     librariesByFacet,
     rootFoldersByFacet,
-    animeCatalogDefaults,
+    catalogAddDefaults,
     requestableLibrariesByFacet,
     catalogSearchResults,
     catalogSearchLoading,
@@ -1956,7 +1956,7 @@ export const RootHeader = React.memo(function RootHeader({
           rootFoldersByFacet[addDialogTarget?.facet ?? "SERIES"]
         }
         onAdd={handleAddDialogSubmit}
-        animeMonitorSpecials={animeCatalogDefaults.monitorSpecials}
+        monitorSpecialsByFacet={catalogAddDefaults.monitorSpecials}
       />
       <RequestMediaDialog
         open={requestDialogTarget !== null}

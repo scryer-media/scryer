@@ -212,6 +212,17 @@ pub const RENAME_MISSING_METADATA_POLICY_ANIME_GLOBAL_KEY: &str =
 pub const ANIME_FILLER_POLICY_KEY: &str = "anime.filler_policy";
 pub const ANIME_RECAP_POLICY_KEY: &str = "anime.recap_policy";
 pub const ANIME_MONITOR_SPECIALS_KEY: &str = "anime.monitor_specials";
+pub const SERIES_MONITOR_SPECIALS_KEY: &str = "series.monitor_specials";
+
+/// The setting that decides whether a facet's titles monitor their specials
+/// (season 0) when added; movies have none.
+pub(crate) fn monitor_specials_key(facet: &scryer_domain::MediaFacet) -> Option<&'static str> {
+    match facet {
+        scryer_domain::MediaFacet::Movie => None,
+        scryer_domain::MediaFacet::Series => Some(SERIES_MONITOR_SPECIALS_KEY),
+        scryer_domain::MediaFacet::Anime => Some(ANIME_MONITOR_SPECIALS_KEY),
+    }
+}
 pub const ANIME_INTER_SEASON_MOVIES_KEY: &str = "anime.inter_season_movies";
 pub const ANIME_MONITOR_FILLER_MOVIES_KEY: &str = "anime.monitor_filler_movies";
 

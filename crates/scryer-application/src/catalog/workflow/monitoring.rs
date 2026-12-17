@@ -1803,25 +1803,23 @@ fn should_monitor_episode(
 }
 
 impl AppUseCase {
-    /// Whether `title` monitors its specials: its own setting, else the
-    /// anime library setting. Series specials stay unmonitored by default.
+    /// Whether `title` monitors its specials: its own setting, else its
+    /// library's, else its facet's. Off unless set; movies have none.
     pub(crate) async fn resolve_title_monitor_specials(&self, title: &Title) -> bool {
-        if title.facet != MediaFacet::Movie
-            && let Some(per_title) = extract_tag_bool(&title.tags, "scryer:monitor-specials:")
-        {
-            per_title
-        } else if title.facet == MediaFacet::Anime {
-            self.resolve_library_bool_setting(
-                "anime.monitor_specials",
-                Some(&title.library_id),
-                Some(title.facet.as_str()),
-                false,
-            )
-            .await
-            .unwrap_or(false)
-        } else {
-            false
+        let Some(key_name) = crate::settings::keys::monitor_specials_key(&title.facet) else {
+            return false;
+        };
+        if let Some(per_title) = extract_tag_bool(&title.tags, "scryer:monitor-specials:") {
+            return per_title;
         }
+        self.resolve_library_bool_setting(
+            key_name,
+            Some(&title.library_id),
+            Some(title.facet.as_str()),
+            false,
+        )
+        .await
+        .unwrap_or(false)
     }
 
     /// Applies a series or anime title's monitor type to the seasons, episodes

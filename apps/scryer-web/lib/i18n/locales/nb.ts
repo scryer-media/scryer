@@ -4028,6 +4028,7 @@ const nb: LocaleDictionary = {
     "Metadataspråket må være ett av eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces eller rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Overvåk spesialepisoder og OVA-er er bare tilgjengelig for animebiblioteker.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Overvåking av spesialepisoder er ikke tilgjengelig for filmer.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Tabellinnstillingene for filmer kan ikke inneholde episodekolonnen.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9573,6 +9574,8 @@ const nb: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Overvåk spesialepisoder og OVA-er",
   "settings.monitorSpecialsDescription":
     "Overvåk spesialepisoder og OVA-er automatisk når anime legges til",
+  "settings.monitorSpecialsSeriesLabel": "Overvåk spesialepisoder",
+  "settings.monitorSpecialsSeriesDescription": "Overvåk spesialepisoder automatisk når serier legges til",
   "settings.interSeasonMoviesLabel": "Filmer mellom sesonger",
   "settings.interSeasonMoviesDescription":
     "Opprett fortellingsoppføringer for kanoniske filmer mellom sesonger",

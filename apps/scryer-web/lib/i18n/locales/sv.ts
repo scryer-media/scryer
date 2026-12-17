@@ -4021,6 +4021,7 @@ const sv: LocaleDictionary = {
     "Metadataspråket måste vara ett av eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces eller rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Bevaka specialavsnitt och OVA:er är bara tillgängligt för animebibliotek.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Bevakning av specialavsnitt är inte tillgänglig för filmer.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Inställningarna för filmtabellen kan inte innehålla avsnittskolumnen.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9573,6 +9574,8 @@ const sv: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Bevaka specialavsnitt och OVA",
   "settings.monitorSpecialsDescription":
     "Bevaka specialavsnitt och OVA automatiskt när anime läggs till",
+  "settings.monitorSpecialsSeriesLabel": "Bevaka specialavsnitt",
+  "settings.monitorSpecialsSeriesDescription": "Bevaka specialavsnitt automatiskt när serier läggs till",
   "settings.interSeasonMoviesLabel": "Filmer mellan säsonger",
   "settings.interSeasonMoviesDescription":
     "Skapa berättelseposter för kanoniska filmer mellan säsonger",

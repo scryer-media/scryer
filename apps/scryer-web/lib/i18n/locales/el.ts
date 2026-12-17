@@ -4094,6 +4094,7 @@ const el: LocaleDictionary = {
     "Η γλώσσα μεταδεδομένων πρέπει να είναι μία από τις eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces ή rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Η παρακολούθηση ειδικών επεισοδίων και OVA είναι διαθέσιμη μόνο για βιβλιοθήκες anime.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Η παρακολούθηση ειδικών δεν είναι διαθέσιμη για ταινίες.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Οι ρυθμίσεις του πίνακα ταινιών δεν μπορούν να περιλαμβάνουν τη στήλη επεισοδίων.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9767,6 +9768,8 @@ const el: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Παρακολούθηση ειδικών και OVA",
   "settings.monitorSpecialsDescription":
     "Αυτόματη παρακολούθηση ειδικών επεισοδίων και OVA κατά την προσθήκη anime",
+  "settings.monitorSpecialsSeriesLabel": "Παρακολούθηση ειδικών",
+  "settings.monitorSpecialsSeriesDescription": "Αυτόματη παρακολούθηση ειδικών επεισοδίων κατά την προσθήκη σειρών",
   "settings.interSeasonMoviesLabel": "Ταινίες μεταξύ σεζόν",
   "settings.interSeasonMoviesDescription":
     "Δημιουργία καταχωρίσεων αφήγησης για ταινίες του κανόνα μεταξύ σεζόν",

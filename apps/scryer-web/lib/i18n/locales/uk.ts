@@ -4018,6 +4018,7 @@ const uk: LocaleDictionary = {
     "Мова метаданих має бути однією з eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces або rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Відстеження спецвипусків і OVA доступне лише для бібліотек аніме.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Відстеження спецвипусків недоступне для фільмів.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Параметри таблиці фільмів не можуть містити стовпця епізодів.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9568,6 +9569,8 @@ const uk: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Відстежувати спецвипуски й OVA",
   "settings.monitorSpecialsDescription":
     "Автоматично відстежувати спецвипуски й OVA під час додавання аніме",
+  "settings.monitorSpecialsSeriesLabel": "Відстежувати спецвипуски",
+  "settings.monitorSpecialsSeriesDescription": "Автоматично відстежувати спецвипуски під час додавання серіалів",
   "settings.interSeasonMoviesLabel": "Фільми між сезонами",
   "settings.interSeasonMoviesDescription":
     "Створювати сюжетні записи для канонічних фільмів між сезонами",

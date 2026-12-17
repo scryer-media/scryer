@@ -4025,6 +4025,7 @@ const fi: LocaleDictionary = {
     "Metatietojen kielen on oltava eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces tai rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Asetus ”Valvo erikoisjaksoja ja OVA-jaksoja” on käytettävissä vain animekirjastoissa.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Erikoisjaksojen valvonta ei ole käytettävissä elokuville.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Elokuvataulukon asetuksissa ei voi olla jaksosaraketta.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9537,6 +9538,8 @@ const fi: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Valvo erikoisjaksoja ja OVA-jaksoja",
   "settings.monitorSpecialsDescription":
     "Valvo erikoisjaksoja ja OVA-jaksoja automaattisesti animea lisättäessä",
+  "settings.monitorSpecialsSeriesLabel": "Valvo erikoisjaksoja",
+  "settings.monitorSpecialsSeriesDescription": "Valvo erikoisjaksoja automaattisesti, kun sarjoja lisätään",
   "settings.interSeasonMoviesLabel": "Kausien väliset elokuvat",
   "settings.interSeasonMoviesDescription":
     "Luo kerronnalliset merkinnät kausien välissä oleville kaanonelokuville",

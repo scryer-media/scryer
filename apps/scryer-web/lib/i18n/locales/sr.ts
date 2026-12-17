@@ -4018,6 +4018,7 @@ const sr: LocaleDictionary = {
     "Језик метаподатака мора бити eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces или rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "„Прати специјале и OVA“ је доступно само за аниме библиотеке.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Праћење специјала није доступно за филмове.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Подешавања табеле филмова не могу да садрже колону епизода.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9555,6 +9556,8 @@ const sr: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Прати специјале и OVA",
   "settings.monitorSpecialsDescription":
     "Аутоматски прати специјалне епизоде и OVA при додавању анимеа",
+  "settings.monitorSpecialsSeriesLabel": "Прати специјале",
+  "settings.monitorSpecialsSeriesDescription": "Аутоматски прати специјалне епизоде при додавању серија",
   "settings.interSeasonMoviesLabel": "Филмови између сезона",
   "settings.interSeasonMoviesDescription":
     "Прави наративне ставке за канонске филмове између сезона",

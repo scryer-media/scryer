@@ -1520,15 +1520,15 @@ test("an inherited episode policy names what the route's library resolves it to"
     },
   };
   assert.equal(
-    inheritedListEpisodePolicyLabelKey("MONITOR_SPECIALS", "ANIME", anime),
+    inheritedListEpisodePolicyLabelKey("MONITOR_SPECIALS", anime),
     "search.seasonFolder.enabled",
   );
   assert.equal(
-    inheritedListEpisodePolicyLabelKey("FILLER_POLICY", "ANIME", anime),
+    inheritedListEpisodePolicyLabelKey("FILLER_POLICY", anime),
     "settings.fillerPolicySkipFiller",
   );
   assert.equal(
-    inheritedListEpisodePolicyLabelKey("RECAP_POLICY", "ANIME", anime),
+    inheritedListEpisodePolicyLabelKey("RECAP_POLICY", anime),
     "settings.recapPolicyDownloadAll",
   );
 
@@ -1540,36 +1540,30 @@ test("an inherited episode policy names what the route's library resolves it to"
     },
   };
   assert.equal(
-    inheritedListEpisodePolicyLabelKey("MONITOR_SPECIALS", "ANIME", other),
+    inheritedListEpisodePolicyLabelKey("MONITOR_SPECIALS", other),
     "search.seasonFolder.disabled",
   );
   assert.equal(
-    inheritedListEpisodePolicyLabelKey("FILLER_POLICY", "ANIME", other),
+    inheritedListEpisodePolicyLabelKey("FILLER_POLICY", other),
     "settings.fillerPolicyDownloadAll",
   );
   assert.equal(
-    inheritedListEpisodePolicyLabelKey("RECAP_POLICY", "ANIME", other),
+    inheritedListEpisodePolicyLabelKey("RECAP_POLICY", other),
     "settings.recapPolicySkipRecap",
-  );
-
-  // Series libraries carry no specials setting: inheriting never monitors them.
-  assert.equal(
-    inheritedListEpisodePolicyLabelKey("MONITOR_SPECIALS", "SERIES", null),
-    "search.seasonFolder.disabled",
   );
 
   // Settings the viewer may not read leave the choice unlabelled, not guessed.
   for (const library of [null, undefined, {}, { settings: null }]) {
     assert.equal(
-      inheritedListEpisodePolicyLabelKey("MONITOR_SPECIALS", "ANIME", library),
+      inheritedListEpisodePolicyLabelKey("MONITOR_SPECIALS", library),
       null,
     );
     assert.equal(
-      inheritedListEpisodePolicyLabelKey("FILLER_POLICY", "ANIME", library),
+      inheritedListEpisodePolicyLabelKey("FILLER_POLICY", library),
       null,
     );
     assert.equal(
-      inheritedListEpisodePolicyLabelKey("RECAP_POLICY", "ANIME", library),
+      inheritedListEpisodePolicyLabelKey("RECAP_POLICY", library),
       null,
     );
   }

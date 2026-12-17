@@ -404,7 +404,7 @@ export function MobileSearchOverlay({
     catalogQualityProfileOptions,
     librariesByFacet,
     rootFoldersByFacet,
-    animeCatalogDefaults,
+    catalogAddDefaults,
     requestableLibrariesByFacet,
     setGlobalSearch,
     clearGlobalSearch,
@@ -1323,7 +1323,7 @@ export function MobileSearchOverlay({
           rootFoldersByFacet[addDialogTarget?.facet ?? "SERIES"]
         }
         onAdd={handleAddDialogSubmit}
-        animeMonitorSpecials={animeCatalogDefaults.monitorSpecials}
+        monitorSpecialsByFacet={catalogAddDefaults.monitorSpecials}
       />
       <RequestMediaDialog
         open={requestDialogTarget !== null}

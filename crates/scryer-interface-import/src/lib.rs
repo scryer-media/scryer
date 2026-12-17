@@ -29,8 +29,8 @@ use scryer_application::{
     NFO_WRITE_ON_IMPORT_MOVIE_KEY, NFO_WRITE_ON_IMPORT_SERIES_KEY,
     PLEXMATCH_WRITE_ON_IMPORT_ANIME_KEY, PLEXMATCH_WRITE_ON_IMPORT_SERIES_KEY,
     QUALITY_PROFILE_ID_KEY, RENAME_ENABLED_KEY, REQUEST_QUALITY_PROFILE_IDS_KEY,
-    SET_PERMISSIONS_LINUX_KEY, library_scan_file_full_path_key, library_scan_file_leaf_key,
-    library_scan_folder_full_path_key, library_scan_folder_leaf_key,
+    SERIES_MONITOR_SPECIALS_KEY, SET_PERMISSIONS_LINUX_KEY, library_scan_file_full_path_key,
+    library_scan_file_leaf_key, library_scan_folder_full_path_key, library_scan_folder_leaf_key,
 };
 use scryer_domain::{AppPermission, MediaFacet, NewDownloadClientConfig, NewIndexerConfig};
 use serde::{Serialize, de::DeserializeOwned};
@@ -1498,7 +1498,11 @@ fn external_import_application_setting_key_name(
         ExternalImportLibrarySettingKey::RequestQualityProfileIds => {
             Some(REQUEST_QUALITY_PROFILE_IDS_KEY)
         }
-        ExternalImportLibrarySettingKey::MonitorSpecials => Some(ANIME_MONITOR_SPECIALS_KEY),
+        ExternalImportLibrarySettingKey::MonitorSpecials => match facet {
+            MediaFacet::Movie => None,
+            MediaFacet::Series => Some(SERIES_MONITOR_SPECIALS_KEY),
+            MediaFacet::Anime => Some(ANIME_MONITOR_SPECIALS_KEY),
+        },
         ExternalImportLibrarySettingKey::RenameTemplate
         | ExternalImportLibrarySettingKey::FolderTemplate
         | ExternalImportLibrarySettingKey::RequiredAudioLanguages => None,

@@ -20,7 +20,7 @@
 //! Every reserved `scryer:*` tag survives the transfer — FR-056 preserves the
 //! title's own settings, and dropping a value because it is momentarily inert
 //! would make a transfer back to the source library lossy. What changes is
-//! whether anything reads it. Four of the reserved settings are read inside an
+//! whether anything reads it. Three of the reserved settings are read inside an
 //! `if title.facet == MediaFacet::Anime` branch, so crossing the boundary turns
 //! them on or off wholesale:
 //!
@@ -28,10 +28,11 @@
 //! |---|---|
 //! | `scryer:filler-policy:` | `catalog/workflow/collections.rs:531`, `catalog/workflow/metadata.rs:229` |
 //! | `scryer:recap-policy:` | `catalog/workflow/collections.rs:548`, `catalog/workflow/metadata.rs:261` |
-//! | `scryer:monitor-specials:` | `catalog/workflow/collections.rs:371` |
 //! | `scryer:inter-season-movies:` | `catalog/workflow/collections.rs:389` |
 //!
-//! Two more change meaning without changing validity.
+//! `scryer:monitor-specials:` is read for both episodic facets, so it is not a
+//! consequence of the conversion. Two more change meaning without changing
+//! validity.
 //! `scryer:monitor-type:` keeps deciding episode monitoring either way, but only
 //! on an anime title does it also decide whether linked series movies are
 //! monitored (`catalog/workflow/monitoring.rs:55`), so it is a meaning change
@@ -211,7 +212,8 @@ struct ReservedSetting {
     label: &'static str,
 }
 
-/// The four settings only anime titles read.
+/// The settings only anime titles read. Specials monitoring is not one:
+/// series and anime titles both read it.
 const ANIME_ONLY_SETTINGS: &[ReservedSetting] = &[
     ReservedSetting {
         key: "filler_policy",
@@ -222,11 +224,6 @@ const ANIME_ONLY_SETTINGS: &[ReservedSetting] = &[
         key: "recap_policy",
         prefix: "scryer:recap-policy:",
         label: "recap handling",
-    },
-    ReservedSetting {
-        key: "monitor_specials",
-        prefix: "scryer:monitor-specials:",
-        label: "specials monitoring",
     },
     ReservedSetting {
         key: "inter_season_movies",
@@ -290,7 +287,7 @@ pub fn plan_facet_conversion(
     let into_anime = *destination == MediaFacet::Anime;
     let mut settings = Vec::new();
 
-    // The four anime-gated settings. Entering anime they start being read;
+    // The anime-gated settings. Entering anime they start being read;
     // leaving it they stop. Either way the stored value stays on the title.
     for setting in ANIME_ONLY_SETTINGS {
         let Some(value) = tag_value(tags, setting.prefix) else {
@@ -543,12 +540,7 @@ mod tests {
         )
         .expect("anime → series converts");
 
-        for key in [
-            "filler_policy",
-            "recap_policy",
-            "monitor_specials",
-            "inter_season_movies",
-        ] {
+        for key in ["filler_policy", "recap_policy", "inter_season_movies"] {
             let setting =
                 settings_named(&conversion, key).unwrap_or_else(|| panic!("{key} is enumerated"));
             assert_eq!(
@@ -562,9 +554,11 @@ mod tests {
                 setting.detail
             );
         }
-        // An explicit season-folder override is honoured on both episodic
-        // facets, so it is not a consequence of the conversion.
+        // An explicit season-folder override and a title's own specials
+        // monitoring are honoured on both episodic facets, so neither is a
+        // consequence of the conversion.
         assert!(settings_named(&conversion, "season_folder").is_none());
+        assert!(settings_named(&conversion, "monitor_specials").is_none());
     }
 
     #[test]
@@ -581,7 +575,8 @@ mod tests {
         )
         .expect("series → anime converts");
 
-        for key in ["filler_policy", "monitor_specials"] {
+        assert!(settings_named(&conversion, "monitor_specials").is_none());
+        for key in ["filler_policy"] {
             let setting =
                 settings_named(&conversion, key).unwrap_or_else(|| panic!("{key} is enumerated"));
             assert_eq!(setting.disposition, SettingDisposition::ChangesMeaning);

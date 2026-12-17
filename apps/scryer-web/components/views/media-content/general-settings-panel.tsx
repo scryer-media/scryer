@@ -385,6 +385,24 @@ export function GeneralSettingsPanel({
         </GeneralSettingsSection>
       ) : null}
 
+      {activeQualityScopeId === "SERIES" ? (
+        <GeneralSettingsSection
+          icon={SlidersVertical}
+          title={t("settings.seriesSettings")}
+        >
+          <div className="grid grid-cols-1 gap-3 @xl/facet-page:grid-cols-2">
+            <ToggleSettingRow
+              id="media-settings-series-monitor-specials"
+              label={t("settings.monitorSpecialsSeriesLabel")}
+              description={t("settings.monitorSpecialsSeriesDescription")}
+              checked={categoryMonitorSpecials.SERIES === "true"}
+              disabled={mediaSettingsLoading}
+              onChange={handleMonitorSpecialsChange}
+            />
+          </div>
+        </GeneralSettingsSection>
+      ) : null}
+
       {showAnimePolicies ? (
         <GeneralSettingsSection
           icon={SlidersVertical}

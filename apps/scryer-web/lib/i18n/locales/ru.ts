@@ -3558,6 +3558,8 @@ const ru: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Отслеживать спецвыпуски и OVA",
   "settings.monitorSpecialsDescription":
     "Автоматически отслеживать специальные эпизоды и OVA при добавлении аниме",
+  "settings.monitorSpecialsSeriesLabel": "Отслеживать спецвыпуски",
+  "settings.monitorSpecialsSeriesDescription": "Автоматически отслеживать спецвыпуски при добавлении сериалов",
   "settings.interSeasonMoviesLabel": "Межсезонные фильмы",
   "settings.interSeasonMoviesDescription":
     "Создавать сюжетные записи для канонических фильмов между сезонами",
@@ -11125,6 +11127,7 @@ const ru: LocaleDictionary = {
     "Язык метаданных должен иметь одно из значений: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces или rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Параметр «Отслеживать спецвыпуски и OVA» доступен только для библиотек аниме.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Отслеживание спецвыпусков недоступно для фильмов.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Настройки таблицы фильмов не могут включать столбец эпизодов.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":

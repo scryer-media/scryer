@@ -30,6 +30,10 @@ import {
   X,
 } from "lucide-react";
 import { GraphStar } from "@/components/common/graph-star";
+import {
+  ANIME_MONITOR_SPECIALS_KEY,
+  SERIES_MONITOR_SPECIALS_KEY,
+} from "@/lib/constants/settings";
 import { deriveInteractiveSearchPresentation } from "@/lib/utils/interactive-search-presentation";
 import {
   AnidbExternalLink,
@@ -3251,7 +3255,9 @@ export function MediaContentView({
       saveSetting(
         "system",
         activeQualityScopeId,
-        "anime.monitor_specials",
+        activeQualityScopeId === "SERIES"
+          ? SERIES_MONITOR_SPECIALS_KEY
+          : ANIME_MONITOR_SPECIALS_KEY,
         value,
       );
     },

@@ -4025,9 +4025,14 @@ pub mod settings {
     pub const LIBRARY_NOT_FOUND: &str = "SETTINGS_LIBRARY_NOT_FOUND";
     /// You do not have access to this library.
     pub const LIBRARY_ACCESS_DENIED: &str = "SETTINGS_LIBRARY_ACCESS_DENIED";
-    /// Monitor_specials is only valid for anime libraries.
+    /// Monitor_specials is only valid for anime libraries. No longer raised:
+    /// series libraries take it too, and movies get
+    /// [`MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES`].
     pub const MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES: &str =
         "SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES";
+    /// Monitor specials applies to series and anime; movies have no specials.
+    pub const MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES: &str =
+        "SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES";
     /// Plexmatch_write_on_import is only valid for series and anime libraries.
     pub const PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES: &str =
         "SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES";
@@ -4191,6 +4196,7 @@ pub mod settings {
         LIBRARY_NOT_FOUND,
         LIBRARY_ACCESS_DENIED,
         MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES,
+        MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES,
         PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES,
         METADATA_LANGUAGE_INVALID,
         ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY,

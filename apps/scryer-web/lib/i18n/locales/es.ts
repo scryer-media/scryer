@@ -7088,6 +7088,7 @@ const es: LocaleDictionary = {
     "El idioma de los metadatos debe ser eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces o rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "«Monitorizar especiales y OVAs» solo está disponible para bibliotecas de anime.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Monitorizar especiales no está disponible para películas.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Los ajustes de la tabla de películas no pueden incluir la columna de episodios.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9651,6 +9652,8 @@ const es: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Monitorizar especiales y OVAs",
   "settings.monitorSpecialsDescription":
     "Monitorizar automáticamente episodios especiales y OVAs al añadir anime",
+  "settings.monitorSpecialsSeriesLabel": "Monitorizar especiales",
+  "settings.monitorSpecialsSeriesDescription": "Monitorizar automáticamente los episodios especiales al añadir series",
   "settings.interSeasonMoviesLabel": "Películas entre temporadas",
   "settings.interSeasonMoviesDescription":
     "Crear entradas narrativas para películas canónicas entre temporadas",

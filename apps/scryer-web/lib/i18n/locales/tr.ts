@@ -3955,6 +3955,7 @@ const tr: LocaleDictionary = {
     "Üst veri dili eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces veya rus değerlerinden biri olmalıdır.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Özel bölümleri ve OVA'ları takip et seçeneği yalnızca anime kitaplıklarında kullanılabilir.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Özel bölümleri takip etme filmler için kullanılamaz.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Film tablosu ayarları bölümler sütununu içeremez.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9400,6 +9401,8 @@ const tr: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Özel bölümleri ve OVA'ları takip et",
   "settings.monitorSpecialsDescription":
     "Anime eklerken özel bölümleri ve OVA'ları otomatik olarak takip et",
+  "settings.monitorSpecialsSeriesLabel": "Özel bölümleri takip et",
+  "settings.monitorSpecialsSeriesDescription": "Dizi eklerken özel bölümleri otomatik olarak takip et",
   "settings.interSeasonMoviesLabel": "Sezonlar arası filmler",
   "settings.interSeasonMoviesDescription":
     "Sezonlar arasındaki kanonik filmler için anlatı girdileri oluştur",

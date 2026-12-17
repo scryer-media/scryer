@@ -4045,6 +4045,7 @@ const cs: LocaleDictionary = {
     "Jazyk metadat musí být jeden z: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces nebo rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Volba Sledovat speciály a OVA je dostupná jen pro knihovny anime.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Sledování speciálů není pro filmy k dispozici.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Nastavení tabulky filmů nemůže obsahovat sloupec epizod.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -6401,6 +6402,8 @@ const cs: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Sledovat speciály a OVA",
   "settings.monitorSpecialsDescription":
     "Při přidání anime automaticky sledovat speciální epizody a OVA",
+  "settings.monitorSpecialsSeriesLabel": "Sledovat speciály",
+  "settings.monitorSpecialsSeriesDescription": "Při přidání seriálu automaticky sledovat speciální epizody",
   "settings.interSeasonMoviesLabel": "Filmy mezi řadami",
   "settings.interSeasonMoviesDescription":
     "Vytvářet narativní položky pro kanonické filmy mezi řadami",

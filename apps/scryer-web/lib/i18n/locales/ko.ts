@@ -6866,6 +6866,7 @@ const ko: LocaleDictionary = {
     "메타데이터 언어는 eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces, rus 중 하나여야 합니다.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "‘특별편 및 OVA 모니터링’은 애니메이션 라이브러리에서만 사용할 수 있습니다.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "특별편 모니터링은 영화에서 사용할 수 없습니다.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "영화 표 설정에는 에피소드 열을 포함할 수 없습니다.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9298,6 +9299,8 @@ const ko: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "특별편 및 OVA 모니터링",
   "settings.monitorSpecialsDescription":
     "애니메이션 추가 시 특별편 및 OVA를 자동으로 모니터링합니다",
+  "settings.monitorSpecialsSeriesLabel": "특별편 모니터링",
+  "settings.monitorSpecialsSeriesDescription": "시리즈를 추가할 때 특별편을 자동으로 모니터링합니다",
   "settings.interSeasonMoviesLabel": "시즌 간 극장판",
   "settings.interSeasonMoviesDescription":
     "시즌 사이의 정식 극장판에 대한 서사 항목을 생성합니다",

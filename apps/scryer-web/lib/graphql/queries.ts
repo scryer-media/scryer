@@ -3626,7 +3626,7 @@ export const libraryDefaultMovieAvailabilityQuery = `query LibraryDefaultMovieAv
   }
 }`;
 
-export const libraryAnimeMonitorSpecialsQuery = `query LibraryAnimeMonitorSpecials($libraryId: ID!) {
+export const libraryMonitorSpecialsQuery = `query LibraryMonitorSpecials($libraryId: ID!) {
   librarySettings(libraryId: $libraryId) {
     monitorSpecials
   }
