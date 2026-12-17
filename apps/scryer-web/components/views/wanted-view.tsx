@@ -55,7 +55,10 @@ import {
   X,
 } from "lucide-react";
 import { ConvergenceBadge } from "@/components/views/convergence-badge";
-import { CutoffUnmetView } from "@/components/views/cutoff-unmet-view";
+import {
+  CutoffUnmetHeaderActions,
+  CutoffUnmetView,
+} from "@/components/views/cutoff-unmet-view";
 import type { CutoffUnmetItem } from "@/components/views/cutoff-unmet-view";
 import { ScoreLog, ScoreValue } from "@/components/common/score-log";
 import { DecidedByBadge } from "@/components/common/decided-by-badge";
@@ -596,7 +599,9 @@ export function WantedView({
             icon={ActiveWantedIcon}
             title={activeWantedNavItem.label}
             actions={
-              activeRefresh ? (
+              section === "cutoff" ? (
+                <CutoffUnmetHeaderActions state={cutoffState} />
+              ) : activeRefresh ? (
                 <Button
                   className="h-10 shrink-0 rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] text-[var(--scry-body)] shadow-none hover:bg-[var(--scry-hover)]"
                   size="sm"
@@ -719,15 +724,15 @@ function WantedItemsCard({
     <Card
       className={
         shouldScrollDesktopTable
-          ? "flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 bg-transparent shadow-none"
-          : "overflow-hidden rounded-none border-0 bg-transparent shadow-none"
+          ? "flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none"
+          : "overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none"
       }
     >
       <CardContent
         className={
           shouldScrollDesktopTable
-            ? "flex min-h-0 flex-1 flex-col space-y-3 p-4 sm:p-5"
-            : "space-y-4 p-4 sm:p-5"
+            ? "flex min-h-0 flex-1 flex-col space-y-3"
+            : "space-y-4"
         }
       >
         <div className="flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -760,7 +765,7 @@ function WantedItemsCard({
 
         {isMobile ? (
           items.length === 0 && !loading ? (
-            <p className="text-center text-[var(--scry-muted3)]">
+            <p className="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-8 text-center text-sm text-[var(--scry-muted3)]">
               {emptyMessage}
             </p>
           ) : (
@@ -998,6 +1003,12 @@ function WantedItemsCard({
               ))}
             </div>
           )
+        ) : items.length === 0 && !loading ? (
+          // An empty table is wider than its frame, so its message would sit
+          // off to the side; the frame shows the message alone instead.
+          <p className="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-8 text-center text-sm text-[var(--scry-muted3)]">
+            {emptyMessage}
+          </p>
         ) : (
           <div
             className={
@@ -1340,16 +1351,6 @@ function WantedItemsCard({
                     )}
                   </Fragment>
                 ))}
-                {items.length === 0 && !loading && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={11}
-                      className="text-center text-muted-foreground"
-                    >
-                      {emptyMessage}
-                    </TableCell>
-                  </TableRow>
-                )}
               </TableBody>
             </Table>
           </div>
@@ -1514,12 +1515,12 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
   }, [hasMore, items.length, loadMoreItems, loadingMore]);
 
   return (
-    <Card className="overflow-hidden rounded-none border-0 bg-transparent shadow-none">
-      <CardContent className="p-4 sm:p-5">
+    <Card className="overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none">
+      <CardContent>
         <div ref={contentRef}>
           {useCards ? (
             items.length === 0 && !loading ? (
-              <p className="text-center text-[var(--scry-muted3)]">
+              <p className="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-8 text-center text-sm text-[var(--scry-muted3)]">
                 {t("pending.noItems")}
               </p>
             ) : (
@@ -1671,6 +1672,10 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                 })}
               </div>
             )
+          ) : items.length === 0 && !loading ? (
+            <p className="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-8 text-center text-sm text-[var(--scry-muted3)]">
+              {t("pending.noItems")}
+            </p>
           ) : (
             <div className="overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]">
               <Table overflow="clip" layout="fixed" density="dense">
@@ -1891,16 +1896,6 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                       </Fragment>
                     );
                   })}
-                  {items.length === 0 && !loading && (
-                    <TableRow>
-                      <TableCell
-                        colSpan={12}
-                        className="text-center text-muted-foreground"
-                      >
-                        {t("pending.noItems")}
-                      </TableCell>
-                    </TableRow>
-                  )}
                 </TableBody>
               </Table>
             </div>

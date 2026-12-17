@@ -1555,7 +1555,7 @@ export function ActivityView({
           {operationPanel && <div className="mb-6">{operationPanel}</div>}
           <Card
             id={selectorId("activity-view", activeTab)}
-            className="min-h-0 flex-1 rounded-none border-0 bg-transparent shadow-none"
+            className="min-h-0 flex-1 rounded-none border-0 bg-transparent p-0 shadow-none"
           >
             <CardContent className="space-y-3 p-0">
               {runningJobs}

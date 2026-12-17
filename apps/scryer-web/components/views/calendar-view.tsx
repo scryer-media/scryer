@@ -1084,7 +1084,7 @@ export function CalendarView({
 
   return (
     <>
-      <Card className="flex min-h-0 flex-1 flex-col rounded-none border-0 bg-transparent shadow-none">
+      <Card className="flex min-h-0 flex-1 flex-col rounded-none border-0 bg-transparent p-0 shadow-none">
         <CardContent className="flex min-h-0 flex-1 flex-col p-0">
           {isMobile ? (
             <div className="mb-3 flex w-full flex-col gap-2">

@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { TitleAutocompletePicker } from "@/components/common/title-autocomplete-picker";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { PageHeader } from "@/components/common/page-header";
+import { History } from "lucide-react";
 import { UnderlineFilterButton } from "@/components/common/underline-filter-button";
 import {
   HISTORY_TABLE_SHELL_CLASS,
@@ -80,8 +81,14 @@ export function TitleHistoryView({
   };
 
   return (
-    <Card className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-0 bg-transparent shadow-none">
-      <CardContent className="flex min-h-0 flex-1 flex-col gap-3 p-4 sm:p-5">
+    <div className="min-w-0 flex-1 overflow-y-auto bg-transparent">
+      <div className="mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col gap-3 px-4 py-5 sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
+        <PageHeader
+          className="mb-0"
+          trail={[t("nav.group.automation")]}
+          icon={History}
+          title={t("activity.history")}
+        />
         <div className="flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <TitleAutocompletePicker
@@ -180,7 +187,7 @@ export function TitleHistoryView({
             </Button>
           </div>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
