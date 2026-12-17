@@ -1,4 +1,5 @@
 import { useTranslate } from "@/lib/context/translate-context";
+import { Panel } from "@/components/common/panel";
 import * as React from "react";
 import { Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { useClient } from "urql";
@@ -40,11 +41,7 @@ import {
   type OAuthClientRegistrationForJellyfin,
 } from "@/lib/utils/jellyfin-plugin-oauth-setup";
 import { LoadingMark } from "@/components/common/loading-mark";
-import {
-  PANEL_CLASS,
-  PANEL_HEADER_CLASS,
-  PANEL_INSET_CLASS,
-} from "@/lib/utils/panel-styles";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 type OAuthClientRegistration = OAuthClientRegistrationForJellyfin & {
   displayName: string;
@@ -453,20 +450,15 @@ export function OAuthClientRegistrationsPanel() {
   );
 
   return (
-    <div className={PANEL_CLASS}>
-      <div className={PANEL_HEADER_CLASS}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1">
-            <h3 className="text-[15px] font-semibold text-[var(--scry-ink2)]">
-              {t("uiText.oAuthApplications")}
-            </h3>
-          </div>
-          {loading ? (
-            <LoadingMark className="h-4 w-4 text-[var(--scry-muted3)]" />
-          ) : null}
-        </div>
-      </div>
-
+    <Panel
+      title={t("uiText.oAuthApplications")}
+      actions={
+        loading ? (
+          <LoadingMark className="h-4 w-4 text-[var(--scry-muted3)]" />
+        ) : null
+      }
+      flush
+    >
       <div className="space-y-5 p-4">
         <section
           className={`${PANEL_INSET_CLASS} space-y-3 p-3`}
@@ -943,7 +935,7 @@ export function OAuthClientRegistrationsPanel() {
         onConfirm={deleteClient}
         onCancel={() => setDeleteTarget(null)}
       />
-    </div>
+    </Panel>
   );
 }
 

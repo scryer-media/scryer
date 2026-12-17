@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { Panel } from "@/components/common/panel";
 import { InfoHelp } from "@/components/common/info-help";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -12,12 +13,7 @@ import { Label } from "@/components/ui/label";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { SecuritySettings } from "@/lib/types/settings";
 import { LoadingMark } from "@/components/common/loading-mark";
-import {
-  PANEL_CLASS,
-  PANEL_HEADER_CLASS,
-  PANEL_INSET_CLASS,
-  PANEL_TITLE_CLASS,
-} from "@/lib/utils/panel-styles";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 const SECURITY_INSET_HEADER_CLASS =
   "-mx-4 -mt-4 mb-4 border-b border-[var(--scry-line2)] px-4 py-3";
@@ -125,324 +121,312 @@ export function SettingsSecuritySection({
   return (
     <>
       <div id="settings-security-section" className="space-y-4 text-sm">
-        <div className={PANEL_CLASS}>
-          <div className={PANEL_HEADER_CLASS}>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="space-y-1">
-                <h3 className={PANEL_TITLE_CLASS}>
-                  {t("settings.securityLoginSettings")}
-                </h3>
-              </div>
-              <Button
-                id="settings-security-toggle-form-login"
-                type="button"
-                aria-pressed={settings.formLoginEnabled}
-                variant={settings.formLoginEnabled ? "destructive" : "primary"}
-                disabled={busy}
-                className="shrink-0 self-start sm:self-auto"
-                onClick={() => onToggle(!settings.formLoginEnabled)}
-              >
-                {busy ? <LoadingMark className="h-4 w-4" /> : null}
-                {settings.formLoginEnabled
-                  ? t("label.disable")
-                  : t("label.enable")}
-              </Button>
+        <Panel
+          title={t("settings.securityLoginSettings")}
+          actions={
+            <Button
+              id="settings-security-toggle-form-login"
+              type="button"
+              aria-pressed={settings.formLoginEnabled}
+              variant={settings.formLoginEnabled ? "destructive" : "primary"}
+              disabled={busy}
+              className="shrink-0 self-start sm:self-auto"
+              onClick={() => onToggle(!settings.formLoginEnabled)}
+            >
+              {busy ? <LoadingMark className="h-4 w-4" /> : null}
+              {settings.formLoginEnabled
+                ? t("label.disable")
+                : t("label.enable")}
+            </Button>
+          }
+          bodyClassName="grid gap-4 lg:grid-cols-2"
+        >
+          <section className={`${PANEL_INSET_CLASS} p-4 lg:col-span-2`}>
+            <div className={SECURITY_INSET_HEADER_CLASS}>
+              <h4 className={SECURITY_INSET_TITLE_CLASS}>
+                {t("settings.securityAccessControl")}
+              </h4>
             </div>
-          </div>
-          <div className="grid gap-4 p-4 lg:grid-cols-2">
-            <section className={`${PANEL_INSET_CLASS} p-4 lg:col-span-2`}>
-              <div className={SECURITY_INSET_HEADER_CLASS}>
-                <h4 className={SECURITY_INSET_TITLE_CLASS}>
-                  {t("settings.securityAccessControl")}
-                </h4>
-              </div>
-              <div className="grid gap-6 lg:grid-cols-2">
-                <div className="flex items-stretch self-start divide-x divide-[var(--scry-line2)]">
-                  <div className="flex flex-col justify-between gap-1.5 pr-6">
-                    <Label htmlFor="security-password-min-length">
-                      {t("settings.securityPasswordMinLength")}
-                    </Label>
-                    <Input
-                      {...integerInputProps}
-                      id="security-password-min-length"
-                      className="w-28"
-                      value={passwordMinLengthDraft}
-                      disabled={busy}
-                      onBlur={(event) =>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <div className="flex items-stretch self-start divide-x divide-[var(--scry-line2)]">
+                <div className="flex flex-col justify-between gap-1.5 pr-6">
+                  <Label htmlFor="security-password-min-length">
+                    {t("settings.securityPasswordMinLength")}
+                  </Label>
+                  <Input
+                    {...integerInputProps}
+                    id="security-password-min-length"
+                    className="w-28"
+                    value={passwordMinLengthDraft}
+                    disabled={busy}
+                    onBlur={(event) =>
+                      void onPasswordMinLengthSubmit(event.currentTarget.value)
+                    }
+                    onChange={(event) =>
+                      onPasswordMinLengthDraftChange(
+                        sanitizeDigits(event.target.value),
+                      )
+                    }
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
                         void onPasswordMinLengthSubmit(
                           event.currentTarget.value,
-                        )
+                        );
                       }
+                    }}
+                  />
+                </div>
+                <div className="flex flex-col justify-between gap-1.5 pl-6">
+                  <Label htmlFor="security-session-duration-days">
+                    {t("settings.securitySessionDuration")}
+                  </Label>
+                  <div className="relative w-32">
+                    <Input
+                      {...integerInputProps}
+                      id="security-session-duration-days"
+                      className="pr-12"
+                      value={sessionDurationDraft}
+                      disabled={busy}
                       onChange={(event) =>
-                        onPasswordMinLengthDraftChange(
+                        onSessionDurationDraftChange(
                           sanitizeDigits(event.target.value),
                         )
+                      }
+                      onBlur={(event) =>
+                        void onSessionDurationSubmit(event.currentTarget.value)
                       }
                       onKeyDown={(event) => {
                         if (event.key === "Enter") {
                           event.preventDefault();
-                          void onPasswordMinLengthSubmit(
+                          void onSessionDurationSubmit(
                             event.currentTarget.value,
                           );
                         }
                       }}
                     />
-                  </div>
-                  <div className="flex flex-col justify-between gap-1.5 pl-6">
-                    <Label htmlFor="security-session-duration-days">
-                      {t("settings.securitySessionDuration")}
-                    </Label>
-                    <div className="relative w-32">
-                      <Input
-                        {...integerInputProps}
-                        id="security-session-duration-days"
-                        className="pr-12"
-                        value={sessionDurationDraft}
-                        disabled={busy}
-                        onChange={(event) =>
-                          onSessionDurationDraftChange(
-                            sanitizeDigits(event.target.value),
-                          )
-                        }
-                        onBlur={(event) =>
-                          void onSessionDurationSubmit(
-                            event.currentTarget.value,
-                          )
-                        }
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") {
-                            event.preventDefault();
-                            void onSessionDurationSubmit(
-                              event.currentTarget.value,
-                            );
-                          }
-                        }}
-                      />
-                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
-                        {t("settings.securitySessionDurationSuffix")}
-                      </span>
-                    </div>
+                    <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
+                      {t("settings.securitySessionDurationSuffix")}
+                    </span>
                   </div>
                 </div>
-                <div className="divide-y divide-[var(--scry-line2)]">
-                  <CheckboxField
-                    id="security-skip-local-ips"
-                    checked={settings.skipLoginForLocalIps}
-                    disabled={busy}
-                    onCheckedChange={(checked) =>
-                      onSkipLocalIpsChange(checked === true)
-                    }
-                    label={t("settings.securitySkipLocalIps")}
-                    labelAccessory={
-                      <InfoHelp
-                        ariaLabel={t("settings.securitySkipLocalIps")}
-                        text={t("settings.securitySkipLocalIpsHelp")}
-                      />
-                    }
-                    className="w-full items-center py-3"
-                    checkboxClassName="mt-0"
-                  />
-                  {settings.skipLoginForLocalIps ? (
-                    <div
-                      id="security-skip-local-ips-proxy-warning"
-                      className="rounded-lg border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-3 text-xs text-muted-foreground"
-                    >
-                      {t("settings.securityLocalTrustProxyWarning")}
-                    </div>
-                  ) : null}
-                  <CheckboxField
-                    id="security-api-keys-restrict-to-system-settings-users"
-                    checked={settings.apiKeysRestrictToSystemSettingsUsers}
-                    disabled={busy || !canManageApiKeysRestriction}
-                    onCheckedChange={(checked) =>
-                      onApiKeysRestrictionChange(checked === true)
-                    }
-                    label={t(
-                      "uiAttr.Restrict_API_keys_to_system_settings_users",
-                    )}
-                    labelAccessory={
-                      <InfoHelp
-                        ariaLabel={t(
-                          "uiAttr.Restrict_API_keys_to_system_settings_users",
-                        )}
-                        text="Only users with Manage System Settings can create or use API keys. Existing keys are preserved and resume if permission is restored or this setting is disabled."
-                      />
-                    }
-                    className="w-full items-center py-3"
-                    checkboxClassName="mt-0"
-                  />
-                  <CheckboxField
-                    id="security-mcp-enabled"
-                    checked={
-                      settings.mcpEnabledEnvOverride ?? settings.mcpEnabled
-                    }
-                    disabled={
-                      busy ||
-                      !canManageApiKeysRestriction ||
-                      settings.mcpEnabledEnvOverride !== null
-                    }
-                    onCheckedChange={(checked) =>
-                      onMcpEnabledChange(checked === true)
-                    }
-                    label={t("settings.securityMcpEnabled")}
-                    labelAccessory={
-                      <InfoHelp
-                        ariaLabel={t("settings.securityMcpEnabled")}
-                        text={t("settings.securityMcpEnabledHelp")}
-                      />
-                    }
-                    className="w-full items-center py-3"
-                    checkboxClassName="mt-0"
-                  />
-                  {settings.mcpEnabledEnvOverride !== null ? (
-                    <div className="rounded-lg border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-3 text-xs text-muted-foreground">
-                      {t("settings.securityMcpEnvOverride")}
-                    </div>
-                  ) : null}
-                </div>
               </div>
-            </section>
-
-            <section
-              id="security-local-trust"
-              className={`${PANEL_INSET_CLASS} p-4 lg:col-span-2`}
-            >
-              <div className={SECURITY_INSET_HEADER_CLASS}>
-                <h4 className={SECURITY_INSET_TITLE_CLASS}>
-                  {t("settings.securityLocalTrust")}
-                </h4>
-              </div>
-              <p className="mb-4 text-xs text-[var(--scry-muted3)]">
-                {t("settings.securityLocalTrustHelp")}
-              </p>
-              <div className="grid gap-6 lg:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="security-local-trust-allowed-hosts">
-                    {t("settings.securityLocalTrustAllowedHosts")}
-                  </Label>
-                  <textarea
-                    id="security-local-trust-allowed-hosts"
-                    rows={3}
-                    value={allowedHostsDraft}
-                    disabled={busy || !canManageLocalTrust}
-                    spellCheck={false}
-                    onChange={(event) =>
-                      onAllowedHostsDraftChange(event.target.value)
-                    }
-                    className="w-full rounded-md border border-[var(--scry-border)] bg-well p-3 font-mono text-sm disabled:opacity-50"
-                  />
-                  <p className="text-xs text-[var(--scry-muted3)]">
-                    {t("settings.securityLocalTrustAllowedHostsHelp")}
-                  </p>
-                  <Button
-                    id="security-local-trust-allowed-hosts-save"
-                    type="button"
-                    disabled={busy || !canManageLocalTrust}
-                    onClick={() => void onAllowedHostsSubmit()}
+              <div className="divide-y divide-[var(--scry-line2)]">
+                <CheckboxField
+                  id="security-skip-local-ips"
+                  checked={settings.skipLoginForLocalIps}
+                  disabled={busy}
+                  onCheckedChange={(checked) =>
+                    onSkipLocalIpsChange(checked === true)
+                  }
+                  label={t("settings.securitySkipLocalIps")}
+                  labelAccessory={
+                    <InfoHelp
+                      ariaLabel={t("settings.securitySkipLocalIps")}
+                      text={t("settings.securitySkipLocalIpsHelp")}
+                    />
+                  }
+                  className="w-full items-center py-3"
+                  checkboxClassName="mt-0"
+                />
+                {settings.skipLoginForLocalIps ? (
+                  <div
+                    id="security-skip-local-ips-proxy-warning"
+                    className="rounded-lg border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-3 text-xs text-muted-foreground"
                   >
-                    {t("label.save")}
-                  </Button>
-                </div>
-                <div>
-                  <CheckboxField
-                    id="security-restrict-local-trust-to-proxies"
-                    checked={settings.restrictLocalTrustToTrustedProxies}
-                    disabled={busy || !canManageLocalTrust}
-                    onCheckedChange={(checked) =>
-                      onRestrictLocalTrustChange(checked === true)
-                    }
-                    label={t("settings.securityRestrictLocalTrustToProxies")}
-                    labelAccessory={
-                      <InfoHelp
-                        ariaLabel={t(
-                          "settings.securityRestrictLocalTrustToProxies",
-                        )}
-                        text={t(
-                          "settings.securityRestrictLocalTrustToProxiesHelp",
-                        )}
-                      />
-                    }
-                    className="w-full items-center py-3"
-                  />
-                </div>
+                    {t("settings.securityLocalTrustProxyWarning")}
+                  </div>
+                ) : null}
+                <CheckboxField
+                  id="security-api-keys-restrict-to-system-settings-users"
+                  checked={settings.apiKeysRestrictToSystemSettingsUsers}
+                  disabled={busy || !canManageApiKeysRestriction}
+                  onCheckedChange={(checked) =>
+                    onApiKeysRestrictionChange(checked === true)
+                  }
+                  label={t("uiAttr.Restrict_API_keys_to_system_settings_users")}
+                  labelAccessory={
+                    <InfoHelp
+                      ariaLabel={t(
+                        "uiAttr.Restrict_API_keys_to_system_settings_users",
+                      )}
+                      text="Only users with Manage System Settings can create or use API keys. Existing keys are preserved and resume if permission is restored or this setting is disabled."
+                    />
+                  }
+                  className="w-full items-center py-3"
+                  checkboxClassName="mt-0"
+                />
+                <CheckboxField
+                  id="security-mcp-enabled"
+                  checked={
+                    settings.mcpEnabledEnvOverride ?? settings.mcpEnabled
+                  }
+                  disabled={
+                    busy ||
+                    !canManageApiKeysRestriction ||
+                    settings.mcpEnabledEnvOverride !== null
+                  }
+                  onCheckedChange={(checked) =>
+                    onMcpEnabledChange(checked === true)
+                  }
+                  label={t("settings.securityMcpEnabled")}
+                  labelAccessory={
+                    <InfoHelp
+                      ariaLabel={t("settings.securityMcpEnabled")}
+                      text={t("settings.securityMcpEnabledHelp")}
+                    />
+                  }
+                  className="w-full items-center py-3"
+                  checkboxClassName="mt-0"
+                />
+                {settings.mcpEnabledEnvOverride !== null ? (
+                  <div className="rounded-lg border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-3 text-xs text-muted-foreground">
+                    {t("settings.securityMcpEnvOverride")}
+                  </div>
+                ) : null}
               </div>
-            </section>
+            </div>
+          </section>
 
-            <section className={`${PANEL_INSET_CLASS} p-4 lg:col-span-2`}>
-              <div className={SECURITY_INSET_HEADER_CLASS}>
-                <h4 className={SECURITY_INSET_TITLE_CLASS}>
-                  {t("uiText.multiFactorAuthentication")}
-                </h4>
+          <section
+            id="security-local-trust"
+            className={`${PANEL_INSET_CLASS} p-4 lg:col-span-2`}
+          >
+            <div className={SECURITY_INSET_HEADER_CLASS}>
+              <h4 className={SECURITY_INSET_TITLE_CLASS}>
+                {t("settings.securityLocalTrust")}
+              </h4>
+            </div>
+            <p className="mb-4 text-xs text-[var(--scry-muted3)]">
+              {t("settings.securityLocalTrustHelp")}
+            </p>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="security-local-trust-allowed-hosts">
+                  {t("settings.securityLocalTrustAllowedHosts")}
+                </Label>
+                <textarea
+                  id="security-local-trust-allowed-hosts"
+                  rows={3}
+                  value={allowedHostsDraft}
+                  disabled={busy || !canManageLocalTrust}
+                  spellCheck={false}
+                  onChange={(event) =>
+                    onAllowedHostsDraftChange(event.target.value)
+                  }
+                  className="w-full rounded-md border border-[var(--scry-border)] bg-well p-3 font-mono text-sm disabled:opacity-50"
+                />
+                <p className="text-xs text-[var(--scry-muted3)]">
+                  {t("settings.securityLocalTrustAllowedHostsHelp")}
+                </p>
+                <Button
+                  id="security-local-trust-allowed-hosts-save"
+                  type="button"
+                  disabled={busy || !canManageLocalTrust}
+                  onClick={() => void onAllowedHostsSubmit()}
+                >
+                  {t("label.save")}
+                </Button>
               </div>
-              <div className="grid divide-y divide-[var(--scry-line2)] sm:grid-cols-2 sm:gap-x-6 sm:divide-y-0 sm:[&>*:nth-child(-n+2)]:border-b sm:[&>*:nth-child(-n+2)]:border-[var(--scry-line2)]">
+              <div>
                 <CheckboxField
-                  id="security-mfa-config-step-up"
-                  checked={settings.mfaRequireConfigStepUp}
-                  disabled={busy}
+                  id="security-restrict-local-trust-to-proxies"
+                  checked={settings.restrictLocalTrustToTrustedProxies}
+                  disabled={busy || !canManageLocalTrust}
                   onCheckedChange={(checked) =>
-                    onMfaConfigStepUpChange(checked === true)
+                    onRestrictLocalTrustChange(checked === true)
                   }
-                  label={t("settings.securityMfaConfigStepUp")}
+                  label={t("settings.securityRestrictLocalTrustToProxies")}
                   labelAccessory={
                     <InfoHelp
-                      ariaLabel={t("settings.securityMfaConfigStepUp")}
-                      text={t("settings.securityMfaConfigStepUpHelp")}
-                    />
-                  }
-                  className="w-full items-center py-3"
-                />
-                <CheckboxField
-                  id="security-mfa-password-login"
-                  checked={settings.mfaRequirePasswordLogin}
-                  disabled={busy}
-                  onCheckedChange={(checked) =>
-                    onMfaPasswordLoginChange(checked === true)
-                  }
-                  label={t("settings.securityMfaPasswordLogin")}
-                  labelAccessory={
-                    <InfoHelp
-                      ariaLabel={t("settings.securityMfaPasswordLogin")}
-                      text={t("settings.securityMfaPasswordLoginHelp")}
-                    />
-                  }
-                  className="w-full items-center py-3"
-                />
-                <CheckboxField
-                  id="security-mfa-jellyfin-login"
-                  checked={settings.mfaRequireJellyfinLogin}
-                  disabled={busy}
-                  onCheckedChange={(checked) =>
-                    onTotpJellyfinLoginChange(checked === true)
-                  }
-                  label={t("settings.securityTotpJellyfinLogin")}
-                  labelAccessory={
-                    <InfoHelp
-                      ariaLabel={t("settings.securityTotpJellyfinLogin")}
-                      text={t("settings.securityTotpJellyfinLoginHelp")}
-                    />
-                  }
-                  className="w-full items-center py-3"
-                />
-                <CheckboxField
-                  id="security-mfa-emby-login"
-                  checked={settings.mfaRequireEmbyLogin}
-                  disabled={busy}
-                  onCheckedChange={(checked) =>
-                    onTotpEmbyLoginChange(checked === true)
-                  }
-                  label={t("uiAttr.Require_MFA_for_Emby_login")}
-                  labelAccessory={
-                    <InfoHelp
-                      ariaLabel={t("uiAttr.Require_MFA_for_Emby_login")}
-                      text={t("settings.securityTotpEmbyLoginHelp")}
+                      ariaLabel={t(
+                        "settings.securityRestrictLocalTrustToProxies",
+                      )}
+                      text={t(
+                        "settings.securityRestrictLocalTrustToProxiesHelp",
+                      )}
                     />
                   }
                   className="w-full items-center py-3"
                 />
               </div>
-            </section>
-          </div>
-        </div>
+            </div>
+          </section>
+
+          <section className={`${PANEL_INSET_CLASS} p-4 lg:col-span-2`}>
+            <div className={SECURITY_INSET_HEADER_CLASS}>
+              <h4 className={SECURITY_INSET_TITLE_CLASS}>
+                {t("uiText.multiFactorAuthentication")}
+              </h4>
+            </div>
+            <div className="grid divide-y divide-[var(--scry-line2)] sm:grid-cols-2 sm:gap-x-6 sm:divide-y-0 sm:[&>*:nth-child(-n+2)]:border-b sm:[&>*:nth-child(-n+2)]:border-[var(--scry-line2)]">
+              <CheckboxField
+                id="security-mfa-config-step-up"
+                checked={settings.mfaRequireConfigStepUp}
+                disabled={busy}
+                onCheckedChange={(checked) =>
+                  onMfaConfigStepUpChange(checked === true)
+                }
+                label={t("settings.securityMfaConfigStepUp")}
+                labelAccessory={
+                  <InfoHelp
+                    ariaLabel={t("settings.securityMfaConfigStepUp")}
+                    text={t("settings.securityMfaConfigStepUpHelp")}
+                  />
+                }
+                className="w-full items-center py-3"
+              />
+              <CheckboxField
+                id="security-mfa-password-login"
+                checked={settings.mfaRequirePasswordLogin}
+                disabled={busy}
+                onCheckedChange={(checked) =>
+                  onMfaPasswordLoginChange(checked === true)
+                }
+                label={t("settings.securityMfaPasswordLogin")}
+                labelAccessory={
+                  <InfoHelp
+                    ariaLabel={t("settings.securityMfaPasswordLogin")}
+                    text={t("settings.securityMfaPasswordLoginHelp")}
+                  />
+                }
+                className="w-full items-center py-3"
+              />
+              <CheckboxField
+                id="security-mfa-jellyfin-login"
+                checked={settings.mfaRequireJellyfinLogin}
+                disabled={busy}
+                onCheckedChange={(checked) =>
+                  onTotpJellyfinLoginChange(checked === true)
+                }
+                label={t("settings.securityTotpJellyfinLogin")}
+                labelAccessory={
+                  <InfoHelp
+                    ariaLabel={t("settings.securityTotpJellyfinLogin")}
+                    text={t("settings.securityTotpJellyfinLoginHelp")}
+                  />
+                }
+                className="w-full items-center py-3"
+              />
+              <CheckboxField
+                id="security-mfa-emby-login"
+                checked={settings.mfaRequireEmbyLogin}
+                disabled={busy}
+                onCheckedChange={(checked) =>
+                  onTotpEmbyLoginChange(checked === true)
+                }
+                label={t("uiAttr.Require_MFA_for_Emby_login")}
+                labelAccessory={
+                  <InfoHelp
+                    ariaLabel={t("uiAttr.Require_MFA_for_Emby_login")}
+                    text={t("settings.securityTotpEmbyLoginHelp")}
+                  />
+                }
+                className="w-full items-center py-3"
+              />
+            </div>
+          </section>
+        </Panel>
 
         {settings.envOverrideActive ? (
           <div className="space-y-3 rounded-[14px] border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-4 shadow-[0_10px_24px_rgba(0,0,0,0.16)]">

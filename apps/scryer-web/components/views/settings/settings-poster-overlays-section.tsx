@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Panel } from "@/components/common/panel";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { Copy, Edit, Plus, RefreshCw, Trash2, Undo2 } from "lucide-react";
 
@@ -54,13 +55,7 @@ import type {
   PosterPushTarget,
 } from "@/lib/types/poster-overlays";
 import { selectorId } from "@/lib/utils/dom-ids";
-import {
-  PANEL_CLASS,
-  PANEL_HEADER_CLASS,
-  PANEL_TITLE_CLASS,
-} from "@/lib/utils/panel-styles";
 
-const OVERLAY_PANEL_HEADER_CLASS = `${PANEL_HEADER_CLASS} flex flex-wrap items-center justify-between gap-2`;
 // Same side padding as the header, so a panel's text lines up with its title.
 const OVERLAY_PANEL_BODY_CLASS = "p-4";
 // One setting per row: what it does on the left, its control on the right.
@@ -166,13 +161,7 @@ export function SettingsPosterOverlaysSection({
   if (pane === "collections") {
     return (
       <div id="settings-poster-overlays-section" className="space-y-5 text-sm">
-        <SettingsCollectionPosters
-          panelClass={PANEL_CLASS}
-          headerClass={OVERLAY_PANEL_HEADER_CLASS}
-          titleClass={PANEL_TITLE_CLASS}
-          bodyClass={OVERLAY_PANEL_BODY_CLASS}
-          mutedClass={MUTED_TEXT_CLASS}
-        />
+        <SettingsCollectionPosters />
       </div>
     );
   }
@@ -239,12 +228,10 @@ export function SettingsPosterOverlaysSection({
     <div id="settings-poster-overlays-section" className="space-y-5 text-sm">
       {pane === "sync" ? (
         <>
-          <section className={PANEL_CLASS}>
-            <div className={OVERLAY_PANEL_HEADER_CLASS}>
-              <h3 className={PANEL_TITLE_CLASS}>
-                {t("settings.overlays.statusTitle")}
-              </h3>
-              <div className="flex flex-wrap gap-2">
+          <Panel
+            title={t("settings.overlays.statusTitle")}
+            actions={
+              <>
                 <Button
                   id="settings-poster-overlays-rebuild"
                   variant="secondary"
@@ -265,8 +252,10 @@ export function SettingsPosterOverlaysSection({
                   <Undo2 className="h-4 w-4" />
                   {t("settings.overlays.revertAll")}
                 </Button>
-              </div>
-            </div>
+              </>
+            }
+            flush
+          >
             <div className={OVERLAY_PANEL_BODY_CLASS}>
               <p id="settings-poster-overlays-counts">
                 {t("settings.overlays.counts", {
@@ -311,14 +300,9 @@ export function SettingsPosterOverlaysSection({
                 </p>
               ) : null}
             </div>
-          </section>
+          </Panel>
 
-          <section className={PANEL_CLASS}>
-            <div className={OVERLAY_PANEL_HEADER_CLASS}>
-              <h3 className={PANEL_TITLE_CLASS}>
-                {t("settings.overlays.renderingTitle")}
-              </h3>
-            </div>
+          <Panel title={t("settings.overlays.renderingTitle")} flush>
             <div
               className={`${SETTING_ROW_CLASS} items-center border-b border-[var(--scry-border3)]`}
             >
@@ -375,7 +359,7 @@ export function SettingsPosterOverlaysSection({
                 </Button>
               </div>
             </form>
-          </section>
+          </Panel>
 
           <PushTargetsPanel
             targets={pushTargets}
@@ -386,15 +370,11 @@ export function SettingsPosterOverlaysSection({
         </>
       ) : (
         <>
-          <section
+          <Panel
             id="settings-poster-overlays-libraries"
-            className={PANEL_CLASS}
+            title={t("settings.overlays.librariesTitle")}
+            flush
           >
-            <div className={OVERLAY_PANEL_HEADER_CLASS}>
-              <h3 className={PANEL_TITLE_CLASS}>
-                {t("settings.overlays.librariesTitle")}
-              </h3>
-            </div>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -579,7 +559,7 @@ export function SettingsPosterOverlaysSection({
                 ))}
               </TableBody>
             </Table>
-          </section>
+          </Panel>
 
           <EpisodeStillsPanel libraries={libraries} />
 
@@ -653,16 +633,15 @@ function TemplateListPanel({
     ? "settings-poster-overlays-episode-template"
     : "settings-poster-overlays-template";
   return (
-    <section id={`${prefix}s`} className={PANEL_CLASS}>
-      <div className={OVERLAY_PANEL_HEADER_CLASS}>
-        <h3 className={PANEL_TITLE_CLASS}>
-          {t(
-            episode
-              ? "settings.overlays.episodeTemplatesTitle"
-              : "settings.overlays.templatesTitle",
-          )}
-        </h3>
-        {canManage && !drafting ? (
+    <Panel
+      id={`${prefix}s`}
+      title={t(
+        episode
+          ? "settings.overlays.episodeTemplatesTitle"
+          : "settings.overlays.templatesTitle",
+      )}
+      actions={
+        canManage && !drafting ? (
           <AddNewButton
             id={`${prefix}-new`}
             icon={Plus}
@@ -673,8 +652,10 @@ function TemplateListPanel({
             )}
             onClick={onStart}
           />
-        ) : null}
-      </div>
+        ) : null
+      }
+      flush
+    >
       {templates.length > 0 ? (
         <Table>
           <TableHeader>
@@ -761,7 +742,7 @@ function TemplateListPanel({
         </Table>
       ) : null}
       {editor}
-    </section>
+    </Panel>
   );
 }
 
@@ -856,14 +837,10 @@ function EpisodeStillsProgress({
   const { failures, failuresError, counts, counting, countsError, count } =
     usePosterOverlayEpisodeMasters(libraryIds);
   return (
-    <section
+    <Panel
       id="settings-poster-overlays-episode-stills"
-      className={PANEL_CLASS}
-    >
-      <div className={OVERLAY_PANEL_HEADER_CLASS}>
-        <h3 className={PANEL_TITLE_CLASS}>
-          {t("settings.overlays.episodeStillsTitle")}
-        </h3>
+      title={t("settings.overlays.episodeStillsTitle")}
+      actions={
         <Button
           id="settings-poster-overlays-episode-stills-count"
           variant="secondary"
@@ -883,7 +860,9 @@ function EpisodeStillsProgress({
               : "settings.overlays.episodeStillsCount",
           )}
         </Button>
-      </div>
+      }
+      flush
+    >
       <div className={`${OVERLAY_PANEL_BODY_CLASS} space-y-3`}>
         {failuresError ? (
           <p className="text-destructive">
@@ -939,7 +918,7 @@ function EpisodeStillsProgress({
           })}
         </ul>
       </div>
-    </section>
+    </Panel>
   );
 }
 
@@ -964,12 +943,11 @@ function PushTargetsPanel({
 }) {
   const t = useTranslate();
   return (
-    <section id="settings-poster-overlays-push" className={PANEL_CLASS}>
-      <div className={OVERLAY_PANEL_HEADER_CLASS}>
-        <h3 className={PANEL_TITLE_CLASS}>
-          {t("settings.overlays.pushTitle")}
-        </h3>
-      </div>
+    <Panel
+      id="settings-poster-overlays-push"
+      title={t("settings.overlays.pushTitle")}
+      flush
+    >
       <div className={`${OVERLAY_PANEL_BODY_CLASS} space-y-3`}>
         {targets && targets.length > 0 ? (
           <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
@@ -1127,6 +1105,6 @@ function PushTargetsPanel({
           </ul>
         )}
       </div>
-    </section>
+    </Panel>
   );
 }

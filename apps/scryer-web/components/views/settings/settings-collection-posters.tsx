@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Panel } from "@/components/common/panel";
 import { Link } from "react-router";
 import { useClient } from "urql";
 
@@ -354,22 +355,8 @@ function CollectionPosterRow({ list, limits, onSaved }: PosterRowProps) {
   );
 }
 
-type SettingsCollectionPostersProps = {
-  panelClass: string;
-  headerClass: string;
-  titleClass: string;
-  bodyClass: string;
-  mutedClass: string;
-};
-
 /** Collection posters for mirrored lists. Loads its own data. */
-export function SettingsCollectionPosters({
-  panelClass,
-  headerClass,
-  titleClass,
-  bodyClass,
-  mutedClass,
-}: SettingsCollectionPostersProps) {
+export function SettingsCollectionPosters() {
   const client = useClient();
   const t = useTranslate();
   const [lists, setLists] = React.useState<PosterList[] | null>(null);
@@ -402,9 +389,11 @@ export function SettingsCollectionPosters({
   }
 
   return (
-    <section id="settings-collection-posters" className={panelClass}>
-      <div className={headerClass}>
-        <h3 className={titleClass}>{t("settings.collectionPosters.title")}</h3>
+    <Panel
+      id="settings-collection-posters"
+      title={t("settings.collectionPosters.title")}
+      description={t("settings.collectionPosters.help")}
+      actions={
         <Button asChild variant="secondary" size="sm">
           <Link
             id="settings-collection-posters-lists"
@@ -413,14 +402,14 @@ export function SettingsCollectionPosters({
             {t("nav.lists")}
           </Link>
         </Button>
-      </div>
-      <div className={`${bodyClass} space-y-2`}>
-        <p className={mutedClass}>{t("settings.collectionPosters.help")}</p>
-        {lists.length === 0 ? (
-          <p className={mutedClass}>{t("settings.collectionPosters.empty")}</p>
-        ) : null}
-      </div>
-      {lists.length > 0 ? (
+      }
+      flush
+    >
+      {lists.length === 0 ? (
+        <p className="p-4 text-sm text-[var(--scry-muted3)]">
+          {t("settings.collectionPosters.empty")}
+        </p>
+      ) : (
         <Table id="settings-collection-posters-table">
           <TableHeader>
             <TableRow>
@@ -516,7 +505,7 @@ export function SettingsCollectionPosters({
             })}
           </TableBody>
         </Table>
-      ) : null}
-    </section>
+      )}
+    </Panel>
   );
 }

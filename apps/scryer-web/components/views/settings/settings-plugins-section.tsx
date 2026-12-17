@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef } from "react";
+import { Panel } from "@/components/common/panel";
 import { createPortal } from "react-dom";
 import {
   ArrowUpCircle,
@@ -43,9 +44,7 @@ import { LoadingMark } from "@/components/common/loading-mark";
 import {
   PANEL_BODY_CLASS,
   PANEL_CLASS,
-  PANEL_HEADER_CLASS,
   PANEL_INSET_CLASS,
-  PANEL_TITLE_CLASS,
 } from "@/lib/utils/panel-styles";
 
 const PLUGIN_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
@@ -988,138 +987,132 @@ export function SettingsPluginsSection({
       ) : null}
 
       {!initialLoading && showManualInstall ? (
-        <section className={PANEL_CLASS}>
-          <div className={PANEL_HEADER_CLASS}>
-            <h2 className={PANEL_TITLE_CLASS}>
-              {t("settings.pluginInstallManually")}
-            </h2>
-          </div>
-          <div className={`${PANEL_BODY_CLASS} space-y-4`}>
-            <div className={`${PANEL_INSET_CLASS} p-4`}>
-              <div className="space-y-1">
-                <h3 className="text-sm font-semibold text-[var(--scry-ink2)]">
-                  {t("settings.pluginManualUploadTitle")}
-                </h3>
-                <p className={`text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}>
-                  {t("settings.pluginManualUploadHelp")}
-                </p>
-              </div>
-              <input
-                id="settings-plugins-manual-file-input"
-                ref={manualPluginFileInputRef}
-                type="file"
-                accept=".wasm,.zst"
-                className="hidden"
-                onChange={onManualPluginFileChange}
-              />
-              <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-center">
-                <Button
-                  id="settings-plugins-manual-file-select"
-                  type="button"
-                  variant="outline"
-                  onClick={() => manualPluginFileInputRef.current?.click()}
-                  disabled={manualBusy}
-                >
-                  <Upload className="mr-2 h-4 w-4" />
-                  {t("settings.pluginManualUploadSelect")}
-                </Button>
-                <Button
-                  id="settings-plugins-manual-file-install"
-                  type="button"
-                  disabled={manualBusy || !manualFileName}
-                  onClick={onRequestInstallUploadedPlugin}
-                >
-                  {manualBusy
-                    ? t("label.loading")
-                    : t("settings.pluginManualUploadInstall")}
-                </Button>
-              </div>
-              <div
-                className={`mt-3 space-y-1 text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}
-              >
-                <p id="settings-plugins-manual-file-name">
-                  {manualFileName ?? t("settings.pluginManualUploadNoFile")}
-                </p>
-                <p>{t("settings.pluginManualUploadFormats")}</p>
-              </div>
-              {pluginErrors.__manualUpload && (
-                <p className="text-sm text-destructive">
-                  {pluginErrors.__manualUpload}
-                </p>
-              )}
-            </div>
-
-            <div className={`${PANEL_INSET_CLASS} p-4`}>
-              <div className="space-y-1">
-                <h3 className="text-sm font-semibold text-[var(--scry-ink2)]">
-                  {t("settings.pluginManualRepoTitle")}
-                </h3>
-                <p className={`text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}>
-                  {t("settings.pluginManualRepoHelp")}
-                </p>
-              </div>
-              <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-end">
-                <label className="flex-1 space-y-1 text-sm">
-                  <span className="font-medium text-[var(--scry-ink2)]">
-                    {t("settings.pluginManualRepoUrl")}
-                  </span>
-                  <Input
-                    id="settings-plugins-manual-repo-url"
-                    value={manualRepoUrl}
-                    onChange={(event) =>
-                      onManualRepoUrlChange(event.target.value)
-                    }
-                    placeholder="https://github.com/example/scryer-plugin-example"
-                  />
-                </label>
-                <Button
-                  id="settings-plugins-manual-repo-inspect"
-                  type="button"
-                  disabled={
-                    manualBusy ||
-                    remoteActionsBlocked.inspectManual ||
-                    !manualRepoUrl.trim()
-                  }
-                  onClick={onInspectManualPluginRepo}
-                >
-                  {manualBusy
-                    ? t("label.loading")
-                    : t("settings.pluginInspectManual")}
-                </Button>
-              </div>
-            </div>
-            {pluginErrors.__manual ? (
-              <p className="text-sm text-destructive">
-                {pluginErrors.__manual}
+        <Panel
+          title={t("settings.pluginInstallManually")}
+          bodyClassName="space-y-4"
+        >
+          <div className={`${PANEL_INSET_CLASS} p-4`}>
+            <div className="space-y-1">
+              <h3 className="text-sm font-semibold text-[var(--scry-ink2)]">
+                {t("settings.pluginManualUploadTitle")}
+              </h3>
+              <p className={`text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}>
+                {t("settings.pluginManualUploadHelp")}
               </p>
-            ) : null}
-            {manualPreview ? (
-              <div
-                className={`${PANEL_INSET_CLASS} flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between`}
+            </div>
+            <input
+              id="settings-plugins-manual-file-input"
+              ref={manualPluginFileInputRef}
+              type="file"
+              accept=".wasm,.zst"
+              className="hidden"
+              onChange={onManualPluginFileChange}
+            />
+            <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-center">
+              <Button
+                id="settings-plugins-manual-file-select"
+                type="button"
+                variant="outline"
+                onClick={() => manualPluginFileInputRef.current?.click()}
+                disabled={manualBusy}
               >
-                <div>
-                  <div className="font-medium text-[var(--scry-ink2)]">
-                    {manualPreview.plugin.name}
-                  </div>
-                  <div className={`text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}>
-                    {manualPreview.plugin.description}
-                  </div>
-                  <div className="mt-1 text-xs text-[var(--scry-warning-text)]">
-                    {t("settings.pluginUnverified")}
-                  </div>
-                </div>
-                <Button
-                  id="settings-plugins-manual-repo-install"
-                  type="button"
-                  disabled={manualBusy || remoteActionsBlocked.installManual}
-                  onClick={onInstallManualPlugin}
-                >
-                  {t("settings.pluginInstall")}
-                </Button>
-              </div>
-            ) : null}
+                <Upload className="mr-2 h-4 w-4" />
+                {t("settings.pluginManualUploadSelect")}
+              </Button>
+              <Button
+                id="settings-plugins-manual-file-install"
+                type="button"
+                disabled={manualBusy || !manualFileName}
+                onClick={onRequestInstallUploadedPlugin}
+              >
+                {manualBusy
+                  ? t("label.loading")
+                  : t("settings.pluginManualUploadInstall")}
+              </Button>
+            </div>
+            <div
+              className={`mt-3 space-y-1 text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}
+            >
+              <p id="settings-plugins-manual-file-name">
+                {manualFileName ?? t("settings.pluginManualUploadNoFile")}
+              </p>
+              <p>{t("settings.pluginManualUploadFormats")}</p>
+            </div>
+            {pluginErrors.__manualUpload && (
+              <p className="text-sm text-destructive">
+                {pluginErrors.__manualUpload}
+              </p>
+            )}
           </div>
-        </section>
+
+          <div className={`${PANEL_INSET_CLASS} p-4`}>
+            <div className="space-y-1">
+              <h3 className="text-sm font-semibold text-[var(--scry-ink2)]">
+                {t("settings.pluginManualRepoTitle")}
+              </h3>
+              <p className={`text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}>
+                {t("settings.pluginManualRepoHelp")}
+              </p>
+            </div>
+            <div className="mt-3 flex flex-col gap-3 md:flex-row md:items-end">
+              <label className="flex-1 space-y-1 text-sm">
+                <span className="font-medium text-[var(--scry-ink2)]">
+                  {t("settings.pluginManualRepoUrl")}
+                </span>
+                <Input
+                  id="settings-plugins-manual-repo-url"
+                  value={manualRepoUrl}
+                  onChange={(event) =>
+                    onManualRepoUrlChange(event.target.value)
+                  }
+                  placeholder="https://github.com/example/scryer-plugin-example"
+                />
+              </label>
+              <Button
+                id="settings-plugins-manual-repo-inspect"
+                type="button"
+                disabled={
+                  manualBusy ||
+                  remoteActionsBlocked.inspectManual ||
+                  !manualRepoUrl.trim()
+                }
+                onClick={onInspectManualPluginRepo}
+              >
+                {manualBusy
+                  ? t("label.loading")
+                  : t("settings.pluginInspectManual")}
+              </Button>
+            </div>
+          </div>
+          {pluginErrors.__manual ? (
+            <p className="text-sm text-destructive">{pluginErrors.__manual}</p>
+          ) : null}
+          {manualPreview ? (
+            <div
+              className={`${PANEL_INSET_CLASS} flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between`}
+            >
+              <div>
+                <div className="font-medium text-[var(--scry-ink2)]">
+                  {manualPreview.plugin.name}
+                </div>
+                <div className={`text-sm ${PLUGIN_MUTED_TEXT_CLASS}`}>
+                  {manualPreview.plugin.description}
+                </div>
+                <div className="mt-1 text-xs text-[var(--scry-warning-text)]">
+                  {t("settings.pluginUnverified")}
+                </div>
+              </div>
+              <Button
+                id="settings-plugins-manual-repo-install"
+                type="button"
+                disabled={manualBusy || remoteActionsBlocked.installManual}
+                onClick={onInstallManualPlugin}
+              >
+                {t("settings.pluginInstall")}
+              </Button>
+            </div>
+          ) : null}
+        </Panel>
       ) : null}
 
       {!initialLoading && plugins.length === 0 ? (
@@ -1132,14 +1125,10 @@ export function SettingsPluginsSection({
         </div>
       ) : !initialLoading ? (
         <>
-          <section className={PANEL_CLASS}>
-            <div
-              className={`${PANEL_HEADER_CLASS} flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between`}
-            >
-              <div className="flex flex-wrap items-baseline gap-2">
-                <h2 className={PANEL_TITLE_CLASS}>
-                  {t("settings.pluginsInstalled")}
-                </h2>
+          <Panel
+            title={t("settings.pluginsInstalled")}
+            actions={
+              <>
                 <span
                   id="settings-plugins-runtime-memory-estimate"
                   className={`rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-[11px] font-medium ${PLUGIN_MUTED_TEXT_CLASS}`}
@@ -1150,13 +1139,15 @@ export function SettingsPluginsSection({
                     {runtimeMemoryLabel}
                   </span>
                 </span>
-              </div>
-              <PluginFilters
-                filters={installedFilters}
-                categories={allCategories}
-                onChange={setInstalledFilters}
-              />
-            </div>
+                <PluginFilters
+                  filters={installedFilters}
+                  categories={allCategories}
+                  onChange={setInstalledFilters}
+                />
+              </>
+            }
+            flush
+          >
             <PluginTable
               plugins={filteredInstalled}
               mutatingPluginIds={mutatingPluginIds}
@@ -1171,21 +1162,19 @@ export function SettingsPluginsSection({
               upgradeBlocked={remoteActionsBlocked.upgrade}
               emptyMessage={t("settings.pluginsNoInstalled")}
             />
-          </section>
+          </Panel>
 
-          <section className={PANEL_CLASS}>
-            <div
-              className={`${PANEL_HEADER_CLASS} flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between`}
-            >
-              <h2 className={PANEL_TITLE_CLASS}>
-                {t("settings.pluginsAvailable")}
-              </h2>
+          <Panel
+            title={t("settings.pluginsAvailable")}
+            actions={
               <PluginFilters
                 filters={availableFilters}
                 categories={allCategories}
                 onChange={setAvailableFilters}
               />
-            </div>
+            }
+            flush
+          >
             <PluginTable
               plugins={filteredAvailable}
               mutatingPluginIds={mutatingPluginIds}
@@ -1200,7 +1189,7 @@ export function SettingsPluginsSection({
               upgradeBlocked={remoteActionsBlocked.upgrade}
               emptyMessage={t("settings.pluginsNoAvailable")}
             />
-          </section>
+          </Panel>
         </>
       ) : null}
     </div>

@@ -1,4 +1,5 @@
 import { userFacingGraphQlErrorMessage } from "../../../lib/graphql/error-message.ts";
+import { Panel } from "@/components/common/panel";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { Subtitles } from "lucide-react";
@@ -50,12 +51,7 @@ import type {
   SubtitleSettings,
 } from "@/lib/types";
 import { LoadingMark } from "@/components/common/loading-mark";
-import {
-  PANEL_BODY_CLASS,
-  PANEL_CLASS,
-  PANEL_HEADER_CLASS,
-  PANEL_TITLE_CLASS,
-} from "@/lib/utils/panel-styles";
+import { PANEL_BODY_CLASS } from "@/lib/utils/panel-styles";
 
 const DEFAULTS: SubtitleSettings = {
   enabled: false,
@@ -74,8 +70,6 @@ const DEFAULTS: SubtitleSettings = {
 
 const ENHANCED_SUBTITLE_SYNC_PLUGIN_ID = "enhanced-subtitle-sync";
 const ENHANCED_SUBTITLE_SYNC_PLUGIN_NAME = "Enhanced Subtitle Sync";
-const SUBTITLES_PANEL_HEADER_CLASS = `${PANEL_HEADER_CLASS} flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between`;
-const SUBTITLES_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
 type PluginInstallProgressSubscriptionResult = {
   data?: {
@@ -1170,40 +1164,37 @@ export function SettingsSubtitlesContainer({
           )
         : null}
       <div className="space-y-4">
-        <section id="settings-subtitles-section" className={PANEL_CLASS}>
-          <div className={SUBTITLES_PANEL_HEADER_CLASS}>
+        <Panel
+          id="settings-subtitles-section"
+          title={
             <button
               type="button"
-              className="flex min-w-0 flex-1 items-start gap-3 text-left"
+              className="flex items-center gap-2 text-left"
               onClick={() => setSubtitlesExpanded((current) => !current)}
               aria-expanded={subtitlesExpanded}
             >
-              <div className="min-w-0 flex-1 space-y-1">
-                <h2 className={`flex items-center gap-2 ${PANEL_TITLE_CLASS}`}>
-                  <Subtitles className="h-4 w-4" />
-                  {t("settings.subtitles")}
-                  {saving ? <LoadingMark className="h-3.5 w-3.5" /> : null}
-                </h2>
-                <p className={`text-sm ${SUBTITLES_MUTED_TEXT_CLASS}`}>
-                  {t("settings.subtitlesDescription")}
-                </p>
-              </div>
+              <Subtitles className="h-4 w-4" />
+              {t("settings.subtitles")}
+              {saving ? <LoadingMark className="h-3.5 w-3.5" /> : null}
             </button>
-            <div className="flex shrink-0 justify-end">
-              <SettingsToggleSwitch
-                id="settings-subtitles-enabled"
-                checked={settings.enabled}
-                disabled={loading}
-                size="lg"
-                ariaLabel={
-                  settings.enabled ? t("label.enabled") : t("label.disabled")
-                }
-                onChange={(nextValue) =>
-                  setSettings({ ...settings, enabled: nextValue })
-                }
-              />
-            </div>
-          </div>
+          }
+          description={t("settings.subtitlesDescription")}
+          flush
+          actions={
+            <SettingsToggleSwitch
+              id="settings-subtitles-enabled"
+              checked={settings.enabled}
+              disabled={loading}
+              size="lg"
+              ariaLabel={
+                settings.enabled ? t("label.enabled") : t("label.disabled")
+              }
+              onChange={(nextValue) =>
+                setSettings({ ...settings, enabled: nextValue })
+              }
+            />
+          }
+        >
           {subtitlesExpanded ? (
             <div className={`${PANEL_BODY_CLASS} space-y-6`}>
               <SettingsSubtitlesSection
@@ -1242,7 +1233,7 @@ export function SettingsSubtitlesContainer({
               ) : null}
             </div>
           ) : null}
-        </section>
+        </Panel>
       </div>
       <ConfirmDialog
         open={pendingProviderEditorAction !== null}

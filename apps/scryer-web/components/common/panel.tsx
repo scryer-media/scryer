@@ -1,11 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import {
-  PANEL_BODY_CLASS,
-  PANEL_CLASS,
-  PANEL_HEADER_CLASS,
-  PANEL_TITLE_CLASS,
-} from "@/lib/utils/panel-styles";
+import { PANEL_BODY_CLASS, PANEL_CLASS, PANEL_HEADER_CLASS, PANEL_TITLE_CLASS } from "@/lib/utils/panel-styles";
 
 type PanelProps = Omit<ComponentProps<"section">, "title"> & {
   /** Shown in the header strip. With no title, actions or description the panel has no header. */
@@ -41,7 +36,9 @@ export function Panel({
         >
           <div className="min-w-0 space-y-1">
             {title != null ? (
-              <h2 className={PANEL_TITLE_CLASS}>{title}</h2>
+              <h2 className={cn(PANEL_TITLE_CLASS, "flex items-center gap-2")}>
+                {title}
+              </h2>
             ) : null}
             {description != null ? (
               <div className="text-xs text-[var(--scry-muted3)]">

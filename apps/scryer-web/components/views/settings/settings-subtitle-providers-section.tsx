@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Panel } from "@/components/common/panel";
 import { useFacets } from "@/lib/facets/use-facets";
 import {
   CircleAlert,
@@ -44,12 +45,6 @@ import type {
 import type { BoxedActionButtonTone } from "@/lib/utils/action-button-styles";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
-import {
-  PANEL_BODY_CLASS,
-  PANEL_CLASS,
-  PANEL_HEADER_CLASS,
-  PANEL_TITLE_CLASS,
-} from "@/lib/utils/panel-styles";
 
 type Props = {
   editingProviderId: string | null;
@@ -511,13 +506,15 @@ export function SettingsSubtitleProvidersSection({
 
   return (
     <div id="settings-subtitle-providers-section" className="space-y-4">
-      <section className={PANEL_CLASS}>
-        <div className={PANEL_HEADER_CLASS}>
-          <h2 className={`flex items-center gap-2 ${PANEL_TITLE_CLASS}`}>
+      <Panel
+        title={
+          <>
             <PlugZap className="h-4 w-4" />
             {t("settings.existingSubtitleProviders")}
-          </h2>
-        </div>
+          </>
+        }
+        flush
+      >
         <div className="overflow-hidden">
           <Table overflow="clip" layout="fixed" density="dense">
             <TableHeader>
@@ -654,27 +651,22 @@ export function SettingsSubtitleProvidersSection({
             </TableBody>
           </Table>
         </div>
-      </section>
+      </Panel>
 
       {isEditorOpen ? (
         <>
-          <form
-            id="settings-subtitle-provider-form"
-            className={PANEL_CLASS}
-            onSubmit={submitProvider}
-          >
-            <div
-              className={`${PANEL_HEADER_CLASS} flex items-center justify-between gap-3`}
-            >
-              <h2 className={PANEL_TITLE_CLASS}>
-                {isEditing
+          <form id="settings-subtitle-provider-form" onSubmit={submitProvider}>
+            <Panel
+              title={
+                isEditing
                   ? t("settings.subtitleProviderEdit")
-                  : t("settings.subtitleProviderCreate")}
-              </h2>
-              {mutatingProviderId ? <LoadingMark className="h-4 w-4" /> : null}
-            </div>
-
-            <div className={`${PANEL_BODY_CLASS} space-y-4`}>
+                  : t("settings.subtitleProviderCreate")
+              }
+              actions={
+                mutatingProviderId ? <LoadingMark className="h-4 w-4" /> : null
+              }
+              bodyClassName="space-y-4"
+            >
               <div className="grid gap-4 md:grid-cols-2">
                 <label>
                   <Label className="mb-2 block text-[var(--scry-ink2)]">
@@ -852,7 +844,7 @@ export function SettingsSubtitleProvidersSection({
                   {t("label.cancel")}
                 </Button>
               </div>
-            </div>
+            </Panel>
           </form>
           {isEditing ? (
             <div className="flex justify-center">

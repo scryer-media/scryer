@@ -1,16 +1,11 @@
 import type * as React from "react";
 
+import { Panel } from "@/components/common/panel";
 import type { ScriptInterpreterDraft } from "@/components/containers/settings/settings-scripts-container";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useTranslate } from "@/lib/context/translate-context";
-import {
-  PANEL_BODY_CLASS,
-  PANEL_CLASS,
-  PANEL_HEADER_CLASS,
-  PANEL_TITLE_CLASS,
-} from "@/lib/utils/panel-styles";
 
 const SCRIPTS_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
@@ -40,73 +35,64 @@ export function SettingsScriptInterpretersSection({
   const t = useTranslate();
   return (
     <div id="settings-scripts-section" className="space-y-4 text-sm">
-      <section id="settings-script-interpreters" className={PANEL_CLASS}>
-        <div className={PANEL_HEADER_CLASS}>
-          <h2 className={PANEL_TITLE_CLASS}>
-            {t("settings.scriptInterpreters.title")}
-          </h2>
-          <p className={`mt-1 text-[12.5px] ${SCRIPTS_MUTED_TEXT_CLASS}`}>
-            {t("settings.scriptInterpreters.description")}
+      <Panel
+        id="settings-script-interpreters"
+        title={t("settings.scriptInterpreters.title")}
+        description={t("settings.scriptInterpreters.description")}
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void onSave();
+          }}
+        >
+          {/* Paths are short, so the fields stop well before a wide panel does. */}
+          <div className="max-w-xl space-y-4">
+            {INTERPRETER_FIELDS.map(({ key, placeholder }) => {
+              const inputId = `settings-script-interpreter-${key}`;
+              return (
+                <div key={key} className="space-y-1.5">
+                  <Label className="text-[var(--scry-ink2)]" htmlFor={inputId}>
+                    {t(`settings.scriptInterpreters.${key}`)}
+                  </Label>
+                  <Input
+                    id={inputId}
+                    value={draft[key]}
+                    onChange={(event) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        [key]: event.target.value,
+                      }))
+                    }
+                    className="font-[family-name:var(--font-code)]"
+                    placeholder={placeholder}
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                  {key === "powershell" ? (
+                    <p className={`text-xs ${SCRIPTS_MUTED_TEXT_CLASS}`}>
+                      {t("settings.scriptInterpreters.powershellHelp")}
+                    </p>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+          <p className={`text-xs ${SCRIPTS_MUTED_TEXT_CLASS}`}>
+            {t("settings.scriptInterpreters.containerHelp")}
           </p>
-        </div>
-        <div className={PANEL_BODY_CLASS}>
-          <form
-            className="space-y-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void onSave();
-            }}
-          >
-            {/* Paths are short, so the fields stop well before a wide panel does. */}
-            <div className="max-w-xl space-y-4">
-              {INTERPRETER_FIELDS.map(({ key, placeholder }) => {
-                const inputId = `settings-script-interpreter-${key}`;
-                return (
-                  <div key={key} className="space-y-1.5">
-                    <Label
-                      className="text-[var(--scry-ink2)]"
-                      htmlFor={inputId}
-                    >
-                      {t(`settings.scriptInterpreters.${key}`)}
-                    </Label>
-                    <Input
-                      id={inputId}
-                      value={draft[key]}
-                      onChange={(event) =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          [key]: event.target.value,
-                        }))
-                      }
-                      className="font-[family-name:var(--font-code)]"
-                      placeholder={placeholder}
-                      autoComplete="off"
-                      spellCheck={false}
-                    />
-                    {key === "powershell" ? (
-                      <p className={`text-xs ${SCRIPTS_MUTED_TEXT_CLASS}`}>
-                        {t("settings.scriptInterpreters.powershellHelp")}
-                      </p>
-                    ) : null}
-                  </div>
-                );
-              })}
-            </div>
-            <p className={`text-xs ${SCRIPTS_MUTED_TEXT_CLASS}`}>
-              {t("settings.scriptInterpreters.containerHelp")}
-            </p>
-            <div className="flex flex-wrap gap-2 pt-2">
-              <Button
-                id="settings-script-interpreters-save"
-                type="submit"
-                disabled={isSaving || !isDirty}
-              >
-                {isSaving ? t("label.saving") : t("label.save")}
-              </Button>
-            </div>
-          </form>
-        </div>
-      </section>
+          <div className="flex flex-wrap gap-2 pt-2">
+            <Button
+              id="settings-script-interpreters-save"
+              type="submit"
+              disabled={isSaving || !isDirty}
+            >
+              {isSaving ? t("label.saving") : t("label.save")}
+            </Button>
+          </div>
+        </form>
+      </Panel>
     </div>
   );
 }

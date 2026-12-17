@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Panel } from "@/components/common/panel";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { useClient } from "urql";
@@ -49,13 +50,7 @@ import {
   prettyServiceLogLine,
   type ParsedServiceLogLine,
 } from "@/lib/utils/service-log-lines";
-import {
-  PANEL_BODY_CLASS,
-  PANEL_CLASS,
-  PANEL_HEADER_CLASS,
-  PANEL_INSET_CLASS,
-  PANEL_TITLE_CLASS,
-} from "@/lib/utils/panel-styles";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 type SystemViewState = {
   systemHealth: SystemHealth | null;
@@ -634,198 +629,197 @@ function LogViewer() {
   );
 
   return (
-    <section className={`${PANEL_CLASS} flex min-h-0 flex-col`}>
-      <div className={PANEL_HEADER_CLASS}>
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0 space-y-1">
-            <h2 className={`flex items-center gap-2 ${PANEL_TITLE_CLASS}`}>
-              <Terminal className="h-4 w-4 text-[var(--scry-accent-text)]" />
-              {t("uiText.liveServiceOutput")}
-            </h2>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2.5 py-1 text-[var(--scry-ink2)]">
-              <span
-                className={`size-2 rounded-full ${connected ? "bg-[var(--scry-success-solid)]" : "bg-[var(--scry-danger-solid)]"}`}
-              />
-              {connected ? "Live" : "Disconnected"}
+    <Panel
+      className="flex min-h-0 flex-col"
+      title={
+        <>
+          <Terminal className="h-4 w-4 text-[var(--scry-accent-text)]" />
+          {t("uiText.liveServiceOutput")}
+        </>
+      }
+      actions={
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2.5 py-1 text-[var(--scry-ink2)]">
+            <span
+              className={`size-2 rounded-full ${connected ? "bg-[var(--scry-success-solid)]" : "bg-[var(--scry-danger-solid)]"}`}
+            />
+            {connected ? "Live" : "Disconnected"}
+          </span>
+          {paused ? (
+            <span className="rounded-full border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] px-2.5 py-1 text-[var(--scry-warning-text)]">
+              {t("activity.activityFilter.paused")}
             </span>
-            {paused ? (
-              <span className="rounded-full border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] px-2.5 py-1 text-[var(--scry-warning-text)]">
-                {t("activity.activityFilter.paused")}
-              </span>
-            ) : null}
-            <span className="rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2.5 py-1 text-[var(--scry-muted3)]">
-              {snapshot.bufferedCount} {t("uiText.buffered")}
-            </span>
-          </div>
+          ) : null}
+          <span className="rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2.5 py-1 text-[var(--scry-muted3)]">
+            {snapshot.bufferedCount} {t("uiText.buffered")}
+          </span>
         </div>
-      </div>
-      <div className={`${PANEL_BODY_CLASS} flex min-h-0 flex-col gap-4`}>
-        <DiagnosticsBundleAction />
-        <div
-          className={`${PANEL_INSET_CLASS} grid gap-3 p-3 lg:grid-cols-[150px_minmax(220px,1fr)_auto] lg:items-end`}
-        >
-          <div className="space-y-1">
-            <SingleSelectField
-              label={t("uiAttr.Level")}
-              labelClassName={`text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}
-              value={level}
-              onValueChange={setLevel}
-              size="compact"
-              chrome="toolbar"
-              options={[
-                { value: "all", label: "All levels" },
-                { value: "error", label: "Error" },
-                { value: "warn", label: "Warn" },
-                { value: "info", label: "Info" },
-                { value: "debug", label: "Debug" },
-                { value: "trace", label: "Trace" },
-              ]}
+      }
+      bodyClassName="flex min-h-0 flex-col gap-4"
+    >
+      <DiagnosticsBundleAction />
+      <div
+        className={`${PANEL_INSET_CLASS} grid gap-3 p-3 lg:grid-cols-[150px_minmax(220px,1fr)_auto] lg:items-end`}
+      >
+        <div className="space-y-1">
+          <SingleSelectField
+            label={t("uiAttr.Level")}
+            labelClassName={`text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}
+            value={level}
+            onValueChange={setLevel}
+            size="compact"
+            chrome="toolbar"
+            options={[
+              { value: "all", label: "All levels" },
+              { value: "error", label: "Error" },
+              { value: "warn", label: "Warn" },
+              { value: "info", label: "Info" },
+              { value: "debug", label: "Debug" },
+              { value: "trace", label: "Trace" },
+            ]}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className={`text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
+            {t("label.search")}
+          </Label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--scry-muted3)]" />
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("uiAttr.Filter_log_text")}
+              className="h-9 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] pl-9 text-[13px] text-[var(--scry-body)] shadow-none"
             />
           </div>
-          <div className="space-y-1">
-            <Label className={`text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
-              {t("label.search")}
-            </Label>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--scry-muted3)]" />
-              <Input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t("uiAttr.Filter_log_text")}
-                className="h-9 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] pl-9 text-[13px] text-[var(--scry-body)] shadow-none"
-              />
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2 lg:justify-end">
-            <Button
-              size="sm"
-              variant={paused ? "primary" : "secondary"}
-              className="h-9 rounded-[10px] px-3 text-[13px]"
-              onClick={() => setPaused((p) => !p)}
-            >
-              {paused ? (
-                <Play className="h-3.5 w-3.5" />
-              ) : (
-                <Pause className="h-3.5 w-3.5" />
-              )}
-              {paused ? "Resume" : "Pause"}
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              className="h-9 rounded-[10px] px-3 text-[13px] text-[var(--scry-danger-text)] hover:text-[var(--scry-danger-text-soft)]"
-              onClick={() => {
-                if (ingestTimerRef.current) {
-                  clearTimeout(ingestTimerRef.current);
-                  ingestTimerRef.current = null;
-                }
-                if (snapshotTimerRef.current) {
-                  clearTimeout(snapshotTimerRef.current);
-                  snapshotTimerRef.current = null;
-                }
-                pendingLinesRef.current = [];
-                rawBufferRef.current = [];
-                setSelectedLine(null);
-                startTransition(() => {
-                  setSnapshot(EMPTY_LOG_SNAPSHOT);
-                });
-                autoScrollRef.current = true;
-              }}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              {t("label.clear")}
-            </Button>
-          </div>
         </div>
-        {liveTailNotice ? (
-          <div className="rounded-[10px] border border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] px-3 py-2 text-xs text-[var(--scry-info-text)]">
-            {liveTailNotice}
-          </div>
-        ) : null}
-        <div
-          ref={selectionRegionRef}
-          className={`grid min-h-0 gap-4 ${selectedLine ? "xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.45fr)]" : ""}`}
-        >
-          <div
-            data-slot="glass-pane"
-            className="flex flex-col overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-bg)]"
+        <div className="flex flex-wrap gap-2 lg:justify-end">
+          <Button
+            size="sm"
+            variant={paused ? "primary" : "secondary"}
+            className="h-9 rounded-[10px] px-3 text-[13px]"
+            onClick={() => setPaused((p) => !p)}
           >
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 text-xs text-[var(--scry-muted3)]">
-              <span>{t("uiText.line")}</span>
-              <span>
-                {snapshot.lines.length} {t("uiText.shown")}{" "}
-                {snapshot.matchedCount} {t("uiText.matching")}
-              </span>
-            </div>
-            <div
-              ref={scrollRef}
-              onScroll={handleScroll}
-              data-code-font
-              className={`overflow-y-auto text-xs leading-5 ${isMobile ? "h-[55vh] min-h-[280px]" : "h-[calc(100vh-320px)] min-h-[400px]"}`}
-              style={{ fontFamily: CODE_FONT }}
-            >
-              {snapshot.lines.length === 0 ? (
-                <div className="flex h-full min-h-[220px] items-center justify-center p-6 text-center">
-                  <p className={SYSTEM_MUTED_TEXT_CLASS}>
-                    {t("uiText.noLogsAvailableYet")}
-                  </p>
-                </div>
-              ) : (
-                <div className="p-2">
-                  {snapshot.lines.map((line, index) => (
-                    <button
-                      key={line.id}
-                      type="button"
-                      aria-pressed={selectedLine?.id === line.id}
-                      onClick={() => setSelectedLine(line)}
-                      className={`group grid w-full grid-cols-[4.75ch_minmax(0,1fr)] gap-3 rounded-[7px] px-2 py-1 text-left hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-info-border-strong)] ${selectedLine?.id === line.id ? "bg-[var(--scry-hover)]" : ""}`}
-                    >
-                      <span className="select-none text-right tabular-nums text-[var(--scry-faint)]">
-                        {index + 1}
-                      </span>
-                      <div
-                        className="min-w-0 whitespace-pre-wrap break-words"
-                        style={{ fontFamily: CODE_FONT }}
-                      >
-                        <HighlightedLine entry={line} />
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-          {selectedLine ? (
-            <aside
-              data-slot="glass-pane"
-              className="flex min-h-[240px] flex-col overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-bg)]"
-            >
-              <div className="min-h-0 flex-1 overflow-auto p-3" data-code-font>
-                {selectedJson ? (
-                  <LazyCodeEditor
-                    id="service-log-event-json"
-                    value={selectedJson}
-                    onChange={ignoreReadOnlyCodeChange}
-                    readOnly
-                    language="json"
-                    copyable
-                    copyLabel="Copy event JSON"
-                    height={isMobile ? "45vh" : "min(55vh, 640px)"}
-                  />
-                ) : (
-                  <p className="text-xs text-[var(--scry-muted3)]">
-                    {t("uiText.thisLegacyTextLogLineHasNoJSONEventPayload")}
-                  </p>
-                )}
-              </div>
-            </aside>
-          ) : null}
+            {paused ? (
+              <Play className="h-3.5 w-3.5" />
+            ) : (
+              <Pause className="h-3.5 w-3.5" />
+            )}
+            {paused ? "Resume" : "Pause"}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="h-9 rounded-[10px] px-3 text-[13px] text-[var(--scry-danger-text)] hover:text-[var(--scry-danger-text-soft)]"
+            onClick={() => {
+              if (ingestTimerRef.current) {
+                clearTimeout(ingestTimerRef.current);
+                ingestTimerRef.current = null;
+              }
+              if (snapshotTimerRef.current) {
+                clearTimeout(snapshotTimerRef.current);
+                snapshotTimerRef.current = null;
+              }
+              pendingLinesRef.current = [];
+              rawBufferRef.current = [];
+              setSelectedLine(null);
+              startTransition(() => {
+                setSnapshot(EMPTY_LOG_SNAPSHOT);
+              });
+              autoScrollRef.current = true;
+            }}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            {t("label.clear")}
+          </Button>
         </div>
       </div>
-    </section>
+      {liveTailNotice ? (
+        <div className="rounded-[10px] border border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] px-3 py-2 text-xs text-[var(--scry-info-text)]">
+          {liveTailNotice}
+        </div>
+      ) : null}
+      <div
+        ref={selectionRegionRef}
+        className={`grid min-h-0 gap-4 ${selectedLine ? "xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.45fr)]" : ""}`}
+      >
+        <div
+          data-slot="glass-pane"
+          className="flex flex-col overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-bg)]"
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 text-xs text-[var(--scry-muted3)]">
+            <span>{t("uiText.line")}</span>
+            <span>
+              {snapshot.lines.length} {t("uiText.shown")}{" "}
+              {snapshot.matchedCount} {t("uiText.matching")}
+            </span>
+          </div>
+          <div
+            ref={scrollRef}
+            onScroll={handleScroll}
+            data-code-font
+            className={`overflow-y-auto text-xs leading-5 ${isMobile ? "h-[55vh] min-h-[280px]" : "h-[calc(100vh-320px)] min-h-[400px]"}`}
+            style={{ fontFamily: CODE_FONT }}
+          >
+            {snapshot.lines.length === 0 ? (
+              <div className="flex h-full min-h-[220px] items-center justify-center p-6 text-center">
+                <p className={SYSTEM_MUTED_TEXT_CLASS}>
+                  {t("uiText.noLogsAvailableYet")}
+                </p>
+              </div>
+            ) : (
+              <div className="p-2">
+                {snapshot.lines.map((line, index) => (
+                  <button
+                    key={line.id}
+                    type="button"
+                    aria-pressed={selectedLine?.id === line.id}
+                    onClick={() => setSelectedLine(line)}
+                    className={`group grid w-full grid-cols-[4.75ch_minmax(0,1fr)] gap-3 rounded-[7px] px-2 py-1 text-left hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-info-border-strong)] ${selectedLine?.id === line.id ? "bg-[var(--scry-hover)]" : ""}`}
+                  >
+                    <span className="select-none text-right tabular-nums text-[var(--scry-faint)]">
+                      {index + 1}
+                    </span>
+                    <div
+                      className="min-w-0 whitespace-pre-wrap break-words"
+                      style={{ fontFamily: CODE_FONT }}
+                    >
+                      <HighlightedLine entry={line} />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        {selectedLine ? (
+          <aside
+            data-slot="glass-pane"
+            className="flex min-h-[240px] flex-col overflow-hidden rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-bg)]"
+          >
+            <div className="min-h-0 flex-1 overflow-auto p-3" data-code-font>
+              {selectedJson ? (
+                <LazyCodeEditor
+                  id="service-log-event-json"
+                  value={selectedJson}
+                  onChange={ignoreReadOnlyCodeChange}
+                  readOnly
+                  language="json"
+                  copyable
+                  copyLabel="Copy event JSON"
+                  height={isMobile ? "45vh" : "min(55vh, 640px)"}
+                />
+              ) : (
+                <p className="text-xs text-[var(--scry-muted3)]">
+                  {t("uiText.thisLegacyTextLogLineHasNoJSONEventPayload")}
+                </p>
+              )}
+            </div>
+          </aside>
+        ) : null}
+      </div>
+    </Panel>
   );
 }
 
@@ -861,373 +855,355 @@ export function SystemView({
   return (
     <div className="space-y-4 text-sm">
       <ApplicationUpgradeSection />
-      <section className={PANEL_CLASS}>
-        <div className={PANEL_HEADER_CLASS}>
-          <div className="space-y-1">
-            <h2 className={PANEL_TITLE_CLASS}>{t("uiText.serviceHealth")}</h2>
-            <p className="min-h-4 text-xs font-medium text-[var(--scry-faint)]">
-              {scryerVersion ? `Scryer v${scryerVersion}` : "\u00a0"}
-            </p>
-          </div>
-        </div>
-        <div className={PANEL_BODY_CLASS}>
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              <div className={`${PANEL_INSET_CLASS} min-h-[138px] p-4`}>
-                <div className="mb-3 flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
-                    {statusReady ? (
-                      <CheckCircle2 className="h-4 w-4" />
-                    ) : (
-                      <XCircle className="h-4 w-4" />
-                    )}
-                  </span>
-                  <div>
-                    <p
-                      className={`text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
-                    >
-                      {t("system.serviceReady")}
-                    </p>
-                    <p className="text-base font-semibold text-[var(--scry-ink2)]">
-                      {systemHealth
-                        ? statusReady
-                          ? t("label.yes")
-                          : t("label.no")
-                        : healthPlaceholder}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className={`${PANEL_INSET_CLASS} min-h-[138px] p-4`}>
-                <div className="mb-3 flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
-                    <Film className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <p
-                      className={`text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
-                    >
-                      {t("system.totalTitlesLabel")}
-                    </p>
-                    <p className="text-base font-semibold text-[var(--scry-ink2)]">
-                      {systemHealth?.totalTitles.toLocaleString() ??
-                        healthPlaceholder}
-                    </p>
-                  </div>
-                </div>
-                <p className={`text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
-                  {t("system.monitoredTitlesLabel")}:{" "}
-                  {systemHealth?.monitoredTitles.toLocaleString() ??
-                    healthPlaceholder}
-                </p>
-              </div>
-
-              <div className={`${PANEL_INSET_CLASS} min-h-[138px] p-4`}>
-                <div className="mb-3 flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
-                    <Users className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <p
-                      className={`text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
-                    >
-                      {t("system.usersLabel")}
-                    </p>
-                    <p className="text-base font-semibold text-[var(--scry-ink2)]">
-                      {systemHealth?.totalUsers.toLocaleString() ??
-                        healthPlaceholder}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div
-                className={`${PANEL_INSET_CLASS} min-h-[231px] p-4 sm:col-span-2 xl:col-span-3`}
-              >
-                <div className="mb-3 flex items-center gap-2">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
-                    <Database className="h-4 w-4" />
-                  </span>
-                  <p className="font-semibold text-[var(--scry-ink2)]">
-                    {t("uiText.datastore")}
+      <Panel
+        title={t("uiText.serviceHealth")}
+        description={scryerVersion ? `Scryer v${scryerVersion}` : "\u00a0"}
+      >
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className={`${PANEL_INSET_CLASS} min-h-[138px] p-4`}>
+              <div className="mb-3 flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
+                  {statusReady ? (
+                    <CheckCircle2 className="h-4 w-4" />
+                  ) : (
+                    <XCircle className="h-4 w-4" />
+                  )}
+                </span>
+                <div>
+                  <p
+                    className={`text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
+                  >
+                    {t("system.serviceReady")}
+                  </p>
+                  <p className="text-base font-semibold text-[var(--scry-ink2)]">
+                    {systemHealth
+                      ? statusReady
+                        ? t("label.yes")
+                        : t("label.no")
+                      : healthPlaceholder}
                   </p>
                 </div>
-                <div className="min-w-0 space-y-3">
-                  <div>
-                    <p
-                      className={`text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
-                    >
-                      {t("system.dbPathLabel")}
-                    </p>
-                    <p className="mt-1 break-all font-[family-name:var(--font-code)] text-xs text-[var(--scry-ink2)]">
-                      {systemHealth?.dbPath ?? healthPlaceholder}
-                    </p>
-                  </div>
-                  <div className="min-w-0">
-                    <p
-                      className={`text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
-                    >
-                      {t("uiText.migration")}
-                    </p>
-                    <div className="mt-1 grid min-w-0 gap-2">
-                      <code className="block w-fit max-w-full break-all whitespace-normal rounded-[7px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-1 text-xs text-[var(--scry-ink2)]">
-                        {systemHealth
-                          ? (systemHealth.dbMigrationVersion ?? "unknown")
-                          : healthPlaceholder}
-                      </code>
-                      {systemHealth?.datastoreMigrationKey ? (
-                        <code className="block w-fit max-w-full break-all whitespace-normal rounded-[7px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-1 text-xs text-[var(--scry-ink2)]">
-                          {systemHealth.datastoreMigrationKey}
-                        </code>
-                      ) : null}
-                    </div>
-                  </div>
+              </div>
+            </div>
+
+            <div className={`${PANEL_INSET_CLASS} min-h-[138px] p-4`}>
+              <div className="mb-3 flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
+                  <Film className="h-4 w-4" />
+                </span>
+                <div>
+                  <p
+                    className={`text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
+                  >
+                    {t("system.totalTitlesLabel")}
+                  </p>
+                  <p className="text-base font-semibold text-[var(--scry-ink2)]">
+                    {systemHealth?.totalTitles.toLocaleString() ??
+                      healthPlaceholder}
+                  </p>
+                </div>
+              </div>
+              <p className={`text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
+                {t("system.monitoredTitlesLabel")}:{" "}
+                {systemHealth?.monitoredTitles.toLocaleString() ??
+                  healthPlaceholder}
+              </p>
+            </div>
+
+            <div className={`${PANEL_INSET_CLASS} min-h-[138px] p-4`}>
+              <div className="mb-3 flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
+                  <Users className="h-4 w-4" />
+                </span>
+                <div>
+                  <p
+                    className={`text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
+                  >
+                    {t("system.usersLabel")}
+                  </p>
+                  <p className="text-base font-semibold text-[var(--scry-ink2)]">
+                    {systemHealth?.totalUsers.toLocaleString() ??
+                      healthPlaceholder}
+                  </p>
                 </div>
               </div>
             </div>
 
-            <div className={`${PANEL_INSET_CLASS} min-h-[380px] p-4`}>
-              <p className="mb-3 font-semibold text-[var(--scry-ink2)]">
-                {t("system.facetLabel")}
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                {facetStats.map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] p-3"
-                  >
-                    <p className={`text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
-                      {label}
-                    </p>
-                    <p className="mt-1 text-lg font-semibold text-[var(--scry-ink2)]">
-                      {value}
-                    </p>
-                  </div>
-                ))}
+            <div
+              className={`${PANEL_INSET_CLASS} min-h-[231px] p-4 sm:col-span-2 xl:col-span-3`}
+            >
+              <div className="mb-3 flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] text-[var(--scry-accent-text)]">
+                  <Database className="h-4 w-4" />
+                </span>
+                <p className="font-semibold text-[var(--scry-ink2)]">
+                  {t("uiText.datastore")}
+                </p>
               </div>
-              <div className="mt-4 min-h-[116px]">
-                {recentEventPreview.length > 0 ? (
-                  <>
-                    <p
-                      className={`mb-2 text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
-                    >
-                      {t("system.recentEventSample")}
-                    </p>
-                    <div className="space-y-2">
-                      {recentEventPreview.slice(0, 3).map((event, index) => (
-                        <p
-                          key={`${event}-${index}`}
-                          className="rounded-[9px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 text-xs text-[var(--scry-ink2)]"
-                        >
-                          {event}
-                        </p>
-                      ))}
-                    </div>
-                  </>
-                ) : null}
+              <div className="min-w-0 space-y-3">
+                <div>
+                  <p
+                    className={`text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
+                  >
+                    {t("system.dbPathLabel")}
+                  </p>
+                  <p className="mt-1 break-all font-[family-name:var(--font-code)] text-xs text-[var(--scry-ink2)]">
+                    {systemHealth?.dbPath ?? healthPlaceholder}
+                  </p>
+                </div>
+                <div className="min-w-0">
+                  <p
+                    className={`text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
+                  >
+                    {t("uiText.migration")}
+                  </p>
+                  <div className="mt-1 grid min-w-0 gap-2">
+                    <code className="block w-fit max-w-full break-all whitespace-normal rounded-[7px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-1 text-xs text-[var(--scry-ink2)]">
+                      {systemHealth
+                        ? (systemHealth.dbMigrationVersion ?? "unknown")
+                        : healthPlaceholder}
+                    </code>
+                    {systemHealth?.datastoreMigrationKey ? (
+                      <code className="block w-fit max-w-full break-all whitespace-normal rounded-[7px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-1 text-xs text-[var(--scry-ink2)]">
+                        {systemHealth.datastoreMigrationKey}
+                      </code>
+                    ) : null}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
 
-      <section
+          <div className={`${PANEL_INSET_CLASS} min-h-[380px] p-4`}>
+            <p className="mb-3 font-semibold text-[var(--scry-ink2)]">
+              {t("system.facetLabel")}
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {facetStats.map(([label, value]) => (
+                <div
+                  key={label}
+                  className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] p-3"
+                >
+                  <p className={`text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
+                    {label}
+                  </p>
+                  <p className="mt-1 text-lg font-semibold text-[var(--scry-ink2)]">
+                    {value}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 min-h-[116px]">
+              {recentEventPreview.length > 0 ? (
+                <>
+                  <p
+                    className={`mb-2 text-xs uppercase tracking-[0.12em] ${SYSTEM_MUTED_TEXT_CLASS}`}
+                  >
+                    {t("system.recentEventSample")}
+                  </p>
+                  <div className="space-y-2">
+                    {recentEventPreview.slice(0, 3).map((event, index) => (
+                      <p
+                        key={`${event}-${index}`}
+                        className="rounded-[9px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 text-xs text-[var(--scry-ink2)]"
+                      >
+                        {event}
+                      </p>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </Panel>
+
+      <Panel
         id="system-indexer-stats"
         data-state={indexerStats === null ? "loading" : "ready"}
-        className={PANEL_CLASS}
+        title={t("uiText.indexerStatsLast24h")}
       >
-        <div className={PANEL_HEADER_CLASS}>
-          <h3 className={PANEL_TITLE_CLASS}>
-            {t("uiText.indexerStatsLast24h")}
-          </h3>
-        </div>
-        <div className={PANEL_BODY_CLASS}>
-          <p className={`mb-3 text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
-            {t(
-              "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally",
-            )}
-          </p>
-          {indexerStats === null ? (
-            <div
-              className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
-              aria-hidden="true"
-            >
-              {[0, 1, 2].map((item) => (
-                <div
-                  key={item}
-                  className={`${PANEL_INSET_CLASS} min-h-[142px] p-4 opacity-70`}
-                >
-                  <div className="h-4 w-2/3 rounded bg-[var(--scry-border3)]" />
-                  <div className="mt-3 h-3 w-1/2 rounded bg-[var(--scry-border3)]" />
-                  <div className="mt-5 space-y-2">
-                    <div className="h-3 w-1/3 rounded bg-[var(--scry-border3)]" />
-                    <div className="h-3 w-1/2 rounded bg-[var(--scry-border3)]" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : indexerStats.length > 0 ? (
-            <div
-              className={`grid gap-3 ${
-                indexerStats.length === 1
-                  ? "grid-cols-1"
-                  : indexerStats.length === 2
-                    ? "grid-cols-1 sm:grid-cols-2"
-                    : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
-              }`}
-            >
-              {indexerStats.map((stat) => (
-                <div
-                  key={stat.indexerId}
-                  id={`system-indexer-stats-${stat.indexerId}`}
-                  data-ui="system-indexer-stats-card"
-                  data-indexer-id={stat.indexerId}
-                  data-indexer-name={stat.indexerName}
-                  className={`${PANEL_INSET_CLASS} p-4`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-semibold text-[var(--scry-ink2)]">
-                        {stat.indexerName}
-                      </p>
-                      {stat.lastQueryAt ? (
-                        <p
-                          className={`mt-1 text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}
-                        >
-                          {t("uiText.lastQuery")}{" "}
-                          {formatUiDateTime(stat.lastQueryAt, dateTimeFormat)}
-                        </p>
-                      ) : null}
-                    </div>
-                    <span className="rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-xs text-[var(--scry-muted3)]">
-                      {stat.successfulLast24H}/{stat.queriesLast24H}
-                    </span>
-                  </div>
-                  <div className="mt-3 space-y-2 text-xs">
-                    <p data-ui="system-indexer-observed-requests">
-                      <span className={SYSTEM_MUTED_TEXT_CLASS}>
-                        {t("uiText.observedCallsToday")}
-                      </span>{" "}
-                      <span data-ui="system-indexer-observed-count">
-                        {stat.apiRequestsToday}
-                      </span>
-                      {stat.apiRequestsWindowStartedAt ? (
-                        <span className={SYSTEM_MUTED_TEXT_CLASS}>
-                          {" "}
-                          {t("uiText.since")}{" "}
-                          {formatUiDateTime(
-                            stat.apiRequestsWindowStartedAt,
-                            dateTimeFormat,
-                          )}
-                          )
-                        </span>
-                      ) : null}
-                    </p>
-                    {stat.apiRequestsObservedSince ? (
-                      <p className={SYSTEM_MUTED_TEXT_CLASS}>
-                        {t("uiText.observedSince")}{" "}
-                        {formatUiDateTime(
-                          stat.apiRequestsObservedSince,
-                          dateTimeFormat,
-                        )}
-                        .
-                        {new Date(stat.apiRequestsObservedSince)
-                          .toISOString()
-                          .slice(0, 10) ===
-                        new Date().toISOString().slice(0, 10)
-                          ? " First UTC day is partial."
-                          : ""}
-                      </p>
-                    ) : null}
-                    <p
-                      data-ui="system-indexer-search-runs"
-                      data-query-count={stat.queriesLast24H}
-                      data-failed-count={stat.failedLast24H}
-                    >
-                      <span className={SYSTEM_MUTED_TEXT_CLASS}>
-                        {t("uiText.searchRuns")}
-                      </span>{" "}
-                      {stat.queriesLast24H}
-                      {stat.failedLast24H > 0 && (
-                        <span className="text-[var(--scry-danger-text-soft)]">
-                          {" "}
-                          ({stat.failedLast24H} {t("uiText.failed")}
-                        </span>
-                      )}
-                    </p>
-                    {stat.apiMax !== null && (
-                      <p data-ui="system-indexer-api-usage">
-                        <span className={SYSTEM_MUTED_TEXT_CLASS}>
-                          {t("uiText.providerAPIUsage")}
-                        </span>{" "}
-                        <span
-                          className={quotaBadgeClass(
-                            stat.apiCurrent,
-                            stat.apiMax,
-                          )}
-                        >
-                          {stat.apiCurrent ?? "Unknown"}/{stat.apiMax}
-                        </span>
-                      </p>
-                    )}
-                    {stat.grabMax !== null && (
-                      <p data-ui="system-indexer-grab-usage">
-                        <span className={SYSTEM_MUTED_TEXT_CLASS}>
-                          {t("uiText.providerGrabUsage")}
-                        </span>{" "}
-                        <span
-                          className={quotaBadgeClass(
-                            stat.grabCurrent,
-                            stat.grabMax,
-                          )}
-                        >
-                          {stat.grabCurrent ?? "Unknown"}/{stat.grabMax}
-                        </span>
-                      </p>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div
-              className={`${PANEL_INSET_CLASS} min-h-[142px] p-4 ${SYSTEM_MUTED_TEXT_CLASS}`}
-            >
-              {t("uiText.noIndexerActivityInTheLast24Hours")}
-            </div>
+        <p className={`mb-3 text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
+          {t(
+            "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally",
           )}
-        </div>
-      </section>
-
-      <section className={PANEL_CLASS}>
-        <div className={PANEL_HEADER_CLASS}>
-          <div className="flex items-center gap-2">
-            <Server className="h-4 w-4 text-[var(--scry-accent-text)]" />
-            <h3 className={PANEL_TITLE_CLASS}>{t("system.sourcesTitle")}</h3>
-          </div>
-        </div>
-        <div className={PANEL_BODY_CLASS}>
-          <p className={`mb-3 text-sm ${SYSTEM_MUTED_TEXT_CLASS}`}>
-            {t("system.sourcesSupport")}
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {DATA_SOURCES.map((source) => (
-              <div key={source.href} className={`${PANEL_INSET_CLASS} p-4`}>
-                <a
-                  href={source.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 font-semibold text-[var(--scry-accent-text)] hover:underline"
-                >
-                  {t(source.nameKey)}
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
+        </p>
+        {indexerStats === null ? (
+          <div
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            aria-hidden="true"
+          >
+            {[0, 1, 2].map((item) => (
+              <div
+                key={item}
+                className={`${PANEL_INSET_CLASS} min-h-[142px] p-4 opacity-70`}
+              >
+                <div className="h-4 w-2/3 rounded bg-[var(--scry-border3)]" />
+                <div className="mt-3 h-3 w-1/2 rounded bg-[var(--scry-border3)]" />
+                <div className="mt-5 space-y-2">
+                  <div className="h-3 w-1/3 rounded bg-[var(--scry-border3)]" />
+                  <div className="h-3 w-1/2 rounded bg-[var(--scry-border3)]" />
+                </div>
               </div>
             ))}
           </div>
+        ) : indexerStats.length > 0 ? (
+          <div
+            className={`grid gap-3 ${
+              indexerStats.length === 1
+                ? "grid-cols-1"
+                : indexerStats.length === 2
+                  ? "grid-cols-1 sm:grid-cols-2"
+                  : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+            }`}
+          >
+            {indexerStats.map((stat) => (
+              <div
+                key={stat.indexerId}
+                id={`system-indexer-stats-${stat.indexerId}`}
+                data-ui="system-indexer-stats-card"
+                data-indexer-id={stat.indexerId}
+                data-indexer-name={stat.indexerName}
+                className={`${PANEL_INSET_CLASS} p-4`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-[var(--scry-ink2)]">
+                      {stat.indexerName}
+                    </p>
+                    {stat.lastQueryAt ? (
+                      <p className={`mt-1 text-xs ${SYSTEM_MUTED_TEXT_CLASS}`}>
+                        {t("uiText.lastQuery")}{" "}
+                        {formatUiDateTime(stat.lastQueryAt, dateTimeFormat)}
+                      </p>
+                    ) : null}
+                  </div>
+                  <span className="rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-xs text-[var(--scry-muted3)]">
+                    {stat.successfulLast24H}/{stat.queriesLast24H}
+                  </span>
+                </div>
+                <div className="mt-3 space-y-2 text-xs">
+                  <p data-ui="system-indexer-observed-requests">
+                    <span className={SYSTEM_MUTED_TEXT_CLASS}>
+                      {t("uiText.observedCallsToday")}
+                    </span>{" "}
+                    <span data-ui="system-indexer-observed-count">
+                      {stat.apiRequestsToday}
+                    </span>
+                    {stat.apiRequestsWindowStartedAt ? (
+                      <span className={SYSTEM_MUTED_TEXT_CLASS}>
+                        {" "}
+                        {t("uiText.since")}{" "}
+                        {formatUiDateTime(
+                          stat.apiRequestsWindowStartedAt,
+                          dateTimeFormat,
+                        )}
+                        )
+                      </span>
+                    ) : null}
+                  </p>
+                  {stat.apiRequestsObservedSince ? (
+                    <p className={SYSTEM_MUTED_TEXT_CLASS}>
+                      {t("uiText.observedSince")}{" "}
+                      {formatUiDateTime(
+                        stat.apiRequestsObservedSince,
+                        dateTimeFormat,
+                      )}
+                      .
+                      {new Date(stat.apiRequestsObservedSince)
+                        .toISOString()
+                        .slice(0, 10) === new Date().toISOString().slice(0, 10)
+                        ? " First UTC day is partial."
+                        : ""}
+                    </p>
+                  ) : null}
+                  <p
+                    data-ui="system-indexer-search-runs"
+                    data-query-count={stat.queriesLast24H}
+                    data-failed-count={stat.failedLast24H}
+                  >
+                    <span className={SYSTEM_MUTED_TEXT_CLASS}>
+                      {t("uiText.searchRuns")}
+                    </span>{" "}
+                    {stat.queriesLast24H}
+                    {stat.failedLast24H > 0 && (
+                      <span className="text-[var(--scry-danger-text-soft)]">
+                        {" "}
+                        ({stat.failedLast24H} {t("uiText.failed")}
+                      </span>
+                    )}
+                  </p>
+                  {stat.apiMax !== null && (
+                    <p data-ui="system-indexer-api-usage">
+                      <span className={SYSTEM_MUTED_TEXT_CLASS}>
+                        {t("uiText.providerAPIUsage")}
+                      </span>{" "}
+                      <span
+                        className={quotaBadgeClass(
+                          stat.apiCurrent,
+                          stat.apiMax,
+                        )}
+                      >
+                        {stat.apiCurrent ?? "Unknown"}/{stat.apiMax}
+                      </span>
+                    </p>
+                  )}
+                  {stat.grabMax !== null && (
+                    <p data-ui="system-indexer-grab-usage">
+                      <span className={SYSTEM_MUTED_TEXT_CLASS}>
+                        {t("uiText.providerGrabUsage")}
+                      </span>{" "}
+                      <span
+                        className={quotaBadgeClass(
+                          stat.grabCurrent,
+                          stat.grabMax,
+                        )}
+                      >
+                        {stat.grabCurrent ?? "Unknown"}/{stat.grabMax}
+                      </span>
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div
+            className={`${PANEL_INSET_CLASS} min-h-[142px] p-4 ${SYSTEM_MUTED_TEXT_CLASS}`}
+          >
+            {t("uiText.noIndexerActivityInTheLast24Hours")}
+          </div>
+        )}
+      </Panel>
+
+      <Panel
+        title={
+          <>
+            <Server className="h-4 w-4 text-[var(--scry-accent-text)]" />
+            {t("system.sourcesTitle")}
+          </>
+        }
+      >
+        <p className={`mb-3 text-sm ${SYSTEM_MUTED_TEXT_CLASS}`}>
+          {t("system.sourcesSupport")}
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {DATA_SOURCES.map((source) => (
+            <div key={source.href} className={`${PANEL_INSET_CLASS} p-4`}>
+              <a
+                href={source.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 font-semibold text-[var(--scry-accent-text)] hover:underline"
+              >
+                {t(source.nameKey)}
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          ))}
         </div>
-      </section>
+      </Panel>
     </div>
   );
 }

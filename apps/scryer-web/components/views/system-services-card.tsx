@@ -1,5 +1,6 @@
 import { memo, useMemo } from "react";
 
+import { Panel } from "@/components/common/panel";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Badge } from "@/components/ui/badge";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -95,15 +96,7 @@ const ServiceRow = memo(function ServiceRow({
 });
 
 /** The background services and what each is doing. */
-export function SystemServicesCard({
-  className,
-  headerClassName,
-  titleClassName,
-}: {
-  className: string;
-  headerClassName: string;
-  titleClassName: string;
-}) {
+export function SystemServicesCard() {
   const services = useServiceStatuses(true) ?? NO_SERVICES;
   const t = useTranslate();
   // Only failing services move to the top. The others keep their places, or the
@@ -126,23 +119,17 @@ export function SystemServicesCard({
     });
   }, [services]);
   return (
-    <section id="system-services" className={className}>
-      <div
-        className={cn(
-          headerClassName,
-          "flex flex-wrap items-center justify-between gap-2",
-        )}
-      >
-        <h2 className={titleClassName}>{t("activity.jobs.services.title")}</h2>
-        <div className="flex flex-wrap gap-1.5">
-          {counts.map(({ state, count }) => (
-            <Badge key={state} tone={serviceTone(state)}>
-              {t(SERVICE_STATE_KEYS[state])}
-              <span className="tabular-nums">{count}</span>
-            </Badge>
-          ))}
-        </div>
-      </div>
+    <Panel
+      id="system-services"
+      title={t("activity.jobs.services.title")}
+      actions={counts.map(({ state, count }) => (
+        <Badge key={state} tone={serviceTone(state)}>
+          {t(SERVICE_STATE_KEYS[state])}
+          <span className="tabular-nums">{count}</span>
+        </Badge>
+      ))}
+      flush
+    >
       {services.length === 0 ? (
         <p className="inline-flex items-center gap-2 px-4 py-6 text-sm text-muted-foreground">
           <LoadingMark className="h-4 w-4" />
@@ -158,6 +145,6 @@ export function SystemServicesCard({
           ))}
         </ul>
       )}
-    </section>
+    </Panel>
   );
 }

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Panel } from "@/components/common/panel";
 import { Edit, Plus, Trash2 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { InfoHelp } from "@/components/common/info-help";
@@ -39,12 +40,7 @@ import {
   type DelayProfileProtocolMode,
 } from "@/lib/utils/delay-profiles";
 import { selectorId } from "@/lib/utils/dom-ids";
-import {
-  PANEL_BODY_CLASS,
-  PANEL_CLASS,
-  PANEL_HEADER_CLASS,
-  PANEL_TITLE_CLASS,
-} from "@/lib/utils/panel-styles";
+import { PANEL_BODY_CLASS } from "@/lib/utils/panel-styles";
 
 type SettingsDelayProfilesSectionProps = {
   loading: boolean;
@@ -160,12 +156,7 @@ export function SettingsDelayProfilesSection({
         </div>
       )}
 
-      <section className={PANEL_CLASS}>
-        <div className={PANEL_HEADER_CLASS}>
-          <h2 className={PANEL_TITLE_CLASS}>
-            {t("settings.delayProfileExisting")}
-          </h2>
-        </div>
+      <Panel title={t("settings.delayProfileExisting")} flush>
         <div>
           {loading ? (
             <p
@@ -334,302 +325,299 @@ export function SettingsDelayProfilesSection({
             </div>
           )}
         </div>
-      </section>
+      </Panel>
 
       {isEditorOpen ? (
         <>
-          <section className={PANEL_CLASS}>
-            <div className={PANEL_HEADER_CLASS}>
-              <h2 className={PANEL_TITLE_CLASS}>
-                {isEditing
-                  ? t("settings.delayProfileEdit")
-                  : t("settings.delayProfileCreate")}
-              </h2>
-            </div>
-            <div className={PANEL_BODY_CLASS}>
-              <form onSubmit={saveProfile} className="space-y-4">
-                {/* Name */}
-                <div className="space-y-1.5">
-                  <Label className="text-[var(--scry-ink2)]" htmlFor="dp-name">
-                    {t("settings.delayProfileNameLabel")}
-                  </Label>
-                  <Input
-                    id="dp-name"
-                    value={draft.name}
-                    onChange={(e) => updateField("name", e.target.value)}
-                    placeholder={t("settings.delayProfileNamePlaceholder")}
-                  />
-                </div>
+          <Panel
+            title={
+              isEditing
+                ? t("settings.delayProfileEdit")
+                : t("settings.delayProfileCreate")
+            }
+          >
+            <form onSubmit={saveProfile} className="space-y-4">
+              {/* Name */}
+              <div className="space-y-1.5">
+                <Label className="text-[var(--scry-ink2)]" htmlFor="dp-name">
+                  {t("settings.delayProfileNameLabel")}
+                </Label>
+                <Input
+                  id="dp-name"
+                  value={draft.name}
+                  onChange={(e) => updateField("name", e.target.value)}
+                  placeholder={t("settings.delayProfileNamePlaceholder")}
+                />
+              </div>
 
-                {/* Protocol delays */}
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {draft.enable_usenet ? (
-                    <div className="space-y-1.5">
-                      <DelayProfileHelpLabel
-                        htmlFor="dp-usenet-delay"
-                        label={t("settings.delayProfileUsenetDelay")}
-                        help={t("settings.delayProfileUsenetDelayHelp")}
-                      />
-                      <Input
-                        id="dp-usenet-delay"
-                        {...integerInputProps}
-                        value={draft.usenet_delay_minutes}
-                        onChange={(e) =>
-                          updateField(
-                            "usenet_delay_minutes",
-                            parseIntegerInput(e.target.value),
-                          )
-                        }
-                      />
-                    </div>
-                  ) : null}
-                  {draft.enable_torrent ? (
-                    <div className="space-y-1.5">
-                      <DelayProfileHelpLabel
-                        htmlFor="dp-torrent-delay"
-                        label={t("settings.delayProfileTorrentDelay")}
-                        help={t("settings.delayProfileTorrentDelayHelp")}
-                      />
-                      <Input
-                        id="dp-torrent-delay"
-                        {...integerInputProps}
-                        value={draft.torrent_delay_minutes}
-                        onChange={(e) =>
-                          updateField(
-                            "torrent_delay_minutes",
-                            parseIntegerInput(e.target.value),
-                          )
-                        }
-                      />
-                    </div>
-                  ) : null}
-                </div>
+              {/* Protocol delays */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                {draft.enable_usenet ? (
+                  <div className="space-y-1.5">
+                    <DelayProfileHelpLabel
+                      htmlFor="dp-usenet-delay"
+                      label={t("settings.delayProfileUsenetDelay")}
+                      help={t("settings.delayProfileUsenetDelayHelp")}
+                    />
+                    <Input
+                      id="dp-usenet-delay"
+                      {...integerInputProps}
+                      value={draft.usenet_delay_minutes}
+                      onChange={(e) =>
+                        updateField(
+                          "usenet_delay_minutes",
+                          parseIntegerInput(e.target.value),
+                        )
+                      }
+                    />
+                  </div>
+                ) : null}
+                {draft.enable_torrent ? (
+                  <div className="space-y-1.5">
+                    <DelayProfileHelpLabel
+                      htmlFor="dp-torrent-delay"
+                      label={t("settings.delayProfileTorrentDelay")}
+                      help={t("settings.delayProfileTorrentDelayHelp")}
+                    />
+                    <Input
+                      id="dp-torrent-delay"
+                      {...integerInputProps}
+                      value={draft.torrent_delay_minutes}
+                      onChange={(e) =>
+                        updateField(
+                          "torrent_delay_minutes",
+                          parseIntegerInput(e.target.value),
+                        )
+                      }
+                    />
+                  </div>
+                ) : null}
+              </div>
 
-                {/* Protocol mode */}
-                <div className="space-y-1.5">
-                  <DelayProfileHelpLabel
-                    label={t("settings.delayProfileProtocolModeLabel")}
-                    help={t("settings.delayProfileProtocolModeHelp")}
-                  />
-                  <RadioGroup
-                    className="flex flex-wrap gap-4"
-                    value={delayProfileProtocolMode(draft)}
-                    onValueChange={(value) =>
-                      updateProtocolMode(value as DelayProfileProtocolMode)
-                    }
-                  >
-                    {DELAY_PROFILE_PROTOCOL_MODES.map((mode) => (
-                      <label
-                        key={mode}
-                        htmlFor={selectorId(
+              {/* Protocol mode */}
+              <div className="space-y-1.5">
+                <DelayProfileHelpLabel
+                  label={t("settings.delayProfileProtocolModeLabel")}
+                  help={t("settings.delayProfileProtocolModeHelp")}
+                />
+                <RadioGroup
+                  className="flex flex-wrap gap-4"
+                  value={delayProfileProtocolMode(draft)}
+                  onValueChange={(value) =>
+                    updateProtocolMode(value as DelayProfileProtocolMode)
+                  }
+                >
+                  {DELAY_PROFILE_PROTOCOL_MODES.map((mode) => (
+                    <label
+                      key={mode}
+                      htmlFor={selectorId(
+                        "settings-delay-profile-preferred",
+                        mode,
+                      )}
+                      className="flex items-center gap-2 text-sm text-[var(--scry-ink2)]"
+                    >
+                      <RadioGroupItem
+                        id={selectorId(
                           "settings-delay-profile-preferred",
                           mode,
                         )}
-                        className="flex items-center gap-2 text-sm text-[var(--scry-ink2)]"
-                      >
-                        <RadioGroupItem
-                          id={selectorId(
-                            "settings-delay-profile-preferred",
-                            mode,
-                          )}
-                          value={mode}
-                        />
-                        {t(protocolModeLabelKey(mode))}
-                      </label>
-                    ))}
-                  </RadioGroup>
-                </div>
+                        value={mode}
+                      />
+                      {t(protocolModeLabelKey(mode))}
+                    </label>
+                  ))}
+                </RadioGroup>
+              </div>
 
-                {/* Minimum age (usenet) */}
-                <div className="space-y-1.5">
-                  <DelayProfileHelpLabel
-                    htmlFor="dp-min-age"
-                    label={t("settings.delayProfileMinAge")}
-                    help={t("settings.delayProfileMinAgeHelp")}
-                  />
-                  <Input
-                    id="dp-min-age"
-                    {...integerInputProps}
-                    value={draft.min_age_minutes}
-                    onChange={(e) =>
-                      updateField(
-                        "min_age_minutes",
-                        parseIntegerInput(e.target.value),
-                      )
-                    }
-                  />
-                </div>
-
-                <CheckboxField
-                  id="settings-delay-profile-bypass-highest-quality"
-                  checked={draft.bypass_if_highest_quality}
-                  onCheckedChange={(checked) =>
-                    updateField("bypass_if_highest_quality", checked === true)
-                  }
-                  label={t("settings.delayProfileBypassHighestQualityLabel")}
-                  labelAccessory={
-                    <InfoHelp
-                      text={t("settings.delayProfileBypassHighestQualityHelp")}
-                      ariaLabel={t(
-                        "settings.delayProfileBypassHighestQualityHelp",
-                      )}
-                    />
-                  }
-                  className="items-start text-[var(--scry-ink2)]"
-                  checkboxClassName="mt-0.5"
+              {/* Minimum age (usenet) */}
+              <div className="space-y-1.5">
+                <DelayProfileHelpLabel
+                  htmlFor="dp-min-age"
+                  label={t("settings.delayProfileMinAge")}
+                  help={t("settings.delayProfileMinAgeHelp")}
                 />
-
-                {/* Bypass score threshold */}
-                <div className="space-y-1.5">
-                  <DelayProfileHelpLabel
-                    htmlFor="dp-bypass"
-                    label={t("settings.delayProfileBypassLabel")}
-                    help={t("settings.delayProfileBypassHelp")}
-                  />
-                  <Input
-                    id="dp-bypass"
-                    {...integerInputProps}
-                    value={draft.bypass_score_threshold ?? ""}
-                    onChange={(e) => {
-                      const val = sanitizeDigits(e.target.value);
-                      updateField(
-                        "bypass_score_threshold",
-                        val === "" ? null : Number(val),
-                      );
-                    }}
-                    placeholder={t("settings.delayProfileBypassPlaceholder")}
-                  />
-                </div>
-
-                {/* Applies to facets */}
-                <div className="space-y-1.5">
-                  <DelayProfileHelpLabel
-                    label={t("settings.delayProfileFacetsLabel")}
-                    help={t("settings.delayProfileFacetsHelp")}
-                  />
-                  <FacetSelect
-                    idPrefix="settings-delay-profile-facet"
-                    values={FACET_OPTIONS}
-                    selected={draft.applies_to_facets}
-                    onChange={(next) => {
-                      setDraft((prev) => ({
-                        ...prev,
-                        applies_to_facets: next,
-                        library_ids:
-                          next.length === 0
-                            ? prev.library_ids
-                            : prev.library_ids.filter((libraryId) => {
-                                const library = libraries.find(
-                                  (entry) => entry.id === libraryId,
-                                );
-                                return library
-                                  ? next.includes(library.facet)
-                                  : false;
-                              }),
-                      }));
-                    }}
-                  />
-                </div>
-
-                {/* Libraries */}
-                <div className="space-y-1.5">
-                  <DelayProfileHelpLabel
-                    htmlFor="dp-libraries"
-                    label={t("settings.delayProfileLibrariesLabel")}
-                    help={t("settings.delayProfileLibrariesHelp")}
-                  />
-                  <LibraryMultiSelect
-                    triggerId="dp-libraries"
-                    allLibrariesButtonId="dp-libraries-all"
-                    // No libraries is saved as every library, so the boxes
-                    // never show nothing checked.
-                    allowUncheckAll={false}
-                    libraries={pickableLibraries}
-                    selectedLibraryIds={draft.library_ids}
-                    onSelectedLibraryIdsChange={(next) => {
-                      setDraft((prev) => ({ ...prev, library_ids: next }));
-                    }}
-                    triggerClassName="w-full justify-between"
-                  />
-                </div>
-
-                {/* Tags */}
-                <div className="space-y-1.5">
-                  <DelayProfileHelpLabel
-                    htmlFor="dp-tags"
-                    label={t("settings.delayProfileTagsLabel")}
-                    help={t("settings.delayProfileTagsHelp")}
-                  />
-                  <Input
-                    id="dp-tags"
-                    value={draft.tags.join(", ")}
-                    onChange={(e) =>
-                      updateField(
-                        "tags",
-                        e.target.value
-                          .split(",")
-                          .map((s) => s.trim())
-                          .filter(Boolean),
-                      )
-                    }
-                    placeholder={t("settings.delayProfileTagsPlaceholder")}
-                  />
-                </div>
-
-                {/* Priority */}
-                <div className="space-y-1.5">
-                  <DelayProfileHelpLabel
-                    htmlFor="dp-priority"
-                    label={t("settings.delayProfilePriorityLabel")}
-                    help={t("settings.delayProfilePriorityHelp")}
-                  />
-                  <Input
-                    id="dp-priority"
-                    {...integerInputProps}
-                    value={draft.priority}
-                    onChange={(e) =>
-                      updateField("priority", parseIntegerInput(e.target.value))
-                    }
-                  />
-                </div>
-
-                {/* Enabled */}
-                <CheckboxField
-                  id="settings-delay-profile-enabled"
-                  checked={draft.enabled}
-                  onCheckedChange={(checked) =>
-                    updateField("enabled", checked === true)
+                <Input
+                  id="dp-min-age"
+                  {...integerInputProps}
+                  value={draft.min_age_minutes}
+                  onChange={(e) =>
+                    updateField(
+                      "min_age_minutes",
+                      parseIntegerInput(e.target.value),
+                    )
                   }
-                  label={t("settings.delayProfileEnabledLabel")}
-                  className="items-center text-[var(--scry-ink2)]"
-                  checkboxClassName="mt-0"
                 />
+              </div>
 
-                {/* Actions */}
-                <div className="flex flex-wrap gap-2 pt-2">
-                  <Button
-                    id="settings-delay-profile-save"
-                    type="submit"
-                    disabled={saving}
-                  >
-                    {saving
-                      ? t("label.saving")
-                      : isEditing
-                        ? t("label.save")
-                        : t("settings.delayProfileCreate")}
-                  </Button>
-                  <Button
-                    id="settings-delay-profile-cancel"
-                    type="button"
-                    variant="outline"
-                    onClick={resetDraft}
-                  >
-                    {t("label.cancel")}
-                  </Button>
-                </div>
-              </form>
-            </div>
-          </section>
+              <CheckboxField
+                id="settings-delay-profile-bypass-highest-quality"
+                checked={draft.bypass_if_highest_quality}
+                onCheckedChange={(checked) =>
+                  updateField("bypass_if_highest_quality", checked === true)
+                }
+                label={t("settings.delayProfileBypassHighestQualityLabel")}
+                labelAccessory={
+                  <InfoHelp
+                    text={t("settings.delayProfileBypassHighestQualityHelp")}
+                    ariaLabel={t(
+                      "settings.delayProfileBypassHighestQualityHelp",
+                    )}
+                  />
+                }
+                className="items-start text-[var(--scry-ink2)]"
+                checkboxClassName="mt-0.5"
+              />
+
+              {/* Bypass score threshold */}
+              <div className="space-y-1.5">
+                <DelayProfileHelpLabel
+                  htmlFor="dp-bypass"
+                  label={t("settings.delayProfileBypassLabel")}
+                  help={t("settings.delayProfileBypassHelp")}
+                />
+                <Input
+                  id="dp-bypass"
+                  {...integerInputProps}
+                  value={draft.bypass_score_threshold ?? ""}
+                  onChange={(e) => {
+                    const val = sanitizeDigits(e.target.value);
+                    updateField(
+                      "bypass_score_threshold",
+                      val === "" ? null : Number(val),
+                    );
+                  }}
+                  placeholder={t("settings.delayProfileBypassPlaceholder")}
+                />
+              </div>
+
+              {/* Applies to facets */}
+              <div className="space-y-1.5">
+                <DelayProfileHelpLabel
+                  label={t("settings.delayProfileFacetsLabel")}
+                  help={t("settings.delayProfileFacetsHelp")}
+                />
+                <FacetSelect
+                  idPrefix="settings-delay-profile-facet"
+                  values={FACET_OPTIONS}
+                  selected={draft.applies_to_facets}
+                  onChange={(next) => {
+                    setDraft((prev) => ({
+                      ...prev,
+                      applies_to_facets: next,
+                      library_ids:
+                        next.length === 0
+                          ? prev.library_ids
+                          : prev.library_ids.filter((libraryId) => {
+                              const library = libraries.find(
+                                (entry) => entry.id === libraryId,
+                              );
+                              return library
+                                ? next.includes(library.facet)
+                                : false;
+                            }),
+                    }));
+                  }}
+                />
+              </div>
+
+              {/* Libraries */}
+              <div className="space-y-1.5">
+                <DelayProfileHelpLabel
+                  htmlFor="dp-libraries"
+                  label={t("settings.delayProfileLibrariesLabel")}
+                  help={t("settings.delayProfileLibrariesHelp")}
+                />
+                <LibraryMultiSelect
+                  triggerId="dp-libraries"
+                  allLibrariesButtonId="dp-libraries-all"
+                  // No libraries is saved as every library, so the boxes
+                  // never show nothing checked.
+                  allowUncheckAll={false}
+                  libraries={pickableLibraries}
+                  selectedLibraryIds={draft.library_ids}
+                  onSelectedLibraryIdsChange={(next) => {
+                    setDraft((prev) => ({ ...prev, library_ids: next }));
+                  }}
+                  triggerClassName="w-full justify-between"
+                />
+              </div>
+
+              {/* Tags */}
+              <div className="space-y-1.5">
+                <DelayProfileHelpLabel
+                  htmlFor="dp-tags"
+                  label={t("settings.delayProfileTagsLabel")}
+                  help={t("settings.delayProfileTagsHelp")}
+                />
+                <Input
+                  id="dp-tags"
+                  value={draft.tags.join(", ")}
+                  onChange={(e) =>
+                    updateField(
+                      "tags",
+                      e.target.value
+                        .split(",")
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    )
+                  }
+                  placeholder={t("settings.delayProfileTagsPlaceholder")}
+                />
+              </div>
+
+              {/* Priority */}
+              <div className="space-y-1.5">
+                <DelayProfileHelpLabel
+                  htmlFor="dp-priority"
+                  label={t("settings.delayProfilePriorityLabel")}
+                  help={t("settings.delayProfilePriorityHelp")}
+                />
+                <Input
+                  id="dp-priority"
+                  {...integerInputProps}
+                  value={draft.priority}
+                  onChange={(e) =>
+                    updateField("priority", parseIntegerInput(e.target.value))
+                  }
+                />
+              </div>
+
+              {/* Enabled */}
+              <CheckboxField
+                id="settings-delay-profile-enabled"
+                checked={draft.enabled}
+                onCheckedChange={(checked) =>
+                  updateField("enabled", checked === true)
+                }
+                label={t("settings.delayProfileEnabledLabel")}
+                className="items-center text-[var(--scry-ink2)]"
+                checkboxClassName="mt-0"
+              />
+
+              {/* Actions */}
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Button
+                  id="settings-delay-profile-save"
+                  type="submit"
+                  disabled={saving}
+                >
+                  {saving
+                    ? t("label.saving")
+                    : isEditing
+                      ? t("label.save")
+                      : t("settings.delayProfileCreate")}
+                </Button>
+                <Button
+                  id="settings-delay-profile-cancel"
+                  type="button"
+                  variant="outline"
+                  onClick={resetDraft}
+                >
+                  {t("label.cancel")}
+                </Button>
+              </div>
+            </form>
+          </Panel>
           {editorMode === "edit" ? (
             <div className="flex justify-center">
               <AddNewButton

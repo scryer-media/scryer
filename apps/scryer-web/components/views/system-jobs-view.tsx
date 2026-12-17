@@ -93,12 +93,7 @@ import {
 import { SystemServicesCard } from "@/components/views/system-services-card";
 import { defaultLibraryIdForFacet } from "@/lib/utils/library-scan-sessions";
 import { cn } from "@/lib/utils";
-import {
-  PANEL_CLASS,
-  PANEL_HEADER_CLASS,
-  PANEL_INSET_CLASS,
-  PANEL_TITLE_CLASS,
-} from "@/lib/utils/panel-styles";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 const JOBS_MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 
@@ -1516,11 +1511,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             </div>
           </div>
         </Panel>
-        <SystemServicesCard
-          className={PANEL_CLASS}
-          headerClassName={PANEL_HEADER_CLASS}
-          titleClassName={PANEL_TITLE_CLASS}
-        />
+        <SystemServicesCard />
       </div>
 
       <Dialog

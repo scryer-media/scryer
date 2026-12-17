@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Panel } from "@/components/common/panel";
 import { Edit, Info, Plus, Trash2 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { Button } from "@/components/ui/button";
@@ -53,12 +54,7 @@ import {
   type SeedingProfileField,
 } from "@/lib/utils/seeding-profiles";
 import { selectorId } from "@/lib/utils/dom-ids";
-import {
-  PANEL_BODY_CLASS,
-  PANEL_CLASS,
-  PANEL_HEADER_CLASS,
-  PANEL_TITLE_CLASS,
-} from "@/lib/utils/panel-styles";
+import { PANEL_BODY_CLASS } from "@/lib/utils/panel-styles";
 
 type SettingsSeedingProfilesSectionProps = {
   loading: boolean;
@@ -302,89 +298,80 @@ export function SettingsSeedingProfilesSection({
         </div>
       ) : null}
 
-      <section className={PANEL_CLASS}>
-        <div className={PANEL_HEADER_CLASS}>
-          <h2 className={PANEL_TITLE_CLASS}>
-            {t("settings.seedingProfileDefaultTitle")}
-          </h2>
-        </div>
-        <div className={`${PANEL_BODY_CLASS} grid gap-4 sm:grid-cols-2`}>
-          <div className="space-y-1.5">
-            <FieldLabel
-              htmlFor="settings-seeding-profile-default"
-              label={t("settings.seedingProfileDefaultLabel")}
-              info={t("settings.seedingProfileDefaultHelp")}
-            />
-            <Select
-              value={seedingProfileSelectValue(defaultProfileId)}
-              onValueChange={(value) =>
-                setDefaultProfile(seedingProfileSelectValueToId(value))
-              }
-            >
-              <SelectTrigger
-                id="settings-seeding-profile-default"
-                className="w-full max-w-[320px]"
-                disabled={loading || saving}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={SEEDING_PROFILE_INHERIT_VALUE}>
-                  {t("settings.seedingProfileDefaultNone")}
-                </SelectItem>
-                {defaultProfileMissing && defaultProfileId ? (
-                  <SelectItem value={defaultProfileId}>
-                    {t("settings.seedingProfileMissing", {
-                      id: defaultProfileId,
-                    })}
-                  </SelectItem>
-                ) : null}
-                {profiles.map((profile) => (
-                  <SelectItem key={profile.id} value={profile.id}>
-                    {profile.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <FieldLabel
-              htmlFor="settings-seeding-minimum-seeders-floor"
-              label={t("settings.seedingMinimumSeedersFloorLabel")}
-              info={t("settings.seedingMinimumSeedersFloorHelp")}
-            />
-            <Input
-              id="settings-seeding-minimum-seeders-floor"
+      <Panel
+        title={t("settings.seedingProfileDefaultTitle")}
+        bodyClassName="grid gap-4 sm:grid-cols-2"
+      >
+        <div className="space-y-1.5">
+          <FieldLabel
+            htmlFor="settings-seeding-profile-default"
+            label={t("settings.seedingProfileDefaultLabel")}
+            info={t("settings.seedingProfileDefaultHelp")}
+          />
+          <Select
+            value={seedingProfileSelectValue(defaultProfileId)}
+            onValueChange={(value) =>
+              setDefaultProfile(seedingProfileSelectValueToId(value))
+            }
+          >
+            <SelectTrigger
+              id="settings-seeding-profile-default"
               className="w-full max-w-[320px]"
-              value={floorDraft}
               disabled={loading || saving}
-              onChange={(event) =>
-                setFloorDraft(sanitizeDigits(event.target.value))
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={SEEDING_PROFILE_INHERIT_VALUE}>
+                {t("settings.seedingProfileDefaultNone")}
+              </SelectItem>
+              {defaultProfileMissing && defaultProfileId ? (
+                <SelectItem value={defaultProfileId}>
+                  {t("settings.seedingProfileMissing", {
+                    id: defaultProfileId,
+                  })}
+                </SelectItem>
+              ) : null}
+              {profiles.map((profile) => (
+                <SelectItem key={profile.id} value={profile.id}>
+                  {profile.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <FieldLabel
+            htmlFor="settings-seeding-minimum-seeders-floor"
+            label={t("settings.seedingMinimumSeedersFloorLabel")}
+            info={t("settings.seedingMinimumSeedersFloorHelp")}
+          />
+          <Input
+            id="settings-seeding-minimum-seeders-floor"
+            className="w-full max-w-[320px]"
+            value={floorDraft}
+            disabled={loading || saving}
+            onChange={(event) =>
+              setFloorDraft(sanitizeDigits(event.target.value))
+            }
+            // Committed on blur rather than per keystroke: this is a single
+            // number with no Save button, and saving mid-type would persist
+            // the prefix of what the operator is still writing.
+            onBlur={() => {
+              const parsed = Number(floorDraft);
+              if (!floorDraft.trim() || !Number.isSafeInteger(parsed)) {
+                setFloorDraft(String(minimumSeedersFloor));
+                return;
               }
-              // Committed on blur rather than per keystroke: this is a single
-              // number with no Save button, and saving mid-type would persist
-              // the prefix of what the operator is still writing.
-              onBlur={() => {
-                const parsed = Number(floorDraft);
-                if (!floorDraft.trim() || !Number.isSafeInteger(parsed)) {
-                  setFloorDraft(String(minimumSeedersFloor));
-                  return;
-                }
-                if (parsed !== minimumSeedersFloor) {
-                  void setMinimumSeedersFloor(parsed);
-                }
-              }}
-            />
-          </div>
+              if (parsed !== minimumSeedersFloor) {
+                void setMinimumSeedersFloor(parsed);
+              }
+            }}
+          />
         </div>
-      </section>
+      </Panel>
 
-      <section className={PANEL_CLASS}>
-        <div className={PANEL_HEADER_CLASS}>
-          <h2 className={PANEL_TITLE_CLASS}>
-            {t("settings.seedingProfileExisting")}
-          </h2>
-        </div>
+      <Panel title={t("settings.seedingProfileExisting")} flush>
         <div>
           {loading ? (
             <p
@@ -541,466 +528,444 @@ export function SettingsSeedingProfilesSection({
             </div>
           )}
         </div>
-      </section>
+      </Panel>
 
       {isEditorOpen ? (
         <>
-          <section className={PANEL_CLASS}>
-            <div className={PANEL_HEADER_CLASS}>
-              <h2 className={PANEL_TITLE_CLASS}>
-                {isEditing
-                  ? t("settings.seedingProfileEdit")
-                  : t("settings.seedingProfileCreate")}
-              </h2>
-            </div>
-            <div className={PANEL_BODY_CLASS}>
-              <form
-                id="settings-seeding-profile-form"
-                onSubmit={(event) => {
-                  if (Object.keys(fieldErrors).length > 0) {
-                    event.preventDefault();
-                    setTouchedFields(new Set(SEEDING_PROFILE_FIELDS));
-                    return;
+          <Panel
+            title={
+              isEditing
+                ? t("settings.seedingProfileEdit")
+                : t("settings.seedingProfileCreate")
+            }
+          >
+            <form
+              id="settings-seeding-profile-form"
+              onSubmit={(event) => {
+                if (Object.keys(fieldErrors).length > 0) {
+                  event.preventDefault();
+                  setTouchedFields(new Set(SEEDING_PROFILE_FIELDS));
+                  return;
+                }
+                saveProfile(event);
+              }}
+              className="space-y-4"
+            >
+              {/* Name */}
+              <div className="space-y-1.5">
+                <Label
+                  className="text-[var(--scry-ink2)]"
+                  htmlFor="settings-seeding-profile-name"
+                >
+                  {t("settings.seedingProfileNameLabel")}
+                </Label>
+                <Input
+                  id="settings-seeding-profile-name"
+                  value={draft.name}
+                  onChange={(event) => updateField("name", event.target.value)}
+                  onBlur={() => markTouched("name")}
+                  aria-invalid={errorFor("name") ? true : undefined}
+                  aria-describedby={
+                    errorFor("name") ? errorId("name") : undefined
                   }
-                  saveProfile(event);
-                }}
-                className="space-y-4"
-              >
-                {/* Name */}
-                <div className="space-y-1.5">
-                  <Label
-                    className="text-[var(--scry-ink2)]"
-                    htmlFor="settings-seeding-profile-name"
-                  >
-                    {t("settings.seedingProfileNameLabel")}
-                  </Label>
-                  <Input
-                    id="settings-seeding-profile-name"
-                    value={draft.name}
-                    onChange={(event) =>
-                      updateField("name", event.target.value)
-                    }
-                    onBlur={() => markTouched("name")}
-                    aria-invalid={errorFor("name") ? true : undefined}
-                    aria-describedby={
-                      errorFor("name") ? errorId("name") : undefined
-                    }
-                    placeholder={t("settings.seedingProfileNamePlaceholder")}
-                  />
-                  <FieldError id={errorId("name")} message={errorFor("name")} />
-                </div>
+                  placeholder={t("settings.seedingProfileNamePlaceholder")}
+                />
+                <FieldError id={errorId("name")} message={errorFor("name")} />
+              </div>
 
-                {/* Goals */}
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <FieldLabel
-                      htmlFor="settings-seeding-profile-ratio"
-                      label={t("settings.seedingProfileRatioLabel")}
-                      info={t("settings.seedingProfileRatioHelp")}
-                    />
-                    <Input
-                      id="settings-seeding-profile-ratio"
-                      {...decimalInputProps}
-                      value={draft.ratio}
-                      onChange={(event) =>
-                        updateField(
-                          "ratio",
-                          sanitizeDecimal(event.target.value),
-                        )
-                      }
-                      onBlur={() => markTouched("ratio")}
-                      aria-invalid={errorFor("ratio") ? true : undefined}
-                      aria-describedby={
-                        errorFor("ratio") ? errorId("ratio") : undefined
-                      }
-                      placeholder={t("settings.seedingProfileGoalPlaceholder")}
-                    />
-                    <FieldError
-                      id={errorId("ratio")}
-                      message={errorFor("ratio")}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <FieldLabel
-                      htmlFor="settings-seeding-profile-seed-time"
-                      label={t("settings.seedingProfileSeedTimeLabel")}
-                      info={
-                        <>
-                          <p>
-                            {t("settings.seedingProfileSeedTimeFormatHint")}
-                          </p>
-                          <p className="mt-1.5">
-                            {t("settings.seedingProfileSeedTimeHelp")}
-                          </p>
-                          <p className="mt-1.5">
-                            {t(
-                              "settings.seedingProfileSeedTimeTransmissionHelp",
-                            )}
-                          </p>
-                        </>
-                      }
-                    />
-                    <Input
-                      id="settings-seeding-profile-seed-time"
-                      value={draft.seedTimeMinutes}
-                      onChange={(event) =>
-                        updateField("seedTimeMinutes", event.target.value)
-                      }
-                      onBlur={() => markTouched("seedTimeMinutes")}
-                      aria-invalid={
-                        errorFor("seedTimeMinutes") ? true : undefined
-                      }
-                      aria-describedby={
-                        errorFor("seedTimeMinutes")
-                          ? errorId("seedTimeMinutes")
-                          : undefined
-                      }
-                      placeholder={t("settings.seedingProfileGoalPlaceholder")}
-                    />
-                    <FieldError
-                      id={errorId("seedTimeMinutes")}
-                      message={errorFor("seedTimeMinutes")}
-                    />
-                  </div>
-                </div>
-
-                {/* Minimum seeders */}
+              {/* Goals */}
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <FieldLabel
-                    htmlFor="settings-seeding-profile-minimum-seeders"
-                    label={t("settings.seedingProfileMinimumSeedersLabel")}
+                    htmlFor="settings-seeding-profile-ratio"
+                    label={t("settings.seedingProfileRatioLabel")}
+                    info={t("settings.seedingProfileRatioHelp")}
+                  />
+                  <Input
+                    id="settings-seeding-profile-ratio"
+                    {...decimalInputProps}
+                    value={draft.ratio}
+                    onChange={(event) =>
+                      updateField("ratio", sanitizeDecimal(event.target.value))
+                    }
+                    onBlur={() => markTouched("ratio")}
+                    aria-invalid={errorFor("ratio") ? true : undefined}
+                    aria-describedby={
+                      errorFor("ratio") ? errorId("ratio") : undefined
+                    }
+                    placeholder={t("settings.seedingProfileGoalPlaceholder")}
+                  />
+                  <FieldError
+                    id={errorId("ratio")}
+                    message={errorFor("ratio")}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <FieldLabel
+                    htmlFor="settings-seeding-profile-seed-time"
+                    label={t("settings.seedingProfileSeedTimeLabel")}
                     info={
                       <>
-                        <p>{t("settings.seedingProfileMinimumSeedersHelp")}</p>
+                        <p>{t("settings.seedingProfileSeedTimeFormatHint")}</p>
                         <p className="mt-1.5">
-                          {t(
-                            "settings.seedingProfileMinimumSeedersUnknownHelp",
-                          )}
+                          {t("settings.seedingProfileSeedTimeHelp")}
                         </p>
                         <p className="mt-1.5">
-                          {t(
-                            "settings.seedingProfileMinimumSeedersRoutingHelp",
-                          )}
-                        </p>
-                        <p className="mt-1.5">
-                          {t(
-                            "settings.seedingProfileMinimumSeedersInheritHelp",
-                          )}
+                          {t("settings.seedingProfileSeedTimeTransmissionHelp")}
                         </p>
                       </>
                     }
                   />
                   <Input
-                    id="settings-seeding-profile-minimum-seeders"
-                    value={draft.minimumSeeders}
+                    id="settings-seeding-profile-seed-time"
+                    value={draft.seedTimeMinutes}
                     onChange={(event) =>
-                      updateField(
-                        "minimumSeeders",
-                        sanitizeDigits(event.target.value),
-                      )
+                      updateField("seedTimeMinutes", event.target.value)
                     }
-                    onBlur={() => markTouched("minimumSeeders")}
-                    aria-invalid={errorFor("minimumSeeders") ? true : undefined}
+                    onBlur={() => markTouched("seedTimeMinutes")}
+                    aria-invalid={
+                      errorFor("seedTimeMinutes") ? true : undefined
+                    }
                     aria-describedby={
-                      errorFor("minimumSeeders")
-                        ? errorId("minimumSeeders")
+                      errorFor("seedTimeMinutes")
+                        ? errorId("seedTimeMinutes")
                         : undefined
                     }
-                    placeholder={t(
-                      "settings.seedingProfileMinimumSeedersPlaceholder",
-                    )}
+                    placeholder={t("settings.seedingProfileGoalPlaceholder")}
                   />
                   <FieldError
-                    id={errorId("minimumSeeders")}
-                    message={errorFor("minimumSeeders")}
+                    id={errorId("seedTimeMinutes")}
+                    message={errorFor("seedTimeMinutes")}
                   />
                 </div>
+              </div>
 
-                {/* Post-import tracking */}
-                <div className="space-y-1.5">
-                  <FieldLabel
-                    htmlFor="settings-seeding-profile-post-import-tracking"
-                    label={t("settings.seedingProfilePostImportTrackingLabel")}
-                    info={t("settings.seedingProfilePostImportTrackingHelp")}
-                  />
-                  <Select
-                    value={draft.postImportTracking}
-                    onValueChange={(value) =>
-                      updateField(
-                        "postImportTracking",
-                        value as PostImportTracking,
-                      )
-                    }
-                  >
-                    <SelectTrigger
-                      id="settings-seeding-profile-post-import-tracking"
-                      className="w-full max-w-[320px]"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {POST_IMPORT_TRACKING_MODES.map((mode) => (
-                        <SelectItem
-                          key={mode}
-                          id={selectorId(
-                            "settings-seeding-profile-post-import-tracking-option",
-                            mode,
-                          )}
-                          value={mode}
-                        >
-                          {t(POST_IMPORT_TRACKING_LABEL_KEY[mode])}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {isHandOff ? (
-                    <p className="text-xs text-[var(--scry-warning-text)]">
-                      {t(
-                        "settings.seedingProfilePostImportTrackingHandOffHelp",
-                      )}
-                    </p>
-                  ) : null}
-                </div>
-
-                {/* Goal-met action */}
-                <div className="space-y-1.5">
-                  <FieldLabel
-                    htmlFor="settings-seeding-profile-goal-met-action"
-                    label={t("settings.seedingProfileGoalMetActionLabel")}
-                    info={t("settings.seedingProfileGoalMetActionHelp")}
-                  />
-                  <Select
-                    value={draft.goalMetAction}
-                    disabled={isHandOff}
-                    onValueChange={(value) =>
-                      updateField("goalMetAction", value as SeedGoalMetAction)
-                    }
-                  >
-                    <SelectTrigger
-                      id="settings-seeding-profile-goal-met-action"
-                      className="w-full max-w-[320px]"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {SEED_GOAL_MET_ACTIONS.map((action) => (
-                        <SelectItem
-                          key={action}
-                          id={selectorId(
-                            "settings-seeding-profile-goal-met-action-option",
-                            action,
-                          )}
-                          value={action}
-                        >
-                          {t(GOAL_MET_ACTION_LABEL_KEY[action])}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {/* Tracker minimums */}
-                <CheckboxField
-                  id="settings-seeding-profile-honor-tracker-minimums"
-                  checked={draft.honorTrackerMinimums}
-                  onCheckedChange={(checked) =>
-                    updateField("honorTrackerMinimums", checked === true)
+              {/* Minimum seeders */}
+              <div className="space-y-1.5">
+                <FieldLabel
+                  htmlFor="settings-seeding-profile-minimum-seeders"
+                  label={t("settings.seedingProfileMinimumSeedersLabel")}
+                  info={
+                    <>
+                      <p>{t("settings.seedingProfileMinimumSeedersHelp")}</p>
+                      <p className="mt-1.5">
+                        {t("settings.seedingProfileMinimumSeedersUnknownHelp")}
+                      </p>
+                      <p className="mt-1.5">
+                        {t("settings.seedingProfileMinimumSeedersRoutingHelp")}
+                      </p>
+                      <p className="mt-1.5">
+                        {t("settings.seedingProfileMinimumSeedersInheritHelp")}
+                      </p>
+                    </>
                   }
-                  label={t("settings.seedingProfileHonorTrackerMinimumsLabel")}
-                  labelAccessory={
-                    <FieldInfo
-                      content={t(
-                        "settings.seedingProfileHonorTrackerMinimumsHelp",
-                      )}
-                    />
-                  }
-                  className="text-[var(--scry-ink2)]"
                 />
-
-                {/* Never remove */}
-                <CheckboxField
-                  id="settings-seeding-profile-never-remove"
-                  checked={draft.neverRemove}
-                  disabled={isHandOff}
-                  onCheckedChange={(checked) =>
-                    updateField("neverRemove", checked === true)
+                <Input
+                  id="settings-seeding-profile-minimum-seeders"
+                  value={draft.minimumSeeders}
+                  onChange={(event) =>
+                    updateField(
+                      "minimumSeeders",
+                      sanitizeDigits(event.target.value),
+                    )
                   }
-                  label={t("settings.seedingProfileNeverRemoveLabel")}
-                  labelAccessory={
-                    <FieldInfo
-                      content={t("settings.seedingProfileNeverRemoveHelp")}
-                    />
+                  onBlur={() => markTouched("minimumSeeders")}
+                  aria-invalid={errorFor("minimumSeeders") ? true : undefined}
+                  aria-describedby={
+                    errorFor("minimumSeeders")
+                      ? errorId("minimumSeeders")
+                      : undefined
                   }
-                  className="text-[var(--scry-ink2)]"
+                  placeholder={t(
+                    "settings.seedingProfileMinimumSeedersPlaceholder",
+                  )}
                 />
+                <FieldError
+                  id={errorId("minimumSeeders")}
+                  message={errorFor("minimumSeeders")}
+                />
+              </div>
 
-                {/* Season-pack overrides (advanced) */}
-                <details
-                  id="settings-seeding-profile-season-pack"
-                  className="rounded-xl border border-border bg-card p-3"
-                  open={isSeasonPackOpen}
-                  onToggle={(event) =>
-                    setIsSeasonPackOpen(event.currentTarget.open)
+              {/* Post-import tracking */}
+              <div className="space-y-1.5">
+                <FieldLabel
+                  htmlFor="settings-seeding-profile-post-import-tracking"
+                  label={t("settings.seedingProfilePostImportTrackingLabel")}
+                  info={t("settings.seedingProfilePostImportTrackingHelp")}
+                />
+                <Select
+                  value={draft.postImportTracking}
+                  onValueChange={(value) =>
+                    updateField(
+                      "postImportTracking",
+                      value as PostImportTracking,
+                    )
                   }
                 >
-                  <summary
-                    id="settings-seeding-profile-season-pack-toggle"
-                    className="cursor-pointer select-none text-sm font-medium text-card-foreground"
+                  <SelectTrigger
+                    id="settings-seeding-profile-post-import-tracking"
+                    className="w-full max-w-[320px]"
                   >
-                    {t("settings.seedingProfileSeasonPackAdvanced")}
-                  </summary>
-                  <div className="mt-3 space-y-3">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {POST_IMPORT_TRACKING_MODES.map((mode) => (
+                      <SelectItem
+                        key={mode}
+                        id={selectorId(
+                          "settings-seeding-profile-post-import-tracking-option",
+                          mode,
+                        )}
+                        value={mode}
+                      >
+                        {t(POST_IMPORT_TRACKING_LABEL_KEY[mode])}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {isHandOff ? (
+                  <p className="text-xs text-[var(--scry-warning-text)]">
+                    {t("settings.seedingProfilePostImportTrackingHandOffHelp")}
+                  </p>
+                ) : null}
+              </div>
+
+              {/* Goal-met action */}
+              <div className="space-y-1.5">
+                <FieldLabel
+                  htmlFor="settings-seeding-profile-goal-met-action"
+                  label={t("settings.seedingProfileGoalMetActionLabel")}
+                  info={t("settings.seedingProfileGoalMetActionHelp")}
+                />
+                <Select
+                  value={draft.goalMetAction}
+                  disabled={isHandOff}
+                  onValueChange={(value) =>
+                    updateField("goalMetAction", value as SeedGoalMetAction)
+                  }
+                >
+                  <SelectTrigger
+                    id="settings-seeding-profile-goal-met-action"
+                    className="w-full max-w-[320px]"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SEED_GOAL_MET_ACTIONS.map((action) => (
+                      <SelectItem
+                        key={action}
+                        id={selectorId(
+                          "settings-seeding-profile-goal-met-action-option",
+                          action,
+                        )}
+                        value={action}
+                      >
+                        {t(GOAL_MET_ACTION_LABEL_KEY[action])}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Tracker minimums */}
+              <CheckboxField
+                id="settings-seeding-profile-honor-tracker-minimums"
+                checked={draft.honorTrackerMinimums}
+                onCheckedChange={(checked) =>
+                  updateField("honorTrackerMinimums", checked === true)
+                }
+                label={t("settings.seedingProfileHonorTrackerMinimumsLabel")}
+                labelAccessory={
+                  <FieldInfo
+                    content={t(
+                      "settings.seedingProfileHonorTrackerMinimumsHelp",
+                    )}
+                  />
+                }
+                className="text-[var(--scry-ink2)]"
+              />
+
+              {/* Never remove */}
+              <CheckboxField
+                id="settings-seeding-profile-never-remove"
+                checked={draft.neverRemove}
+                disabled={isHandOff}
+                onCheckedChange={(checked) =>
+                  updateField("neverRemove", checked === true)
+                }
+                label={t("settings.seedingProfileNeverRemoveLabel")}
+                labelAccessory={
+                  <FieldInfo
+                    content={t("settings.seedingProfileNeverRemoveHelp")}
+                  />
+                }
+                className="text-[var(--scry-ink2)]"
+              />
+
+              {/* Season-pack overrides (advanced) */}
+              <details
+                id="settings-seeding-profile-season-pack"
+                className="rounded-xl border border-border bg-card p-3"
+                open={isSeasonPackOpen}
+                onToggle={(event) =>
+                  setIsSeasonPackOpen(event.currentTarget.open)
+                }
+              >
+                <summary
+                  id="settings-seeding-profile-season-pack-toggle"
+                  className="cursor-pointer select-none text-sm font-medium text-card-foreground"
+                >
+                  {t("settings.seedingProfileSeasonPackAdvanced")}
+                </summary>
+                <div className="mt-3 space-y-3">
+                  <div className="space-y-1.5">
+                    <FieldLabel
+                      htmlFor="settings-seeding-profile-season-pack-mode"
+                      label={t("settings.seedingProfileSeasonPackModeLabel")}
+                      info={
+                        <>
+                          <p>
+                            {t("settings.seedingProfileSeasonPackModeHelp")}
+                          </p>
+                          <p className="mt-1.5">
+                            {t("settings.seedingProfileSeasonPackGoalsHelp")}
+                          </p>
+                        </>
+                      }
+                    />
+                    <Select
+                      value={draft.seasonPackMode}
+                      onValueChange={(value) =>
+                        updateField(
+                          "seasonPackMode",
+                          value as SeasonPackSeedMode,
+                        )
+                      }
+                    >
+                      <SelectTrigger
+                        id="settings-seeding-profile-season-pack-mode"
+                        className="w-full max-w-[320px]"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SEASON_PACK_SEED_MODES.map((mode) => (
+                          <SelectItem
+                            key={mode}
+                            id={selectorId(
+                              "settings-seeding-profile-season-pack-mode-option",
+                              mode,
+                            )}
+                            value={mode}
+                          >
+                            {t(SEASON_PACK_MODE_LABEL_KEY[mode])}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <FieldLabel
-                        htmlFor="settings-seeding-profile-season-pack-mode"
-                        label={t("settings.seedingProfileSeasonPackModeLabel")}
-                        info={
-                          <>
-                            <p>
-                              {t("settings.seedingProfileSeasonPackModeHelp")}
-                            </p>
-                            <p className="mt-1.5">
-                              {t("settings.seedingProfileSeasonPackGoalsHelp")}
-                            </p>
-                          </>
-                        }
-                      />
-                      <Select
-                        value={draft.seasonPackMode}
-                        onValueChange={(value) =>
+                      <Label
+                        className="text-[var(--scry-ink2)]"
+                        htmlFor="settings-seeding-profile-season-pack-ratio"
+                      >
+                        {t("settings.seedingProfileSeasonPackRatioLabel")}
+                      </Label>
+                      <Input
+                        id="settings-seeding-profile-season-pack-ratio"
+                        {...decimalInputProps}
+                        value={draft.seasonPackRatio}
+                        disabled={!isSeasonPackOverride}
+                        onChange={(event) =>
                           updateField(
-                            "seasonPackMode",
-                            value as SeasonPackSeedMode,
+                            "seasonPackRatio",
+                            sanitizeDecimal(event.target.value),
                           )
                         }
-                      >
-                        <SelectTrigger
-                          id="settings-seeding-profile-season-pack-mode"
-                          className="w-full max-w-[320px]"
-                        >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {SEASON_PACK_SEED_MODES.map((mode) => (
-                            <SelectItem
-                              key={mode}
-                              id={selectorId(
-                                "settings-seeding-profile-season-pack-mode-option",
-                                mode,
-                              )}
-                              value={mode}
-                            >
-                              {t(SEASON_PACK_MODE_LABEL_KEY[mode])}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        onBlur={() => markTouched("seasonPackRatio")}
+                        aria-invalid={
+                          errorFor("seasonPackRatio") ? true : undefined
+                        }
+                        aria-describedby={
+                          errorFor("seasonPackRatio")
+                            ? errorId("seasonPackRatio")
+                            : undefined
+                        }
+                        placeholder={t(
+                          "settings.seedingProfileGoalPlaceholder",
+                        )}
+                      />
+                      <FieldError
+                        id={errorId("seasonPackRatio")}
+                        message={errorFor("seasonPackRatio")}
+                      />
                     </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <Label
-                          className="text-[var(--scry-ink2)]"
-                          htmlFor="settings-seeding-profile-season-pack-ratio"
-                        >
-                          {t("settings.seedingProfileSeasonPackRatioLabel")}
-                        </Label>
-                        <Input
-                          id="settings-seeding-profile-season-pack-ratio"
-                          {...decimalInputProps}
-                          value={draft.seasonPackRatio}
-                          disabled={!isSeasonPackOverride}
-                          onChange={(event) =>
-                            updateField(
-                              "seasonPackRatio",
-                              sanitizeDecimal(event.target.value),
-                            )
-                          }
-                          onBlur={() => markTouched("seasonPackRatio")}
-                          aria-invalid={
-                            errorFor("seasonPackRatio") ? true : undefined
-                          }
-                          aria-describedby={
-                            errorFor("seasonPackRatio")
-                              ? errorId("seasonPackRatio")
-                              : undefined
-                          }
-                          placeholder={t(
-                            "settings.seedingProfileGoalPlaceholder",
-                          )}
-                        />
-                        <FieldError
-                          id={errorId("seasonPackRatio")}
-                          message={errorFor("seasonPackRatio")}
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label
-                          className="text-[var(--scry-ink2)]"
-                          htmlFor="settings-seeding-profile-season-pack-seed-time"
-                        >
-                          {t("settings.seedingProfileSeasonPackSeedTimeLabel")}
-                        </Label>
-                        <Input
-                          id="settings-seeding-profile-season-pack-seed-time"
-                          onBlur={() =>
-                            markTouched("seasonPackSeedTimeMinutes")
-                          }
-                          aria-invalid={
-                            errorFor("seasonPackSeedTimeMinutes")
-                              ? true
-                              : undefined
-                          }
-                          aria-describedby={
-                            errorFor("seasonPackSeedTimeMinutes")
-                              ? errorId("seasonPackSeedTimeMinutes")
-                              : undefined
-                          }
-                          value={draft.seasonPackSeedTimeMinutes}
-                          disabled={!isSeasonPackOverride}
-                          onChange={(event) =>
-                            updateField(
-                              "seasonPackSeedTimeMinutes",
-                              event.target.value,
-                            )
-                          }
-                          placeholder={t(
-                            "settings.seedingProfileGoalPlaceholder",
-                          )}
-                        />
-                        <FieldError
-                          id={errorId("seasonPackSeedTimeMinutes")}
-                          message={errorFor("seasonPackSeedTimeMinutes")}
-                        />
-                      </div>
+                    <div className="space-y-1.5">
+                      <Label
+                        className="text-[var(--scry-ink2)]"
+                        htmlFor="settings-seeding-profile-season-pack-seed-time"
+                      >
+                        {t("settings.seedingProfileSeasonPackSeedTimeLabel")}
+                      </Label>
+                      <Input
+                        id="settings-seeding-profile-season-pack-seed-time"
+                        onBlur={() => markTouched("seasonPackSeedTimeMinutes")}
+                        aria-invalid={
+                          errorFor("seasonPackSeedTimeMinutes")
+                            ? true
+                            : undefined
+                        }
+                        aria-describedby={
+                          errorFor("seasonPackSeedTimeMinutes")
+                            ? errorId("seasonPackSeedTimeMinutes")
+                            : undefined
+                        }
+                        value={draft.seasonPackSeedTimeMinutes}
+                        disabled={!isSeasonPackOverride}
+                        onChange={(event) =>
+                          updateField(
+                            "seasonPackSeedTimeMinutes",
+                            event.target.value,
+                          )
+                        }
+                        placeholder={t(
+                          "settings.seedingProfileGoalPlaceholder",
+                        )}
+                      />
+                      <FieldError
+                        id={errorId("seasonPackSeedTimeMinutes")}
+                        message={errorFor("seasonPackSeedTimeMinutes")}
+                      />
                     </div>
                   </div>
-                </details>
-
-                {/* Actions */}
-                <div className="flex flex-wrap gap-2 pt-2">
-                  <Button
-                    id="settings-seeding-profile-save"
-                    type="submit"
-                    disabled={saving}
-                  >
-                    {saving
-                      ? t("label.saving")
-                      : isEditing
-                        ? t("label.save")
-                        : t("settings.seedingProfileCreate")}
-                  </Button>
-                  <Button
-                    id="settings-seeding-profile-cancel"
-                    type="button"
-                    variant="outline"
-                    onClick={resetDraft}
-                  >
-                    {t("label.cancel")}
-                  </Button>
                 </div>
-              </form>
-            </div>
-          </section>
+              </details>
+
+              {/* Actions */}
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Button
+                  id="settings-seeding-profile-save"
+                  type="submit"
+                  disabled={saving}
+                >
+                  {saving
+                    ? t("label.saving")
+                    : isEditing
+                      ? t("label.save")
+                      : t("settings.seedingProfileCreate")}
+                </Button>
+                <Button
+                  id="settings-seeding-profile-cancel"
+                  type="button"
+                  variant="outline"
+                  onClick={resetDraft}
+                >
+                  {t("label.cancel")}
+                </Button>
+              </div>
+            </form>
+          </Panel>
           {isEditing ? (
             <div className="flex justify-center">
               <AddNewButton
