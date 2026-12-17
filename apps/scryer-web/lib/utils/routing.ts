@@ -134,20 +134,12 @@ const REQUEST_RULES_SECTION_BY_SEGMENT: Record<string, RequestRulesSection> = {
   decisions: "decisions",
 };
 
-/// Which kinds of rule the Rules page offers, in rail order. Lifecycle and
-/// request rules are in beta and badged as such, but no longer wait behind the
-/// experimental-features switch.
+/// Which kinds of rule the Rules page offers, in rail order.
 export const RULES_SECTIONS: readonly RulesSection[] = [
   "scoring",
   "request",
   "lifecycle",
 ];
-
-/// Rule kinds still in beta. The rail badges these.
-export const BETA_RULES_SECTIONS: ReadonlySet<RulesSection> = new Set([
-  "lifecycle",
-  "request",
-]);
 
 /// The `rules` settings section is the Scoring pane, `lifecycleRules` the
 /// Lifecycle pane and `requestRules` the Request pane. Which `SettingsSection`

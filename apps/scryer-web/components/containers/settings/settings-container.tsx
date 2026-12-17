@@ -74,8 +74,6 @@ import {
   lifecycleRulesSectionFromPath,
   requestRulesSectionFromPath,
   scoringRulesSectionFromPath,
-  BETA_RULES_SECTIONS,
-  rulesSectionFromPath,
 } from "@/lib/utils/routing";
 import {
   type ProviderCatalogFamily,
@@ -689,16 +687,6 @@ export const SettingsContainer = memo(function SettingsContainer({
                 title={pageLabel}
                 badges={
                   <>
-                    {isRulesSection &&
-                    BETA_RULES_SECTIONS.has(rulesSectionFromPath(pathname)) ? (
-                      <Badge
-                        id="settings-rules-beta"
-                        tone="warning"
-                        className="text-[11px]"
-                      >
-                        {t("settings.pluginBeta")}
-                      </Badge>
-                    ) : null}
                     {settingsSection === "transcoding" ? (
                       <Badge
                         id="settings-transcoding-beta"

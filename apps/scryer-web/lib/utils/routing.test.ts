@@ -18,7 +18,6 @@ import {
   scoringRulesSectionFromPath,
   resolveAppRoute,
   rulesSectionFromPath,
-  BETA_RULES_SECTIONS,
   RULES_SECTIONS,
   type ParsedAppRoute,
 } from "./routing.ts";
@@ -480,10 +479,8 @@ test("indexer settings always offer the search and client panes", () => {
   assert.equal(buildIndexerSettingsPath("indexers"), "/integrations/indexers");
 });
 
-test("every rule kind is offered, with lifecycle and request badged beta", () => {
+test("every rule kind is offered", () => {
   assert.deepEqual(RULES_SECTIONS, ["scoring", "request", "lifecycle"]);
-  assert.deepEqual([...BETA_RULES_SECTIONS].sort(), ["lifecycle", "request"]);
-  assert.equal(BETA_RULES_SECTIONS.has("scoring"), false);
   assert.equal(buildRulesPath("scoring"), "/automation/rules/scoring");
   assert.equal(buildRulesPath("request"), "/automation/rules/request");
 });
