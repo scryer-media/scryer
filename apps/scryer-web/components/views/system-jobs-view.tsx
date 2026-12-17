@@ -1495,7 +1495,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
             </div>
 
             <div className="hidden overflow-x-auto md:block">
-              <Table className="table-fixed">
+              <Table className="min-w-[62rem] table-fixed">
                 <TableHeader>
                   <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                     {renderSortableHeader("name", t("jobs.column.name"))}
