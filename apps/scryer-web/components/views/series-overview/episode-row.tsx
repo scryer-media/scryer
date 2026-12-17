@@ -646,7 +646,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
         <TableCell
           id={selectorId("series-overview-episode-size", episode.id)}
           className={cn(
-            "text-center text-xs tabular-nums text-muted-foreground",
+            "whitespace-nowrap text-center text-xs tabular-nums text-muted-foreground",
             tableDimClass,
           )}
         >
