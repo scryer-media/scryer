@@ -524,11 +524,12 @@ fn check_download_destination(
     forced: bool,
     hearing_impaired: bool,
 ) -> AppResult<Vec<PathBuf>> {
-    if let Some(language) = crate::subtitles::normalize_subtitle_language_code(language) {
+    // The save names the file with the language exactly as given.
+    if !language.trim().is_empty() {
         for format in crate::subtitles::extraction::SUPPORTED_SUBTITLE_FORMATS {
             let candidate = crate::subtitles::download::build_subtitle_path(
                 video_path,
-                &language,
+                language,
                 format,
                 forced,
                 hearing_impaired,
@@ -548,6 +549,50 @@ fn check_download_destination(
         .filter(|row| row.source_kind == ExternalSubtitleSourceKind::Downloaded)
         .map(|row| stored_path_to_path_buf(&row.file_path))
         .collect())
+}
+
+/// [`check_download_destination`], plus one look on disk at the `.srt` name,
+/// the format providers serve most, so an unrecorded subtitle there is found
+/// before the provider is asked for the file. Call it only when a download is
+/// about to happen. The save still refuses an unrecorded file of any other
+/// format.
+async fn check_download_destination_on_disk(
+    recorded: &[SubtitleDownload],
+    video_path: &Path,
+    language: &str,
+    forced: bool,
+    hearing_impaired: bool,
+) -> AppResult<Vec<PathBuf>> {
+    let replaceable =
+        check_download_destination(recorded, video_path, language, forced, hearing_impaired)?;
+    if !language.trim().is_empty() {
+        let likely = crate::subtitles::download::build_subtitle_path(
+            video_path,
+            language,
+            "srt",
+            forced,
+            hearing_impaired,
+        );
+        // A reading that fails for another reason is left to the save.
+        if !replaceable.contains(&likely)
+            && crate::disk::Disk::process()
+                .fingerprint(&likely)
+                .await
+                .is_ok()
+        {
+            return Err(crate::subtitles::download::existing_subtitle_refusal(
+                &likely,
+            ));
+        }
+    }
+    Ok(replaceable)
+}
+
+/// Whether `error` is the refusal to overwrite a subtitle Scryer did not
+/// download. It is the outcome of the search, not a provider failure.
+fn is_existing_subtitle_refusal(error: &AppError) -> bool {
+    error.validation_reason()
+        == Some(crate::error_reasons::subtitles::EXISTING_SUBTITLE_NOT_DOWNLOADED)
 }
 
 /// The configuration named by `provider_config_id` when it is among `usable`,
@@ -1296,17 +1341,23 @@ impl AppUseCase {
         let settings = self.subtitle_settings().await?;
         let file_path = stored_path_to_path_buf(&media_file.file_path);
         // A subtitle the operator placed (or another tool wrote) where this
-        // download would land is never overwritten. The recorded sidecars
-        // answer that before the provider is asked for the file; the write
-        // itself still refuses an unrecorded file at the destination.
+        // download would land is never overwritten. The recorded sidecars and
+        // the likely file name answer that before the provider is asked for
+        // the file; the write itself still refuses any unrecorded file.
         let recorded = self
             .services
             .workflow
             .subtitle_downloads
             .list_for_media_file(&media_file.id)
             .await?;
-        let replaceable_paths =
-            check_download_destination(&recorded, &file_path, &language, forced, hearing_impaired)?;
+        let replaceable_paths = check_download_destination_on_disk(
+            &recorded,
+            &file_path,
+            &language,
+            forced,
+            hearing_impaired,
+        )
+        .await?;
         let provider = runtime_subtitle_provider_for_download(
             self,
             &settings,
@@ -1360,6 +1411,18 @@ impl AppUseCase {
         .await;
         match &download_result {
             Ok(_) => {
+                record_subtitle_scheduler_feedback(
+                    self,
+                    &provider,
+                    Some(scheduler_lease),
+                    SchedulerFeedbackOutcome::Success,
+                    None,
+                    RateLimitCooldownAction::None,
+                )
+                .await;
+            }
+            // The provider answered; the destination refused the file.
+            Err(error) if is_existing_subtitle_refusal(error) => {
                 record_subtitle_scheduler_feedback(
                     self,
                     &provider,
@@ -2783,12 +2846,27 @@ async fn search_automatic_subtitles_for_file(
         .iter()
         .map(|entry| (entry.provider.as_str(), entry.provider_file_id.as_str()))
         .collect::<HashSet<_>>();
-    // Only subtitles Scryer downloaded may be overwritten by a new download.
-    let replaceable_paths = existing
-        .iter()
-        .filter(|row| row.source_kind == ExternalSubtitleSourceKind::Downloaded)
-        .map(|row| stored_path_to_path_buf(&row.file_path))
-        .collect::<Vec<_>>();
+    // A subtitle Scryer did not download at the destination ends the search
+    // for that language as an empty search would: no provider penalty, and
+    // the language waits out the usual backoff before it is searched again.
+    let refusal_backoff = |lang_pref: &SubtitleLanguagePref, error: &AppError| {
+        info!(
+            title = %title.name,
+            language = %lang_pref.code,
+            reason = subtitle_failure_reason_code(error),
+            "subtitle not downloaded: a subtitle Scryer did not download is at its destination"
+        );
+        automatic.then(|| {
+            SubtitleSearchBackoff::after_empty_search(
+                applying_row(lang_pref),
+                mf,
+                lang_pref,
+                &wanted_key,
+                &providers_key,
+                now,
+            )
+        })
+    };
 
     for lang_pref in &missing {
         if app.restore_coordinator().shutdown_workers.is_cancelled() {
@@ -2870,6 +2948,24 @@ async fn search_automatic_subtitles_for_file(
             }
         };
 
+        let replaceable_paths = match check_download_destination_on_disk(
+            &existing,
+            file_path.as_path(),
+            &best.language,
+            best.forced,
+            best.hearing_impaired,
+        )
+        .await
+        {
+            Ok(paths) => paths,
+            Err(error) if is_existing_subtitle_refusal(&error) => {
+                outcome.no_match += 1;
+                backoff_upserts.extend(refusal_backoff(lang_pref, &error));
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
+
         // Download and save
         let download_provider = match runtime_subtitle_provider_for_download(
             app,
@@ -2927,7 +3023,7 @@ async fn search_automatic_subtitles_for_file(
                     .archive_extractor_plugin_provider
                     .available()
                     .cloned(),
-                replaceable_paths: replaceable_paths.clone(),
+                replaceable_paths,
             },
         )
         .await;
@@ -2953,13 +3049,19 @@ async fn search_automatic_subtitles_for_file(
             },
         }
         let download_result = download_result.map_err(|failure| failure.error);
+        // A refused destination means the provider answered: it is no
+        // provider failure.
+        let provider_answered = match &download_result {
+            Ok(_) => true,
+            Err(error) => is_existing_subtitle_refusal(error),
+        };
         let scheduler_outcome = match &download_result {
-            Ok(_) => SchedulerFeedbackOutcome::Success,
-            Err(error) => subtitle_scheduler_outcome_for_error(error),
+            Err(error) if !provider_answered => subtitle_scheduler_outcome_for_error(error),
+            _ => SchedulerFeedbackOutcome::Success,
         };
         let scheduler_retry_after = match &download_result {
-            Ok(_) => None,
-            Err(error) => subtitle_retry_after_from_error(error),
+            Err(error) if !provider_answered => subtitle_retry_after_from_error(error),
+            _ => None,
         };
         record_subtitle_scheduler_feedback(
             app,
@@ -2968,12 +3070,16 @@ async fn search_automatic_subtitles_for_file(
             scheduler_outcome,
             scheduler_retry_after,
             match &download_result {
-                Ok(_) => RateLimitCooldownAction::None,
-                Err(error) => subtitle_cooldown_action_from_error(error),
+                Err(error) if !provider_answered => subtitle_cooldown_action_from_error(error),
+                _ => RateLimitCooldownAction::None,
             },
         )
         .await;
         match download_result {
+            Err(error) if is_existing_subtitle_refusal(&error) => {
+                outcome.no_match += 1;
+                backoff_upserts.extend(refusal_backoff(lang_pref, &error));
+            }
             Ok((dest_path, _file)) => {
                 let key = SubtitleSearchBackoffKey::from(lang_pref);
                 if !automatic

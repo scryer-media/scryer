@@ -282,6 +282,10 @@ struct StubSearchControl {
     found_languages: Arc<std::sync::Mutex<Option<HashSet<String>>>>,
     /// An installed sync plugin that offers no client, as one too old does.
     outdated_sync_plugin: Arc<std::sync::atomic::AtomicBool>,
+    /// How many files were downloaded from the provider.
+    downloads: Arc<std::sync::atomic::AtomicUsize>,
+    /// The format the provider serves; `srt` when unset.
+    download_format: Arc<std::sync::Mutex<Option<&'static str>>>,
 }
 
 impl StubSearchControl {
@@ -348,9 +352,18 @@ impl crate::SubtitleProviderClient for StubSubtitleProviderClient {
     }
 
     async fn download(&self, _provider_file_id: &str) -> AppResult<SubtitleFile> {
+        self.control
+            .downloads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let format = self
+            .control
+            .download_format
+            .lock()
+            .unwrap()
+            .unwrap_or("srt");
         Ok(SubtitleFile {
             content: b"1\n00:00:01,000 --> 00:00:02,000\nline\n".to_vec(),
-            format: "srt".to_string(),
+            format: format.to_string(),
             filename: None,
             content_type: None,
         })
@@ -2549,4 +2562,126 @@ async fn subtitle_backoff_resets_when_the_providers_asked_change_but_not_the_min
     let rows = fixture.backoffs_for(&file).await;
     assert_eq!(rows[0].empty_searches, 1);
     assert_eq!(rows[0].enabled_providers, "stub-config");
+}
+
+// ── A subtitle Scryer did not download at the destination ─────────────────
+
+impl SubtitleFixture {
+    fn downloads(&self) -> usize {
+        self.search_control
+            .downloads
+            .load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Writes an operator's subtitle where a Swedish download of the movie
+    /// in `format` would land, and returns its path.
+    async fn place_operator_subtitle(&self, format: &str) -> std::path::PathBuf {
+        let movie = self
+            .app
+            .services
+            .library
+            .media_files
+            .get_media_file_by_id(&self.movie_media_file_id)
+            .await
+            .unwrap()
+            .unwrap();
+        let path = crate::subtitles::download::build_subtitle_path(
+            std::path::Path::new(&movie.file_path),
+            "swe",
+            format,
+            false,
+            false,
+        );
+        std::fs::write(&path, b"operator subtitle").unwrap();
+        path
+    }
+
+    async fn swedish_rows(&self) -> usize {
+        self.subtitle_downloads
+            .rows
+            .lock()
+            .await
+            .iter()
+            .filter(|row| row.language == "swe")
+            .count()
+    }
+}
+
+#[tokio::test]
+async fn automatic_search_downloads_nothing_onto_an_operators_subtitle_and_backs_off() {
+    let fixture = seed_backoff_fixture().await;
+    let app = &fixture.app;
+    let file = fixture.movie_media_file_id.clone();
+    let operator = fixture.place_operator_subtitle("srt").await;
+
+    fixture.at(chrono::Duration::zero());
+    app.run_subtitle_search_job().await.unwrap();
+    assert_eq!(fixture.search_control.searches().len(), 1);
+    assert_eq!(fixture.downloads(), 0, "no provider download is spent");
+    let rows = fixture.backoffs_for(&file).await;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].language, "swe");
+    assert_eq!(rows[0].empty_searches, 1);
+
+    // The language waits out the backoff like an empty search.
+    fixture.at(chrono::Duration::hours(1));
+    app.run_subtitle_search_job().await.unwrap();
+    assert_eq!(fixture.search_control.searches().len(), 1);
+    assert_eq!(fixture.downloads(), 0);
+
+    assert_eq!(std::fs::read(&operator).unwrap(), b"operator subtitle");
+    assert_eq!(fixture.swedish_rows().await, 0);
+}
+
+#[tokio::test]
+async fn a_refused_save_in_another_format_backs_off_instead_of_failing_every_cycle() {
+    let fixture = seed_backoff_fixture().await;
+    let app = &fixture.app;
+    let file = fixture.movie_media_file_id.clone();
+    *fixture.search_control.download_format.lock().unwrap() = Some("ass");
+    let operator = fixture.place_operator_subtitle("ass").await;
+
+    fixture.at(chrono::Duration::zero());
+    app.run_subtitle_search_job().await.unwrap();
+    assert_eq!(
+        fixture.downloads(),
+        1,
+        "the format is only known once fetched"
+    );
+    let rows = fixture.backoffs_for(&file).await;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].language, "swe");
+
+    fixture.at(chrono::Duration::hours(1));
+    app.run_subtitle_search_job().await.unwrap();
+    assert_eq!(fixture.search_control.searches().len(), 1);
+    assert_eq!(fixture.downloads(), 1);
+
+    assert_eq!(std::fs::read(&operator).unwrap(), b"operator subtitle");
+    assert_eq!(fixture.swedish_rows().await, 0);
+}
+
+#[tokio::test]
+async fn a_manual_download_onto_an_unrecorded_subtitle_is_refused_before_the_provider_is_asked() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let operator = fixture.place_operator_subtitle("srt").await;
+
+    let result = fixture
+        .app
+        .download_subtitle_for_media_file(
+            &fixture.admin,
+            DownloadSubtitleForMediaFileRequest {
+                language: "swe".to_string(),
+                ..download_request(&fixture.movie_media_file_id)
+            },
+        )
+        .await;
+
+    assert_eq!(
+        result.unwrap_err().validation_reason(),
+        Some(crate::error_reasons::subtitles::EXISTING_SUBTITLE_NOT_DOWNLOADED)
+    );
+    assert_eq!(fixture.downloads(), 0);
+    assert_eq!(std::fs::read(&operator).unwrap(), b"operator subtitle");
+    assert_eq!(fixture.swedish_rows().await, 0);
 }
