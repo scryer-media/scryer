@@ -4017,6 +4017,8 @@ const en: LocaleDictionary = {
     "Quality profile was not found.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "The quality profile is unknown.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "The recycle bin's free space threshold is out of range.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "The recycle bin path is unsafe or overlaps managed media.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10595,6 +10597,16 @@ const en: LocaleDictionary = {
     "Recycled files are permanently deleted after this many days.",
   "settings.recycleBinRetentionDaysInvalid":
     "Enter a whole number of days from {{min}} to {{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Clear the oldest files when free space runs low",
+  "settings.recycleBinFreeSpaceHelp":
+    "While the recycle bin's disk has less free space than this, recycled files are permanently deleted, oldest first, until it has enough again. A file an upgrade replaced is only deleted while the library still has its replacement.",
+  "settings.recycleBinFreeSpaceThreshold": "Keep this much free",
+  "settings.recycleBinFreeSpaceUnit": "Unit",
+  "settings.recycleBinFreeSpaceUnitPercent": "% of the disk",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Enter a whole number from 1 to {{max}}.",
   "settings.recycleBinEffectivePaths": "Deleted files currently go to:",
   "settings.recycleBinNoEffectivePaths": "No library roots are configured yet.",
   "settings.recycleBinValidationError":

@@ -3989,6 +3989,8 @@ const tr: LocaleDictionary = {
   "error.reason.SETTINGS_QUALITY_PROFILE_NOT_FOUND":
     "Kalite profili bulunamadı.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN": "Kalite profili bilinmiyor.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "Geri dönüşüm kutusunun boş alan eşiği izin verilen aralığın dışında.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "Geri dönüşüm kutusu yolu güvenli değil veya yönetilen medyayla çakışıyor.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10622,6 +10624,16 @@ const tr: LocaleDictionary = {
     "Geri dönüşümdeki dosyalar bu kadar gün sonra kalıcı olarak silinir.",
   "settings.recycleBinRetentionDaysInvalid":
     "{{min}} ile {{max}} arasında tam gün sayısı girin.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Boş alan azaldığında en eski dosyaları temizle",
+  "settings.recycleBinFreeSpaceHelp":
+    "Geri dönüşüm diskinde bundan az boş alan olduğu sürece, geri dönüşümdeki dosyalar en eskisinden başlayarak, yeniden yeterli alan kalana kadar kalıcı olarak silinir. Bir yükseltmenin yerini aldığı dosya, yalnızca kitaplıkta yerine geçen dosya hâlâ duruyorsa silinir.",
+  "settings.recycleBinFreeSpaceThreshold": "Boş bırakılacak alan",
+  "settings.recycleBinFreeSpaceUnit": "Birim",
+  "settings.recycleBinFreeSpaceUnitPercent": "diskin %'si",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "1 ile {{max}} arasında bir tam sayı girin.",
   "settings.recycleBinEffectivePaths":
     "Silinen dosyaların şu anda gittiği yer:",
   "settings.recycleBinNoEffectivePaths":

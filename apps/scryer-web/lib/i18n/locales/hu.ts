@@ -4078,6 +4078,8 @@ const hu: LocaleDictionary = {
     "A minőségi profil nem található.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "A minőségi profil ismeretlen.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "A lomtár szabadhely-küszöbe a megengedett tartományon kívül esik.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "A lomtár útvonala nem biztonságos, vagy átfedésben van a kezelt médiával.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10832,6 +10834,16 @@ const hu: LocaleDictionary = {
     "A lomtárban lévő fájlok ennyi nap után véglegesen törlődnek.",
   "settings.recycleBinRetentionDaysInvalid":
     "Adjon meg egy {{min}} és {{max}} közötti egész napszámot.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "A legrégebbi fájlok törlése, ha fogy a szabad hely",
+  "settings.recycleBinFreeSpaceHelp":
+    "Amíg a lomtár lemezén ennél kevesebb a szabad hely, a lomtárban lévő fájlok véglegesen törlődnek, a legrégebbitől kezdve, amíg újra elég hely nem lesz. A frissítés által lecserélt fájl csak akkor törlődik, ha a könyvtárban még megvan a helyettesítője.",
+  "settings.recycleBinFreeSpaceThreshold": "Ennyi maradjon szabadon",
+  "settings.recycleBinFreeSpaceUnit": "Mértékegység",
+  "settings.recycleBinFreeSpaceUnitPercent": "a lemez %-a",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Adjon meg egy egész számot 1 és {{max}} között.",
   "settings.recycleBinEffectivePaths": "A törölt fájlok jelenleg ide kerülnek:",
   "settings.recycleBinNoEffectivePaths": "Még nincs beállított könyvtárgyökér.",
   "settings.recycleBinValidationError":

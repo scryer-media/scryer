@@ -331,8 +331,16 @@ impl RecycleManifest {
     /// Whether the file was recycled before `cutoff`. An unreadable time
     /// never expires.
     pub(crate) fn recycled_before(&self, cutoff: chrono::DateTime<Utc>) -> bool {
+        self.recycled_at_utc()
+            .is_some_and(|recycled_at| recycled_at < cutoff)
+    }
+
+    /// When the file was recycled; `None` when the manifest's time cannot be
+    /// read.
+    pub(crate) fn recycled_at_utc(&self) -> Option<chrono::DateTime<Utc>> {
         chrono::DateTime::parse_from_rfc3339(&self.recycled_at)
-            .is_ok_and(|recycled_at| recycled_at.with_timezone(&Utc) < cutoff)
+            .ok()
+            .map(|recycled_at| recycled_at.with_timezone(&Utc))
     }
 }
 

@@ -4060,6 +4060,8 @@ const fi: LocaleDictionary = {
     "Laatuprofiilia ei löytynyt.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "Laatuprofiili on tuntematon.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "Roskakorin vapaan tilan raja on sallitun alueen ulkopuolella.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "Roskakorin polku ei ole turvallinen tai menee päällekkäin hallitun median kanssa.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10766,6 +10768,16 @@ const fi: LocaleDictionary = {
     "Roskakorin tiedostot poistetaan pysyvästi näin monen päivän jälkeen.",
   "settings.recycleBinRetentionDaysInvalid":
     "Anna kokonainen päivämäärä väliltä {{min}}–{{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Tyhjennä vanhimmat tiedostot, kun vapaa tila käy vähiin",
+  "settings.recycleBinFreeSpaceHelp":
+    "Niin kauan kuin roskakorin levyllä on tätä vähemmän vapaata tilaa, roskakorin tiedostoja poistetaan pysyvästi vanhimmasta alkaen, kunnes tilaa on taas riittävästi. Päivityksen korvaama tiedosto poistetaan vain, kun kirjastossa on yhä sen korvaaja.",
+  "settings.recycleBinFreeSpaceThreshold": "Pidä vapaana",
+  "settings.recycleBinFreeSpaceUnit": "Yksikkö",
+  "settings.recycleBinFreeSpaceUnitPercent": "% levystä",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "Gt",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Anna kokonaisluku väliltä 1–{{max}}.",
   "settings.recycleBinEffectivePaths":
     "Poistetut tiedostot siirretään tällä hetkellä kohteeseen:",
   "settings.recycleBinNoEffectivePaths":

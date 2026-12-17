@@ -56,6 +56,8 @@ pub struct RecycleBinSettingsPayload {
     pub path: Option<String>,
     /// Days a recycled item is kept before it is purged.
     pub retention_days: i32,
+    /// Whether, and below how much free space, the oldest recycled items are purged before their retention ends.
+    pub free_space: RecycleBinFreeSpaceClearingPayload,
     /// Directories deleted media is currently moved to, one per distinct bin.
     pub effective_paths: Vec<String>,
     /// Why the configured bin is never purged, when the path is invalid for the current library roots.
@@ -1810,6 +1812,38 @@ pub struct UpdateSubtitleSettingsInput {
     pub sync_max_offset_seconds: i32,
 }
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// What the recycle bin's free-space threshold is measured in.
+pub enum RecycleBinFreeSpaceUnitValue {
+    /// A share of the disk's total size, from 1 to 95.
+    Percent,
+    /// A fixed amount in gibibytes, from 1 to 10000000.
+    Gigabytes,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Purging the oldest recycled items early when the recycle bin's disk runs low on free space.
+pub struct RecycleBinFreeSpaceClearingPayload {
+    /// Whether the oldest items are purged while the disk is under the threshold. Off by default.
+    pub enabled: bool,
+    /// What `value` is measured in.
+    pub unit: RecycleBinFreeSpaceUnitValue,
+    /// How much of the disk is kept free, in `unit`.
+    pub value: i32,
+}
+
+#[derive(InputObject, Clone)]
+/// The free-space clearing choice to save. All three fields are saved together.
+pub struct RecycleBinFreeSpaceClearingInput {
+    /// Whether the oldest items are purged while the disk is under the threshold.
+    pub enabled: bool,
+    /// What `value` is measured in.
+    pub unit: RecycleBinFreeSpaceUnitValue,
+    /// How much of the disk is kept free: 1 to 95 for `PERCENT`, 1 to 10000000 for `GIGABYTES`.
+    pub value: i32,
+}
+
 #[derive(InputObject, Clone)]
 /// Recycle-bin settings to save. Omitted fields keep their stored value.
 pub struct UpdateRecycleBinSettingsInput {
@@ -1819,6 +1853,8 @@ pub struct UpdateRecycleBinSettingsInput {
     pub path: MaybeUndefined<String>,
     /// Days a recycled item is kept before it is purged, from 1 to 3650; omit to keep the current value.
     pub retention_days: Option<i32>,
+    /// Purging the oldest items early when the disk runs low on free space; omit to keep the current choice.
+    pub free_space: Option<RecycleBinFreeSpaceClearingInput>,
 }
 
 #[derive(InputObject, Clone)]

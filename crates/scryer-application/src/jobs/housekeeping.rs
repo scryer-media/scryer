@@ -13,6 +13,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use tracing::{info, warn};
 
+pub(crate) mod free_space;
+
 const RELEASE_DECISION_RETENTION_DAYS: i64 = 30;
 const WORKFLOW_COMPLETED_RETENTION_DAYS: i64 = 7;
 const WORKFLOW_WARNING_FAILED_RETENTION_DAYS: i64 = 30;

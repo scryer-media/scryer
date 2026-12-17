@@ -4063,6 +4063,8 @@ const nb: LocaleDictionary = {
     "Kvalitetsprofilen ble ikke funnet.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "Kvalitetsprofilen er ukjent.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "Papirkurvens grense for ledig plass er utenfor tillatt område.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "Stien til papirkurven er utrygg eller overlapper administrerte medier.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10825,6 +10827,16 @@ const nb: LocaleDictionary = {
     "Filer i papirkurven slettes permanent etter så mange dager.",
   "settings.recycleBinRetentionDaysInvalid":
     "Skriv inn et helt antall dager fra {{min}} til {{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Tøm de eldste filene når det blir lite ledig plass",
+  "settings.recycleBinFreeSpaceHelp":
+    "Så lenge papirkurvens disk har mindre ledig plass enn dette, slettes filer i papirkurven permanent, de eldste først, til det igjen er nok. En fil som en oppgradering har erstattet, slettes bare mens biblioteket fortsatt har erstatningen.",
+  "settings.recycleBinFreeSpaceThreshold": "Hold så mye ledig",
+  "settings.recycleBinFreeSpaceUnit": "Enhet",
+  "settings.recycleBinFreeSpaceUnitPercent": "% av disken",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Skriv inn et heltall fra 1 til {{max}}.",
   "settings.recycleBinEffectivePaths": "Slettede filer går nå til:",
   "settings.recycleBinNoEffectivePaths":
     "Ingen bibliotekrøtter er konfigurert ennå.",

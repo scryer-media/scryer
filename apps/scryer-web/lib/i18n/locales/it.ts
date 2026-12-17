@@ -7087,6 +7087,8 @@ const it: LocaleDictionary = {
     "Profilo qualità non trovato.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "Il profilo qualità è sconosciuto.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "La soglia di spazio libero del cestino è fuori intervallo.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "Il percorso del cestino non è sicuro o si sovrappone ai media gestiti.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10821,6 +10823,16 @@ const it: LocaleDictionary = {
     "I file nel cestino vengono eliminati definitivamente dopo questo numero di giorni.",
   "settings.recycleBinRetentionDaysInvalid":
     "Inserisci un numero intero di giorni da {{min}} a {{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Svuota i file più vecchi quando lo spazio libero scarseggia",
+  "settings.recycleBinFreeSpaceHelp":
+    "Finché il disco del cestino ha meno spazio libero di questo, i file nel cestino vengono eliminati definitivamente, dal più vecchio, finché non ce n'è di nuovo abbastanza. Un file sostituito da un upgrade viene eliminato solo se la libreria contiene ancora il suo sostituto.",
+  "settings.recycleBinFreeSpaceThreshold": "Spazio da mantenere libero",
+  "settings.recycleBinFreeSpaceUnit": "Unità",
+  "settings.recycleBinFreeSpaceUnitPercent": "% del disco",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Inserisci un numero intero da 1 a {{max}}.",
   "settings.recycleBinEffectivePaths":
     "I file eliminati attualmente finiscono in:",
   "settings.recycleBinNoEffectivePaths":

@@ -1319,6 +1319,7 @@ async fn a_custom_bin_that_links_into_a_library_root_is_refused_and_keeps_the_fi
                 enabled: None,
                 path: Some(Some(bin.to_string_lossy().to_string())),
                 retention_days: None,
+                free_space: None,
             },
         )
         .await

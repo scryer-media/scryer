@@ -4052,6 +4052,8 @@ const uk: LocaleDictionary = {
   "error.reason.SETTINGS_QUALITY_PROFILE_NOT_FOUND":
     "Профіль якості не знайдено.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN": "Профіль якості невідомий.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "Поріг вільного місця кошика поза допустимим діапазоном.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "Шлях кошика небезпечний або перетинається з керованими медіа.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10830,6 +10832,16 @@ const uk: LocaleDictionary = {
     "Файли в кошику остаточно видаляються після цієї кількості днів.",
   "settings.recycleBinRetentionDaysInvalid":
     "Введіть ціле число днів від {{min}} до {{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Видаляти найстаріші файли, коли закінчується вільне місце",
+  "settings.recycleBinFreeSpaceHelp":
+    "Поки на диску кошика вільного місця менше за вказане, файли в кошику остаточно видаляються, починаючи з найстаріших, доки його знову не стане достатньо. Файл, замінений під час покращення, видаляється, лише поки в бібліотеці є його заміна.",
+  "settings.recycleBinFreeSpaceThreshold": "Залишати вільним",
+  "settings.recycleBinFreeSpaceUnit": "Одиниця",
+  "settings.recycleBinFreeSpaceUnitPercent": "% диска",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "ГБ",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Введіть ціле число від 1 до {{max}}.",
   "settings.recycleBinEffectivePaths": "Видалені файли зараз потрапляють до:",
   "settings.recycleBinNoEffectivePaths":
     "Кореневих папок бібліотек ще не налаштовано.",

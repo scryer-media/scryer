@@ -32579,6 +32579,56 @@ input RecordToastInput {
 }
 
 """
+The free-space clearing choice to save. All three fields are saved together.
+"""
+input RecycleBinFreeSpaceClearingInput {
+	"""
+	Whether the oldest items are purged while the disk is under the threshold.
+	"""
+	enabled: Boolean!
+	"""
+	What `value` is measured in.
+	"""
+	unit: RecycleBinFreeSpaceUnitValue!
+	"""
+	How much of the disk is kept free: 1 to 95 for `PERCENT`, 1 to 10000000 for `GIGABYTES`.
+	"""
+	value: Int!
+}
+
+"""
+Purging the oldest recycled items early when the recycle bin's disk runs low on free space.
+"""
+type RecycleBinFreeSpaceClearingPayload {
+	"""
+	Whether the oldest items are purged while the disk is under the threshold. Off by default.
+	"""
+	enabled: Boolean!
+	"""
+	What `value` is measured in.
+	"""
+	unit: RecycleBinFreeSpaceUnitValue!
+	"""
+	How much of the disk is kept free, in `unit`.
+	"""
+	value: Int!
+}
+
+"""
+What the recycle bin's free-space threshold is measured in.
+"""
+enum RecycleBinFreeSpaceUnitValue {
+	"""
+	A share of the disk's total size, from 1 to 95.
+	"""
+	PERCENT
+	"""
+	A fixed amount in gibibytes, from 1 to 10000000.
+	"""
+	GIGABYTES
+}
+
+"""
 One recycle-bin entry a location change could not move.
 """
 type RecycleBinRelocationFailurePayload {
@@ -32626,6 +32676,10 @@ type RecycleBinSettingsPayload {
 	Days a recycled item is kept before it is purged.
 	"""
 	retentionDays: Int!
+	"""
+	Whether, and below how much free space, the oldest recycled items are purged before their retention ends.
+	"""
+	freeSpace: RecycleBinFreeSpaceClearingPayload!
 	"""
 	Directories deleted media is currently moved to, one per distinct bin.
 	"""
@@ -45886,6 +45940,10 @@ input UpdateRecycleBinSettingsInput {
 	Days a recycled item is kept before it is purged, from 1 to 3650; omit to keep the current value.
 	"""
 	retentionDays: Int
+	"""
+	Purging the oldest items early when the disk runs low on free space; omit to keep the current choice.
+	"""
+	freeSpace: RecycleBinFreeSpaceClearingInput
 }
 
 """

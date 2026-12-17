@@ -783,6 +783,7 @@ fn bin_settings(path: Option<&str>, retention_days: i64) -> UpdateRecycleBinSett
         enabled: None,
         path: path.map(|path| Some(path.to_string())),
         retention_days: Some(retention_days),
+        free_space: None,
     }
 }
 

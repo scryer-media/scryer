@@ -78,6 +78,18 @@ fn from_recycle_bin_settings(
         enabled: settings.enabled,
         path: settings.path,
         retention_days: i32::try_from(settings.retention_days).unwrap_or(i32::MAX),
+        free_space: RecycleBinFreeSpaceClearingPayload {
+            enabled: settings.free_space.enabled,
+            unit: match settings.free_space.unit {
+                scryer_application::RecycleBinFreeSpaceUnit::Percent => {
+                    RecycleBinFreeSpaceUnitValue::Percent
+                }
+                scryer_application::RecycleBinFreeSpaceUnit::Gigabytes => {
+                    RecycleBinFreeSpaceUnitValue::Gigabytes
+                }
+            },
+            value: i32::try_from(settings.free_space.value).unwrap_or(i32::MAX),
+        },
         effective_paths: settings.effective_paths,
         validation_error: settings.validation_error,
         relocation: settings

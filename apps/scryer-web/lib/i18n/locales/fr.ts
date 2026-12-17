@@ -7139,6 +7139,8 @@ const fr: LocaleDictionary = {
     "Le profil de qualité est introuvable.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "Le profil de qualité est inconnu.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "Le seuil d'espace libre de la corbeille est hors limites.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "Le chemin de la corbeille n'est pas sûr ou chevauche des médias gérés.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10904,6 +10906,16 @@ const fr: LocaleDictionary = {
     "Les fichiers de la corbeille sont supprimés définitivement après ce nombre de jours.",
   "settings.recycleBinRetentionDaysInvalid":
     "Saisissez un nombre entier de jours entre {{min}} et {{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Supprimer les fichiers les plus anciens quand l'espace libre vient à manquer",
+  "settings.recycleBinFreeSpaceHelp":
+    "Tant que le disque de la corbeille a moins d'espace libre que ce seuil, les fichiers de la corbeille sont supprimés définitivement, les plus anciens d'abord, jusqu'à ce qu'il y en ait de nouveau assez. Un fichier remplacé par une mise à niveau n'est supprimé que si la bibliothèque contient toujours son remplaçant.",
+  "settings.recycleBinFreeSpaceThreshold": "Espace à garder libre",
+  "settings.recycleBinFreeSpaceUnit": "Unité",
+  "settings.recycleBinFreeSpaceUnitPercent": "% du disque",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "Go",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Saisissez un nombre entier de 1 à {{max}}.",
   "settings.recycleBinEffectivePaths":
     "Les fichiers supprimés vont actuellement dans :",
   "settings.recycleBinNoEffectivePaths":

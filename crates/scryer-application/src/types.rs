@@ -264,6 +264,9 @@ pub struct RecycleBinSettings {
     /// each library root.
     pub path: Option<String>,
     pub retention_days: u32,
+    /// Whether, and below how much free space, the oldest items are purged
+    /// before their retention ends.
+    pub free_space: RecycleBinFreeSpaceClearing,
     /// Directories deleted files are moved to, one per distinct bin.
     pub effective_paths: Vec<String>,
     /// Why the configured bin cannot be purged, when it cannot.
@@ -281,6 +284,107 @@ pub struct UpdateRecycleBinSettings {
     /// `Some(None)` or a blank path restores the per-root default.
     pub path: Option<Option<String>>,
     pub retention_days: Option<i64>,
+    /// Replaces the free-space clearing choice as a whole.
+    pub free_space: Option<RecycleBinFreeSpaceClearing>,
+}
+
+/// What a recycle bin's free-space threshold is measured in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecycleBinFreeSpaceUnit {
+    /// A share of the disk's total size.
+    Percent,
+    /// A fixed amount, in gibibytes.
+    Gigabytes,
+}
+
+impl RecycleBinFreeSpaceUnit {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Percent => "percent",
+            Self::Gigabytes => "gigabytes",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "percent" => Some(Self::Percent),
+            "gigabytes" => Some(Self::Gigabytes),
+            _ => None,
+        }
+    }
+
+    /// The largest threshold this unit accepts.
+    pub fn max_value(self) -> u32 {
+        match self {
+            Self::Percent => RECYCLE_BIN_FREE_SPACE_MAX_PERCENT,
+            Self::Gigabytes => RECYCLE_BIN_FREE_SPACE_MAX_GIGABYTES,
+        }
+    }
+}
+
+/// A bin is never asked to keep the whole disk free.
+pub const RECYCLE_BIN_FREE_SPACE_MAX_PERCENT: u32 = 95;
+pub const RECYCLE_BIN_FREE_SPACE_MAX_GIGABYTES: u32 = 10_000_000;
+
+/// Purging the oldest recycled items early when the bin's disk runs low. Off
+/// unless an operator turns it on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RecycleBinFreeSpaceClearing {
+    pub enabled: bool,
+    pub unit: RecycleBinFreeSpaceUnit,
+    /// How much of the disk stays free, in `unit`.
+    pub value: u32,
+}
+
+impl Default for RecycleBinFreeSpaceClearing {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            unit: RecycleBinFreeSpaceUnit::Percent,
+            value: 10,
+        }
+    }
+}
+
+impl RecycleBinFreeSpaceClearing {
+    /// The stored form: one JSON object.
+    pub(crate) fn to_stored(self) -> serde_json::Value {
+        serde_json::json!({
+            "enabled": self.enabled,
+            "unit": self.unit.as_str(),
+            "value": self.value,
+        })
+    }
+
+    /// Reads the stored form. `None` for anything that is not a complete,
+    /// in-range choice.
+    pub(crate) fn from_stored(stored: &str) -> Option<Self> {
+        let stored: serde_json::Value = serde_json::from_str(stored).ok()?;
+        let unit = RecycleBinFreeSpaceUnit::parse(stored.get("unit")?.as_str()?)?;
+        let value = u32::try_from(stored.get("value")?.as_u64()?).ok()?;
+        (1..=unit.max_value()).contains(&value).then_some(Self {
+            enabled: stored.get("enabled")?.as_bool()?,
+            unit,
+            value,
+        })
+    }
+
+    /// Bytes that must be free on a disk of `total_bytes`.
+    pub fn required_free_bytes(&self, total_bytes: u64) -> u64 {
+        match self.unit {
+            RecycleBinFreeSpaceUnit::Percent => {
+                (u128::from(total_bytes) * u128::from(self.value) / 100) as u64
+            }
+            RecycleBinFreeSpaceUnit::Gigabytes => u64::from(self.value).saturating_mul(1 << 30),
+        }
+    }
+
+    /// Bytes still to free on a disk with these figures; zero at or above
+    /// the threshold.
+    pub fn shortfall_bytes(&self, total_bytes: u64, available_bytes: u64) -> u64 {
+        self.required_free_bytes(total_bytes)
+            .saturating_sub(available_bytes)
+    }
 }
 
 /// How thoroughly a copied file is proven before its source may be touched:

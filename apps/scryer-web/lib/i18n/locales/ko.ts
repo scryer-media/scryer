@@ -6901,6 +6901,8 @@ const ko: LocaleDictionary = {
     "품질 프로필을 찾을 수 없습니다.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "알 수 없는 품질 프로필입니다.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "휴지통 여유 공간 임계값이 범위를 벗어났습니다.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "휴지통 경로가 안전하지 않거나 관리 중인 미디어와 겹칩니다.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10452,6 +10454,16 @@ const ko: LocaleDictionary = {
     "휴지통의 파일은 이 일수가 지나면 영구 삭제됩니다.",
   "settings.recycleBinRetentionDaysInvalid":
     "{{min}}~{{max}} 사이의 정수 일수를 입력하세요.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "여유 공간이 부족하면 가장 오래된 파일 지우기",
+  "settings.recycleBinFreeSpaceHelp":
+    "휴지통 디스크의 여유 공간이 이 값보다 적은 동안 휴지통의 파일이 가장 오래된 것부터, 다시 충분해질 때까지 영구 삭제됩니다. 업그레이드로 교체된 파일은 라이브러리에 교체본이 남아 있을 때만 삭제됩니다.",
+  "settings.recycleBinFreeSpaceThreshold": "확보할 여유 공간",
+  "settings.recycleBinFreeSpaceUnit": "단위",
+  "settings.recycleBinFreeSpaceUnitPercent": "디스크의 %",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "1에서 {{max}} 사이의 정수를 입력하세요.",
   "settings.recycleBinEffectivePaths": "삭제된 파일의 현재 이동 위치:",
   "settings.recycleBinNoEffectivePaths":
     "아직 구성된 라이브러리 루트가 없습니다.",

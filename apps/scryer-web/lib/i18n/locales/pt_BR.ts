@@ -7102,6 +7102,8 @@ const pt_BR: LocaleDictionary = {
     "O perfil de qualidade não foi encontrado.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "O perfil de qualidade é desconhecido.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "O limite de espaço livre da lixeira está fora do intervalo permitido.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "O caminho da lixeira é inseguro ou se sobrepõe à mídia gerenciada.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10795,6 +10797,16 @@ const pt_BR: LocaleDictionary = {
     "Os arquivos da lixeira são excluídos permanentemente após esse número de dias.",
   "settings.recycleBinRetentionDaysInvalid":
     "Digite um número inteiro de dias entre {{min}} e {{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Limpar os arquivos mais antigos quando o espaço livre estiver acabando",
+  "settings.recycleBinFreeSpaceHelp":
+    "Enquanto o disco da lixeira tiver menos espaço livre do que isso, os arquivos da lixeira são excluídos permanentemente, do mais antigo para o mais novo, até haver espaço suficiente de novo. Um arquivo substituído por um upgrade só é excluído enquanto a biblioteca ainda tiver o substituto.",
+  "settings.recycleBinFreeSpaceThreshold": "Manter livre",
+  "settings.recycleBinFreeSpaceUnit": "Unidade",
+  "settings.recycleBinFreeSpaceUnitPercent": "% do disco",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Digite um número inteiro de 1 a {{max}}.",
   "settings.recycleBinEffectivePaths":
     "Os arquivos excluídos vão atualmente para:",
   "settings.recycleBinNoEffectivePaths":

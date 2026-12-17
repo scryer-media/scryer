@@ -4011,6 +4011,10 @@ pub mod settings {
     /// Recycle bin retention must be between 1 and 3650 days.
     pub const RECYCLE_BIN_RETENTION_OUT_OF_RANGE: &str =
         "SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE";
+    /// The free space the recycle bin keeps clear is outside the range its
+    /// unit allows.
+    pub const RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE: &str =
+        "SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE";
     /// Limit is required and must be greater than zero.
     pub const LIMIT_REQUIRED_OUT_OF_RANGE: &str = "SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE";
     /// Source is required.
@@ -4180,6 +4184,7 @@ pub mod settings {
         INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID,
         VIEW_RECYCLE_BIN_SETTINGS_PERMISSION_DENIED,
         RECYCLE_BIN_RETENTION_OUT_OF_RANGE,
+        RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE,
         LIMIT_REQUIRED_OUT_OF_RANGE,
         SOURCE_REQUIRED,
         DEFAULT_LIBRARY_NOT_FOUND,

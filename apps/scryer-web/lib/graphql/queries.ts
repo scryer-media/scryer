@@ -4477,6 +4477,11 @@ export const recycleBinSettingsQuery = `query RecycleBinSettings {
     enabled
     path
     retentionDays
+    freeSpace {
+      enabled
+      unit
+      value
+    }
     effectivePaths
     validationError
   }

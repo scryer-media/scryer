@@ -1255,6 +1255,22 @@ impl SettingsMutations {
                         MaybeUndefined::Value(path) => Some(Some(path)),
                     },
                     retention_days: input.retention_days.map(i64::from),
+                    free_space: input.free_space.map(|free_space| {
+                        scryer_application::RecycleBinFreeSpaceClearing {
+                            enabled: free_space.enabled,
+                            unit: match free_space.unit {
+                                RecycleBinFreeSpaceUnitValue::Percent => {
+                                    scryer_application::RecycleBinFreeSpaceUnit::Percent
+                                }
+                                RecycleBinFreeSpaceUnitValue::Gigabytes => {
+                                    scryer_application::RecycleBinFreeSpaceUnit::Gigabytes
+                                }
+                            },
+                            // A negative value is out of range for either
+                            // unit; zero is refused the same way.
+                            value: u32::try_from(free_space.value).unwrap_or(0),
+                        }
+                    }),
                 },
             )
             .await

@@ -6610,6 +6610,8 @@ const zh_CN: LocaleDictionary = {
     "质量配置文件 ID 为必填。",
   "error.reason.SETTINGS_QUALITY_PROFILE_NOT_FOUND": "找不到质量配置文件。",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN": "质量配置文件不明。",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "回收站的可用空间阈值超出范围。",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "回收站路径不安全，或与受管理的媒体重叠。",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -9559,6 +9561,15 @@ const zh_CN: LocaleDictionary = {
   "settings.recycleBinRetentionDaysHelp": "回收的文件会在这么多天后永久删除。",
   "settings.recycleBinRetentionDaysInvalid":
     "请输入 {{min}} 到 {{max}} 之间的整数天数。",
+  "settings.recycleBinFreeSpaceEnabled": "可用空间不足时清除最旧的文件",
+  "settings.recycleBinFreeSpaceHelp":
+    "当回收站所在磁盘的可用空间低于此值时，回收站中的文件会从最旧的开始被永久删除，直到空间再次充足。被升级替换的文件只有在媒体库仍保留其替换文件时才会被删除。",
+  "settings.recycleBinFreeSpaceThreshold": "保留的可用空间",
+  "settings.recycleBinFreeSpaceUnit": "单位",
+  "settings.recycleBinFreeSpaceUnitPercent": "磁盘的 %",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "请输入 1 到 {{max}} 之间的整数。",
   "settings.recycleBinEffectivePaths": "删除的文件当前会移至：",
   "settings.recycleBinNoEffectivePaths": "尚未设置任何媒体库根目录。",
   "settings.recycleBinValidationError":

@@ -4129,6 +4129,8 @@ const el: LocaleDictionary = {
     "Δεν βρέθηκε το προφίλ ποιότητας.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "Το προφίλ ποιότητας είναι άγνωστο.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "Το όριο ελεύθερου χώρου του κάδου είναι εκτός εύρους.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "Η διαδρομή του κάδου ανακύκλωσης δεν είναι ασφαλής ή επικαλύπτεται με διαχειριζόμενα πολυμέσα.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -11041,6 +11043,16 @@ const el: LocaleDictionary = {
     "Τα αρχεία στον κάδο διαγράφονται οριστικά μετά από αυτόν τον αριθμό ημερών.",
   "settings.recycleBinRetentionDaysInvalid":
     "Εισαγάγετε ακέραιο αριθμό ημερών από {{min}} έως {{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Εκκαθάριση των παλαιότερων αρχείων όταν ο ελεύθερος χώρος λιγοστεύει",
+  "settings.recycleBinFreeSpaceHelp":
+    "Όσο ο δίσκος του κάδου έχει λιγότερο ελεύθερο χώρο από αυτόν, τα αρχεία στον κάδο διαγράφονται οριστικά, από το παλαιότερο, μέχρι να υπάρχει ξανά αρκετός. Ένα αρχείο που αντικαταστάθηκε από αναβάθμιση διαγράφεται μόνο όσο η βιβλιοθήκη έχει ακόμη το αντικατάστατό του.",
+  "settings.recycleBinFreeSpaceThreshold": "Διατήρηση ελεύθερου χώρου",
+  "settings.recycleBinFreeSpaceUnit": "Μονάδα",
+  "settings.recycleBinFreeSpaceUnitPercent": "% του δίσκου",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Εισαγάγετε ακέραιο αριθμό από 1 έως {{max}}.",
   "settings.recycleBinEffectivePaths":
     "Τα διαγραμμένα αρχεία πηγαίνουν τώρα στο:",
   "settings.recycleBinNoEffectivePaths":

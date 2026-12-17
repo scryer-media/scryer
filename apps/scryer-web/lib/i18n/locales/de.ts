@@ -7087,6 +7087,8 @@ const de: LocaleDictionary = {
     "Das Qualitätsprofil wurde nicht gefunden.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "Das Qualitätsprofil ist unbekannt.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "Der Schwellenwert für freien Speicher des Papierkorbs liegt außerhalb des zulässigen Bereichs.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "Der Papierkorbpfad ist unsicher oder überschneidet sich mit verwalteten Medien.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -10814,6 +10816,16 @@ const de: LocaleDictionary = {
     "Dateien im Papierkorb werden nach so vielen Tagen dauerhaft gelöscht.",
   "settings.recycleBinRetentionDaysInvalid":
     "Gib eine ganze Zahl von Tagen zwischen {{min}} und {{max}} ein.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Älteste Dateien löschen, wenn der freie Speicher knapp wird",
+  "settings.recycleBinFreeSpaceHelp":
+    "Solange das Laufwerk des Papierkorbs weniger freien Speicher hat als hier angegeben, werden Dateien im Papierkorb dauerhaft gelöscht, die ältesten zuerst, bis wieder genug frei ist. Eine durch ein Upgrade ersetzte Datei wird nur gelöscht, solange die Bibliothek ihren Ersatz noch enthält.",
+  "settings.recycleBinFreeSpaceThreshold": "So viel frei halten",
+  "settings.recycleBinFreeSpaceUnit": "Einheit",
+  "settings.recycleBinFreeSpaceUnitPercent": "% des Laufwerks",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Gib eine ganze Zahl von 1 bis {{max}} ein.",
   "settings.recycleBinEffectivePaths": "Gelöschte Dateien landen derzeit in:",
   "settings.recycleBinNoEffectivePaths":
     "Es sind noch keine Bibliotheks-Stammordner konfiguriert.",

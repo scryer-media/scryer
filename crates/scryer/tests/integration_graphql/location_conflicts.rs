@@ -687,6 +687,7 @@ async fn conflict_keep_one_moves_only_best_movie_and_requires_explicit_permanent
                 enabled: Some(false),
                 path: None,
                 retention_days: None,
+                free_space: None,
             },
         )
         .await
@@ -837,6 +838,7 @@ async fn conflict_keep_one_recycles_media_and_restores_its_catalog_provenance() 
                 enabled: Some(true),
                 path: None,
                 retention_days: None,
+                free_space: None,
             },
         )
         .await
@@ -1061,6 +1063,7 @@ async fn conflict_disposal_hardlinks_preserve_external_aliases_and_recover_owned
                         enabled: Some(enabled),
                         path: None,
                         retention_days: None,
+                        free_space: None,
                     },
                 )
                 .await
@@ -1437,6 +1440,7 @@ async fn conflict_native_paths_recycle_and_restore_exact_catalog_paths_after_res
                 enabled: Some(true),
                 path: None,
                 retention_days: None,
+                free_space: None,
             },
         )
         .await
@@ -1508,6 +1512,7 @@ async fn conflict_keep_one_identical_collision_always_retains_the_resolved_prima
                     enabled: Some(enabled),
                     path: None,
                     retention_days: None,
+                    free_space: None,
                 },
             )
             .await

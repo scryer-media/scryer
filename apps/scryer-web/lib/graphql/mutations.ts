@@ -2611,6 +2611,11 @@ export const updateRecycleBinSettingsMutation = `mutation UpdateRecycleBinSettin
     enabled
     path
     retentionDays
+    freeSpace {
+      enabled
+      unit
+      value
+    }
     effectivePaths
     validationError
     relocation {

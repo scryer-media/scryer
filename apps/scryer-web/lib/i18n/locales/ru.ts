@@ -11152,6 +11152,8 @@ const ru: LocaleDictionary = {
     "Профиль качества не найден.",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN":
     "Профиль качества неизвестен.",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "Порог свободного места корзины вне допустимого диапазона.",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "Путь корзины небезопасен или пересекается с управляемыми медиафайлами.",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -12996,6 +12998,16 @@ const ru: LocaleDictionary = {
     "По истечении этого количества дней файлы из корзины удаляются безвозвратно.",
   "settings.recycleBinRetentionDaysInvalid":
     "Введите целое количество дней от {{min}} до {{max}}.",
+  "settings.recycleBinFreeSpaceEnabled":
+    "Удалять самые старые файлы, когда заканчивается свободное место",
+  "settings.recycleBinFreeSpaceHelp":
+    "Пока на диске корзины свободного места меньше указанного, файлы из корзины удаляются безвозвратно, начиная с самых старых, пока места снова не станет достаточно. Файл, заменённый при улучшении, удаляется, только пока в библиотеке есть его замена.",
+  "settings.recycleBinFreeSpaceThreshold": "Оставлять свободным",
+  "settings.recycleBinFreeSpaceUnit": "Единица",
+  "settings.recycleBinFreeSpaceUnitPercent": "% диска",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "ГБ",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "Введите целое число от 1 до {{max}}.",
   "settings.recycleBinEffectivePaths": "Сейчас удаляемые файлы попадают в:",
   "settings.recycleBinNoEffectivePaths":
     "Корневые папки медиатеки ещё не настроены.",
