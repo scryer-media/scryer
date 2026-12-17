@@ -1820,6 +1820,7 @@ function TitleContextPanel({
           ) : null}
 
           <TitleFilesOnDiskRail
+            variant="workspace"
             action={
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                 <TitleManualImportButton
