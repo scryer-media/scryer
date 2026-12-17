@@ -1,7 +1,13 @@
-/// Subtitle match scoring, ported from Bazarr's scoring system.
+/// Subtitle match scoring, derived from Bazarr's scoring system.
 ///
 /// Each factor contributes points. The `hash` score equals the sum of all
 /// non-hash, non-HI factors (so a hash match guarantees maximum quality).
+///
+/// The source and the release group are what say a subtitle was timed for this
+/// release. They weigh enough that, at the default minimums, identifying the
+/// right episode or movie is not sufficient on its own: one of the two has to
+/// match as well. Codec and resolution say little about timing and only break
+/// ties.
 use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Clone)]
@@ -25,7 +31,7 @@ impl ScoreWeights {
     }
 }
 
-/// Scoring weights for TV series episodes (from Bazarr).
+/// Scoring weights for TV series episodes.
 pub static SERIES_WEIGHTS: SeriesScore = SeriesScore;
 
 pub struct SeriesScore;
@@ -34,21 +40,21 @@ impl SeriesScore {
     pub fn weights(&self) -> ScoreWeights {
         ScoreWeights {
             hash: 359,
-            title: 180,
+            title: 160,
             year: 90,
             season: 30,
             episode: 30,
-            release_group: 15,
-            source: 7,
-            audio_codec: 3,
-            resolution: 2,
-            video_codec: 2,
+            release_group: 20,
+            source: 26,
+            audio_codec: 1,
+            resolution: 1,
+            video_codec: 1,
             hearing_impaired: 1,
         }
     }
 }
 
-/// Scoring weights for movies (from Bazarr).
+/// Scoring weights for movies.
 pub static MOVIE_WEIGHTS: MovieScore = MovieScore;
 
 pub struct MovieScore;
@@ -57,15 +63,15 @@ impl MovieScore {
     pub fn weights(&self) -> ScoreWeights {
         ScoreWeights {
             hash: 119,
-            title: 60,
-            year: 30,
+            title: 48,
+            year: 31,
             season: 0,
             episode: 0,
-            release_group: 15,
-            source: 7,
-            audio_codec: 3,
-            resolution: 2,
-            video_codec: 2,
+            release_group: 12,
+            source: 25,
+            audio_codec: 1,
+            resolution: 1,
+            video_codec: 1,
             hearing_impaired: 1,
         }
     }
@@ -466,11 +472,11 @@ mod tests {
     // ── Individual factor scoring tests ─────────────────────────────
 
     #[test]
-    fn series_title_factor_adds_exactly_180() {
+    fn series_title_factor_adds_exactly_160() {
         let w = SERIES_WEIGHTS.weights();
         let mut matches = HashMap::new();
         matches.insert("title".to_string(), true);
-        assert_eq!(compute_score(&w, &matches), 180);
+        assert_eq!(compute_score(&w, &matches), 160);
     }
 
     #[test]
@@ -498,35 +504,110 @@ mod tests {
     }
 
     #[test]
-    fn series_release_group_factor_adds_exactly_15() {
+    fn series_release_group_factor_adds_exactly_20() {
         let w = SERIES_WEIGHTS.weights();
         let mut matches = HashMap::new();
         matches.insert("release_group".to_string(), true);
-        assert_eq!(compute_score(&w, &matches), 15);
+        assert_eq!(compute_score(&w, &matches), 20);
     }
 
     #[test]
-    fn series_source_factor_adds_exactly_7() {
+    fn series_source_factor_adds_exactly_26() {
         let w = SERIES_WEIGHTS.weights();
         let mut matches = HashMap::new();
         matches.insert("source".to_string(), true);
-        assert_eq!(compute_score(&w, &matches), 7);
+        assert_eq!(compute_score(&w, &matches), 26);
     }
 
     #[test]
-    fn movie_title_factor_adds_exactly_60() {
+    fn movie_title_factor_adds_exactly_48() {
         let w = MOVIE_WEIGHTS.weights();
         let mut matches = HashMap::new();
         matches.insert("title".to_string(), true);
-        assert_eq!(compute_score(&w, &matches), 60);
+        assert_eq!(compute_score(&w, &matches), 48);
     }
 
     #[test]
-    fn movie_year_factor_adds_exactly_30() {
+    fn movie_year_factor_adds_exactly_31() {
         let w = MOVIE_WEIGHTS.weights();
         let mut matches = HashMap::new();
         matches.insert("year".to_string(), true);
-        assert_eq!(compute_score(&w, &matches), 30);
+        assert_eq!(compute_score(&w, &matches), 31);
+    }
+
+    // ── Release evidence at the default minimums ────────────────────
+
+    fn passes(kind: SubtitleScoreKind, percent: i32, keys: &[&str]) -> bool {
+        let matches = keys.iter().map(|key| key.to_string()).collect();
+        compute_verified_score(&kind.weights(), kind, &matches, false)
+            >= percent_to_raw_threshold(kind, percent)
+    }
+
+    #[test]
+    fn the_right_episode_needs_release_evidence_at_the_default_minimum() {
+        let identity = ["series", "year", "season", "episode"];
+        // Everything but the source and the release group.
+        let unproven = [
+            &identity[..],
+            &[
+                "audio_codec",
+                "resolution",
+                "video_codec",
+                "hearing_impaired",
+            ],
+        ]
+        .concat();
+        assert!(!passes(SubtitleScoreKind::Episode, 90, &identity));
+        assert!(!passes(SubtitleScoreKind::Episode, 90, &unproven));
+        for evidence in ["source", "release_group"] {
+            let matches = [&identity[..], &[evidence]].concat();
+            assert!(
+                passes(SubtitleScoreKind::Episode, 90, &matches),
+                "{evidence}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_right_movie_needs_release_evidence_at_the_default_minimum() {
+        let identity = ["title", "year"];
+        let unproven = [
+            &identity[..],
+            &[
+                "audio_codec",
+                "resolution",
+                "video_codec",
+                "hearing_impaired",
+            ],
+        ]
+        .concat();
+        assert!(!passes(SubtitleScoreKind::Movie, 70, &identity));
+        assert!(!passes(SubtitleScoreKind::Movie, 70, &unproven));
+        for evidence in ["source", "release_group"] {
+            let matches = [&identity[..], &[evidence]].concat();
+            assert!(passes(SubtitleScoreKind::Movie, 70, &matches), "{evidence}");
+        }
+    }
+
+    /// The default sync thresholds, 99 and 98, check every match but one that
+    /// scores as a file hash match does.
+    #[test]
+    fn default_sync_thresholds_leave_out_only_hash_matches() {
+        for (kind, percent) in [
+            (SubtitleScoreKind::Episode, 99),
+            (SubtitleScoreKind::Movie, 98),
+        ] {
+            let threshold = percent_to_raw_threshold(kind, percent);
+            let weights = kind.weights();
+            let by_release = weights.title
+                + weights.year
+                + weights.season
+                + weights.episode
+                + weights.source
+                + weights.release_group;
+            assert!(weights.hash > threshold);
+            assert!(by_release <= threshold);
+        }
     }
 
     // ── Title vs series key tests ───────────────────────────────────
