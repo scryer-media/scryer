@@ -235,6 +235,9 @@ pub(super) struct RecordingScopeIndexerCoverageRepo {
     rows: Mutex<Vec<(String, String, String, String)>>,
     /// How many times `list_coverage_for_scope_keys` was called.
     list_calls: AtomicUsize,
+    /// `searched_at` overrides by `(scope_key, indexer_id)`; other rows read
+    /// as searched now.
+    searched_at: std::sync::Mutex<HashMap<(String, String), String>>,
 }
 
 impl RecordingScopeIndexerCoverageRepo {
@@ -248,6 +251,23 @@ impl RecordingScopeIndexerCoverageRepo {
 
     pub(super) fn list_calls(&self) -> usize {
         self.list_calls.load(Ordering::SeqCst)
+    }
+
+    /// Report the receipt for `(scope_key, indexer_id)` as searched at
+    /// `searched_at` instead of now.
+    pub(super) fn backdate(
+        &self,
+        scope_key: &str,
+        indexer_id: &str,
+        searched_at: chrono::DateTime<chrono::Utc>,
+    ) {
+        self.searched_at
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(
+                (scope_key.to_string(), indexer_id.to_string()),
+                searched_at.to_rfc3339(),
+            );
     }
 
     pub(super) async fn indexers_for_scope(&self, scope_key: &str) -> Vec<String> {
@@ -329,6 +349,11 @@ impl ScopeIndexerCoverageRepository for RecordingScopeIndexerCoverageRepo {
     ) -> AppResult<Vec<ScopeCoverageRow>> {
         self.list_calls.fetch_add(1, Ordering::SeqCst);
         let wanted: HashSet<&str> = scope_keys.iter().map(String::as_str).collect();
+        let searched_at = self
+            .searched_at
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
         Ok(self
             .rows
             .lock()
@@ -339,7 +364,10 @@ impl ScopeIndexerCoverageRepository for RecordingScopeIndexerCoverageRepo {
                 scope_key: scope_key.clone(),
                 indexer_id: indexer_id.clone(),
                 fingerprint: fingerprint.clone(),
-                searched_at: chrono::Utc::now().to_rfc3339(),
+                searched_at: searched_at
+                    .get(&(scope_key.clone(), indexer_id.clone()))
+                    .cloned()
+                    .unwrap_or_else(|| chrono::Utc::now().to_rfc3339()),
             })
             .collect())
     }

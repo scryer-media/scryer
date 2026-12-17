@@ -5381,6 +5381,91 @@ async fn a_walk_coverage_snapshot_skips_covered_scopes_and_rereads_the_rest() {
     assert_eq!(coverage.list_calls(), reads_before + 1);
 }
 
+/// The wanted views count coverage with the walk's own decision: receipts are
+/// stored under each indexer's coverage fingerprint, not the bare scope
+/// fingerprint, and a receipt past the long-tail window is not current.
+#[tokio::test]
+async fn page_convergence_counts_coverage_the_way_the_walk_does() {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let configs = vec![
+        synthetic_direct_nab_indexer_config("indexer-a", "newznab"),
+        synthetic_direct_nab_indexer_config("indexer-b", "newznab"),
+    ];
+    let (app, user) = bootstrap_with_search_settings_indexer_and_configs(
+        settings.clone(),
+        Arc::new(MockIndexerClient),
+        configs,
+    );
+    let coverage = Arc::new(RecordingScopeIndexerCoverageRepo::new());
+    let app = app
+        .with_test_overrides(|builder| builder.with_scope_indexer_coverage_store(coverage.clone()));
+    let (title, _) = convergence_test_title_and_subject(&app, &user).await;
+    let subject = app
+        .resolve_release_search_subject_for_title(&title)
+        .await
+        .expect("title subject");
+    let convergence = app
+        .resolve_scope_convergence(&title, &subject)
+        .await
+        .expect("routed convergence coordinates");
+    let routed = convergence.routed_indexer_ids.len() as i32;
+    assert_eq!(routed, 2, "fixture routes both indexers");
+    let page = || async {
+        app.page_convergence_by_scope_key(&[(title.id.clone(), convergence.scope_key.clone())])
+            .await
+            .remove(&convergence.scope_key)
+            .expect("page reports the scope")
+    };
+
+    app.record_convergence_coverage(&convergence, &convergence.routed_indexer_ids, &[])
+        .await;
+    let reads_before = coverage.list_calls();
+    let converged = page().await;
+    assert_eq!(converged.indexers_routed, routed);
+    assert_eq!(converged.indexers_covered, routed);
+    assert_eq!(converged.state, WantedConvergenceState::Converged);
+    assert_eq!(
+        coverage.list_calls() - reads_before,
+        1,
+        "one coverage read per page"
+    );
+
+    // A receipt under another fingerprint (the bare scope fingerprint here)
+    // does not count.
+    coverage
+        .record_coverage(
+            &convergence.scope_key,
+            &convergence.facet,
+            "indexer-a",
+            &convergence.fingerprint,
+        )
+        .await
+        .expect("record foreign fingerprint");
+    let other_fingerprint = page().await;
+    assert_eq!(other_fingerprint.indexers_covered, routed - 1);
+    assert_ne!(other_fingerprint.state, WantedConvergenceState::Converged);
+
+    // Back to a current receipt, then age it past the long-tail window.
+    app.record_convergence_coverage(&convergence, &["indexer-a".to_string()], &[])
+        .await;
+    assert_eq!(page().await.indexers_covered, routed);
+    settings
+        .set_value(
+            SETTINGS_SCOPE_SYSTEM,
+            crate::acquisition::convergence::ACQUISITION_LONG_TAIL_RECONVERGE_DAYS_KEY,
+            "30",
+        )
+        .await;
+    coverage.backdate(
+        &convergence.scope_key,
+        "indexer-b",
+        Utc::now() - chrono::Duration::days(31),
+    );
+    let stale = page().await;
+    assert_eq!(stale.indexers_covered, routed - 1);
+    assert_ne!(stale.state, WantedConvergenceState::Converged);
+}
+
 #[tokio::test]
 async fn a_covered_background_walk_builds_no_title_match_evidence() {
     let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());

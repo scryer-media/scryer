@@ -805,6 +805,17 @@ impl AppUseCase {
                 .push(row);
         }
 
+        // A coverage row holds its indexer's own coverage fingerprint, so the
+        // page counts coverage with the walk's decision: the same per-indexer
+        // fingerprints and the same long-tail staleness window.
+        let configs = self.walk_indexer_configs(&memo).await.unwrap_or_default();
+        let stale_before = self
+            .convergence_settings()
+            .await
+            .ok()
+            .and_then(|settings| settings.long_tail_reconverge)
+            .map(|window| chrono::Utc::now() - window);
+
         let availability = self.scheduler_availability().await;
         let destination_keys = self.indexer_scheduler_destination_keys().await;
 
@@ -823,21 +834,17 @@ impl AppUseCase {
                 continue;
             };
             let routed = &context.routed_indexer_ids;
-            let covered: HashSet<&str> = coverage_by_scope.get(scope_key).map_or_default(|rows| {
-                rows.iter()
-                    .filter(|row| row.fingerprint == context.fingerprint)
-                    .map(|row| row.indexer_id.as_str())
-                    .collect()
-            });
-            let covered_count = routed
-                .iter()
-                .filter(|id| covered.contains(id.as_str()))
-                .count();
+            let uncovered = self.uncovered_among(
+                &context.fingerprint,
+                routed,
+                coverage_by_scope
+                    .get(scope_key)
+                    .map_or(&[][..], Vec::as_slice),
+                &configs,
+                stale_before,
+            );
             let routed_count = routed.len();
-            let uncovered: Vec<&String> = routed
-                .iter()
-                .filter(|id| !covered.contains(id.as_str()))
-                .collect();
+            let covered_count = routed_count - uncovered.len();
 
             let state = if uncovered.is_empty() {
                 WantedConvergenceState::Converged
