@@ -1205,7 +1205,7 @@ function DiscoveryFilters({
                 )}
               >
                 {selectedContentTypes.includes(entry.key) ? (
-                  <Check className="h-3 w-3 text-white" />
+                  <Check className="h-3 w-3 text-primary-foreground" />
                 ) : null}
               </span>
               {entry.label}
