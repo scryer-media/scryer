@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Panel } from "@/components/common/panel";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,7 @@ import {
   settingsAcquisitionWalkIntensityId,
   settingsAcquisitionWalkIntensityOptionId,
 } from "@/lib/utils/dom-ids";
+import { PANEL_TITLE_CLASS } from "@/lib/utils/panel-styles";
 
 const WALK_INTENSITIES: AcquisitionWalkIntensity[] = [
   "QUIET",
@@ -106,32 +108,35 @@ export function SettingsAcquisitionSection({
     setDraft((current) => (current ? { ...current, ...patch } : current));
 
   return (
-    <div id="settings-acquisition-section" className="max-w-[760px] space-y-6">
+    <div id="settings-acquisition-section" className="max-w-[760px] space-y-4">
       <p className="text-sm text-muted-foreground">
         {t("settings.acquisitionIntro")}
       </p>
 
-      <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <Label htmlFor="settings-acquisition-enabled-toggle">
+      <Panel
+        title={
+          <Label
+            htmlFor="settings-acquisition-enabled-toggle"
+            className={PANEL_TITLE_CLASS}
+          >
             {t("settings.acquisitionEnabled")}
           </Label>
-          <p className="max-w-[560px] text-xs text-muted-foreground">
-            {t("settings.acquisitionEnabledHelp")}
-          </p>
-        </div>
-        <SettingsToggleSwitch
-          id="settings-acquisition-enabled-toggle"
-          checked={draft.enabled}
-          disabled={disabled}
-          onChange={(enabled) => update({ enabled })}
-        />
-      </div>
+        }
+        description={t("settings.acquisitionEnabledHelp")}
+        actions={
+          <SettingsToggleSwitch
+            id="settings-acquisition-enabled-toggle"
+            checked={draft.enabled}
+            disabled={disabled}
+            onChange={(enabled) => update({ enabled })}
+          />
+        }
+      />
 
-      <div className="space-y-4">
-        <h2 className="text-sm font-semibold text-foreground">
-          {t("settings.acquisitionConvergence")}
-        </h2>
+      <Panel
+        title={t("settings.acquisitionConvergence")}
+        bodyClassName="space-y-4"
+      >
         <NumberField
           id="settings-acquisition-poll-interval"
           label={t("settings.acquisitionPollIntervalSeconds")}
@@ -201,7 +206,7 @@ export function SettingsAcquisitionSection({
             update({ longTailReconvergeDays })
           }
         />
-      </div>
+      </Panel>
 
       <div>
         <Button
