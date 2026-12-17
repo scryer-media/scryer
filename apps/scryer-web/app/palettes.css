@@ -1476,12 +1476,14 @@ html[data-style="GLASS"]
   background: var(--glass-tint-strong) !important;
 }
 
-/* A pinned column has cells scrolling under it, and the surface colours are
-   translucent here, so it frosts what passes beneath instead. */
+/* A pinned column has cells scrolling under it, and a dashboard panel's edit
+   bar covers that panel's header. The surface colours are translucent here, so
+   these frost what lies beneath instead of letting it show through. */
 html[data-style="GLASS"]
   :is(
     [data-ui="settings-user-actions-head"],
-    [data-ui="settings-user-actions-cell"]
+    [data-ui="settings-user-actions-cell"],
+    .scry-dashboard-grid .scry-dashboard-drag-bar
   ) {
   background: var(--glass-tint-strong) !important;
   -webkit-backdrop-filter: var(--glass-blur);
