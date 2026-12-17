@@ -1344,12 +1344,19 @@ html[data-style="GLASS"]:is(
     var(--honeycomb-ground-to)
   );
   background: var(--glass-wallpaper) fixed;
-  /* The bright cells need a heavier frost to stay quiet behind the panes. */
+  /* The bright cells need a heavier frost to stay quiet behind the panes.
+     On a dark ground the panes are tinted with --honeycomb-pane, a deep tone
+     of the palette's own neon, well lifted off the ground so a pane reads as
+     a pane; Psychosis's teal surface already is one. */
   --glass-blur: blur(20px) saturate(170%);
-  --glass-tint: color-mix(in srgb, var(--palette-surface) 70%, transparent);
+  --glass-tint: color-mix(
+    in srgb,
+    var(--honeycomb-pane, var(--palette-surface)) 70%,
+    transparent
+  );
   --glass-tint-strong: color-mix(
     in srgb,
-    var(--palette-surface) 92%,
+    var(--honeycomb-pane, var(--palette-surface)) 92%,
     transparent
   );
 }
@@ -1376,6 +1383,7 @@ html[data-palette="NEON"] {
 }
 
 html.dark[data-palette="NEON"] {
+  --honeycomb-pane: #0b3448;
   --honeycomb-ground-from: #05070d;
   --honeycomb-ground-to: #0b1020;
 }
@@ -1386,6 +1394,7 @@ html[data-palette="REACTOR"] {
 }
 
 html.dark[data-palette="REACTOR"] {
+  --honeycomb-pane: #46260c;
   --honeycomb-ground-from: #0a0604;
   --honeycomb-ground-to: #1a0d06;
 }
@@ -1396,6 +1405,7 @@ html[data-palette="ACID"] {
 }
 
 html.dark[data-palette="ACID"] {
+  --honeycomb-pane: #0d4032;
   --honeycomb-ground-from: #030a07;
   --honeycomb-ground-to: #081a14;
 }
@@ -1406,6 +1416,7 @@ html[data-palette="SYNTHWAVE"] {
 }
 
 html.dark[data-palette="SYNTHWAVE"] {
+  --honeycomb-pane: #2a1660;
   --honeycomb-ground-from: #08051a;
   --honeycomb-ground-to: #150b30;
 }
