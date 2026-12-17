@@ -215,9 +215,14 @@ export function claimCatalogOpen(scope: SavedFilterScope): boolean {
   return true;
 }
 
+/**
+ * `superseded` means the session changed while the request ran: the store
+ * belongs to another user now, so nothing was applied and nothing is shown.
+ */
 export type SavedFilterResult =
   | { ok: true; record: SavedFilterRecord | null }
-  | { ok: false; error: unknown };
+  | { ok: false; superseded: false; error: unknown }
+  | { ok: false; superseded: true };
 
 async function run<T>(
   client: Client,
@@ -226,18 +231,25 @@ async function run<T>(
   read: (data: T) => SavedFilterRecord | SavedFilterRecord[] | boolean | null,
 ): Promise<
   | { ok: true; value: SavedFilterRecord | SavedFilterRecord[] | boolean }
-  | { ok: false; error: unknown }
+  | { ok: false; superseded: false; error: unknown }
+  | { ok: false; superseded: true }
 > {
+  const generation = sessionGeneration;
+  let outcome:
+    | { ok: true; value: SavedFilterRecord | SavedFilterRecord[] | boolean }
+    | { ok: false; superseded: false; error: unknown };
   try {
     const result = await client.mutation<T>(document, variables).toPromise();
     const value = result.data ? read(result.data) : null;
-    if (result.error || value === null || value === undefined) {
-      return { ok: false, error: result.error ?? null };
-    }
-    return { ok: true, value };
+    outcome =
+      result.error || value === null || value === undefined
+        ? { ok: false, superseded: false, error: result.error ?? null }
+        : { ok: true, value };
   } catch (error) {
-    return { ok: false, error };
+    outcome = { ok: false, superseded: false, error };
   }
+  if (generation !== sessionGeneration) return { ok: false, superseded: true };
+  return outcome;
 }
 
 export type SavedFilterDraftInput = {

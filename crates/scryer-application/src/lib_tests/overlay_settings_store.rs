@@ -34,6 +34,11 @@ pub(crate) struct SettingsOnlyOverlayStore {
     /// the episode ids each read of them asked for.
     pub(crate) ready_masters: Mutex<Vec<EpisodeMasterServed>>,
     pub(crate) ready_master_reads: Mutex<Vec<Vec<String>>>,
+    /// Lists mirrored into Plex, and each provider's block.
+    pub(crate) plex_lists: Mutex<Vec<PlexCollectionList>>,
+    pub(crate) plex_slots: Mutex<Vec<(String, i64)>>,
+    /// Every batch of list positions written, in order.
+    pub(crate) plex_position_writes: Mutex<Vec<Vec<(String, i64)>>>,
 }
 
 /// Overlay services over `store`, with an engine that is never called.
@@ -867,8 +872,7 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     }
 
     async fn list_plex_collection_lists(&self) -> AppResult<Vec<PlexCollectionList>> {
-        // No list is mirrored into a collection.
-        Ok(Vec::new())
+        Ok(self.plex_lists.lock().expect("plex lists").clone())
     }
 
     async fn set_plex_collection_list(
@@ -920,8 +924,28 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         unimplemented!("only settings are stored")
     }
 
+    async fn set_plex_collection_list_positions(
+        &self,
+        positions: &[(String, i64)],
+    ) -> AppResult<()> {
+        self.plex_position_writes
+            .lock()
+            .expect("position writes")
+            .push(positions.to_vec());
+        let mut lists = self.plex_lists.lock().expect("plex lists");
+        for (subscription_id, position) in positions {
+            if let Some(list) = lists
+                .iter_mut()
+                .find(|list| &list.subscription_id == subscription_id)
+            {
+                list.position = Some(*position);
+            }
+        }
+        Ok(())
+    }
+
     async fn list_plex_collection_slots(&self) -> AppResult<Vec<(String, i64)>> {
-        Ok(Vec::new())
+        Ok(self.plex_slots.lock().expect("plex slots").clone())
     }
 
     async fn replace_plex_collection_slots(&self, _slots: &[(String, i64)]) -> AppResult<()> {

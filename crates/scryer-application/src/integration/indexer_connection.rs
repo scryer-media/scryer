@@ -1633,6 +1633,10 @@ mod tests {
             Ok(())
         }
 
+        async fn prune_scopes(&self, _scope_keys: &[String]) -> AppResult<()> {
+            Ok(())
+        }
+
         async fn prune_scope_indexer(&self, _scope_key: &str, _indexer_id: &str) -> AppResult<()> {
             Ok(())
         }

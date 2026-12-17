@@ -6933,6 +6933,10 @@ pub trait ScopeIndexerCoverageRepository: Send + Sync {
     /// to be searched again on the next convergence pass.
     async fn prune_scope(&self, scope_key: &str) -> AppResult<()>;
 
+    /// Delete every coverage row of each of `scope_keys` in one write, for
+    /// any number of keys. Nothing is written when the list is empty.
+    async fn prune_scopes(&self, scope_keys: &[String]) -> AppResult<()>;
+
     /// Delete coverage rows for one indexer within `scope_key`, forcing only
     /// that indexer to be searched again on the next convergence pass.
     async fn prune_scope_indexer(&self, scope_key: &str, indexer_id: &str) -> AppResult<()>;

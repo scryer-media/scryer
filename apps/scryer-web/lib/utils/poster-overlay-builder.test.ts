@@ -122,6 +122,31 @@ test("templates the visual editor cannot represent are left to the SVG editor", 
   }
 });
 
+test("comments are skipped, and a template whose comments do not close is left to the SVG editor", () => {
+  const header = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1500" data-scryer-version="1">`;
+  const badge = `<g data-scryer-if="resolution"><rect x="0" y="0" width="10" height="10" fill="#000"/><text x="5" y="5" fill="#fff">{{resolution_label}}</text></g>`;
+  const plain = withoutKeys(parseOverlay(`${header}${badge}</svg>`, keys()));
+  assert.ok(plain);
+  for (const commented of [
+    `${header}<!-- one -->${badge}<!-- two --></svg>`,
+    `${header}<!---->${badge}</svg>`,
+    `${header}<!-- spans\nlines -->${badge}<!-- a > b --></svg>`,
+  ]) {
+    assert.deepEqual(
+      withoutKeys(parseOverlay(commented, keys())),
+      plain,
+      commented,
+    );
+  }
+  for (const broken of [
+    `${header}${badge}<!-- never closed</svg>`,
+    `${header}<!<!-- x -->-- y -->${badge}</svg>`,
+    `${header}<!-->${badge}</svg>`,
+  ]) {
+    assert.equal(parseOverlay(broken, keys()), null, broken);
+  }
+});
+
 test("badges are kept inside the poster with usable sizes", () => {
   const clamped = clampElement({
     ...newElement("custom", "a"),

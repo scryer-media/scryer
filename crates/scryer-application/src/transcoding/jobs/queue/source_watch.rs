@@ -269,10 +269,7 @@ impl AppUseCase {
                 ended.push(job.id.clone());
             }
         }
-        for (job_id, path) in followed {
-            self.follow_transcode_source(&mut state, &job_id, path)
-                .await?;
-        }
+        self.follow_transcode_sources(&mut state, followed).await?;
         self.end_transcode_jobs(
             &mut state,
             &ended,
@@ -284,27 +281,42 @@ impl AppUseCase {
         Ok(state.jobs.values().any(|job| reads_source(job.state)))
     }
 
-    /// Give the open job `job_id` its source's new path. A running pass may
-    /// be reading the old path: it is stopped and the job queued again, so
-    /// its next run reads the new path; the pieces it confirmed are kept
-    /// and the stop is not counted against it. A job joining its pieces
-    /// keeps joining, and places from the new path.
-    async fn follow_transcode_source(
+    /// Give each open job of `followed`, `(job id, new path)`, its source's
+    /// new path, every job in one write. A running pass may be reading the
+    /// old path: it is stopped and the job queued again in that write, so
+    /// its next run reads the new path; the pieces it confirmed are kept and
+    /// the stop is not counted against it. A job joining its pieces keeps
+    /// joining, and places from the new path. The dispatcher is rung once
+    /// when a job was queued again.
+    async fn follow_transcode_sources(
         &self,
         state: &mut super::QueueState,
-        job_id: &str,
-        path: String,
+        followed: Vec<(String, String)>,
     ) -> AppResult<()> {
-        let Some(mut job) = state.jobs.get(job_id).cloned() else {
+        let mut jobs = Vec::with_capacity(followed.len());
+        // The jobs queued again, with the worker each was on.
+        let mut requeued = Vec::new();
+        for (job_id, path) in followed {
+            let Some(mut job) = state.jobs.get(&job_id).cloned() else {
+                continue;
+            };
+            info!(job_id, from = %job.source_path, to = %path, "a transcode follows its source to the path Scryer moved it to");
+            job.source_path = path;
+            if job.state == TranscodeJobState::Running {
+                requeued.push((job_id, super::prepare_transcode_requeue(&mut job, None)));
+            }
+            jobs.push(job);
+        }
+        if jobs.is_empty() {
             return Ok(());
-        };
-        info!(job_id, from = %job.source_path, to = %path, "a transcode follows its source to the path Scryer moved it to");
-        let running = job.state == TranscodeJobState::Running;
-        job.source_path = path;
-        self.store_transcode_job(state, job).await?;
-        if running {
-            self.requeue_transcode_job_for(state, job_id, true, None)
-                .await?;
+        }
+        self.store_transcode_jobs(state, jobs).await?;
+        for (job_id, worker) in &requeued {
+            self.finish_transcode_requeue(state, job_id, worker.as_deref(), true)
+                .await;
+        }
+        if !requeued.is_empty() {
+            self.transcode_queue().ring();
         }
         Ok(())
     }

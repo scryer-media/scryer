@@ -466,14 +466,13 @@ pub(crate) fn completed_steps_by_class(steps: &[String]) -> (Vec<String>, Vec<St
     let is = |step: &String, kind: Step| step.as_str() == kind.descriptor().id;
     let deletes = steps.iter().any(|step| is(step, Step::DeleteFiles));
     steps.iter().cloned().partition(|step| {
-        let per_profile = [
-            Step::DeleteFiles,
-            Step::ChangeQualityProfile,
-            Step::Search,
-            Step::FetchSubtitles,
-        ]
-        .into_iter()
-        .any(|kind| is(step, kind))
+        // A step acts per profile when the head it runs for does.
+        let per_profile = Step::ALL
+            .iter()
+            .find(|kind| is(step, **kind))
+            .is_some_and(|kind| {
+                super::declared_actions::step_head(*kind).acts_per_quality_profile()
+            })
             || (deletes && is(step, Step::Unmonitor));
         !per_profile
     })
@@ -585,6 +584,30 @@ pub(crate) fn title_evaluations(
 mod tests {
     use super::*;
     use scryer_domain::ProfileSlotPlacement;
+
+    /// Every step is classed as the head it runs for acts; unmonitoring
+    /// beside a delete acts per profile too.
+    #[test]
+    fn each_step_is_classed_as_the_head_it_runs_for() {
+        use super::super::action_sequence::LifecycleActionStepKind as Step;
+        use super::super::declared_actions::step_head;
+        for kind in Step::ALL {
+            let id = kind.descriptor().id.to_string();
+            let (whole, per_profile) = completed_steps_by_class(std::slice::from_ref(&id));
+            let acts = step_head(*kind).acts_per_quality_profile();
+            assert_eq!(per_profile == [id.clone()], acts, "{id}");
+            assert_eq!(whole == [id.clone()], !acts, "{id}");
+        }
+        let id = |kind: Step| kind.descriptor().id.to_string();
+        let (whole, per_profile) =
+            completed_steps_by_class(&[id(Step::TranscodeKeep), id(Step::TranscodeReplace)]);
+        assert!(whole.is_empty());
+        assert_eq!(per_profile.len(), 2);
+        let (whole, per_profile) =
+            completed_steps_by_class(&[id(Step::Unmonitor), id(Step::DeleteFiles)]);
+        assert!(whole.is_empty());
+        assert_eq!(per_profile.len(), 2);
+    }
 
     fn added_key() -> ProfileSlot {
         ProfileSlot::parse_added("q0123456789abcdef").expect("a valid added key")

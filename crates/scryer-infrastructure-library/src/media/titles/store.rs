@@ -8830,6 +8830,59 @@ mod search_lane_tests;
 #[cfg(test)]
 mod wanted_list_tests;
 
+/// One title's SMG artworks and SMG's own pick of each kind.
+struct TitleArtworkSet<'a> {
+    title_id: &'a str,
+    listings: &'a [scryer_application::TitleArtworkListing],
+    poster_url: Option<&'a str>,
+    background_url: Option<&'a str>,
+}
+
+/// Store each title's artworks and decide both of its addresses from them,
+/// SMG's pick standing in for a title the gateway lists none of a kind for.
+/// Returns how many titles had an address changed.
+async fn replace_and_resolve_title_artworks_tx(
+    tx: &mut SqlTx<'_>,
+    sets: &[TitleArtworkSet<'_>],
+) -> AppResult<u64> {
+    use crate::media::images::title_artwork_store::{
+        TitleArtworkReplacement, TitleArtworkResolveRequest, replace_title_artworks_tx,
+        resolve_title_artwork_tx,
+    };
+    let replacements = sets
+        .iter()
+        .map(|set| TitleArtworkReplacement {
+            title_id: set.title_id,
+            listings: set.listings,
+        })
+        .collect::<Vec<_>>();
+    replace_title_artworks_tx(tx, &replacements).await?;
+    let requests = sets
+        .iter()
+        .flat_map(|set| {
+            [
+                TitleArtworkResolveRequest {
+                    title_id: set.title_id,
+                    kind: scryer_application::TitleImageKind::Poster,
+                    fallback: set.poster_url,
+                },
+                TitleArtworkResolveRequest {
+                    title_id: set.title_id,
+                    kind: scryer_application::TitleImageKind::Fanart,
+                    fallback: set.background_url,
+                },
+            ]
+        })
+        .collect::<Vec<_>>();
+    let changed = resolve_title_artwork_tx(tx, &requests)
+        .await?
+        .into_iter()
+        .filter(|(_, resolution)| resolution.changed)
+        .map(|(title_id, _)| title_id)
+        .collect::<std::collections::HashSet<_>>();
+    Ok(changed.len() as u64)
+}
+
 #[cfg(test)]
 mod affinity_revision_tests;
 #[cfg(test)]
@@ -12014,57 +12067,4 @@ mod tests {
             "the renamed spelling is projected: {after:?}"
         );
     }
-}
-
-/// One title's SMG artworks and SMG's own pick of each kind.
-struct TitleArtworkSet<'a> {
-    title_id: &'a str,
-    listings: &'a [scryer_application::TitleArtworkListing],
-    poster_url: Option<&'a str>,
-    background_url: Option<&'a str>,
-}
-
-/// Store each title's artworks and decide both of its addresses from them,
-/// SMG's pick standing in for a title the gateway lists none of a kind for.
-/// Returns how many titles had an address changed.
-async fn replace_and_resolve_title_artworks_tx(
-    tx: &mut SqlTx<'_>,
-    sets: &[TitleArtworkSet<'_>],
-) -> AppResult<u64> {
-    use crate::media::images::title_artwork_store::{
-        TitleArtworkReplacement, TitleArtworkResolveRequest, replace_title_artworks_tx,
-        resolve_title_artwork_tx,
-    };
-    let replacements = sets
-        .iter()
-        .map(|set| TitleArtworkReplacement {
-            title_id: set.title_id,
-            listings: set.listings,
-        })
-        .collect::<Vec<_>>();
-    replace_title_artworks_tx(tx, &replacements).await?;
-    let requests = sets
-        .iter()
-        .flat_map(|set| {
-            [
-                TitleArtworkResolveRequest {
-                    title_id: set.title_id,
-                    kind: scryer_application::TitleImageKind::Poster,
-                    fallback: set.poster_url,
-                },
-                TitleArtworkResolveRequest {
-                    title_id: set.title_id,
-                    kind: scryer_application::TitleImageKind::Fanart,
-                    fallback: set.background_url,
-                },
-            ]
-        })
-        .collect::<Vec<_>>();
-    let changed = resolve_title_artwork_tx(tx, &requests)
-        .await?
-        .into_iter()
-        .filter(|(_, resolution)| resolution.changed)
-        .map(|(title_id, _)| title_id)
-        .collect::<std::collections::HashSet<_>>();
-    Ok(changed.len() as u64)
 }
