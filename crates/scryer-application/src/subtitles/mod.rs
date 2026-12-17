@@ -5,6 +5,11 @@
 
 pub mod configs;
 pub mod download;
+#[cfg(feature = "runtime-media-analysis")]
+mod encoding;
+#[cfg(not(feature = "runtime-media-analysis"))]
+#[path = "encoding_stub.rs"]
+mod encoding;
 pub(crate) mod external;
 #[cfg(feature = "runtime-media-analysis")]
 mod external_probe;

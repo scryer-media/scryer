@@ -12948,6 +12948,8 @@ mod tests {
             name: Some("Synthetic".into()),
             forced: false,
             default: true,
+            commentary: false,
+            hearing_impaired: false,
         }];
         full.details.revision = 3;
         full.details.duration_seconds = Some(1799.5);

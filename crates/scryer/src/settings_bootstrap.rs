@@ -1499,6 +1499,14 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_SUBTITLES,
             scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: "subtitles.count_embedded_image_subtitles",
+            data_type: "boolean",
+            default_value_json: "true",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_SUBTITLES,
+            scope: SETTINGS_SCOPE_SYSTEM,
             key_name: ENHANCED_SUBSYNC_016_MIGRATION_STATE_KEY,
             data_type: "string",
             default_value_json: "\"none\"",

@@ -58,6 +58,7 @@ mod tests {
             uploader: None,
             download_count: None,
             hash_matched: false,
+            provider_config_id: None,
         }
     }
 

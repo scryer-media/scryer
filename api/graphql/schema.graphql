@@ -6974,6 +6974,13 @@ input DownloadSubtitleInput {
 	"""
 	provider: String
 	"""
+	Provider configuration whose search returned the result
+	(`SubtitleSearchResult.providerConfigId`). The download goes through
+	that configuration while it is enabled; null or an unusable one falls
+	back to the first enabled configuration of the provider.
+	"""
+	providerConfigId: ID
+	"""
 	Provider-specific subtitle file ID.
 	"""
 	providerFileId: String!
@@ -37683,6 +37690,25 @@ type SubscriptionRoot {
 }
 
 """
+Whether a wanted subtitle language takes hearing-impaired subtitles.
+"""
+enum SubtitleHearingImpairedModeValue {
+	"""
+	Only subtitles that are not hearing-impaired.
+	"""
+	EXCLUDE
+	"""
+	Either kind; a normal subtitle is preferred and a hearing-impaired one
+	is taken when nothing else is found.
+	"""
+	ACCEPT
+	"""
+	Only hearing-impaired subtitles.
+	"""
+	REQUIRE
+}
+
+"""
 Subtitle language preference with optional hearing-impaired and forced flags.
 """
 input SubtitleLanguagePreferenceInput {
@@ -37691,9 +37717,14 @@ input SubtitleLanguagePreferenceInput {
 	"""
 	code: String!
 	"""
-	Whether hearing-impaired subtitles are preferred.
+	Whether only hearing-impaired subtitles are wanted. Read only when
+	`hearingImpairedMode` is omitted: true is REQUIRE, false is EXCLUDE.
 	"""
 	hearingImpaired: Boolean
+	"""
+	Whether hearing-impaired subtitles are excluded, accepted or required.
+	"""
+	hearingImpairedMode: SubtitleHearingImpairedModeValue
 	"""
 	Whether forced subtitles are preferred.
 	"""
@@ -37709,9 +37740,14 @@ type SubtitleLanguagePreferencePayload {
 	"""
 	code: String!
 	"""
-	Whether hearing-impaired subtitles are preferred.
+	Whether only hearing-impaired subtitles are wanted (the REQUIRE mode).
+	`hearingImpairedMode` also tells EXCLUDE from ACCEPT.
 	"""
 	hearingImpaired: Boolean!
+	"""
+	Whether hearing-impaired subtitles are excluded, accepted or required.
+	"""
+	hearingImpairedMode: SubtitleHearingImpairedModeValue!
 	"""
 	Whether forced subtitles are preferred.
 	"""
@@ -37858,6 +37894,11 @@ type SubtitleSearchResult {
 	Whether the subtitle matched the media file hash.
 	"""
 	hashMatched: Boolean!
+	"""
+	Provider configuration whose search returned this result; pass it back
+	in `DownloadSubtitleInput.providerConfigId`.
+	"""
+	providerConfigId: ID
 }
 
 """
@@ -37935,6 +37976,11 @@ type SubtitleSettingsPayload {
 	Maximum subtitle offset correction in seconds.
 	"""
 	syncMaxOffsetSeconds: Int!
+	"""
+	Whether image-based embedded tracks (PGS, VobSub) satisfy a wanted
+	language. Commentary tracks never do.
+	"""
+	countEmbeddedImageSubtitles: Boolean!
 }
 
 """
@@ -46319,6 +46365,11 @@ input UpdateSubtitleSettingsInput {
 	Maximum synchronization offset in seconds.
 	"""
 	syncMaxOffsetSeconds: Int!
+	"""
+	Whether image-based embedded tracks (PGS, VobSub) satisfy a wanted
+	language. Omitted keeps the saved value.
+	"""
+	countEmbeddedImageSubtitles: Boolean
 }
 
 """

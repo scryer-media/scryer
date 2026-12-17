@@ -82,6 +82,8 @@ fn summarize_facts(details: &AnalysisDetails) -> MediaFileAnalysis {
                 name: stream.name.clone(),
                 forced: stream.metadata.disposition.forced == Some(true),
                 default: stream.metadata.disposition.default == Some(true),
+                commentary: stream.metadata.disposition.commentary == Some(true),
+                hearing_impaired: stream.metadata.disposition.hearing_impaired == Some(true),
             })
             .collect(),
         has_multiaudio: audio.len() > 1,

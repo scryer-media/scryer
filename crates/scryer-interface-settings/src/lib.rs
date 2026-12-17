@@ -52,11 +52,7 @@ fn from_subtitle_settings(
         languages: settings
             .languages
             .into_iter()
-            .map(|language| SubtitleLanguagePreferencePayload {
-                code: language.code,
-                hearing_impaired: language.hearing_impaired,
-                forced: language.forced,
-            })
+            .map(SubtitleLanguagePreferencePayload::from)
             .collect(),
         auto_download_on_import: settings.auto_download_on_import,
         minimum_score_series: settings.minimum_score_series,
@@ -68,6 +64,7 @@ fn from_subtitle_settings(
         sync_threshold_series: settings.sync_threshold_series,
         sync_threshold_movie: settings.sync_threshold_movie,
         sync_max_offset_seconds: settings.sync_max_offset_seconds,
+        count_embedded_image_subtitles: settings.count_embedded_image_subtitles,
     }
 }
 

@@ -1607,6 +1607,15 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 validation_json: None,
             },
             SettingDefinitionSeed {
+                category: "subtitles".into(),
+                scope: "system".into(),
+                key_name: "subtitles.count_embedded_image_subtitles".into(),
+                data_type: "boolean".into(),
+                default_value_json: "true".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
                 category: "acquisition".into(),
                 scope: "system".into(),
                 key_name: "acquisition.enabled".into(),

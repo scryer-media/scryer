@@ -60,6 +60,11 @@ pub struct DownloadSubtitleInput {
     pub media_file_id: ID,
     /// Subtitle provider name; null defaults to OpenSubtitles.
     pub provider: Option<String>,
+    /// Provider configuration whose search returned the result
+    /// (`SubtitleSearchResult.providerConfigId`). The download goes through
+    /// that configuration while it is enabled; null or an unusable one falls
+    /// back to the first enabled configuration of the provider.
+    pub provider_config_id: Option<ID>,
     /// Provider-specific subtitle file ID.
     pub provider_file_id: String,
     /// Subtitle language code.
@@ -138,6 +143,9 @@ pub struct SubtitleSearchResult {
     pub download_count: Option<i64>,
     /// Whether the subtitle matched the media file hash.
     pub hash_matched: bool,
+    /// Provider configuration whose search returned this result; pass it back
+    /// in `DownloadSubtitleInput.providerConfigId`.
+    pub provider_config_id: Option<ID>,
 }
 
 /// Why a subtitle search returned the results it did.
@@ -200,6 +208,7 @@ fn from_subtitle_match(
         uploader: result.uploader,
         download_count: result.download_count,
         hash_matched: result.hash_matched,
+        provider_config_id: result.provider_config_id.map(ID),
     }
 }
 
@@ -274,6 +283,7 @@ impl SubtitleMutations {
                 provider_name: input
                     .provider
                     .unwrap_or_else(|| "opensubtitles".to_string()),
+                provider_config_id: input.provider_config_id.map(|id| id.to_string()),
                 provider_file_id: provider_file_id.clone(),
                 language: input.language,
                 forced: input.forced.unwrap_or(false),

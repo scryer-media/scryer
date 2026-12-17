@@ -15,6 +15,10 @@ const SUBTITLES_SYNC_THRESHOLD_MOVIE_KEY: &str = "subtitles.sync_threshold_movie
 const DEFAULT_SYNC_THRESHOLD_SERIES: i64 = 99;
 const DEFAULT_SYNC_THRESHOLD_MOVIE: i64 = 98;
 const SUBTITLES_SYNC_MAX_OFFSET_SECONDS_KEY: &str = "subtitles.sync_max_offset_seconds";
+/// Whether image-based embedded tracks (PGS, VobSub) satisfy a wanted
+/// language. On by default, as before the setting existed.
+const SUBTITLES_COUNT_EMBEDDED_IMAGE_SUBTITLES_KEY: &str =
+    "subtitles.count_embedded_image_subtitles";
 #[derive(Debug, Clone)]
 pub struct SubtitleSettings {
     pub enabled: bool,
@@ -29,6 +33,7 @@ pub struct SubtitleSettings {
     pub sync_threshold_series: i32,
     pub sync_threshold_movie: i32,
     pub sync_max_offset_seconds: i32,
+    pub count_embedded_image_subtitles: bool,
 }
 #[derive(Debug, Clone)]
 pub struct UpdateSubtitleSettings {
@@ -44,6 +49,8 @@ pub struct UpdateSubtitleSettings {
     pub sync_threshold_series: i32,
     pub sync_threshold_movie: i32,
     pub sync_max_offset_seconds: i32,
+    /// `None` keeps the saved value, for clients that predate the setting.
+    pub count_embedded_image_subtitles: Option<bool>,
 }
 fn normalize_subtitle_languages(languages: Vec<SubtitleLanguagePref>) -> Vec<SubtitleLanguagePref> {
     let mut seen = HashSet::new();
@@ -53,7 +60,7 @@ fn normalize_subtitle_languages(languages: Vec<SubtitleLanguagePref>) -> Vec<Sub
         let Some(code) = normalize_subtitle_language_code(&language.code) else {
             continue;
         };
-        let key = format!("{}:{}:{}", code, language.hearing_impaired, language.forced);
+        let key = format!("{}:{:?}:{}", code, language.hearing_impaired, language.forced);
         if seen.insert(key) {
             normalized.push(SubtitleLanguagePref {
                 code,
@@ -63,6 +70,17 @@ fn normalize_subtitle_languages(languages: Vec<SubtitleLanguagePref>) -> Vec<Sub
         }
     }
 
+    // Accept covers both kinds, so an Exclude or Require entry beside an
+    // Accept entry for the same language and kind adds nothing.
+    let accepted = normalized
+        .iter()
+        .filter(|language| language.hearing_impaired == SubtitleHearingImpaired::Accept)
+        .map(|language| (language.code.clone(), language.forced))
+        .collect::<HashSet<_>>();
+    normalized.retain(|language| {
+        language.hearing_impaired == SubtitleHearingImpaired::Accept
+            || !accepted.contains(&(language.code.clone(), language.forced))
+    });
     normalized
 }
 impl AppUseCase {
@@ -124,6 +142,10 @@ impl AppUseCase {
                 .read_setting_i64_value(SUBTITLES_SYNC_MAX_OFFSET_SECONDS_KEY, None)
                 .await?
                 .unwrap_or(60) as i32,
+            count_embedded_image_subtitles: self
+                .read_setting_bool_value(SUBTITLES_COUNT_EMBEDDED_IMAGE_SUBTITLES_KEY, None)
+                .await?
+                .unwrap_or(true),
         })
     }
 }
@@ -238,6 +260,14 @@ impl AppUseCase {
             Some(actor.id.clone()),
         )
         .await?;
+        if let Some(count_embedded_image_subtitles) = input.count_embedded_image_subtitles {
+            self.upsert_system_setting_json(
+                SUBTITLES_COUNT_EMBEDDED_IMAGE_SUBTITLES_KEY,
+                &count_embedded_image_subtitles,
+                Some(actor.id.clone()),
+            )
+            .await?;
+        }
 
         let changed_keys = vec![
             SUBTITLES_ENABLED_KEY.to_string(),
@@ -252,6 +282,7 @@ impl AppUseCase {
             SUBTITLES_SYNC_THRESHOLD_SERIES_KEY.to_string(),
             SUBTITLES_SYNC_THRESHOLD_MOVIE_KEY.to_string(),
             SUBTITLES_SYNC_MAX_OFFSET_SECONDS_KEY.to_string(),
+            SUBTITLES_COUNT_EMBEDDED_IMAGE_SUBTITLES_KEY.to_string(),
         ];
 
         self.emit_configuration_changed_event(

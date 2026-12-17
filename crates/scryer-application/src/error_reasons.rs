@@ -5469,6 +5469,9 @@ pub mod subtitles {
     /// The subtitle artifact expands beyond the 128 MiB limit.
     pub const SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT: &str =
         "SUBTITLES_SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT";
+    /// A subtitle Scryer did not download already sits where the download
+    /// would be saved, and Scryer does not overwrite it.
+    pub const EXISTING_SUBTITLE_NOT_DOWNLOADED: &str = "SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BATCH_SELECTION_INVALID,
@@ -5501,6 +5504,7 @@ pub mod subtitles {
         SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES,
         ARCHIVE_PLUGIN_OUTPUT_ESCAPED_OUTPUT_ROOT,
         SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT,
+        EXISTING_SUBTITLE_NOT_DOWNLOADED,
     ];
 }
 

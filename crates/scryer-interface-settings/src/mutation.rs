@@ -71,11 +71,7 @@ fn from_subtitle_settings(
         languages: settings
             .languages
             .into_iter()
-            .map(|language| SubtitleLanguagePreferencePayload {
-                code: language.code,
-                hearing_impaired: language.hearing_impaired,
-                forced: language.forced,
-            })
+            .map(SubtitleLanguagePreferencePayload::from)
             .collect(),
         auto_download_on_import: settings.auto_download_on_import,
         minimum_score_series: settings.minimum_score_series,
@@ -87,6 +83,7 @@ fn from_subtitle_settings(
         sync_threshold_series: settings.sync_threshold_series,
         sync_threshold_movie: settings.sync_threshold_movie,
         sync_max_offset_seconds: settings.sync_max_offset_seconds,
+        count_embedded_image_subtitles: settings.count_embedded_image_subtitles,
     }
 }
 
@@ -1102,7 +1099,14 @@ impl SettingsMutations {
                         .map(|language| {
                             scryer_application::subtitles::wanted::SubtitleLanguagePref {
                                 code: language.code,
-                                hearing_impaired: language.hearing_impaired.unwrap_or(false),
+                                hearing_impaired: language
+                                    .hearing_impaired_mode
+                                    .map(Into::into)
+                                    .unwrap_or_else(|| {
+                                        scryer_application::subtitles::wanted::SubtitleHearingImpaired::from_legacy_flag(
+                                            language.hearing_impaired.unwrap_or(false),
+                                        )
+                                    }),
                                 forced: language.forced.unwrap_or(false),
                             }
                         })
@@ -1117,6 +1121,7 @@ impl SettingsMutations {
                     sync_threshold_series: input.sync_threshold_series,
                     sync_threshold_movie: input.sync_threshold_movie,
                     sync_max_offset_seconds: input.sync_max_offset_seconds,
+                    count_embedded_image_subtitles: input.count_embedded_image_subtitles,
                 },
             )
             .await

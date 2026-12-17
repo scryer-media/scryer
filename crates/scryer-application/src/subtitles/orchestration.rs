@@ -20,7 +20,9 @@ use crate::subtitles::scoring::{
 use crate::subtitles::search::SubtitleSearchOrchestrator;
 use crate::subtitles::search_backoff::{self, SubtitleSearchBackoff, SubtitleSearchBackoffKey};
 use crate::subtitles::sync;
-use crate::subtitles::wanted::{SubtitleLanguagePref, compute_missing_subtitles_from_streams};
+use crate::subtitles::wanted::{
+    EmbeddedSubtitlePolicy, SubtitleLanguagePref, compute_missing_subtitles_from_streams,
+};
 use crate::{
     AccountQuotaKey, AppError, AppResult, AppUseCase, EstimatedCost, JobKey, JobTriggerSource,
     ParsedReleaseMetadata, RateLimitCooldownAction, RateLimitSignal, SchedulerAdmission,
@@ -112,6 +114,9 @@ fn configured_wanted_languages(settings: &AppSubtitleSettings) -> Vec<String> {
 pub struct DownloadSubtitleForMediaFileRequest {
     pub media_file_id: String,
     pub provider_name: String,
+    /// The provider configuration whose search found the subtitle, when the
+    /// caller knows it.
+    pub provider_config_id: Option<String>,
     pub provider_file_id: String,
     pub language: String,
     pub forced: bool,
@@ -445,10 +450,16 @@ async fn configured_runtime_subtitle_providers(
     }
 }
 
+/// The provider to download through. A subtitle is fetched through the
+/// configuration whose search found it, since two accounts of one provider
+/// type can differ in credentials and quota. When that configuration is gone
+/// or unusable, or the caller does not know it, the first usable
+/// configuration of the provider type is used.
 async fn runtime_subtitle_provider_for_download(
     app: &AppUseCase,
     _settings: &AppSubtitleSettings,
     provider_name: &str,
+    provider_config_id: Option<&str>,
 ) -> AppResult<PluginSubtitleProviderAdapter> {
     let Some(plugin_provider) = app
         .services
@@ -466,15 +477,20 @@ async fn runtime_subtitle_provider_for_download(
         .integrations
         .subtitle_provider_configs
         .available()
-        && let Some(config) = repo
-            .list(Some(provider_name.trim().to_ascii_lowercase()))
-            .await?
-            .into_iter()
-            .find(|config| {
-                config.is_enabled
-                    && config.disabled_until.is_none_or(|until| until <= now)
-                    && plugin_provider.supports_catalog_search_for_provider(&config.provider_type)
-            })
+        && let Some(config) = {
+            let usable = repo
+                .list(Some(provider_name.trim().to_ascii_lowercase()))
+                .await?
+                .into_iter()
+                .filter(|config| {
+                    config.is_enabled
+                        && config.disabled_until.is_none_or(|until| until <= now)
+                        && plugin_provider
+                            .supports_catalog_search_for_provider(&config.provider_type)
+                })
+                .collect::<Vec<_>>();
+            preferred_subtitle_provider_config(usable, provider_config_id)
+        }
     {
         return match app.subtitle_provider_client_for_config(&config).await {
             Ok(client) => {
@@ -496,6 +512,54 @@ async fn runtime_subtitle_provider_for_download(
         crate::error_reasons::subtitles::SUBTITLE_PROVIDER_NOT_NOT_FOUND,
         format!("subtitle provider '{provider_name}' is not configured"),
     ))
+}
+
+/// Where a download for `language` may be saved. Refuses when a recorded
+/// subtitle Scryer did not download sits at any path the download could take,
+/// and otherwise returns the recorded downloads, which the save may overwrite.
+fn check_download_destination(
+    recorded: &[SubtitleDownload],
+    video_path: &Path,
+    language: &str,
+    forced: bool,
+    hearing_impaired: bool,
+) -> AppResult<Vec<PathBuf>> {
+    if let Some(language) = crate::subtitles::normalize_subtitle_language_code(language) {
+        for format in crate::subtitles::extraction::SUPPORTED_SUBTITLE_FORMATS {
+            let candidate = crate::subtitles::download::build_subtitle_path(
+                video_path,
+                &language,
+                format,
+                forced,
+                hearing_impaired,
+            );
+            if recorded.iter().any(|row| {
+                row.source_kind != ExternalSubtitleSourceKind::Downloaded
+                    && stored_path_to_path_buf(&row.file_path) == candidate
+            }) {
+                return Err(crate::subtitles::download::existing_subtitle_refusal(
+                    &candidate,
+                ));
+            }
+        }
+    }
+    Ok(recorded
+        .iter()
+        .filter(|row| row.source_kind == ExternalSubtitleSourceKind::Downloaded)
+        .map(|row| stored_path_to_path_buf(&row.file_path))
+        .collect())
+}
+
+/// The configuration named by `provider_config_id` when it is among `usable`,
+/// otherwise the first usable one.
+fn preferred_subtitle_provider_config(
+    mut usable: Vec<scryer_domain::SubtitleProviderConfig>,
+    provider_config_id: Option<&str>,
+) -> Option<scryer_domain::SubtitleProviderConfig> {
+    let index = provider_config_id
+        .and_then(|id| usable.iter().position(|config| config.id == id))
+        .unwrap_or(0);
+    (index < usable.len()).then(|| usable.swap_remove(index))
 }
 
 /// Consecutive failed searches after which a provider sits out the rest of a
@@ -785,7 +849,8 @@ async fn search_subtitle_providers_reporting(
                 if let Some(circuit) = circuit.as_deref_mut() {
                     circuit.record_success(&provider_config_id);
                 }
-                for result in results {
+                for mut result in results {
+                    result.provider_config_id = Some(provider_config_id.clone());
                     let key = (result.provider.clone(), result.provider_file_id.clone());
                     match merged.get(&key) {
                         Some(existing) if existing.score >= result.score => {}
@@ -1183,6 +1248,7 @@ impl AppUseCase {
         let DownloadSubtitleForMediaFileRequest {
             media_file_id,
             provider_name,
+            provider_config_id,
             provider_file_id,
             language,
             forced,
@@ -1228,8 +1294,26 @@ impl AppUseCase {
         )
         .await?;
         let settings = self.subtitle_settings().await?;
-        let provider =
-            runtime_subtitle_provider_for_download(self, &settings, &provider_name).await?;
+        let file_path = stored_path_to_path_buf(&media_file.file_path);
+        // A subtitle the operator placed (or another tool wrote) where this
+        // download would land is never overwritten. The recorded sidecars
+        // answer that before the provider is asked for the file; the write
+        // itself still refuses an unrecorded file at the destination.
+        let recorded = self
+            .services
+            .workflow
+            .subtitle_downloads
+            .list_for_media_file(&media_file.id)
+            .await?;
+        let replaceable_paths =
+            check_download_destination(&recorded, &file_path, &language, forced, hearing_impaired)?;
+        let provider = runtime_subtitle_provider_for_download(
+            self,
+            &settings,
+            &provider_name,
+            provider_config_id.as_deref(),
+        )
+        .await?;
         let Some(scheduler_lease) = admit_subtitle_provider(
             self,
             &provider,
@@ -1244,7 +1328,6 @@ impl AppUseCase {
             )));
         };
 
-        let file_path = stored_path_to_path_buf(&media_file.file_path);
         let episode_context = media_file_episode_context(self, &title, &media_file).await;
         let download_result = crate::subtitles::download::download_and_save_with_selection(
             &provider,
@@ -1271,6 +1354,7 @@ impl AppUseCase {
                     .archive_extractor_plugin_provider
                     .available()
                     .cloned(),
+                replaceable_paths,
             },
         )
         .await;
@@ -1325,6 +1409,19 @@ impl AppUseCase {
             .subtitle_downloads
             .insert(&record)
             .await?;
+        // The file this download overwrote was an earlier download; its
+        // record now describes the new file's path twice. Keep only the new
+        // record. A path holds one subtitle, so this is at most one row.
+        for superseded in recorded.iter().filter(|row| {
+            row.source_kind == ExternalSubtitleSourceKind::Downloaded
+                && row.file_path == record.file_path
+        }) {
+            self.services
+                .workflow
+                .subtitle_downloads
+                .delete(&superseded.id)
+                .await?;
+        }
 
         let sync_result = maybe_sync_downloaded_subtitle(
             self,
@@ -2276,6 +2373,8 @@ fn embedded_subtitle_streams(
             name: None,
             forced: false,
             default: false,
+            commentary: false,
+            hearing_impaired: false,
         })
         .collect()
 }
@@ -2614,7 +2713,14 @@ async fn search_automatic_subtitles_for_file(
 
     let embedded = embedded_subtitle_streams(mf);
 
-    let missing = compute_missing_subtitles_from_streams(wanted_languages, &existing, &embedded);
+    let missing = compute_missing_subtitles_from_streams(
+        wanted_languages,
+        &existing,
+        &embedded,
+        EmbeddedSubtitlePolicy {
+            count_image_streams: settings.count_embedded_image_subtitles,
+        },
+    );
     if missing.is_empty() {
         return Ok(outcome);
     }
@@ -2666,6 +2772,23 @@ async fn search_automatic_subtitles_for_file(
 
     let file_path = stored_path_to_path_buf(&mf.file_path);
     let episode_context = media_file_episode_context(app, title, mf).await;
+    // Read once for every language of this file, not once per result.
+    let blocklist = app
+        .services
+        .workflow
+        .subtitle_downloads
+        .list_blocklist_for_media_file(&mf.id)
+        .await?;
+    let blocklisted = blocklist
+        .iter()
+        .map(|entry| (entry.provider.as_str(), entry.provider_file_id.as_str()))
+        .collect::<HashSet<_>>();
+    // Only subtitles Scryer downloaded may be overwritten by a new download.
+    let replaceable_paths = existing
+        .iter()
+        .filter(|row| row.source_kind == ExternalSubtitleSourceKind::Downloaded)
+        .map(|row| stored_path_to_path_buf(&row.file_path))
+        .collect::<Vec<_>>();
 
     for lang_pref in &missing {
         if app.restore_coordinator().shutdown_workers.is_cancelled() {
@@ -2677,7 +2800,7 @@ async fn search_automatic_subtitles_for_file(
             mf,
             &episode_context,
             std::slice::from_ref(&lang_pref.code),
-            Some(lang_pref.hearing_impaired),
+            lang_pref.hearing_impaired.provider_filter(),
             include_ai,
             include_machine,
         );
@@ -2712,30 +2835,16 @@ async fn search_automatic_subtitles_for_file(
             }
         };
 
-        // Filter blocklisted results
-        let mut filtered_results = Vec::new();
-        for r in &results {
-            let blocklisted = app
-                .services
-                .workflow
-                .subtitle_downloads
-                .is_blocklisted(&mf.id, &r.provider, &r.provider_file_id)
-                .await?;
-            let unusable =
-                unusable_files.contains(&(r.provider.clone(), r.provider_file_id.clone()));
-            if !blocklisted && !unusable {
-                filtered_results.push(r);
-            }
-        }
-
-        // Pick the best result above min_score
-        let best = filtered_results
+        // Drop blocklisted results and files that proved unusable this cycle.
+        let filtered_results = results
             .iter()
-            .filter(|r| r.score >= min_score)
-            .filter(|r| r.hearing_impaired == lang_pref.hearing_impaired)
-            .filter(|r| r.forced == lang_pref.forced)
-            .max_by_key(|r| r.score)
-            .copied();
+            .filter(|r| {
+                !blocklisted.contains(&(r.provider.as_str(), r.provider_file_id.as_str()))
+                    && !unusable_files.contains(&(r.provider.clone(), r.provider_file_id.clone()))
+            })
+            .collect::<Vec<_>>();
+
+        let best = best_automatic_subtitle(&filtered_results, lang_pref, min_score);
 
         let best = match best {
             Some(b) => b,
@@ -2763,7 +2872,14 @@ async fn search_automatic_subtitles_for_file(
 
         // Download and save
         let download_provider =
-            match runtime_subtitle_provider_for_download(app, &settings, &best.provider).await {
+            match runtime_subtitle_provider_for_download(
+                app,
+                &settings,
+                &best.provider,
+                best.provider_config_id.as_deref(),
+            )
+            .await
+            {
                 Ok(provider) => provider,
                 Err(err) => {
                     warn!(
@@ -2812,6 +2928,7 @@ async fn search_automatic_subtitles_for_file(
                     .archive_extractor_plugin_provider
                     .available()
                     .cloned(),
+                replaceable_paths: replaceable_paths.clone(),
             },
         )
         .await;
@@ -3003,6 +3120,25 @@ async fn search_automatic_subtitles_for_file(
         warn!(%error, media_file_id = %mf.id, "failed to record subtitle search backoff");
     }
     Ok(outcome)
+}
+
+/// The result an automatic search downloads for one wanted language: the
+/// highest score at or above `min_score` among results of the wanted kind.
+/// When hearing-impaired subtitles are accepted, a normal subtitle is
+/// preferred and a hearing-impaired one is taken only when no normal one
+/// qualifies.
+fn best_automatic_subtitle<'a>(
+    results: &[&'a SubtitleMatch],
+    wanted: &SubtitleLanguagePref,
+    min_score: i32,
+) -> Option<&'a SubtitleMatch> {
+    results
+        .iter()
+        .copied()
+        .filter(|r| r.score >= min_score)
+        .filter(|r| r.forced == wanted.forced)
+        .filter(|r| wanted.hearing_impaired.admits(r.hearing_impaired))
+        .max_by_key(|r| (!r.hearing_impaired, r.score))
 }
 
 /// Run a single subtitle search cycle across all monitored titles.

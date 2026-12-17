@@ -51,6 +51,7 @@ fn offered_match(
         uploader: None,
         download_count: None,
         hash_matched: false,
+        provider_config_id: None,
     }
 }
 
@@ -206,6 +207,7 @@ impl crate::SubtitleProviderClient for HealthySubtitleClient {
             uploader: None,
             download_count: None,
             hash_matched: false,
+            provider_config_id: None,
         }])
     }
 
@@ -425,7 +427,7 @@ async fn circuit_fixture_with(
             enabled: true,
             languages: vec![crate::subtitles::wanted::SubtitleLanguagePref {
                 code: "eng".to_string(),
-                hearing_impaired: false,
+                hearing_impaired: crate::subtitles::wanted::SubtitleHearingImpaired::Exclude,
                 forced: false,
             }],
             auto_download_on_import: false,
@@ -438,6 +440,7 @@ async fn circuit_fixture_with(
             sync_threshold_series: 90,
             sync_threshold_movie: 70,
             sync_max_offset_seconds: 60,
+            count_embedded_image_subtitles: None,
         },
     )
     .await

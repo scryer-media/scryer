@@ -343,6 +343,7 @@ impl crate::SubtitleProviderClient for StubSubtitleProviderClient {
             uploader: None,
             download_count: None,
             hash_matched: false,
+            provider_config_id: None,
         }])
     }
 
@@ -619,12 +620,12 @@ async fn seed_fixture(subtitles_enabled: bool, providers: StubProviders) -> Subt
             languages: vec![
                 crate::subtitles::wanted::SubtitleLanguagePref {
                     code: "swe".to_string(),
-                    hearing_impaired: false,
+                    hearing_impaired: crate::subtitles::wanted::SubtitleHearingImpaired::Exclude,
                     forced: false,
                 },
                 crate::subtitles::wanted::SubtitleLanguagePref {
                     code: "eng".to_string(),
-                    hearing_impaired: false,
+                    hearing_impaired: crate::subtitles::wanted::SubtitleHearingImpaired::Exclude,
                     forced: false,
                 },
             ],
@@ -638,6 +639,7 @@ async fn seed_fixture(subtitles_enabled: bool, providers: StubProviders) -> Subt
             sync_threshold_series: 90,
             sync_threshold_movie: 70,
             sync_max_offset_seconds: 60,
+            count_embedded_image_subtitles: None,
         },
     )
     .await
@@ -745,6 +747,7 @@ fn download_request(media_file_id: &str) -> DownloadSubtitleForMediaFileRequest 
     DownloadSubtitleForMediaFileRequest {
         media_file_id: media_file_id.to_string(),
         provider_name: STUB_PROVIDER_TYPE.to_string(),
+        provider_config_id: None,
         provider_file_id: "stub-file-1".to_string(),
         language: "eng".to_string(),
         forced: false,
@@ -1272,6 +1275,7 @@ async fn search_falls_back_to_english_when_no_language_is_configured() {
                 sync_threshold_series: 90,
                 sync_threshold_movie: 70,
                 sync_max_offset_seconds: 60,
+                count_embedded_image_subtitles: None,
             },
         )
         .await
@@ -1738,7 +1742,7 @@ async fn subtitle_batch_rechecks_current_settings_and_file_state_after_waiting()
         &vec![crate::subtitles::wanted::SubtitleLanguagePref {
             code: "eng".into(),
             forced: false,
-            hearing_impaired: false,
+            hearing_impaired: crate::subtitles::wanted::SubtitleHearingImpaired::Exclude,
         }],
         None,
     )
@@ -1784,7 +1788,7 @@ async fn subtitle_batch_applies_forced_preferences() {
         &vec![crate::subtitles::wanted::SubtitleLanguagePref {
             code: "swe".into(),
             forced: true,
-            hearing_impaired: false,
+            hearing_impaired: crate::subtitles::wanted::SubtitleHearingImpaired::Exclude,
         }],
         None,
     )
@@ -2089,7 +2093,7 @@ fn backoff_epoch() -> chrono::DateTime<Utc> {
 fn wanted(code: &str) -> crate::subtitles::wanted::SubtitleLanguagePref {
     crate::subtitles::wanted::SubtitleLanguagePref {
         code: code.to_string(),
-        hearing_impaired: false,
+        hearing_impaired: crate::subtitles::wanted::SubtitleHearingImpaired::Exclude,
         forced: false,
     }
 }

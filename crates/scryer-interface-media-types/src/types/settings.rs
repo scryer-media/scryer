@@ -7,15 +7,70 @@ use super::{
 use async_graphql::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Whether a wanted subtitle language takes hearing-impaired subtitles.
+pub enum SubtitleHearingImpairedModeValue {
+    /// Only subtitles that are not hearing-impaired.
+    Exclude,
+    /// Either kind; a normal subtitle is preferred and a hearing-impaired one
+    /// is taken when nothing else is found.
+    Accept,
+    /// Only hearing-impaired subtitles.
+    Require,
+}
+
+impl From<scryer_application::subtitles::wanted::SubtitleHearingImpaired>
+    for SubtitleHearingImpairedModeValue
+{
+    fn from(mode: scryer_application::subtitles::wanted::SubtitleHearingImpaired) -> Self {
+        use scryer_application::subtitles::wanted::SubtitleHearingImpaired as Mode;
+        match mode {
+            Mode::Exclude => Self::Exclude,
+            Mode::Accept => Self::Accept,
+            Mode::Require => Self::Require,
+        }
+    }
+}
+
+impl From<SubtitleHearingImpairedModeValue>
+    for scryer_application::subtitles::wanted::SubtitleHearingImpaired
+{
+    fn from(mode: SubtitleHearingImpairedModeValue) -> Self {
+        match mode {
+            SubtitleHearingImpairedModeValue::Exclude => Self::Exclude,
+            SubtitleHearingImpairedModeValue::Accept => Self::Accept,
+            SubtitleHearingImpairedModeValue::Require => Self::Require,
+        }
+    }
+}
+
 #[derive(SimpleObject, Clone)]
 /// Subtitle language preference with hearing-impaired and forced flags.
 pub struct SubtitleLanguagePreferencePayload {
     /// Language code.
     pub code: String,
-    /// Whether hearing-impaired subtitles are preferred.
+    /// Whether only hearing-impaired subtitles are wanted (the REQUIRE mode).
+    /// `hearingImpairedMode` also tells EXCLUDE from ACCEPT.
     pub hearing_impaired: bool,
+    /// Whether hearing-impaired subtitles are excluded, accepted or required.
+    pub hearing_impaired_mode: SubtitleHearingImpairedModeValue,
     /// Whether forced subtitles are preferred.
     pub forced: bool,
+}
+
+impl From<scryer_application::subtitles::wanted::SubtitleLanguagePref>
+    for SubtitleLanguagePreferencePayload
+{
+    fn from(language: scryer_application::subtitles::wanted::SubtitleLanguagePref) -> Self {
+        Self {
+            code: language.code,
+            hearing_impaired: language.hearing_impaired
+                == scryer_application::subtitles::wanted::SubtitleHearingImpaired::Require,
+            hearing_impaired_mode: language.hearing_impaired.into(),
+            forced: language.forced,
+        }
+    }
 }
 
 #[derive(SimpleObject, Clone)]
@@ -45,6 +100,9 @@ pub struct SubtitleSettingsPayload {
     pub sync_threshold_movie: i32,
     /// Maximum subtitle offset correction in seconds.
     pub sync_max_offset_seconds: i32,
+    /// Whether image-based embedded tracks (PGS, VobSub) satisfy a wanted
+    /// language. Commentary tracks never do.
+    pub count_embedded_image_subtitles: bool,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1548,8 +1606,11 @@ impl PublicUrlErrorCodeValue {
 pub struct SubtitleLanguagePreferenceInput {
     /// BCP 47 or provider language code.
     pub code: String,
-    /// Whether hearing-impaired subtitles are preferred.
+    /// Whether only hearing-impaired subtitles are wanted. Read only when
+    /// `hearingImpairedMode` is omitted: true is REQUIRE, false is EXCLUDE.
     pub hearing_impaired: Option<bool>,
+    /// Whether hearing-impaired subtitles are excluded, accepted or required.
+    pub hearing_impaired_mode: Option<SubtitleHearingImpairedModeValue>,
     /// Whether forced subtitles are preferred.
     pub forced: Option<bool>,
 }
@@ -1810,6 +1871,9 @@ pub struct UpdateSubtitleSettingsInput {
     pub sync_threshold_movie: i32,
     /// Maximum synchronization offset in seconds.
     pub sync_max_offset_seconds: i32,
+    /// Whether image-based embedded tracks (PGS, VobSub) satisfy a wanted
+    /// language. Omitted keeps the saved value.
+    pub count_embedded_image_subtitles: Option<bool>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

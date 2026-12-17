@@ -2202,6 +2202,8 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
                     name: None,
                     forced: false,
                     default: true,
+                    commentary: false,
+                    hearing_impaired: false,
                 },
                 crate::SubtitleStreamDetail {
                     codec: Some("subrip".into()),
@@ -2209,6 +2211,8 @@ Pattern: Bonus/Bonus {sp,1-3,+4}.mp4
                     name: None,
                     forced: false,
                     default: false,
+                    commentary: false,
+                    hearing_impaired: false,
                 },
             ],
             ..Default::default()

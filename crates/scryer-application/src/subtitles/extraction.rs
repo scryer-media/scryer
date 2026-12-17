@@ -18,7 +18,7 @@ const MAX_ARTIFACT_BYTES: usize = 64 * 1024 * 1024;
 const MAX_EXPANDED_BYTES: usize = 128 * 1024 * 1024;
 const MAX_ARCHIVE_FILES: usize = 512;
 
-const SUPPORTED_SUBTITLE_FORMATS: &[&str] = &["srt", "ass", "ssa", "vtt", "sub", "idx"];
+pub(crate) const SUPPORTED_SUBTITLE_FORMATS: &[&str] = &["srt", "ass", "ssa", "vtt", "sub", "idx"];
 
 #[derive(Debug, Clone, Default)]
 pub struct SubtitleExtractionContext {

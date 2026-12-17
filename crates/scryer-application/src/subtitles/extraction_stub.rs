@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::provider::SubtitleFile;
 use crate::{AppError, AppResult, ArchiveExtractorPluginProvider};
 
-const SUPPORTED_SUBTITLE_FORMATS: &[&str] = &["srt", "ass", "ssa", "vtt", "sub", "idx"];
+pub(crate) const SUPPORTED_SUBTITLE_FORMATS: &[&str] = &["srt", "ass", "ssa", "vtt", "sub", "idx"];
 
 #[derive(Debug, Clone, Default)]
 pub struct SubtitleExtractionContext {
