@@ -22,7 +22,7 @@ application-updater = { git = "https://github.com/scryer-media/application-updat
 scryer-application = { path = "../scryer-application", features = ["runtime"] }
 # The transcode worker Scryer runs as its own child for "Transcode on this
 # machine" (`__transcode-worker`); tests also start it over SSH.
-scryer-transcode-worker = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "f80c9638ac6c842aa5cc02a9a99c4de615f8c504" }
+scryer-transcode-worker = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "4df3c9eac5042b08bc4fc5f19c5855dc292dacd2" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-interface = { path = "../scryer-interface" }
 scryer-infrastructure-acquisition = { path = "../scryer-infrastructure-acquisition" }
