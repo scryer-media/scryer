@@ -420,7 +420,7 @@ pub enum UiPaletteValue {
     Dusk,
     /// Sea teal, light or dark; layered waves in the Glass style.
     Lagoon,
-    /// Yellow, cyan and hot pink on a night violet; a drifting neon honeycomb in the Glass style.
+    /// Yellow and green with cyan and hot pink sparks on a green night; a drifting neon honeycomb in the Glass style.
     Psychosis,
     /// Cyan and magenta; a drifting neon honeycomb in the Glass style.
     Neon,

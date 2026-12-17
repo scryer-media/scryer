@@ -1138,16 +1138,17 @@ html.dark[data-palette="LAGOON"] {
 /* The honeycomb palettes, made for Glass: neon cells drift over a dark or
    pale ground (components/root/glass-honeycomb-wallpaper.tsx draws them). */
 
-/* Psychosis: yellow, cyan and hot pink on a night violet, dark only. */
+/* Psychosis: yellow and green, with cyan and hot pink sparks, on a green
+   night; dark only. */
 html.dark[data-palette="PSYCHOSIS"] {
-  --palette-page: #0d0717;
-  --palette-surface: #1a1027;
-  --palette-ink: #f4eefc;
+  --palette-page: #06110c;
+  --palette-surface: #0f2119;
+  --palette-ink: #eefcf3;
   --scry-accent: #f9e900;
   /* The accent is too light for white text. */
-  --palette-on-accent: #0d0717;
+  --palette-on-accent: #06110c;
   --scry-accent-rgb: 249, 233, 0;
-  --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
+  --scry-accent2: #2bff88;
   --scry-accent-text: color-mix(in srgb, var(--scry-accent) 60%, white);
   --scry-muted: color-mix(in srgb, var(--palette-ink) 62%, transparent);
 }
@@ -1369,8 +1370,8 @@ html[data-style="GLASS"]:is(
 }
 
 html.dark[data-palette="PSYCHOSIS"] {
-  --honeycomb-ground-from: #07040f;
-  --honeycomb-ground-to: #1a0a2c;
+  --honeycomb-ground-from: #030b07;
+  --honeycomb-ground-to: #0a2014;
 }
 
 html[data-palette="NEON"] {
