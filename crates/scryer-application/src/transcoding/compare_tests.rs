@@ -274,3 +274,36 @@ fn a_running_comparison_shows_how_far_its_worker_has_encoded() {
     store.encoded("w1", &id, COMPARE_RUN, COMPARE_LENGTH_US * 3);
     assert_eq!(encoded(), COMPARE_LENGTH_US as f64 / 1_000_000.0);
 }
+
+#[test]
+fn only_a_users_own_running_comparison_is_taken_to_stop_it() {
+    let store = Comparisons::default();
+    let id = compare_id();
+    store.replace("user-a", comparison(&id, "w1"));
+
+    // Another user, and another comparison's id, take nothing.
+    assert!(store.take_running("user-b", None).is_none());
+    assert!(store.take_running("user-b", Some(&id)).is_none());
+    assert!(store.take_running("user-a", Some(&compare_id())).is_none());
+    assert!(store.view_of("user-a").is_some());
+
+    let taken = store.take_running("user-a", Some(&id)).expect("taken");
+    assert_eq!(taken.id, id);
+    assert!(store.view_of("user-a").is_none());
+    assert!(store.worker_of(&id).is_none(), "its id is forgotten too");
+
+    // One that has ended is kept, so its result can still be read.
+    let ended = compare_id();
+    store.replace("user-a", comparison(&ended, "w1"));
+    let failed = Ending::Failed {
+        reason: refusal::NO_ANSWER.to_string(),
+        error_output: None,
+    };
+    assert!(store.end(Some("w1"), &ended, failed));
+    assert!(store.take_running("user-a", None).is_none());
+    assert!(store.take_running("user-a", Some(&ended)).is_none());
+    assert_eq!(
+        store.view_of("user-a").map(|view| view.state),
+        Some(ComparisonState::Failed)
+    );
+}

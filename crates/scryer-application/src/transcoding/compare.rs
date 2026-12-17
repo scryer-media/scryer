@@ -234,6 +234,21 @@ impl Comparisons {
         inner.by_user.remove(&user)
     }
 
+    /// Take the user's comparison out while it still runs: the one `id`
+    /// names, or whichever it has when `id` is `None`.
+    fn take_running(&self, user_id: &str, id: Option<&str>) -> Option<Comparison> {
+        let mut inner = self.lock();
+        let running = inner.by_user.get(user_id).is_some_and(|comparison| {
+            comparison.state == ComparisonState::Running && id.is_none_or(|id| comparison.id == id)
+        });
+        if !running {
+            return None;
+        }
+        let comparison = inner.by_user.remove(user_id)?;
+        inner.users.remove(&comparison.id);
+        Some(comparison)
+    }
+
     fn worker_of(&self, id: &str) -> Option<String> {
         let inner = self.lock();
         let user = inner.users.get(id)?;
@@ -591,10 +606,24 @@ impl AppUseCase {
             size: u64::try_from(file.size_bytes).unwrap_or(0),
         };
         let mapped = self.comparison_mapped_source(&worker_id, &source).await;
-        let slot = self
-            .hold_transcode_trial_slot(&worker_id)
-            .await
-            .map_err(unavailable_refusal)?;
+        // The actor's own comparison that still runs is stopped for this
+        // one. On the same machine this one takes over its hold, so no job
+        // is given to the machine between the two.
+        let queue = self.transcode_queue();
+        let mut held = None;
+        if let Some(mut running) = queue.compares.take_running(&actor.id, None) {
+            if running.worker_id == worker_id {
+                held = running.slot.take();
+            }
+            self.drop_comparison(running).await;
+        }
+        let slot = match held {
+            Some(slot) => slot,
+            None => self
+                .hold_transcode_trial_slot(&worker_id)
+                .await
+                .map_err(unavailable_refusal)?,
+        };
         let id = format!("{COMPARE_PREFIX}{}", uuid::Uuid::new_v4());
         let comparison = Comparison {
             id: id.clone(),
@@ -609,7 +638,6 @@ impl AppUseCase {
             slot: Some(slot),
         };
         let view = comparison.view();
-        let queue = self.transcode_queue();
         if let Some(old) = queue.compares.replace(&actor.id, comparison) {
             self.drop_comparison(old).await;
         }
@@ -633,6 +661,24 @@ impl AppUseCase {
             app.comparison_timed_out(&id).await;
         });
         Ok(view)
+    }
+
+    /// Stop the actor's comparison `id` while it runs: its worker stops the
+    /// pass and is let go, and the comparison and its files are removed.
+    /// Returns whether one was stopped; one that has ended is left as it is.
+    pub async fn cancel_transcode_comparison(&self, actor: &User, id: &str) -> AppResult<bool> {
+        self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
+            .await?;
+        let Some(comparison) = self
+            .transcode_queue()
+            .compares
+            .take_running(&actor.id, Some(id))
+        else {
+            return Ok(false);
+        };
+        info!(worker_id = %comparison.worker_id, comparison = id, "a comparison was cancelled");
+        self.drop_comparison(comparison).await;
+        Ok(true)
     }
 
     /// The actor's comparison, if it has one.

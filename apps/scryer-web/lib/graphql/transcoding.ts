@@ -502,6 +502,11 @@ export const startTranscodeComparisonMutation = `mutation StartTranscodeComparis
   }
 }`;
 
+/** Stop the viewer's running comparison; whether one was stopped. */
+export const cancelTranscodeComparisonMutation = `mutation CancelTranscodeComparison($id: ID!) {
+  cancelTranscodeComparison(id: $id)
+}`;
+
 /** A title's files, as the comparison's file choice shows them. */
 export const transcodeComparisonFilesQuery = `query TranscodeComparisonFiles($id: ID!) {
   title(id: $id) {

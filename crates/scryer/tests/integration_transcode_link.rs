@@ -3003,7 +3003,7 @@ async fn a_comparison_runs_on_scryers_own_worker_and_the_next_one_replaces_it() 
             &admin,
             ComparisonRequest {
                 start_seconds: -1.0,
-                ..request
+                ..request.clone()
             },
         )
         .await
@@ -3021,6 +3021,68 @@ async fn a_comparison_runs_on_scryers_own_worker_and_the_next_one_replaces_it() 
         Some(second.id),
         "a refused comparison replaces nothing"
     );
+
+    // From here the stand-in holds each of a comparison's commands until the
+    // gate file exists, so a comparison stays running for as long as the
+    // test needs it to.
+    let gate = tools.path().join("gate");
+    let held = std::fs::read_to_string(&ffmpeg).expect("stand-in").replace(
+        "*\"-f mp4 \"*)\n",
+        &format!(
+            "*\"-f mp4 \"*)\n  while [ ! -e '{}' ]; do sleep 0.05; done\n",
+            gate.display()
+        ),
+    );
+    std::fs::write(&ffmpeg, held).expect("stand-in rewritten");
+    let start = |request: ComparisonRequest| {
+        let ctx = &ctx;
+        let admin = &admin;
+        async move { ctx.app.start_transcode_comparison(admin, request).await }
+    };
+    let third = start(request.clone()).await.expect("a held one starts");
+    assert_eq!(third.state, ComparisonState::Running);
+
+    // The actor's next comparison stops the one still running and takes its
+    // machine: it is not refused as a machine that is already testing.
+    let fourth = start(request.clone())
+        .await
+        .expect("a running comparison is replaced");
+    assert_ne!(fourth.id, third.id);
+    assert!(
+        !ctx.app
+            .cancel_transcode_comparison(&admin, &third.id)
+            .await
+            .expect("cancel"),
+        "the replaced one is no longer there to stop"
+    );
+
+    // A running comparison is stopped, and nothing of it is kept.
+    assert!(
+        ctx.app
+            .cancel_transcode_comparison(&admin, &fourth.id)
+            .await
+            .expect("cancel")
+    );
+    assert!(
+        ctx.app
+            .transcode_comparison(&admin)
+            .await
+            .expect("read")
+            .is_none()
+    );
+    assert!(
+        !ctx.app
+            .cancel_transcode_comparison(&admin, &fourth.id)
+            .await
+            .expect("cancel"),
+        "it is stopped once"
+    );
+
+    // The machine is free at once: the next comparison starts, and ends
+    // when the gate opens.
+    let fifth = start(request).await.expect("the machine is free again");
+    std::fs::write(&gate, b"").expect("gate opened");
+    assert_eq!(ended(fifth.id.clone()).await.state, ComparisonState::Ready);
 
     ctx.app.stop_transcoding_for_shutdown().await;
     stop.cancel();

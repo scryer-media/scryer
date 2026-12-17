@@ -931,8 +931,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A profile's encode is compared with its source through
     // `transcodeComparison`: 252.
     assert!(query_field_names.contains(&"transcodeComparison"));
+    // A title's poster and background are chosen among `titleArtwork`: 253.
+    assert!(query_field_names.contains(&"titleArtwork"));
+    // The script settings show which interpreters the host can run through
+    // `scriptInterpreterAvailability`: 254.
+    assert!(query_field_names.contains(&"scriptInterpreterAvailability"));
     assert_eq!(
-        query_field_count, 252,
+        query_field_count, 254,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1199,8 +1204,15 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Comparing a profile's encode with its source adds
     // `startTranscodeComparison`: 370->371.
     assert!(mutation_field_names.contains(&"startTranscodeComparison"));
+    // Stopping a running comparison adds `cancelTranscodeComparison`:
+    // 371->372.
+    assert!(mutation_field_names.contains(&"cancelTranscodeComparison"));
+    // Choosing a title's artwork and clearing the choice add
+    // `setTitleArtwork` and `clearTitleArtworkChoice`: 372->374.
+    assert!(mutation_field_names.contains(&"setTitleArtwork"));
+    assert!(mutation_field_names.contains(&"clearTitleArtworkChoice"));
     assert_eq!(
-        mutation_field_count, 371,
+        mutation_field_count, 374,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2062,9 +2074,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Comparing a profile's encode with its source adds
     // TranscodeComparisonPayload, TranscodeComparisonInput and
     // TranscodeComparisonState (listed with the counts below): 1323.
+    // Choosing a title's artwork adds TitleArtworkPayload,
+    // TitleArtworkOption, SetTitleArtworkInput, ClearTitleArtworkChoiceInput
+    // and TitleArtworkKindValue, and the script interpreters the host can
+    // run add ScriptInterpreterAvailabilityPayload,
+    // ScriptInterpreterAvailability and ScriptInterpreterStatusValue: 1331.
     assert_eq!(
         public_types.len(),
-        1323,
+        1331,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2223,7 +2240,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"OverlayShippedTemplate"));
     // TranscodeComparisonPayload: 696->697.
     assert!(public_type_names.contains(&"TranscodeComparisonPayload"));
-    assert_eq!(kind_count("OBJECT"), 697);
+    // The artwork choice and the script interpreters add two objects each:
+    // 697->701.
+    assert_eq!(kind_count("OBJECT"), 701);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2263,7 +2282,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Rav1eSettingsInput goes with the encoder in the Scryer process: 305.
     // TranscodeComparisonInput: 305->306.
     assert!(public_type_names.contains(&"TranscodeComparisonInput"));
-    assert_eq!(kind_count("INPUT_OBJECT"), 306);
+    // SetTitleArtworkInput and ClearTitleArtworkChoiceInput: 306->308.
+    assert_eq!(kind_count("INPUT_OBJECT"), 308);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2337,7 +2357,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"UiStyleValue"));
     // TranscodeComparisonState: 307->308.
     assert!(public_type_names.contains(&"TranscodeComparisonState"));
-    assert_eq!(kind_count("ENUM"), 308);
+    // TitleArtworkKindValue and ScriptInterpreterStatusValue: 308->310.
+    assert_eq!(kind_count("ENUM"), 310);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

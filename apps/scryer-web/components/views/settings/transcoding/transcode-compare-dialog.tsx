@@ -6,6 +6,7 @@ import {
   Pause,
   Play,
   SplitSquareHorizontal,
+  X,
 } from "lucide-react";
 import * as React from "react";
 import { useClient } from "urql";
@@ -31,6 +32,7 @@ import {
 } from "@/components/ui/select";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
+  cancelTranscodeComparisonMutation,
   startTranscodeComparisonMutation,
   transcodeComparisonFilesQuery,
   transcodeComparisonQuery,
@@ -151,6 +153,38 @@ export function TranscodeCompareDialog({
     return found?.state === "RUNNING";
   }, [client]);
   const poller = useBackoffPoller(POLL_DELAYS_MS, read);
+
+  // The comparison still running here, which is stopped when the dialog
+  // goes away: nothing else shows its result, and it holds its machine.
+  const runningId = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    runningId.current = comparison?.state === "RUNNING" ? comparison.id : null;
+  }, [comparison]);
+  const stop = React.useCallback(
+    (comparisonId: string) =>
+      client
+        .mutation<{ cancelTranscodeComparison?: boolean | null }>(
+          cancelTranscodeComparisonMutation,
+          { id: comparisonId },
+        )
+        .toPromise(),
+    [client],
+  );
+  React.useEffect(
+    () => () => {
+      if (runningId.current) void stop(runningId.current);
+    },
+    [stop],
+  );
+  const cancel = async () => {
+    if (comparison?.state !== "RUNNING") return;
+    const { error } = await stop(comparison.id);
+    if (error) {
+      setRefusal(transcodeErrorMessage(error, t, t("status.failedToUpdate")));
+      return;
+    }
+    setComparison((last) => (last?.id === comparison.id ? null : last));
+  };
 
   const startSeconds = parseStartSeconds(start);
   const chosen = machines?.find((entry) => entry.value === machine) ?? null;
@@ -311,7 +345,7 @@ export function TranscodeCompareDialog({
               </Select>
             )}
           </div>
-          <div className="flex items-end lg:col-span-2">
+          <div className="flex items-end gap-2 lg:col-span-2">
             <Button
               id={field("run")}
               type="button"
@@ -321,6 +355,17 @@ export function TranscodeCompareDialog({
               <Play className="h-4 w-4" />
               {t("transcoding.compare.run")}
             </Button>
+            {comparison?.state === "RUNNING" ? (
+              <Button
+                id={field("cancel")}
+                type="button"
+                variant="outline"
+                onClick={() => void cancel()}
+              >
+                <X className="h-4 w-4" />
+                {t("label.cancel")}
+              </Button>
+            ) : null}
           </div>
         </div>
         <div id={field("result")} role="status">

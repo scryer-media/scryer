@@ -1069,6 +1069,22 @@ impl TranscodeProfileMutations {
         .map_err(to_gql_error)
     }
 
+    /// Stop the viewer's comparison while it runs: the machine stops the
+    /// encode and is free again, and the comparison is removed. Returns
+    /// whether one was stopped; `false` when the viewer has no running
+    /// comparison with that id.
+    async fn cancel_transcode_comparison(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The comparison to stop.")] id: ID,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.cancel_transcode_comparison(&actor, id.as_str())
+            .await
+            .map_err(to_gql_error)
+    }
+
     /// Delete a transcode profile no quality profile names.
     async fn delete_transcode_profile(
         &self,
