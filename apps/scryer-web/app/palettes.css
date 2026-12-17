@@ -1550,12 +1550,27 @@ html[data-style="GLASS"]
      the centre of the page while there is room for a matching gutter on the
      right, and gives that gutter up first as the page narrows. */
   html[data-style="GLASS"] [data-slot="facet-settings-subnav"] + div {
-    padding-right: clamp(0px, calc(100cqw - 1168px), 248px);
+    --facet-gutter: clamp(0px, calc(100cqw - 1168px), 248px);
+    position: relative;
+    padding-right: var(--facet-gutter);
   }
 }
 
 /* The facet settings save bar floats as a pane across the bottom of the
    form only, lined up with the form's edges. */
+html[data-style="GLASS"] [data-slot="facet-footer"]:has(> *) {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: var(--facet-gutter, 0px);
+  z-index: 10;
+}
+
+html[data-style="GLASS"]
+  [data-slot="facet-settings-scroll"]:has(+ [data-slot="facet-footer"] > *) {
+  padding-bottom: 88px;
+}
+
 html[data-style="GLASS"] [data-slot="facet-footer"] > div {
   padding: 0 16px 12px;
   border-color: transparent;
@@ -2034,11 +2049,14 @@ html[data-style="GLASS"]
 }
 
 /* Their fill is faint, so they frost what is behind them and stay legible
-   where they stand on the wallpaper. */
+   where they stand on the wallpaper. Toggle groups are one control too. */
 html[data-style="GLASS"]
-  [data-slot="button"]:is(
-    [data-variant="outline"],
-    [data-variant="secondary"]
+  :is(
+    :is([data-slot="button"], [data-slot="popover-trigger"]):is(
+      [data-variant="outline"],
+      [data-variant="secondary"]
+    ),
+    [data-slot="toggle-group"]
   ) {
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
@@ -2047,9 +2065,12 @@ html[data-style="GLASS"]
 /* Outside a pane there is nothing under them but the wallpaper, so they
    carry the pane tint beneath their fill. */
 html[data-style="GLASS"]
-  [data-slot="button"]:is(
-    [data-variant="outline"],
-    [data-variant="secondary"]
+  :is(
+    :is([data-slot="button"], [data-slot="popover-trigger"]):is(
+      [data-variant="outline"],
+      [data-variant="secondary"]
+    ),
+    [data-slot="toggle-group"]
   ):not(
     :is(
         [data-slot="card"],

@@ -58,6 +58,8 @@ const ToggleGroup = React.forwardRef<
 >(({ className, variant, size, ...props }, ref) => (
   <ToggleGroupPrimitive.Root
     ref={ref}
+    data-slot="toggle-group"
+    data-variant={variant ?? "default"}
     className={cn(toggleGroupVariants({ variant, size }), className)}
     {...props}
   />
