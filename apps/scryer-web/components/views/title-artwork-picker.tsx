@@ -285,26 +285,29 @@ function TitleArtworkPickerBody({
             ))}
           </TabsList>
         </div>
-        <fieldset
-          disabled={busy !== null}
-          aria-busy={activeTab?.status === "loading"}
-          className="min-h-0 min-w-0 flex-1 overflow-y-auto px-5 py-3"
-        >
-          <TitleArtworkTabBody
-            kind={kind}
-            tab={activeTab}
-            pendingId={pendingId}
-            filter={filters[kind] ?? TITLE_ARTWORK_ALL_LANGUAGES}
-            onFilterChange={(filter) =>
-              setFilters((current) => ({ ...current, [kind]: filter }))
-            }
-            onSelect={(id) => {
-              setActionError(null);
-              setPending((current) => ({ ...current, [kind]: id }));
-            }}
-            onRetry={() => void load(kind)}
-          />
-        </fieldset>
+        {/* The div scrolls: a fieldset does not clip its positioned children. */}
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-5 py-3">
+          <fieldset
+            disabled={busy !== null}
+            aria-busy={activeTab?.status === "loading"}
+            className="min-w-0"
+          >
+            <TitleArtworkTabBody
+              kind={kind}
+              tab={activeTab}
+              pendingId={pendingId}
+              filter={filters[kind] ?? TITLE_ARTWORK_ALL_LANGUAGES}
+              onFilterChange={(filter) =>
+                setFilters((current) => ({ ...current, [kind]: filter }))
+              }
+              onSelect={(id) => {
+                setActionError(null);
+                setPending((current) => ({ ...current, [kind]: id }));
+              }}
+              onRetry={() => void load(kind)}
+            />
+          </fieldset>
+        </div>
       </Tabs>
 
       <div className="flex shrink-0 flex-col gap-2 border-t border-[var(--scry-border)] px-5 py-3">

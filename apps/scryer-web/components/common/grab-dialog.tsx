@@ -553,234 +553,235 @@ export function GrabDialog({
             </div>
           </div>
 
-          <fieldset
-            disabled={locked}
-            className="max-h-[62vh] min-h-0 min-w-0 space-y-4 overflow-y-auto px-4 py-4 sm:px-5"
-          >
-            <ReleaseSummary releases={releases} />
-            {loadingRouting ? (
-              <p className="text-xs text-[var(--scry-muted2)]">
-                {t("grabDialog.routing.loading")}
-              </p>
-            ) : null}
-            {groups.map((group, index) => (
-              <section
-                key={group.id}
-                className="space-y-2 rounded-lg border border-[var(--scry-border2)] p-3"
-              >
-                {groups.length > 1 ? (
-                  <p className="text-xs text-[var(--scry-muted2)]">
-                    {t(
-                      group.rows.length === 1
-                        ? "grabDialog.routing.single"
-                        : "grabDialog.routing.group",
-                      { count: group.rows.length },
-                    )}
-                  </p>
-                ) : null}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <LabelledField label={t("grabDialog.client")}>
-                    <Select
-                      value={selectedGrabClientKey(group)}
-                      disabled={
-                        locked ||
-                        loadingRouting ||
-                        group.clients.some((item) => item.mapped)
-                      }
-                      onValueChange={(key) =>
-                        setGroups((current) =>
-                          current.map((item) => {
-                            const choice = item.clients.find(
-                              (client) => grabClientKey(client) === key,
-                            );
-                            return item.id === group.id && choice
-                              ? {
-                                  ...item,
-                                  clientId: choice.id,
-                                  category: choice.category ?? "",
-                                }
-                              : item;
-                          }),
-                        )
-                      }
-                    >
-                      <SelectTrigger
-                        id={`grab-dialog-client-${index}`}
-                        aria-label={t("grabDialog.client")}
-                        className="w-full"
-                      >
-                        <SelectValue
-                          placeholder={t("grabDialog.client.placeholder")}
-                        />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {group.clients.map((item) => (
-                          <SelectItem
-                            key={grabClientKey(item)}
-                            value={grabClientKey(item)}
-                          >
-                            {group.clients.some(
-                              (other) => other !== item && other.id === item.id,
-                            ) && item.category
-                              ? `${item.name} · ${item.category}`
-                              : item.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </LabelledField>
-                  <CategoryField
-                    clientId={group.clientId}
-                    category={group.category}
-                    disabled={locked}
-                    index={index}
-                    onChange={(category) =>
-                      setGroups((current) =>
-                        current.map((item) =>
-                          item.id === group.id ? { ...item, category } : item,
-                        ),
-                      )
-                    }
-                  />
-                </div>
-                {[
-                  ...new Set(
-                    group.rows
-                      .flatMap((row) => [row.plainError, row.assignedError])
-                      .filter(Boolean),
-                  ),
-                ].map((error) => (
-                  <p
-                    key={error}
-                    role="alert"
-                    className="text-xs text-[var(--scry-danger-text-soft)]"
-                  >
-                    {error}
-                  </p>
-                ))}
-              </section>
-            ))}
-
-            <section className="space-y-2">
-              <h3 className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
-                {t(
-                  titleQuery.trim()
-                    ? "grabDialog.assign.label"
-                    : "grabDialog.assign.suggested",
-                )}
-              </h3>
-              <div
-                data-slot="input-group"
-                className="flex items-center gap-2 rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3"
-              >
-                <Search className="h-3.5 w-3.5 shrink-0 text-[var(--scry-faint)]" />
-                <Input
-                  id="grab-dialog-title-query"
-                  value={titleQuery}
-                  onChange={(event) => setTitleQuery(event.target.value)}
-                  placeholder={t("grabDialog.assign.placeholder")}
-                  aria-label={t("grabDialog.assign.label")}
-                  className="h-10 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
-                />
-                <span className="shrink-0 whitespace-nowrap text-[11px] text-[var(--scry-faint)]">
-                  {t("grabDialog.assign.count", {
-                    shown: visibleCandidates.length,
-                    total: candidates.length,
-                  })}
-                </span>
-              </div>
-
-              {visibleCandidates.map((title) => (
-                <TitleCandidateRow
-                  key={title.id}
-                  title={title}
-                  selected={selectedTitle?.id === title.id}
-                  onChoose={chooseTitle}
-                />
-              ))}
-              {visibleCandidates.length === 0 ? (
-                <p
-                  id="grab-dialog-candidates-empty"
-                  className="px-1 text-[12px] text-[var(--scry-muted3)]"
-                >
-                  {loadingTitles
-                    ? t("grabDialog.assign.loading")
-                    : t("grabDialog.assign.empty")}
+          {/* The div scrolls: a fieldset does not clip its positioned children. */}
+          <div className="max-h-[62vh] min-h-0 min-w-0 overflow-y-auto px-4 py-4 sm:px-5">
+            <fieldset disabled={locked} className="min-w-0 space-y-4">
+              <ReleaseSummary releases={releases} />
+              {loadingRouting ? (
+                <p className="text-xs text-[var(--scry-muted2)]">
+                  {t("grabDialog.routing.loading")}
                 </p>
               ) : null}
-            </section>
+              {groups.map((group, index) => (
+                <section
+                  key={group.id}
+                  className="space-y-2 rounded-lg border border-[var(--scry-border2)] p-3"
+                >
+                  {groups.length > 1 ? (
+                    <p className="text-xs text-[var(--scry-muted2)]">
+                      {t(
+                        group.rows.length === 1
+                          ? "grabDialog.routing.single"
+                          : "grabDialog.routing.group",
+                        { count: group.rows.length },
+                      )}
+                    </p>
+                  ) : null}
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <LabelledField label={t("grabDialog.client")}>
+                      <Select
+                        value={selectedGrabClientKey(group)}
+                        disabled={
+                          locked ||
+                          loadingRouting ||
+                          group.clients.some((item) => item.mapped)
+                        }
+                        onValueChange={(key) =>
+                          setGroups((current) =>
+                            current.map((item) => {
+                              const choice = item.clients.find(
+                                (client) => grabClientKey(client) === key,
+                              );
+                              return item.id === group.id && choice
+                                ? {
+                                    ...item,
+                                    clientId: choice.id,
+                                    category: choice.category ?? "",
+                                  }
+                                : item;
+                            }),
+                          )
+                        }
+                      >
+                        <SelectTrigger
+                          id={`grab-dialog-client-${index}`}
+                          aria-label={t("grabDialog.client")}
+                          className="w-full"
+                        >
+                          <SelectValue
+                            placeholder={t("grabDialog.client.placeholder")}
+                          />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {group.clients.map((item) => (
+                            <SelectItem
+                              key={grabClientKey(item)}
+                              value={grabClientKey(item)}
+                            >
+                              {group.clients.some(
+                                (other) =>
+                                  other !== item && other.id === item.id,
+                              ) && item.category
+                                ? `${item.name} · ${item.category}`
+                                : item.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </LabelledField>
+                    <CategoryField
+                      clientId={group.clientId}
+                      category={group.category}
+                      disabled={locked}
+                      index={index}
+                      onChange={(category) =>
+                        setGroups((current) =>
+                          current.map((item) =>
+                            item.id === group.id ? { ...item, category } : item,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                  {[
+                    ...new Set(
+                      group.rows
+                        .flatMap((row) => [row.plainError, row.assignedError])
+                        .filter(Boolean),
+                    ),
+                  ].map((error) => (
+                    <p
+                      key={error}
+                      role="alert"
+                      className="text-xs text-[var(--scry-danger-text-soft)]"
+                    >
+                      {error}
+                    </p>
+                  ))}
+                </section>
+              ))}
 
-            {episodic ? (
-              <section className="grid grid-cols-2 gap-3">
-                <LabelledField label={t("grabDialog.season")}>
+              <section className="space-y-2">
+                <h3 className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--scry-faint2)]">
+                  {t(
+                    titleQuery.trim()
+                      ? "grabDialog.assign.label"
+                      : "grabDialog.assign.suggested",
+                  )}
+                </h3>
+                <div
+                  data-slot="input-group"
+                  className="flex items-center gap-2 rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3"
+                >
+                  <Search className="h-3.5 w-3.5 shrink-0 text-[var(--scry-faint)]" />
                   <Input
-                    id="grab-dialog-season"
-                    value={season}
-                    inputMode="numeric"
-                    onChange={(event) => setSeason(event.target.value)}
-                    aria-label={t("grabDialog.season")}
+                    id="grab-dialog-title-query"
+                    value={titleQuery}
+                    onChange={(event) => setTitleQuery(event.target.value)}
+                    placeholder={t("grabDialog.assign.placeholder")}
+                    aria-label={t("grabDialog.assign.label")}
+                    className="h-10 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
                   />
-                </LabelledField>
-                <LabelledField label={t("grabDialog.episode")}>
-                  <Input
-                    id="grab-dialog-episode"
-                    value={episode}
-                    inputMode="numeric"
-                    onChange={(event) => setEpisode(event.target.value)}
-                    aria-label={t("grabDialog.episode")}
+                  <span className="shrink-0 whitespace-nowrap text-[11px] text-[var(--scry-faint)]">
+                    {t("grabDialog.assign.count", {
+                      shown: visibleCandidates.length,
+                      total: candidates.length,
+                    })}
+                  </span>
+                </div>
+
+                {visibleCandidates.map((title) => (
+                  <TitleCandidateRow
+                    key={title.id}
+                    title={title}
+                    selected={selectedTitle?.id === title.id}
+                    onChoose={chooseTitle}
                   />
-                </LabelledField>
-                {incompleteSubject ? (
+                ))}
+                {visibleCandidates.length === 0 ? (
                   <p
-                    role="alert"
-                    className="col-span-2 text-xs text-[var(--scry-danger-text-soft)]"
+                    id="grab-dialog-candidates-empty"
+                    className="px-1 text-[12px] text-[var(--scry-muted3)]"
                   >
-                    {t("grabDialog.episodic.incomplete")}
+                    {loadingTitles
+                      ? t("grabDialog.assign.loading")
+                      : t("grabDialog.assign.empty")}
                   </p>
                 ) : null}
               </section>
-            ) : null}
 
-            {canReplace ? (
-              <label className="flex items-start gap-2.5 text-[12.5px] text-[var(--scry-ink2)]">
-                <Checkbox
-                  id="grab-dialog-replace"
-                  size="compact"
-                  checked={replaceExisting}
-                  onCheckedChange={(checked) =>
-                    setReplaceExisting(checked === true)
-                  }
-                />
-                {t("grabDialog.option.replace")}
-              </label>
-            ) : null}
+              {episodic ? (
+                <section className="grid grid-cols-2 gap-3">
+                  <LabelledField label={t("grabDialog.season")}>
+                    <Input
+                      id="grab-dialog-season"
+                      value={season}
+                      inputMode="numeric"
+                      onChange={(event) => setSeason(event.target.value)}
+                      aria-label={t("grabDialog.season")}
+                    />
+                  </LabelledField>
+                  <LabelledField label={t("grabDialog.episode")}>
+                    <Input
+                      id="grab-dialog-episode"
+                      value={episode}
+                      inputMode="numeric"
+                      onChange={(event) => setEpisode(event.target.value)}
+                      aria-label={t("grabDialog.episode")}
+                    />
+                  </LabelledField>
+                  {incompleteSubject ? (
+                    <p
+                      role="alert"
+                      className="col-span-2 text-xs text-[var(--scry-danger-text-soft)]"
+                    >
+                      {t("grabDialog.episodic.incomplete")}
+                    </p>
+                  ) : null}
+                </section>
+              ) : null}
 
-            {rejectionCodes.length > 0 ? (
-              <label className="flex items-start gap-2.5 text-[12.5px] text-[var(--scry-warning-text)]">
-                <Checkbox
-                  id="grab-dialog-acknowledge"
-                  size="compact"
-                  checked={acknowledged}
-                  onCheckedChange={(checked) =>
-                    setAcknowledged(checked === true)
-                  }
-                />
-                {t("grabDialog.option.acknowledge", {
-                  codes: rejectionCodes.join(", "),
-                })}
-              </label>
-            ) : null}
+              {canReplace ? (
+                <label className="flex items-start gap-2.5 text-[12.5px] text-[var(--scry-ink2)]">
+                  <Checkbox
+                    id="grab-dialog-replace"
+                    size="compact"
+                    checked={replaceExisting}
+                    onCheckedChange={(checked) =>
+                      setReplaceExisting(checked === true)
+                    }
+                  />
+                  {t("grabDialog.option.replace")}
+                </label>
+              ) : null}
 
-            {errorMessage ? (
-              <p
-                id="grab-dialog-error"
-                className="flex items-start gap-2 rounded-[8px] border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] px-3 py-2 text-[12px] text-[var(--scry-danger-text-soft)]"
-              >
-                <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                {errorMessage}
-              </p>
-            ) : null}
-          </fieldset>
+              {rejectionCodes.length > 0 ? (
+                <label className="flex items-start gap-2.5 text-[12.5px] text-[var(--scry-warning-text)]">
+                  <Checkbox
+                    id="grab-dialog-acknowledge"
+                    size="compact"
+                    checked={acknowledged}
+                    onCheckedChange={(checked) =>
+                      setAcknowledged(checked === true)
+                    }
+                  />
+                  {t("grabDialog.option.acknowledge", {
+                    codes: rejectionCodes.join(", "),
+                  })}
+                </label>
+              ) : null}
+
+              {errorMessage ? (
+                <p
+                  id="grab-dialog-error"
+                  className="flex items-start gap-2 rounded-[8px] border border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] px-3 py-2 text-[12px] text-[var(--scry-danger-text-soft)]"
+                >
+                  <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  {errorMessage}
+                </p>
+              ) : null}
+            </fieldset>
+          </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-[var(--scry-border)] bg-[var(--scry-surfD)] px-5 py-3">
             {queuedRowKeys.size > 0 ? (
