@@ -1134,6 +1134,7 @@ function DiscoveryFilters({
 
   return (
     <aside
+      data-slot={variant === "desktop" ? "filter-rail" : undefined}
       className={cn(
         "relative flex min-h-0 flex-col overflow-y-auto bg-[var(--scry-surf)] px-[18px] py-4",
         variant === "desktop"
@@ -1196,6 +1197,7 @@ function DiscoveryFilters({
             type="button"
             aria-pressed={selectedContentTypes.includes(entry.key)}
             onClick={() => onToggleContentType(entry.key)}
+            data-slot="filter-rail-option"
             className="flex items-center justify-between rounded-[9px] border border-[var(--scry-border2)] bg-well px-3 py-2 text-[13px] text-[var(--scry-text2)]"
           >
             <span className="inline-flex items-center gap-2">

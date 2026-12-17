@@ -1890,6 +1890,33 @@ html[data-style="GLASS"]
   backdrop-filter: none;
 }
 
+/* The Discover filter rail floats beside the results as a frosted pane, only
+   as tall as its filters, instead of a full-height slab against the edge. */
+html[data-style="GLASS"] [data-slot="filter-rail"] {
+  align-self: flex-start;
+  max-height: calc(100% - 24px);
+  margin: 12px 12px 12px 0;
+  border: 0;
+  border-radius: 18px;
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-edge),
+    inset 0 0 0 1px var(--glass-rim),
+    0 18px 40px rgb(0 0 0 / 0.28);
+}
+
+/* Its content-type rows are choices on that pane, not panes of their own. */
+html[data-style="GLASS"] [data-slot="filter-rail-option"] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--palette-ink) 5%, transparent);
+}
+
+html[data-style="GLASS"] [data-slot="filter-rail-option"]:hover {
+  background: color-mix(in srgb, var(--palette-ink) 9%, transparent);
+}
+
 /* A table or a divided list in a plain framed box gets the same pane, like
    a grouped list. */
 html[data-style="GLASS"]
