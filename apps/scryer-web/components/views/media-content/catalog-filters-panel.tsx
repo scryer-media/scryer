@@ -678,14 +678,24 @@ export function CatalogFiltersPanel({
  * children are observed, so a large list inside it adds no work. The result is
  * also set on the container as `data-overflow-above` and `data-overflow-below`
  * for styles to use. */
-function useScrollOverflow(ref: React.RefObject<HTMLElement | null>) {
+export function useScrollOverflow(
+  ref: React.RefObject<HTMLElement | null>,
+  {
+    enabled = true,
+    attributesOnly = false,
+  }: {
+    enabled?: boolean;
+    /** Only set the attributes, so the caller never re-renders on scroll. */
+    attributesOnly?: boolean;
+  } = {},
+) {
   const [overflow, setOverflow] = React.useState({
     above: false,
     below: false,
   });
   React.useEffect(() => {
     const element = ref.current;
-    if (!element) return;
+    if (!enabled || !element) return;
     let frame = 0;
     const measure = () => {
       frame = 0;
@@ -694,6 +704,7 @@ function useScrollOverflow(ref: React.RefObject<HTMLElement | null>) {
         element.scrollTop + element.clientHeight < element.scrollHeight - 1;
       element.toggleAttribute("data-overflow-above", above);
       element.toggleAttribute("data-overflow-below", below);
+      if (attributesOnly) return;
       setOverflow((current) =>
         current.above === above && current.below === below
           ? current
@@ -722,7 +733,7 @@ function useScrollOverflow(ref: React.RefObject<HTMLElement | null>) {
       element.removeAttribute("data-overflow-above");
       element.removeAttribute("data-overflow-below");
     };
-  }, [ref]);
+  }, [ref, enabled, attributesOnly]);
   return overflow;
 }
 

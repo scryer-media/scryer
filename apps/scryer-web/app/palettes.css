@@ -1619,28 +1619,11 @@ html[data-style="GLASS"] [data-slot="root-main-scroll"] :is(h1, h1 + p) {
     0 1px 14px var(--palette-page);
 }
 
-/* The poster grid fades its tiles out at the top and bottom edges instead
-   of cutting them off in a straight line. Scrollers holding frosted panes
-   take no mask: a mask cuts the panes' blur off from the wallpaper, which
-   then shows through them sharp. */
+/* The poster grid fades its tiles out at an edge with more past it, with
+   the other scrollers below. Scrollers holding frosted panes take no mask:
+   a mask cuts the panes' blur off from the wallpaper, which then shows
+   through them sharp. */
 @media (min-width: 640px) {
-  html[data-style="GLASS"] .poster-grid-container {
-    -webkit-mask-image: linear-gradient(
-      to bottom,
-      transparent,
-      #000 16px,
-      #000 calc(100% - 16px),
-      transparent
-    );
-    mask-image: linear-gradient(
-      to bottom,
-      transparent,
-      #000 16px,
-      #000 calc(100% - 16px),
-      transparent
-    );
-  }
-
   html[data-style="GLASS"] .poster-grid-container {
     padding-block: 16px;
   }

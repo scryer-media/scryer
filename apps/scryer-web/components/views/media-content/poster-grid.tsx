@@ -16,6 +16,7 @@ import {
 } from "@/lib/utils/dom-ids";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
+import { useScrollOverflow } from "@/components/views/media-content/catalog-filters-panel";
 import {
   TitleCollectionEmptyState,
   TitleCollectionLoadingState,
@@ -86,6 +87,11 @@ export const PosterGrid = React.memo(function PosterGrid({
   const t = useTranslate();
   const endSentinelRef = React.useRef<HTMLDivElement | null>(null);
   const gridRef = React.useRef<HTMLDivElement | null>(null);
+  // On Glass the grid fades its tiles out at an edge with more past it.
+  useScrollOverflow(gridRef, {
+    enabled: scrollContainer === true,
+    attributesOnly: true,
+  });
   useOverviewElementScrollRestoration({
     enabled: scrollContainer && catalogInitialLoadComplete && titles.length > 0,
     ready: catalogInitialLoadComplete,

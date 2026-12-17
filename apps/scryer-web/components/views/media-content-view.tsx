@@ -142,6 +142,7 @@ import { PosterGrid } from "./media-content/poster-grid";
 import {
   CatalogFiltersPanel,
   ScrollEdgeFades,
+  useScrollOverflow,
 } from "./media-content/catalog-filters-panel";
 import type { CatalogSavedFiltersBinding } from "./media-content/catalog-saved-filters-bar";
 import { TitleTable } from "./media-content/title-table";
@@ -2967,6 +2968,12 @@ export function MediaContentView({
   const collectionViewMode: ContentViewMode = effectiveViewMode;
   const selectedTitlePosterLayoutActive =
     selectedTitleLayoutActive && collectionViewMode === "poster";
+  // Beside an open title the poster list scrolls in its own column, which
+  // fades its tiles out at an edge with more past it, as the grid does.
+  useScrollOverflow(selectedTitleListDrawerRef, {
+    enabled: selectedTitlePosterLayoutActive,
+    attributesOnly: true,
+  });
   // The design never sheds table columns — the table always keeps the chosen
   // columns and scrolls horizontally when the overview pane squeezes it. The
   // narrow "compact drawer" (title/mon/size) is a separate width-gated layout,
