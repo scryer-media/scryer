@@ -15686,6 +15686,41 @@ const uk: LocaleDictionary = {
     "Обробник не зміг виконати перевірку: його ffmpeg або робоча тека непридатні.",
   "transcoding.refusal.testTimedOut":
     "Перевірка не завершилася у відведений час.",
+  "transcoding.compare.action": "Порівняти з джерелом",
+  "transcoding.compare.title": "Порівняння з джерелом",
+  "transcoding.compare.description":
+    "Машина копіює 30 секунд відео з файлу й кодує цю копію цим профілем у збереженому вигляді. Обидва відтворюються тут одночасно.",
+  "transcoding.compare.caveat":
+    "Це працює лише з деякими форматами й не гарантовано працює з усіма.",
+  "transcoding.compare.titleField": "Тайтл",
+  "transcoding.compare.file": "Файл",
+  "transcoding.compare.noFiles": "У цього тайтла немає файлів.",
+  "transcoding.compare.start": "Початок",
+  "transcoding.compare.run": "Порівняти",
+  "transcoding.compare.running": "Фрагмент копіюється й кодується…",
+  "transcoding.compare.failed": "Порівняння не завершилося.",
+  "transcoding.compare.source": "Джерело",
+  "transcoding.compare.encode": "Кодування",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "Відтворити",
+  "transcoding.compare.pause": "Пауза",
+  "transcoding.compare.position": "Позиція",
+  "transcoding.compare.sideBySide": "Поруч",
+  "transcoding.compare.dividerMode": "Роздільник",
+  "transcoding.compare.cannotPlay": "Ваш браузер не може відтворити цей файл.",
+  "transcoding.compare.loadFailed": "Не вдалося завантажити цей файл.",
+  "transcoding.refusal.testNoVideoEncode":
+    "Цей профіль не кодує відео, тож порівнювати нічого.",
+  "transcoding.refusal.testSourceNotPlayable":
+    "Порівняння не може показати вихідне відео в {{codec}}.",
+  "transcoding.refusal.testSourceDolbyVision":
+    "Порівняння не може показати Dolby Vision профілю {{profile}}.",
+  "transcoding.refusal.testStartOutOfRange":
+    "Початок має бути всередині файлу, тривалість якого {{seconds}} с.",
+  "transcoding.refusal.testMachineCannotEncode":
+    "Ця машина не має кодувальника для відео цього профілю.",
+  "transcoding.refusal.testSourceChanged":
+    "Файл змінився, поки машина його читала.",
   "transcoding.qualityProfile.help":
     "Конвертувати файли, які приносить цей профіль якості, за профілем перекодування.",
   "transcoding.qualityProfile.noProfiles":

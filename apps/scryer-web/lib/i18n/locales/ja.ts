@@ -15645,6 +15645,42 @@ const ja: LocaleDictionary = {
     "ワーカーはテストを実行できませんでした: ffmpeg または作業フォルダーが使用できません。",
   "transcoding.refusal.testTimedOut":
     "テストは制限時間内に終わりませんでした。",
+  "transcoding.compare.action": "ソースと比較",
+  "transcoding.compare.title": "ソースとの比較",
+  "transcoding.compare.description":
+    "マシンがファイルの映像を30秒コピーし、そのコピーを保存済みのこのプロファイルでエンコードします。両方をここで同時に再生します。",
+  "transcoding.compare.caveat":
+    "一部の形式でのみ動作し、すべての形式での動作は保証されません。",
+  "transcoding.compare.titleField": "タイトル",
+  "transcoding.compare.file": "ファイル",
+  "transcoding.compare.noFiles": "このタイトルにはファイルがありません。",
+  "transcoding.compare.start": "開始位置",
+  "transcoding.compare.run": "比較",
+  "transcoding.compare.running": "区間をコピーしてエンコードしています…",
+  "transcoding.compare.failed": "比較は完了しませんでした。",
+  "transcoding.compare.source": "ソース",
+  "transcoding.compare.encode": "エンコード",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "再生",
+  "transcoding.compare.pause": "一時停止",
+  "transcoding.compare.position": "再生位置",
+  "transcoding.compare.sideBySide": "左右に並べる",
+  "transcoding.compare.dividerMode": "分割線",
+  "transcoding.compare.cannotPlay":
+    "お使いのブラウザーはこのファイルを再生できません。",
+  "transcoding.compare.loadFailed": "このファイルを読み込めませんでした。",
+  "transcoding.refusal.testNoVideoEncode":
+    "このプロファイルは映像をエンコードしないため、比較するものがありません。",
+  "transcoding.refusal.testSourceNotPlayable":
+    "比較では {{codec}} のソース映像を表示できません。",
+  "transcoding.refusal.testSourceDolbyVision":
+    "比較では Dolby Vision プロファイル {{profile}} を表示できません。",
+  "transcoding.refusal.testStartOutOfRange":
+    "開始位置はファイルの範囲内にする必要があります（長さ {{seconds}} 秒）。",
+  "transcoding.refusal.testMachineCannotEncode":
+    "そのマシンにはこのプロファイルの映像用エンコーダーがありません。",
+  "transcoding.refusal.testSourceChanged":
+    "マシンが読み込んでいる間にファイルが変更されました。",
   "transcoding.qualityProfile.help":
     "この品質プロファイルで取得したファイルを、トランスコードプロファイルで変換します。",
   "transcoding.qualityProfile.noProfiles":

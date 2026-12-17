@@ -87,6 +87,7 @@ mod settings_bootstrap;
 mod splash;
 mod startup_auth;
 mod startup_migrations;
+mod transcode_comparison_routes;
 /// The window class and messages `scryer-tray.exe` listens on. Both binaries
 /// compile this file so they cannot drift apart.
 #[cfg(windows)]
@@ -2915,6 +2916,14 @@ async fn bootstrap_application(
             rate_limit_http_api,
         ))
         .layer(CompressionLayer::new().zstd(true).br(true).gzip(true));
+
+    // Mounted after the compression layer on purpose: a player asks for byte
+    // ranges of a video, which a compressed body would not answer.
+    compressed_router = compressed_router.route(
+        transcode_comparison_routes::TRANSCODE_COMPARISON_PATH,
+        get(transcode_comparison_routes::transcode_comparison_file_handler)
+            .with_state(auth_state.clone()),
+    );
 
     // Mounted after the rate-limit and compression layers on purpose: a scraper on a fixed
     // interval must not be throttled, and the route does its own API-key check.

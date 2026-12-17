@@ -235,6 +235,8 @@ pub struct TranscodeQueue {
     /// dispatcher gives them no job until the trial lets go. Taken with the
     /// queue lock held, so a trial and a start never both take one executor.
     trials: std::sync::Mutex<HashSet<String>>,
+    /// Each user's comparison of a profile's encode with its source.
+    pub(crate) compares: crate::transcoding::compare::Comparisons,
     /// Set by a clean shutdown: from then on no job starts and no join
     /// begins, so nothing Scryer runs itself starts after the shutdown
     /// marked what was under way.
@@ -617,7 +619,7 @@ impl TranscodeQueue {
         }
     }
 
-    fn encoder_depths(&self, worker_id: &str) -> Option<Arc<plan::EncoderDepths>> {
+    pub(crate) fn encoder_depths(&self, worker_id: &str) -> Option<Arc<plan::EncoderDepths>> {
         self.encoder_depths
             .lock()
             .unwrap_or_else(|poison| poison.into_inner())
@@ -1129,7 +1131,7 @@ fn run_status_of(state: TranscodeJobState) -> JobRunStatus {
 /// needs of it.
 /// The executor a dispatcher id names: an SSH host, the local ffmpeg or a
 /// worker.
-fn executor_ref(executor: &str) -> ExecutorRef {
+pub(crate) fn executor_ref(executor: &str) -> ExecutorRef {
     match crate::transcoding::ssh_workers::host_of(executor) {
         Some(host_id) => ExecutorRef::SshHost(host_id.to_string()),
         None if local_ffmpeg::is_local(executor) => ExecutorRef::LocalFfmpeg,
@@ -3388,6 +3390,8 @@ impl AppUseCase {
     /// Run the dispatcher until `stop`, with the watch that ends a job whose
     /// source file was replaced, moved or deleted.
     pub async fn run_transcode_dispatcher(&self, stop: CancellationToken) {
+        // Comparisons live only in memory: the files an earlier run left go.
+        self.sweep_transcode_comparisons().await;
         // While the host turned transcoding off, nothing is dispatched. The
         // open jobs are read once and not changed, so Activity shows that they
         // wait and can cancel them.
@@ -4371,6 +4375,20 @@ impl AppUseCase {
         worker_id: &str,
         running: Option<(&str, Option<u32>)>,
     ) -> AppResult<TranscodeRunAnswer> {
+        // A comparison is not the queue's. Its lease ended with the
+        // connection it ran on, so the worker drops it and it ends.
+        if let Some((job_id, _)) =
+            running.filter(|(job_id, _)| crate::transcoding::compare::is_compare_job(job_id))
+        {
+            self.comparison_ended_early(
+                worker_id,
+                job_id,
+                crate::transcode_profiles::arguments_test::refusal::CONNECTION_LOST,
+            );
+            return Ok(TranscodeRunAnswer::Drop {
+                job_id: job_id.to_string(),
+            });
+        }
         let queue = self.transcode_queue();
         // A next run may need its proof: taken before the lock, not under it.
         let wanted = {
@@ -4527,6 +4545,9 @@ impl AppUseCase {
         run: u32,
         end: TranscodePassEnd,
     ) -> AppResult<TranscodeRunAnswer> {
+        if crate::transcoding::compare::is_compare_job(job_id) {
+            return Ok(self.comparison_pass_ended(worker_id, job_id, &end));
+        }
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
@@ -4868,6 +4889,17 @@ impl AppUseCase {
         job_id: &str,
         refused: TranscodeWorkerRefusal,
     ) -> AppResult<()> {
+        if crate::transcoding::compare::is_compare_job(job_id) {
+            use crate::transcode_profiles::arguments_test::refusal as test_refusal;
+            let reason = match refused {
+                TranscodeWorkerRefusal::HoldsAnother => test_refusal::MACHINE_BUSY,
+                TranscodeWorkerRefusal::SourceSizeOutOfRange | TranscodeWorkerRefusal::Other => {
+                    test_refusal::MACHINE_UNABLE
+                }
+            };
+            self.comparison_ended_early(worker_id, job_id, reason);
+            return Ok(());
+        }
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
@@ -4918,6 +4950,14 @@ impl AppUseCase {
         job_id: &str,
         found: Option<u64>,
     ) -> AppResult<()> {
+        if crate::transcoding::compare::is_compare_job(job_id) {
+            self.comparison_ended_early(
+                worker_id,
+                job_id,
+                crate::transcode_profiles::arguments_test::refusal::SOURCE_CHANGED,
+            );
+            return Ok(());
+        }
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;

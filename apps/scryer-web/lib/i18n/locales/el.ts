@@ -15996,6 +15996,43 @@ const el: LocaleDictionary = {
     "Ο εργάτης δεν μπόρεσε να εκτελέσει τη δοκιμή: το ffmpeg ή ο φάκελος εργασίας του δεν είναι χρησιμοποιήσιμα.",
   "transcoding.refusal.testTimedOut":
     "Η δοκιμή δεν ολοκληρώθηκε εντός του χρονικού ορίου.",
+  "transcoding.compare.action": "Σύγκριση με την πηγή",
+  "transcoding.compare.title": "Σύγκριση με την πηγή",
+  "transcoding.compare.description":
+    "Το μηχάνημα αντιγράφει 30 δευτερόλεπτα από το βίντεο ενός αρχείου και κωδικοποιεί το αντίγραφο με αυτό το προφίλ όπως είναι αποθηκευμένο. Αναπαράγονται και τα δύο εδώ μαζί.",
+  "transcoding.compare.caveat":
+    "Λειτουργεί μόνο με ορισμένες μορφές και δεν είναι εγγυημένο ότι λειτουργεί με όλες.",
+  "transcoding.compare.titleField": "Τίτλος",
+  "transcoding.compare.file": "Αρχείο",
+  "transcoding.compare.noFiles": "Αυτός ο τίτλος δεν έχει αρχεία.",
+  "transcoding.compare.start": "Έναρξη",
+  "transcoding.compare.run": "Σύγκριση",
+  "transcoding.compare.running": "Αντιγραφή και κωδικοποίηση του τμήματος…",
+  "transcoding.compare.failed": "Η σύγκριση δεν ολοκληρώθηκε.",
+  "transcoding.compare.source": "Πηγή",
+  "transcoding.compare.encode": "Κωδικοποίηση",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "Αναπαραγωγή",
+  "transcoding.compare.pause": "Παύση",
+  "transcoding.compare.position": "Θέση",
+  "transcoding.compare.sideBySide": "Δίπλα δίπλα",
+  "transcoding.compare.dividerMode": "Διαχωριστική γραμμή",
+  "transcoding.compare.cannotPlay":
+    "Το πρόγραμμα περιήγησής σας δεν μπορεί να αναπαραγάγει αυτό το αρχείο.",
+  "transcoding.compare.loadFailed":
+    "Δεν ήταν δυνατή η φόρτωση αυτού του αρχείου.",
+  "transcoding.refusal.testNoVideoEncode":
+    "Αυτό το προφίλ δεν κωδικοποιεί το βίντεο, οπότε δεν υπάρχει κάτι για σύγκριση.",
+  "transcoding.refusal.testSourceNotPlayable":
+    "Μια σύγκριση δεν μπορεί να δείξει βίντεο πηγής σε {{codec}}.",
+  "transcoding.refusal.testSourceDolbyVision":
+    "Μια σύγκριση δεν μπορεί να δείξει Dolby Vision προφίλ {{profile}}.",
+  "transcoding.refusal.testStartOutOfRange":
+    "Η έναρξη πρέπει να βρίσκεται μέσα στο αρχείο, που διαρκεί {{seconds}} δευτερόλεπτα.",
+  "transcoding.refusal.testMachineCannotEncode":
+    "Αυτό το μηχάνημα δεν έχει κωδικοποιητή για το βίντεο αυτού του προφίλ.",
+  "transcoding.refusal.testSourceChanged":
+    "Το αρχείο άλλαξε ενώ το μηχάνημα το διάβαζε.",
   "transcoding.qualityProfile.help":
     "Μετατροπή των αρχείων που φέρνει αυτό το προφίλ ποιότητας με ένα προφίλ διακωδικοποίησης.",
   "transcoding.qualityProfile.noProfiles":

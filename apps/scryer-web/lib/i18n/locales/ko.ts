@@ -15258,6 +15258,42 @@ const ko: LocaleDictionary = {
     "워커가 테스트를 실행할 수 없습니다: ffmpeg 또는 작업 폴더를 사용할 수 없습니다.",
   "transcoding.refusal.testTimedOut":
     "테스트가 제한 시간 안에 끝나지 않았습니다.",
+  "transcoding.compare.action": "원본과 비교",
+  "transcoding.compare.title": "원본과 비교",
+  "transcoding.compare.description":
+    "머신이 파일 영상의 30초를 복사하고, 그 복사본을 저장된 이 프로필로 인코딩합니다. 두 영상을 여기서 함께 재생합니다.",
+  "transcoding.compare.caveat":
+    "일부 형식에서만 작동하며 모든 형식에서 작동한다고 보장하지 않습니다.",
+  "transcoding.compare.titleField": "타이틀",
+  "transcoding.compare.file": "파일",
+  "transcoding.compare.noFiles": "이 타이틀에는 파일이 없습니다.",
+  "transcoding.compare.start": "시작 위치",
+  "transcoding.compare.run": "비교",
+  "transcoding.compare.running": "구간을 복사하고 인코딩하는 중…",
+  "transcoding.compare.failed": "비교가 완료되지 않았습니다.",
+  "transcoding.compare.source": "원본",
+  "transcoding.compare.encode": "인코딩",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "재생",
+  "transcoding.compare.pause": "일시 정지",
+  "transcoding.compare.position": "재생 위치",
+  "transcoding.compare.sideBySide": "나란히",
+  "transcoding.compare.dividerMode": "분할선",
+  "transcoding.compare.cannotPlay":
+    "브라우저에서 이 파일을 재생할 수 없습니다.",
+  "transcoding.compare.loadFailed": "이 파일을 불러올 수 없습니다.",
+  "transcoding.refusal.testNoVideoEncode":
+    "이 프로필은 영상을 인코딩하지 않으므로 비교할 것이 없습니다.",
+  "transcoding.refusal.testSourceNotPlayable":
+    "비교에서는 {{codec}} 원본 영상을 표시할 수 없습니다.",
+  "transcoding.refusal.testSourceDolbyVision":
+    "비교에서는 Dolby Vision 프로필 {{profile}}을(를) 표시할 수 없습니다.",
+  "transcoding.refusal.testStartOutOfRange":
+    "시작 위치는 파일 안에 있어야 합니다. 파일 길이는 {{seconds}}초입니다.",
+  "transcoding.refusal.testMachineCannotEncode":
+    "해당 머신에는 이 프로필의 영상용 인코더가 없습니다.",
+  "transcoding.refusal.testSourceChanged":
+    "머신이 읽는 동안 파일이 변경되었습니다.",
   "transcoding.qualityProfile.help":
     "이 품질 프로필로 가져온 파일을 트랜스코딩 프로필로 변환합니다.",
   "transcoding.qualityProfile.noProfiles":

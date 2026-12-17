@@ -1,5 +1,6 @@
-//! Stable names for the conditions a test of an Expert profile's arguments
-//! is refused on, or ends with, beside what ffmpeg said.
+//! Stable names for the conditions a test of an Expert profile's arguments,
+//! or a comparison of a profile's encode with its source, is refused on or
+//! ends with, beside what ffmpeg said.
 //!
 //! Each one travels beside the English sentence as `extensions.reason`, or
 //! as the test result's `reason`, so a client can say the same thing in its
@@ -30,6 +31,30 @@ pub const MACHINE_UNABLE: &str = "TRANSCODE_TEST_MACHINE_UNABLE";
 /// A result: ffmpeg was stopped at the test's wall-clock limit.
 pub const TIMED_OUT: &str = "TRANSCODE_TEST_TIMED_OUT";
 
+/// The profile does not encode the video, so a comparison has nothing to
+/// show: a Remux profile, or one that copies the video.
+pub const NO_VIDEO_ENCODE: &str = "TRANSCODE_TEST_NO_VIDEO_ENCODE";
+/// The source video's codec is not one a comparison shows as it is. The
+/// codec is the `codec` fact.
+pub const SOURCE_NOT_PLAYABLE: &str = "TRANSCODE_TEST_SOURCE_NOT_PLAYABLE";
+/// The source video is Dolby Vision of a profile a comparison does not show
+/// as it is (5 or 7). The profile is the `profile` fact.
+pub const SOURCE_DOLBY_VISION: &str = "TRANSCODE_TEST_SOURCE_DOLBY_VISION";
+/// The start given is not inside the source. Its length is the
+/// `durationSeconds` fact.
+pub const START_OUT_OF_RANGE: &str = "TRANSCODE_TEST_START_OUT_OF_RANGE";
+/// The machine has no encoder that runs the profile's video.
+pub const MACHINE_CANNOT_ENCODE: &str = "TRANSCODE_TEST_MACHINE_CANNOT_ENCODE";
+/// A result: the source changed while the comparison read it.
+pub const SOURCE_CHANGED: &str = "TRANSCODE_TEST_SOURCE_CHANGED";
+
+/// The fact naming the source video's codec.
+pub const CODEC_FACT: &str = "codec";
+/// The fact naming the source's Dolby Vision profile.
+pub const PROFILE_FACT: &str = "profile";
+/// The fact giving the source's length in whole seconds.
+pub const DURATION_FACT: &str = "durationSeconds";
+
 /// Every reason this area publishes.
 pub const ALL: &[&str] = &[
     NOTHING_TO_TEST,
@@ -42,6 +67,12 @@ pub const ALL: &[&str] = &[
     NO_ANSWER,
     MACHINE_UNABLE,
     TIMED_OUT,
+    NO_VIDEO_ENCODE,
+    SOURCE_NOT_PLAYABLE,
+    SOURCE_DOLBY_VISION,
+    START_OUT_OF_RANGE,
+    MACHINE_CANNOT_ENCODE,
+    SOURCE_CHANGED,
 ];
 
 #[cfg(test)]

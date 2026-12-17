@@ -15714,6 +15714,41 @@ const nl: LocaleDictionary = {
     "De worker kon de test niet uitvoeren: zijn ffmpeg of werkmap is onbruikbaar.",
   "transcoding.refusal.testTimedOut":
     "De test werd niet binnen de tijdslimiet voltooid.",
+  "transcoding.compare.action": "Vergelijken met bron",
+  "transcoding.compare.title": "Vergelijken met de bron",
+  "transcoding.compare.description":
+    "De machine kopieert 30 seconden van de video van een bestand en codeert die kopie met dit profiel zoals het is opgeslagen. Beide worden hier samen afgespeeld.",
+  "transcoding.compare.caveat":
+    "Dit werkt alleen met sommige formaten en werkt niet gegarandeerd met alle.",
+  "transcoding.compare.titleField": "Titel",
+  "transcoding.compare.file": "Bestand",
+  "transcoding.compare.noFiles": "Deze titel heeft geen bestanden.",
+  "transcoding.compare.start": "Start",
+  "transcoding.compare.run": "Vergelijken",
+  "transcoding.compare.running": "Fragment wordt gekopieerd en gecodeerd…",
+  "transcoding.compare.failed": "De vergelijking is niet voltooid.",
+  "transcoding.compare.source": "Bron",
+  "transcoding.compare.encode": "Codering",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "Afspelen",
+  "transcoding.compare.pause": "Pauzeren",
+  "transcoding.compare.position": "Positie",
+  "transcoding.compare.sideBySide": "Naast elkaar",
+  "transcoding.compare.dividerMode": "Scheidingslijn",
+  "transcoding.compare.cannotPlay": "Je browser kan dit bestand niet afspelen.",
+  "transcoding.compare.loadFailed": "Dit bestand kon niet worden geladen.",
+  "transcoding.refusal.testNoVideoEncode":
+    "Dit profiel codeert de video niet, dus er valt niets te vergelijken.",
+  "transcoding.refusal.testSourceNotPlayable":
+    "Een vergelijking kan geen bronvideo in {{codec}} tonen.",
+  "transcoding.refusal.testSourceDolbyVision":
+    "Een vergelijking kan Dolby Vision profiel {{profile}} niet tonen.",
+  "transcoding.refusal.testStartOutOfRange":
+    "De start moet binnen het bestand liggen, dat {{seconds}} seconden duurt.",
+  "transcoding.refusal.testMachineCannotEncode":
+    "Die machine heeft geen encoder voor de video van dit profiel.",
+  "transcoding.refusal.testSourceChanged":
+    "Het bestand is gewijzigd terwijl de machine het las.",
   "transcoding.qualityProfile.help":
     "Zet de bestanden die dit kwaliteitsprofiel binnenhaalt om met een transcodeerprofiel.",
   "transcoding.qualityProfile.noProfiles":
