@@ -164,7 +164,10 @@ async fn a_full_sign_in_with_groups_from_userinfo() {
     assert_eq!(identity.email_verified, Some(false));
     assert_eq!(
         identity.groups,
-        GroupsClaim::Present(vec!["media".into(), "admins".into()])
+        GroupsClaim::Present {
+            groups: vec!["media".into(), "admins".into()],
+            skipped: 0
+        }
     );
     assert!(identity.used_userinfo);
     assert_eq!(sign_in.id_token.expose(), id_token);
@@ -219,7 +222,13 @@ async fn an_empty_groups_claim_is_present_and_userinfo_is_not_asked() {
     })
     .await
     .unwrap();
-    assert_eq!(sign_in.identity.groups, GroupsClaim::Present(vec![]));
+    assert_eq!(
+        sign_in.identity.groups,
+        GroupsClaim::Present {
+            groups: vec![],
+            skipped: 0
+        }
+    );
     assert!(!sign_in.identity.used_userinfo);
     assert_eq!(idp.requests_to("/userinfo").await, 0);
 }
@@ -253,11 +262,6 @@ async fn malformed_groups_claims_are_reported_not_fatal() {
             "groups",
             GroupsClaimProblem::EntryNotAString,
         ),
-        (
-            json!(["admins", ""]),
-            "groups",
-            GroupsClaimProblem::EntryEmpty,
-        ),
     ];
     for (value, claim, problem) in cases {
         let idp = Idp::start().await;
@@ -277,6 +281,44 @@ async fn malformed_groups_claims_are_reported_not_fatal() {
         assert_eq!(sign_in.identity.groups, GroupsClaim::Malformed(problem));
         assert_eq!(idp.requests_to("/userinfo").await, 0, "{claim}");
     }
+}
+
+#[tokio::test]
+async fn unusable_group_entries_are_skipped_and_an_oversized_list_is_reported() {
+    let idp = Idp::start().await;
+    let key = EcKey::new("k");
+    idp.ready(&key).await;
+    let long = "x".repeat(513);
+    let sign_in = sign_in_with(&idp, &key, |c| {
+        c.insert("groups".into(), json!(["admins", "", long]));
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        sign_in.identity.groups,
+        GroupsClaim::Present {
+            groups: vec!["admins".into()],
+            skipped: 2
+        }
+    );
+
+    let too_many: Vec<String> = (0..=scryer_oauth::oidc::claims::MAX_GROUPS)
+        .map(|i| format!("g{i}"))
+        .collect();
+    let other = Idp::start().await;
+    other.ready(&key).await;
+    let sign_in = sign_in_with(&other, &key, |c| {
+        c.insert("groups".into(), json!(too_many));
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        sign_in.identity.groups,
+        GroupsClaim::TooMany {
+            count: scryer_oauth::oidc::claims::MAX_GROUPS + 1
+        }
+    );
+    assert_eq!(other.requests_to("/userinfo").await, 0);
 }
 
 #[tokio::test]
@@ -326,14 +368,14 @@ async fn oversized_token_and_userinfo_answers_are_refused() {
     idp.ready(&key).await;
     Mock::given(method("GET"))
         .and(path("/userinfo"))
-        .respond_with(ResponseTemplate::new(200).set_body_string(" ".repeat(300 * 1024)))
+        .respond_with(ResponseTemplate::new(200).set_body_string(" ".repeat(2 * 1024 * 1024 + 1)))
         .mount(&idp.server)
         .await;
     assert_eq!(
         sign_in_with(&idp, &key, |_| {}).await.unwrap_err(),
         OAuthError::ResponseTooLarge {
             endpoint: Endpoint::UserInfo,
-            limit: 256 * 1024
+            limit: scryer_oauth::oidc::USERINFO_LIMIT
         }
     );
 
@@ -341,7 +383,7 @@ async fn oversized_token_and_userinfo_answers_are_refused() {
     other.ready(&key).await;
     Mock::given(method("POST"))
         .and(path("/token"))
-        .respond_with(ResponseTemplate::new(200).set_body_string(" ".repeat(300 * 1024)))
+        .respond_with(ResponseTemplate::new(200).set_body_string(" ".repeat(2 * 1024 * 1024 + 1)))
         .mount(&other.server)
         .await;
     let provider = other.provider();
@@ -353,7 +395,7 @@ async fn oversized_token_and_userinfo_answers_are_refused() {
             .unwrap_err(),
         OAuthError::ResponseTooLarge {
             endpoint: Endpoint::Token,
-            limit: 256 * 1024
+            limit: scryer_oauth::client::TOKEN_RESPONSE_LIMIT
         }
     );
 }

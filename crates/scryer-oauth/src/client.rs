@@ -17,8 +17,8 @@ use crate::pkce;
 use crate::secret::Secret;
 
 /// The largest token response accepted. ID tokens with many groups are the
-/// largest thing it carries.
-pub const TOKEN_RESPONSE_LIMIT: usize = 256 * 1024;
+/// largest thing it carries; sized so a claim at the group count limit fits.
+pub const TOKEN_RESPONSE_LIMIT: usize = 2 * 1024 * 1024;
 /// The longest client id accepted.
 const MAX_CLIENT_ID_LEN: usize = 1024;
 /// The longest authorization code accepted from a callback.

@@ -3,10 +3,12 @@
 use crate::error::OAuthError;
 use crate::oidc::token::Object;
 
-/// The most groups accepted in one claim. A longer list is malformed, never
-/// cut short: dropping entries would drop memberships.
-pub const MAX_GROUPS: usize = 1024;
-/// The longest group name accepted, in bytes.
+/// The most entries accepted in one groups claim. A longer list is
+/// [`GroupsClaim::TooMany`], never cut short: dropping entries would drop
+/// memberships. Set far above any real directory.
+pub const MAX_GROUPS: usize = 16_384;
+/// The longest group name kept, in bytes. A longer entry is skipped: no
+/// mapping can name it.
 pub const MAX_GROUP_LEN: usize = 512;
 /// The longest name, username or email accepted, in bytes. A longer value
 /// counts as absent.
@@ -90,16 +92,38 @@ impl Default for GroupsClaimName {
     }
 }
 
-/// What the groups claim said. `Absent` and `Malformed` say nothing about
-/// membership; `Present` with an empty list says "in no groups".
+/// What the groups claim said. `Absent`, `Malformed` and `TooMany` say
+/// nothing about membership; `Present` with an empty list says "in no
+/// groups".
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GroupsClaim {
     /// Neither the ID token nor UserInfo carries the claim (or it is `null`).
     Absent,
-    /// The claim is there but is not a usable list of group names.
+    /// The claim is there but has the wrong type.
     Malformed(GroupsClaimProblem),
-    /// The group names, without duplicates, in the provider's order.
-    Present(Vec<String>),
+    /// The claim lists more than [`MAX_GROUPS`] entries. The membership is
+    /// unknown; a caller refuses the sign-in rather than act on part of it.
+    TooMany {
+        /// How many entries the claim held.
+        count: usize,
+    },
+    /// The usable group names, without duplicates, in the provider's order.
+    Present {
+        groups: Vec<String>,
+        /// Entries left out because they were empty or longer than
+        /// [`MAX_GROUP_LEN`]; no mapping can match them.
+        skipped: usize,
+    },
+}
+
+impl GroupsClaim {
+    /// The group names, when the claim gave a usable list.
+    pub fn groups(&self) -> Option<&[String]> {
+        match self {
+            Self::Present { groups, .. } => Some(groups),
+            _ => None,
+        }
+    }
 }
 
 /// Why a groups claim is malformed.
@@ -111,12 +135,6 @@ pub enum GroupsClaimProblem {
     SingleStringNotAllowed,
     /// An entry is not a string.
     EntryNotAString,
-    /// An entry is empty.
-    EntryEmpty,
-    /// An entry is longer than [`MAX_GROUP_LEN`].
-    EntryTooLong,
-    /// More than [`MAX_GROUPS`] entries.
-    TooMany,
 }
 
 pub(crate) fn read_groups(claims: &Object, name: &GroupsClaimName) -> GroupsClaim {
@@ -132,24 +150,28 @@ pub(crate) fn read_groups(claims: &Object, name: &GroupsClaimName) -> GroupsClai
         Some(_) => return GroupsClaim::Malformed(GroupsClaimProblem::NotAList),
     };
     if entries.len() > MAX_GROUPS {
-        return GroupsClaim::Malformed(GroupsClaimProblem::TooMany);
+        return GroupsClaim::TooMany {
+            count: entries.len(),
+        };
     }
-    let mut groups: Vec<String> = Vec::with_capacity(entries.len());
+    let mut names: Vec<&str> = Vec::with_capacity(entries.len());
     for entry in entries {
         let Some(group) = entry.as_str() else {
             return GroupsClaim::Malformed(GroupsClaimProblem::EntryNotAString);
         };
-        if group.is_empty() {
-            return GroupsClaim::Malformed(GroupsClaimProblem::EntryEmpty);
-        }
-        if group.len() > MAX_GROUP_LEN {
-            return GroupsClaim::Malformed(GroupsClaimProblem::EntryTooLong);
-        }
-        if !groups.iter().any(|seen| seen == group) {
+        names.push(group);
+    }
+    let mut seen = std::collections::HashSet::with_capacity(names.len());
+    let mut groups = Vec::with_capacity(names.len());
+    let mut skipped = 0;
+    for group in names {
+        if group.is_empty() || group.len() > MAX_GROUP_LEN {
+            skipped += 1;
+        } else if seen.insert(group) {
             groups.push(group.to_string());
         }
     }
-    GroupsClaim::Present(groups)
+    GroupsClaim::Present { groups, skipped }
 }
 
 /// A verified person at the provider. Identity is `issuer` plus `subject`;
@@ -238,6 +260,13 @@ fn profile_text(claims: &Object, claim: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    fn present(names: &[&str], skipped: usize) -> GroupsClaim {
+        GroupsClaim::Present {
+            groups: names.iter().map(|name| name.to_string()).collect(),
+            skipped,
+        }
+    }
+
     fn groups(value: serde_json::Value, name: &str) -> GroupsClaim {
         let mut claims = Object::new();
         claims.insert(name.to_string(), value);
@@ -255,13 +284,10 @@ mod tests {
             groups(serde_json::Value::Null, "groups"),
             GroupsClaim::Absent
         );
-        assert_eq!(
-            groups(serde_json::json!([]), "groups"),
-            GroupsClaim::Present(vec![])
-        );
+        assert_eq!(groups(serde_json::json!([]), "groups"), present(&[], 0));
         assert_eq!(
             groups(serde_json::json!(["b", "a", "b"]), "groups"),
-            GroupsClaim::Present(vec!["b".into(), "a".into()])
+            present(&["b", "a"], 0)
         );
     }
 
@@ -269,11 +295,11 @@ mod tests {
     fn a_single_string_counts_only_for_groups_and_roles() {
         assert_eq!(
             groups(serde_json::json!("admins"), "groups"),
-            GroupsClaim::Present(vec!["admins".into()])
+            present(&["admins"], 0)
         );
         assert_eq!(
             groups(serde_json::json!("admins"), "roles"),
-            GroupsClaim::Present(vec!["admins".into()])
+            present(&["admins"], 0)
         );
         assert_eq!(
             groups(serde_json::json!("admins"), "scryer_groups"),
@@ -294,31 +320,45 @@ mod tests {
                 serde_json::json!(["a", null]),
                 GroupsClaimProblem::EntryNotAString,
             ),
-            (serde_json::json!(["a", ""]), GroupsClaimProblem::EntryEmpty),
-            (
-                serde_json::json!(["x".repeat(MAX_GROUP_LEN + 1)]),
-                GroupsClaimProblem::EntryTooLong,
-            ),
-            (
-                serde_json::Value::Array(
-                    (0..=MAX_GROUPS)
-                        .map(|i| serde_json::Value::String(format!("g{i}")))
-                        .collect(),
-                ),
-                GroupsClaimProblem::TooMany,
-            ),
         ];
         for (value, problem) in cases {
             assert_eq!(groups(value, "groups"), GroupsClaim::Malformed(problem));
         }
-        let at_limit = serde_json::Value::Array(
-            (0..MAX_GROUPS)
-                .map(|i| serde_json::Value::String(format!("g{i}")))
-                .collect(),
+    }
+
+    #[test]
+    fn unusable_entries_are_skipped_and_counted() {
+        let long = "x".repeat(MAX_GROUP_LEN + 1);
+        let at_len = "y".repeat(MAX_GROUP_LEN);
+        assert_eq!(
+            groups(
+                serde_json::json!(["admins", "", long, "media", at_len.clone(), ""]),
+                "groups"
+            ),
+            present(&["admins", "media", &at_len], 3)
         );
-        assert!(
-            matches!(groups(at_limit, "groups"), GroupsClaim::Present(list) if list.len() == MAX_GROUPS)
+        assert_eq!(groups(serde_json::json!(""), "groups"), present(&[], 1));
+    }
+
+    #[test]
+    fn too_many_entries_is_its_own_outcome() {
+        let list = |count: usize| {
+            serde_json::Value::Array(
+                (0..count)
+                    .map(|i| serde_json::Value::String(format!("g{i}")))
+                    .collect(),
+            )
+        };
+        assert_eq!(
+            groups(list(MAX_GROUPS + 1), "groups"),
+            GroupsClaim::TooMany {
+                count: MAX_GROUPS + 1
+            }
         );
+        assert!(matches!(
+            groups(list(MAX_GROUPS), "groups"),
+            GroupsClaim::Present { groups, skipped: 0 } if groups.len() == MAX_GROUPS
+        ));
     }
 
     #[test]
@@ -374,7 +414,7 @@ mod tests {
         assert_eq!(identity.username.as_deref(), Some("user1"));
         assert_eq!(identity.email.as_deref(), Some("user1@example.com"));
         assert_eq!(identity.email_verified, Some(true));
-        assert_eq!(identity.groups, GroupsClaim::Present(vec!["a".into()]));
+        assert_eq!(identity.groups, present(&["a"], 0));
         assert!(identity.used_userinfo);
     }
 }

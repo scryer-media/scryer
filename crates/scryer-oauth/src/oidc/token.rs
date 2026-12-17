@@ -16,8 +16,9 @@ pub(crate) type Object = serde_json::Map<String, serde_json::Value>;
 
 /// The clock difference allowed between Scryer and the provider, in seconds.
 pub const CLOCK_SKEW_SECS: i64 = 60;
-/// The longest token accepted, in bytes.
-pub const MAX_TOKEN_LEN: usize = 64 * 1024;
+/// The longest token accepted, in bytes; sized so a groups claim at the
+/// count limit fits.
+pub const MAX_TOKEN_LEN: usize = 2 * 1024 * 1024;
 /// The longest `sub` accepted (OpenID Connect Core 1.0 section 2).
 const MAX_SUBJECT_LEN: usize = 255;
 /// The longest `sid` or `jti` accepted.

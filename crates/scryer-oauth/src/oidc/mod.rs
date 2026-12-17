@@ -33,8 +33,9 @@ pub const JWKS_TTL_SECS: i64 = 60 * 60;
 /// The shortest time between two key set fetches made because a token named
 /// an unknown key, in seconds.
 pub const JWKS_MIN_REFRESH_SECS: i64 = 60;
-/// The largest UserInfo answer accepted.
-pub const USERINFO_LIMIT: usize = 256 * 1024;
+/// The largest UserInfo answer accepted; sized so a groups claim at the
+/// count limit fits.
+pub const USERINFO_LIMIT: usize = 2 * 1024 * 1024;
 /// Random bytes behind a `nonce`.
 const NONCE_RANDOM_BYTES: usize = 32;
 
