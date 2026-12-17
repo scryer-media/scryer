@@ -634,6 +634,13 @@ export const SettingsContainer = memo(function SettingsContainer({
     subscribeToProviderCatalog,
   );
 
+  // These pages size their own columns, so the pane is not bounded. The
+  // rules pages keep to a 1280px list column, and the header keeps to it too.
+  const wideSettingsSection =
+    settingsSection === "rules" ||
+    settingsSection === "lifecycleRules" ||
+    settingsSection === "requestRules" ||
+    settingsSection === "post-processing";
   return (
     <div
       className={cn(
@@ -660,10 +667,7 @@ export const SettingsContainer = memo(function SettingsContainer({
             "mx-auto w-full px-4 py-5 pb-[calc(env(safe-area-inset-bottom)+5rem)] sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]",
             showReferenceRail
               ? null
-              : settingsSection === "rules" ||
-                  settingsSection === "lifecycleRules" ||
-                  settingsSection === "requestRules" ||
-                  settingsSection === "post-processing"
+              : wideSettingsSection
                 ? "max-w-none"
                 : settingsSection === "users"
                   ? "max-w-[1620px]"
@@ -673,6 +677,11 @@ export const SettingsContainer = memo(function SettingsContainer({
           <div className="contents">
             <div className={showReferenceRail ? "min-w-0" : "contents"}>
               <PageHeader
+                className={
+                  isRulesSection && !showReferenceRail
+                    ? "mx-auto max-w-[1280px]"
+                    : undefined
+                }
                 trail={[
                   breadcrumbRootLabel,
                   ...(posterOverlayTab ? [settingsSectionLabel] : []),

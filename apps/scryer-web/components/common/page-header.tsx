@@ -30,7 +30,7 @@ export function PageHeader({
   className,
 }: PageHeaderProps) {
   return (
-    <div className={cn("mb-6", className)}>
+    <div data-slot="page-header" className={cn("mb-6", className)}>
       <div className="mb-4 flex flex-wrap items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
         {trail.map((item, index) => (
           <Fragment key={index}>
