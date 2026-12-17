@@ -88,3 +88,20 @@ test("a start reads as seconds, minutes:seconds or hours:minutes:seconds", () =>
   assert.equal(parseStartSeconds("1:2:3:4"), null);
   assert.equal(parseStartSeconds("abc"), null);
 });
+
+test("a comparison's file is fetched without a header when there is no token", async () => {
+  const calls: (RequestInit | undefined)[] = [];
+  const fetchFile = (async (_url: string, init?: RequestInit) => {
+    calls.push(init);
+    return new Response(new Uint8Array([1, 2]));
+  }) as typeof fetch;
+  const blob = await fetchTranscodeComparisonFile(
+    ID,
+    "source",
+    null,
+    new AbortController().signal,
+    fetchFile,
+  );
+  assert.equal(blob.size, 2);
+  assert.deepEqual(calls[0]?.headers, {});
+});

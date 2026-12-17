@@ -18,21 +18,21 @@ export function transcodeComparisonFilePath(
 }
 
 /**
- * Fetch one half of a comparison with the session's token, as a Blob the
- * page plays from an object URL. The token travels in a header, never in
- * the URL.
+ * Fetch one half of a comparison, as a Blob the page plays from an object
+ * URL. A session's token travels in a header, never in the URL; an authless
+ * local session has none, and `fetchFile` answers for it.
  */
 export async function fetchTranscodeComparisonFile(
   id: string,
   half: TranscodeComparisonHalf,
-  token: string,
+  token: string | null,
   signal: AbortSignal,
   fetchFile: typeof fetch,
   basePath = "/",
 ): Promise<Blob> {
   const response = await fetchFile(
     transcodeComparisonFilePath(id, half, basePath),
-    { headers: { Authorization: `Bearer ${token}` }, signal },
+    { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal },
   );
   if (!response.ok) {
     throw new TypeError("Failed to load the comparison's file");

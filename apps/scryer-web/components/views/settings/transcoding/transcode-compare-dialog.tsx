@@ -367,15 +367,11 @@ function ComparisonFailure({
   );
 }
 
-/** One half's bytes, fetched with the session's token into an object URL. */
+/** One half's bytes, fetched as the session into an object URL. */
 function useHalfSource(id: string, half: TranscodeComparisonHalf): HalfSource {
   const [source, setSource] = React.useState<HalfSource>({ state: "loading" });
   React.useEffect(() => {
     const token = getAuthToken();
-    if (!token) {
-      setSource({ state: "failed" });
-      return;
-    }
     const controller = new AbortController();
     let url: string | null = null;
     setSource({ state: "loading" });
