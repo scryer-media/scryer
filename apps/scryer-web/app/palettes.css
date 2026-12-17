@@ -1543,22 +1543,34 @@ html[data-style="GLASS"]
   border-color: transparent;
 }
 
-/* The facet settings menu floats as a rounded pane beside the page, like
-   the sidebar, only as tall as its entries, once it stands as a column. */
+/* The facet settings menu floats as a pane beside the page, like the
+   sidebar, only as tall as its entries, once it stands as a column. Glass
+   rounds it; Square draws it as a bordered card. */
 @container facet-shell (min-width: 48rem) {
-  html[data-style="GLASS"] [data-slot="facet-settings-subnav"] {
+  html:is([data-style="GLASS"], [data-style="SQUARE"])
+    [data-slot="facet-settings-subnav"] {
     align-self: flex-start;
     height: auto;
     max-height: calc(100% - 24px);
     margin: 12px 0 12px 12px;
+  }
+
+  html[data-style="GLASS"] [data-slot="facet-settings-subnav"] {
     border-color: transparent;
     border-radius: 20px;
+  }
+
+  html[data-style="SQUARE"] [data-slot="facet-settings-subnav"] {
+    border: 1px solid var(--scry-border);
+    background: var(--popover);
   }
 
   /* The menu floats beside the page rather than pushing it: the form keeps
      the centre of the page while there is room for a matching gutter on the
      right, and gives that gutter up first as the page narrows. */
-  html[data-style="GLASS"] [data-slot="facet-settings-subnav"] + div {
+  html:is([data-style="GLASS"], [data-style="SQUARE"])
+    [data-slot="facet-settings-subnav"]
+    + div {
     --facet-gutter: clamp(0px, calc(100cqw - 1168px), 248px);
     position: relative;
     padding-right: var(--facet-gutter);
