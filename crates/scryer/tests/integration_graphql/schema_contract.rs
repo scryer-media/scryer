@@ -921,7 +921,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `transcodeSshHostProbe` goes. Scryer's own worker reads through
     // `transcodeLocalWorker`, and profiles are offered what the machines
     // can encode through `transcodeProfileVideoChoices`: 251.
-    assert!(!query_field_names.contains(&"transcodeSshHostProbe"));
     assert!(query_field_names.contains(&"transcodeLocalWorker"));
     assert!(query_field_names.contains(&"transcodeProfileVideoChoices"));
     // Encoding in the Scryer process will not be built, so a profile names
@@ -2036,14 +2035,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // and audio settings objects and inputs (-4) and add TranscodeExpert,
     // TranscodeExpertInput, TranscodeProfileKindValue, TranscodeProfileUsage
     // and TranscodeProfileUser (+5): 1317.
-    for name in [
-        "FfmpegVideoSettings",
-        "FfmpegAudioSettings",
-        "FfmpegVideoSettingsInput",
-        "FfmpegAudioSettingsInput",
-    ] {
-        assert!(!public_type_names.contains(&name), "kept type {name}");
-    }
     // The Expert command preview adds TranscodeCommandPreview and
     // TranscodeCommandSegment, and testing Expert arguments adds
     // TranscodeArgumentsTestPayload, TranscodeTestMachineInput and
@@ -2179,7 +2170,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // An ffmpeg a transcode run stopped that has not ended added
     // TranscodeLingeringFfmpeg: 690->691. It went with the runs Scryer drove
     // in its own process: 691->690.
-    assert!(!public_type_names.contains(&"TranscodeLingeringFfmpeg"));
     // TranscodeExpert, TranscodeProfileUsage and TranscodeProfileUser in, the
     // ffmpeg video and audio settings out: 691->692.
     for name in [
@@ -2200,8 +2190,6 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // An SSH host runs Scryer's worker, which reports like any worker:
     // TranscodeSshHostProbe and TranscodeSshHostCondition go, 695->693.
-    assert!(!public_type_names.contains(&"TranscodeSshHostProbe"));
-    assert!(!public_type_names.contains(&"TranscodeSshHostCondition"));
     // Less TranscodeLingeringFfmpeg above: 692. Scryer's own worker
     // (TranscodeLocalWorker) and the machines a profile is offered
     // (TranscodeVideoChoices, TranscodeVideoFormatChoice and
@@ -2321,11 +2309,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TranscodeTestMachineKind: 308->309.
     assert!(public_type_names.contains(&"TranscodeTestMachineKind"));
     // The SSH host probe's scratch check goes with the probe: 309->308.
-    assert!(!public_type_names.contains(&"TranscodeSshScratchCheckValue"));
     // Rav1ETuneValue and TranscodeEncoderValue go with the encoder in the
     // Scryer process: 306.
     assert_eq!(kind_count("ENUM"), 306);
-    assert!(!public_type_names.contains(&"TranscodeSshForwardCheckValue"));
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

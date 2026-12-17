@@ -15204,8 +15204,6 @@ const ko: LocaleDictionary = {
   "transcoding.expert.testFailed": "{{machine}}에서 실패",
   "transcoding.refusal.testNothingToTest":
     "테스트할 비디오 또는 오디오 인수를 추가하세요.",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "테스트는 현재 원격 워커에서만 실행됩니다.",
   "transcoding.refusal.testMachineNotFound":
     "해당 워커는 더 이상 존재하지 않습니다.",
   "transcoding.refusal.testMachineNotConnected":

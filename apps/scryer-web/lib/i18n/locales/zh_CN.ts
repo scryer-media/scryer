@@ -14020,8 +14020,6 @@ const zh_CN: LocaleDictionary = {
     "在 {{machine}} 上通过：{{seconds}} 秒处理 {{frames}} 帧",
   "transcoding.expert.testFailed": "在 {{machine}} 上失败",
   "transcoding.refusal.testNothingToTest": "请添加要测试的视频或音频参数。",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "目前只能在远程工作节点上运行测试。",
   "transcoding.refusal.testMachineNotFound": "该工作节点已不存在。",
   "transcoding.refusal.testMachineNotConnected": "该工作节点未连接。",
   "transcoding.refusal.testMachineTooOld":

@@ -15724,8 +15724,6 @@ const pl: LocaleDictionary = {
   "transcoding.expert.testFailed": "Niepowodzenie na {{machine}}",
   "transcoding.refusal.testNothingToTest":
     "Dodaj argumenty wideo lub audio do przetestowania.",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "Testy działają na razie tylko na zdalnych procesach roboczych.",
   "transcoding.refusal.testMachineNotFound":
     "Ten proces roboczy już nie istnieje.",
   "transcoding.refusal.testMachineNotConnected":

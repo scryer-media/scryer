@@ -15554,8 +15554,6 @@ const fi: LocaleDictionary = {
   "transcoding.expert.testFailed": "Epäonnistui koneella {{machine}}",
   "transcoding.refusal.testNothingToTest":
     "Lisää testattavat video- tai ääniargumentit.",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "Testit toimivat toistaiseksi vain etätyöntekijöillä.",
   "transcoding.refusal.testMachineNotFound":
     "Tätä työntekijää ei ole enää olemassa.",
   "transcoding.refusal.testMachineNotConnected":

@@ -15619,8 +15619,6 @@ const hu: LocaleDictionary = {
   "transcoding.expert.testFailed": "Sikertelen ezen: {{machine}}",
   "transcoding.refusal.testNothingToTest":
     "Adjon meg tesztelendő video- vagy hangargumentumokat.",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "A tesztek egyelőre csak távoli feldolgozókon futnak.",
   "transcoding.refusal.testMachineNotFound": "Ez a feldolgozó már nem létezik.",
   "transcoding.refusal.testMachineNotConnected":
     "Ez a feldolgozó nincs csatlakozva.",

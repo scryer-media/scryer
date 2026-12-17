@@ -15645,8 +15645,6 @@ const sv: LocaleDictionary = {
   "transcoding.expert.testFailed": "Misslyckades på {{machine}}",
   "transcoding.refusal.testNothingToTest":
     "Lägg till video- eller ljudargument att testa.",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "Tester körs tills vidare bara på fjärranslutna arbetare.",
   "transcoding.refusal.testMachineNotFound": "Den arbetaren finns inte längre.",
   "transcoding.refusal.testMachineNotConnected":
     "Den arbetaren är inte ansluten.",

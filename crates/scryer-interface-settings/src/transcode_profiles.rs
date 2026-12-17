@@ -801,8 +801,7 @@ impl TranscodeProfileQueries {
 pub enum TranscodeTestMachineKind {
     /// Scryer's own ffmpeg, through Scryer's own worker.
     ScryerFfmpeg,
-    /// An SSH host. Refused with `TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED`
-    /// for now.
+    /// An SSH host, through the worker Scryer starts on it.
     SshHost,
     /// A connected remote worker.
     RemoteWorker,

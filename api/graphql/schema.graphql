@@ -41379,8 +41379,7 @@ type TranscodeJob {
 	detail: String
 	"""
 	How the pass that failed the job ended, when a pass did: the
-	worker's end code (`PASS_FFMPEG_FAILED`, `PASS_STALLED` and the rest)
-	or an SSH host run's (`TRANSCODE_SSH_HOST_RUN_STALLED` and the rest).
+	worker's end code (`PASS_FFMPEG_FAILED`, `PASS_STALLED` and the rest).
 	"""
 	failurePassEnd: String
 	"""
@@ -42560,8 +42559,7 @@ enum TranscodeTestMachineKind {
 	"""
 	SCRYER_FFMPEG
 	"""
-	An SSH host. Refused with `TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED`
-	for now.
+	An SSH host, through the worker Scryer starts on it.
 	"""
 	SSH_HOST
 	"""

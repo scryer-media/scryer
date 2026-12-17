@@ -14055,8 +14055,6 @@ const zh_TW: LocaleDictionary = {
     "在 {{machine}} 上通過：{{seconds}} 秒處理 {{frames}} 個影格",
   "transcoding.expert.testFailed": "在 {{machine}} 上失敗",
   "transcoding.refusal.testNothingToTest": "請新增要測試的影片或音訊參數。",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "目前只能在遠端工作節點上執行測試。",
   "transcoding.refusal.testMachineNotFound": "該工作節點已不存在。",
   "transcoding.refusal.testMachineNotConnected": "該工作節點未連線。",
   "transcoding.refusal.testMachineTooOld":

@@ -15617,8 +15617,6 @@ const sr: LocaleDictionary = {
   "transcoding.expert.testFailed": "Није успело на {{machine}}",
   "transcoding.refusal.testNothingToTest":
     "Додајте аргументе за видео или звук које желите да тестирате.",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "Тестови се за сада покрећу само на удаљеним радницима.",
   "transcoding.refusal.testMachineNotFound": "Тај радник више не постоји.",
   "transcoding.refusal.testMachineNotConnected": "Тај радник није повезан.",
   "transcoding.refusal.testMachineTooOld":

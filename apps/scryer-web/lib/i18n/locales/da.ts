@@ -15595,8 +15595,6 @@ const da: LocaleDictionary = {
   "transcoding.expert.testFailed": "Fejlede på {{machine}}",
   "transcoding.refusal.testNothingToTest":
     "Tilføj video- eller lydargumenter for at teste.",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "Test kører indtil videre kun på eksterne workers.",
   "transcoding.refusal.testMachineNotFound": "Den worker findes ikke længere.",
   "transcoding.refusal.testMachineNotConnected":
     "Den worker er ikke forbundet.",

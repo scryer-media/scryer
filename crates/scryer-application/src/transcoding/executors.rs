@@ -1,7 +1,7 @@
 //! The places a transcode pass can run: a remote worker, which connects to
-//! Scryer over the worker link; an SSH host, which Scryer reaches through
-//! one of its SSH tunnel proxies and runs ffmpeg on directly; or Scryer's own
-//! machine, which runs the managed ffmpeg itself.
+//! Scryer over the worker link; an SSH host, where Scryer starts the worker
+//! through one of its SSH tunnel proxies; or Scryer's own machine, which runs
+//! the worker with the managed ffmpeg.
 //!
 //! Each executor runs one job at a time; [`ExecutorRef`] is the key that rule
 //! is kept by, whichever kind the executor is.
@@ -71,7 +71,7 @@ pub trait TranscodeExecutorRepository: Send + Sync {
         id: &str,
         threads: crate::transcoding::threads::ExecutorThreads,
     ) -> AppResult<()>;
-    /// Delete an SSH host, its storage mappings and its last probe. Refuses
+    /// Delete an SSH host and its storage mappings. Refuses
     /// an unknown id.
     async fn remove_ssh_host(&self, id: &str) -> AppResult<()>;
     /// The names of the SSH hosts reached through this proxy configuration,

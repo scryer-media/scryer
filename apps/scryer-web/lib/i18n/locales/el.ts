@@ -15943,8 +15943,6 @@ const el: LocaleDictionary = {
   "transcoding.expert.testFailed": "Αποτυχία στο {{machine}}",
   "transcoding.refusal.testNothingToTest":
     "Προσθέστε ορίσματα βίντεο ή ήχου για δοκιμή.",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "Οι δοκιμές εκτελούνται προς το παρόν μόνο σε απομακρυσμένους εργάτες.",
   "transcoding.refusal.testMachineNotFound":
     "Αυτός ο εργάτης δεν υπάρχει πλέον.",
   "transcoding.refusal.testMachineNotConnected":

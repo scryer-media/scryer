@@ -15402,8 +15402,6 @@ const cs: LocaleDictionary = {
   "transcoding.expert.testFailed": "Selhalo na {{machine}}",
   "transcoding.refusal.testNothingToTest":
     "Přidejte argumenty videa nebo zvuku k otestování.",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "Testy zatím běží jen na vzdálených workerech.",
   "transcoding.refusal.testMachineNotFound": "Tento worker už neexistuje.",
   "transcoding.refusal.testMachineNotConnected": "Tento worker není připojen.",
   "transcoding.refusal.testMachineTooOld":

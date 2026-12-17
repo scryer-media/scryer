@@ -7,9 +7,9 @@
 //! clock whatever the arguments say. A test reports what ffmpeg said; it
 //! does not judge the arguments.
 //!
-//! Tests run on connected remote workers and on Scryer's own worker. SSH
-//! hosts are refused with [`refusal::MACHINE_KIND_NOT_SUPPORTED`] until
-//! they run as workers. A machine that runs a job or another test refuses the test:
+//! Tests run on connected remote workers, on the worker Scryer starts on an
+//! SSH host and on Scryer's own worker. A machine that runs a job or another
+//! test refuses the test:
 //! it neither waits for the job nor interrupts it.
 
 pub mod refusal;
@@ -21,7 +21,7 @@ use scryer_transcode_command::{TrialEnd, TrialSpec};
 
 use super::TranscodeExpert;
 pub use crate::transcoding::trials::{TRIAL_DEADLINE, TrialUnavailable};
-use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};
+use crate::{AppError, AppResult, AppUseCase, User};
 
 /// Runs a test on a worker. [`AppUseCase`] is the one in use; tests use a
 /// stand-in.
@@ -53,17 +53,6 @@ pub enum TestMachine {
     ScryerFfmpeg,
     SshHost(String),
     RemoteWorker(String),
-}
-
-impl TestMachine {
-    /// The kind as the API names it, for the refusal's `kind` fact.
-    pub fn kind_name(&self) -> &'static str {
-        match self {
-            Self::ScryerFfmpeg => "SCRYER_FFMPEG",
-            Self::SshHost(_) => "SSH_HOST",
-            Self::RemoteWorker(_) => "REMOTE_WORKER",
-        }
-    }
 }
 
 /// How a test the machine took ended.
@@ -136,23 +125,21 @@ pub async fn test_arguments_on(
             "Neither the video nor the audio has arguments to test.",
         ));
     }
-    let worker_id = match &machine {
-        TestMachine::RemoteWorker(worker_id) => worker_id.as_str(),
+    let worker_id = match machine {
+        TestMachine::RemoteWorker(worker_id) => worker_id,
         // Scryer's own ffmpeg runs as its own worker.
-        TestMachine::ScryerFfmpeg => crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID,
-        TestMachine::SshHost(_) => {
-            return Err(AppError::validation_refused_with_facts(
-                refusal::MACHINE_KIND_NOT_SUPPORTED,
-                "Tests do not run on this kind of machine yet.",
-                vec![RefusalFact::new(refusal::KIND_FACT, machine.kind_name())],
-            ));
+        TestMachine::ScryerFfmpeg => {
+            crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID.to_string()
         }
+        // An SSH host runs the worker Scryer starts there.
+        TestMachine::SshHost(host_id) if host_id.is_empty() => String::new(),
+        TestMachine::SshHost(host_id) => crate::transcoding::ssh_workers::executor_id(&host_id),
     };
     if worker_id.is_empty() {
         return Err(unavailable_refusal(TrialUnavailable::UnknownWorker));
     }
     match runner
-        .run_trial_on_worker(worker_id, spec, TRIAL_DEADLINE)
+        .run_trial_on_worker(&worker_id, spec, TRIAL_DEADLINE)
         .await?
     {
         Ok(end) => test_result(end),

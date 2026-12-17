@@ -15592,8 +15592,6 @@ const ja: LocaleDictionary = {
   "transcoding.expert.testFailed": "{{machine}} で失敗",
   "transcoding.refusal.testNothingToTest":
     "テストする映像または音声の引数を追加してください。",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "テストは現在リモートワーカーでのみ実行できます。",
   "transcoding.refusal.testMachineNotFound": "そのワーカーは存在しません。",
   "transcoding.refusal.testMachineNotConnected":
     "そのワーカーは接続されていません。",

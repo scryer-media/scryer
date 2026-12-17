@@ -15907,8 +15907,6 @@ const ro: LocaleDictionary = {
   "transcoding.expert.testFailed": "Eșuat pe {{machine}}",
   "transcoding.refusal.testNothingToTest":
     "Adăugați argumente video sau audio de testat.",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "Deocamdată testele rulează doar pe lucrători la distanță.",
   "transcoding.refusal.testMachineNotFound": "Acel lucrător nu mai există.",
   "transcoding.refusal.testMachineNotConnected":
     "Acel lucrător nu este conectat.",

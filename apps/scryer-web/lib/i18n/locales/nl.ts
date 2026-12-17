@@ -15661,8 +15661,6 @@ const nl: LocaleDictionary = {
   "transcoding.expert.testFailed": "Mislukt op {{machine}}",
   "transcoding.refusal.testNothingToTest":
     "Voeg video- of audioargumenten toe om te testen.",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "Tests draaien voorlopig alleen op externe workers.",
   "transcoding.refusal.testMachineNotFound": "Die worker bestaat niet meer.",
   "transcoding.refusal.testMachineNotConnected":
     "Die worker is niet verbonden.",

@@ -1,7 +1,6 @@
 use std::sync::Mutex;
 
 use super::*;
-use crate::RefusalFactValue;
 
 /// Answers every test with `answer` and keeps what it was asked.
 struct Stand {
@@ -246,30 +245,27 @@ async fn scryer_ffmpeg_is_tested_on_scryers_own_worker() {
 }
 
 #[tokio::test]
-async fn other_machine_kinds_and_empty_arguments_are_refused_before_any_push() {
+async fn an_ssh_host_is_tested_on_the_worker_scryer_starts_there() {
+    let stand = Stand::answering(Ok(TrialEnd::Passed {
+        frames: Some(48),
+        out_time_us: Some(2_000_000),
+    }));
+    let result = test_arguments_on(
+        &stand,
+        &expert(Some("-c:v libsvtav1 -crf 28"), None),
+        TestMachine::SshHost("host-1".into()),
+    )
+    .await
+    .unwrap();
+    assert!(result.passed);
+    let asked = stand.asked.lock().unwrap();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].0, "ssh:host-1");
+}
+
+#[tokio::test]
+async fn empty_arguments_are_refused_before_any_push() {
     let stand = Stand::answering(Ok(TrialEnd::Unknown));
-    for (machine, kind) in [(TestMachine::SshHost("host-1".into()), "SSH_HOST")] {
-        let error = test_arguments_on(
-            &stand,
-            &expert(Some("-c:v libsvtav1 -crf 28"), None),
-            machine,
-        )
-        .await
-        .unwrap_err();
-        assert_eq!(
-            error.validation_reason(),
-            Some(refusal::MACHINE_KIND_NOT_SUPPORTED)
-        );
-        let facts: Vec<_> = error
-            .refusal_facts()
-            .iter()
-            .map(|fact| (fact.key, fact.value.clone()))
-            .collect();
-        assert_eq!(
-            facts,
-            vec![(refusal::KIND_FACT, RefusalFactValue::Text(kind.into()))]
-        );
-    }
     for blank in [expert(None, None), expert(Some("  "), Some(""))] {
         let error = test_arguments_on(&stand, &blank, worker())
             .await

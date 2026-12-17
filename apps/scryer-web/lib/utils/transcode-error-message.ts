@@ -227,8 +227,6 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_LOCAL_FFMPEG_VERIFICATION_NOT_COMPILED:
     "transcoding.refusal.managedFfmpegVerificationNotCompiled",
   TRANSCODE_TEST_NOTHING_TO_TEST: "transcoding.refusal.testNothingToTest",
-  TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED:
-    "transcoding.refusal.testMachineKindNotSupported",
   TRANSCODE_TEST_MACHINE_NOT_FOUND: "transcoding.refusal.testMachineNotFound",
   TRANSCODE_TEST_MACHINE_NOT_CONNECTED:
     "transcoding.refusal.testMachineNotConnected",

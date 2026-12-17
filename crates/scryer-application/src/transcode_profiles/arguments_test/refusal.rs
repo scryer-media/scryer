@@ -8,9 +8,6 @@
 
 /// Neither side has arguments, so there is nothing to encode.
 pub const NOTHING_TO_TEST: &str = "TRANSCODE_TEST_NOTHING_TO_TEST";
-/// Tests do not run on this kind of machine yet. The kind is the `kind`
-/// fact.
-pub const MACHINE_KIND_NOT_SUPPORTED: &str = "TRANSCODE_TEST_MACHINE_KIND_NOT_SUPPORTED";
 /// No worker has the id given, or it was revoked.
 pub const MACHINE_NOT_FOUND: &str = "TRANSCODE_TEST_MACHINE_NOT_FOUND";
 /// The worker holds no connection to Scryer now.
@@ -33,13 +30,9 @@ pub const MACHINE_UNABLE: &str = "TRANSCODE_TEST_MACHINE_UNABLE";
 /// A result: ffmpeg was stopped at the test's wall-clock limit.
 pub const TIMED_OUT: &str = "TRANSCODE_TEST_TIMED_OUT";
 
-/// The fact naming the machine kind a test was refused on.
-pub const KIND_FACT: &str = "kind";
-
 /// Every reason this area publishes.
 pub const ALL: &[&str] = &[
     NOTHING_TO_TEST,
-    MACHINE_KIND_NOT_SUPPORTED,
     MACHINE_NOT_FOUND,
     MACHINE_NOT_CONNECTED,
     MACHINE_TOO_OLD,

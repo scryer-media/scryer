@@ -15351,8 +15351,6 @@ const tr: LocaleDictionary = {
   "transcoding.expert.testFailed": "{{machine}} üzerinde başarısız",
   "transcoding.refusal.testNothingToTest":
     "Test etmek için video veya ses argümanları ekleyin.",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "Testler şimdilik yalnızca uzak çalışanlarda çalışır.",
   "transcoding.refusal.testMachineNotFound": "Bu çalışan artık yok.",
   "transcoding.refusal.testMachineNotConnected": "Bu çalışan bağlı değil.",
   "transcoding.refusal.testMachineTooOld":

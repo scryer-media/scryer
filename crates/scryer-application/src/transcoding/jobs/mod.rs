@@ -496,9 +496,8 @@ pub struct TranscodeJob {
 /// can be shown and translated after a restart.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TranscodeJobFailure {
-    /// The pass's end code: the worker's (`PASS_FFMPEG_FAILED`,
-    /// `PASS_STALLED` and the rest), or an SSH host run's
-    /// (`TRANSCODE_SSH_HOST_RUN_STALLED` and the rest).
+    /// The pass's end code, as the worker reported it
+    /// (`PASS_FFMPEG_FAILED`, `PASS_STALLED` and the rest).
     pub pass_end: String,
     /// ffmpeg's exit status, when it exited with one.
     pub exit_code: Option<i32>,

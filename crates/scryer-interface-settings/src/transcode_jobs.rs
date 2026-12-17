@@ -176,8 +176,7 @@ pub struct TranscodeJobPayload {
     /// The last error as ffmpeg or the worker reported it, for people to read.
     detail: Option<String>,
     /// How the pass that failed the job ended, when a pass did: the
-    /// worker's end code (`PASS_FFMPEG_FAILED`, `PASS_STALLED` and the rest)
-    /// or an SSH host run's (`TRANSCODE_SSH_HOST_RUN_STALLED` and the rest).
+    /// worker's end code (`PASS_FFMPEG_FAILED`, `PASS_STALLED` and the rest).
     failure_pass_end: Option<String>,
     /// ffmpeg's exit status in the pass that failed the job, when it exited
     /// with one.

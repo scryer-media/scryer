@@ -15636,8 +15636,6 @@ const uk: LocaleDictionary = {
   "transcoding.expert.testFailed": "Помилка на {{machine}}",
   "transcoding.refusal.testNothingToTest":
     "Додайте аргументи відео або аудіо для перевірки.",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "Поки що перевірки виконуються лише на віддалених обробниках.",
   "transcoding.refusal.testMachineNotFound": "Цього обробника більше немає.",
   "transcoding.refusal.testMachineNotConnected": "Цей обробник не підключено.",
   "transcoding.refusal.testMachineTooOld":

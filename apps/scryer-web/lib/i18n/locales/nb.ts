@@ -15620,8 +15620,6 @@ const nb: LocaleDictionary = {
   "transcoding.expert.testFailed": "Mislyktes på {{machine}}",
   "transcoding.refusal.testNothingToTest":
     "Legg til video- eller lydargumenter som skal testes.",
-  "transcoding.refusal.testMachineKindNotSupported":
-    "Tester kjører foreløpig bare på eksterne arbeidere.",
   "transcoding.refusal.testMachineNotFound":
     "Den arbeideren finnes ikke lenger.",
   "transcoding.refusal.testMachineNotConnected":
