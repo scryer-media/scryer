@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /// The tab row across the top of a page: the tabs centred over the page's
-/// bottom rule, and any page actions at the row's right end. Every page's
+/// bottom rule in one row, and any page actions at the row's right end. Every page's
 /// tabs go through this so they sit the same way everywhere.
 export function PageTabStrip({
   id,
@@ -20,7 +20,7 @@ export function PageTabStrip({
   return (
     <div
       className={cn(
-        "grid grid-cols-1 items-end gap-3 border-b border-[var(--scry-border3)] sm:grid-cols-[1fr_auto_1fr]",
+        "grid grid-cols-1 items-end gap-3 border-b border-[var(--scry-border3)] sm:grid-cols-[1fr_minmax(0,auto)_1fr]",
         className,
       )}
     >
@@ -28,7 +28,10 @@ export function PageTabStrip({
         id={id}
         role="tablist"
         aria-label={ariaLabel}
-        className="relative top-px flex min-h-12 flex-wrap justify-center gap-x-2 sm:col-start-2"
+        // One row that scrolls sideways when the tabs do not fit. The auto
+        // margins centre the tabs when they fit and, unlike justify-center,
+        // leave every tab reachable when they overflow.
+        className="relative top-px flex min-h-12 gap-x-1 overflow-x-auto xl:gap-x-2 [scrollbar-width:none] sm:col-start-2 [&>:first-child]:ms-auto [&>:last-child]:me-auto"
       >
         {children}
       </div>

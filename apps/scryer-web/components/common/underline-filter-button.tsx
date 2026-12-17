@@ -100,7 +100,7 @@ function underlineTabClassName(selected: boolean, large: boolean) {
   return cn(
     "relative inline-flex shrink-0 items-center gap-2 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]",
     large
-      ? "h-12 rounded-t-[10px] px-4 py-3 text-[15.5px]"
+      ? "h-12 rounded-t-[10px] px-3 py-3 text-sm xl:px-4 xl:text-[15.5px]"
       : "h-10 px-3.5 py-2.5 text-[13.5px]",
     selected
       ? cn("text-foreground", large && "bg-[rgba(var(--scry-accent-rgb),0.14)]")
