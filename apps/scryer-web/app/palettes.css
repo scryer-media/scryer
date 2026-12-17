@@ -1347,7 +1347,7 @@ html[data-style="GLASS"]:is(
   background: var(--glass-wallpaper) fixed;
   /* The bright cells need a heavier frost to stay quiet behind the panes. */
   --glass-blur: blur(40px) saturate(170%);
-  --glass-tint: color-mix(in srgb, var(--palette-surface) 85%, transparent);
+  --glass-tint: color-mix(in srgb, var(--palette-surface) 70%, transparent);
   --glass-tint-strong: color-mix(
     in srgb,
     var(--palette-surface) 92%,
