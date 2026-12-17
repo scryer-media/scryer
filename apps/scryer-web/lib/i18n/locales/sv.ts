@@ -16448,6 +16448,34 @@ const sv: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Ta bort {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Värden och dess lagringsmappningar tas bort från listan. Inget på värden ändras.",
+  "titleArtwork.rowLabel": "Bilder",
+  "titleArtwork.poster": "Affisch",
+  "titleArtwork.background": "Bakgrund",
+  "titleArtwork.automatic": "Automatisk",
+  "titleArtwork.chosenByYou": "Vald av dig",
+  "titleArtwork.change": "Ändra",
+  "titleArtwork.changeArtwork": "Ändra bild",
+  "titleArtwork.dialogTitle": "Välj bild",
+  "titleArtwork.useAutomatic": "Använd automatisk",
+  "titleArtwork.usePoster": "Använd den här affischen",
+  "titleArtwork.useBackground": "Använd den här bakgrunden",
+  "titleArtwork.noText": "Utan text",
+  "titleArtwork.unavailable": "Inte tillgänglig",
+  "titleArtwork.noLongerListed": "Inte längre listad",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Inga bilder tillgängliga",
+  "titleArtwork.loadFailed": "Det gick inte att läsa in bilderna.",
+  "titleArtwork.saveFailed": "Det gick inte att ändra bilden.",
+  "titleArtwork.languageFilter": "Filtrera efter språk",
+  "titleArtwork.optionLabel": "{{source}}-bild, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "{{source}}-bild, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Den bilden är inte längre sparad för den här titeln. Listan har lästs in på nytt; välj igen.",
+  "titleArtwork.refusal.unavailable":
+    "Bildvärden levererar inte längre den bilden. Välj en annan.",
+  "titleArtwork.refusal.fetchFailed":
+    "Det gick inte att hämta bilden just nu. Inget ändrades; försök igen om en stund.",
 };
 
 export default sv;

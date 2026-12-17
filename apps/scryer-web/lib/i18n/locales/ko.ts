@@ -16004,6 +16004,34 @@ const ko: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "{{name}}을(를) 제거할까요?",
   "transcoding.sshHosts.removeHelp":
     "호스트와 저장소 매핑이 이 목록에서 사라집니다. 호스트에서는 아무것도 바뀌지 않습니다.",
+  "titleArtwork.rowLabel": "아트워크",
+  "titleArtwork.poster": "포스터",
+  "titleArtwork.background": "배경",
+  "titleArtwork.automatic": "자동",
+  "titleArtwork.chosenByYou": "직접 선택함",
+  "titleArtwork.change": "변경",
+  "titleArtwork.changeArtwork": "아트워크 변경",
+  "titleArtwork.dialogTitle": "아트워크 선택",
+  "titleArtwork.useAutomatic": "자동 사용",
+  "titleArtwork.usePoster": "이 포스터 사용",
+  "titleArtwork.useBackground": "이 배경 사용",
+  "titleArtwork.noText": "텍스트 없음",
+  "titleArtwork.unavailable": "사용할 수 없음",
+  "titleArtwork.noLongerListed": "더 이상 목록에 없음",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "사용할 수 있는 아트워크가 없습니다",
+  "titleArtwork.loadFailed": "아트워크를 불러올 수 없습니다.",
+  "titleArtwork.saveFailed": "아트워크를 변경할 수 없습니다.",
+  "titleArtwork.languageFilter": "언어로 필터",
+  "titleArtwork.optionLabel": "{{source}} 아트워크, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "{{source}} 아트워크, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "이 아트워크는 더 이상 이 타이틀에 저장되어 있지 않습니다. 목록을 다시 불러왔으니 다시 선택하세요.",
+  "titleArtwork.refusal.unavailable":
+    "이미지 호스트가 더 이상 이 아트워크를 제공하지 않습니다. 다른 것을 선택하세요.",
+  "titleArtwork.refusal.fetchFailed":
+    "지금은 이 아트워크를 가져올 수 없습니다. 변경된 내용은 없습니다. 잠시 후 다시 시도하세요.",
 };
 
 export default ko;

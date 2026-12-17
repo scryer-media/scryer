@@ -16144,6 +16144,34 @@ const tr: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Kaldırılsın mı: {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Ana makine ve depolama eşlemeleri bu listeden çıkar. Ana makinede hiçbir şey değişmez.",
+  "titleArtwork.rowLabel": "Görseller",
+  "titleArtwork.poster": "Afiş",
+  "titleArtwork.background": "Arka plan",
+  "titleArtwork.automatic": "Otomatik",
+  "titleArtwork.chosenByYou": "Sizin seçiminiz",
+  "titleArtwork.change": "Değiştir",
+  "titleArtwork.changeArtwork": "Görseli değiştir",
+  "titleArtwork.dialogTitle": "Görsel seç",
+  "titleArtwork.useAutomatic": "Otomatiği kullan",
+  "titleArtwork.usePoster": "Bu afişi kullan",
+  "titleArtwork.useBackground": "Bu arka planı kullan",
+  "titleArtwork.noText": "Metinsiz",
+  "titleArtwork.unavailable": "Kullanılamıyor",
+  "titleArtwork.noLongerListed": "Artık listede değil",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Kullanılabilir görsel yok",
+  "titleArtwork.loadFailed": "Görseller yüklenemedi.",
+  "titleArtwork.saveFailed": "Görsel değiştirilemedi.",
+  "titleArtwork.languageFilter": "Dile göre filtrele",
+  "titleArtwork.optionLabel": "{{source}} görseli, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "{{source}} görseli, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Bu görsel artık bu yapım için kayıtlı değil. Liste yeniden yüklendi; tekrar seçin.",
+  "titleArtwork.refusal.unavailable":
+    "Görsel sunucusu artık bu görseli sunmuyor. Başka birini seçin.",
+  "titleArtwork.refusal.fetchFailed":
+    "Bu görsel şu anda alınamadı. Hiçbir şey değişmedi; biraz sonra tekrar deneyin.",
 };
 
 export default tr;

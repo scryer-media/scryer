@@ -14757,6 +14757,34 @@ const zh_CN: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "移除 {{name}}？",
   "transcoding.sshHosts.removeHelp":
     "该主机及其存储映射会从此列表中移除。主机上的内容不会改变。",
+  "titleArtwork.rowLabel": "图片",
+  "titleArtwork.poster": "海报",
+  "titleArtwork.background": "背景",
+  "titleArtwork.automatic": "自动",
+  "titleArtwork.chosenByYou": "由你选择",
+  "titleArtwork.change": "更改",
+  "titleArtwork.changeArtwork": "更改图片",
+  "titleArtwork.dialogTitle": "选择图片",
+  "titleArtwork.useAutomatic": "使用自动",
+  "titleArtwork.usePoster": "使用此海报",
+  "titleArtwork.useBackground": "使用此背景",
+  "titleArtwork.noText": "无文字",
+  "titleArtwork.unavailable": "不可用",
+  "titleArtwork.noLongerListed": "已不在列表中",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "没有可用的图片",
+  "titleArtwork.loadFailed": "无法加载图片。",
+  "titleArtwork.saveFailed": "无法更改图片。",
+  "titleArtwork.languageFilter": "按语言筛选",
+  "titleArtwork.optionLabel": "{{source}} 图片，{{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "{{source}} 图片，{{language}}，{{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "此图片已不再为此作品保存。列表已重新加载，请重新选择。",
+  "titleArtwork.refusal.unavailable":
+    "图片服务器已不再提供此图片。请选择其他图片。",
+  "titleArtwork.refusal.fetchFailed":
+    "暂时无法获取此图片。未做任何更改，请稍后重试。",
 };
 
 export default zh_CN;

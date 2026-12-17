@@ -216,6 +216,8 @@ import {
 } from "@/lib/utils/library-graph-paging";
 import { TitleSettingsPanel } from "./title-settings-panel";
 import { TitleOverviewActions } from "./title-overview-actions";
+import { TitleOverviewPosterEdit } from "./title-overview-poster-edit";
+import { useTitleSettingsFocusRequest } from "@/lib/hooks/use-title-settings-focus";
 import { TitleBlockedReleasesSection } from "@/components/common/title-blocked-releases-section";
 import { useMediaFileDeletion } from "@/components/common/media-file-deletion";
 import {
@@ -1249,6 +1251,7 @@ function TitleContextPanel({
   // on this title's library gets no bar rather than a row of failing buttons.
   const canManageThisTitle = useCanManageOverviewTitle(title?.libraryId);
   const titleId = title?.id ?? null;
+  const settingsFocus = useTitleSettingsFocusRequest(titleId ?? "");
   const hasDownloadClients = useDownloadClientsConfigured(titleId);
   const downloadFeedback = useTitleDownloadFeedback({
     titleId,
@@ -1477,6 +1480,19 @@ function TitleContextPanel({
   }
 
   const posterUrl = selectPosterVariantUrl(title.posterUrl, "w250");
+  const moviePoster = (
+    <TitlePosterSlot
+      src={posterUrl}
+      metadataFetchedAt={title.metadataFetchedAt}
+      createdAt={title.createdAt}
+      alt={t("media.posterAlt", { name: title.name })}
+      className="h-full w-full object-cover"
+      placeholderClassName="flex h-full w-full items-center justify-center px-2 text-center text-[11px] text-[var(--scry-muted3)]"
+      emptyLabel={t("label.noArt")}
+      loading="lazy"
+      decoding="async"
+    />
+  );
   const backgroundUrl =
     title.backgroundUrl ?? title.backgroundSourceUrl ?? null;
   const yearLabel = formatTitleYear(title);
@@ -1559,17 +1575,17 @@ function TitleContextPanel({
             <TitleWorkspacePosterFrame
               belowLeadingAction={Boolean(titleListDisclosure)}
             >
-              <TitlePosterSlot
-                src={posterUrl}
-                metadataFetchedAt={title.metadataFetchedAt}
-                createdAt={title.createdAt}
-                alt={t("media.posterAlt", { name: title.name })}
-                className="h-full w-full object-cover"
-                placeholderClassName="flex h-full w-full items-center justify-center px-2 text-center text-[11px] text-[var(--scry-muted3)]"
-                emptyLabel={t("label.noArt")}
-                loading="lazy"
-                decoding="async"
-              />
+              {canManageThisTitle ? (
+                <TitleOverviewPosterEdit
+                  className="h-full w-full rounded-[inherit]"
+                  disabled={bulkActionBusy}
+                  onEdit={() => settingsFocus.focusRow("artwork")}
+                >
+                  {moviePoster}
+                </TitleOverviewPosterEdit>
+              ) : (
+                moviePoster
+              )}
             </TitleWorkspacePosterFrame>
             <div className="flex w-full min-w-0 flex-1 flex-col sm:w-auto">
               <h2 className="text-[21px] font-bold leading-[1.1] tracking-normal text-foreground dark:text-white sm:pr-12">
@@ -1753,10 +1769,13 @@ function TitleContextPanel({
             refreshLoading={refreshAndScan.loading}
             onRefresh={() => void refreshAndScan.refreshAndScan()}
             onHistory={() => setHistoryOpen(true)}
+            openSettingsRequest={settingsFocus.request?.nonce ?? null}
             settingsPanel={
               <TitleSettingsPanel
                 idPrefix="title-overview-settings"
                 title={title}
+                focusRequest={settingsFocus.request}
+                onFocusRequestHandled={settingsFocus.handled}
                 libraries={libraries}
                 onUpdateTitleOptions={(options) =>
                   Promise.resolve(onUpdateTitleOptions(title, options))

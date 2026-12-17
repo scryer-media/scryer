@@ -8,6 +8,8 @@ import {
   type InlineTitleSettingsTitle,
 } from "@/components/common/title-options-settings-grid";
 import { MoveTitlesDialog } from "@/components/dialogs/move-titles-dialog";
+import { TitleArtworkSettingsRow } from "@/components/views/title-artwork-settings-row";
+import type { TitleSettingsFocusRequest } from "@/lib/hooks/use-title-settings-focus";
 import { useTitleSettingsOptions } from "@/lib/hooks/use-title-settings-options";
 import { movieAvailabilityQuery } from "@/lib/graphql/queries";
 import type { TitleOptionUpdates } from "@/lib/types/title-options";
@@ -22,6 +24,7 @@ export type TitleSettingsPanelTitle = InlineTitleSettingsTitle & {
   libraryName?: string | null;
   rootFolderId?: string | null;
   rootFolderPath?: string | null;
+  posterUrl?: string | null;
 };
 
 /**
@@ -39,6 +42,8 @@ export function TitleSettingsPanel({
   onOpenFixMatch,
   footerActions,
   footerContent,
+  focusRequest = null,
+  onFocusRequestHandled,
 }: {
   id?: string;
   /** Prefix for every control's id, so each overview keeps its own. */
@@ -57,6 +62,9 @@ export function TitleSettingsPanel({
   footerActions?: React.ReactNode;
   /** Content shown under the footer actions. */
   footerContent?: React.ReactNode;
+  /** A row to bring into view, such as the artwork row from the poster. */
+  focusRequest?: TitleSettingsFocusRequest | null;
+  onFocusRequestHandled?: (nonce: number) => void;
 }) {
   const client = useClient();
   const [movieAvailability, setMovieAvailability] =
@@ -161,6 +169,18 @@ export function TitleSettingsPanel({
         currentLibraryName={currentLibraryName}
         rootFolderReadOnly
         onOpenMove={() => setMoveOpen(true)}
+        leadingRows={
+          <TitleArtworkSettingsRow
+            titleId={title.id}
+            titleName={title.name}
+            posterUrl={title.posterUrl}
+            attentionNonce={
+              focusRequest?.row === "artwork" ? focusRequest.nonce : null
+            }
+            onAttentionHandled={onFocusRequestHandled}
+            onTitleChanged={onTitleChanged}
+          />
+        }
         footer={
           <>
             <div className="flex flex-wrap items-center justify-end gap-2 px-3 py-3">

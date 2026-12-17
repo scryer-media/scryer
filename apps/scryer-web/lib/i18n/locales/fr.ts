@@ -16740,6 +16740,34 @@ const fr: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Supprimer {{name}} ?",
   "transcoding.sshHosts.removeHelp":
     "L'hôte et ses correspondances de stockage quittent cette liste. Rien n'est modifié sur l'hôte.",
+  "titleArtwork.rowLabel": "Illustrations",
+  "titleArtwork.poster": "Affiche",
+  "titleArtwork.background": "Fond",
+  "titleArtwork.automatic": "Automatique",
+  "titleArtwork.chosenByYou": "Choisi par vous",
+  "titleArtwork.change": "Modifier",
+  "titleArtwork.changeArtwork": "Modifier l'illustration",
+  "titleArtwork.dialogTitle": "Choisir une illustration",
+  "titleArtwork.useAutomatic": "Utiliser l'automatique",
+  "titleArtwork.usePoster": "Utiliser cette affiche",
+  "titleArtwork.useBackground": "Utiliser ce fond",
+  "titleArtwork.noText": "Sans texte",
+  "titleArtwork.unavailable": "Indisponible",
+  "titleArtwork.noLongerListed": "N'est plus répertoriée",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Aucune illustration disponible",
+  "titleArtwork.loadFailed": "Impossible de charger les illustrations.",
+  "titleArtwork.saveFailed": "Impossible de modifier l'illustration.",
+  "titleArtwork.languageFilter": "Filtrer par langue",
+  "titleArtwork.optionLabel": "Illustration {{source}}, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "Illustration {{source}}, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Cette illustration n'est plus enregistrée pour ce titre. La liste a été rechargée ; choisissez à nouveau.",
+  "titleArtwork.refusal.unavailable":
+    "L'hébergeur d'images ne fournit plus cette illustration. Choisissez-en une autre.",
+  "titleArtwork.refusal.fetchFailed":
+    "Impossible de récupérer cette illustration pour le moment. Rien n'a été modifié ; réessayez dans un instant.",
 };
 
 export default fr;

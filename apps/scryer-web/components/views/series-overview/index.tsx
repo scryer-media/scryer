@@ -86,6 +86,8 @@ import { titleCastOriginalCredits } from "@/lib/utils/title-cast";
 import { TitleRatingsStrip } from "../title-ratings-strip";
 import { TitleListProvenance } from "@/components/common/title-list-provenance";
 import { TitleSettingsPanel } from "../title-settings-panel";
+import { TitleOverviewPosterEdit } from "../title-overview-poster-edit";
+import { useTitleSettingsFocusRequest } from "@/lib/hooks/use-title-settings-focus";
 import { movieTitlePlacesByLink } from "@/lib/utils/same-film";
 import { SeasonSection, SeriesMovieTimelineSection } from "./season-section";
 import type { TitleOptionUpdates } from "@/lib/types/title-options";
@@ -1297,6 +1299,9 @@ function SeriesOverviewViewImpl({
     [hasDownloadClients, onAutoSearchSeriesMovie, setGlobalStatus, t],
   );
 
+  const settingsFocus = useTitleSettingsFocusRequest(title?.id ?? "");
+  const canEditTitleSettings = canManageTitle && Boolean(onUpdateTitleOptions);
+
   if (loading) {
     return (
       <div className="space-y-4">
@@ -1325,6 +1330,18 @@ function SeriesOverviewViewImpl({
   }
 
   const overviewBackdropUrl = title.backgroundUrl;
+  const seriesOverviewPoster = (
+    <TitlePosterSlot
+      id="title-overview-poster"
+      src={title.posterUrl}
+      metadataFetchedAt={title.metadataFetchedAt}
+      createdAt={title.createdAt}
+      alt={title.name}
+      className="block h-[300px] w-[200px] rounded-lg object-cover shadow-lg"
+      placeholderClassName="flex h-[300px] w-[200px] items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground/60"
+      emptyLabel={t("title.noPoster")}
+    />
+  );
   const overviewBackdropGround = fullBleedHero
     ? "var(--scry-bg)"
     : "var(--card)";
@@ -1403,16 +1420,16 @@ function SeriesOverviewViewImpl({
                     : "relative mx-auto shrink-0 sm:mx-0"
                 }
               >
-                <TitlePosterSlot
-                  id="title-overview-poster"
-                  src={title.posterUrl}
-                  metadataFetchedAt={title.metadataFetchedAt}
-                  createdAt={title.createdAt}
-                  alt={title.name}
-                  className="block h-[300px] w-[200px] rounded-lg object-cover shadow-lg"
-                  placeholderClassName="flex h-[300px] w-[200px] items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground/60"
-                  emptyLabel={t("title.noPoster")}
-                />
+                {canEditTitleSettings ? (
+                  <TitleOverviewPosterEdit
+                    className="rounded-lg"
+                    onEdit={() => settingsFocus.focusRow("artwork")}
+                  >
+                    {seriesOverviewPoster}
+                  </TitleOverviewPosterEdit>
+                ) : (
+                  seriesOverviewPoster
+                )}
               </div>
 
               <div className="relative min-w-0 flex-1 flex flex-col">
@@ -1566,12 +1583,15 @@ function SeriesOverviewViewImpl({
               refreshLoading={refreshAndScanLoading}
               onRefresh={() => void onRefreshAndScan?.()}
               onHistory={handleOpenTitleHistory}
+              openSettingsRequest={settingsFocus.request?.nonce ?? null}
               settingsPanel={
                 onUpdateTitleOptions ? (
                   <TitleSettingsPanel
                     id="series-overview-title-settings"
                     idPrefix="series-overview-settings"
                     title={title}
+                    focusRequest={settingsFocus.request}
+                    onFocusRequestHandled={settingsFocus.handled}
                     libraries={libraries ?? []}
                     onUpdateTitleOptions={onUpdateTitleOptions}
                     onTitleChanged={onTitleChanged}

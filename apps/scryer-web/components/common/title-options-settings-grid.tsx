@@ -51,6 +51,7 @@ import type {
   MovieAvailabilityRecord,
 } from "@/lib/types/titles";
 import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import { cn } from "@/lib/utils";
 
 const INHERIT_VALUE = "__inherit__";
 
@@ -113,6 +114,8 @@ type Props = {
    */
   rootFolderReadOnly?: boolean;
   onOpenMove?: () => void;
+  /** Rows shown above the title's options, such as its artwork. */
+  leadingRows?: React.ReactNode;
   footer?: React.ReactNode;
 };
 
@@ -122,17 +125,28 @@ type SettingsRowProps = {
   help?: string;
   effective: React.ReactNode;
   children: React.ReactNode;
+  id?: string;
+  className?: string;
+  rowRef?: React.Ref<HTMLTableRowElement>;
 };
 
-function SettingsRow({
+/** One row of the title settings table: what it is, what applies, the control. */
+export function SettingsRow({
   icon: Icon,
   label,
   help,
   effective,
   children,
+  id,
+  className,
+  rowRef,
 }: SettingsRowProps) {
   return (
-    <tr className="border-b border-border/70 last:border-b-0">
+    <tr
+      ref={rowRef}
+      id={id}
+      className={cn("border-b border-border/70 last:border-b-0", className)}
+    >
       <th
         scope="row"
         className="w-[24%] px-4 py-3 text-left align-middle sm:px-5"
@@ -185,6 +199,7 @@ export function TitleOptionsSettingsGrid({
   currentLibraryName,
   rootFolderReadOnly = false,
   onOpenMove,
+  leadingRows,
   footer,
 }: Props) {
   const t = useTranslate();
@@ -455,6 +470,7 @@ export function TitleOptionsSettingsGrid({
           <col className="w-[38%]" />
         </colgroup>
         <tbody>
+          {leadingRows}
           {title.facet === "MOVIE" ? (
             <SettingsRow
               icon={Popcorn}

@@ -49,6 +49,7 @@ export function TitleOverviewActions({
   onRefresh,
   onHistory,
   settingsPanel,
+  openSettingsRequest = null,
   deleteLoading,
   onDelete,
   busy = false,
@@ -66,6 +67,11 @@ export function TitleOverviewActions({
   onRefresh: () => void;
   onHistory: () => void;
   settingsPanel?: React.ReactNode;
+  /**
+   * Opens the settings panel each time it changes to a new number, for
+   * controls elsewhere on the overview that lead into it.
+   */
+  openSettingsRequest?: number | null;
   deleteLoading: boolean;
   onDelete?: () => void;
   /** Another action on this title is running; hold the rest until it ends. */
@@ -73,6 +79,11 @@ export function TitleOverviewActions({
 }) {
   const t = useTranslate();
   const [settingsOpen, setSettingsOpen] = React.useState(false);
+  React.useEffect(() => {
+    if (openSettingsRequest !== null) {
+      setSettingsOpen(true);
+    }
+  }, [openSettingsRequest]);
   const interactiveOpen = interactiveSearch?.open === true;
 
   return (

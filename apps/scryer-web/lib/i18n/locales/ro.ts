@@ -16723,6 +16723,34 @@ const ro: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Eliminați {{name}}?",
   "transcoding.sshHosts.removeHelp":
     "Gazda și mapările sale de stocare ies din această listă. Nimic nu se modifică pe gazdă.",
+  "titleArtwork.rowLabel": "Imagini",
+  "titleArtwork.poster": "Poster",
+  "titleArtwork.background": "Fundal",
+  "titleArtwork.automatic": "Automat",
+  "titleArtwork.chosenByYou": "Ales de tine",
+  "titleArtwork.change": "Schimbă",
+  "titleArtwork.changeArtwork": "Schimbă imaginea",
+  "titleArtwork.dialogTitle": "Alege imaginea",
+  "titleArtwork.useAutomatic": "Folosește automat",
+  "titleArtwork.usePoster": "Folosește acest poster",
+  "titleArtwork.useBackground": "Folosește acest fundal",
+  "titleArtwork.noText": "Fără text",
+  "titleArtwork.unavailable": "Indisponibil",
+  "titleArtwork.noLongerListed": "Nu mai este listat",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "Nu există imagini disponibile",
+  "titleArtwork.loadFailed": "Imaginile nu au putut fi încărcate.",
+  "titleArtwork.saveFailed": "Imaginea nu a putut fi schimbată.",
+  "titleArtwork.languageFilter": "Filtrează după limbă",
+  "titleArtwork.optionLabel": "Imagine {{source}}, {{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "Imagine {{source}}, {{language}}, {{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "Această imagine nu mai este salvată pentru acest titlu. Lista a fost reîncărcată; alege din nou.",
+  "titleArtwork.refusal.unavailable":
+    "Serverul de imagini nu mai oferă această imagine. Alege alta.",
+  "titleArtwork.refusal.fetchFailed":
+    "Imaginea nu a putut fi descărcată acum. Nu s-a schimbat nimic; încearcă din nou în curând.",
 };
 
 export default ro;

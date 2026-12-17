@@ -7001,3 +7001,33 @@ export const downloadRemovalOptionsQuery = `query DownloadRemovalOptions($input:
     deleteFilesByDefault
   }
 }`;
+
+/** Every artwork of one kind the title can use, for the artwork picker. */
+export const titleArtworkQuery = `query TitleArtwork($titleId: ID!, $kind: TitleArtworkKindValue!) {
+  titleArtwork(titleId: $titleId, kind: $kind) {
+    kind
+    hasChoice
+    options {
+      id
+      thumbnailUrl
+      source
+      language
+      width
+      height
+      automatic
+      chosen
+      unavailable
+      listed
+    }
+  }
+}`;
+
+/** Whether the title uses a picked poster and background, for its settings row. */
+export const titleArtworkChoicesQuery = `query TitleArtworkChoices($titleId: ID!) {
+  poster: titleArtwork(titleId: $titleId, kind: POSTER) {
+    hasChoice
+  }
+  background: titleArtwork(titleId: $titleId, kind: BACKGROUND) {
+    hasChoice
+  }
+}`;
