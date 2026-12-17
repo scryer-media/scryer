@@ -10,17 +10,14 @@
 //! `apps/scryer-web/lib/utils/transcode-profile-form.ts`
 //! (`TRANSCODE_SETTINGS_NOT_CARRIED_OUT`); a test here reads it.
 
-use super::{TranscodeAudio, TranscodeAudioFormat, TranscodeHdr, TranscodeVideo};
-
-/// Converting HDR to SDR: tone mapping is not carried out.
-pub const HDR: &str = "video.hdr";
+use super::{TranscodeAudio, TranscodeAudioFormat, TranscodeVideo};
 
 type VideoCheck = fn(&TranscodeVideo) -> bool;
 type AudioCheck = fn(&TranscodeAudio) -> bool;
 
 /// The video settings, by their path in the profile input, and whether a
 /// profile's video holds a value of it that is not carried out.
-const VIDEO: &[(&str, VideoCheck)] = &[(HDR, |video| video.hdr == TranscodeHdr::ToSdr)];
+const VIDEO: &[(&str, VideoCheck)] = &[];
 
 /// The audio settings, as [`VIDEO`] lists the video ones.
 const AUDIO: &[(&str, AudioCheck)] = &[("audio.format", |audio| {
@@ -61,17 +58,18 @@ mod tests {
     fn web_list() -> Vec<String> {
         let source =
             include_str!("../../../../apps/scryer-web/lib/utils/transcode-profile-form.ts");
-        let start = source
-            .find("export const TRANSCODE_SETTINGS_NOT_CARRIED_OUT = [")
-            .expect("the web editor keeps the list");
+        let opening = "export const TRANSCODE_SETTINGS_NOT_CARRIED_OUT = [";
+        let start = source.find(opening).expect("the web editor keeps the list") + opening.len();
         let rest = &source[start..];
         let end = rest.find("] as const;").expect("the list ends");
+        // Prettier writes a short list on one line and a long one a line
+        // per entry.
         rest[..end]
-            .lines()
-            .skip(1)
-            .filter_map(|line| {
-                let line = line.trim().trim_end_matches(',');
-                line.strip_prefix('"')?
+            .split(',')
+            .filter_map(|entry| {
+                entry
+                    .trim()
+                    .strip_prefix('"')?
                     .strip_suffix('"')
                     .map(ToOwned::to_owned)
             })

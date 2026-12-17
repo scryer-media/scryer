@@ -112,7 +112,9 @@ pub const WAITING_FOR_NEWER_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_NEWER_WORK
 /// the fix level the job needs: Scryer's ffmpeg n9.1-scryer.4 or later,
 /// for a disc copy with LPCM audio, Dolby Vision from a dual-layer
 /// (profile 7) source, colour only the container states, or an odd-sized
-/// picture for x265. A stock ffmpeg runs the last two.
+/// picture for x265 or x264. A stock ffmpeg runs the last two. A tone map
+/// to SDR needs an ffmpeg that lists the `zscale`, `tonemap` and
+/// `sidedata` filters.
 pub const WAITING_FOR_FFMPEG_FIX: &str = "TRANSCODE_JOB_WAITING_FOR_FFMPEG_FIX";
 /// Waiting: an earlier job is ahead of it in the queue.
 pub const WAITING_IN_QUEUE: &str = "TRANSCODE_JOB_WAITING_IN_QUEUE";
@@ -217,6 +219,16 @@ pub const DOLBY_VISION_SETTING_UNSUPPORTED: &str = "TRANSCODE_JOB_DOLBY_VISION_S
 /// the library. `expectedDoviProfile` holds the profile expected and
 /// `doviProfile` the one found, when there is one.
 pub const DOLBY_VISION_LOST: &str = "TRANSCODE_JOB_DOLBY_VISION_LOST";
+/// The profile writes SDR and the source is Dolby Vision profile 5, whose
+/// picture has no HDR10 base a tone map can convert. `setting` names
+/// `video.hdr`; `doviProfile` and `doviCompatibilityId` hold what the
+/// source's record says.
+pub const TONEMAP_DOLBY_VISION_IPT: &str = "TRANSCODE_JOB_TONEMAP_DOLBY_VISION_IPT";
+/// The profile writes SDR and the source is HDR, but its analysis says
+/// neither its transfer (PQ or HLG) nor a Dolby Vision base layer that
+/// does, so there is nothing to tone map from. `setting` names
+/// `video.hdr`, with the Dolby Vision facts when the source has a record.
+pub const TONEMAP_SOURCE_UNKNOWN: &str = "TRANSCODE_JOB_TONEMAP_SOURCE_UNKNOWN";
 /// A retry was asked of a job whose subject is not a media file, such as a
 /// held disc import's copy; the import queues its copy again itself.
 pub const RETRY_UNSUPPORTED_SUBJECT: &str = "TRANSCODE_JOB_RETRY_UNSUPPORTED_SUBJECT";
@@ -262,14 +274,14 @@ pub const RESUME_OPUS_NO_CUES: &str = "TRANSCODE_JOB_RESUME_OPUS_NO_CUES";
 /// track alone is made again from the source's start in that run.
 pub const RESUME_OPUS_PHASE_BREAK: &str = "TRANSCODE_JOB_RESUME_OPUS_PHASE_BREAK";
 /// An Expert profile's video arguments name no encoder, or one a transcode
-/// does not run: only the AV1 and HEVC encoders Scryer routes. `field`
+/// does not run: only the AV1, HEVC and H.264 encoders Scryer routes. `field`
 /// names the arguments and `encoder` the name they give, when they give one.
 pub const EXPERT_ENCODER_UNKNOWN: &str = "TRANSCODE_JOB_EXPERT_ENCODER_UNKNOWN";
 /// An Expert profile's video encode of a source whose length the analysis
 /// did not give: the output's bound is taken from it.
 pub const EXPERT_DURATION_UNKNOWN: &str = "TRANSCODE_JOB_EXPERT_DURATION_UNKNOWN";
-/// An Expert profile's encode whose output mediaprobe does not read as AV1
-/// or HEVC video in Matroska; the original is left as it was.
+/// An Expert profile's encode whose output mediaprobe does not read as
+/// AV1, HEVC or H.264 video in Matroska; the original is left as it was.
 pub const EXPERT_OUTPUT_FORMAT: &str = "TRANSCODE_JOB_EXPERT_OUTPUT_FORMAT";
 
 /// Every reason owned by transcode jobs.
@@ -335,6 +347,8 @@ pub const ALL: &[&str] = &[
     DOLBY_VISION_SOURCE_UNSUPPORTED,
     DOLBY_VISION_SETTING_UNSUPPORTED,
     DOLBY_VISION_LOST,
+    TONEMAP_DOLBY_VISION_IPT,
+    TONEMAP_SOURCE_UNKNOWN,
     RETRY_UNSUPPORTED_SUBJECT,
     RESUME_SETTINGS_CHANGED,
     SOURCE_INTERLACED,

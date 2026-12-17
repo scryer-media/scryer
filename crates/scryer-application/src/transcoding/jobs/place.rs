@@ -1045,8 +1045,8 @@ pub(crate) fn dolby_vision_kept(
     Err(failure)
 }
 
-/// Fails an Expert encode's output that mediaprobe does not read as AV1 or
-/// HEVC video in Matroska: the operator's arguments chose the encode, and
+/// Fails an Expert encode's output that mediaprobe does not read as AV1,
+/// HEVC or H.264 video in Matroska: the operator's arguments chose the encode, and
 /// the library takes only what a transcode is for.
 pub(crate) fn expert_output_kept(
     expert_video: bool,
@@ -1070,12 +1070,12 @@ pub(crate) fn expert_output_kept(
     });
     let matroska = container.and_then(super::plan::PlannedSourceFormat::from_container)
         == Some(super::plan::PlannedSourceFormat::Matroska);
-    if matroska && matches!(codec, Some(Codec::Av1 | Codec::Hevc)) {
+    if matroska && matches!(codec, Some(Codec::Av1 | Codec::Hevc | Codec::H264)) {
         return Ok(());
     }
     let mut failure = PlacementFailure::new(
         refusal::EXPERT_OUTPUT_FORMAT,
-        "the Expert encode did not make AV1 or HEVC video in Matroska, so it was kept out of the library",
+        "the Expert encode did not make AV1, HEVC or H.264 video in Matroska, so it was kept out of the library",
     );
     if let Some(container) = container {
         failure
@@ -1161,13 +1161,15 @@ mod tests {
         assert!(expert_output_kept(true, Some(&output("matroska", Codec::Hevc))).is_ok());
         // A modelled encode is not this check's to judge.
         assert!(expert_output_kept(false, Some(&output("mp4", Codec::H264))).is_ok());
-        let h264 = expert_output_kept(true, Some(&output("matroska", Codec::H264))).unwrap_err();
-        assert_eq!(h264.code, refusal::EXPERT_OUTPUT_FORMAT);
+        assert!(expert_output_kept(true, Some(&output("matroska", Codec::H264))).is_ok());
+        let mpeg2 =
+            expert_output_kept(true, Some(&output("matroska", Codec::Mpeg2Video))).unwrap_err();
+        assert_eq!(mpeg2.code, refusal::EXPERT_OUTPUT_FORMAT);
         assert_eq!(
-            h264.facts,
+            mpeg2.facts,
             vec![
                 RefusalFact::new(refusal::CONTAINER_FACT, "matroska"),
-                RefusalFact::new(refusal::CODEC_FACT, "h264"),
+                RefusalFact::new(refusal::CODEC_FACT, "mpeg2video"),
             ]
         );
         let mp4 = expert_output_kept(true, Some(&output("mp4", Codec::Hevc))).unwrap_err();

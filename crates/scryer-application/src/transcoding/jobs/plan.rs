@@ -3,7 +3,7 @@
 //! is chosen.
 //!
 //! A plan is stored with the job, so the job runs as it was queued even if
-//! the profile changes later. Video is AV1 or HEVC only and output is always
+//! the profile changes later. Video is AV1, HEVC or H.264 and output is always
 //! Matroska. Defaults favour quality. A profile setting a pass cannot carry
 //! out is refused with [`refusal::SETTING_UNSUPPORTED`] and the setting's
 //! name, never dropped quietly.
@@ -65,7 +65,7 @@ impl PlannedSourceFormat {
     }
 }
 
-/// A video encoder a pass may name: AV1 and HEVC only.
+/// A video encoder a pass may name: AV1, HEVC and H.264.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PlannedEncoder {
@@ -83,10 +83,17 @@ pub enum PlannedEncoder {
     HevcVulkan,
     Av1Amf,
     HevcAmf,
+    X264,
+    H264Vaapi,
+    H264Qsv,
+    H264Nvenc,
+    H264Videotoolbox,
+    H264Vulkan,
+    H264Amf,
 }
 
 impl PlannedEncoder {
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 21] = [
         Self::SvtAv1,
         Self::Aom,
         Self::X265,
@@ -101,27 +108,40 @@ impl PlannedEncoder {
         Self::HevcVulkan,
         Self::Av1Amf,
         Self::HevcAmf,
+        Self::X264,
+        Self::H264Vaapi,
+        Self::H264Qsv,
+        Self::H264Nvenc,
+        Self::H264Videotoolbox,
+        Self::H264Vulkan,
+        Self::H264Amf,
     ];
 
     /// Hardware encoders in the order they are preferred.
-    const HARDWARE_ORDER: [Self; 11] = [
+    const HARDWARE_ORDER: [Self; 17] = [
         Self::Av1Nvenc,
         Self::HevcNvenc,
+        Self::H264Nvenc,
         Self::Av1Qsv,
         Self::HevcQsv,
+        Self::H264Qsv,
         Self::Av1Vaapi,
         Self::HevcVaapi,
+        Self::H264Vaapi,
         Self::Av1Amf,
         Self::HevcAmf,
+        Self::H264Amf,
         Self::HevcVideotoolbox,
+        Self::H264Videotoolbox,
         Self::Av1Vulkan,
         Self::HevcVulkan,
+        Self::H264Vulkan,
     ];
 
     /// Software encoders in the order they are preferred.
-    const SOFTWARE_ORDER: [Self; 3] = [Self::SvtAv1, Self::Aom, Self::X265];
+    const SOFTWARE_ORDER: [Self; 4] = [Self::SvtAv1, Self::Aom, Self::X265, Self::X264];
     /// The order for a small file ([`tries_aom_first`]): libaom first.
-    const SMALL_FILE_SOFTWARE_ORDER: [Self; 3] = [Self::Aom, Self::SvtAv1, Self::X265];
+    const SMALL_FILE_SOFTWARE_ORDER: [Self; 4] = [Self::Aom, Self::SvtAv1, Self::X265, Self::X264];
 
     /// ffmpeg's name for the encoder, as a worker's check-in lists it.
     pub fn ffmpeg_name(self) -> &'static str {
@@ -140,6 +160,13 @@ impl PlannedEncoder {
             Self::HevcVulkan => "hevc_vulkan",
             Self::Av1Amf => "av1_amf",
             Self::HevcAmf => "hevc_amf",
+            Self::X264 => "libx264",
+            Self::H264Vaapi => "h264_vaapi",
+            Self::H264Qsv => "h264_qsv",
+            Self::H264Nvenc => "h264_nvenc",
+            Self::H264Videotoolbox => "h264_videotoolbox",
+            Self::H264Vulkan => "h264_vulkan",
+            Self::H264Amf => "h264_amf",
         }
     }
 
@@ -150,11 +177,17 @@ impl PlannedEncoder {
     }
 
     pub fn is_software(self) -> bool {
-        matches!(self, Self::SvtAv1 | Self::Aom | Self::X265)
+        matches!(self, Self::SvtAv1 | Self::Aom | Self::X265 | Self::X264)
     }
 
     pub fn is_nvenc(self) -> bool {
-        matches!(self, Self::Av1Nvenc | Self::HevcNvenc)
+        matches!(self, Self::Av1Nvenc | Self::HevcNvenc | Self::H264Nvenc)
+    }
+
+    /// Whether the encoder keeps a maximum bit rate only over a buffer, and
+    /// takes an odd-sized 4:2:0 picture only cropped: x265 and x264.
+    pub fn is_x26x(self) -> bool {
+        matches!(self, Self::X265 | Self::X264)
     }
 
     /// Whether a pass may ask the encoder to carry the source's Dolby
@@ -166,12 +199,12 @@ impl PlannedEncoder {
     }
 
     /// Whether the encoder keeps a maximum bit rate, with or without a
-    /// rate-control buffer: x265 by its VBV, SVT-AV1 as a capped rate
-    /// factor (it has no buffer for one), libaom in constrained quality mode
-    /// and NVENC by its maximum rate.
+    /// rate-control buffer: x265 and x264 by their VBV, SVT-AV1 as a capped
+    /// rate factor (it has no buffer for one), libaom in constrained quality
+    /// mode and NVENC by its maximum rate.
     pub fn keeps_rate_cap(self, buffer: bool) -> bool {
         match self {
-            Self::X265 | Self::Aom => true,
+            Self::X265 | Self::X264 | Self::Aom => true,
             Self::SvtAv1 => !buffer,
             encoder => encoder.is_nvenc(),
         }
@@ -186,12 +219,19 @@ impl PlannedEncoder {
             | Self::HevcVideotoolbox
             | Self::HevcVulkan
             | Self::HevcAmf => TranscodeVideoFormat::Hevc,
+            Self::X264
+            | Self::H264Vaapi
+            | Self::H264Qsv
+            | Self::H264Nvenc
+            | Self::H264Videotoolbox
+            | Self::H264Vulkan
+            | Self::H264Amf => TranscodeVideoFormat::H264,
             _ => TranscodeVideoFormat::Av1,
         }
     }
 }
 
-/// x265's speed presets.
+/// x265's speed presets, which x264 shares.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum X265Preset {
@@ -215,6 +255,7 @@ pub enum PassPreset {
     Aom { cpu_used: u8 },
     X265 { speed: X265Preset },
     Nvenc { level: u8 },
+    X264 { speed: X265Preset },
 }
 
 /// How the encoder spends bits.
@@ -317,6 +358,32 @@ pub struct PlannedScale {
     pub height: u32,
 }
 
+/// The transfer of an HDR picture a tone map reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedTonemapSource {
+    /// SMPTE ST 2084: HDR10, and the HDR10 base of Dolby Vision 7 and 8.1.
+    Pq,
+    /// ARIB STD-B67.
+    Hlg,
+}
+
+/// An HDR picture tone mapped to SDR before the encoder, after any scale.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct PlannedTonemap {
+    pub source: PlannedTonemapSource,
+    /// The brightest the source gets, in cd/m²: its MaxCLL, else its
+    /// mastering display's peak, within [`TONEMAP_PEAK_NITS`]; `None`
+    /// when it states neither.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peak_nits: Option<u16>,
+}
+
+/// The peaks a tone map takes, in cd/m².
+pub const TONEMAP_PEAK_NITS: std::ops::RangeInclusive<u16> =
+    scryer_transcode_command::MIN_TONEMAP_PEAK_NITS
+        ..=scryer_transcode_command::MAX_TONEMAP_PEAK_NITS;
+
 /// The video encode a plan asks for, before an encoder is chosen.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlannedVideo {
@@ -352,6 +419,11 @@ pub struct PlannedVideo {
     /// resolution; `None` encodes the source's own size.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scale: Option<PlannedScale>,
+    /// Convert the source's HDR picture to SDR: the profile writes SDR. The
+    /// encode then states no colour, HDR metadata or Dolby Vision of its
+    /// own; the worker tags it BT.709.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tonemap: Option<PlannedTonemap>,
     /// The Expert profile's maximum bit rate; only an encoder that keeps it
     /// is chosen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -456,11 +528,18 @@ impl PlannedVideo {
     /// from the codec and, for HEVC, the colour tags: unspecified or IPT
     /// colour is profile 5, any other profile 8.
     pub fn dolby_vision_profile(&self) -> Option<u8> {
-        self.dolby_vision.then_some(match self.format {
-            TranscodeVideoFormat::Av1 => AV1_DOLBY_VISION_PROFILE,
-            TranscodeVideoFormat::Hevc if self.dolby_vision_ipt => HEVC_IPT_DOLBY_VISION_PROFILE,
-            TranscodeVideoFormat::Hevc => HEVC_DOLBY_VISION_PROFILE,
-        })
+        if !self.dolby_vision {
+            return None;
+        }
+        match self.format {
+            TranscodeVideoFormat::Av1 => Some(AV1_DOLBY_VISION_PROFILE),
+            TranscodeVideoFormat::Hevc if self.dolby_vision_ipt => {
+                Some(HEVC_IPT_DOLBY_VISION_PROFILE)
+            }
+            TranscodeVideoFormat::Hevc => Some(HEVC_DOLBY_VISION_PROFILE),
+            // H.264 is SDR.
+            TranscodeVideoFormat::H264 => None,
+        }
     }
 }
 
@@ -832,6 +911,10 @@ pub struct PassVideo {
     /// [`PlannedVideo::scale`]: resize the picture before the encoder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scale: Option<PlannedScale>,
+    /// [`PlannedVideo::tonemap`]: convert the picture to SDR after the
+    /// scale.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tonemap: Option<PlannedTonemap>,
     /// Turn the encoder's Dolby Vision on: the plan's
     /// [`PlannedVideo::dolby_vision`].
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -1017,6 +1100,20 @@ impl TranscodePass {
         {
             used.push(fields::SCALE);
         }
+        if self
+            .video
+            .as_ref()
+            .is_some_and(|video| video.encoder.format() == TranscodeVideoFormat::H264)
+        {
+            used.push(fields::H264);
+        }
+        if self
+            .video
+            .as_ref()
+            .is_some_and(|video| video.tonemap.is_some())
+        {
+            used.push(fields::TONEMAP);
+        }
         if self.covers {
             used.push(fields::COVERS);
         }
@@ -1178,6 +1275,9 @@ pub struct EncoderNeeds {
     /// [`PlannedVideo::scale`] is set: only a worker that reads the field
     /// runs the plan.
     pub scales: bool,
+    /// [`PlannedVideo::tonemap`] is set: only a worker whose ffmpeg lists
+    /// the tone map's filters runs the plan.
+    pub tonemap: bool,
     /// The maximum bit rate, by whether it names its own buffer; `None`
     /// with no maximum.
     pub rate_cap_buffer: Option<bool>,
@@ -1202,6 +1302,7 @@ impl EncoderNeeds {
             deep_depth: deep_depth_needed(video).filter(|_| video.expert.is_none()),
             odd_size: video.odd_size,
             scales: video.scale.is_some(),
+            tonemap: video.tonemap.is_some(),
             rate_cap_buffer: video.rate_cap.map(|cap| cap.buffer_kbits.is_some()),
             dolby_vision: video.dolby_vision,
             aom_first: tries_aom_first(video),
@@ -1258,7 +1359,7 @@ impl FixNeeds {
     }
 }
 
-fn reads_field(check_in: &WorkerCheckIn, field: &str) -> bool {
+pub(crate) fn reads_field(check_in: &WorkerCheckIn, field: &str) -> bool {
     check_in.pass_fields.iter().any(|read| read == field)
 }
 
@@ -2024,6 +2125,7 @@ fn plan_expert_video(
             .filter(|depth| *depth > 0),
         odd_size: false,
         scale: None,
+        tonemap: None,
         rate_cap: None,
         dolby_vision: false,
         dolby_vision_ipt: false,
@@ -2072,29 +2174,42 @@ fn plan_video(
     let (width, height) = stream.picture_size();
     let hdr_format = stream.hdr_format();
     let is_hdr = hdr_format.is_some();
-    for field in not_carried_out::in_video(settings) {
-        let needed = match field {
-            // An SDR source has nothing to convert.
-            not_carried_out::HDR => is_hdr,
-            _ => true,
-        };
-        if needed {
-            return Err(unsupported(field));
-        }
+    if let Some(field) = not_carried_out::in_video(settings).next() {
+        return Err(unsupported(field));
     }
     let scale = planned_scale(settings.resolution, width, height)?;
+    // A profile that writes SDR tone maps an HDR source; an SDR source is
+    // encoded as it is.
+    let to_sdr = writes_sdr(settings);
+    let tonemap = if to_sdr {
+        tone_map_source(stream)?.map(|source| PlannedTonemap {
+            source,
+            peak_nits: tone_map_peak(stream),
+        })
+    } else {
+        None
+    };
+    // H.264 states no wide-gamut colour without a tone map.
+    if settings.format.sdr_only() && tonemap.is_none() && wide_gamut(stream) {
+        return Err(unsupported("video.format"));
+    }
     // A scaled picture does not keep Dolby Vision: its RPU is not carried
     // across a change of size, so the pass drops it as "Keep HDR, drop
     // Dolby Vision" does, whatever the profile's HDR setting.
-    let keeps = keeps_dolby_vision(settings.hdr);
+    let keeps = !to_sdr && keeps_dolby_vision(settings.hdr);
     let dolby_vision = keeps && scale.is_none() && has_dolby_vision(stream);
     let mut dolby_vision_ipt = false;
+    // Written as SDR, the Dolby Vision is dropped with the rest of the HDR
+    // metadata; a profile 5 source was refused above.
     if dolby_vision {
         dolby_vision_ipt = dolby_vision_encodable(stream, settings.format)?;
         if let Some(setting) = dolby_vision_ruled_out_by(settings) {
             return Err(dolby_vision_setting_refused(setting));
         }
-    } else if is_hdr && let Some(dovi) = &stream.metadata.hdr.dovi {
+    } else if !to_sdr
+        && is_hdr
+        && let Some(dovi) = &stream.metadata.hdr.dovi
+    {
         // Dropped on purpose, or by the scale: its base layer is kept only
         // when it is a picture of its own.
         let compatible = dovi.base_layer_compatibility_id.is_some_and(|id| id != 0);
@@ -2127,7 +2242,22 @@ fn plan_video(
         .bit_depth
         .and_then(|depth| u8::try_from(depth).ok())
         .filter(|depth| *depth > 0);
+    // H.264, and a tone map, write 8 bits at the source's depth (the
+    // worker converts the picture), so a tone map that keeps more states
+    // ten.
+    let eight_at_source = settings.format.sdr_only() || tonemap.is_some();
     let bit_depth = match settings.bit_depth {
+        _ if settings.format.sdr_only() => PlannedBitDepth::Source,
+        TranscodeBitDepth::Ten if tonemap.is_some() => PlannedBitDepth::Ten,
+        TranscodeBitDepth::SameAsSource | TranscodeBitDepth::Eight if tonemap.is_some() => {
+            if settings.bit_depth == TranscodeBitDepth::SameAsSource
+                && source_bit_depth.is_some_and(|depth| depth > 8)
+            {
+                PlannedBitDepth::Ten
+            } else {
+                PlannedBitDepth::Source
+            }
+        }
         // A 10-bit source is already at the depth asked for.
         TranscodeBitDepth::Ten if source_bit_depth == Some(10) => PlannedBitDepth::Source,
         TranscodeBitDepth::Ten => PlannedBitDepth::Ten,
@@ -2154,6 +2284,7 @@ fn plan_video(
     let bit_depth = if not_420
         && bit_depth == PlannedBitDepth::Source
         && settings.bit_depth != TranscodeBitDepth::Eight
+        && !eight_at_source
     {
         PlannedBitDepth::Ten
     } else {
@@ -2202,16 +2333,18 @@ fn plan_video(
             .map(|(pixels, fps)| (pixels as f64 * fps) as u64),
         // A profile 5 picture keeps the decoder's own colour tags, which
         // tell ffmpeg to write profile 5 again; HDR10 tags or metadata
-        // would relabel its IPT base as HDR10.
-        colour: colour_of(stream).filter(|_| !dolby_vision_ipt),
+        // would relabel its IPT base as HDR10. A tone-mapped picture is
+        // tagged BT.709 by the worker, and SDR carries no HDR metadata.
+        colour: colour_of(stream).filter(|_| !dolby_vision_ipt && tonemap.is_none()),
         hdr: is_hdr
             .then(|| hdr_of(stream))
             .flatten()
-            .filter(|_| !dolby_vision_ipt),
+            .filter(|_| !dolby_vision_ipt && !to_sdr),
         bit_depth,
         source_bit_depth,
         odd_size: width.is_some_and(|w| w % 2 != 0) || height.is_some_and(|h| h % 2 != 0),
         scale,
+        tonemap,
         rate_cap: None,
         dolby_vision,
         dolby_vision_ipt,
@@ -2229,6 +2362,7 @@ fn plan_video(
         dolby_vision_dual_layer: dolby_vision && dolby_vision_dual_layer(stream),
         turn: planned_turn(stream),
         container_colour: !dolby_vision_ipt
+            && tonemap.is_none()
             && colour_of(stream).is_some()
             && stream.metadata.color.provenance != scryer_media_types::Provenance::Bitstream,
         expert: None,
@@ -2243,6 +2377,111 @@ fn plan_video(
         return Err(bit_depth_refused());
     }
     Ok(planned)
+}
+
+/// Whether the profile writes SDR: H.264 always, other formats when their
+/// HDR setting converts to SDR.
+pub fn writes_sdr(settings: &TranscodeVideo) -> bool {
+    settings.format.sdr_only() || settings.hdr == TranscodeHdr::ToSdr
+}
+
+/// The transfer a tone map reads from `stream`, or `None` for an SDR
+/// picture, from the analysis already in hand: the colour tags, then the
+/// Dolby Vision base layer's signal, then the HDR formats it read. A Dolby
+/// Vision profile 5 picture, which has no HDR10 base, is refused; so is an
+/// HDR picture whose transfer none of these say.
+fn tone_map_source(stream: &StreamDetail) -> AppResult<Option<PlannedTonemapSource>> {
+    let hdr = &stream.metadata.hdr;
+    let dovi = hdr.dovi.as_ref();
+    let profile = dovi.and_then(|dovi| dovi.profile);
+    let compatibility = dovi.and_then(|dovi| dovi.base_layer_compatibility_id);
+    if profile == Some(5) {
+        return Err(tone_map_refused(
+            refusal::TONEMAP_DOLBY_VISION_IPT,
+            "The media file is Dolby Vision profile 5, which has no HDR10 picture to convert to SDR.",
+            profile,
+            compatibility,
+        ));
+    }
+    match colour_of(stream).and_then(|colour| colour.transfer) {
+        Some(PlannedTransfer::Smpte2084) => return Ok(Some(PlannedTonemapSource::Pq)),
+        Some(PlannedTransfer::AribStdB67) => return Ok(Some(PlannedTonemapSource::Hlg)),
+        Some(PlannedTransfer::Bt709) => return Ok(None),
+        None => {}
+    }
+    if stream.hdr_format().is_none() {
+        return Ok(None);
+    }
+    let source = match compatibility {
+        Some(1 | 6) => Some(PlannedTonemapSource::Pq),
+        Some(4) => Some(PlannedTonemapSource::Hlg),
+        Some(2) => return Ok(None),
+        _ if hdr.hlg == Some(true) => Some(PlannedTonemapSource::Hlg),
+        _ if hdr.hdr10 == Some(true) || hdr.hdr10plus == Some(true) => {
+            Some(PlannedTonemapSource::Pq)
+        }
+        _ => None,
+    };
+    source.map(Some).ok_or_else(|| {
+        tone_map_refused(
+            refusal::TONEMAP_SOURCE_UNKNOWN,
+            "The media file is HDR, and its analysis does not say which transfer to convert to SDR from.",
+            profile,
+            compatibility,
+        )
+    })
+}
+
+fn tone_map_refused(
+    reason: &'static str,
+    message: &str,
+    profile: Option<u8>,
+    compatibility: Option<u8>,
+) -> AppError {
+    let mut facts = vec![RefusalFact::new(refusal::SETTING_FACT, "video.hdr")];
+    if let Some(profile) = profile {
+        facts.push(RefusalFact::new(
+            refusal::DOVI_PROFILE_FACT,
+            profile.to_string(),
+        ));
+    }
+    if let Some(compatibility) = compatibility {
+        facts.push(RefusalFact::new(
+            refusal::DOVI_COMPATIBILITY_FACT,
+            compatibility.to_string(),
+        ));
+    }
+    AppError::validation_refused_with_facts(reason, message, facts)
+}
+
+/// The peak a tone map takes for `stream`: its MaxCLL, else its mastering
+/// display's peak, held within [`TONEMAP_PEAK_NITS`]; `None` when it states
+/// neither.
+fn tone_map_peak(stream: &StreamDetail) -> Option<u16> {
+    let colour = &stream.metadata.color;
+    let max_cll = colour
+        .content_light
+        .as_ref()
+        .and_then(|light| light.max_cll)
+        .map(f64::from);
+    let mastering = colour
+        .mastering_display
+        .as_ref()
+        .and_then(|display| display.max_luminance);
+    let peak = max_cll
+        .filter(|nits| nits.is_finite() && *nits > 0.0)
+        .or_else(|| mastering.filter(|nits| nits.is_finite() && *nits > 0.0))?;
+    let (low, high) = (*TONEMAP_PEAK_NITS.start(), *TONEMAP_PEAK_NITS.end());
+    Some(peak.round().clamp(f64::from(low), f64::from(high)) as u16)
+}
+
+/// Whether `stream` states BT.2020 primaries or matrix: a picture an SDR
+/// format cannot describe without a tone map.
+fn wide_gamut(stream: &StreamDetail) -> bool {
+    colour_of(stream).is_some_and(|colour| {
+        colour.primaries == Some(PlannedPrimaries::Bt2020)
+            || colour.matrix == Some(PlannedMatrix::Bt2020Nc)
+    })
 }
 
 /// The bit depth the pass builder refuses, by its own guard code.
@@ -2820,13 +3059,24 @@ pub(crate) fn worker_offers(check_in: &WorkerCheckIn, encoder: PlannedEncoder) -
     }
 }
 
+/// The filters a tone map runs (`zscale`, `tonemap` and `sidedata`).
+pub const TONE_MAP_FILTERS: [&str; 3] = ["zscale", "tonemap", "sidedata"];
+
+/// Whether a worker's ffmpeg lists every filter a tone map runs.
+pub fn lists_tone_map_filters(capabilities: &WorkerFfmpegCapabilities) -> bool {
+    TONE_MAP_FILTERS
+        .iter()
+        .all(|wanted| capabilities.filters.iter().any(|filter| filter == wanted))
+}
+
 /// The bit depths each of a worker's video encoders writes, by ffmpeg name,
-/// as its capabilities list them, and the encoders that list a Dolby Vision
-/// option.
+/// as its capabilities list them, the encoders that list a Dolby Vision
+/// option, and whether its ffmpeg lists the tone map's filters.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EncoderDepths {
     depths: BTreeMap<String, Vec<u8>>,
     dolby_vision: BTreeSet<String>,
+    tone_maps: bool,
 }
 
 impl EncoderDepths {
@@ -2842,6 +3092,21 @@ impl EncoderDepths {
                 .filter(|detail| detail.dolby_vision)
                 .map(|detail| detail.name.clone())
                 .collect(),
+            tone_maps: lists_tone_map_filters(capabilities),
+        }
+    }
+
+    /// Whether the worker's ffmpeg lists every filter a tone map runs.
+    pub fn tone_maps(&self) -> bool {
+        self.tone_maps
+    }
+
+    /// These depths with the tone map's filters listed, to tell a worker
+    /// that lacks only those filters from one that cannot run the job.
+    pub fn with_tone_maps(&self) -> Self {
+        Self {
+            tone_maps: true,
+            ..self.clone()
         }
     }
 
@@ -2863,13 +3128,20 @@ impl EncoderDepths {
         Self {
             depths: self.depths.clone(),
             dolby_vision: self.depths.keys().cloned().collect(),
+            tone_maps: self.tone_maps,
         }
     }
 }
 
 /// The depth beyond 8 bits an encoder must list to run the video: 10 when
-/// the plan asks for it, or when it keeps a deeper source's depth.
+/// the plan asks for it, or when it keeps a deeper source's depth. H.264,
+/// and a tone map at the source's depth, write 8 bits.
 pub fn deep_depth_needed(video: &PlannedVideo) -> Option<u8> {
+    if video.format.sdr_only()
+        || (video.tonemap.is_some() && video.bit_depth == PlannedBitDepth::Source)
+    {
+        return None;
+    }
     match video.bit_depth {
         PlannedBitDepth::Ten => Some(10),
         PlannedBitDepth::Source if video.source_bit_depth.is_some_and(|depth| depth > 8) => {
@@ -2926,6 +3198,11 @@ pub fn choose_encoder_for(
     if video.scales && !reads_field(check_in, scryer_transcode_command::fields::SCALE) {
         return None;
     }
+    // A tone map runs only on an ffmpeg that lists its filters. Leaving the
+    // depths out leaves the listing out too.
+    if video.tonemap && depths.is_some_and(|depths| !depths.tone_maps) {
+        return None;
+    }
     let deep = video.deep_depth;
     // A hardware encoder's depths are the ones it wrote in the worker's
     // probe, when the worker probes them; its listed depths otherwise.
@@ -2949,10 +3226,10 @@ pub fn choose_encoder_for(
                 _ => true,
             }
     };
-    // x265 takes an odd-sized picture only cropped, which a worker that
-    // does not read the crop field would not do.
+    // x265 and x264 take an odd-sized picture only cropped, which a worker
+    // that does not read the crop field would not do.
     let crops = |encoder: PlannedEncoder| {
-        !(video.odd_size && encoder == PlannedEncoder::X265)
+        !(video.odd_size && encoder.is_x26x())
             || check_in
                 .pass_fields
                 .iter()
@@ -3141,8 +3418,8 @@ fn resolve_with(
                 }),
                 None => video.rate_cap.map(|cap| PlannedRateCap {
                     buffer_kbits: cap.buffer_kbits.or_else(|| {
-                        // x265 keeps a maximum only over a buffer.
-                        (encoder == PlannedEncoder::X265).then(|| {
+                        // x265 and x264 keep a maximum only over a buffer.
+                        encoder.is_x26x().then(|| {
                             cap.max_kbps
                                 .saturating_mul(2)
                                 .min(crate::transcode_profiles::MAX_RATE_BUFFER_KBITS)
@@ -3151,8 +3428,9 @@ fn resolve_with(
                     ..cap
                 }),
             },
-            crop_even: video.odd_size && encoder == PlannedEncoder::X265,
+            crop_even: video.odd_size && encoder.is_x26x(),
             scale: video.scale,
+            tonemap: video.tonemap,
             // Set whatever the encoder: one that cannot write it refuses
             // the pass rather than dropping it.
             dolby_vision: video.dolby_vision,
@@ -3283,6 +3561,14 @@ fn default_preset(
                 X265Preset::Medium,
             ),
         }),
+        PlannedEncoder::X264 => Some(PassPreset::X264 {
+            speed: by_effort(
+                effort,
+                X265Preset::Slower,
+                X265Preset::Slow,
+                X265Preset::Medium,
+            ),
+        }),
         encoder if encoder.is_nvenc() => Some(PassPreset::Nvenc {
             level: pick(7, 6, 5),
         }),
@@ -3344,12 +3630,17 @@ fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder, choices: RunChoices) 
         };
     }
     let scale = scale_of(video.quality).unwrap_or(8);
+    let row = usize::from(scale.clamp(1, 10) - 1);
+    let line = |(best, worst): (u8, u8)| factor(scale, best, worst);
     match encoder {
         PlannedEncoder::SvtAv1 | PlannedEncoder::Aom => PassRate::Crf {
-            value: AV1_CRF[usize::from(scale.clamp(1, 10) - 1)],
+            value: AV1_CRF[row],
         },
         PlannedEncoder::X265 => PassRate::Crf {
-            value: factor(scale, 16, 30),
+            value: line(X265_CRF),
+        },
+        PlannedEncoder::X264 => PassRate::Crf {
+            value: line(X264_CRF),
         },
         // A hardware encoder's constant quality, where the run's worker
         // proved the mode, on the encoder's own scale. Only VideoToolbox's
@@ -3360,13 +3651,19 @@ fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder, choices: RunChoices) 
         // HEVC's 0 to 51 and AV1's 0 to 255 index. A constant quality
         // spends little on easy pictures, where a bit rate overspends.
         PlannedEncoder::Av1Nvenc if choices.hardware_quality => PassRate::Cq {
-            value: factor(scale, 18, 40),
+            value: line(AV1_NVENC_CQ),
         },
         PlannedEncoder::HevcNvenc if choices.hardware_quality => PassRate::Cq {
-            value: factor(scale, 16, 34),
+            value: line(HEVC_NVENC_CQ),
+        },
+        PlannedEncoder::H264Nvenc if choices.hardware_quality => PassRate::Cq {
+            value: line(H264_NVENC_CQ),
         },
         PlannedEncoder::HevcVideotoolbox if choices.hardware_quality => PassRate::Quality {
-            value: VIDEOTOOLBOX_QUALITY[usize::from(scale.clamp(1, 10) - 1)],
+            value: VIDEOTOOLBOX_QUALITY[row],
+        },
+        PlannedEncoder::H264Videotoolbox if choices.hardware_quality => PassRate::Quality {
+            value: H264_VIDEOTOOLBOX_QUALITY[row],
         },
         PlannedEncoder::HevcQsv
         | PlannedEncoder::Av1Qsv
@@ -3376,12 +3673,22 @@ fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder, choices: RunChoices) 
             if choices.hardware_quality =>
         {
             PassRate::Quality {
-                value: factor(scale, 18, 34),
+                value: line(HEVC_QUALITY),
+            }
+        }
+        PlannedEncoder::H264Qsv
+        | PlannedEncoder::H264Vaapi
+        | PlannedEncoder::H264Amf
+        | PlannedEncoder::H264Vulkan
+            if choices.hardware_quality =>
+        {
+            PassRate::Quality {
+                value: line(H264_QUALITY),
             }
         }
         PlannedEncoder::Av1Amf | PlannedEncoder::Av1Vulkan if choices.hardware_quality => {
             PassRate::Quality {
-                value: factor(scale, 72, 160),
+                value: line(AV1_QUALITY),
             }
         }
         // Without a proven mode, and on AV1 over VAAPI, whose value has two
@@ -3397,19 +3704,37 @@ fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder, choices: RunChoices) 
 /// SVT-AV1 cannot.
 const AV1_CRF: [u8; 10] = [40, 38, 35, 33, 30, 28, 25, 23, 20, 18];
 
+// The rate factor or constant quality of each encoder at scale 10 and at
+// scale 1, `(best, worst)`, on a straight line between ([`factor`]).
+const X265_CRF: (u8, u8) = (16, 30);
+const X264_CRF: (u8, u8) = (14, 26);
+const AV1_NVENC_CQ: (u8, u8) = (18, 40);
+const HEVC_NVENC_CQ: (u8, u8) = (16, 34);
+const H264_NVENC_CQ: (u8, u8) = (16, 34);
+/// QSV's and VAAPI's ICQ, and AMF's and Vulkan's QP, on HEVC's 0 to 51.
+const HEVC_QUALITY: (u8, u8) = (18, 34);
+/// The same on H.264's 0 to 51.
+const H264_QUALITY: (u8, u8) = (18, 34);
+/// AMF's and Vulkan's QP on AV1's 0 to 255 index.
+const AV1_QUALITY: (u8, u8) = (72, 160);
+
 /// VideoToolbox's `-q:v` for scales 1 to 10: Small file (4) at 60, Balanced
 /// (6) at 64, High (8) at 68, and no higher than 72, past which size climbs
 /// fast.
 const VIDEOTOOLBOX_QUALITY: [u8; 10] = [52, 54, 57, 60, 62, 64, 66, 68, 70, 72];
+/// h264_videotoolbox's `-q:v` for scales 1 to 10, matched by VMAF to
+/// HEVC's row at the same scale.
+const H264_VIDEOTOOLBOX_QUALITY: [u8; 10] = [59, 63, 66, 69, 73, 75, 77, 79, 82, 83];
 
 /// A target bit rate for encoders that take only a bit rate: a share of the
-/// source's, more of it at higher quality, less for AV1, and at least the
-/// floor of [`floor_bits_per_second`]. Never above the source's own rate.
+/// source's, more of it at higher quality, less for AV1 and more for H.264,
+/// and at least the floor of [`floor_bits_per_second`]. Never above the
+/// source's own rate.
 fn bitrate_for(video: &PlannedVideo, encoder: PlannedEncoder, scale: u8) -> u32 {
     let scale = scale.clamp(1, 10);
     let share = 0.2 + 0.05 * f64::from(scale);
-    let av1 = encoder.format() == TranscodeVideoFormat::Av1;
-    let codec = if av1 { 0.85 } else { 1.0 };
+    let format = encoder.format();
+    let codec = codec_rate_share(format);
     let known = video
         .source_bits_per_second
         .filter(|bps| *bps > 0)
@@ -3417,30 +3742,39 @@ fn bitrate_for(video: &PlannedVideo, encoder: PlannedEncoder, scale: u8) -> u32 
     let source = known
         .or_else(|| video.source_pixels.map(|pixels| pixels as f64 * 3.0))
         .unwrap_or(8_000_000.0);
-    let floor = floor_bits_per_second(video, scale, av1) as f64;
+    let floor = floor_bits_per_second(video, scale, format) as f64;
     let target = (source * share * codec).max(floor);
     known
         .map_or(target, |bps| target.min(bps))
         .min(f64::from(u32::MAX)) as u32
 }
 
+/// The bit rate a format needs for HEVC's quality, as a share of HEVC's.
+fn codec_rate_share(format: TranscodeVideoFormat) -> f64 {
+    match format {
+        TranscodeVideoFormat::Av1 => 0.85,
+        TranscodeVideoFormat::Hevc => 1.0,
+        TranscodeVideoFormat::H264 => 1.4,
+    }
+}
+
 /// The least bit rate asked of an encoder that takes only a bit rate:
 /// 0.012 + 0.003 x scale bits a pixel a second (0.030 at Balanced), 85% of
-/// that for AV1. Below it hevc_videotoolbox broke up after scene changes
+/// that for AV1 and 140% for H.264. Below it hevc_videotoolbox broke up after scene changes
 /// on flat animation, whose worst frames fell to about 31 dB PSNR-Y at
 /// under half the Balanced floor. A picture or frame rate not read counts as 1080p at
 /// 24 frames a second.
-fn floor_bits_per_second(video: &PlannedVideo, scale: u8, av1: bool) -> u64 {
+fn floor_bits_per_second(video: &PlannedVideo, scale: u8, format: TranscodeVideoFormat) -> u64 {
     let pixels_per_second = video
         .source_pixels_per_second
         .or_else(|| video.source_pixels.map(|pixels| pixels.saturating_mul(24)))
         .unwrap_or(1920 * 1080 * 24);
     let thousandths = 12 + 3 * u64::from(scale);
     let floor = pixels_per_second.saturating_mul(thousandths) / 1000;
-    if av1 {
-        floor.saturating_mul(85) / 100
-    } else {
-        floor
+    match format {
+        TranscodeVideoFormat::Av1 => floor.saturating_mul(85) / 100,
+        TranscodeVideoFormat::Hevc => floor,
+        TranscodeVideoFormat::H264 => floor.saturating_mul(140) / 100,
     }
 }
 
@@ -3478,8 +3812,8 @@ mod tests {
                 Some(encoder)
             );
         }
-        assert_eq!(PlannedEncoder::from_ffmpeg_name("libx264"), None);
-        assert_eq!(PlannedEncoder::from_ffmpeg_name("h264_nvenc"), None);
+        assert_eq!(PlannedEncoder::from_ffmpeg_name("mpeg2video"), None);
+        assert_eq!(PlannedEncoder::from_ffmpeg_name("libx262"), None);
     }
 
     fn profile(video: TranscodeVideo, audio: TranscodeAudio) -> TranscodeProfile {
@@ -3892,6 +4226,7 @@ mod tests {
             source_bit_depth: Some(10),
             odd_size: false,
             scale: None,
+            tonemap: None,
             rate_cap: None,
             dolby_vision: false,
             dolby_vision_ipt: false,
@@ -4285,6 +4620,7 @@ mod tests {
                 .map(|(name, depths)| (name.to_string(), depths.to_vec()))
                 .collect(),
             dolby_vision: BTreeSet::new(),
+            tone_maps: true,
         }
     }
 
@@ -4551,6 +4887,177 @@ mod tests {
                 vec![text_fact(refusal::SETTING_FACT, "video.hdr")]
             )
         );
+    }
+
+    fn h264_video() -> TranscodeVideo {
+        let mut video = intermediate_video();
+        video.format = TranscodeVideoFormat::H264;
+        video.hardware = TranscodeHardware::CpuOnly;
+        video.hdr = TranscodeHdr::ToSdr;
+        video.bit_depth = TranscodeBitDepth::Eight;
+        video
+    }
+
+    fn sdr_video() -> TranscodeVideo {
+        let mut video = av1_video();
+        video.hdr = TranscodeHdr::ToSdr;
+        video
+    }
+
+    #[test]
+    fn an_sdr_profile_tone_maps_an_hdr_source_and_drops_its_hdr() {
+        let mut stream = mastered(dolby_vision_stream(16, Some((8, 1))));
+        stream.metadata.color.content_light = Some(scryer_media_types::ContentLight {
+            max_cll: Some(4000),
+            max_fall: Some(400),
+        });
+        let plan = planned_with(sdr_video(), stream).unwrap();
+        let video = plan.video.as_ref().unwrap();
+        assert_eq!(
+            video.tonemap,
+            Some(PlannedTonemap {
+                source: PlannedTonemapSource::Pq,
+                peak_nits: Some(4000),
+            })
+        );
+        assert!(!video.dolby_vision);
+        assert!(video.colour.is_none());
+        assert!(video.hdr.is_none());
+        assert!(!video.container_colour);
+        // A 10-bit profile keeps 10 bits after the tone map.
+        assert_eq!(video.bit_depth, PlannedBitDepth::Ten);
+        let pass = resolve(&plan, Some(PlannedEncoder::SvtAv1));
+        let pass_video = pass.video.as_ref().unwrap();
+        assert_eq!(pass_video.tonemap, video.tonemap);
+        assert!(pass_video.colour.is_none() && pass_video.hdr.is_none());
+        assert!(pass.fields_used().contains(&fields::TONEMAP));
+        assert!(!pass.fields_used().contains(&fields::DOLBY_VISION));
+        assert!(CapabilityKey::of(&plan).video.unwrap().tonemap);
+    }
+
+    #[test]
+    fn a_tone_map_reads_the_transfer_and_the_brightest_the_source_states() {
+        let planned = |stream| {
+            planned_with(sdr_video(), stream)
+                .unwrap()
+                .video
+                .unwrap()
+                .tonemap
+        };
+        // HLG, with no brightness stated.
+        assert_eq!(
+            planned(dolby_vision_stream(18, None)),
+            Some(PlannedTonemap {
+                source: PlannedTonemapSource::Hlg,
+                peak_nits: None,
+            })
+        );
+        // The mastering display's peak when no MaxCLL is stated.
+        assert_eq!(
+            planned(mastered(dolby_vision_stream(16, None))).and_then(|tonemap| tonemap.peak_nits),
+            Some(1000)
+        );
+        // Held within the range the worker takes.
+        let mut dim = dolby_vision_stream(16, None);
+        dim.metadata.color.content_light = Some(scryer_media_types::ContentLight {
+            max_cll: Some(50),
+            max_fall: None,
+        });
+        assert_eq!(
+            planned(dim).and_then(|tonemap| tonemap.peak_nits),
+            Some(*TONEMAP_PEAK_NITS.start())
+        );
+        // A Dolby Vision 8.4 record names HLG when the tags say nothing.
+        let mut untagged = dolby_vision_stream(18, Some((8, 4)));
+        untagged.metadata.color.transfer = None;
+        assert_eq!(
+            planned(untagged).map(|tonemap| tonemap.source),
+            Some(PlannedTonemapSource::Hlg)
+        );
+        // An SDR source is encoded as it is.
+        assert_eq!(planned(video_stream(Some(10))), None);
+    }
+
+    #[test]
+    fn an_sdr_profile_refuses_what_it_cannot_tone_map() {
+        let refused = |stream| refused_setting(planned_with(sdr_video(), stream).unwrap_err());
+        assert_eq!(
+            refused(dolby_vision_stream(16, Some((5, 0)))),
+            (
+                Some(refusal::TONEMAP_DOLBY_VISION_IPT),
+                vec![
+                    text_fact(refusal::SETTING_FACT, "video.hdr"),
+                    text_fact(refusal::DOVI_PROFILE_FACT, "5"),
+                    text_fact(refusal::DOVI_COMPATIBILITY_FACT, "0"),
+                ]
+            )
+        );
+        // Dolby Vision with no transfer tagged and a record that names none.
+        let mut unknown = dolby_vision_stream(16, Some((8, 0)));
+        unknown.metadata.color.transfer = None;
+        unknown.metadata.hdr.hdr10 = None;
+        assert_eq!(refused(unknown).0, Some(refusal::TONEMAP_SOURCE_UNKNOWN));
+    }
+
+    #[test]
+    fn h264_is_planned_as_8_bit_sdr() {
+        let plan = planned_with(h264_video(), dolby_vision_stream(16, Some((8, 1)))).unwrap();
+        let video = plan.video.as_ref().unwrap();
+        assert_eq!(video.format, TranscodeVideoFormat::H264);
+        assert_eq!(video.bit_depth, PlannedBitDepth::Source);
+        assert_eq!(deep_depth_needed(video), None);
+        assert_eq!(
+            video.tonemap.map(|tonemap| tonemap.source),
+            Some(PlannedTonemapSource::Pq)
+        );
+        assert!(!video.dolby_vision);
+        let pass = resolve(&plan, Some(PlannedEncoder::X264));
+        let pass_video = pass.video.as_ref().unwrap();
+        assert!(matches!(pass_video.rate, PassRate::Crf { .. }));
+        assert!(matches!(pass_video.preset, Some(PassPreset::X264 { .. })));
+        let used = pass.fields_used();
+        assert!(used.contains(&fields::H264) && used.contains(&fields::TONEMAP));
+        // An SDR source needs no tone map.
+        let sdr = planned_with(h264_video(), video_stream(Some(8))).unwrap();
+        assert_eq!(sdr.video.as_ref().unwrap().tonemap, None);
+        // A wide-gamut picture with no HDR transfer cannot be written as
+        // H.264's BT.709.
+        let mut wide = video_stream(Some(10));
+        wide.metadata.color.primaries = Some(9);
+        wide.metadata.color.transfer = Some(1);
+        wide.metadata.color.matrix = Some(9);
+        assert_eq!(
+            refused_setting(planned_with(h264_video(), wide).unwrap_err()),
+            (
+                Some(refusal::SETTING_UNSUPPORTED),
+                vec![text_fact(refusal::SETTING_FACT, "video.format")]
+            )
+        );
+    }
+
+    #[test]
+    fn a_tone_map_runs_only_where_ffmpeg_lists_its_filters() {
+        let plan = planned_with(sdr_video(), dolby_vision_stream(16, None)).unwrap();
+        let needs = EncoderNeeds::of(plan.video.as_ref().unwrap());
+        assert!(needs.tonemap);
+        let mut check_in = WorkerCheckIn::default();
+        check_in.ffmpeg.found = true;
+        check_in.ffmpeg.encoders = vec!["libsvtav1".into()];
+        let mut lacking = depths(&[("libsvtav1", &[8, 10])]);
+        lacking.tone_maps = false;
+        assert_eq!(
+            choose_encoder_for(Some(&needs), &check_in, Some(&lacking)),
+            None
+        );
+        assert_eq!(
+            choose_encoder_for(Some(&needs), &check_in, Some(&lacking.with_tone_maps())),
+            Some(Some(PlannedEncoder::SvtAv1))
+        );
+        let mut capabilities = WorkerFfmpegCapabilities::default();
+        capabilities.filters = vec!["zscale".into(), "tonemap".into()];
+        assert!(!lists_tone_map_filters(&capabilities));
+        capabilities.filters.push("sidedata".into());
+        assert!(lists_tone_map_filters(&capabilities));
     }
 
     fn hevc_video() -> TranscodeVideo {
@@ -5640,6 +6147,7 @@ mod tests {
             source_bit_depth: None,
             odd_size: false,
             scale: None,
+            tonemap: None,
             rate_cap: None,
             dolby_vision: false,
             dolby_vision_ipt: false,
@@ -5828,8 +6336,7 @@ mod tests {
     }
 
     /// Every setting on the shared list is refused, by its own name, for a
-    /// source that needs it: a 2160p HDR10 picture with stereo audio. One
-    /// that is not needed (HDR to SDR for an SDR source) is planned.
+    /// source that needs it: a 2160p HDR10 picture with stereo audio.
     #[test]
     fn every_setting_not_carried_out_is_refused_for_a_source_that_needs_it() {
         let mut needs = dolby_vision_stream(16, None);
@@ -5837,17 +6344,15 @@ mod tests {
         needs.height = Some(2160);
         let needs = source(vec![needs, audio_stream(None)]);
         for field in not_carried_out::all() {
-            let mut video = intermediate_video();
+            let video = intermediate_video();
             let mut audio = crate::transcode_profiles::tests::simple_audio();
             match field {
-                "video.hdr" => video.hdr = TranscodeHdr::ToSdr,
                 "audio.format" => {
                     audio.format = crate::transcode_profiles::TranscodeAudioFormat::Aac
                 }
                 other => panic!("{other} needs a case here"),
             }
-            let error =
-                compose(&profile(video.clone(), audio.clone()), &needs, &[]).expect_err(field);
+            let error = compose(&profile(video, audio), &needs, &[]).expect_err(field);
             assert_eq!(
                 refused_setting(error),
                 (
@@ -5856,15 +6361,6 @@ mod tests {
                 ),
                 "{field}"
             );
-            if field == "video.hdr" {
-                // A 1080p SDR source has no HDR to convert.
-                compose(
-                    &profile(video, audio),
-                    &source(vec![video_stream(Some(10)), audio_stream(None)]),
-                    &[],
-                )
-                .unwrap_or_else(|error| panic!("{field}: {error}"));
-            }
         }
     }
 
@@ -6823,7 +7319,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(checked, 4 * 14 * 3 * 2 * 2 * 2);
+        assert_eq!(checked, 4 * PlannedEncoder::ALL.len() * 3 * 2 * 2 * 2);
     }
 
     /// A hardware encoder gets its constant quality only from a worker whose
@@ -7376,7 +7872,7 @@ mod tests {
         // The guard's own code is the reason, the argument at fault a fact.
         for (video, audio, reason, argument) in [
             (
-                "-c:v libx264 -crf 20",
+                "-c:v mpeg2video -q:v 2",
                 "",
                 refusal::EXPERT_ENCODER_UNKNOWN,
                 None,

@@ -40,7 +40,7 @@ pub enum WorkerHardwareFamily {
     Unknown,
 }
 
-/// A video encoder a pass may name. AV1 and HEVC only.
+/// A video encoder a pass may name: AV1, HEVC and H.264.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkerVideoEncoder {
@@ -58,6 +58,13 @@ pub enum WorkerVideoEncoder {
     HevcVulkan,
     Av1Amf,
     HevcAmf,
+    X264,
+    H264Vaapi,
+    H264Qsv,
+    H264Nvenc,
+    H264Videotoolbox,
+    H264Vulkan,
+    H264Amf,
     #[default]
     #[serde(other)]
     Unknown,

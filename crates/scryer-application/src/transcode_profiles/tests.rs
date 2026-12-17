@@ -351,7 +351,7 @@ fn simple_offers_only_its_own_choices() {
             "video.qualityPreset",
         ),
         (
-            |d| d.video.as_mut().unwrap().hdr = TranscodeHdr::ToSdr,
+            |d| d.video.as_mut().unwrap().hdr = TranscodeHdr::KeepDropDolbyVision,
             refusal::SETTING_NOT_AT_LEVEL,
             "video.hdr",
         ),
@@ -531,6 +531,13 @@ fn the_video_choices_are_what_the_machines_last_reported() {
     never.check_in = None;
     let mut revoked = machine("revoked", &["libx265"], &["hevc_nvenc"], false);
     revoked.revoked_at = Some(chrono::Utc::now());
+    let mut h264 = machine("h264", &["libx264"], &["h264_videotoolbox"], false);
+    if let Some(check_in) = h264.check_in.as_mut() {
+        check_in.pass_fields = vec![
+            scryer_transcode_command::fields::H264.to_string(),
+            scryer_transcode_command::fields::TONEMAP.to_string(),
+        ];
+    }
     let workers = vec![
         machine(
             "local",
@@ -539,16 +546,23 @@ fn the_video_choices_are_what_the_machines_last_reported() {
             false,
         ),
         machine("gpu", &["libx265"], &["av1_nvenc", "hevc_nvenc"], true),
-        // Not an encoder Scryer runs: ignored.
-        machine("odd", &["libx264"], &["h264_nvenc"], false),
+        // A worker that does not read the H.264 field is offered no H.264
+        // encoder, and one whose ffmpeg lacks the tone map's filters tone
+        // maps nothing.
+        machine("old", &["libx264"], &["h264_nvenc"], false),
+        h264,
         never,
         revoked,
     ];
-    let choices = video_choices(&workers);
+    let tone_maps = ["h264", "old", "never"]
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+    let choices = video_choices(&workers, &tone_maps);
     let ids: Vec<&str> = choices.machines.iter().map(|m| m.id.as_str()).collect();
     assert_eq!(
         ids,
-        ["local", "gpu", "odd"],
+        ["local", "gpu", "old", "h264"],
         "only machines that checked in and stand"
     );
     assert_eq!(choices.machines[0].name, "local name");
@@ -569,15 +583,25 @@ fn the_video_choices_are_what_the_machines_last_reported() {
                 hardware: owned(&["local", "gpu"]),
                 hardware_encoders: vec!["hevc_nvenc", "hevc_videotoolbox"],
             },
+            VideoFormatChoice {
+                format: TranscodeVideoFormat::H264,
+                software: owned(&["h264"]),
+                hardware: owned(&["h264"]),
+                hardware_encoders: vec!["h264_videotoolbox"],
+            },
         ]
     );
+    // "old" lists the filters but reads no tone map; "never" never checked
+    // in.
+    assert_eq!(choices.tone_mapping, owned(&["h264"]));
 }
 
 #[test]
 fn with_no_machine_reported_the_choices_name_no_machine() {
-    let choices = video_choices(&[]);
+    let choices = video_choices(&[], &Default::default());
     assert!(choices.machines.is_empty());
-    assert_eq!(choices.formats.len(), 2);
+    assert!(choices.tone_mapping.is_empty());
+    assert_eq!(choices.formats.len(), TranscodeVideoFormat::ALL.len());
     assert!(
         choices
             .formats
@@ -599,16 +623,10 @@ fn content_tuning_is_on_for_simple_and_a_choice_for_intermediate() {
 #[test]
 fn a_setting_no_transcode_carries_out_is_refused_by_its_field() {
     #[allow(clippy::type_complexity)]
-    let cases: Vec<(fn(&mut TranscodeProfileDraft), &str)> = vec![
-        (
-            |d| d.video.as_mut().unwrap().hdr = TranscodeHdr::ToSdr,
-            "video.hdr",
-        ),
-        (
-            |d| d.audio.as_mut().unwrap().format = TranscodeAudioFormat::Aac,
-            "audio.format",
-        ),
-    ];
+    let cases: Vec<(fn(&mut TranscodeProfileDraft), &str)> = vec![(
+        |d| d.audio.as_mut().unwrap().format = TranscodeAudioFormat::Aac,
+        "audio.format",
+    )];
     for (change, field) in cases {
         let mut draft = intermediate_draft();
         change(&mut draft);
@@ -618,6 +636,49 @@ fn a_setting_no_transcode_carries_out_is_refused_by_its_field() {
             "{field}"
         );
     }
+}
+
+#[test]
+fn sdr_is_offered_at_simple_and_intermediate() {
+    for mut draft in [simple_draft("SDR"), intermediate_draft()] {
+        draft.video.as_mut().unwrap().hdr = TranscodeHdr::ToSdr;
+        draft.validate().expect("SDR is carried out");
+    }
+}
+
+#[test]
+fn h264_is_8_bit_sdr_only() {
+    let h264 = |hdr, bit_depth| {
+        let mut draft = intermediate_draft();
+        let video = draft.video.as_mut().unwrap();
+        video.format = TranscodeVideoFormat::H264;
+        video.hdr = hdr;
+        video.bit_depth = bit_depth;
+        draft
+    };
+    h264(TranscodeHdr::ToSdr, TranscodeBitDepth::Eight)
+        .validate()
+        .expect("8-bit SDR H.264 is kept");
+    assert_eq!(
+        refusal_of(&h264(TranscodeHdr::Keep, TranscodeBitDepth::Eight)),
+        (refusal::SDR_ONLY_FORMAT, Some("video.hdr".to_string()))
+    );
+    assert_eq!(
+        refusal_of(&h264(TranscodeHdr::ToSdr, TranscodeBitDepth::Ten)),
+        (refusal::SDR_ONLY_FORMAT, Some("video.bitDepth".to_string()))
+    );
+    // Simple's fixed bit depth is 8 bits for H.264.
+    let mut simple = simple_draft("H.264");
+    let video = simple.video.as_mut().unwrap();
+    video.format = TranscodeVideoFormat::H264;
+    video.hdr = TranscodeHdr::ToSdr;
+    video.bit_depth = TranscodeBitDepth::Eight;
+    simple.validate().expect("Simple H.264 is kept");
+    simple.video.as_mut().unwrap().bit_depth = TranscodeBitDepth::Ten;
+    assert_eq!(
+        refusal_of(&simple),
+        (refusal::SDR_ONLY_FORMAT, Some("video.bitDepth".to_string()))
+    );
 }
 
 #[test]

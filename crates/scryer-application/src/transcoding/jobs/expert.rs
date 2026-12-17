@@ -140,7 +140,11 @@ mod tests {
             video_encoder(&words("-c:v av1_qsv")).unwrap(),
             PlannedEncoder::Av1Qsv
         );
-        for text in ["-c:v libx264"] {
+        assert_eq!(
+            video_encoder(&words("-c:v libx264 -crf 20")).unwrap(),
+            PlannedEncoder::X264
+        );
+        for text in ["-c:v mpeg2video"] {
             let error = video_encoder(&words(text)).unwrap_err();
             assert_eq!(
                 error.validation_reason(),
