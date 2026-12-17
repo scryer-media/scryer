@@ -5717,7 +5717,8 @@ const ja: LocaleDictionary = {
   "settings.acquisition": "取得",
   "settings.acquisitionSaved": "取得設定を保存しました。",
   "settings.acquisitionEnabled": "自動取得",
-  "settings.acquisitionEnabledHelp": "インデクサーで不足しているアイテムやアップグレードできるアイテムを検索し、RSS フィードを追跡し、失敗したダウンロードを処理します。オフの場合、Scryer は指示されたときだけ検索します。",
+  "settings.acquisitionEnabledHelp":
+    "インデクサーで不足しているアイテムやアップグレードできるアイテムを検索し、RSS フィードを追跡し、失敗したダウンロードを処理します。オフの場合、Scryer は指示されたときだけ検索します。",
   "qualityProfile.minUpgradeScoreDelta": "同一ティア内の最小スコア差",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "同じ品質ティアのリリースは、現在のファイルのスコアを少なくともこの値だけ上回る必要があります。",
@@ -5731,11 +5732,14 @@ const ja: LocaleDictionary = {
     "シリーズのエピソードのうちこの割合を超えて欠落している場合にのみ、マルチシーズンパックを検討します。既定値は 30。0 では欠落エピソードが 1 件でもあれば対象となり、100 ではマルチシーズンパックは取得されません。",
   "settings.acquisitionConvergence": "検索スケジュール",
   "settings.acquisitionPollIntervalSeconds": "ダウンロード確認の間隔",
-  "settings.acquisitionPollIntervalSecondsHelp": "失敗したダウンロードがないか、ダウンロードクライアントを確認する頻度です。変更は Scryer の再起動後に反映されます。",
+  "settings.acquisitionPollIntervalSecondsHelp":
+    "失敗したダウンロードがないか、ダウンロードクライアントを確認する頻度です。変更は Scryer の再起動後に反映されます。",
   "settings.acquisitionWalkIntervalSeconds": "ライブラリ検索の間隔",
-  "settings.acquisitionWalkIntervalSecondsHelp": "Scryer が不足しているアイテムやアップグレードできるアイテムを確認し、その一部を検索する頻度です。タイトルの追加や品質プロファイルの変更をすると、すぐに検索が始まります。",
+  "settings.acquisitionWalkIntervalSecondsHelp":
+    "Scryer が不足しているアイテムやアップグレードできるアイテムを確認し、その一部を検索する頻度です。タイトルの追加や品質プロファイルの変更をすると、すぐに検索が始まります。",
   "settings.acquisitionWalkIntensity": "検索の強さ",
-  "settings.acquisitionWalkIntensityHelp": "ライブラリ検索がマシンをどれだけ使ってよいかです。標準は、求めるアイテムが 10,000 件を超えると控えめに切り替わります。積極的は切り替わりません。",
+  "settings.acquisitionWalkIntensityHelp":
+    "ライブラリ検索がマシンをどれだけ使ってよいかです。標準は、求めるアイテムが 10,000 件を超えると控えめに切り替わります。積極的は切り替わりません。",
   "settings.acquisitionWalkIntensity.QUIET":
     "控えめ: 時間の約 10 分の 1、一度に 1 タイトル",
   "settings.acquisitionWalkIntensity.NORMAL":
@@ -5743,9 +5747,11 @@ const ja: LocaleDictionary = {
   "settings.acquisitionWalkIntensity.EAGER":
     "積極的: 時間の約半分、一度に 4 タイトル",
   "settings.acquisitionMaxScopesPerCycle": "1 回の検索で確認するアイテム数",
-  "settings.acquisitionMaxScopesPerCycleHelp": "1 回のライブラリ検索で確認する、求めるアイテムの最大数です。実際に送信される検索の数はインデクサーのレート制限で決まります。",
+  "settings.acquisitionMaxScopesPerCycleHelp":
+    "1 回のライブラリ検索で確認する、求めるアイテムの最大数です。実際に送信される検索の数はインデクサーのレート制限で決まります。",
   "settings.acquisitionReconvergeDays": "再検索までの日数",
-  "settings.acquisitionReconvergeDaysHelp": "アイテムをすべてのインデクサーで検索した後は、RSS フィードが新しいリリースを監視します。フィードが何かを見逃した場合に備えて、それでも再検索するまでの日数を設定します。0 でオフになります。",
+  "settings.acquisitionReconvergeDaysHelp":
+    "アイテムをすべてのインデクサーで検索した後は、RSS フィードが新しいリリースを監視します。フィードが何かを見逃した場合に備えて、それでも再検索するまでの日数を設定します。0 でオフになります。",
   "settings.movieAvailability": "映画の公開状況",
   "settings.libraryMovieAvailabilityDescription":
     "このライブラリについて、映画のメディアタイプの公開状況の設定を上書きします。各映画で独自の最低公開状況を設定することもできます。",
@@ -10132,7 +10138,8 @@ const ja: LocaleDictionary = {
     "アカウントのスタイルと色を選択します。プロフィールからいつでも変更できます。",
   "setup.stepPrivacy": "プライバシー",
   "setup.privacyTitle": "プライバシー",
-  "setup.privacyDescription": "メディアファイルはサーバー上に残ります。これらの設定で、Scryer が他のサービスに送信する内容が決まります。3 つとも後から設定で変更できます。",
+  "setup.privacyDescription":
+    "メディアファイルはサーバー上に残ります。これらの設定で、Scryer が他のサービスに送信する内容が決まります。3 つとも後から設定で変更できます。",
   "setup.privacyPolicyLink": "Scryer のプライバシーポリシーを読む",
   "setup.privacyDiscoveryIs":
     "ライブラリ内のタイトルのメタデータ ID（TMDB、TVDB、AniDB など）のみを Scryer のメタデータゲートウェイに送信し、ディスカバリーが所有作品に似たタイトルを推薦できるようにします。",
@@ -10142,8 +10149,10 @@ const ja: LocaleDictionary = {
     "SABnzbd または NZBGet のダウンロードのファイル名が難読化されている場合、Scryer は各動画ファイルのチェックサムとサイズを srrdb.com に送信して本来の名前を調べます。",
   "setup.privacySrrdbIsNot":
     "ファイル名やパス、その他ライブラリに関する情報は送信されず、ファイル名が変更されることもありません。",
-  "setup.privacyDiscdbIs": "自動インポートが Blu-ray ディスクのフォルダーである場合、Scryer はディスクの動画ファイルのサイズから作ったフィンガープリントを TheDiscDB に送信し、ディスク上のどのタイトルが本編かを調べます。",
-  "setup.privacyDiscdbIsNot": "ファイル名、パス、ライブラリやディスクに関するその他の情報は送信しません。",
+  "setup.privacyDiscdbIs":
+    "自動インポートが Blu-ray ディスクのフォルダーである場合、Scryer はディスクの動画ファイルのサイズから作ったフィンガープリントを TheDiscDB に送信し、ディスク上のどのタイトルが本編かを調べます。",
+  "setup.privacyDiscdbIsNot":
+    "ファイル名、パス、ライブラリやディスクに関するその他の情報は送信しません。",
   "setup.stepPersona": "ペルソナ",
   "setup.stepMediaPaths": "メディアパス",
   "setup.stepPlugins": "プラグイン",
@@ -10188,7 +10197,8 @@ const ja: LocaleDictionary = {
   "setup.restoreMigrationKey": "元のマイグレーションキー",
   "setup.restoreTotalRows": "合計行数",
   "setup.personaTitle": "品質プリファレンス",
-  "setup.personaDescription": "コンテンツの種類ごとに出発点を選んでください。これは基本設定にすぎません。品質プロファイルは後から 設定 → 品質プロファイル で細かく調整できます。",
+  "setup.personaDescription":
+    "コンテンツの種類ごとに出発点を選んでください。これは基本設定にすぎません。品質プロファイルは後から 設定 → 品質プロファイル で細かく調整できます。",
   "setup.facetMovies": "映画",
   "setup.facetSeries": "シリーズ",
   "setup.facetAnime": "アニメ",
@@ -10262,7 +10272,8 @@ const ja: LocaleDictionary = {
   "setup.downloadClientTitle": "ダウンロードクライアントを追加",
   "setup.downloadClientDescription":
     "Scryerは選択したクライアントにダウンロードを送信します。前のステップでインストールしたプラグインがここに表示されます。",
-  "setup.weaverHook": "Weaver をご存じですか？Usenet とトレントに対応した最高のダウンローダーで、Scryer と連携するように作られています。",
+  "setup.weaverHook":
+    "Weaver をご存じですか？Usenet とトレントに対応した最高のダウンローダーで、Scryer と連携するように作られています。",
   "setup.weaverHookLink": "詳しく見る",
   "setup.indexerTitle": "インデクサーを追加",
   "setup.indexerDescription":
@@ -14684,7 +14695,8 @@ const ja: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Jellyfin / Silo、Plex、Emby を接続すると、視聴済みのものが Scryer に伝わります。Scryer のインポート時にサーバーを更新するには、「プラグイン」からそのサーバーのプラグインもインストールしてください。",
   "tours.onboarding.notifications.title": "通知",
-  "tours.onboarding.notifications.body": "取得、インポート、注意が必要なことを、好きな場所で受け取れます。サービスごとにチャンネルを追加し、次に何を通知するかのサブスクリプションを追加します。サービスはこのページの横にあるプラグインのトレイから追加します。Jellyfin / Silo、Plex、Emby もそこにあります。メディアサーバーで接続済みでも、インポート後にサーバーが更新されるのは、そのプラグインをインストールしてからです。",
+  "tours.onboarding.notifications.body":
+    "取得、インポート、注意が必要なことを、好きな場所で受け取れます。サービスごとにチャンネルを追加し、次に何を通知するかのサブスクリプションを追加します。サービスはこのページの横にあるプラグインのトレイから追加します。Jellyfin / Silo、Plex、Emby もそこにあります。メディアサーバーで接続済みでも、インポート後にサーバーが更新されるのは、そのプラグインをインストールしてからです。",
   "tours.onboarding.plugins.title": "プラグイン",
   "tours.onboarding.plugins.body":
     "プラグインはインデクサー、ダウンロードクライアント、通知サービスを追加します。ここでインストールと更新ができます。",
@@ -15666,7 +15678,7 @@ const ja: LocaleDictionary = {
   "transcoding.compare.action": "ソースと比較",
   "transcoding.compare.title": "ソースとの比較",
   "transcoding.compare.description":
-    "マシンがファイルの映像を30秒コピーし、そのコピーを保存済みのこのプロファイルでエンコードします。両方をここで同時に再生します。",
+    "マシンがファイルの映像を30秒コピーし、そのコピーを保存の有無にかかわらず、このフォームの現在の設定でエンコードします。両方をここで同時に再生します。",
   "transcoding.compare.caveat":
     "一部の形式でのみ動作し、すべての形式での動作は保証されません。",
   "transcoding.compare.titleField": "タイトル",

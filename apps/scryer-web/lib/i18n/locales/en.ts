@@ -15380,7 +15380,7 @@ const en: LocaleDictionary = {
   "transcoding.compare.action": "Compare with source",
   "transcoding.compare.title": "Compare with the source",
   "transcoding.compare.description":
-    "The machine copies 30 seconds of a file's video and encodes that copy with this profile as saved. Both play here together.",
+    "The machine copies 30 seconds of a file's video and encodes that copy with this form's settings as they are now, saved or not. Both play here together.",
   "transcoding.compare.caveat":
     "This only works with some formats and is not guaranteed to work with all.",
   "transcoding.compare.titleField": "Title",

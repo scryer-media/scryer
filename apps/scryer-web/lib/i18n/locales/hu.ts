@@ -5902,7 +5902,8 @@ const hu: LocaleDictionary = {
   "settings.acquisition": "Beszerzés",
   "settings.acquisitionSaved": "Beszerzési beállítások mentve.",
   "settings.acquisitionEnabled": "Automatikus beszerzés",
-  "settings.acquisitionEnabledHelp": "Hiányzó és javítható elemeket keres az indexelőkön, követi az RSS-csatornákat, és kezeli a sikertelen letöltéseket. Kikapcsolva a Scryer csak kérésre keres.",
+  "settings.acquisitionEnabledHelp":
+    "Hiányzó és javítható elemeket keres az indexelőkön, követi az RSS-csatornákat, és kezeli a sikertelen letöltéseket. Kikapcsolva a Scryer csak kérésre keres.",
   "qualityProfile.minUpgradeScoreDelta":
     "Minimális pontszámkülönbség azonos szinten",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -5917,11 +5918,14 @@ const hu: LocaleDictionary = {
     "Többévados csomag csak akkor jöhet szóba, ha a sorozat epizódjainak több mint ennyi százaléka hiányzik. Alapértelmezés: 30. 0 esetén bármely hiányzó epizód elég; 100 esetén a Scryer sosem tölt le többévados csomagot.",
   "settings.acquisitionConvergence": "Keresési ütemezés",
   "settings.acquisitionPollIntervalSeconds": "Letöltés-ellenőrzés időköze",
-  "settings.acquisitionPollIntervalSecondsHelp": "Milyen gyakran ellenőrzi a Scryer a letöltőklienseken a sikertelen letöltéseket. A módosítás a Scryer újraindítása után lép életbe.",
+  "settings.acquisitionPollIntervalSecondsHelp":
+    "Milyen gyakran ellenőrzi a Scryer a letöltőklienseken a sikertelen letöltéseket. A módosítás a Scryer újraindítása után lép életbe.",
   "settings.acquisitionWalkIntervalSeconds": "Könyvtárkeresés időköze",
-  "settings.acquisitionWalkIntervalSecondsHelp": "Milyen gyakran nézi át a Scryer a hiányzó és javítható elemeket, és keres rá némelyikükre. Egy cím hozzáadása vagy egy minőségi profil módosítása azonnal keresést indít.",
+  "settings.acquisitionWalkIntervalSecondsHelp":
+    "Milyen gyakran nézi át a Scryer a hiányzó és javítható elemeket, és keres rá némelyikükre. Egy cím hozzáadása vagy egy minőségi profil módosítása azonnal keresést indít.",
   "settings.acquisitionWalkIntensity": "Keresési intenzitás",
-  "settings.acquisitionWalkIntensityHelp": "A gép mekkora részét használhatják a könyvtárkeresések. A Normál Csendesre vált, amint több mint 10 000 elem keresett. Az Intenzív sosem vált.",
+  "settings.acquisitionWalkIntensityHelp":
+    "A gép mekkora részét használhatják a könyvtárkeresések. A Normál Csendesre vált, amint több mint 10 000 elem keresett. Az Intenzív sosem vált.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Csendes: az idő nagyjából tizede, egyszerre egy cím",
   "settings.acquisitionWalkIntensity.NORMAL":
@@ -5929,9 +5933,11 @@ const hu: LocaleDictionary = {
   "settings.acquisitionWalkIntensity.EAGER":
     "Intenzív: az idő nagyjából fele, egyszerre négy cím",
   "settings.acquisitionMaxScopesPerCycle": "Elemek keresésenként",
-  "settings.acquisitionMaxScopesPerCycleHelp": "A keresett elemek legnagyobb száma, amelyet egy könyvtárkeresés átnéz. Hogy ténylegesen hány keresés megy ki, azt az indexelők korlátai döntik el.",
+  "settings.acquisitionMaxScopesPerCycleHelp":
+    "A keresett elemek legnagyobb száma, amelyet egy könyvtárkeresés átnéz. Hogy ténylegesen hány keresés megy ki, azt az indexelők korlátai döntik el.",
   "settings.acquisitionReconvergeDays": "Újrakeresés ennyi idő után",
-  "settings.acquisitionReconvergeDaysHelp": "Ha egy elemet már minden indexelőn kerestek, az új kiadásokat az RSS-csatornák figyelik. Adjon meg napokat, hogy a Scryer ennek ellenére újra keressen, arra az esetre, ha egy csatorna lemaradna valamiről. A 0 kikapcsolja.",
+  "settings.acquisitionReconvergeDaysHelp":
+    "Ha egy elemet már minden indexelőn kerestek, az új kiadásokat az RSS-csatornák figyelik. Adjon meg napokat, hogy a Scryer ennek ellenére újra keressen, arra az esetre, ha egy csatorna lemaradna valamiről. A 0 kikapcsolja.",
   "settings.movieAvailability": "Filmek elérhetősége",
   "settings.libraryMovieAvailabilityDescription":
     "A filmes médiatípus elérhetőségi beállításainak felülírása ehhez a könyvtárhoz. Minden film továbbra is megadhatja saját minimális elérhetőségét.",
@@ -10254,7 +10260,8 @@ const hu: LocaleDictionary = {
     "Válasszon stílust és színeket a fiókjához. Bármikor módosíthatja őket a profiljában.",
   "setup.stepPrivacy": "Adatvédelem",
   "setup.privacyTitle": "Az Ön adatainak védelme",
-  "setup.privacyDescription": "A médiafájljai a szerverén maradnak. Ezek a beállítások határozzák meg, mit küld a Scryer más szolgáltatásoknak. Mindhárom később módosítható a Beállításokban.",
+  "setup.privacyDescription":
+    "A médiafájljai a szerverén maradnak. Ezek a beállítások határozzák meg, mit küld a Scryer más szolgáltatásoknak. Mindhárom később módosítható a Beállításokban.",
   "setup.privacyPolicyLink": "A Scryer adatvédelmi irányelveinek elolvasása",
   "setup.privacyDiscoveryIs":
     "Csak a könyvtáraiban lévő címek metaadat-azonosítóit (TMDB, TVDB, AniDB és hasonlók) küldi el a Scryer metaadat-átjárójának, hogy a Felfedezés a meglévőkhöz hasonló címeket ajánlhasson.",
@@ -10264,8 +10271,10 @@ const hu: LocaleDictionary = {
     "Ha egy SABnzbd- vagy NZBGet-letöltés fájlnevei álcázottak, a Scryer minden videofájl ellenőrzőösszegét és méretét elküldi az srrdb.com-nak, hogy megtalálja a valódi nevét.",
   "setup.privacySrrdbIsNot":
     "Nem küld fájlneveket, elérési utakat vagy bármi mást a könyvtáráról, és soha nem nevezi át a fájljait.",
-  "setup.privacyDiscdbIs": "Ha egy automatikus importálás Blu-ray lemezmappa, a Scryer a lemez videofájljainak méretéből készült ujjlenyomatot küld a TheDiscDB-nek, hogy kiderítse, melyik cím a film a lemezen.",
-  "setup.privacyDiscdbIsNot": "Nem küld fájlneveket, elérési utakat, sem semmi mást a könyvtáráról vagy a lemezről.",
+  "setup.privacyDiscdbIs":
+    "Ha egy automatikus importálás Blu-ray lemezmappa, a Scryer a lemez videofájljainak méretéből készült ujjlenyomatot küld a TheDiscDB-nek, hogy kiderítse, melyik cím a film a lemezen.",
+  "setup.privacyDiscdbIsNot":
+    "Nem küld fájlneveket, elérési utakat, sem semmi mást a könyvtáráról vagy a lemezről.",
   "setup.stepPersona": "Perszóna",
   "setup.stepMediaPaths": "Médiaútvonalak",
   "setup.stepPlugins": "Bővítmények",
@@ -10310,7 +10319,8 @@ const hu: LocaleDictionary = {
   "setup.restoreMigrationKey": "Forrás migrációs kulcsa",
   "setup.restoreTotalRows": "Összes sor",
   "setup.personaTitle": "Minőségi beállítások",
-  "setup.personaDescription": "Válasszon kiindulópontot minden tartalomtípushoz. Ezek csak az alapok: minden minőségi profil később részletesen hangolható a Beállítások → Minőségi profilok alatt.",
+  "setup.personaDescription":
+    "Válasszon kiindulópontot minden tartalomtípushoz. Ezek csak az alapok: minden minőségi profil később részletesen hangolható a Beállítások → Minőségi profilok alatt.",
   "setup.facetMovies": "Filmek",
   "setup.facetSeries": "Sorozatok",
   "setup.facetAnime": "Anime",
@@ -10384,7 +10394,8 @@ const hu: LocaleDictionary = {
   "setup.downloadClientTitle": "Letöltőkliens hozzáadása",
   "setup.downloadClientDescription":
     "A Scryer a kívánt kliensnek küldi a letöltéseket. Az előző lépésben telepített bővítmények itt jelennek meg.",
-  "setup.weaverHook": "Még nem hallott a Weaverről? Ez a legjobb letöltő Usenethez és torrentekhez, és a Scryerhez készült.",
+  "setup.weaverHook":
+    "Még nem hallott a Weaverről? Ez a legjobb letöltő Usenethez és torrentekhez, és a Scryerhez készült.",
   "setup.weaverHookLink": "Nézze meg",
   "setup.indexerTitle": "Indexelő hozzáadása",
   "setup.indexerDescription":
@@ -14989,7 +15000,8 @@ const hu: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Csatlakoztassa a Jellyfin / Silo, Plex vagy Emby szervert, hogy a Scryer tudja, mit nézett meg. Ha azt szeretné, hogy a szerver frissüljön, amikor a Scryer importál valamit, telepítse a szerver bővítményét is a Bővítmények közül.",
   "tours.onboarding.notifications.title": "Értesítések",
-  "tours.onboarding.notifications.body": "Értesüljön a letöltésekről, importálásokról és mindenről, ami figyelmet kíván, ott, ahol szeretné. Adjon hozzá egy csatornát minden szolgáltatáshoz, majd egy feliratkozást arra, amiről értesülnie kell. A szolgáltatások az oldal melletti Bővítmények panelről érkeznek. A Jellyfin / Silo, a Plex és az Emby is ott van: a szervere csak akkor frissül importálás után, ha a bővítménye telepítve van, még akkor is, ha a Médiaszerverek alatt már csatlakoztatva van.",
+  "tours.onboarding.notifications.body":
+    "Értesüljön a letöltésekről, importálásokról és mindenről, ami figyelmet kíván, ott, ahol szeretné. Adjon hozzá egy csatornát minden szolgáltatáshoz, majd egy feliratkozást arra, amiről értesülnie kell. A szolgáltatások az oldal melletti Bővítmények panelről érkeznek. A Jellyfin / Silo, a Plex és az Emby is ott van: a szervere csak akkor frissül importálás után, ha a bővítménye telepítve van, még akkor is, ha a Médiaszerverek alatt már csatlakoztatva van.",
   "tours.onboarding.plugins.title": "Bővítmények",
   "tours.onboarding.plugins.body":
     "A bővítmények indexelőket, letöltőklienseket és értesítési szolgáltatásokat adnak hozzá. Itt telepítheti és frissítheti őket.",
@@ -15688,7 +15700,7 @@ const hu: LocaleDictionary = {
   "transcoding.compare.action": "Összehasonlítás a forrással",
   "transcoding.compare.title": "Összehasonlítás a forrással",
   "transcoding.compare.description":
-    "A gép egy fájl videójából 30 másodpercet lemásol, és a másolatot ezzel a profillal kódolja a mentett állapotában. Itt mindkettő együtt játszódik le.",
+    "A gép egy fájl videójából 30 másodpercet lemásol, és a másolatot az űrlap jelenlegi beállításaival kódolja, akár mentve vannak, akár nem. Itt mindkettő együtt játszódik le.",
   "transcoding.compare.caveat":
     "Ez csak egyes formátumokkal működik, és nem garantált, hogy mindegyikkel működik.",
   "transcoding.compare.titleField": "Cím",

@@ -5612,7 +5612,8 @@ const ko: LocaleDictionary = {
   "settings.acquisition": "수집",
   "settings.acquisitionSaved": "수집 설정이 저장되었습니다.",
   "settings.acquisitionEnabled": "자동 수집",
-  "settings.acquisitionEnabledHelp": "인덱서에서 누락되었거나 업그레이드할 수 있는 항목을 검색하고, RSS 피드를 따라가며, 실패한 다운로드를 처리합니다. 끄면 Scryer는 요청할 때만 검색합니다.",
+  "settings.acquisitionEnabledHelp":
+    "인덱서에서 누락되었거나 업그레이드할 수 있는 항목을 검색하고, RSS 피드를 따라가며, 실패한 다운로드를 처리합니다. 끄면 Scryer는 요청할 때만 검색합니다.",
   "qualityProfile.minUpgradeScoreDelta": "동일 티어 최소 점수 차",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "같은 품질 티어의 릴리스는 현재 파일의 점수를 최소 이 값만큼 넘어야 합니다.",
@@ -5626,11 +5627,14 @@ const ko: LocaleDictionary = {
     "시리즈 에피소드 중 이 비율을 초과하여 누락된 경우에만 멀티 시즌 팩을 고려합니다. 기본값 30. 0이면 누락된 에피소드가 하나라도 있으면 해당되고, 100이면 멀티 시즌 팩을 받지 않습니다.",
   "settings.acquisitionConvergence": "검색 일정",
   "settings.acquisitionPollIntervalSeconds": "다운로드 확인 간격",
-  "settings.acquisitionPollIntervalSecondsHelp": "실패한 다운로드가 있는지 다운로드 클라이언트를 확인하는 주기입니다. 변경 사항은 Scryer를 다시 시작한 뒤 적용됩니다.",
+  "settings.acquisitionPollIntervalSecondsHelp":
+    "실패한 다운로드가 있는지 다운로드 클라이언트를 확인하는 주기입니다. 변경 사항은 Scryer를 다시 시작한 뒤 적용됩니다.",
   "settings.acquisitionWalkIntervalSeconds": "라이브러리 검색 간격",
-  "settings.acquisitionWalkIntervalSecondsHelp": "Scryer가 누락되었거나 업그레이드할 수 있는 항목을 살펴보고 그중 일부를 검색하는 주기입니다. 타이틀을 추가하거나 품질 프로필을 바꾸면 바로 검색이 시작됩니다.",
+  "settings.acquisitionWalkIntervalSecondsHelp":
+    "Scryer가 누락되었거나 업그레이드할 수 있는 항목을 살펴보고 그중 일부를 검색하는 주기입니다. 타이틀을 추가하거나 품질 프로필을 바꾸면 바로 검색이 시작됩니다.",
   "settings.acquisitionWalkIntensity": "검색 강도",
-  "settings.acquisitionWalkIntensityHelp": "라이브러리 검색이 기기를 얼마나 쓸 수 있는지입니다. 보통은 찾는 항목이 10,000개를 넘으면 조용히로 바뀝니다. 적극적은 바뀌지 않습니다.",
+  "settings.acquisitionWalkIntensityHelp":
+    "라이브러리 검색이 기기를 얼마나 쓸 수 있는지입니다. 보통은 찾는 항목이 10,000개를 넘으면 조용히로 바뀝니다. 적극적은 바뀌지 않습니다.",
   "settings.acquisitionWalkIntensity.QUIET":
     "조용히: 약 10분의 1 시간 동안, 한 번에 타이틀 하나",
   "settings.acquisitionWalkIntensity.NORMAL":
@@ -5638,9 +5642,11 @@ const ko: LocaleDictionary = {
   "settings.acquisitionWalkIntensity.EAGER":
     "적극적: 약 절반 시간 동안, 한 번에 타이틀 네 개",
   "settings.acquisitionMaxScopesPerCycle": "검색당 확인할 항목 수",
-  "settings.acquisitionMaxScopesPerCycleHelp": "한 번의 라이브러리 검색이 살펴보는 찾는 항목의 최대 수입니다. 실제로 보내는 검색 수는 인덱서의 속도 제한이 정합니다.",
+  "settings.acquisitionMaxScopesPerCycleHelp":
+    "한 번의 라이브러리 검색이 살펴보는 찾는 항목의 최대 수입니다. 실제로 보내는 검색 수는 인덱서의 속도 제한이 정합니다.",
   "settings.acquisitionReconvergeDays": "다시 검색할 때까지",
-  "settings.acquisitionReconvergeDaysHelp": "항목을 모든 인덱서에서 검색한 뒤에는 RSS 피드가 새 릴리스를 지켜봅니다. 피드가 놓치는 경우에 대비해 그래도 다시 검색할 일수를 정하세요. 0이면 꺼집니다.",
+  "settings.acquisitionReconvergeDaysHelp":
+    "항목을 모든 인덱서에서 검색한 뒤에는 RSS 피드가 새 릴리스를 지켜봅니다. 피드가 놓치는 경우에 대비해 그래도 다시 검색할 일수를 정하세요. 0이면 꺼집니다.",
   "settings.movieAvailability": "영화 공개 상태",
   "settings.libraryMovieAvailabilityDescription":
     "이 라이브러리에 대해 영화 유형의 공개 상태 설정을 재정의합니다. 각 영화는 여전히 자체 최소 공개 상태를 설정할 수 있습니다.",
@@ -9881,7 +9887,8 @@ const ko: LocaleDictionary = {
     "계정의 스타일과 색상을 선택하세요. 프로필에서 언제든지 변경할 수 있습니다.",
   "setup.stepPrivacy": "개인정보",
   "setup.privacyTitle": "개인정보 보호",
-  "setup.privacyDescription": "미디어 파일은 서버에 그대로 남아 있습니다. 이 선택으로 Scryer가 다른 서비스에 보내는 내용이 정해집니다. 세 옵션 모두 나중에 설정에서 바꿀 수 있습니다.",
+  "setup.privacyDescription":
+    "미디어 파일은 서버에 그대로 남아 있습니다. 이 선택으로 Scryer가 다른 서비스에 보내는 내용이 정해집니다. 세 옵션 모두 나중에 설정에서 바꿀 수 있습니다.",
   "setup.privacyPolicyLink": "Scryer 개인정보 처리방침 읽기",
   "setup.privacyDiscoveryIs":
     "라이브러리에 있는 타이틀의 메타데이터 ID(TMDB, TVDB, AniDB 등)만 Scryer 메타데이터 게이트웨이로 보내, 발견이 보유한 작품과 비슷한 타이틀을 추천할 수 있게 합니다.",
@@ -9891,8 +9898,10 @@ const ko: LocaleDictionary = {
     "SABnzbd 또는 NZBGet 다운로드의 파일 이름이 난독화되어 있으면, Scryer는 각 동영상 파일의 체크섬과 크기를 srrdb.com으로 보내 원래 이름을 찾습니다.",
   "setup.privacySrrdbIsNot":
     "파일 이름, 경로 또는 라이브러리에 관한 다른 정보는 보내지 않으며, 파일 이름을 바꾸지도 않습니다.",
-  "setup.privacyDiscdbIs": "자동 가져오기가 Blu-ray 디스크 폴더인 경우, Scryer는 디스크 동영상 파일의 크기로 만든 지문을 TheDiscDB에 보내 디스크의 어느 타이틀이 본편인지 찾습니다.",
-  "setup.privacyDiscdbIsNot": "파일 이름, 경로 등 라이브러리나 디스크에 관한 다른 어떤 정보도 보내지 않습니다.",
+  "setup.privacyDiscdbIs":
+    "자동 가져오기가 Blu-ray 디스크 폴더인 경우, Scryer는 디스크 동영상 파일의 크기로 만든 지문을 TheDiscDB에 보내 디스크의 어느 타이틀이 본편인지 찾습니다.",
+  "setup.privacyDiscdbIsNot":
+    "파일 이름, 경로 등 라이브러리나 디스크에 관한 다른 어떤 정보도 보내지 않습니다.",
   "setup.stepPersona": "페르소나",
   "setup.stepMediaPaths": "미디어 경로",
   "setup.stepPlugins": "플러그인",
@@ -9934,7 +9943,8 @@ const ko: LocaleDictionary = {
   "setup.restoreMigrationKey": "소스 마이그레이션 키",
   "setup.restoreTotalRows": "전체 행 수",
   "setup.personaTitle": "품질 선호 설정",
-  "setup.personaDescription": "콘텐츠 유형마다 시작점을 고르세요. 이것은 기본 설정일 뿐이며, 각 품질 프로필은 나중에 설정 → 품질 프로필에서 자세히 조정할 수 있습니다.",
+  "setup.personaDescription":
+    "콘텐츠 유형마다 시작점을 고르세요. 이것은 기본 설정일 뿐이며, 각 품질 프로필은 나중에 설정 → 품질 프로필에서 자세히 조정할 수 있습니다.",
   "setup.facetMovies": "영화",
   "setup.facetSeries": "시리즈",
   "setup.facetAnime": "애니메이션",
@@ -10008,7 +10018,8 @@ const ko: LocaleDictionary = {
   "setup.downloadClientTitle": "다운로드 클라이언트 추가",
   "setup.downloadClientDescription":
     "Scryer가 선호하는 클라이언트로 다운로드를 전송합니다. 이전 단계에서 설치한 플러그인이 여기에 표시됩니다.",
-  "setup.weaverHook": "Weaver를 처음 들어 보셨나요? Usenet과 토렌트를 위한 최고의 다운로더로, Scryer와 함께 쓰도록 만들어졌습니다.",
+  "setup.weaverHook":
+    "Weaver를 처음 들어 보셨나요? Usenet과 토렌트를 위한 최고의 다운로더로, Scryer와 함께 쓰도록 만들어졌습니다.",
   "setup.weaverHookLink": "살펴보기",
   "setup.indexerTitle": "인덱서 추가",
   "setup.indexerDescription":
@@ -14317,7 +14328,8 @@ const ko: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Jellyfin / Silo, Plex 또는 Emby를 연결하면 Scryer가 시청한 항목을 알 수 있습니다. Scryer가 가져올 때 서버가 새로 고쳐지게 하려면 플러그인에서 해당 서버의 플러그인도 설치하세요.",
   "tours.onboarding.notifications.title": "알림",
-  "tours.onboarding.notifications.body": "그랩, 가져오기 등 주의가 필요한 모든 일을 원하는 곳에서 받아 보세요. 서비스마다 채널을 추가한 다음, 무엇을 알릴지 구독을 추가하세요. 서비스는 이 페이지 옆의 플러그인 패널에서 가져옵니다. Jellyfin / Silo, Plex, Emby도 그곳에 있습니다. 미디어 서버에 이미 연결되어 있어도, 가져오기 후 서버가 새로 고쳐지는 것은 해당 플러그인을 설치한 뒤부터입니다.",
+  "tours.onboarding.notifications.body":
+    "그랩, 가져오기 등 주의가 필요한 모든 일을 원하는 곳에서 받아 보세요. 서비스마다 채널을 추가한 다음, 무엇을 알릴지 구독을 추가하세요. 서비스는 이 페이지 옆의 플러그인 패널에서 가져옵니다. Jellyfin / Silo, Plex, Emby도 그곳에 있습니다. 미디어 서버에 이미 연결되어 있어도, 가져오기 후 서버가 새로 고쳐지는 것은 해당 플러그인을 설치한 뒤부터입니다.",
   "tours.onboarding.plugins.title": "플러그인",
   "tours.onboarding.plugins.body":
     "플러그인은 인덱서, 다운로드 클라이언트, 알림 서비스를 추가합니다. 여기서 설치하고 업데이트하세요.",
@@ -15279,7 +15291,7 @@ const ko: LocaleDictionary = {
   "transcoding.compare.action": "원본과 비교",
   "transcoding.compare.title": "원본과 비교",
   "transcoding.compare.description":
-    "머신이 파일 영상의 30초를 복사하고, 그 복사본을 저장된 이 프로필로 인코딩합니다. 두 영상을 여기서 함께 재생합니다.",
+    "머신이 파일 영상의 30초를 복사하고, 그 복사본을 저장 여부와 관계없이 이 양식의 현재 설정으로 인코딩합니다. 두 영상을 여기서 함께 재생합니다.",
   "transcoding.compare.caveat":
     "일부 형식에서만 작동하며 모든 형식에서 작동한다고 보장하지 않습니다.",
   "transcoding.compare.titleField": "타이틀",

@@ -5940,7 +5940,8 @@ const pl: LocaleDictionary = {
   "settings.acquisition": "Pozyskiwanie",
   "settings.acquisitionSaved": "Zapisano ustawienia pozyskiwania.",
   "settings.acquisitionEnabled": "Automatyczne pozyskiwanie",
-  "settings.acquisitionEnabledHelp": "Szuka w indeksatorach brakujących i możliwych do ulepszenia pozycji, śledzi kanały RSS i obsługuje nieudane pobrania. Gdy jest wyłączone, Scryer szuka tylko na twoje polecenie.",
+  "settings.acquisitionEnabledHelp":
+    "Szuka w indeksatorach brakujących i możliwych do ulepszenia pozycji, śledzi kanały RSS i obsługuje nieudane pobrania. Gdy jest wyłączone, Scryer szuka tylko na twoje polecenie.",
   "qualityProfile.minUpgradeScoreDelta":
     "Minimalna różnica wyniku w tym samym poziomie",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -5955,11 +5956,14 @@ const pl: LocaleDictionary = {
     "Paczka wielosezonowa jest brana pod uwagę tylko wtedy, gdy brakuje więcej niż tego odsetka odcinków serialu. Domyślnie 30. Przy 0 wystarczy dowolny brakujący odcinek; przy 100 paczki wielosezonowe nigdy nie są brane.",
   "settings.acquisitionConvergence": "Harmonogram wyszukiwania",
   "settings.acquisitionPollIntervalSeconds": "Odstęp sprawdzania pobrań",
-  "settings.acquisitionPollIntervalSecondsHelp": "Jak często klienty pobierania są sprawdzane pod kątem nieudanych pobrań. Zmiana działa po ponownym uruchomieniu Scryera.",
+  "settings.acquisitionPollIntervalSecondsHelp":
+    "Jak często klienty pobierania są sprawdzane pod kątem nieudanych pobrań. Zmiana działa po ponownym uruchomieniu Scryera.",
   "settings.acquisitionWalkIntervalSeconds": "Odstęp wyszukiwania w bibliotece",
-  "settings.acquisitionWalkIntervalSecondsHelp": "Jak często Scryer sprawdza brakujące i możliwe do ulepszenia pozycje i wyszukuje część z nich. Dodanie tytułu lub zmiana profilu jakości od razu uruchamia wyszukiwanie.",
+  "settings.acquisitionWalkIntervalSecondsHelp":
+    "Jak często Scryer sprawdza brakujące i możliwe do ulepszenia pozycje i wyszukuje część z nich. Dodanie tytułu lub zmiana profilu jakości od razu uruchamia wyszukiwanie.",
   "settings.acquisitionWalkIntensity": "Intensywność wyszukiwania",
-  "settings.acquisitionWalkIntensityHelp": "Jaką część zasobów maszyny mogą zająć wyszukiwania w bibliotece. Normalna przechodzi na Cichą, gdy poszukiwanych jest ponad 10 000 pozycji. Intensywna nigdy nie przechodzi.",
+  "settings.acquisitionWalkIntensityHelp":
+    "Jaką część zasobów maszyny mogą zająć wyszukiwania w bibliotece. Normalna przechodzi na Cichą, gdy poszukiwanych jest ponad 10 000 pozycji. Intensywna nigdy nie przechodzi.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Cicha: przez około jedną dziesiątą czasu, jeden tytuł naraz",
   "settings.acquisitionWalkIntensity.NORMAL":
@@ -5967,9 +5971,11 @@ const pl: LocaleDictionary = {
   "settings.acquisitionWalkIntensity.EAGER":
     "Intensywna: przez około połowę czasu, cztery tytuły naraz",
   "settings.acquisitionMaxScopesPerCycle": "Pozycje na jedno wyszukiwanie",
-  "settings.acquisitionMaxScopesPerCycleHelp": "Maksymalna liczba poszukiwanych pozycji, które przegląda jedno wyszukiwanie w bibliotece. To limity indeksatorów decydują, ile wyszukiwań faktycznie zostanie wysłanych.",
+  "settings.acquisitionMaxScopesPerCycleHelp":
+    "Maksymalna liczba poszukiwanych pozycji, które przegląda jedno wyszukiwanie w bibliotece. To limity indeksatorów decydują, ile wyszukiwań faktycznie zostanie wysłanych.",
   "settings.acquisitionReconvergeDays": "Wyszukaj ponownie po",
-  "settings.acquisitionReconvergeDaysHelp": "Gdy pozycja została wyszukana we wszystkich indeksatorach, nowych wydań pilnują kanały RSS. Ustaw liczbę dni, po której mimo to ma być wyszukana ponownie, na wypadek gdyby kanał coś pominął. 0 wyłącza tę funkcję.",
+  "settings.acquisitionReconvergeDaysHelp":
+    "Gdy pozycja została wyszukana we wszystkich indeksatorach, nowych wydań pilnują kanały RSS. Ustaw liczbę dni, po której mimo to ma być wyszukana ponownie, na wypadek gdyby kanał coś pominął. 0 wyłącza tę funkcję.",
   "settings.movieAvailability": "Dostępność filmów",
   "settings.libraryMovieAvailabilityDescription":
     "Nadpisz ustawienia dostępności typu mediów Filmy dla tej biblioteki. Każdy film nadal może mieć własną minimalną dostępność.",
@@ -10319,7 +10325,8 @@ const pl: LocaleDictionary = {
     "Wybierz styl i kolory dla swojego konta. Możesz je zmienić w dowolnym momencie w swoim profilu.",
   "setup.stepPrivacy": "Prywatność",
   "setup.privacyTitle": "Twoja prywatność",
-  "setup.privacyDescription": "Twoje pliki multimedialne zostają na twoim serwerze. Te wybory określają, co Scryer wysyła do innych usług. Wszystkie trzy opcje możesz później zmienić w Ustawieniach.",
+  "setup.privacyDescription":
+    "Twoje pliki multimedialne zostają na twoim serwerze. Te wybory określają, co Scryer wysyła do innych usług. Wszystkie trzy opcje możesz później zmienić w Ustawieniach.",
   "setup.privacyPolicyLink": "Przeczytaj politykę prywatności Scryer",
   "setup.privacyDiscoveryIs":
     "Wysyła do bramy metadanych Scryer tylko identyfikatory metadanych (TMDB, TVDB, AniDB i podobne) tytułów z twoich bibliotek, aby Odkrywanie mogło polecać tytuły podobne do tych, które masz.",
@@ -10329,8 +10336,10 @@ const pl: LocaleDictionary = {
     "Gdy pobieranie z SABnzbd lub NZBGet ma zaciemnione nazwy plików, Scryer wysyła sumę kontrolną i rozmiar każdego pliku wideo do srrdb.com, aby ustalić jego prawdziwą nazwę.",
   "setup.privacySrrdbIsNot":
     "Nie wysyła nazw plików, ścieżek ani niczego innego o twojej bibliotece i nigdy nie zmienia nazw twoich plików.",
-  "setup.privacyDiscdbIs": "Gdy automatyczny import dotyczy folderu płyty Blu-ray, Scryer wysyła do TheDiscDB odcisk utworzony z rozmiarów plików wideo płyty, aby ustalić, który tytuł na płycie jest filmem.",
-  "setup.privacyDiscdbIsNot": "Nie wysyła nazw plików, ścieżek ani niczego innego o twojej bibliotece lub płycie.",
+  "setup.privacyDiscdbIs":
+    "Gdy automatyczny import dotyczy folderu płyty Blu-ray, Scryer wysyła do TheDiscDB odcisk utworzony z rozmiarów plików wideo płyty, aby ustalić, który tytuł na płycie jest filmem.",
+  "setup.privacyDiscdbIsNot":
+    "Nie wysyła nazw plików, ścieżek ani niczego innego o twojej bibliotece lub płycie.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Ścieżki mediów",
   "setup.stepPlugins": "Wtyczki",
@@ -10374,7 +10383,8 @@ const pl: LocaleDictionary = {
   "setup.restoreMigrationKey": "Klucz migracji źródła",
   "setup.restoreTotalRows": "Łączna liczba wierszy",
   "setup.personaTitle": "Preferencje jakości",
-  "setup.personaDescription": "Wybierz punkt wyjścia dla każdego typu treści. To tylko podstawy: każdy profil jakości można później szczegółowo dostroić w Ustawienia → Profile jakości.",
+  "setup.personaDescription":
+    "Wybierz punkt wyjścia dla każdego typu treści. To tylko podstawy: każdy profil jakości można później szczegółowo dostroić w Ustawienia → Profile jakości.",
   "setup.facetMovies": "Filmy",
   "setup.facetSeries": "Seriale",
   "setup.facetAnime": "Anime",
@@ -10448,7 +10458,8 @@ const pl: LocaleDictionary = {
   "setup.downloadClientTitle": "Dodaj klienta pobierania",
   "setup.downloadClientDescription":
     "Scryer wysyła pobrania do wybranego klienta. Wtyczki zainstalowane w poprzednim kroku pojawią się tutaj.",
-  "setup.weaverHook": "Nie znasz Weavera? To najlepszy program do pobierania z Usenetu i torrentów, stworzony do pracy ze Scryerem.",
+  "setup.weaverHook":
+    "Nie znasz Weavera? To najlepszy program do pobierania z Usenetu i torrentów, stworzony do pracy ze Scryerem.",
   "setup.weaverHookLink": "Sprawdź",
   "setup.indexerTitle": "Dodaj indekser",
   "setup.indexerDescription":
@@ -15104,7 +15115,8 @@ const pl: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Połącz Jellyfin / Silo, Plex lub Emby, aby Scryer wiedział, co już zostało obejrzane. Aby serwer odświeżał się, gdy Scryer coś zaimportuje, zainstaluj też wtyczkę tego serwera z sekcji „Wtyczki”.",
   "tours.onboarding.notifications.title": "Powiadomienia",
-  "tours.onboarding.notifications.body": "Otrzymuj powiadomienia o pobraniach, importach i wszystkim, co wymaga uwagi, tam, gdzie chcesz. Dodaj kanał dla każdej usługi, a potem subskrypcję tego, o czym ma być powiadamiana. Usługi pochodzą z panelu Wtyczki obok tej strony. Są tam też Jellyfin / Silo, Plex i Emby: twój serwer odświeża się po imporcie dopiero wtedy, gdy jego wtyczka jest zainstalowana, nawet jeśli jest już połączony w sekcji Serwery multimediów.",
+  "tours.onboarding.notifications.body":
+    "Otrzymuj powiadomienia o pobraniach, importach i wszystkim, co wymaga uwagi, tam, gdzie chcesz. Dodaj kanał dla każdej usługi, a potem subskrypcję tego, o czym ma być powiadamiana. Usługi pochodzą z panelu Wtyczki obok tej strony. Są tam też Jellyfin / Silo, Plex i Emby: twój serwer odświeża się po imporcie dopiero wtedy, gdy jego wtyczka jest zainstalowana, nawet jeśli jest już połączony w sekcji Serwery multimediów.",
   "tours.onboarding.plugins.title": "Wtyczki",
   "tours.onboarding.plugins.body":
     "Wtyczki dodają indeksery, klientów pobierania i usługi powiadomień. Instaluj je i aktualizuj tutaj.",
@@ -15796,7 +15808,7 @@ const pl: LocaleDictionary = {
   "transcoding.compare.action": "Porównaj ze źródłem",
   "transcoding.compare.title": "Porównanie ze źródłem",
   "transcoding.compare.description":
-    "Maszyna kopiuje 30 sekund wideo z pliku i koduje tę kopię tym profilem w zapisanej postaci. Oba odtwarzają się tutaj jednocześnie.",
+    "Maszyna kopiuje 30 sekund wideo z pliku i koduje tę kopię według ustawień tego formularza w ich obecnej postaci, zapisanych lub nie. Oba odtwarzają się tutaj jednocześnie.",
   "transcoding.compare.caveat":
     "Działa to tylko z niektórymi formatami i nie ma gwarancji, że zadziała ze wszystkimi.",
   "transcoding.compare.titleField": "Tytuł",

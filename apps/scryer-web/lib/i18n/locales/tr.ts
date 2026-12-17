@@ -5780,7 +5780,8 @@ const tr: LocaleDictionary = {
   "settings.acquisition": "Edinim",
   "settings.acquisitionSaved": "Edinim ayarları kaydedildi.",
   "settings.acquisitionEnabled": "Otomatik edinim",
-  "settings.acquisitionEnabledHelp": "Eksik ve iyileştirilebilir öğeleri indeksleyicilerde arar, RSS akışlarını izler ve başarısız indirmeleri ele alır. Kapalıyken Scryer yalnızca siz istediğinizde arama yapar.",
+  "settings.acquisitionEnabledHelp":
+    "Eksik ve iyileştirilebilir öğeleri indeksleyicilerde arar, RSS akışlarını izler ve başarısız indirmeleri ele alır. Kapalıyken Scryer yalnızca siz istediğinizde arama yapar.",
   "qualityProfile.minUpgradeScoreDelta": "Aynı düzeyde en küçük puan farkı",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "Aynı kalite düzeyindeki bir sürüm, mevcut dosyanın puanını en az bu kadar geçmelidir.",
@@ -5793,11 +5794,14 @@ const tr: LocaleDictionary = {
     "Çok sezonlu paket yalnızca dizinin bölümlerinin bu yüzdeden fazlası eksikse dikkate alınır. Varsayılan 30. 0 olduğunda herhangi bir eksik bölüm yeterlidir; 100 olduğunda çok sezonlu paketler hiç alınmaz.",
   "settings.acquisitionConvergence": "Arama zamanlaması",
   "settings.acquisitionPollIntervalSeconds": "İndirme kontrol aralığı",
-  "settings.acquisitionPollIntervalSecondsHelp": "İndirme istemcilerinin başarısız indirmeler için ne sıklıkla kontrol edildiği. Değişiklik, Scryer yeniden başlatıldıktan sonra geçerli olur.",
+  "settings.acquisitionPollIntervalSecondsHelp":
+    "İndirme istemcilerinin başarısız indirmeler için ne sıklıkla kontrol edildiği. Değişiklik, Scryer yeniden başlatıldıktan sonra geçerli olur.",
   "settings.acquisitionWalkIntervalSeconds": "Kitaplık arama aralığı",
-  "settings.acquisitionWalkIntervalSecondsHelp": "Scryer'ın eksik ve iyileştirilebilir öğelere ne sıklıkla bakıp bir kısmını aradığı. Bir yapım eklemek veya bir kalite profilini değiştirmek hemen bir arama başlatır.",
+  "settings.acquisitionWalkIntervalSecondsHelp":
+    "Scryer'ın eksik ve iyileştirilebilir öğelere ne sıklıkla bakıp bir kısmını aradığı. Bir yapım eklemek veya bir kalite profilini değiştirmek hemen bir arama başlatır.",
   "settings.acquisitionWalkIntensity": "Arama yoğunluğu",
-  "settings.acquisitionWalkIntensityHelp": "Kitaplık aramalarının makinenin ne kadarını kullanabileceği. Normal, aranan öğe sayısı 10.000'i geçince Sessiz'e geçer. İstekli hiçbir zaman geçmez.",
+  "settings.acquisitionWalkIntensityHelp":
+    "Kitaplık aramalarının makinenin ne kadarını kullanabileceği. Normal, aranan öğe sayısı 10.000'i geçince Sessiz'e geçer. İstekli hiçbir zaman geçmez.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Sessiz: zamanın yaklaşık onda biri, aynı anda bir yapım",
   "settings.acquisitionWalkIntensity.NORMAL":
@@ -5805,9 +5809,11 @@ const tr: LocaleDictionary = {
   "settings.acquisitionWalkIntensity.EAGER":
     "İstekli: zamanın yaklaşık yarısı, aynı anda dört yapım",
   "settings.acquisitionMaxScopesPerCycle": "Arama başına öğe",
-  "settings.acquisitionMaxScopesPerCycleHelp": "Bir kitaplık aramasının incelediği en fazla aranan öğe sayısı. Gerçekte kaç arama gönderileceğine indeksleyicilerin hız sınırları karar verir.",
+  "settings.acquisitionMaxScopesPerCycleHelp":
+    "Bir kitaplık aramasının incelediği en fazla aranan öğe sayısı. Gerçekte kaç arama gönderileceğine indeksleyicilerin hız sınırları karar verir.",
   "settings.acquisitionReconvergeDays": "Şu süreden sonra yeniden ara",
-  "settings.acquisitionReconvergeDaysHelp": "Bir öğe tüm indeksleyicilerde arandıktan sonra yeni sürümleri RSS akışları izler. Bir akışın bir şeyi kaçırma ihtimaline karşı yine de yeniden aramak için gün sayısı belirleyin. 0 bunu kapatır.",
+  "settings.acquisitionReconvergeDaysHelp":
+    "Bir öğe tüm indeksleyicilerde arandıktan sonra yeni sürümleri RSS akışları izler. Bir akışın bir şeyi kaçırma ihtimaline karşı yine de yeniden aramak için gün sayısı belirleyin. 0 bunu kapatır.",
   "settings.movieAvailability": "Film kullanılabilirliği",
   "settings.libraryMovieAvailabilityDescription":
     "Bu kitaplık için Film medya türünün kullanılabilirlik ayarlarını geçersiz kılın. Her film yine kendi en düşük kullanılabilirliğini ayarlayabilir.",
@@ -10056,7 +10062,8 @@ const tr: LocaleDictionary = {
     "Hesabınız için bir stil ve renkler seçin. Bunları istediğiniz zaman profilinizden değiştirebilirsiniz.",
   "setup.stepPrivacy": "Gizlilik",
   "setup.privacyTitle": "Gizliliğiniz",
-  "setup.privacyDescription": "Medya dosyalarınız sunucunuzda kalır. Bu seçimler, Scryer'ın diğer hizmetlere ne gönderdiğini belirler. Üç seçeneğin tamamı daha sonra Ayarlar'dan değiştirilebilir.",
+  "setup.privacyDescription":
+    "Medya dosyalarınız sunucunuzda kalır. Bu seçimler, Scryer'ın diğer hizmetlere ne gönderdiğini belirler. Üç seçeneğin tamamı daha sonra Ayarlar'dan değiştirilebilir.",
   "setup.privacyPolicyLink": "Scryer gizlilik politikasını okuyun",
   "setup.privacyDiscoveryIs":
     "Keşif'in sahip olduklarınıza benzer yapımlar önerebilmesi için Scryer üst veri ağ geçidine yalnızca kitaplıklarınızdaki yapımların üst veri kimliklerini (TMDB, TVDB, AniDB ve benzerleri) gönderir.",
@@ -10066,8 +10073,10 @@ const tr: LocaleDictionary = {
     "SABnzbd veya NZBGet'ten gelen bir indirmenin dosya adları gizlenmişse Scryer, gerçek adını bulmak için her video dosyasının sağlama toplamını ve boyutunu srrdb.com'a gönderir.",
   "setup.privacySrrdbIsNot":
     "Dosya adlarını, yolları veya kitaplığınızla ilgili başka hiçbir şeyi göndermez ve dosyalarınızı asla yeniden adlandırmaz.",
-  "setup.privacyDiscdbIs": "Otomatik bir içe aktarma bir Blu-ray disk klasörü olduğunda Scryer, diskteki hangi başlığın film olduğunu bulmak için diskin video dosyalarının boyutlarından oluşturulan bir parmak izini TheDiscDB'ye gönderir.",
-  "setup.privacyDiscdbIsNot": "Dosya adlarını, yolları veya kitaplığınız ya da disk hakkında başka hiçbir şeyi göndermez.",
+  "setup.privacyDiscdbIs":
+    "Otomatik bir içe aktarma bir Blu-ray disk klasörü olduğunda Scryer, diskteki hangi başlığın film olduğunu bulmak için diskin video dosyalarının boyutlarından oluşturulan bir parmak izini TheDiscDB'ye gönderir.",
+  "setup.privacyDiscdbIsNot":
+    "Dosya adlarını, yolları veya kitaplığınız ya da disk hakkında başka hiçbir şeyi göndermez.",
   "setup.stepPersona": "Kişilik",
   "setup.stepMediaPaths": "Medya yolları",
   "setup.stepPlugins": "Eklentiler",
@@ -10111,7 +10120,8 @@ const tr: LocaleDictionary = {
   "setup.restoreMigrationKey": "Kaynak geçiş anahtarı",
   "setup.restoreTotalRows": "Toplam satır",
   "setup.personaTitle": "Kalite tercihleri",
-  "setup.personaDescription": "Her içerik türü için bir başlangıç noktası seçin. Bunlar yalnızca temel ayarlardır: her kalite profili daha sonra Ayarlar → Kalite profilleri bölümünde ayrıntılı olarak ayarlanabilir.",
+  "setup.personaDescription":
+    "Her içerik türü için bir başlangıç noktası seçin. Bunlar yalnızca temel ayarlardır: her kalite profili daha sonra Ayarlar → Kalite profilleri bölümünde ayrıntılı olarak ayarlanabilir.",
   "setup.facetMovies": "Filmler",
   "setup.facetSeries": "Diziler",
   "setup.facetAnime": "Anime",
@@ -10185,7 +10195,8 @@ const tr: LocaleDictionary = {
   "setup.downloadClientTitle": "İndirme istemcisi ekle",
   "setup.downloadClientDescription":
     "Scryer indirmeleri tercih ettiğiniz istemciye gönderir. Önceki adımda yüklenen eklentiler burada görünür.",
-  "setup.weaverHook": "Weaver'ı hiç duymadınız mı? Usenet ve torrent için mevcut en iyi indiricidir ve Scryer ile çalışmak için yapılmıştır.",
+  "setup.weaverHook":
+    "Weaver'ı hiç duymadınız mı? Usenet ve torrent için mevcut en iyi indiricidir ve Scryer ile çalışmak için yapılmıştır.",
   "setup.weaverHookLink": "Göz atın",
   "setup.indexerTitle": "İndeksleyici ekle",
   "setup.indexerDescription":
@@ -14729,7 +14740,8 @@ const tr: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Scryer neleri izlediğinizi bilsin diye Jellyfin / Silo, Plex veya Emby'yi bağlayın. Scryer bir şey içe aktardığında sunucunuzun yenilenmesi için o sunucunun eklentisini Eklentiler'den de kurun.",
   "tours.onboarding.notifications.title": "Bildirimler",
-  "tours.onboarding.notifications.body": "Yakalamalardan, içe aktarmalardan ve ilgi gerektiren her şeyden istediğiniz yerde haberdar olun. Her hizmet için bir kanal, ardından neyden haberdar olacağı için bir abonelik ekleyin. Hizmetler bu sayfanın yanındaki Eklentiler panelinden gelir. Jellyfin / Silo, Plex ve Emby de oradadır: sunucunuz bir içe aktarmadan sonra, Medya sunucuları altında zaten bağlı olsa bile, ancak eklentisi yüklendiğinde yenilenir.",
+  "tours.onboarding.notifications.body":
+    "Yakalamalardan, içe aktarmalardan ve ilgi gerektiren her şeyden istediğiniz yerde haberdar olun. Her hizmet için bir kanal, ardından neyden haberdar olacağı için bir abonelik ekleyin. Hizmetler bu sayfanın yanındaki Eklentiler panelinden gelir. Jellyfin / Silo, Plex ve Emby de oradadır: sunucunuz bir içe aktarmadan sonra, Medya sunucuları altında zaten bağlı olsa bile, ancak eklentisi yüklendiğinde yenilenir.",
   "tours.onboarding.plugins.title": "Eklentiler",
   "tours.onboarding.plugins.body":
     "Eklentiler indeksleyiciler, indirme istemcileri ve bildirim hizmetleri ekler. Onları buradan kurun ve güncelleyin.",
@@ -15419,7 +15431,7 @@ const tr: LocaleDictionary = {
   "transcoding.compare.action": "Kaynakla karşılaştır",
   "transcoding.compare.title": "Kaynakla karşılaştırma",
   "transcoding.compare.description":
-    "Makine bir dosyanın videosundan 30 saniye kopyalar ve bu kopyayı bu profilin kayıtlı hâliyle kodlar. İkisi de burada birlikte oynatılır.",
+    "Makine bir dosyanın videosundan 30 saniye kopyalar ve bu kopyayı kaydedilmiş olsun olmasın, bu formun şu anki ayarlarıyla kodlar. İkisi de burada birlikte oynatılır.",
   "transcoding.compare.caveat":
     "Bu yalnızca bazı biçimlerle çalışır ve hepsiyle çalışacağı garanti edilmez.",
   "transcoding.compare.titleField": "Başlık",

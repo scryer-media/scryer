@@ -5862,7 +5862,8 @@ const da: LocaleDictionary = {
   "settings.acquisition": "Anskaffelse",
   "settings.acquisitionSaved": "Indstillinger for anskaffelse gemt.",
   "settings.acquisitionEnabled": "Automatisk anskaffelse",
-  "settings.acquisitionEnabledHelp": "Søger hos indeksere efter manglende og forbedringsbare elementer, følger RSS-feeds og håndterer mislykkede downloads. Når den er slået fra, søger Scryer kun, når du beder om det.",
+  "settings.acquisitionEnabledHelp":
+    "Søger hos indeksere efter manglende og forbedringsbare elementer, følger RSS-feeds og håndterer mislykkede downloads. Når den er slået fra, søger Scryer kun, når du beder om det.",
   "qualityProfile.minUpgradeScoreDelta":
     "Minimum pointforskel inden for samme niveau",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -5877,11 +5878,14 @@ const da: LocaleDictionary = {
     "En pakke med flere sæsoner overvejes kun, når mere end denne procentdel af seriens afsnit mangler. Standard 30. Ved 0 er ethvert manglende afsnit nok; ved 100 tages pakker med flere sæsoner aldrig.",
   "settings.acquisitionConvergence": "Søgeplan",
   "settings.acquisitionPollIntervalSeconds": "Interval for downloadtjek",
-  "settings.acquisitionPollIntervalSecondsHelp": "Hvor ofte downloadklienter tjekkes for mislykkede downloads. En ændring træder i kraft, når Scryer genstartes.",
+  "settings.acquisitionPollIntervalSecondsHelp":
+    "Hvor ofte downloadklienter tjekkes for mislykkede downloads. En ændring træder i kraft, når Scryer genstartes.",
   "settings.acquisitionWalkIntervalSeconds": "Interval for bibliotekssøgning",
-  "settings.acquisitionWalkIntervalSecondsHelp": "Hvor ofte Scryer kigger efter manglende og forbedringsbare elementer og søger efter nogle af dem. At tilføje en titel eller ændre en kvalitetsprofil starter en søgning med det samme.",
+  "settings.acquisitionWalkIntervalSecondsHelp":
+    "Hvor ofte Scryer kigger efter manglende og forbedringsbare elementer og søger efter nogle af dem. At tilføje en titel eller ændre en kvalitetsprofil starter en søgning med det samme.",
   "settings.acquisitionWalkIntensity": "Søgeintensitet",
-  "settings.acquisitionWalkIntensityHelp": "Hvor meget af maskinen bibliotekssøgninger må bruge. Normal skifter til Stille, når mere end 10.000 elementer efterspørges. Ivrig skifter aldrig.",
+  "settings.acquisitionWalkIntensityHelp":
+    "Hvor meget af maskinen bibliotekssøgninger må bruge. Normal skifter til Stille, når mere end 10.000 elementer efterspørges. Ivrig skifter aldrig.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Stille: omkring en tiendedel af tiden, én titel ad gangen",
   "settings.acquisitionWalkIntensity.NORMAL":
@@ -5889,9 +5893,11 @@ const da: LocaleDictionary = {
   "settings.acquisitionWalkIntensity.EAGER":
     "Ivrig: omkring halvdelen af tiden, fire titler ad gangen",
   "settings.acquisitionMaxScopesPerCycle": "Elementer pr. søgning",
-  "settings.acquisitionMaxScopesPerCycleHelp": "Det højeste antal efterspurgte elementer, én bibliotekssøgning ser på. Indeksernes hastighedsgrænser afgør, hvor mange søgninger der faktisk sendes.",
+  "settings.acquisitionMaxScopesPerCycleHelp":
+    "Det højeste antal efterspurgte elementer, én bibliotekssøgning ser på. Indeksernes hastighedsgrænser afgør, hvor mange søgninger der faktisk sendes.",
   "settings.acquisitionReconvergeDays": "Søg igen efter",
-  "settings.acquisitionReconvergeDaysHelp": "Når et element er søgt hos alle indeksere, holder RSS-feeds øje med nye udgivelser. Angiv et antal dage for at søge igen alligevel, hvis et feed skulle overse noget. 0 slår dette fra.",
+  "settings.acquisitionReconvergeDaysHelp":
+    "Når et element er søgt hos alle indeksere, holder RSS-feeds øje med nye udgivelser. Angiv et antal dage for at søge igen alligevel, hvis et feed skulle overse noget. 0 slår dette fra.",
   "settings.movieAvailability": "Filmtilgængelighed",
   "settings.libraryMovieAvailabilityDescription":
     "Tilsidesæt filmfacettens indstillinger for tilgængelighed for dette bibliotek. Hver film kan stadig angive sin egen minimumstilgængelighed.",
@@ -10247,7 +10253,8 @@ const da: LocaleDictionary = {
     "Vælg en stil og farver til din konto. Du kan altid ændre dem i din profil.",
   "setup.stepPrivacy": "Privatliv",
   "setup.privacyTitle": "Dit privatliv",
-  "setup.privacyDescription": "Dine mediefiler bliver på din server. Disse valg bestemmer, hvad Scryer sender til andre tjenester. Alle tre indstillinger kan ændres senere under Indstillinger.",
+  "setup.privacyDescription":
+    "Dine mediefiler bliver på din server. Disse valg bestemmer, hvad Scryer sender til andre tjenester. Alle tre indstillinger kan ændres senere under Indstillinger.",
   "setup.privacyPolicyLink": "Læs Scryers privatlivspolitik",
   "setup.privacyDiscoveryIs":
     "Sender kun metadata-id'er (TMDB, TVDB, AniDB og lignende) for titlerne i dine biblioteker til Scryers metadatagateway, så Opdagelse kan anbefale titler, der minder om dem, du har.",
@@ -10257,8 +10264,10 @@ const da: LocaleDictionary = {
     "Når en download fra SABnzbd eller NZBGet har slørede filnavne, sender Scryer hver videofils kontrolsum og størrelse til srrdb.com for at finde dens rigtige navn.",
   "setup.privacySrrdbIsNot":
     "Den sender ikke filnavne, stier eller andet om dit bibliotek, og den omdøber aldrig dine filer.",
-  "setup.privacyDiscdbIs": "Når en automatisk import er en Blu-ray-diskmappe, sender Scryer et fingeraftryk, lavet ud fra størrelserne på diskens videofiler, til TheDiscDB for at finde ud af, hvilken titel på disken der er filmen.",
-  "setup.privacyDiscdbIsNot": "Der sendes ingen filnavne, stier eller andet om dit bibliotek eller disken.",
+  "setup.privacyDiscdbIs":
+    "Når en automatisk import er en Blu-ray-diskmappe, sender Scryer et fingeraftryk, lavet ud fra størrelserne på diskens videofiler, til TheDiscDB for at finde ud af, hvilken titel på disken der er filmen.",
+  "setup.privacyDiscdbIsNot":
+    "Der sendes ingen filnavne, stier eller andet om dit bibliotek eller disken.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Mediestier",
   "setup.stepPlugins": "Plugins",
@@ -10302,7 +10311,8 @@ const da: LocaleDictionary = {
   "setup.restoreMigrationKey": "Kildens migreringsnøgle",
   "setup.restoreTotalRows": "Rækker i alt",
   "setup.personaTitle": "Kvalitetspræferencer",
-  "setup.personaDescription": "Vælg et udgangspunkt for hver indholdstype. Det er kun det grundlæggende: hver kvalitetsprofil kan finjusteres senere under Indstillinger → Kvalitetsprofiler.",
+  "setup.personaDescription":
+    "Vælg et udgangspunkt for hver indholdstype. Det er kun det grundlæggende: hver kvalitetsprofil kan finjusteres senere under Indstillinger → Kvalitetsprofiler.",
   "setup.facetMovies": "Film",
   "setup.facetSeries": "Serier",
   "setup.facetAnime": "Anime",
@@ -10376,7 +10386,8 @@ const da: LocaleDictionary = {
   "setup.downloadClientTitle": "Tilføj en downloadklient",
   "setup.downloadClientDescription":
     "Scryer sender downloads til din foretrukne klient. Plugins, der blev installeret i det forrige trin, vises her.",
-  "setup.weaverHook": "Aldrig hørt om Weaver? Det er den bedste downloader til Usenet og torrents, og den er lavet til at arbejde sammen med Scryer.",
+  "setup.weaverHook":
+    "Aldrig hørt om Weaver? Det er den bedste downloader til Usenet og torrents, og den er lavet til at arbejde sammen med Scryer.",
   "setup.weaverHookLink": "Se den her",
   "setup.indexerTitle": "Tilføj en indekser",
   "setup.indexerDescription":
@@ -14975,7 +14986,8 @@ const da: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Tilslut Jellyfin / Silo, Plex eller Emby, så Scryer ved, hvad du har set. For at din server opdateres, når Scryer importerer noget, skal du også installere serverens plugin under Plugins.",
   "tours.onboarding.notifications.title": "Notifikationer",
-  "tours.onboarding.notifications.body": "Hør om grabs, importer og alt, der kræver opmærksomhed, hvor du vil. Tilføj en kanal for hver tjeneste og derefter et abonnement på det, den skal høre om. Tjenesterne kommer fra Plugins-panelet ved siden af denne side. Jellyfin / Silo, Plex og Emby er der også: din server opdateres efter en import først, når dens plugin er installeret, selv om den allerede er forbundet under Medieservere.",
+  "tours.onboarding.notifications.body":
+    "Hør om grabs, importer og alt, der kræver opmærksomhed, hvor du vil. Tilføj en kanal for hver tjeneste og derefter et abonnement på det, den skal høre om. Tjenesterne kommer fra Plugins-panelet ved siden af denne side. Jellyfin / Silo, Plex og Emby er der også: din server opdateres efter en import først, når dens plugin er installeret, selv om den allerede er forbundet under Medieservere.",
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Plugins tilføjer indeksere, downloadklienter og notifikationstjenester. Installer og opdater dem her.",
@@ -15665,7 +15677,7 @@ const da: LocaleDictionary = {
   "transcoding.compare.action": "Sammenlign med kilden",
   "transcoding.compare.title": "Sammenlign med kilden",
   "transcoding.compare.description":
-    "Maskinen kopierer 30 sekunder af en fils video og koder kopien med denne profil, som den er gemt. Begge afspilles her samtidig.",
+    "Maskinen kopierer 30 sekunder af en fils video og koder kopien med formularens indstillinger, som de er nu, gemt eller ej. Begge afspilles her samtidig.",
   "transcoding.compare.caveat":
     "Dette virker kun med nogle formater og er ikke garanteret at virke med alle.",
   "transcoding.compare.titleField": "Titel",

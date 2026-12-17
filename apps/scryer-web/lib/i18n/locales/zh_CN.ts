@@ -5404,7 +5404,8 @@ const zh_CN: LocaleDictionary = {
   "settings.acquisition": "获取",
   "settings.acquisitionSaved": "获取设置已保存。",
   "settings.acquisitionEnabled": "自动获取",
-  "settings.acquisitionEnabledHelp": "在索引器中搜索缺失和可升级的项目，跟踪 RSS 订阅源，并处理失败的下载。关闭后，Scryer 只在您要求时搜索。",
+  "settings.acquisitionEnabledHelp":
+    "在索引器中搜索缺失和可升级的项目，跟踪 RSS 订阅源，并处理失败的下载。关闭后，Scryer 只在您要求时搜索。",
   "qualityProfile.minUpgradeScoreDelta": "同级最小分数差",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "同一质量级别的资源必须比当前文件的分数至少高出此值。",
@@ -5417,20 +5418,25 @@ const zh_CN: LocaleDictionary = {
     "仅当剧集缺失的集数超过此百分比时才考虑多季剧集包。默认 30。设为 0 时任意缺失集都符合；设为 100 时从不选择多季剧集包。",
   "settings.acquisitionConvergence": "搜索计划",
   "settings.acquisitionPollIntervalSeconds": "下载检查间隔",
-  "settings.acquisitionPollIntervalSecondsHelp": "多久检查一次下载客户端中失败的下载。更改在 Scryer 重启后生效。",
+  "settings.acquisitionPollIntervalSecondsHelp":
+    "多久检查一次下载客户端中失败的下载。更改在 Scryer 重启后生效。",
   "settings.acquisitionWalkIntervalSeconds": "媒体库搜索间隔",
-  "settings.acquisitionWalkIntervalSecondsHelp": "Scryer 多久查看一次缺失和可升级的项目，并搜索其中一部分。添加作品或更改质量配置会立即开始搜索。",
+  "settings.acquisitionWalkIntervalSecondsHelp":
+    "Scryer 多久查看一次缺失和可升级的项目，并搜索其中一部分。添加作品或更改质量配置会立即开始搜索。",
   "settings.acquisitionWalkIntensity": "搜索强度",
-  "settings.acquisitionWalkIntensityHelp": "媒体库搜索可以占用多少机器资源。当需要的项目超过 10,000 个时，一般会自动降为安静。积极永远不会降级。",
+  "settings.acquisitionWalkIntensityHelp":
+    "媒体库搜索可以占用多少机器资源。当需要的项目超过 10,000 个时，一般会自动降为安静。积极永远不会降级。",
   "settings.acquisitionWalkIntensity.QUIET":
     "安静：约十分之一的时间，一次一个作品",
   "settings.acquisitionWalkIntensity.NORMAL":
     "一般：约五分之一的时间，一次两个作品",
   "settings.acquisitionWalkIntensity.EAGER": "积极：约一半的时间，一次四个作品",
   "settings.acquisitionMaxScopesPerCycle": "每次搜索检查的项目数",
-  "settings.acquisitionMaxScopesPerCycleHelp": "一次媒体库搜索最多查看的需要项目数。实际发送多少次搜索由索引器的速率限制决定。",
+  "settings.acquisitionMaxScopesPerCycleHelp":
+    "一次媒体库搜索最多查看的需要项目数。实际发送多少次搜索由索引器的速率限制决定。",
   "settings.acquisitionReconvergeDays": "多久后再次搜索",
-  "settings.acquisitionReconvergeDaysHelp": "某个项目在所有索引器上搜索过之后，由 RSS 订阅源关注新的发布。设置天数，以便到时仍然再次搜索，以防订阅源漏掉内容。设为 0 即关闭。",
+  "settings.acquisitionReconvergeDaysHelp":
+    "某个项目在所有索引器上搜索过之后，由 RSS 订阅源关注新的发布。设置天数，以便到时仍然再次搜索，以防订阅源漏掉内容。设为 0 即关闭。",
   "settings.movieAvailability": "电影可用性",
   "settings.libraryMovieAvailabilityDescription":
     "为此媒体库覆写电影媒体类型的可用性设置。每部电影仍可设置自己的最低可用性。",
@@ -9010,7 +9016,8 @@ const zh_CN: LocaleDictionary = {
     "为您的账号选择样式和颜色。您可以随时在个人资料中更改。",
   "setup.stepPrivacy": "隐私",
   "setup.privacyTitle": "您的隐私",
-  "setup.privacyDescription": "您的媒体文件始终保留在您的服务器上。这些选项决定 Scryer 会向其他服务发送什么。三个选项之后都可以在设置中更改。",
+  "setup.privacyDescription":
+    "您的媒体文件始终保留在您的服务器上。这些选项决定 Scryer 会向其他服务发送什么。三个选项之后都可以在设置中更改。",
   "setup.privacyPolicyLink": "阅读 Scryer 隐私政策",
   "setup.privacyDiscoveryIs":
     "仅将您媒体库中条目的元数据 ID（TMDB、TVDB、AniDB 等）发送到 Scryer 元数据网关，让发现页可以推荐与您拥有的内容相似的条目。",
@@ -9020,8 +9027,10 @@ const zh_CN: LocaleDictionary = {
     "当来自 SABnzbd 或 NZBGet 的下载文件名被混淆时，Scryer 会将每个视频文件的校验和与大小发送到 srrdb.com，以查找其真实名称。",
   "setup.privacySrrdbIsNot":
     "不会发送文件名、路径或有关您媒体库的任何其他信息，也绝不会重命名您的文件。",
-  "setup.privacyDiscdbIs": "当自动导入的是 Blu-ray 光盘文件夹时，Scryer 会把根据光盘视频文件大小生成的指纹发送给 TheDiscDB，以确定光盘中哪个标题是正片。",
-  "setup.privacyDiscdbIsNot": "不会发送文件名、路径或有关媒体库或光盘的任何其他信息。",
+  "setup.privacyDiscdbIs":
+    "当自动导入的是 Blu-ray 光盘文件夹时，Scryer 会把根据光盘视频文件大小生成的指纹发送给 TheDiscDB，以确定光盘中哪个标题是正片。",
+  "setup.privacyDiscdbIsNot":
+    "不会发送文件名、路径或有关媒体库或光盘的任何其他信息。",
   "setup.stepPersona": "人格",
   "setup.stepMediaPaths": "媒体路径",
   "setup.stepPlugins": "插件",
@@ -9062,7 +9071,8 @@ const zh_CN: LocaleDictionary = {
   "setup.restoreMigrationKey": "来源迁移密钥",
   "setup.restoreTotalRows": "总列数",
   "setup.personaTitle": "质量偏好",
-  "setup.personaDescription": "为每种内容类型选一个起点。这些只是基础设置：之后可以在 设置 → 质量配置 中详细调整每个质量配置。",
+  "setup.personaDescription":
+    "为每种内容类型选一个起点。这些只是基础设置：之后可以在 设置 → 质量配置 中详细调整每个质量配置。",
   "setup.facetMovies": "电影",
   "setup.facetSeries": "剧集",
   "setup.facetAnime": "动漫",
@@ -9131,7 +9141,8 @@ const zh_CN: LocaleDictionary = {
   "setup.downloadClientTitle": "添加下载客户端",
   "setup.downloadClientDescription":
     "Scryer 将下载发送到您首选的客户端。上一步安装的插件将显示在此处。",
-  "setup.weaverHook": "还没听说过 Weaver？它是目前最好的 Usenet 和种子下载器，专为配合 Scryer 而打造。",
+  "setup.weaverHook":
+    "还没听说过 Weaver？它是目前最好的 Usenet 和种子下载器，专为配合 Scryer 而打造。",
   "setup.weaverHookLink": "去看看",
   "setup.indexerTitle": "添加索引器",
   "setup.indexerDescription": "索引器提供 Scryer 搜索的版本数据库。",
@@ -13192,7 +13203,8 @@ const zh_CN: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "连接 Jellyfin / Silo、Plex 或 Emby，Scryer 就能知道你看过什么。若要在 Scryer 导入后刷新服务器，还需在“插件”中安装该服务器的插件。",
   "tours.onboarding.notifications.title": "通知",
-  "tours.onboarding.notifications.body": "随时随地了解抓取、导入以及任何需要关注的事。为每个服务添加一个渠道，再添加一个订阅，决定它接收哪些内容。服务来自本页旁边的插件面板。Jellyfin / Silo、Plex 和 Emby 也在那里：即使服务器已在媒体服务器中连接，也要先安装其插件，导入后服务器才会刷新。",
+  "tours.onboarding.notifications.body":
+    "随时随地了解抓取、导入以及任何需要关注的事。为每个服务添加一个渠道，再添加一个订阅，决定它接收哪些内容。服务来自本页旁边的插件面板。Jellyfin / Silo、Plex 和 Emby 也在那里：即使服务器已在媒体服务器中连接，也要先安装其插件，导入后服务器才会刷新。",
   "tours.onboarding.plugins.title": "插件",
   "tours.onboarding.plugins.body":
     "插件可添加索引器、下载客户端和通知服务。在这里安装和更新它们。",
@@ -14086,7 +14098,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.compare.action": "与源文件比较",
   "transcoding.compare.title": "与源文件比较",
   "transcoding.compare.description":
-    "机器复制文件视频中的 30 秒，并用此配置文件（按已保存的设置）编码该副本。两者在此同时播放。",
+    "机器复制文件视频中的 30 秒，并用此表单当前的设置（无论是否已保存）编码该副本。两者在此同时播放。",
   "transcoding.compare.caveat": "这仅适用于部分格式，不保证适用于所有格式。",
   "transcoding.compare.titleField": "作品",
   "transcoding.compare.file": "文件",

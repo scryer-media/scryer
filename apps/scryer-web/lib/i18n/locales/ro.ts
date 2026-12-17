@@ -5978,7 +5978,8 @@ const ro: LocaleDictionary = {
   "settings.acquisition": "Obținere",
   "settings.acquisitionSaved": "Setările de obținere au fost salvate.",
   "settings.acquisitionEnabled": "Obținere automată",
-  "settings.acquisitionEnabledHelp": "Caută la indexatori elementele lipsă și cele care pot fi îmbunătățite, urmărește fluxurile RSS și se ocupă de descărcările eșuate. Când e oprită, Scryer caută doar când îi cereți.",
+  "settings.acquisitionEnabledHelp":
+    "Caută la indexatori elementele lipsă și cele care pot fi îmbunătățite, urmărește fluxurile RSS și se ocupă de descărcările eșuate. Când e oprită, Scryer caută doar când îi cereți.",
   "qualityProfile.minUpgradeScoreDelta":
     "Diferența minimă de scor pe același nivel",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -5992,12 +5993,17 @@ const ro: LocaleDictionary = {
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "Un pachet cu mai multe sezoane este luat în considerare doar când lipsește mai mult decât acest procent din episoadele serialului. Implicit 30. La 0, orice episod lipsă se califică; la 100, pachetele cu mai multe sezoane nu sunt preluate niciodată.",
   "settings.acquisitionConvergence": "Program de căutare",
-  "settings.acquisitionPollIntervalSeconds": "Interval de verificare a descărcărilor",
-  "settings.acquisitionPollIntervalSecondsHelp": "Cât de des sunt verificați clienții de descărcare pentru descărcări eșuate. O modificare se aplică după repornirea Scryer.",
-  "settings.acquisitionWalkIntervalSeconds": "Interval de căutare în bibliotecă",
-  "settings.acquisitionWalkIntervalSecondsHelp": "Cât de des verifică Scryer elementele lipsă și cele care pot fi îmbunătățite și caută o parte din ele. Adăugarea unui titlu sau modificarea unui profil de calitate pornește imediat o căutare.",
+  "settings.acquisitionPollIntervalSeconds":
+    "Interval de verificare a descărcărilor",
+  "settings.acquisitionPollIntervalSecondsHelp":
+    "Cât de des sunt verificați clienții de descărcare pentru descărcări eșuate. O modificare se aplică după repornirea Scryer.",
+  "settings.acquisitionWalkIntervalSeconds":
+    "Interval de căutare în bibliotecă",
+  "settings.acquisitionWalkIntervalSecondsHelp":
+    "Cât de des verifică Scryer elementele lipsă și cele care pot fi îmbunătățite și caută o parte din ele. Adăugarea unui titlu sau modificarea unui profil de calitate pornește imediat o căutare.",
   "settings.acquisitionWalkIntensity": "Intensitatea căutării",
-  "settings.acquisitionWalkIntensityHelp": "Cât din mașină pot folosi căutările în bibliotecă. Normal trece la Discret când sunt căutate peste 10.000 de elemente. Intens nu trece niciodată.",
+  "settings.acquisitionWalkIntensityHelp":
+    "Cât din mașină pot folosi căutările în bibliotecă. Normal trece la Discret când sunt căutate peste 10.000 de elemente. Intens nu trece niciodată.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Discret: aproximativ o zecime din timp, câte un titlu",
   "settings.acquisitionWalkIntensity.NORMAL":
@@ -6005,9 +6011,11 @@ const ro: LocaleDictionary = {
   "settings.acquisitionWalkIntensity.EAGER":
     "Intens: aproximativ jumătate din timp, câte patru titluri",
   "settings.acquisitionMaxScopesPerCycle": "Elemente verificate per căutare",
-  "settings.acquisitionMaxScopesPerCycleHelp": "Numărul maxim de elemente căutate pe care le examinează o căutare în bibliotecă. Limitele indexatorilor decid câte căutări sunt trimise efectiv.",
+  "settings.acquisitionMaxScopesPerCycleHelp":
+    "Numărul maxim de elemente căutate pe care le examinează o căutare în bibliotecă. Limitele indexatorilor decid câte căutări sunt trimise efectiv.",
   "settings.acquisitionReconvergeDays": "Caută din nou după",
-  "settings.acquisitionReconvergeDaysHelp": "După ce un element a fost căutat la fiecare indexator, fluxurile RSS urmăresc noile lansări. Setați un număr de zile pentru a-l căuta din nou oricum, în caz că un flux ratează ceva. 0 dezactivează această opțiune.",
+  "settings.acquisitionReconvergeDaysHelp":
+    "După ce un element a fost căutat la fiecare indexator, fluxurile RSS urmăresc noile lansări. Setați un număr de zile pentru a-l căuta din nou oricum, în caz că un flux ratează ceva. 0 dezactivează această opțiune.",
   "settings.movieAvailability": "Disponibilitatea filmelor",
   "settings.libraryMovieAvailabilityDescription":
     "Suprascrie pentru această bibliotecă setările de disponibilitate ale tipului media Film. Fiecare film își poate seta în continuare propria disponibilitate minimă.",
@@ -10424,7 +10432,8 @@ const ro: LocaleDictionary = {
     "Alegeți un stil și culori pentru contul dvs. Le puteți schimba oricând din profilul dvs.",
   "setup.stepPrivacy": "Confidențialitate",
   "setup.privacyTitle": "Confidențialitatea dvs.",
-  "setup.privacyDescription": "Fișierele dvs. media rămân pe serverul dvs. Aceste opțiuni stabilesc ce trimite Scryer către alte servicii. Toate trei pot fi modificate ulterior din Setări.",
+  "setup.privacyDescription":
+    "Fișierele dvs. media rămân pe serverul dvs. Aceste opțiuni stabilesc ce trimite Scryer către alte servicii. Toate trei pot fi modificate ulterior din Setări.",
   "setup.privacyPolicyLink": "Citiți politica de confidențialitate Scryer",
   "setup.privacyDiscoveryIs":
     "Trimite doar ID-uri de metadate (TMDB, TVDB, AniDB și altele similare) pentru titlurile din bibliotecile dvs. către gateway-ul de metadate Scryer, astfel încât Descoperirea să poată recomanda titluri asemănătoare cu cele pe care le aveți.",
@@ -10434,8 +10443,10 @@ const ro: LocaleDictionary = {
     "Când o descărcare din SABnzbd sau NZBGet are nume de fișiere obfuscate, Scryer trimite suma de control și dimensiunea fiecărui fișier video către srrdb.com pentru a-i afla numele real.",
   "setup.privacySrrdbIsNot":
     "Nu trimite nume de fișiere, căi sau altceva despre biblioteca dvs. și nu vă redenumește niciodată fișierele.",
-  "setup.privacyDiscdbIs": "Când un import automat este un folder de disc Blu-ray, Scryer trimite către TheDiscDB o amprentă făcută din dimensiunile fișierelor video ale discului, pentru a afla care titlu de pe disc este filmul.",
-  "setup.privacyDiscdbIsNot": "Nu trimite nume de fișiere, căi sau orice altceva despre biblioteca dvs. sau disc.",
+  "setup.privacyDiscdbIs":
+    "Când un import automat este un folder de disc Blu-ray, Scryer trimite către TheDiscDB o amprentă făcută din dimensiunile fișierelor video ale discului, pentru a afla care titlu de pe disc este filmul.",
+  "setup.privacyDiscdbIsNot":
+    "Nu trimite nume de fișiere, căi sau orice altceva despre biblioteca dvs. sau disc.",
   "setup.stepPersona": "Persona",
   "setup.stepMediaPaths": "Căi media",
   "setup.stepPlugins": "Pluginuri",
@@ -10481,7 +10492,8 @@ const ro: LocaleDictionary = {
   "setup.restoreMigrationKey": "Cheia de migrare a sursei",
   "setup.restoreTotalRows": "Total rânduri",
   "setup.personaTitle": "Preferințe de calitate",
-  "setup.personaDescription": "Alegeți un punct de pornire pentru fiecare tip de conținut. Acestea sunt doar elementele de bază: fiecare profil de calitate poate fi reglat în detaliu ulterior din Setări → Profiluri de calitate.",
+  "setup.personaDescription":
+    "Alegeți un punct de pornire pentru fiecare tip de conținut. Acestea sunt doar elementele de bază: fiecare profil de calitate poate fi reglat în detaliu ulterior din Setări → Profiluri de calitate.",
   "setup.facetMovies": "Filme",
   "setup.facetSeries": "Seriale",
   "setup.facetAnime": "Anime",
@@ -10555,7 +10567,8 @@ const ro: LocaleDictionary = {
   "setup.downloadClientTitle": "Adaugă un client de descărcare",
   "setup.downloadClientDescription":
     "Scryer trimite descărcările către clientul preferat. Pluginurile instalate la pasul anterior vor apărea aici.",
-  "setup.weaverHook": "N-ați auzit de Weaver? Este cel mai bun program de descărcare pentru Usenet și torrente și este făcut să lucreze cu Scryer.",
+  "setup.weaverHook":
+    "N-ați auzit de Weaver? Este cel mai bun program de descărcare pentru Usenet și torrente și este făcut să lucreze cu Scryer.",
   "setup.weaverHookLink": "Aflați mai mult",
   "setup.indexerTitle": "Adaugă un indexator",
   "setup.indexerDescription":
@@ -15274,7 +15287,8 @@ const ro: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Conectați Jellyfin / Silo, Plex sau Emby pentru ca Scryer să știe ce ați vizionat. Pentru ca serverul să se reîmprospăteze când Scryer importă ceva, instalați și pluginul acelui server din Pluginuri.",
   "tours.onboarding.notifications.title": "Notificări",
-  "tours.onboarding.notifications.body": "Aflați despre descărcări preluate, importuri și orice necesită atenție, oriunde doriți. Adăugați un canal pentru fiecare serviciu, apoi un abonament pentru ce trebuie să afle. Serviciile vin din panoul Pluginuri de lângă această pagină. Jellyfin / Silo, Plex și Emby sunt și ele acolo: serverul dvs. se reîmprospătează după un import doar după ce pluginul lui este instalat, chiar dacă este deja conectat la Servere media.",
+  "tours.onboarding.notifications.body":
+    "Aflați despre descărcări preluate, importuri și orice necesită atenție, oriunde doriți. Adăugați un canal pentru fiecare serviciu, apoi un abonament pentru ce trebuie să afle. Serviciile vin din panoul Pluginuri de lângă această pagină. Jellyfin / Silo, Plex și Emby sunt și ele acolo: serverul dvs. se reîmprospătează după un import doar după ce pluginul lui este instalat, chiar dacă este deja conectat la Servere media.",
   "tours.onboarding.plugins.title": "Pluginuri",
   "tours.onboarding.plugins.body":
     "Pluginurile adaugă indexatori, clienți de descărcare și servicii de notificare. Instalați-le și actualizați-le aici.",
@@ -15976,7 +15990,7 @@ const ro: LocaleDictionary = {
   "transcoding.compare.action": "Compară cu sursa",
   "transcoding.compare.title": "Comparare cu sursa",
   "transcoding.compare.description":
-    "Mașina copiază 30 de secunde din videoclipul unui fișier și codifică acea copie cu acest profil așa cum este salvat. Ambele sunt redate aici împreună.",
+    "Mașina copiază 30 de secunde din videoclipul unui fișier și codifică acea copie cu setările din acest formular așa cum sunt acum, salvate sau nu. Ambele sunt redate aici împreună.",
   "transcoding.compare.caveat":
     "Funcționează doar cu unele formate și nu este garantat că funcționează cu toate.",
   "transcoding.compare.titleField": "Titlu",

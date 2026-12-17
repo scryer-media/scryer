@@ -5737,7 +5737,8 @@ const pt_BR: LocaleDictionary = {
   "settings.acquisition": "Aquisição",
   "settings.acquisitionSaved": "Configurações de aquisição salvas.",
   "settings.acquisitionEnabled": "Aquisição automática",
-  "settings.acquisitionEnabledHelp": "Procura nos indexadores itens ausentes ou que podem ser melhorados, acompanha feeds RSS e trata downloads com falha. Desativada, o Scryer só pesquisa quando você pede.",
+  "settings.acquisitionEnabledHelp":
+    "Procura nos indexadores itens ausentes ou que podem ser melhorados, acompanha feeds RSS e trata downloads com falha. Desativada, o Scryer só pesquisa quando você pede.",
   "qualityProfile.minUpgradeScoreDelta":
     "Delta mínimo de pontuação no mesmo nível",
   "qualityProfile.minUpgradeScoreDeltaInfo":
@@ -5751,12 +5752,17 @@ const pt_BR: LocaleDictionary = {
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "Um pacote de várias temporadas só é considerado quando falta mais do que esta porcentagem dos episódios da série. Padrão 30. Com 0, qualquer episódio faltando basta; com 100, pacotes de várias temporadas nunca são usados.",
   "settings.acquisitionConvergence": "Agenda de pesquisa",
-  "settings.acquisitionPollIntervalSeconds": "Intervalo de verificação de downloads",
-  "settings.acquisitionPollIntervalSecondsHelp": "Com que frequência os clientes de download são verificados em busca de downloads com falha. A alteração vale depois que o Scryer reinicia.",
-  "settings.acquisitionWalkIntervalSeconds": "Intervalo de pesquisa na biblioteca",
-  "settings.acquisitionWalkIntervalSecondsHelp": "Com que frequência o Scryer procura itens ausentes ou que podem ser melhorados e pesquisa alguns deles. Adicionar um título ou alterar um perfil de qualidade inicia uma pesquisa na hora.",
+  "settings.acquisitionPollIntervalSeconds":
+    "Intervalo de verificação de downloads",
+  "settings.acquisitionPollIntervalSecondsHelp":
+    "Com que frequência os clientes de download são verificados em busca de downloads com falha. A alteração vale depois que o Scryer reinicia.",
+  "settings.acquisitionWalkIntervalSeconds":
+    "Intervalo de pesquisa na biblioteca",
+  "settings.acquisitionWalkIntervalSecondsHelp":
+    "Com que frequência o Scryer procura itens ausentes ou que podem ser melhorados e pesquisa alguns deles. Adicionar um título ou alterar um perfil de qualidade inicia uma pesquisa na hora.",
   "settings.acquisitionWalkIntensity": "Intensidade da pesquisa",
-  "settings.acquisitionWalkIntensityHelp": "Quanto da máquina as pesquisas na biblioteca podem usar. Normal passa para Silenciosa quando mais de 10.000 itens são procurados. Intensa nunca muda.",
+  "settings.acquisitionWalkIntensityHelp":
+    "Quanto da máquina as pesquisas na biblioteca podem usar. Normal passa para Silenciosa quando mais de 10.000 itens são procurados. Intensa nunca muda.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Silenciosa: cerca de um décimo do tempo, um título por vez",
   "settings.acquisitionWalkIntensity.NORMAL":
@@ -5764,9 +5770,11 @@ const pt_BR: LocaleDictionary = {
   "settings.acquisitionWalkIntensity.EAGER":
     "Intensa: cerca de metade do tempo, quatro títulos por vez",
   "settings.acquisitionMaxScopesPerCycle": "Itens verificados por pesquisa",
-  "settings.acquisitionMaxScopesPerCycleHelp": "O máximo de itens procurados que uma pesquisa na biblioteca examina. Os limites de taxa dos indexadores decidem quantas pesquisas são realmente enviadas.",
+  "settings.acquisitionMaxScopesPerCycleHelp":
+    "O máximo de itens procurados que uma pesquisa na biblioteca examina. Os limites de taxa dos indexadores decidem quantas pesquisas são realmente enviadas.",
   "settings.acquisitionReconvergeDays": "Pesquisar de novo após",
-  "settings.acquisitionReconvergeDaysHelp": "Depois que um item foi pesquisado em todos os indexadores, os feeds RSS ficam de olho em novos lançamentos. Defina um número de dias para pesquisá-lo de novo mesmo assim, caso um feed deixe algo passar. 0 desativa isso.",
+  "settings.acquisitionReconvergeDaysHelp":
+    "Depois que um item foi pesquisado em todos os indexadores, os feeds RSS ficam de olho em novos lançamentos. Defina um número de dias para pesquisá-lo de novo mesmo assim, caso um feed deixe algo passar. 0 desativa isso.",
   "settings.movieAvailability": "Disponibilidade de filmes",
   "settings.libraryMovieAvailabilityDescription":
     "Substitui as configurações de disponibilidade do tipo Filmes para esta biblioteca. Cada filme ainda pode definir a própria disponibilidade mínima.",
@@ -10209,7 +10217,8 @@ const pt_BR: LocaleDictionary = {
     "Escolha um estilo e cores para sua conta. Você pode alterá-los a qualquer momento no seu perfil.",
   "setup.stepPrivacy": "Privacidade",
   "setup.privacyTitle": "Sua privacidade",
-  "setup.privacyDescription": "Seus arquivos de mídia ficam no seu servidor. Estas escolhas controlam o que o Scryer envia para outros serviços. As três opções podem ser alteradas depois em Configurações.",
+  "setup.privacyDescription":
+    "Seus arquivos de mídia ficam no seu servidor. Estas escolhas controlam o que o Scryer envia para outros serviços. As três opções podem ser alteradas depois em Configurações.",
   "setup.privacyPolicyLink": "Leia a política de privacidade do Scryer",
   "setup.privacyDiscoveryIs":
     "Envia apenas IDs de metadados (TMDB, TVDB, AniDB e similares) dos títulos das suas bibliotecas para o gateway de metadados do Scryer, para que a Descoberta possa recomendar títulos parecidos com os que você tem.",
@@ -10219,8 +10228,10 @@ const pt_BR: LocaleDictionary = {
     "Quando um download do SABnzbd ou NZBGet tem nomes de arquivo ofuscados, o Scryer envia a soma de verificação e o tamanho de cada arquivo de vídeo para o srrdb.com para descobrir o nome real.",
   "setup.privacySrrdbIsNot":
     "Ele não envia nomes de arquivo, caminhos nem nada mais sobre sua biblioteca, e nunca renomeia seus arquivos.",
-  "setup.privacyDiscdbIs": "Quando uma importação automática é uma pasta de disco Blu-ray, o Scryer envia ao TheDiscDB uma impressão digital feita a partir dos tamanhos dos arquivos de vídeo do disco, para descobrir qual título do disco é o filme.",
-  "setup.privacyDiscdbIsNot": "Ele não envia nomes de arquivos, caminhos nem mais nada sobre sua biblioteca ou o disco.",
+  "setup.privacyDiscdbIs":
+    "Quando uma importação automática é uma pasta de disco Blu-ray, o Scryer envia ao TheDiscDB uma impressão digital feita a partir dos tamanhos dos arquivos de vídeo do disco, para descobrir qual título do disco é o filme.",
+  "setup.privacyDiscdbIsNot":
+    "Ele não envia nomes de arquivos, caminhos nem mais nada sobre sua biblioteca ou o disco.",
   "setup.stepPersona": "Perfil",
   "setup.stepMediaPaths": "Caminhos de mídia",
   "setup.stepPlugins": "Plugins",
@@ -10264,7 +10275,8 @@ const pt_BR: LocaleDictionary = {
   "setup.restoreMigrationKey": "Chave de migração de origem",
   "setup.restoreTotalRows": "Total de linhas",
   "setup.personaTitle": "Preferências de qualidade",
-  "setup.personaDescription": "Escolha um ponto de partida para cada tipo de conteúdo. Isto é só o básico: cada perfil de qualidade pode ser ajustado em detalhe depois em Configurações → Perfis de qualidade.",
+  "setup.personaDescription":
+    "Escolha um ponto de partida para cada tipo de conteúdo. Isto é só o básico: cada perfil de qualidade pode ser ajustado em detalhe depois em Configurações → Perfis de qualidade.",
   "setup.facetMovies": "Filmes",
   "setup.facetSeries": "Séries",
   "setup.facetAnime": "Anime",
@@ -10338,7 +10350,8 @@ const pt_BR: LocaleDictionary = {
   "setup.downloadClientTitle": "Adicionar um cliente de download",
   "setup.downloadClientDescription":
     "O Scryer envia os downloads para o seu cliente preferido. Os plugins instalados no passo anterior aparecerão aqui.",
-  "setup.weaverHook": "Nunca ouviu falar do Weaver? É o melhor gerenciador de downloads de Usenet e torrent, feito para funcionar com o Scryer.",
+  "setup.weaverHook":
+    "Nunca ouviu falar do Weaver? É o melhor gerenciador de downloads de Usenet e torrent, feito para funcionar com o Scryer.",
   "setup.weaverHookLink": "Conheça",
   "setup.indexerTitle": "Adicionar um indexador",
   "setup.indexerDescription":
@@ -14845,7 +14858,8 @@ const pt_BR: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Conecte Jellyfin / Silo, Plex ou Emby para que o Scryer saiba o que você já assistiu. Para que o servidor atualize quando o Scryer importar algo, instale também o plugin desse servidor em Plugins.",
   "tours.onboarding.notifications.title": "Notificações",
-  "tours.onboarding.notifications.body": "Receba avisos sobre grabs, importações e tudo o que precisa de atenção, onde quiser. Adicione um canal para cada serviço e depois uma assinatura para o que ele deve receber. Os serviços vêm do painel Plugins ao lado desta página. Jellyfin / Silo, Plex e Emby também estão lá: seu servidor só é atualizado após uma importação quando o plugin dele está instalado, mesmo que já esteja conectado em Servidores de mídia.",
+  "tours.onboarding.notifications.body":
+    "Receba avisos sobre grabs, importações e tudo o que precisa de atenção, onde quiser. Adicione um canal para cada serviço e depois uma assinatura para o que ele deve receber. Os serviços vêm do painel Plugins ao lado desta página. Jellyfin / Silo, Plex e Emby também estão lá: seu servidor só é atualizado após uma importação quando o plugin dele está instalado, mesmo que já esteja conectado em Servidores de mídia.",
   "tours.onboarding.plugins.title": "Plugins",
   "tours.onboarding.plugins.body":
     "Plugins adicionam indexadores, clientes de download e serviços de notificação. Instale e atualize-os aqui.",
@@ -15837,7 +15851,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.compare.action": "Comparar com a origem",
   "transcoding.compare.title": "Comparar com a origem",
   "transcoding.compare.description":
-    "A máquina copia 30 segundos do vídeo de um arquivo e codifica essa cópia com este perfil como está salvo. Os dois são reproduzidos aqui juntos.",
+    "A máquina copia 30 segundos do vídeo de um arquivo e codifica essa cópia com as configurações deste formulário como estão agora, salvas ou não. Os dois são reproduzidos aqui juntos.",
   "transcoding.compare.caveat":
     "Isso só funciona com alguns formatos e não há garantia de que funcione com todos.",
   "transcoding.compare.titleField": "Título",

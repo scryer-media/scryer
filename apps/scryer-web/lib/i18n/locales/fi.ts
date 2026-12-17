@@ -5875,7 +5875,8 @@ const fi: LocaleDictionary = {
   "settings.acquisition": "Hankinta",
   "settings.acquisitionSaved": "Hankinta-asetukset tallennettu.",
   "settings.acquisitionEnabled": "Automaattinen hankinta",
-  "settings.acquisitionEnabledHelp": "Etsii hakupalveluista puuttuvia ja parannettavia kohteita, seuraa RSS-syötteitä ja käsittelee epäonnistuneet lataukset. Kun se on pois päältä, Scryer hakee vain pyynnöstäsi.",
+  "settings.acquisitionEnabledHelp":
+    "Etsii hakupalveluista puuttuvia ja parannettavia kohteita, seuraa RSS-syötteitä ja käsittelee epäonnistuneet lataukset. Kun se on pois päältä, Scryer hakee vain pyynnöstäsi.",
   "qualityProfile.minUpgradeScoreDelta": "Saman tason pisteiden vähimmäisero",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "Samalla laatutasolla olevan julkaisun on ylitettävä nykyisen tiedoston pisteet vähintään näin paljon.",
@@ -5889,11 +5890,14 @@ const fi: LocaleDictionary = {
     "Monen kauden pakettia harkitaan vain, kun sarjan jaksoista puuttuu enemmän kuin tämä prosenttiosuus. Oletus 30. Arvolla 0 mikä tahansa puuttuva jakso riittää; arvolla 100 monen kauden paketteja ei koskaan oteta.",
   "settings.acquisitionConvergence": "Hakuaikataulu",
   "settings.acquisitionPollIntervalSeconds": "Latausten tarkistusväli",
-  "settings.acquisitionPollIntervalSecondsHelp": "Kuinka usein latausohjelmat tarkistetaan epäonnistuneiden latausten varalta. Muutos tulee voimaan, kun Scryer käynnistetään uudelleen.",
+  "settings.acquisitionPollIntervalSecondsHelp":
+    "Kuinka usein latausohjelmat tarkistetaan epäonnistuneiden latausten varalta. Muutos tulee voimaan, kun Scryer käynnistetään uudelleen.",
   "settings.acquisitionWalkIntervalSeconds": "Kirjastohaun väli",
-  "settings.acquisitionWalkIntervalSecondsHelp": "Kuinka usein Scryer käy läpi puuttuvat ja parannettavat kohteet ja hakee osaa niistä. Nimikkeen lisääminen tai laatuprofiilin muuttaminen käynnistää haun heti.",
+  "settings.acquisitionWalkIntervalSecondsHelp":
+    "Kuinka usein Scryer käy läpi puuttuvat ja parannettavat kohteet ja hakee osaa niistä. Nimikkeen lisääminen tai laatuprofiilin muuttaminen käynnistää haun heti.",
   "settings.acquisitionWalkIntensity": "Haun voimakkuus",
-  "settings.acquisitionWalkIntensityHelp": "Kuinka paljon koneesta kirjastohaut saavat käyttää. Normaali vaihtuu Hiljaiseksi, kun haettavia kohteita on yli 10 000. Innokas ei vaihdu koskaan.",
+  "settings.acquisitionWalkIntensityHelp":
+    "Kuinka paljon koneesta kirjastohaut saavat käyttää. Normaali vaihtuu Hiljaiseksi, kun haettavia kohteita on yli 10 000. Innokas ei vaihdu koskaan.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Hiljainen: noin kymmenesosa ajasta, yksi nimike kerrallaan",
   "settings.acquisitionWalkIntensity.NORMAL":
@@ -5901,9 +5905,11 @@ const fi: LocaleDictionary = {
   "settings.acquisitionWalkIntensity.EAGER":
     "Innokas: noin puolet ajasta, neljä nimikettä kerrallaan",
   "settings.acquisitionMaxScopesPerCycle": "Kohteita hakua kohti",
-  "settings.acquisitionMaxScopesPerCycleHelp": "Suurin määrä haettavia kohteita, jotka yksi kirjastohaku käy läpi. Hakupalveluiden nopeusrajat ratkaisevat, montako hakua todella lähetetään.",
+  "settings.acquisitionMaxScopesPerCycleHelp":
+    "Suurin määrä haettavia kohteita, jotka yksi kirjastohaku käy läpi. Hakupalveluiden nopeusrajat ratkaisevat, montako hakua todella lähetetään.",
   "settings.acquisitionReconvergeDays": "Hae uudelleen kun on kulunut",
-  "settings.acquisitionReconvergeDaysHelp": "Kun kohdetta on haettu jokaisesta hakupalvelusta, RSS-syötteet vahtivat uusia julkaisuja. Aseta päivien määrä, jonka jälkeen kohde haetaan silti uudelleen siltä varalta, että syöte jättää jotain huomaamatta. 0 poistaa tämän käytöstä.",
+  "settings.acquisitionReconvergeDaysHelp":
+    "Kun kohdetta on haettu jokaisesta hakupalvelusta, RSS-syötteet vahtivat uusia julkaisuja. Aseta päivien määrä, jonka jälkeen kohde haetaan silti uudelleen siltä varalta, että syöte jättää jotain huomaamatta. 0 poistaa tämän käytöstä.",
   "settings.movieAvailability": "Elokuvien saatavuus",
   "settings.libraryMovieAvailabilityDescription":
     "Ohita Elokuva-mediatyypin saatavuusasetukset tälle kirjastolle. Kukin elokuva voi silti asettaa oman vähimmäissaatavuutensa.",
@@ -10194,7 +10200,8 @@ const fi: LocaleDictionary = {
     "Valitse tilillesi tyyli ja värit. Voit vaihtaa ne milloin tahansa profiilissasi.",
   "setup.stepPrivacy": "Yksityisyys",
   "setup.privacyTitle": "Yksityisyytesi",
-  "setup.privacyDescription": "Mediatiedostosi pysyvät palvelimellasi. Nämä valinnat määräävät, mitä Scryer lähettää muille palveluille. Voit muuttaa kaikkia kolmea myöhemmin Asetuksissa.",
+  "setup.privacyDescription":
+    "Mediatiedostosi pysyvät palvelimellasi. Nämä valinnat määräävät, mitä Scryer lähettää muille palveluille. Voit muuttaa kaikkia kolmea myöhemmin Asetuksissa.",
   "setup.privacyPolicyLink": "Lue Scryerin tietosuojakäytäntö",
   "setup.privacyDiscoveryIs":
     "Lähettää Scryerin metatietoyhdyskäytävään vain kirjastojesi nimikkeiden metatietotunnisteet (TMDB, TVDB, AniDB ja vastaavat), jotta Löydä voi suositella nimikkeitä, jotka muistuttavat omiasi.",
@@ -10204,8 +10211,10 @@ const fi: LocaleDictionary = {
     "Kun SABnzbd- tai NZBGet-latauksen tiedostonimet on hämärretty, Scryer lähettää jokaisen videotiedoston tarkistussumman ja koon srrdb.comiin löytääkseen sen oikean nimen.",
   "setup.privacySrrdbIsNot":
     "Se ei lähetä tiedostonimiä, polkuja tai mitään muuta kirjastostasi, eikä se koskaan nimeä tiedostojasi uudelleen.",
-  "setup.privacyDiscdbIs": "Kun automaattinen tuonti on Blu-ray-levykansio, Scryer lähettää TheDiscDB:lle levyn videotiedostojen kooista muodostetun sormenjäljen selvittääkseen, mikä levyn nimike on elokuva.",
-  "setup.privacyDiscdbIsNot": "Se ei lähetä tiedostonimiä, polkuja eikä mitään muuta kirjastostasi tai levystä.",
+  "setup.privacyDiscdbIs":
+    "Kun automaattinen tuonti on Blu-ray-levykansio, Scryer lähettää TheDiscDB:lle levyn videotiedostojen kooista muodostetun sormenjäljen selvittääkseen, mikä levyn nimike on elokuva.",
+  "setup.privacyDiscdbIsNot":
+    "Se ei lähetä tiedostonimiä, polkuja eikä mitään muuta kirjastostasi tai levystä.",
   "setup.stepPersona": "Persoona",
   "setup.stepMediaPaths": "Mediapolut",
   "setup.stepPlugins": "Liitännäiset",
@@ -10248,7 +10257,8 @@ const fi: LocaleDictionary = {
   "setup.restoreMigrationKey": "Lähteen migraatioavain",
   "setup.restoreTotalRows": "Rivejä yhteensä",
   "setup.personaTitle": "Laatuasetukset",
-  "setup.personaDescription": "Valitse lähtökohta kullekin sisältötyypille. Nämä ovat vain perusasiat: jokaista laatuprofiilia voi hienosäätää myöhemmin kohdassa Asetukset → Laatuprofiilit.",
+  "setup.personaDescription":
+    "Valitse lähtökohta kullekin sisältötyypille. Nämä ovat vain perusasiat: jokaista laatuprofiilia voi hienosäätää myöhemmin kohdassa Asetukset → Laatuprofiilit.",
   "setup.facetMovies": "Elokuvat",
   "setup.facetSeries": "Sarjat",
   "setup.facetAnime": "Anime",
@@ -10322,7 +10332,8 @@ const fi: LocaleDictionary = {
   "setup.downloadClientTitle": "Lisää latauspalvelu",
   "setup.downloadClientDescription":
     "Scryer lähettää lataukset haluamaasi palveluun. Edellisessä vaiheessa asennetut liitännäiset näkyvät tässä.",
-  "setup.weaverHook": "Etkö ole kuullut Weaverista? Se on paras Usenet- ja torrent-lataaja, ja se on tehty toimimaan Scryerin kanssa.",
+  "setup.weaverHook":
+    "Etkö ole kuullut Weaverista? Se on paras Usenet- ja torrent-lataaja, ja se on tehty toimimaan Scryerin kanssa.",
   "setup.weaverHookLink": "Tutustu",
   "setup.indexerTitle": "Lisää hakupalvelu",
   "setup.indexerDescription":
@@ -14929,7 +14940,8 @@ const fi: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Yhdistä Jellyfin / Silo, Plex tai Emby, jotta Scryer tietää, mitä olet katsonut. Jotta palvelimesi päivittyy, kun Scryer tuo jotain, asenna myös kyseisen palvelimen liitännäinen kohdasta Liitännäiset.",
   "tours.onboarding.notifications.title": "Ilmoitukset",
-  "tours.onboarding.notifications.body": "Saat tiedon kaappauksista, tuonneista ja kaikesta huomiota vaativasta, minne haluat. Lisää kanava jokaiselle palvelulle ja sen jälkeen tilaus siitä, mistä sen pitää kuulla. Palvelut tulevat tämän sivun vieressä olevasta Liitännäiset-paneelista. Siellä ovat myös Jellyfin / Silo, Plex ja Emby: palvelimesi päivittyy tuonnin jälkeen vasta, kun sen liitännäinen on asennettu, vaikka se olisi jo yhdistetty kohdassa Mediapalvelimet.",
+  "tours.onboarding.notifications.body":
+    "Saat tiedon kaappauksista, tuonneista ja kaikesta huomiota vaativasta, minne haluat. Lisää kanava jokaiselle palvelulle ja sen jälkeen tilaus siitä, mistä sen pitää kuulla. Palvelut tulevat tämän sivun vieressä olevasta Liitännäiset-paneelista. Siellä ovat myös Jellyfin / Silo, Plex ja Emby: palvelimesi päivittyy tuonnin jälkeen vasta, kun sen liitännäinen on asennettu, vaikka se olisi jo yhdistetty kohdassa Mediapalvelimet.",
   "tours.onboarding.plugins.title": "Liitännäiset",
   "tours.onboarding.plugins.body":
     "Liitännäiset lisäävät hakupalveluita, latauspalveluita ja ilmoituspalveluita. Asenna ja päivitä ne täällä.",
@@ -15624,7 +15636,7 @@ const fi: LocaleDictionary = {
   "transcoding.compare.action": "Vertaa lähteeseen",
   "transcoding.compare.title": "Vertaa lähteeseen",
   "transcoding.compare.description":
-    "Kone kopioi 30 sekuntia tiedoston videosta ja koodaa kopion tällä profiililla sellaisena kuin se on tallennettu. Molemmat toistetaan täällä yhdessä.",
+    "Kone kopioi 30 sekuntia tiedoston videosta ja koodaa kopion tämän lomakkeen asetuksilla sellaisina kuin ne nyt ovat, tallennettuina tai ei. Molemmat toistetaan täällä yhdessä.",
   "transcoding.compare.caveat":
     "Tämä toimii vain joillakin formaateilla, eikä sen toimivuutta kaikilla taata.",
   "transcoding.compare.titleField": "Nimike",

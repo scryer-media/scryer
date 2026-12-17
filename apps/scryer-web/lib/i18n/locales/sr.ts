@@ -5889,7 +5889,8 @@ const sr: LocaleDictionary = {
   "settings.acquisition": "Прибављање",
   "settings.acquisitionSaved": "Подешавања прибављања су сачувана.",
   "settings.acquisitionEnabled": "Аутоматско прибављање",
-  "settings.acquisitionEnabledHelp": "Тражи код индексера ставке које недостају или се могу побољшати, прати RSS фидове и обрађује неуспела преузимања. Када је искључено, Scryer тражи само када то затражите.",
+  "settings.acquisitionEnabledHelp":
+    "Тражи код индексера ставке које недостају или се могу побољшати, прати RSS фидове и обрађује неуспела преузимања. Када је искључено, Scryer тражи само када то затражите.",
   "qualityProfile.minUpgradeScoreDelta": "Најмања разлика бодова у истом нивоу",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "Издање у истом нивоу квалитета мора да надмаши бодове тренутне датотеке бар за оволико.",
@@ -5903,11 +5904,14 @@ const sr: LocaleDictionary = {
     "Пакет више сезона се разматра само када недостаје више од овог процента епизода серије. Подразумевано 30. Са 0, свака епизода која недостаје испуњава услов; са 100, пакети више сезона се никада не узимају.",
   "settings.acquisitionConvergence": "Распоред претраге",
   "settings.acquisitionPollIntervalSeconds": "Интервал провере преузимања",
-  "settings.acquisitionPollIntervalSecondsHelp": "Колико често се клијенти за преузимање проверавају због неуспелих преузимања. Промена важи након поновног покретања Scryer-а.",
+  "settings.acquisitionPollIntervalSecondsHelp":
+    "Колико често се клијенти за преузимање проверавају због неуспелих преузимања. Промена важи након поновног покретања Scryer-а.",
   "settings.acquisitionWalkIntervalSeconds": "Интервал претраге библиотеке",
-  "settings.acquisitionWalkIntervalSecondsHelp": "Колико често Scryer прегледа ставке које недостају или се могу побољшати и тражи неке од њих. Додавање наслова или измена профила квалитета одмах покреће претрагу.",
+  "settings.acquisitionWalkIntervalSecondsHelp":
+    "Колико често Scryer прегледа ставке које недостају или се могу побољшати и тражи неке од њих. Додавање наслова или измена профила квалитета одмах покреће претрагу.",
   "settings.acquisitionWalkIntensity": "Интензитет претраге",
-  "settings.acquisitionWalkIntensityHelp": "Колико машине смеју да користе претраге библиотеке. Нормално прелази на Тихо чим се тражи више од 10.000 ставки. Интензивно никада не прелази.",
+  "settings.acquisitionWalkIntensityHelp":
+    "Колико машине смеју да користе претраге библиотеке. Нормално прелази на Тихо чим се тражи више од 10.000 ставки. Интензивно никада не прелази.",
   "settings.acquisitionWalkIntensity.QUIET":
     "Тихо: око десетине времена, један по један наслов",
   "settings.acquisitionWalkIntensity.NORMAL":
@@ -5915,9 +5919,11 @@ const sr: LocaleDictionary = {
   "settings.acquisitionWalkIntensity.EAGER":
     "Интензивно: око половине времена, четири наслова истовремено",
   "settings.acquisitionMaxScopesPerCycle": "Ставки по претрази",
-  "settings.acquisitionMaxScopesPerCycleHelp": "Највећи број тражених ставки које једна претрага библиотеке прегледа. Колико се претрага заиста пошаље, одлучују ограничења индексера.",
+  "settings.acquisitionMaxScopesPerCycleHelp":
+    "Највећи број тражених ставки које једна претрага библиотеке прегледа. Колико се претрага заиста пошаље, одлучују ограничења индексера.",
   "settings.acquisitionReconvergeDays": "Поново тражи после",
-  "settings.acquisitionReconvergeDaysHelp": "Када је ставка тражена код свих индексера, нова издања прате RSS фидови. Подесите број дана после којег се ипак поново тражи, за случај да фид нешто пропусти. 0 ово искључује.",
+  "settings.acquisitionReconvergeDaysHelp":
+    "Када је ставка тражена код свих индексера, нова издања прате RSS фидови. Подесите број дана после којег се ипак поново тражи, за случај да фид нешто пропусти. 0 ово искључује.",
   "settings.movieAvailability": "Доступност филма",
   "settings.libraryMovieAvailabilityDescription":
     "Надјачава подешавања доступности за филмове у овој библиотеци. Сваки филм и даље може да постави сопствену најмању доступност.",
@@ -10208,7 +10214,8 @@ const sr: LocaleDictionary = {
     "Изаберите стил и боје за свој налог. Можете их променити у било ком тренутку у свом профилу.",
   "setup.stepPrivacy": "Приватност",
   "setup.privacyTitle": "Ваша приватност",
-  "setup.privacyDescription": "Ваше медијске датотеке остају на вашем серверу. Ови избори одређују шта Scryer шаље другим услугама. Све три опције можете касније променити у Подешавањима.",
+  "setup.privacyDescription":
+    "Ваше медијске датотеке остају на вашем серверу. Ови избори одређују шта Scryer шаље другим услугама. Све три опције можете касније променити у Подешавањима.",
   "setup.privacyPolicyLink": "Прочитајте Scryer политику приватности",
   "setup.privacyDiscoveryIs":
     "Шаље мрежном пролазу за метаподатке Scryer-а само ИД-ове метаподатака (TMDB, TVDB, AniDB и слично) за наслове у вашим библиотекама, да би Откривање могло да препоручује наслове сличне онима које имате.",
@@ -10218,8 +10225,10 @@ const sr: LocaleDictionary = {
     "Када преузимање из SABnzbd-а или NZBGet-а има замагљена имена датотека, Scryer шаље контролни збир и величину сваке видео датотеке на srrdb.com да би пронашао њено право име.",
   "setup.privacySrrdbIsNot":
     "Не шаље имена датотека, путање нити било шта друго о вашој библиотеци и никада не преименује ваше датотеке.",
-  "setup.privacyDiscdbIs": "Када је аутоматски увоз фасцикла Blu-ray диска, Scryer шаље TheDiscDB-у отисак направљен од величина видео датотека диска, да би сазнао који наслов на диску је филм.",
-  "setup.privacyDiscdbIsNot": "Не шаље називе датотека, путање ни било шта друго о вашој библиотеци или диску.",
+  "setup.privacyDiscdbIs":
+    "Када је аутоматски увоз фасцикла Blu-ray диска, Scryer шаље TheDiscDB-у отисак направљен од величина видео датотека диска, да би сазнао који наслов на диску је филм.",
+  "setup.privacyDiscdbIsNot":
+    "Не шаље називе датотека, путање ни било шта друго о вашој библиотеци или диску.",
   "setup.stepPersona": "Персона",
   "setup.stepMediaPaths": "Медијске путање",
   "setup.stepPlugins": "Додаци",
@@ -10263,7 +10272,8 @@ const sr: LocaleDictionary = {
   "setup.restoreMigrationKey": "Изворни кључ миграције",
   "setup.restoreTotalRows": "Укупно редова",
   "setup.personaTitle": "Преференције квалитета",
-  "setup.personaDescription": "Изаберите полазну тачку за сваки тип садржаја. Ово су само основе: сваки профил квалитета може се касније детаљно подесити у Подешавања → Профили квалитета.",
+  "setup.personaDescription":
+    "Изаберите полазну тачку за сваки тип садржаја. Ово су само основе: сваки профил квалитета може се касније детаљно подесити у Подешавања → Профили квалитета.",
   "setup.facetMovies": "Филмови",
   "setup.facetSeries": "Серије",
   "setup.facetAnime": "Аниме",
@@ -10337,7 +10347,8 @@ const sr: LocaleDictionary = {
   "setup.downloadClientTitle": "Додајте клијент за преузимање",
   "setup.downloadClientDescription":
     "Scryer шаље преузимања вашем жељеном клијенту. Додаци инсталирани у претходном кораку појавиће се овде.",
-  "setup.weaverHook": "Никада нисте чули за Weaver? То је најбољи програм за преузимање са Usenet-а и торената, направљен да ради са Scryer-ом.",
+  "setup.weaverHook":
+    "Никада нисте чули за Weaver? То је најбољи програм за преузимање са Usenet-а и торената, направљен да ради са Scryer-ом.",
   "setup.weaverHookLink": "Погледајте",
   "setup.indexerTitle": "Додајте индексер",
   "setup.indexerDescription":
@@ -14996,7 +15007,8 @@ const sr: LocaleDictionary = {
   "tours.onboarding.mediaServers.body":
     "Повежите Jellyfin / Silo, Plex или Emby да би Scryer знао шта сте гледали. Да би се ваш сервер освежио када Scryer нешто увезе, инсталирајте и додатак тог сервера из Додатака.",
   "tours.onboarding.notifications.title": "Обавештења",
-  "tours.onboarding.notifications.body": "Сазнајте за преузимања, увозе и све што захтева пажњу, где год желите. Додајте канал за сваку услугу, а затим претплату за оно о чему треба да сазна. Услуге долазе из панела Додаци поред ове странице. Ту су и Jellyfin / Silo, Plex и Emby: ваш сервер се освежава после увоза тек када је његов додатак инсталиран, чак и ако је већ повезан у одељку Медијски сервери.",
+  "tours.onboarding.notifications.body":
+    "Сазнајте за преузимања, увозе и све што захтева пажњу, где год желите. Додајте канал за сваку услугу, а затим претплату за оно о чему треба да сазна. Услуге долазе из панела Додаци поред ове странице. Ту су и Jellyfin / Silo, Plex и Emby: ваш сервер се освежава после увоза тек када је његов додатак инсталиран, чак и ако је већ повезан у одељку Медијски сервери.",
   "tours.onboarding.plugins.title": "Додаци",
   "tours.onboarding.plugins.body":
     "Додаци додају индексере, клијенте за преузимање и услуге обавештења. Инсталирајте их и ажурирајте овде.",
@@ -15686,7 +15698,7 @@ const sr: LocaleDictionary = {
   "transcoding.compare.action": "Uporedi sa izvorom",
   "transcoding.compare.title": "Poređenje sa izvorom",
   "transcoding.compare.description":
-    "Mašina kopira 30 sekundi videa iz datoteke i kodira tu kopiju ovim profilom onako kako je sačuvan. Oba se ovde puštaju zajedno.",
+    "Mašina kopira 30 sekundi videa iz datoteke i kodira tu kopiju podešavanjima ovog obrasca kakva su sada, sačuvana ili ne. Oba se ovde puštaju zajedno.",
   "transcoding.compare.caveat":
     "Ovo radi samo sa nekim formatima i nije zagarantovano da radi sa svima.",
   "transcoding.compare.titleField": "Naslov",
