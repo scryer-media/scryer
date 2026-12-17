@@ -245,6 +245,7 @@ function HoneycombCanvas({
     let nextDotAt = performance.now() + DOT_GAP_MS;
     let lastFrame = 0;
     let frame = 0;
+    let timer = 0;
     const driftSeconds = () => (still ? STILL_SECONDS : Date.now() / 1000);
 
     const render = (now: number) =>
@@ -266,15 +267,26 @@ function HoneycombCanvas({
       render(performance.now());
     };
 
+    // Each frame is booked by a timer at the rate the picture needs and then
+    // drawn on the next display frame. Asking for every display frame instead
+    // would wake the page 60 to 120 times a second to draw 12.
+    const schedule = () => {
+      const gap = trace ? DOT_FRAME_MS : IDLE_FRAME_MS;
+      timer = window.setTimeout(
+        () => {
+          frame = requestAnimationFrame(tick);
+        },
+        Math.max(0, lastFrame + gap - performance.now()),
+      );
+    };
+
     const tick = (now: number) => {
-      frame = requestAnimationFrame(tick);
-      // The loop stops in a hidden tab; a long gap means the dot's moment
-      // has passed, so it is dropped rather than shown jumping ahead.
+      // A long gap means the dot's moment has passed, so it is dropped
+      // rather than shown jumping ahead.
       if (lastFrame && now - lastFrame > 1000) {
         trace = null;
         nextDotAt = now + DOT_GAP_MS;
       }
-      if (now - lastFrame < (trace ? DOT_FRAME_MS : IDLE_FRAME_MS)) return;
       lastFrame = now;
       if (
         trace &&
@@ -285,14 +297,29 @@ function HoneycombCanvas({
       }
       if (!trace && now >= nextDotAt) trace = startTrace(scheme, now);
       render(now);
+      schedule();
+    };
+
+    const stop = () => {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
+    };
+    // Timers keep running in a hidden tab, so the loop stops itself there.
+    const onVisibility = () => {
+      stop();
+      if (!document.hidden) frame = requestAnimationFrame(tick);
     };
 
     resize();
     window.addEventListener("resize", resize);
-    if (!still) frame = requestAnimationFrame(tick);
+    if (!still) {
+      document.addEventListener("visibilitychange", onVisibility);
+      if (!document.hidden) frame = requestAnimationFrame(tick);
+    }
     return () => {
       window.removeEventListener("resize", resize);
-      cancelAnimationFrame(frame);
+      document.removeEventListener("visibilitychange", onVisibility);
+      stop();
     };
   }, [cells, dark, scheme, still]);
 
