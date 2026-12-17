@@ -245,6 +245,7 @@ export function TranscodeCompareDialog({
           <div className="min-w-0 space-y-1.5 lg:col-span-2">
             <Label>{t("transcoding.compare.titleField")}</Label>
             <TitleAutocompletePicker
+              id={field("title")}
               selectedTitle={title}
               selectedTitleId={title?.id ?? null}
               ariaLabel={t("transcoding.compare.titleField")}
@@ -368,7 +369,18 @@ export function TranscodeCompareDialog({
             ) : null}
           </div>
         </div>
-        <div id={field("result")} role="status">
+        <div
+          id={field("result")}
+          role="status"
+          data-state={
+            refusal
+              ? "refused"
+              : running
+                ? "running"
+                : (comparison?.state.toLowerCase() ?? "none")
+          }
+          data-comparison-id={comparison?.id}
+        >
           {refusal ? (
             <p className="inline-flex items-center gap-2 text-sm text-destructive">
               <CircleX className="h-4 w-4" />

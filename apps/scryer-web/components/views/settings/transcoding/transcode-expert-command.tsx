@@ -418,6 +418,12 @@ export function TranscodeExpertCommand({
         <div
           id={selectorId(testId, "result")}
           role="status"
+          data-state={testResultState(test)}
+          data-reason={
+            test?.state === "done" && test.result.reason
+              ? test.result.reason
+              : undefined
+          }
           className={
             test?.state === "failed" ||
             (test?.state === "done" && !test.result.passed)
@@ -430,6 +436,14 @@ export function TranscodeExpertCommand({
       </div>
     </div>
   );
+}
+
+/** Where the last test stands, for the result's `data-state`. */
+function testResultState(test: TestOutcome | null): string {
+  if (!test) return "none";
+  if (test.state === "running") return "running";
+  if (test.state === "failed") return "error";
+  return test.result.passed ? "passed" : "not-passed";
 }
 
 function TestResult({ test }: { test: TestOutcome }) {

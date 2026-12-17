@@ -207,6 +207,7 @@ function TranscodeRecordView({
           id="transcode-info-tool"
           heading={t("transcoding.record.sectionTool")}
           rows={toolRows(tool, input?.origin ?? null, t)}
+          executor={tool.executor}
         />
       ) : null}
     </div>
@@ -607,14 +608,17 @@ function toolRows(
 function Section({
   id,
   heading,
+  executor,
   children,
 }: {
   id: string;
   heading: string;
+  /** The executor a tool section is about, as its `data-executor`. */
+  executor?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} className="space-y-1">
+    <section id={id} data-executor={executor} className="space-y-1">
       <h3 className="text-xs font-medium text-muted-foreground">{heading}</h3>
       {children}
     </section>
@@ -625,14 +629,16 @@ function FieldTable({
   id,
   heading,
   rows,
+  executor,
 }: {
   id: string;
   heading: string;
   rows: Row[];
+  executor?: string;
 }) {
   if (rows.length === 0) return null;
   return (
-    <Section id={id} heading={heading}>
+    <Section id={id} heading={heading} executor={executor}>
       <Table density="dense">
         <TableBody>
           {rows.map((row, index) => (

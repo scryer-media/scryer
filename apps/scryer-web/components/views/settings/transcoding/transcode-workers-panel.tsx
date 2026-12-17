@@ -467,10 +467,13 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                     <TableRow
                       id={idPrefix}
                       data-worker-name={worker.name}
+                      data-status={worker.status}
+                      data-connected={worker.connected ? "true" : "false"}
                       className={SECTION_TABLE_ROW_CLASS}
                     >
                       <TableCell>
                         <button
+                          id={selectorId(idPrefix, "toggle")}
                           type="button"
                           className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                           aria-label={t("transcoding.detailsFor", {

@@ -218,6 +218,7 @@ export function TranscodeManagedFfmpegPanel() {
         <div className="min-w-0 flex-1 space-y-1">
           <p
             id="settings-transcoding-managed-ffmpeg-version"
+            data-installed-version={state.installedVersion ?? ""}
             className="text-sm text-foreground"
           >
             {state.installedVersion
