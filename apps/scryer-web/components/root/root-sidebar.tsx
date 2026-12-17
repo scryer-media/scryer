@@ -82,6 +82,7 @@ import {
   INDEXER_SETTINGS_TABS,
   RULES_SECTIONS,
   rulesSectionFromPath,
+  transcodingSectionFromPath,
 } from "@/lib/utils/routing";
 import type { RulesSection } from "@/components/root/types";
 import { PalettePicker } from "@/components/views/settings/palette-picker";
@@ -97,6 +98,7 @@ import type { PendingImportCounts } from "@/lib/types";
 import { pendingImportCountForView } from "@/lib/types";
 import { useInstanceFeatures } from "@/lib/context/instance-features-context";
 import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
+import { TRANSCODING_TABS } from "@/components/views/settings/transcoding/transcoding-tabs";
 import { useUiSettings } from "@/lib/context/ui-settings-context";
 // eslint-disable-next-line no-restricted-imports -- the shell passes topNav already filtered by useFacets()
 import { isMediaView, MEDIA_VIEW_IDS } from "@/lib/facets/registry";
@@ -1146,6 +1148,7 @@ function RootSidebarContent({
   const { pathname } = useLocation();
   const activeIndexerSettingsTab = indexerSettingsTabFromPath(pathname);
   const activeRulesSection = rulesSectionFromPath(pathname);
+  const activeTranscodingSection = transcodingSectionFromPath(pathname);
   const handleNavigate = React.useCallback(
     (
       event: React.MouseEvent,
@@ -1489,6 +1492,43 @@ function RootSidebarContent({
                                         >
                                           <entry.icon className="h-3.5 w-3.5 shrink-0" />
                                           <span>{t(entry.labelKey)}</span>
+                                        </SidebarMenuSubButton>
+                                      </SidebarMenuSubItem>
+                                    ))}
+                                  </SidebarMenuSub>
+                                </SidebarGroupContent>
+                              ) : null}
+                              {item.id === "transcoding" &&
+                              isPromotedSubnavOpen(item.id) ? (
+                                <SidebarGroupContent>
+                                  <SidebarMenuSub
+                                    className={SUB_NAV_MENU_CLASS}
+                                  >
+                                    {TRANSCODING_TABS.map((entry) => (
+                                      <SidebarMenuSubItem key={entry.section}>
+                                        <SidebarMenuSubButton
+                                          asChild
+                                          isActive={
+                                            promotedEntry === "transcoding" &&
+                                            activeTranscodingSection ===
+                                              entry.section
+                                          }
+                                          className={SUB_NAV_BUTTON_CLASS}
+                                        >
+                                          <Link
+                                            id={selectorId(
+                                              "root-sidebar-transcoding",
+                                              entry.section,
+                                            )}
+                                            to={entry.to}
+                                            onClick={() => {
+                                              if (isMobile)
+                                                setOpenMobile(false);
+                                            }}
+                                          >
+                                            <entry.icon className="h-3.5 w-3.5 shrink-0" />
+                                            <span>{t(entry.labelKey)}</span>
+                                          </Link>
                                         </SidebarMenuSubButton>
                                       </SidebarMenuSubItem>
                                     ))}

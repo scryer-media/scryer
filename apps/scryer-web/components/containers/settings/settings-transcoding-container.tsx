@@ -1,11 +1,7 @@
-import { CalendarClock, FileSliders } from "lucide-react";
 import { useLocation } from "react-router";
 import { LoadingMark } from "@/components/common/loading-mark";
-import type { TranscodingSection } from "@/components/root/types";
-import {
-  RulePaneTabs,
-  type RulePaneTab,
-} from "@/components/views/settings/rule-pane-tabs";
+import { RulePaneTabs } from "@/components/views/settings/rule-pane-tabs";
+import { TRANSCODING_TABS } from "@/components/views/settings/transcoding/transcoding-tabs";
 import { TranscodeManagedFfmpegPanel } from "@/components/views/settings/transcoding/transcode-managed-ffmpeg-panel";
 import { TranscodeProfilesPane } from "@/components/views/settings/transcoding/transcode-profiles-pane";
 import { TranscodeSshHostsPane } from "@/components/views/settings/transcoding/transcode-ssh-hosts-pane";
@@ -19,25 +15,7 @@ import {
   useTranscodingDisabledByEnvironment,
 } from "@/lib/hooks/use-transcoding-available";
 import { APP_PERMISSIONS, hasAnyAppPermission } from "@/lib/utils/permissions";
-import {
-  buildTranscodingPath,
-  transcodingSectionFromPath,
-} from "@/lib/utils/routing";
-
-const TRANSCODING_TABS: readonly RulePaneTab<TranscodingSection>[] = [
-  {
-    section: "settings",
-    labelKey: "transcoding.tab.settings",
-    icon: CalendarClock,
-    to: buildTranscodingPath("settings"),
-  },
-  {
-    section: "profiles",
-    labelKey: "transcoding.tab.profiles",
-    icon: FileSliders,
-    to: buildTranscodingPath("profiles"),
-  },
-];
+import { transcodingSectionFromPath } from "@/lib/utils/routing";
 
 /** The Transcoding page: when encodes may run and where, and the profiles. */
 export function SettingsTranscodingContainer() {
