@@ -702,7 +702,10 @@ export const EpisodeRow = React.memo(function EpisodeRow({
         </TableActionsCell>
       </TableRow>
       {isPanelOpen ? (
-        <TableRow id={selectorId("series-overview-episode-panel", episode.id)}>
+        <TableRow
+          id={selectorId("series-overview-episode-panel", episode.id)}
+          data-ui="episode-panel-row"
+        >
           <TableCell
             colSpan={selectionCheckbox ? 8 : 7}
             className="border-t border-border bg-background/40 p-0"

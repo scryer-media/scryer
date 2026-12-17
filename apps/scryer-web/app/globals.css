@@ -893,9 +893,9 @@ body {
  * the frame from becoming a scroll container, so the sticky actions column
  * still pins inside the table's own scroller. */
 :is(.rounded, [class*="rounded-"]):has(
-    > [data-slot="table-wrapper"],
-    > * > [data-slot="table-wrapper"]
-  ) {
+  > [data-slot="table-wrapper"],
+  > * > [data-slot="table-wrapper"]
+) {
   overflow: clip;
 }
 
@@ -984,7 +984,9 @@ body {
     [data-ui="subtitle-search-result-row"]
   ):not([data-ui="list-subscription-row"]):not(
     [data-ui="list-catalog-row"]
-  ):not([data-ui="list-catalog-preview"]):not([data-ui="episode-row"]):hover
+  ):not([data-ui="list-catalog-preview"]):not([data-ui="episode-row"]):not(
+    [data-ui="episode-panel-row"]
+  ):hover
   > :is(
     [data-slot="table-cell"],
     [data-slot="table-checkbox-cell"],
