@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 // Indexers › Search — the aggregate, title-less search surface (spec 0002).
 // Every row, health dot and facet count is re-derived from the snapshot the
 // interactive-search job hands back on each poll, so the table refines live
@@ -328,7 +329,8 @@ function QueryCard({
   onSearch,
   onCancelSearch,
   searching,
-}: Pick<
+  footer,
+}: { footer?: ReactNode } & Pick<
   SettingsIndexerSearchSectionProps,
   | "query"
   | "onQueryChange"
@@ -589,6 +591,7 @@ function QueryCard({
           />
         </div>
       ) : null}
+      {footer}
     </div>
   );
 }
@@ -626,7 +629,7 @@ function HealthLine({
   const hasFailures = summary.failedIndexerIds.length > 0;
 
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-3 px-0.5">
+    <div className="mt-3.5 flex flex-wrap items-center gap-3 border-t border-[var(--scry-line)] px-0.5 pt-3">
       <span className="flex items-center gap-1.5 whitespace-nowrap text-[12.5px] text-[var(--scry-muted2)]">
         <Activity className="h-3.5 w-3.5 text-[var(--scry-success-text-soft)]" />
         <strong className="font-semibold text-[var(--scry-ink2)]">
@@ -1170,8 +1173,10 @@ export function SettingsIndexerSearchSection(
 
   return (
     <div className="w-full min-w-0 max-w-full">
-      <QueryCard {...props} />
-      {hasSearched ? <HealthLine {...props} /> : null}
+      <QueryCard
+        {...props}
+        footer={hasSearched ? <HealthLine {...props} /> : null}
+      />
       <div className="flex w-full min-w-0 max-w-full flex-col items-start gap-4 lg:flex-row">
         {hasSearched && props.facetGroups.length > 0 ? (
           <RefineRail {...props} />
