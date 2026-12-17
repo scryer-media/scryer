@@ -41,6 +41,24 @@ import { LoadingMark } from "@/components/common/loading-mark";
 import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 const USERS_INSET_CLASS = `${PANEL_INSET_CLASS} p-3`;
+/** Whether the element scrolls sideways, kept current as it resizes. */
+function useOverflowsInline<T extends HTMLElement>() {
+  const [element, setElement] = React.useState<T | null>(null);
+  const [overflows, setOverflows] = React.useState(false);
+  React.useEffect(() => {
+    if (!element) return undefined;
+    const measure = () =>
+      setOverflows(element.scrollWidth > element.clientWidth + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    const content = element.querySelector("table");
+    if (content) observer.observe(content);
+    return () => observer.disconnect();
+  }, [element]);
+  return [setElement, overflows] as const;
+}
+
 const USERS_TABLE_SHELL_CLASS = `${PANEL_INSET_CLASS} overflow-hidden`;
 const USERS_TABLE_HEADER_ROW_CLASS =
   "border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]";
@@ -180,6 +198,8 @@ export function SettingsUsersSection({
 }: SettingsUsersSectionProps) {
   const t = useTranslate();
   const [isCreateUserOpen, setIsCreateUserOpen] = React.useState(false);
+  const [usersScrollRef, usersTableOverflows] =
+    useOverflowsInline<HTMLDivElement>();
   const [passwordResetUser, setPasswordResetUser] =
     React.useState<UserRecord | null>(null);
   const [passwordResetEditorUserId, setPasswordResetEditorUserId] =
@@ -208,9 +228,14 @@ export function SettingsUsersSection({
         }
       >
         <div className={USERS_TABLE_SHELL_CLASS}>
-          <div className="overflow-x-auto">
+          <div
+            ref={usersScrollRef}
+            className="overflow-x-auto"
+            data-users-pinned={usersTableOverflows ? "" : undefined}
+          >
             <Table
               id="settings-users-table"
+              overflow="visible"
               className="min-w-[1180px] table-fixed"
             >
               <TableHeader>
