@@ -20,6 +20,7 @@ use async_trait::async_trait;
 use scryer_transcode_command::{TrialEnd, TrialSpec};
 
 use super::TranscodeExpert;
+use crate::transcoding::trials::TrialStop;
 pub use crate::transcoding::trials::{TRIAL_DEADLINE, TrialUnavailable};
 use crate::{AppError, AppResult, AppUseCase, User};
 
@@ -35,11 +36,12 @@ pub trait ArgumentsTestRunner: Send + Sync {
     ) -> AppResult<Result<TrialEnd, TrialUnavailable>>;
 }
 
-/// A user's test on this instance: its trial runs under an id the user's
-/// cancel can name.
+/// A user's test on this instance: its trial runs under an id and a stop
+/// the user's cancel can reach.
 struct UserTest<'a> {
     app: &'a AppUseCase,
     trial_id: String,
+    stop: TrialStop,
 }
 
 #[async_trait]
@@ -51,7 +53,7 @@ impl ArgumentsTestRunner for UserTest<'_> {
         deadline: Duration,
     ) -> AppResult<Result<TrialEnd, TrialUnavailable>> {
         self.app
-            .run_trial_as(worker_id, &self.trial_id, spec, deadline)
+            .run_trial_as(worker_id, &self.trial_id, spec, deadline, &self.stop)
             .await
     }
 }
@@ -108,26 +110,35 @@ impl AppUseCase {
         expert: &TranscodeExpert,
         machine: TestMachine,
     ) -> AppResult<ArgumentsTest> {
+        // Noted before anything is awaited, so a cancel sent right after the
+        // test finds it.
+        let trial_id = uuid::Uuid::new_v4().to_string();
+        let running = self
+            .transcode_queue()
+            .user_trials
+            .begin(&actor.id, &trial_id);
         self.ensure_may_write_expert_arguments(actor).await?;
         let test = UserTest {
             app: self,
-            trial_id: uuid::Uuid::new_v4().to_string(),
+            trial_id,
+            stop: running.stop().clone(),
         };
-        let _running = self
-            .transcode_queue()
-            .user_trials
-            .begin(&actor.id, &test.trial_id);
         test_arguments_on(&test, expert, machine).await
     }
 
     /// Stop the actor's test of Expert arguments that has not ended: its
     /// machine stops ffmpeg, and the test ends with
-    /// [`refusal::CANCELLED`]. Returns whether a stop was asked for; a
-    /// worker too old to stop a test lets it run to its end.
+    /// [`refusal::CANCELLED`]. A test that has not reached its machine yet
+    /// ends the same way without running. Returns whether a stop was asked
+    /// for; a worker too old to stop a test lets it run to its end.
     pub async fn cancel_transcode_arguments_test(&self, actor: &User) -> AppResult<bool> {
         self.ensure_may_write_expert_arguments(actor).await?;
-        let running = self.transcode_queue().user_trials.of(&actor.id);
-        Ok(running.is_some_and(|trial_id| self.cancel_trial(&trial_id)))
+        let Some(trial_id) = self.transcode_queue().user_trials.ask_to_stop(&actor.id) else {
+            return Ok(false);
+        };
+        // With no machine holding the trial, the stop just asked for is what
+        // ends it.
+        Ok(self.cancel_trial(&trial_id).unwrap_or(true))
     }
 }
 

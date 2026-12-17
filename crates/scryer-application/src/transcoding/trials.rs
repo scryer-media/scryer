@@ -8,6 +8,7 @@
 //! time runs on a worker.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -75,15 +76,38 @@ impl std::fmt::Debug for TrialSlot {
     }
 }
 
-/// Each user's test of Expert arguments that has not ended: its trial's
-/// id, by user id. In memory; a user runs one at a time.
+/// Whether a trial's caller asked for it to stop. The link reads it in the
+/// step that pushes the trial, so a stop asked for before the trial reached
+/// its worker keeps it from running at all.
+#[derive(Clone, Debug, Default)]
+pub struct TrialStop(Arc<AtomicBool>);
+
+impl TrialStop {
+    pub fn ask(&self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+
+    pub fn asked(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+/// A user's test that has not ended: its trial's id, and what stops it.
+#[derive(Clone)]
+struct RunningTrial {
+    trial_id: String,
+    stop: TrialStop,
+}
+
+/// Each user's test of Expert arguments that has not ended, by user id. In
+/// memory; a user runs one at a time.
 #[derive(Default)]
 pub struct UserTrials {
-    running: Mutex<HashMap<String, String>>,
+    running: Mutex<HashMap<String, RunningTrial>>,
 }
 
 impl UserTrials {
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, String>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, RunningTrial>> {
         self.running
             .lock()
             .unwrap_or_else(|poison| poison.into_inner())
@@ -92,18 +116,28 @@ impl UserTrials {
     /// Note that `trial_id` is the user's test until the returned guard is
     /// dropped.
     pub(crate) fn begin(self: &Arc<Self>, user_id: &str, trial_id: &str) -> UserTrial {
-        self.lock()
-            .insert(user_id.to_string(), trial_id.to_string());
+        let stop = TrialStop::default();
+        self.lock().insert(
+            user_id.to_string(),
+            RunningTrial {
+                trial_id: trial_id.to_string(),
+                stop: stop.clone(),
+            },
+        );
         UserTrial {
             trials: Arc::clone(self),
             user_id: user_id.to_string(),
             trial_id: trial_id.to_string(),
+            stop,
         }
     }
 
-    /// The trial of the user's test that has not ended.
-    pub(crate) fn of(&self, user_id: &str) -> Option<String> {
-        self.lock().get(user_id).cloned()
+    /// Ask the user's test that has not ended to stop, and return its
+    /// trial's id.
+    pub(crate) fn ask_to_stop(&self, user_id: &str) -> Option<String> {
+        let running = self.lock().get(user_id).cloned()?;
+        running.stop.ask();
+        Some(running.trial_id)
     }
 }
 
@@ -113,12 +147,22 @@ pub(crate) struct UserTrial {
     trials: Arc<UserTrials>,
     user_id: String,
     trial_id: String,
+    stop: TrialStop,
+}
+
+impl UserTrial {
+    pub(crate) fn stop(&self) -> &TrialStop {
+        &self.stop
+    }
 }
 
 impl Drop for UserTrial {
     fn drop(&mut self) {
         let mut running = self.trials.lock();
-        if running.get(&self.user_id) == Some(&self.trial_id) {
+        if running
+            .get(&self.user_id)
+            .is_some_and(|trial| trial.trial_id == self.trial_id)
+        {
             running.remove(&self.user_id);
         }
     }
@@ -133,14 +177,15 @@ impl AppUseCase {
         deadline: Duration,
     ) -> AppResult<Result<TrialEnd, TrialUnavailable>> {
         let trial_id = uuid::Uuid::new_v4().to_string();
-        self.run_trial_as(worker_id, &trial_id, spec, deadline)
+        self.run_trial_as(worker_id, &trial_id, spec, deadline, &TrialStop::default())
             .await
     }
 
     /// Ask the worker running the trial `trial_id` to stop it. Returns
-    /// whether the request went out: the trial's end still arrives through
-    /// its own wait, and its worker is let go then.
-    pub(crate) fn cancel_trial(&self, trial_id: &str) -> bool {
+    /// whether the request went out, or `None` when no worker has the trial:
+    /// the trial's end still arrives through its own wait, and its worker is
+    /// let go then.
+    pub(crate) fn cancel_trial(&self, trial_id: &str) -> Option<bool> {
         self.services
             .config
             .transcode_worker_connections
@@ -150,7 +195,9 @@ impl AppUseCase {
     /// Run a trial of `spec` on a connected worker and wait up to
     /// `deadline` ([`TRIAL_DEADLINE`]) for its end. The worker is held for
     /// the trial until its end arrives or the deadline passes, also when the
-    /// caller stops waiting first. The outer error is the worker store's.
+    /// caller stops waiting first. A trial whose `stop` was asked for before
+    /// it was pushed ends as cancelled and never reaches the worker. The
+    /// outer error is the worker store's.
     /// No permission check: the caller makes it.
     pub(crate) async fn run_trial_as(
         &self,
@@ -158,6 +205,7 @@ impl AppUseCase {
         trial_id: &str,
         spec: TrialSpec,
         deadline: Duration,
+        stop: &TrialStop,
     ) -> AppResult<Result<TrialEnd, TrialUnavailable>> {
         let worker = self
             .services
@@ -180,13 +228,14 @@ impl AppUseCase {
         };
         let trial_id = trial_id.to_string();
         let worker_id = worker_id.to_string();
+        let stop = stop.clone();
         info!(worker_id = %worker_id, trial_id = %trial_id, "pushing a trial of Expert arguments to a transcode worker");
         // The wait runs on its own, holding the slot, so a caller that goes
         // away does not free the worker while the trial may still run there.
         let waited = tokio::spawn(async move {
             let _slot = slot;
             connections
-                .run_trial(&worker_id, &trial_id, &spec, deadline)
+                .run_trial(&worker_id, &trial_id, &spec, deadline, &stop)
                 .await
         });
         Ok(match waited.await {

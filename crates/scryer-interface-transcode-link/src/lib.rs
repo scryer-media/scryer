@@ -36,7 +36,7 @@ use std::sync::{Arc, OnceLock};
 use async_trait::async_trait;
 use scryer_application::AppUseCase;
 use scryer_application::transcoding::started_workers::{self, StartedWorker, WorkerStream};
-use scryer_application::transcoding::trials::TrialUnavailable;
+use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
 use scryer_application::transcoding::workers::{
     self, LiveTranscodeWorker, TranscodeWorkerConnections,
 };
@@ -304,11 +304,12 @@ impl TranscodeWorkerConnections for TranscodeLink {
         trial_id: &str,
         spec: &command::TrialSpec,
         deadline: std::time::Duration,
+        stop: &TrialStop,
     ) -> Result<command::TrialEnd, TrialUnavailable> {
-        await_trial(&self.registry, worker_id, trial_id, spec, deadline).await
+        await_trial(&self.registry, worker_id, trial_id, spec, deadline, stop).await
     }
 
-    fn cancel_trial(&self, trial_id: &str) -> bool {
+    fn cancel_trial(&self, trial_id: &str) -> Option<bool> {
         self.registry.cancel_trial(trial_id)
     }
 }
@@ -321,6 +322,7 @@ async fn await_trial(
     trial_id: &str,
     spec: &command::TrialSpec,
     deadline: std::time::Duration,
+    stop: &TrialStop,
 ) -> Result<command::TrialEnd, TrialUnavailable> {
     struct Forget<'a>(&'a registry::Registry, &'a str);
     impl Drop for Forget<'_> {
@@ -328,7 +330,7 @@ async fn await_trial(
             self.0.forget_trial(self.1);
         }
     }
-    let answer = registry.begin_trial(worker_id, trial_id, spec)?;
+    let answer = registry.begin_trial(worker_id, trial_id, spec, stop)?;
     let _forget = Forget(registry, trial_id);
     match tokio::time::timeout(deadline, answer).await {
         Ok(Ok(end)) => Ok(end),
@@ -437,7 +439,15 @@ mod trial_tests {
     async fn a_trial_whose_end_never_comes_passes_its_deadline_and_is_forgotten() {
         let (registry, _pushed) = registry_with_trials();
         let spec = command::TrialSpec::default();
-        let answer = await_trial(&registry, "worker-a", "trial-1", &spec, Duration::ZERO).await;
+        let answer = await_trial(
+            &registry,
+            "worker-a",
+            "trial-1",
+            &spec,
+            Duration::ZERO,
+            &TrialStop::default(),
+        )
+        .await;
         assert_eq!(answer, Err(TrialUnavailable::DeadlinePassed));
         assert!(!registry.trial_ended(
             1,
@@ -465,6 +475,7 @@ mod trial_tests {
             "trial-1",
             &spec,
             Duration::from_secs(150),
+            &TrialStop::default(),
         )
         .await;
         close.await.unwrap();
@@ -476,12 +487,14 @@ mod trial_tests {
         let (registry, mut pushed) = registry_with_trials();
         let spec = command::TrialSpec::default();
         {
+            let stop = TrialStop::default();
             let waiting = await_trial(
                 &registry,
                 "worker-a",
                 "trial-1",
                 &spec,
                 Duration::from_secs(150),
+                &stop,
             );
             tokio::pin!(waiting);
             tokio::select! {
@@ -523,6 +536,7 @@ mod trial_tests {
             "trial-1",
             &spec,
             Duration::from_secs(150),
+            &TrialStop::default(),
         )
         .await;
         end.await.unwrap();
