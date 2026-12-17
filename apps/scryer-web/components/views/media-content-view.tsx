@@ -3708,40 +3708,44 @@ export function MediaContentView({
         <ToggleGroupItem
           id={titleOverviewViewModeId(view, "compact")}
           value="compact"
+          variant="outline"
           size="sm"
           aria-label={t("title.viewModeCompact")}
           title={t("title.viewModeCompact")}
-          className="h-9 w-9 rounded-[9px] px-0 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:!border-transparent data-[state=on]:!bg-[var(--scry-accent)] data-[state=on]:!text-primary-foreground data-[state=on]:!shadow-none"
+          className="h-9 w-9 px-0"
         >
           <TableIcon className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
         <ToggleGroupItem
           id={titleOverviewViewModeId(view, "poster-table")}
           value="poster-table"
+          variant="outline"
           size="sm"
           aria-label={t("title.viewModePosterTable")}
           title={t("title.viewModePosterTable")}
-          className="h-9 w-9 rounded-[9px] px-0 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:!border-transparent data-[state=on]:!bg-[var(--scry-accent)] data-[state=on]:!text-primary-foreground data-[state=on]:!shadow-none"
+          className="h-9 w-9 px-0"
         >
           <LayoutList className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
         <ToggleGroupItem
           id={titleOverviewViewModeId(view, "poster")}
           value="poster"
+          variant="outline"
           size="sm"
           aria-label={t("title.viewModePoster")}
           title={t("title.viewModePoster")}
-          className="h-9 w-9 rounded-[9px] px-0 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:!border-transparent data-[state=on]:!bg-[var(--scry-accent)] data-[state=on]:!text-primary-foreground data-[state=on]:!shadow-none"
+          className="h-9 w-9 px-0"
         >
           <LayoutGrid className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
         <ToggleGroupItem
           id={titleOverviewViewModeId(view, "graph")}
           value="graph"
+          variant="outline"
           size="sm"
           aria-label={t("title.viewModeGraph")}
           title={t("title.viewModeGraph")}
-          className="h-9 w-9 rounded-[9px] px-0 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:!border-transparent data-[state=on]:!bg-[var(--scry-accent)] data-[state=on]:!text-primary-foreground data-[state=on]:!shadow-none"
+          className="h-9 w-9 px-0"
         >
           <GraphStar className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>

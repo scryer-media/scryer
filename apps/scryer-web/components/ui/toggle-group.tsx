@@ -33,7 +33,7 @@ const toggleGroupItemVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-card/40 text-card-foreground hover:bg-accent/90 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border data-[state=on]:border-primary/60 data-[state=on]:shadow-[0_0_0_2px_rgba(132,204,22,0.4)]",
+          "bg-card/40 text-card-foreground hover:bg-accent/90 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border data-[state=on]:border-primary/60 data-[state=on]:shadow-[0_0_0_2px_rgba(var(--scry-accent-rgb),0.4)]",
         outline:
           "rounded-[9px] px-2.5 text-[var(--scry-muted2)] hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:bg-[var(--scry-accent)] data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-[var(--scry-accent)] data-[state=on]:hover:text-primary-foreground data-[state=on]:[&_svg]:text-current data-[state=on]:[&_[data-slot=badge]]:border-transparent data-[state=on]:[&_[data-slot=badge]]:bg-black/20 data-[state=on]:[&_[data-slot=badge]]:text-current",
       },
