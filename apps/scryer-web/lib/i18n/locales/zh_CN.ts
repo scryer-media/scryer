@@ -14093,7 +14093,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.refusal.testMachineUnable":
     "工作节点无法运行测试：其 ffmpeg 或临时文件夹不可用。",
   "transcoding.refusal.testTimedOut": "测试未在时间限制内完成。",
-  "transcoding.compare.action": "与源文件比较",
+  "transcoding.compare.action": "测试并目视检查",
   "transcoding.compare.title": "与源文件比较",
   "transcoding.compare.description":
     "机器复制文件视频中的 30 秒，并用此表单当前的设置（无论是否已保存）编码该副本。两者在此同时播放。",

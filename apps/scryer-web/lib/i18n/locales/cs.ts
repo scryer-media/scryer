@@ -15475,7 +15475,7 @@ const cs: LocaleDictionary = {
   "transcoding.refusal.testMachineUnable":
     "Worker nemohl test spustit: jeho ffmpeg nebo pracovní složka nejsou použitelné.",
   "transcoding.refusal.testTimedOut": "Test neskončil v časovém limitu.",
-  "transcoding.compare.action": "Porovnat se zdrojem",
+  "transcoding.compare.action": "Otestovat a vizuálně zkontrolovat",
   "transcoding.compare.title": "Porovnání se zdrojem",
   "transcoding.compare.description":
     "Stroj zkopíruje 30 sekund videa ze souboru a tuto kopii zakóduje podle nastavení v tomto formuláři, uloženého i neuloženého. Obojí se zde přehraje současně.",

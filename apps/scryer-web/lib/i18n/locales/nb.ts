@@ -15701,7 +15701,7 @@ const nb: LocaleDictionary = {
     "Arbeideren kunne ikke kjøre testen: ffmpeg eller arbeidsmappen kan ikke brukes.",
   "transcoding.refusal.testTimedOut":
     "Testen ble ikke ferdig innen tidsgrensen.",
-  "transcoding.compare.action": "Sammenlign med kilden",
+  "transcoding.compare.action": "Test og inspiser visuelt",
   "transcoding.compare.title": "Sammenlign med kilden",
   "transcoding.compare.description":
     "Maskinen kopierer 30 sekunder av videoen i en fil og koder kopien med innstillingene i dette skjemaet slik de er nå, lagret eller ikke. Begge spilles av her samtidig.",

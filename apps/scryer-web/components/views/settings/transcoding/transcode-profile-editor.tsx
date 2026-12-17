@@ -1,4 +1,4 @@
-import { Columns2 } from "lucide-react";
+import { ScanEye } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { InfoHelp } from "@/components/common/info-help";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
@@ -633,7 +633,7 @@ export function TranscodeProfileEditor({
             disabled={saving}
             onClick={() => setComparing(true)}
           >
-            <Columns2 className="h-4 w-4" />
+            <ScanEye className="h-4 w-4" />
             {t("transcoding.compare.action")}
           </Button>
         ) : null}

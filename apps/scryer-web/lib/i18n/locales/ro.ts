@@ -15985,7 +15985,7 @@ const ro: LocaleDictionary = {
     "Lucrătorul nu a putut rula testul: ffmpeg-ul sau folderul său de lucru nu poate fi folosit.",
   "transcoding.refusal.testTimedOut":
     "Testul nu s-a terminat în limita de timp.",
-  "transcoding.compare.action": "Compară cu sursa",
+  "transcoding.compare.action": "Testează și inspectează vizual",
   "transcoding.compare.title": "Comparare cu sursa",
   "transcoding.compare.description":
     "Mașina copiază 30 de secunde din videoclipul unui fișier și codifică acea copie cu setările din acest formular așa cum sunt acum, salvate sau nu. Ambele sunt redate aici împreună.",

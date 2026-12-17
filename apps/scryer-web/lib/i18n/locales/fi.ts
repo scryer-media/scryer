@@ -15631,7 +15631,7 @@ const fi: LocaleDictionary = {
     "Työntekijä ei voinut ajaa testiä: sen ffmpeg tai työkansio ei ole käytettävissä.",
   "transcoding.refusal.testTimedOut":
     "Testi ei valmistunut aikarajansa sisällä.",
-  "transcoding.compare.action": "Vertaa lähteeseen",
+  "transcoding.compare.action": "Testaa ja tarkasta silmämääräisesti",
   "transcoding.compare.title": "Vertaa lähteeseen",
   "transcoding.compare.description":
     "Kone kopioi 30 sekuntia tiedoston videosta ja koodaa kopion tämän lomakkeen asetuksilla sellaisina kuin ne nyt ovat, tallennettuina tai ei. Molemmat toistetaan täällä yhdessä.",

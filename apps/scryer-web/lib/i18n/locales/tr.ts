@@ -15426,7 +15426,7 @@ const tr: LocaleDictionary = {
   "transcoding.refusal.testMachineUnable":
     "Çalışan testi çalıştıramadı: ffmpeg'i veya çalışma klasörü kullanılamıyor.",
   "transcoding.refusal.testTimedOut": "Test süre sınırı içinde bitmedi.",
-  "transcoding.compare.action": "Kaynakla karşılaştır",
+  "transcoding.compare.action": "Test et ve görsel olarak incele",
   "transcoding.compare.title": "Kaynakla karşılaştırma",
   "transcoding.compare.description":
     "Makine bir dosyanın videosundan 30 saniye kopyalar ve bu kopyayı kaydedilmiş olsun olmasın, bu formun şu anki ayarlarıyla kodlar. İkisi de burada birlikte oynatılır.",

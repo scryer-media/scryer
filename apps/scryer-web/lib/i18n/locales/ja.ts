@@ -15673,7 +15673,7 @@ const ja: LocaleDictionary = {
     "ワーカーはテストを実行できませんでした: ffmpeg または作業フォルダーが使用できません。",
   "transcoding.refusal.testTimedOut":
     "テストは制限時間内に終わりませんでした。",
-  "transcoding.compare.action": "ソースと比較",
+  "transcoding.compare.action": "テストして目視で確認",
   "transcoding.compare.title": "ソースとの比較",
   "transcoding.compare.description":
     "マシンがファイルの映像を30秒コピーし、そのコピーを保存の有無にかかわらず、このフォームの現在の設定でエンコードします。両方をここで同時に再生します。",

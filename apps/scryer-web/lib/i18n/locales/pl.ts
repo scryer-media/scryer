@@ -15803,7 +15803,7 @@ const pl: LocaleDictionary = {
   "transcoding.refusal.testMachineUnable":
     "Proces roboczy nie mógł uruchomić testu: jego ffmpeg lub folder roboczy nie nadaje się do użycia.",
   "transcoding.refusal.testTimedOut": "Test nie zakończył się w limicie czasu.",
-  "transcoding.compare.action": "Porównaj ze źródłem",
+  "transcoding.compare.action": "Przetestuj i sprawdź wizualnie",
   "transcoding.compare.title": "Porównanie ze źródłem",
   "transcoding.compare.description":
     "Maszyna kopiuje 30 sekund wideo z pliku i koduje tę kopię według ustawień tego formularza w ich obecnej postaci, zapisanych lub nie. Oba odtwarzają się tutaj jednocześnie.",

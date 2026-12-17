@@ -15743,7 +15743,7 @@ const nl: LocaleDictionary = {
     "De worker kon de test niet uitvoeren: zijn ffmpeg of werkmap is onbruikbaar.",
   "transcoding.refusal.testTimedOut":
     "De test werd niet binnen de tijdslimiet voltooid.",
-  "transcoding.compare.action": "Vergelijken met bron",
+  "transcoding.compare.action": "Testen en visueel inspecteren",
   "transcoding.compare.title": "Vergelijken met de bron",
   "transcoding.compare.description":
     "De machine kopieert 30 seconden van de video van een bestand en codeert die kopie met de instellingen van dit formulier zoals ze nu zijn, opgeslagen of niet. Beide worden hier samen afgespeeld.",

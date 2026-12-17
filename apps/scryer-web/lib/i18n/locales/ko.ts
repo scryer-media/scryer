@@ -15286,7 +15286,7 @@ const ko: LocaleDictionary = {
     "워커가 테스트를 실행할 수 없습니다: ffmpeg 또는 작업 폴더를 사용할 수 없습니다.",
   "transcoding.refusal.testTimedOut":
     "테스트가 제한 시간 안에 끝나지 않았습니다.",
-  "transcoding.compare.action": "원본과 비교",
+  "transcoding.compare.action": "테스트 및 육안 확인",
   "transcoding.compare.title": "원본과 비교",
   "transcoding.compare.description":
     "머신이 파일 영상의 30초를 복사하고, 그 복사본을 저장 여부와 관계없이 이 양식의 현재 설정으로 인코딩합니다. 두 영상을 여기서 함께 재생합니다.",

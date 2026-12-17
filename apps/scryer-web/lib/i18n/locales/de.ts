@@ -15885,7 +15885,7 @@ const de: LocaleDictionary = {
     "Der Worker konnte den Test nicht ausführen: Sein ffmpeg oder sein Arbeitsordner ist nicht nutzbar.",
   "transcoding.refusal.testTimedOut":
     "Der Test wurde nicht innerhalb seines Zeitlimits fertig.",
-  "transcoding.compare.action": "Mit Quelle vergleichen",
+  "transcoding.compare.action": "Testen und visuell prüfen",
   "transcoding.compare.title": "Mit der Quelle vergleichen",
   "transcoding.compare.description":
     "Die Maschine kopiert 30 Sekunden des Videos einer Datei und kodiert diese Kopie mit den Einstellungen dieses Formulars, wie sie jetzt sind, gespeichert oder nicht. Beide werden hier gemeinsam abgespielt.",

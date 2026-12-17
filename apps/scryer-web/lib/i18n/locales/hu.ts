@@ -15695,7 +15695,7 @@ const hu: LocaleDictionary = {
     "A feldolgozó nem tudta futtatni a tesztet: az ffmpeg-je vagy a munkamappája nem használható.",
   "transcoding.refusal.testTimedOut":
     "A teszt nem fejeződött be az időkorláton belül.",
-  "transcoding.compare.action": "Összehasonlítás a forrással",
+  "transcoding.compare.action": "Tesztelés és vizuális ellenőrzés",
   "transcoding.compare.title": "Összehasonlítás a forrással",
   "transcoding.compare.description":
     "A gép egy fájl videójából 30 másodpercet lemásol, és a másolatot az űrlap jelenlegi beállításaival kódolja, akár mentve vannak, akár nem. Itt mindkettő együtt játszódik le.",

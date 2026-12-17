@@ -15846,7 +15846,7 @@ const pt_BR: LocaleDictionary = {
     "O worker não conseguiu executar o teste: o ffmpeg ou a pasta de trabalho dele não pode ser usado.",
   "transcoding.refusal.testTimedOut":
     "O teste não terminou dentro do limite de tempo.",
-  "transcoding.compare.action": "Comparar com a origem",
+  "transcoding.compare.action": "Testar e inspecionar visualmente",
   "transcoding.compare.title": "Comparar com a origem",
   "transcoding.compare.description":
     "A máquina copia 30 segundos do vídeo de um arquivo e codifica essa cópia com as configurações deste formulário como estão agora, salvas ou não. Os dois são reproduzidos aqui juntos.",

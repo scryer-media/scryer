@@ -15693,7 +15693,7 @@ const sr: LocaleDictionary = {
   "transcoding.refusal.testMachineUnable":
     "Радник није могао да покрене тест: његов ffmpeg или радна фасцикла нису употребљиви.",
   "transcoding.refusal.testTimedOut": "Тест се није завршио у задатом времену.",
-  "transcoding.compare.action": "Uporedi sa izvorom",
+  "transcoding.compare.action": "Testiraj i vizuelno pregledaj",
   "transcoding.compare.title": "Poređenje sa izvorom",
   "transcoding.compare.description":
     "Mašina kopira 30 sekundi videa iz datoteke i kodira tu kopiju podešavanjima ovog obrasca kakva su sada, sačuvana ili ne. Oba se ovde puštaju zajedno.",

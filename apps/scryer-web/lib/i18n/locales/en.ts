@@ -15375,7 +15375,7 @@ const en: LocaleDictionary = {
     "The worker could not run the test: its ffmpeg or scratch folder is unusable.",
   "transcoding.refusal.testTimedOut":
     "The test did not finish within its time limit.",
-  "transcoding.compare.action": "Compare with source",
+  "transcoding.compare.action": "Test and visually inspect",
   "transcoding.compare.title": "Compare with the source",
   "transcoding.compare.description":
     "The machine copies 30 seconds of a file's video and encodes that copy with this form's settings as they are now, saved or not. Both play here together.",

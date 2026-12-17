@@ -14129,7 +14129,7 @@ const zh_TW: LocaleDictionary = {
   "transcoding.refusal.testMachineUnable":
     "工作節點無法執行測試：其 ffmpeg 或暫存資料夾無法使用。",
   "transcoding.refusal.testTimedOut": "測試未在時限內完成。",
-  "transcoding.compare.action": "與來源檔案比較",
+  "transcoding.compare.action": "測試並目視檢查",
   "transcoding.compare.title": "與來源檔案比較",
   "transcoding.compare.description":
     "機器會複製檔案影片中的 30 秒，並以此表單目前的設定（無論是否已儲存）編碼該副本。兩者會在此同時播放。",
