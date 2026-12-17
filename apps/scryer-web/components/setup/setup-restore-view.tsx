@@ -412,7 +412,7 @@ export function SetupRestoreView({
   }, [password, summary, t, uploadId, setupCode]);
 
   return (
-    <SetupPanel className="w-full space-y-6 bg-[linear-gradient(180deg,rgba(12,18,35,0.82),rgba(8,13,26,0.72))]">
+    <SetupPanel className="w-full space-y-6">
       <SetupStepHeader icon={DatabaseBackup} title={t("setup.restoreTitle")} />
 
       {!summary ? (
@@ -529,7 +529,7 @@ export function SetupRestoreView({
         </div>
       ) : (
         <div className="space-y-4">
-          <Card className="border-[var(--scry-border2)] bg-[rgba(10,17,32,0.55)] p-0 shadow-none">
+          <Card className="border-[var(--scry-border2)] bg-well p-0 shadow-none">
             <CardContent className="space-y-5 p-5 sm:p-6">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.11)] px-2.5 py-1 text-xs font-semibold text-[var(--scry-accent-text)]">

@@ -33,7 +33,6 @@ interface SetupImportConnectViewProps {
 interface KindColumn {
   kind: ImportInstanceKind;
   /** Brand-ish heading accent for the product column (design spec §3). */
-  headingColor: string;
   /** Literal brand product name (acceptable per task — these are brand names). */
   productName: string;
   urlPlaceholder: string;
@@ -42,19 +41,16 @@ interface KindColumn {
 const KIND_COLUMNS: readonly KindColumn[] = [
   {
     kind: "SONARR",
-    headingColor: "#56b6f0",
     productName: "Sonarr",
     urlPlaceholder: "http://localhost:8989",
   },
   {
     kind: "RADARR",
-    headingColor: "#e7b94a",
     productName: "Radarr",
     urlPlaceholder: "http://localhost:7878",
   },
   {
     kind: "PROWLARR",
-    headingColor: "#a987ff",
     productName: "Prowlarr",
     urlPlaceholder: "http://localhost:9696",
   },
@@ -142,7 +138,7 @@ export function SetupImportConnectView({
                     fontFamily: "var(--font-space-grotesk)",
                     fontWeight: 700,
                     fontSize: 20,
-                    color: "#fff",
+                    color: "var(--scry-ink2)",
                   }}
                 >
                   {column.productName}
@@ -236,7 +232,7 @@ function InstanceCard({
       style={{
         border: "1px solid var(--scry-border)",
         borderRadius: 14,
-        background: "rgba(10, 17, 32, 0.5)",
+        background: "var(--scry-well, var(--scry-bg))",
         padding: "13px 14px 14px",
       }}
     >
@@ -265,7 +261,7 @@ function InstanceCard({
                 e.currentTarget.blur();
               }
             }}
-            className="h-7 flex-1 rounded-md text-[13.5px] font-semibold text-white"
+            className="h-7 flex-1 rounded-md text-[13.5px] font-semibold text-[var(--scry-ink2)]"
             style={{
               border: "1px solid var(--scry-accent)",
               background: "var(--scry-chip)",
@@ -278,7 +274,7 @@ function InstanceCard({
             style={{
               fontSize: 13.5,
               fontWeight: 600,
-              color: named ? "#eaf1ff" : "var(--scry-faint)",
+              color: named ? "var(--scry-ink2)" : "var(--scry-faint)",
             }}
           >
             {nameDisplay}
