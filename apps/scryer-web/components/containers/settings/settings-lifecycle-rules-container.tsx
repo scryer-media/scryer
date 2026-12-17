@@ -1298,6 +1298,7 @@ export function SettingsLifecycleRulesContainer({
       <ConfirmDialog
         open={pendingUnpause}
         contentId="settings-lifecycle-unpause-confirm"
+        confirmButtonId="settings-lifecycle-unpause-confirm-action"
         title={t("settings.lifecycleUnpauseConfirmTitle")}
         description={t("settings.lifecycleUnpauseConfirmBody")}
         confirmLabel={t("settings.lifecycleUnpauseConfirmAction")}

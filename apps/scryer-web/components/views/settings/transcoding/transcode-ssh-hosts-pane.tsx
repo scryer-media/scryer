@@ -622,10 +622,13 @@ export function TranscodeSshHostsPane({
                     <TableRow
                       id={idPrefix}
                       data-ssh-host-name={host.name}
+                      data-worker-status={host.worker?.status ?? "NONE"}
+                      data-connected={host.worker?.connected ? "true" : "false"}
                       className={SECTION_TABLE_ROW_CLASS}
                     >
                       <TableCell>
                         <button
+                          id={selectorId(idPrefix, "toggle")}
                           type="button"
                           className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                           aria-label={t("transcoding.detailsFor", {
@@ -801,7 +804,14 @@ export function TranscodeSshHostsPane({
                     </SelectTrigger>
                     <SelectContent>
                       {proxies.map((proxy) => (
-                        <SelectItem key={proxy.id} value={proxy.id}>
+                        <SelectItem
+                          key={proxy.id}
+                          id={selectorId(
+                            "settings-transcoding-ssh-host-proxy-option",
+                            proxy.name,
+                          )}
+                          value={proxy.id}
+                        >
                           {proxy.isEnabled
                             ? proxy.name
                             : t("transcoding.sshHosts.proxyOffOption", {
