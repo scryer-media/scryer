@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
+import { Link } from "react-router";
 import { useClient } from "urql";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -7,7 +8,13 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { SingleSelectField } from "@/components/ui/select";
 import { useTranslate } from "@/lib/context/translate-context";
-import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
+import {
+  hasGraphQlErrorReason,
+  userFacingGraphQlErrorMessage,
+} from "@/lib/graphql/error-message";
+import { viewFromFacet } from "@/lib/facets/helpers";
+import type { Facet } from "@/lib/types/titles";
+import { buildViewPath } from "@/lib/utils/routing";
 import {
   removeLibraryAddedQualityProfileMutation,
   setLibraryAddedQualityProfileMutation,
@@ -41,13 +48,20 @@ type RemoveAddedQualityProfileResult = {
  * keep their files in the title's own folder, so the library's file name
  * template has to tell them apart.
  */
+/** The refusal whose fix is on the facet's Renaming page. */
+const TEMPLATE_LACKS_TOKEN_REASON =
+  "PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE";
+
 export function LibraryAddedQualityProfiles({
   libraryId,
+  facet,
   mainQualityProfileId,
   qualityProfiles,
   disabled,
 }: {
   libraryId: string;
+  /** The library's facet, whose Renaming page holds its rename template. */
+  facet: Facet;
   /** The library's effective main quality profile, left out of the choices. */
   mainQualityProfileId: string | null;
   qualityProfiles: readonly ParsedQualityProfile[];
@@ -59,6 +73,7 @@ export function LibraryAddedQualityProfiles({
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [templateLacksToken, setTemplateLacksToken] = useState(false);
   const [newProfileId, setNewProfileId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<AddedQualityProfileRow | null>(null);
 
@@ -111,6 +126,7 @@ export function LibraryAddedQualityProfiles({
   const save = async (qualityProfileId: string, key?: string) => {
     setBusy(true);
     setError(null);
+    setTemplateLacksToken(false);
     const { data, error: mutationError } = await client
       .mutation<SetAddedQualityProfileResult>(
         setLibraryAddedQualityProfileMutation,
@@ -119,6 +135,13 @@ export function LibraryAddedQualityProfiles({
       .toPromise();
     setBusy(false);
     if (mutationError || !data?.setLibraryAddedQualityProfile) {
+      setTemplateLacksToken(
+        hasGraphQlErrorReason(
+          mutationError,
+          TEMPLATE_LACKS_TOKEN_REASON,
+          "VALIDATION_ERROR",
+        ),
+      );
       setError(
         userFacingGraphQlErrorMessage(
           mutationError,
@@ -135,6 +158,7 @@ export function LibraryAddedQualityProfiles({
   const remove = async (row: AddedQualityProfileRow) => {
     setBusy(true);
     setError(null);
+    setTemplateLacksToken(false);
     const { data, error: mutationError } = await client
       .mutation<RemoveAddedQualityProfileResult>(
         removeLibraryAddedQualityProfileMutation,
@@ -254,6 +278,18 @@ export function LibraryAddedQualityProfiles({
       {error ? (
         <p role="alert" className="text-xs text-[var(--scry-danger-text)]">
           {error}
+          {templateLacksToken ? (
+            <>
+              {" "}
+              <Link
+                id="library-added-quality-profiles-open-renaming"
+                to={buildViewPath(viewFromFacet(facet), undefined, "renaming")}
+                className="font-medium underline underline-offset-2"
+              >
+                {t("qualityProfiles.library.openRenaming")}
+              </Link>
+            </>
+          ) : null}
         </p>
       ) : null}
       <ConfirmDialog

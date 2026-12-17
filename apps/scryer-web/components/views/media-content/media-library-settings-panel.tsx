@@ -2077,6 +2077,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                   <LibraryAddedQualityProfiles
                     key={activeLibrary.id}
                     libraryId={activeLibrary.id}
+                    facet={activeLibrary.facet}
                     mainQualityProfileId={
                       savedSettings?.qualityProfileId ?? null
                     }

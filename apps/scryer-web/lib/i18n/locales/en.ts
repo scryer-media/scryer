@@ -15143,6 +15143,7 @@ const en: LocaleDictionary = {
   "qualityProfiles.library.heading": "Additional quality profiles",
   "qualityProfiles.library.help":
     "Titles in this library also keep a file for each quality profile added here, next to the main one in the title's folder. The rename template must include {quality_profile}.",
+  "qualityProfiles.library.openRenaming": "Open the rename template",
   "qualityProfiles.library.loadFailed":
     "Could not load the additional quality profiles.",
   "qualityProfiles.library.profileLabel": "Quality profile",

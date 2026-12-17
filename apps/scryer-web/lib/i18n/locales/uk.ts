@@ -15480,6 +15480,7 @@ const uk: LocaleDictionary = {
   "qualityProfiles.library.heading": "Додаткові профілі якості",
   "qualityProfiles.library.help":
     "Тайтли в цій бібліотеці також зберігають файл для кожного доданого тут профілю якості, поруч з основним у папці тайтлу. Шаблон перейменування має містити {quality_profile}.",
+  "qualityProfiles.library.openRenaming": "Відкрити шаблон перейменування",
   "qualityProfiles.library.loadFailed":
     "Не вдалося завантажити додаткові профілі якості.",
   "qualityProfiles.library.profileLabel": "Профіль якості",

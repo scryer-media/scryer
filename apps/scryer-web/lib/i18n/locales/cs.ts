@@ -15244,6 +15244,7 @@ const cs: LocaleDictionary = {
   "qualityProfiles.library.heading": "Doplňkové profily kvality",
   "qualityProfiles.library.help":
     "Tituly v této knihovně uchovávají také soubor pro každý zde přidaný profil kvality, vedle hlavního ve složce titulu. Šablona přejmenování musí obsahovat {quality_profile}.",
+  "qualityProfiles.library.openRenaming": "Otevřít šablonu přejmenování",
   "qualityProfiles.library.loadFailed":
     "Doplňkové profily kvality se nepodařilo načíst.",
   "qualityProfiles.library.profileLabel": "Profil kvality",

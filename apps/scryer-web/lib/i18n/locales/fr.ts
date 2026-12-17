@@ -15765,6 +15765,7 @@ const fr: LocaleDictionary = {
   "qualityProfiles.library.heading": "Profils de qualité supplémentaires",
   "qualityProfiles.library.help":
     "Les titres de cette bibliothèque gardent aussi un fichier pour chaque profil de qualité ajouté ici, à côté du principal dans le dossier du titre. Le modèle de renommage doit inclure {quality_profile}.",
+  "qualityProfiles.library.openRenaming": "Ouvrir le modèle de renommage",
   "qualityProfiles.library.loadFailed":
     "Impossible de charger les profils de qualité supplémentaires.",
   "qualityProfiles.library.profileLabel": "Profil de qualité",

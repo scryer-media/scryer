@@ -15602,6 +15602,7 @@ const ru: LocaleDictionary = {
   "qualityProfiles.library.heading": "Дополнительные профили качества",
   "qualityProfiles.library.help":
     "Тайтлы этой библиотеки также хранят по файлу для каждого добавленного здесь профиля качества, рядом с основным в папке тайтла. Шаблон переименования должен содержать {quality_profile}.",
+  "qualityProfiles.library.openRenaming": "Открыть шаблон переименования",
   "qualityProfiles.library.loadFailed":
     "Не удалось загрузить дополнительные профили качества.",
   "qualityProfiles.library.profileLabel": "Профиль качества",

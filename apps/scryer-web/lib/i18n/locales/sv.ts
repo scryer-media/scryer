@@ -15493,6 +15493,7 @@ const sv: LocaleDictionary = {
   "qualityProfiles.library.heading": "Ytterligare kvalitetsprofiler",
   "qualityProfiles.library.help":
     "Titlar i det här biblioteket håller också en fil för varje kvalitetsprofil som läggs till här, bredvid den huvudsakliga i titelns mapp. Namnbytesmallen måste innehålla {quality_profile}.",
+  "qualityProfiles.library.openRenaming": "Öppna mallen för namnbyte",
   "qualityProfiles.library.loadFailed":
     "Det gick inte att läsa in de ytterligare kvalitetsprofilerna.",
   "qualityProfiles.library.profileLabel": "Kvalitetsprofil",

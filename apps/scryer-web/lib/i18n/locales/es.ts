@@ -15702,6 +15702,7 @@ const es: LocaleDictionary = {
   "qualityProfiles.library.heading": "Perfiles de calidad adicionales",
   "qualityProfiles.library.help":
     "Los títulos de esta biblioteca también guardan un archivo para cada perfil de calidad añadido aquí, junto al principal en la carpeta del título. La plantilla de renombrado debe incluir {quality_profile}.",
+  "qualityProfiles.library.openRenaming": "Abrir la plantilla de renombrado",
   "qualityProfiles.library.loadFailed":
     "No se pudieron cargar los perfiles de calidad adicionales.",
   "qualityProfiles.library.profileLabel": "Perfil de calidad",

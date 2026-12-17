@@ -15394,6 +15394,7 @@ const fi: LocaleDictionary = {
   "qualityProfiles.library.heading": "Lisälaatuprofiilit",
   "qualityProfiles.library.help":
     "Tämän kirjaston nimikkeet säilyttävät myös tiedoston jokaiselle tässä lisätylle laatuprofiilille pääasiallisen rinnalla nimikkeen kansiossa. Uudelleennimeämismallin on sisällettävä {quality_profile}.",
+  "qualityProfiles.library.openRenaming": "Avaa uudelleennimeämisen malli",
   "qualityProfiles.library.loadFailed": "Lisälaatuprofiileja ei voitu ladata.",
   "qualityProfiles.library.profileLabel": "Laatuprofiili",
   "qualityProfiles.library.remove": "Poista: {{name}}",

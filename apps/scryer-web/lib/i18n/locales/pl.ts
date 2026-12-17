@@ -15567,6 +15567,7 @@ const pl: LocaleDictionary = {
   "qualityProfiles.library.heading": "Dodatkowe profile jakości",
   "qualityProfiles.library.help":
     "Tytuły w tej bibliotece przechowują też plik dla każdego dodanego tu profilu jakości, obok głównego, w folderze tytułu. Szablon zmiany nazw musi zawierać {quality_profile}.",
+  "qualityProfiles.library.openRenaming": "Otwórz szablon zmiany nazwy",
   "qualityProfiles.library.loadFailed":
     "Nie udało się wczytać dodatkowych profili jakości.",
   "qualityProfiles.library.profileLabel": "Profil jakości",

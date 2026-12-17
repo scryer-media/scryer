@@ -13917,6 +13917,7 @@ const zh_TW: LocaleDictionary = {
   "qualityProfiles.library.heading": "附加品質設定檔",
   "qualityProfiles.library.help":
     "此媒體庫中的作品也會為這裡新增的每個品質設定檔各保留一個檔案，與主檔案一起放在作品的資料夾中。重新命名模板必須包含 {quality_profile}。",
+  "qualityProfiles.library.openRenaming": "開啟重新命名模板",
   "qualityProfiles.library.loadFailed": "無法載入附加品質設定檔。",
   "qualityProfiles.library.profileLabel": "品質設定檔",
   "qualityProfiles.library.remove": "移除 {{name}}",

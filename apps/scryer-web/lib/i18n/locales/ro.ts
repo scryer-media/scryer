@@ -15748,6 +15748,7 @@ const ro: LocaleDictionary = {
   "qualityProfiles.library.heading": "Profiluri de calitate suplimentare",
   "qualityProfiles.library.help":
     "Titlurile din această bibliotecă păstrează și câte un fișier pentru fiecare profil de calitate adăugat aici, lângă cel principal, în folderul titlului. Șablonul de redenumire trebuie să includă {quality_profile}.",
+  "qualityProfiles.library.openRenaming": "Deschide șablonul de redenumire",
   "qualityProfiles.library.loadFailed":
     "Profilurile de calitate suplimentare nu au putut fi încărcate.",
   "qualityProfiles.library.profileLabel": "Profil de calitate",

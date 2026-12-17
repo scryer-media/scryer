@@ -15462,6 +15462,7 @@ const sr: LocaleDictionary = {
   "qualityProfiles.library.heading": "Додатни профили квалитета",
   "qualityProfiles.library.help":
     "Наслови у овој библиотеци чувају и по једну датотеку за сваки профил квалитета додат овде, поред главне у фасцикли наслова. Шаблон преименовања мора да садржи {quality_profile}.",
+  "qualityProfiles.library.openRenaming": "Отвори шаблон преименовања",
   "qualityProfiles.library.loadFailed":
     "Додатни профили квалитета нису могли да се учитају.",
   "qualityProfiles.library.profileLabel": "Профил квалитета",

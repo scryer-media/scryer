@@ -15053,6 +15053,7 @@ const ko: LocaleDictionary = {
   "qualityProfiles.library.heading": "추가 품질 프로필",
   "qualityProfiles.library.help":
     "이 라이브러리의 타이틀은 여기에 추가한 품질 프로필마다 파일을 하나씩 더 보관하며, 타이틀 폴더에서 기본 파일 옆에 둡니다. 이름 변경 템플릿에 {quality_profile}이(가) 있어야 합니다.",
+  "qualityProfiles.library.openRenaming": "이름 변경 템플릿 열기",
   "qualityProfiles.library.loadFailed":
     "추가 품질 프로필을 불러오지 못했습니다.",
   "qualityProfiles.library.profileLabel": "품질 프로필",

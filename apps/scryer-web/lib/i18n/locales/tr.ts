@@ -15191,6 +15191,7 @@ const tr: LocaleDictionary = {
   "qualityProfiles.library.heading": "Ek kalite profilleri",
   "qualityProfiles.library.help":
     "Bu kitaplıktaki yapımlar, burada eklenen her kalite profili için de yapımın klasöründe ana dosyanın yanında bir dosya tutar. Yeniden adlandırma şablonu {quality_profile} içermelidir.",
+  "qualityProfiles.library.openRenaming": "Yeniden adlandırma şablonunu aç",
   "qualityProfiles.library.loadFailed": "Ek kalite profilleri yüklenemedi.",
   "qualityProfiles.library.profileLabel": "Kalite profili",
   "qualityProfiles.library.remove": "Kaldır: {{name}}",

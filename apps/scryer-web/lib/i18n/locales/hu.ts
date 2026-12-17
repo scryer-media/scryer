@@ -15457,6 +15457,7 @@ const hu: LocaleDictionary = {
   "qualityProfiles.library.heading": "További minőségi profilok",
   "qualityProfiles.library.help":
     "A könyvtár címei minden itt hozzáadott minőségi profilhoz is tartanak egy fájlt, a fő fájl mellett a cím mappájában. Az átnevezési sablonnak tartalmaznia kell a {quality_profile} tokent.",
+  "qualityProfiles.library.openRenaming": "Átnevezési sablon megnyitása",
   "qualityProfiles.library.loadFailed":
     "Nem sikerült betölteni a további minőségi profilokat.",
   "qualityProfiles.library.profileLabel": "Minőségi profil",

@@ -15437,6 +15437,7 @@ const ja: LocaleDictionary = {
   "qualityProfiles.library.heading": "追加の品質プロファイル",
   "qualityProfiles.library.help":
     "このライブラリのタイトルは、ここで追加した品質プロファイルごとにもファイルを1つ保持し、タイトルのフォルダでメインのファイルの隣に置きます。リネームテンプレートに {quality_profile} が必要です。",
+  "qualityProfiles.library.openRenaming": "リネームテンプレートを開く",
   "qualityProfiles.library.loadFailed":
     "追加の品質プロファイルを読み込めませんでした。",
   "qualityProfiles.library.profileLabel": "品質プロファイル",

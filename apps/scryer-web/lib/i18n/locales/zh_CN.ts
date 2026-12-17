@@ -13885,6 +13885,7 @@ const zh_CN: LocaleDictionary = {
   "qualityProfiles.library.heading": "附加质量配置文件",
   "qualityProfiles.library.help":
     "此媒体库中的作品还会为这里添加的每个质量配置文件各保留一个文件，与主文件一起放在作品的文件夹中。重命名模板必须包含 {quality_profile}。",
+  "qualityProfiles.library.openRenaming": "打开重命名模板",
   "qualityProfiles.library.loadFailed": "无法加载附加质量配置文件。",
   "qualityProfiles.library.profileLabel": "质量配置文件",
   "qualityProfiles.library.remove": "移除 {{name}}",

@@ -15437,6 +15437,7 @@ const da: LocaleDictionary = {
   "qualityProfiles.library.heading": "Ekstra kvalitetsprofiler",
   "qualityProfiles.library.help":
     "Titler i dette bibliotek har også en fil for hver kvalitetsprofil, der tilføjes her, ved siden af hovedprofilens fil i titlens mappe. Omdøbningsskabelonen skal indeholde {quality_profile}.",
+  "qualityProfiles.library.openRenaming": "Åbn omdøbningsskabelonen",
   "qualityProfiles.library.loadFailed":
     "Kunne ikke indlæse de ekstra kvalitetsprofiler.",
   "qualityProfiles.library.profileLabel": "Kvalitetsprofil",

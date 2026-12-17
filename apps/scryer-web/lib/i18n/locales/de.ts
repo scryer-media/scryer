@@ -15648,6 +15648,7 @@ const de: LocaleDictionary = {
   "qualityProfiles.library.heading": "Zusätzliche Qualitätsprofile",
   "qualityProfiles.library.help":
     "Titel in dieser Bibliothek behalten zusätzlich eine Datei für jedes hier hinzugefügte Qualitätsprofil, neben der Hauptdatei im Ordner des Titels. Die Umbenennungsvorlage muss {quality_profile} enthalten.",
+  "qualityProfiles.library.openRenaming": "Umbenennungsvorlage öffnen",
   "qualityProfiles.library.loadFailed":
     "Die zusätzlichen Qualitätsprofile konnten nicht geladen werden.",
   "qualityProfiles.library.profileLabel": "Qualitätsprofil",

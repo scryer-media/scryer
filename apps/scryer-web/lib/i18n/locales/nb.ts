@@ -15466,6 +15466,7 @@ const nb: LocaleDictionary = {
   "qualityProfiles.library.heading": "Ekstra kvalitetsprofiler",
   "qualityProfiles.library.help":
     "Titler i dette biblioteket har også en fil for hver kvalitetsprofil som legges til her, ved siden av hovedfilen i tittelens mappe. Navnemalen må inneholde {quality_profile}.",
+  "qualityProfiles.library.openRenaming": "Åpne navnemalen",
   "qualityProfiles.library.loadFailed":
     "Kunne ikke laste inn de ekstra kvalitetsprofilene.",
   "qualityProfiles.library.profileLabel": "Kvalitetsprofil",

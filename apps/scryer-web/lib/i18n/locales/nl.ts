@@ -15504,6 +15504,7 @@ const nl: LocaleDictionary = {
   "qualityProfiles.library.heading": "Extra kwaliteitsprofielen",
   "qualityProfiles.library.help":
     "Titels in deze bibliotheek bewaren ook een bestand voor elk hier toegevoegd kwaliteitsprofiel, naast het hoofdbestand in de map van de titel. De template voor hernoemen moet {quality_profile} bevatten.",
+  "qualityProfiles.library.openRenaming": "Template voor hernoemen openen",
   "qualityProfiles.library.loadFailed":
     "Kan de extra kwaliteitsprofielen niet laden.",
   "qualityProfiles.library.profileLabel": "Kwaliteitsprofiel",

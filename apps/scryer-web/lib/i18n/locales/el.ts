@@ -15780,6 +15780,7 @@ const el: LocaleDictionary = {
   "qualityProfiles.library.heading": "Πρόσθετα προφίλ ποιότητας",
   "qualityProfiles.library.help":
     "Οι τίτλοι αυτής της βιβλιοθήκης διατηρούν επίσης ένα αρχείο για κάθε προφίλ ποιότητας που προστίθεται εδώ, δίπλα στο κύριο, στον φάκελο του τίτλου. Το πρότυπο μετονομασίας πρέπει να περιλαμβάνει το {quality_profile}.",
+  "qualityProfiles.library.openRenaming": "Άνοιγμα προτύπου μετονομασίας",
   "qualityProfiles.library.loadFailed":
     "Δεν ήταν δυνατή η φόρτωση των πρόσθετων προφίλ ποιότητας.",
   "qualityProfiles.library.profileLabel": "Προφίλ ποιότητας",
