@@ -1025,9 +1025,18 @@ fn build_subtitle_downloaded_notification(data: &SubtitleDownloadedEventData) ->
         language: data.language.clone(),
         ..Default::default()
     });
+    // Media servers refresh the paths in `media_updates`; the subtitle file is
+    // the one that changed.
     payload.file = Some(NotificationFilePayload {
         primary_path: data.subtitle_path.clone(),
-        media_updates: Vec::new(),
+        media_updates: data
+            .subtitle_path
+            .iter()
+            .map(|path| NotificationMediaUpdatePayload {
+                path: path.clone(),
+                update_type: NotificationMediaUpdateTypePayload::Created,
+            })
+            .collect(),
     });
     BuiltNotification { payload }
 }
@@ -4141,6 +4150,32 @@ mod tests {
             "Submitted media request for 'Fixture Film'.\nKids: Check the rating\nBig files: Short lease set"
         );
     }
+
+    #[test]
+    fn subtitle_downloaded_notification_asks_media_servers_to_refresh_the_subtitle() {
+        let built = build_subtitle_downloaded_notification(&SubtitleDownloadedEventData {
+            title: title_context("Fixture Show", MediaFacet::Series),
+            subtitle_path: Some("/library/Fixture Show/S01E01.eng.srt".to_string()),
+            language: Some("eng".to_string()),
+            provider: Some("fixture-provider".to_string()),
+            media_file_id: None,
+            episode_ids: Vec::new(),
+            sync_applied: None,
+            sync_offset_ms: None,
+        });
+        let file = built.payload.file.expect("file payload");
+        assert_eq!(
+            file.primary_path.as_deref(),
+            Some("/library/Fixture Show/S01E01.eng.srt")
+        );
+        assert_eq!(file.media_updates.len(), 1);
+        assert_eq!(file.media_updates[0].path, "/library/Fixture Show/S01E01.eng.srt");
+        assert!(matches!(
+            file.media_updates[0].update_type,
+            NotificationMediaUpdateTypePayload::Created
+        ));
+    }
+
 }
 
 #[cfg(test)]
