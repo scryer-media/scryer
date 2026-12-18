@@ -951,6 +951,7 @@ pub fn from_provider_type(
             .map(plugin_config_field_payload)
             .collect(),
         dynamic_config_trigger_keys: Vec::new(),
+        host_fs_required: false,
     }
 }
 

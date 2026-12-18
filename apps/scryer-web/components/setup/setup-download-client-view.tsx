@@ -35,7 +35,7 @@ import {
   downloadClientConnectionTestBlocker,
   hasMissingRequiredDownloadClientConfigValue,
   isBetaDownloadClientType,
-  isHostlessDownloadClientType,
+  isHostlessDownloadClient,
   localizedDownloadClientConfigFields,
 } from "@/lib/utils/download-clients";
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
@@ -114,7 +114,10 @@ export function SetupDownloadClientView({
     React.useState(() => draft.remotePathMappings.trim().length > 0);
   const normalizedClientType = draft.clientType.trim().toLowerCase();
   // Rendered as Settings renders them; a hostless client has no address.
-  const isHostless = isHostlessDownloadClientType(normalizedClientType);
+  const isHostless = isHostlessDownloadClient(
+    normalizedClientType,
+    downloadClientTypeOptions,
+  );
   const dynamicConfigFields = localizedDownloadClientConfigFields(
     normalizedClientType,
     configFields,
@@ -156,7 +159,7 @@ export function SetupDownloadClientView({
   }, [areRemotePathMappingsValid, draft.remotePathMappings]);
 
   const canTest =
-    downloadClientConnectionTestBlocker(draft) === null &&
+    downloadClientConnectionTestBlocker(draft, isHostless) === null &&
     !hasMissingRequiredDownloadClientConfigValue(draft, configFields) &&
     areRemotePathMappingsValid;
   const canProceed = saved && areRemotePathMappingsValid;

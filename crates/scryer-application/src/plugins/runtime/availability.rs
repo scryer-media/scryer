@@ -62,6 +62,17 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
+    /// Whether a download-client provider type works through folders on
+    /// Scryer's host rather than a server, as its plugin declares.
+    pub fn download_client_provider_requires_host_fs(&self, provider_type: &str) -> bool {
+        self.services
+            .integrations
+            .download_client_plugin_provider
+            .available()
+            .is_some_and(|provider| provider.host_fs_required_for_provider(provider_type))
+    }
+}
+impl AppUseCase {
     /// Probe a download client. When the test names a stored client and the
     /// client answers, its failure run ends the way an answering refresh ends
     /// it, so a corrected client is routed again without waiting out its

@@ -15322,6 +15322,11 @@ pub trait DownloadClientPluginProvider: Send + Sync {
     fn accepted_inputs_for_provider(&self, _provider_type: &str) -> Vec<String> {
         vec![]
     }
+    /// Whether the plugin declared `host_fs_required`: it works through
+    /// folders on Scryer's host rather than a server.
+    fn host_fs_required_for_provider(&self, _provider_type: &str) -> bool {
+        false
+    }
     /// The `http` capability block a download-client plugin declared, when
     /// it accepts HTTP-family releases.
     fn http_capabilities_for_provider(

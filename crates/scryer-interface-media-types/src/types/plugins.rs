@@ -564,6 +564,10 @@ pub struct ProviderTypePayload {
     /// whenever one of these values changes. Empty when the provider adds no
     /// fields.
     pub dynamic_config_trigger_keys: Vec<String>,
+    /// Download clients only: the client works through folders on Scryer's
+    /// host rather than a server, so it takes no address. False for every
+    /// other provider type.
+    pub host_fs_required: bool,
 }
 
 #[derive(SimpleObject, Clone)]

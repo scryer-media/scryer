@@ -28917,6 +28917,12 @@ type ProviderTypePayload {
 	fields.
 	"""
 	dynamicConfigTriggerKeys: [String!]!
+	"""
+	Download clients only: the client works through folders on Scryer's
+	host rather than a server, so it takes no address. False for every
+	other provider type.
+	"""
+	hostFsRequired: Boolean!
 }
 
 """

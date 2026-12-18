@@ -169,6 +169,9 @@ export type ProviderTypeInfo = {
   /// Static field keys whose values decide extra fields the plugin adds.
   /// Empty (or absent on hand-built records) when it adds none.
   dynamicConfigTriggerKeys?: string[];
+  /// Download clients only: works through folders on Scryer's host, so it
+  /// takes no address. Absent on other provider types.
+  hostFsRequired?: boolean;
 };
 
 /// Which of a provider's declared fields the form offers.

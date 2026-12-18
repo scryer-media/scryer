@@ -17,6 +17,7 @@ import {
   buildDownloadClientTypeOptions,
   defaultDownloadClientConfigValuesForFields,
   ensureDownloadClientTypeOption,
+  isHostlessDownloadClient,
   normalizeDownloadClientType,
   setupWizardDownloadClientTypeOptions,
 } from "@/lib/utils/download-clients";
@@ -89,6 +90,10 @@ export function useDownloadClientSetup({
       )?.configFields ?? [],
     [dcDraft.clientType, dcTypeOptions],
   );
+  const selectedDcIsHostless = isHostlessDownloadClient(
+    dcDraft.clientType,
+    dcTypeOptions,
+  );
 
   useEffect(() => {
     if (selectedDcConfigFields.length === 0) {
@@ -158,7 +163,11 @@ export function useDownloadClientSetup({
     try {
       const { data, error } = await client
         .mutation(testDownloadClientConnectionMutation, {
-          input: setupDownloadClientTestInput(dcDraft, selectedDcConfigFields),
+          input: setupDownloadClientTestInput(
+            dcDraft,
+            selectedDcConfigFields,
+            selectedDcIsHostless,
+          ),
         })
         .toPromise();
       if (error) throw error;
@@ -172,7 +181,7 @@ export function useDownloadClientSetup({
     } finally {
       setDcTesting(false);
     }
-  }, [client, dcDraft, selectedDcConfigFields]);
+  }, [client, dcDraft, selectedDcConfigFields, selectedDcIsHostless]);
 
   // ── Download client save ────────────────────────────────────────────
   const saveDownloadClient = useCallback(async () => {
@@ -181,6 +190,7 @@ export function useDownloadClientSetup({
     const input = setupDownloadClientCreateInput(
       dcDraft,
       selectedDcConfigFields,
+      selectedDcIsHostless,
     );
     const { name } = input;
     try {
@@ -228,7 +238,7 @@ export function useDownloadClientSetup({
     } finally {
       setDcSaving(false);
     }
-  }, [client, dcDraft, selectedDcConfigFields, t]);
+  }, [client, dcDraft, selectedDcConfigFields, selectedDcIsHostless, t]);
 
   const handleDcTestAndSave = useCallback(async () => {
     setDcTesting(true);
@@ -237,7 +247,11 @@ export function useDownloadClientSetup({
     try {
       const { data, error } = await client
         .mutation(testDownloadClientConnectionMutation, {
-          input: setupDownloadClientTestInput(dcDraft, selectedDcConfigFields),
+          input: setupDownloadClientTestInput(
+            dcDraft,
+            selectedDcConfigFields,
+            selectedDcIsHostless,
+          ),
         })
         .toPromise();
       if (error) throw error;
@@ -260,7 +274,14 @@ export function useDownloadClientSetup({
       );
       setDcTesting(false);
     }
-  }, [client, dcDraft, saveDownloadClient, selectedDcConfigFields, t]);
+  }, [
+    client,
+    dcDraft,
+    saveDownloadClient,
+    selectedDcConfigFields,
+    selectedDcIsHostless,
+    t,
+  ]);
 
   return {
     dcDraft,

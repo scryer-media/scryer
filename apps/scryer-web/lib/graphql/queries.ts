@@ -3011,6 +3011,7 @@ export const proxyConfigsQuery = `query ProxyConfigs {
 
 export const downloadClientProviderTypesQuery = `query DownloadClientProviderTypes {
   downloadClientProviderTypes {${PROVIDER_TYPE_FIELDS}
+    hostFsRequired
   }
 }`;
 
@@ -3424,6 +3425,7 @@ export const downloadClientsInitQuery = `query DownloadClientsInit {
   downloadClientConfigs {${settingsDownloadClientFieldSelection}
   }
   downloadClientProviderTypes {${PROVIDER_TYPE_FIELDS}
+    hostFsRequired
   }
   proxyConfigs {${proxyConfigFieldSelection}
   }
@@ -3459,6 +3461,7 @@ export const indexersInitQuery = `query IndexersInit($providerType: String) {
 
 export const setupWizardProviderTypesInitQuery = `query SetupWizardProviderTypesInit {
   downloadClientProviderTypes {${PROVIDER_TYPE_FIELDS}
+    hostFsRequired
   }
   indexerProviderTypes {${PROVIDER_TYPE_FIELDS}
   }

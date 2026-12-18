@@ -5648,16 +5648,20 @@ impl AcquisitionQueries {
         Ok(provider_types
             .into_iter()
             .map(|(pt, name, fields, default_base_url)| {
-                from_provider_type(
-                    pt,
-                    name,
-                    fields,
-                    default_base_url,
-                    Vec::new(),
-                    Vec::new(),
-                    Vec::new(),
-                    false,
-                )
+                let host_fs_required = app.download_client_provider_requires_host_fs(&pt);
+                ProviderTypePayload {
+                    host_fs_required,
+                    ..from_provider_type(
+                        pt,
+                        name,
+                        fields,
+                        default_base_url,
+                        Vec::new(),
+                        Vec::new(),
+                        Vec::new(),
+                        false,
+                    )
+                }
             })
             .collect())
     }
