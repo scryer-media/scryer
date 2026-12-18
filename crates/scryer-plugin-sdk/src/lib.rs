@@ -47,7 +47,7 @@ pub use notification::{
     PluginNotificationTargetResult, coalesce_media_updates, rich_embed_from_request,
     to_script_environment, to_webhook_json,
 };
-pub const SDK_VERSION: &str = "3.22.0";
+pub const SDK_VERSION: &str = "3.23.0";
 
 pub fn current_sdk_constraint() -> String {
     legacy_sdk_constraint(SDK_VERSION)
@@ -1038,6 +1038,217 @@ pub struct SubtitleCapabilities {
     pub supported_languages: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sync: Option<SubtitleSyncCapabilities>,
+    /// What a generator consumes. Empty means a media file, which is what
+    /// every generator before SDK 3.23.0 takes. The host never hands a
+    /// generator an input of a kind it does not list here.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub generator_inputs: Vec<SubtitleGeneratorInputKind>,
+    /// The image subtitle codecs a generator that lists
+    /// [`SubtitleGeneratorInputKind::ImageSubtitleStream`] reads.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub image_subtitle_codecs: Vec<SubtitleImageCodec>,
+    /// Files the host fetches once, verifies, caches and stages read-only for
+    /// a generate call, such as recognition models. The host stages only the
+    /// resources that serve the request's language and lists them in
+    /// [`SubtitlePluginGenerateRequest::resources`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub generator_resources: Vec<PluginResource>,
+    /// The plugin answers [`command::PluginSubtitleCommand::Cleanup`]: it
+    /// repairs recognition errors in a text subtitle. Added in SDK 3.23.0.
+    #[serde(default)]
+    pub supports_text_cleanup: bool,
+    /// The languages cleanup has rules for, as ISO 639-2/B codes. Empty with
+    /// `supports_text_cleanup` means the plugin takes any language.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub text_cleanup_languages: Vec<String>,
+}
+
+impl SubtitleCapabilities {
+    /// The input kinds a generator takes, with the pre-3.23 default applied.
+    pub fn generator_input_kinds(&self) -> Vec<SubtitleGeneratorInputKind> {
+        if self.generator_inputs.is_empty() {
+            vec![SubtitleGeneratorInputKind::MediaFile]
+        } else {
+            self.generator_inputs.clone()
+        }
+    }
+
+    /// Whether a generator takes an image subtitle stream in `codec`.
+    pub fn generates_from_image_codec(&self, codec: SubtitleImageCodec) -> bool {
+        self.generator_inputs
+            .contains(&SubtitleGeneratorInputKind::ImageSubtitleStream)
+            && self.image_subtitle_codecs.contains(&codec)
+    }
+}
+
+/// What a subtitle generator reads. Added in SDK 3.23.0.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SubtitleGeneratorInputKind {
+    /// A video or audio file, for example for speech recognition.
+    #[default]
+    MediaFile,
+    /// One image subtitle track, extracted by the host into its codec's own
+    /// stream format (see [`SubtitleImageCodec`]).
+    ImageSubtitleStream,
+}
+
+/// An image subtitle codec a generator can read. Added in SDK 3.23.0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SubtitleImageCodec {
+    /// Blu-ray Presentation Graphic Stream, staged as a `.sup` file: the
+    /// track's segments, each with its `PG` header and 90 kHz timestamps.
+    Pgs,
+    /// DVD subpictures. Staged as a packet stream: repeated records of an
+    /// 8-byte big-endian presentation time in milliseconds, a 4-byte
+    /// big-endian length and that many bytes of one complete SPU packet (with
+    /// its control sequences). The track's `.idx`-style header text (palette,
+    /// frame size) is staged beside it and named by
+    /// [`SubtitleGeneratorInputRef::codec_header_path`].
+    Vobsub,
+    /// DVB subtitles (ETSI EN 300 743). Declared for later use; no host stages
+    /// this codec yet.
+    DvbSubtitle,
+}
+
+/// A file a plugin needs the host to fetch and cache for it. Added in SDK
+/// 3.23.0.
+///
+/// The host downloads `url` once into a cache it owns, refuses it unless its
+/// size is `size_bytes` and its BLAKE3 hash is `blake3`, and only then stages
+/// it read-only for the plugin. A changed file needs a new `id` or hash.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PluginResource {
+    /// Stable name, unique within the plugin: lowercase ASCII letters, digits,
+    /// `.`, `_` and `-`, at most 64 characters. The staged file takes this
+    /// name.
+    pub id: String,
+    /// Where the host fetches the file. `https` only.
+    pub url: String,
+    /// The file's BLAKE3 hash, 64 lowercase hex characters.
+    pub blake3: String,
+    /// The file's exact size in bytes.
+    pub size_bytes: u64,
+    /// The languages this resource serves, as ISO 639-2/B codes (`eng`,
+    /// `fre`). Empty means every request needs it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub languages: Vec<String>,
+}
+
+/// The largest resource a plugin may declare: 4 GiB.
+pub const MAX_PLUGIN_RESOURCE_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+/// The most resources one plugin may declare.
+pub const MAX_PLUGIN_RESOURCES: usize = 512;
+
+/// Why a declared [`PluginResource`] is not acceptable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PluginResourceIssue {
+    InvalidId,
+    DuplicateId,
+    TooMany,
+    UrlNotHttps,
+    InvalidBlake3,
+    InvalidSize,
+    InvalidLanguage,
+}
+
+impl PluginResource {
+    /// Checks one declaration on its own.
+    pub fn validate(&self) -> Result<(), PluginResourceIssue> {
+        let id_ok = !self.id.is_empty()
+            && self.id.len() <= 64
+            && self.id != "."
+            && self.id != ".."
+            && self.id.bytes().all(|b| {
+                b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-')
+            });
+        if !id_ok {
+            return Err(PluginResourceIssue::InvalidId);
+        }
+        let url = self.url.trim();
+        if url != self.url
+            || !url.starts_with("https://")
+            || url.len() <= "https://".len()
+            || url.len() > 2048
+        {
+            return Err(PluginResourceIssue::UrlNotHttps);
+        }
+        if self.blake3.len() != 64
+            || !self
+                .blake3
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        {
+            return Err(PluginResourceIssue::InvalidBlake3);
+        }
+        if self.size_bytes == 0 || self.size_bytes > MAX_PLUGIN_RESOURCE_BYTES {
+            return Err(PluginResourceIssue::InvalidSize);
+        }
+        if self.languages.iter().any(|language| {
+            language.is_empty()
+                || language.len() > 16
+                || !language
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        }) {
+            return Err(PluginResourceIssue::InvalidLanguage);
+        }
+        Ok(())
+    }
+
+    /// Whether this resource serves a request in `language` (ISO 639-2/B).
+    pub fn serves_language(&self, language: &str) -> bool {
+        self.languages.is_empty()
+            || self
+                .languages
+                .iter()
+                .any(|candidate| candidate.eq_ignore_ascii_case(language))
+    }
+}
+
+/// Checks a plugin's whole resource list: each entry, the count and that ids
+/// are unique.
+pub fn validate_plugin_resources(
+    resources: &[PluginResource],
+) -> Result<(), (usize, PluginResourceIssue)> {
+    if resources.len() > MAX_PLUGIN_RESOURCES {
+        return Err((MAX_PLUGIN_RESOURCES, PluginResourceIssue::TooMany));
+    }
+    let mut seen = std::collections::HashSet::with_capacity(resources.len());
+    for (index, resource) in resources.iter().enumerate() {
+        resource.validate().map_err(|issue| (index, issue))?;
+        if !seen.insert(resource.id.as_str()) {
+            return Err((index, PluginResourceIssue::DuplicateId));
+        }
+    }
+    Ok(())
+}
+
+/// A resource the host staged for one call. Added in SDK 3.23.0.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct StagedPluginResource {
+    /// The [`PluginResource::id`] it was declared with.
+    pub id: String,
+    /// Where the plugin reads it, in the guest's `/`-separated spelling.
+    pub path: PathBuf,
+    pub size_bytes: u64,
+    pub blake3: String,
+}
+
+/// The subtitle track a generator input came from. Added in SDK 3.23.0.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SubtitleGeneratorTrack {
+    /// The track's language tag as stored in the container, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    /// The track's title as stored in the container, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub forced: bool,
+    #[serde(default)]
+    pub hearing_impaired: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
@@ -1951,6 +2162,22 @@ pub struct SubtitleGeneratorInputRef {
     pub duration_seconds: i64,
     pub size_bytes: i64,
     pub checksum: String,
+    /// What `path` holds. Added in SDK 3.23.0; absent means a media file.
+    #[serde(default)]
+    pub kind: SubtitleGeneratorInputKind,
+    /// The codec of an image subtitle stream input.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_codec: Option<SubtitleImageCodec>,
+    /// The track an image subtitle stream input was extracted from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub track: Option<SubtitleGeneratorTrack>,
+    /// A second staged file with the codec's header, for codecs that keep one
+    /// apart from the stream (the VobSub `.idx` text). Guest spelling.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub codec_header_path: Option<PathBuf>,
+    /// The size of the file at `codec_header_path`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub codec_header_size_bytes: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -1961,6 +2188,43 @@ pub struct SubtitlePluginGenerateRequest {
     pub input: SubtitleGeneratorInputRef,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub languages: Vec<String>,
+    /// The declared resources the host staged for this call. Added in SDK
+    /// 3.23.0.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub resources: Vec<StagedPluginResource>,
+}
+
+/// Where the subtitle handed to cleanup came from. Added in SDK 3.23.0.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SubtitleCleanupSource {
+    /// Text recognised from an image subtitle.
+    #[default]
+    Ocr,
+    /// A subtitle downloaded from a catalog provider.
+    Download,
+}
+
+/// A text subtitle to repair. Added in SDK 3.23.0.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SubtitlePluginCleanupRequest {
+    pub content_base64: String,
+    /// The subtitle format, for example `srt`.
+    pub format: String,
+    /// The subtitle's language, ISO 639-2/B.
+    pub language: String,
+    #[serde(default)]
+    pub source: SubtitleCleanupSource,
+}
+
+/// The repaired subtitle. Added in SDK 3.23.0.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct SubtitlePluginCleanupResponse {
+    pub content_base64: String,
+    pub format: String,
+    /// How many replacements were made.
+    #[serde(default)]
+    pub changes: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -6281,3 +6545,134 @@ mod tests {
 
 #[cfg(test)]
 mod nab_contract_tests;
+
+#[cfg(test)]
+mod generator_contract_tests {
+    use super::*;
+
+    fn model(id: &str) -> PluginResource {
+        PluginResource {
+            id: id.to_string(),
+            url: "https://models.example.test/synthetic.bin".to_string(),
+            blake3: "a".repeat(64),
+            size_bytes: 1024,
+            languages: vec!["eng".to_string()],
+        }
+    }
+
+    #[test]
+    fn a_generator_without_input_kinds_takes_a_media_file() {
+        let capabilities: SubtitleCapabilities =
+            serde_json::from_str(r#"{"mode":"generator"}"#).unwrap();
+        assert_eq!(
+            capabilities.generator_input_kinds(),
+            vec![SubtitleGeneratorInputKind::MediaFile]
+        );
+        assert!(!capabilities.generates_from_image_codec(SubtitleImageCodec::Pgs));
+        let value = serde_json::to_value(&capabilities).unwrap();
+        for field in [
+            "generator_inputs",
+            "image_subtitle_codecs",
+            "generator_resources",
+        ] {
+            assert!(value.get(field).is_none(), "{field} is omitted when empty");
+        }
+    }
+
+    #[test]
+    fn an_image_generator_names_its_codec() {
+        let capabilities: SubtitleCapabilities = serde_json::from_str(
+            r#"{"mode":"generator","generator_inputs":["image_subtitle_stream"],"image_subtitle_codecs":["pgs"]}"#,
+        )
+        .unwrap();
+        assert!(capabilities.generates_from_image_codec(SubtitleImageCodec::Pgs));
+        assert_eq!(
+            capabilities.generator_input_kinds(),
+            vec![SubtitleGeneratorInputKind::ImageSubtitleStream]
+        );
+    }
+
+    #[test]
+    fn a_pre_3_23_generate_request_reads_as_a_media_file_without_resources() {
+        let request: SubtitlePluginGenerateRequest = serde_json::from_str(
+            r#"{"media_kind":"movie","input":{"path":"/input/a.mkv","mime_type":"video/x-matroska","duration_seconds":60,"size_bytes":10,"checksum":"x"}}"#,
+        )
+        .unwrap();
+        assert_eq!(request.input.kind, SubtitleGeneratorInputKind::MediaFile);
+        assert!(request.input.image_codec.is_none());
+        assert!(request.input.track.is_none());
+        assert!(request.resources.is_empty());
+    }
+
+    #[test]
+    fn resource_declarations_are_checked() {
+        assert_eq!(model("eng.traineddata").validate(), Ok(()));
+        for bad_id in ["", "..", "Eng", "a/b", &"x".repeat(65)] {
+            assert_eq!(
+                model(bad_id).validate(),
+                Err(PluginResourceIssue::InvalidId),
+                "{bad_id:?}"
+            );
+        }
+        let mut http = model("m");
+        http.url = "http://models.example.test/m".to_string();
+        assert_eq!(http.validate(), Err(PluginResourceIssue::UrlNotHttps));
+        let mut hash = model("m");
+        hash.blake3 = "A".repeat(64);
+        assert_eq!(hash.validate(), Err(PluginResourceIssue::InvalidBlake3));
+        let mut empty = model("m");
+        empty.size_bytes = 0;
+        assert_eq!(empty.validate(), Err(PluginResourceIssue::InvalidSize));
+        let mut huge = model("m");
+        huge.size_bytes = MAX_PLUGIN_RESOURCE_BYTES + 1;
+        assert_eq!(huge.validate(), Err(PluginResourceIssue::InvalidSize));
+        let mut language = model("m");
+        language.languages = vec!["en g".to_string()];
+        assert_eq!(
+            language.validate(),
+            Err(PluginResourceIssue::InvalidLanguage)
+        );
+        assert_eq!(
+            validate_plugin_resources(&[model("m"), model("m")]),
+            Err((1, PluginResourceIssue::DuplicateId))
+        );
+    }
+
+    #[test]
+    fn a_vobsub_input_names_its_header_file() {
+        let request: SubtitlePluginGenerateRequest = serde_json::from_str(
+            r#"{"media_kind":"movie","input":{"path":"/input/track.spu","mime_type":"application/octet-stream","duration_seconds":60,"size_bytes":10,"checksum":"x","kind":"image_subtitle_stream","image_codec":"vobsub","codec_header_path":"/input/track.idx","codec_header_size_bytes":400,"track":{"language":"fre","forced":true}},"languages":["fre"],"resources":[{"id":"fra.traineddata","path":"/resources/fra.traineddata","size_bytes":5,"blake3":"aa"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(request.input.image_codec, Some(SubtitleImageCodec::Vobsub));
+        assert_eq!(request.input.codec_header_size_bytes, Some(400));
+        assert!(request.input.track.as_ref().unwrap().forced);
+        assert_eq!(request.resources.len(), 1);
+    }
+
+    #[test]
+    fn cleanup_is_off_unless_declared_and_round_trips_as_a_subtitle_operation() {
+        let capabilities: SubtitleCapabilities =
+            serde_json::from_str(r#"{"mode":"generator"}"#).unwrap();
+        assert!(!capabilities.supports_text_cleanup);
+        let command =
+            crate::command::PluginSubtitleCommand::Cleanup(SubtitlePluginCleanupRequest {
+                content_base64: String::new(),
+                format: "srt".into(),
+                language: "eng".into(),
+                source: SubtitleCleanupSource::Download,
+            });
+        let value = serde_json::to_value(&command).unwrap();
+        assert_eq!(value["operation"], "cleanup");
+        assert_eq!(value["request"]["source"], "download");
+    }
+
+    #[test]
+    fn a_resource_without_languages_serves_every_request() {
+        let mut shared = model("m");
+        shared.languages.clear();
+        assert!(shared.serves_language("fre"));
+        assert!(model("m").serves_language("ENG"));
+        assert!(!model("m").serves_language("fre"));
+    }
+}

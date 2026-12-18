@@ -41,6 +41,9 @@ const GENERATOR_MAX_INPUT_SIZE_BYTES: i64 = 512 * 1024 * 1024;
 const GENERATOR_MAX_DURATION_SECONDS: i64 = 4 * 60 * 60;
 const GUEST_INPUT_ROOT: &str = "/input";
 const SUBTITLE_PLUGIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+/// A generate call reads a whole film or track, so it gets its own, far larger
+/// budget. The epoch deadline still interrupts a guest that runs past it.
+const SUBTITLE_GENERATE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 
 pub struct WasmSubtitleClient {
     /// The spec every catalog invocation is instantiated from. Components are
@@ -94,6 +97,7 @@ impl WasmSubtitleClient {
             None,
             archive_provider.clone(),
             &settings,
+            SUBTITLE_PLUGIN_TIMEOUT,
         )?;
         // Classify from the artifact, not the descriptor: a subtitle descriptor
         // is identical whether the artifact is a stale pre-component build or a
@@ -373,6 +377,7 @@ impl SubtitleProviderClient for WasmSubtitleClient {
             Some((request.input_path.as_path(), GUEST_INPUT_ROOT)),
             self.archive_provider.clone(),
             &self.settings,
+            SUBTITLE_GENERATE_TIMEOUT,
         )?;
         let generate_request = SubtitlePluginGenerateRequest {
             media_kind: match request.media_kind.as_str() {
@@ -386,8 +391,14 @@ impl SubtitleProviderClient for WasmSubtitleClient {
                 duration_seconds: request.duration_seconds,
                 size_bytes: request.size_bytes,
                 checksum: request.checksum.clone(),
+                kind: crate::types::SubtitleGeneratorInputKind::MediaFile,
+                image_codec: None,
+                track: None,
+                codec_header_path: None,
+                codec_header_size_bytes: None,
             },
             languages: request.languages.clone(),
+            resources: Vec::new(),
         };
 
         // A generator invocation is the one subtitle operation with filesystem
@@ -432,9 +443,9 @@ fn build_subtitle_spec(
     allowed_path: Option<(&Path, &str)>,
     archive_provider: Option<Arc<dyn ArchiveExtractorPluginProvider>>,
     settings: &std::collections::BTreeMap<String, String>,
+    timeout: std::time::Duration,
 ) -> AppResult<PluginInstanceSpec> {
     let allowed_hosts = allowed_hosts_for_descriptor(descriptor, None, Some(config_json));
-    let timeout = SUBTITLE_PLUGIN_TIMEOUT;
 
     let mut config = std::collections::BTreeMap::new();
     match parse_config_json_entries(config_json) {
