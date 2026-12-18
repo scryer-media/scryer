@@ -2769,11 +2769,12 @@ const LEARNED_SUPPRESSION_REPROBE_INTERVAL_DAYS: i64 = 7;
 /// Distinct titles in a row whose background searches an indexer answered
 /// with nothing usable before background searches leave it out of that
 /// media facet. A general tracker that never carries anime reaches this
-/// within one walk; one usable result anywhere resets it.
-const FACET_EMPTY_TITLE_THRESHOLD: usize = 5;
+/// within one walk; one usable result anywhere resets it. An indexer that
+/// has ever returned a usable result for the facet is never left out.
+const FACET_EMPTY_TITLE_THRESHOLD: usize = 25;
 /// How long a learned-empty facet keeps an indexer out of background
 /// searches before one re-probe may ask it again.
-const FACET_SUPPRESSION_HOURS: i64 = 24;
+const FACET_SUPPRESSION_HOURS: i64 = 6;
 /// How long a claimed facet re-probe holds other background searches off
 /// before another may claim it, in case the claimed one errors.
 const FACET_REPROBE_CLAIM_MINUTES: i64 = 60;
@@ -21736,6 +21737,16 @@ mod tests {
         let cleared = facet_state(&facets, "idx-general").expect("row stays");
         assert_eq!(cleared.streak(), 0);
         assert_eq!(cleared.suppressed_until, None);
+    }
+
+    #[test]
+    fn facet_learning_waits_for_many_empty_titles_and_retries_within_hours() {
+        let policy = facet_learning_policy();
+        // A general tracker is left out of a facet only after a long run of
+        // titles it never carried, and asked again the same day.
+        assert!(policy.empty_title_threshold >= 25);
+        assert!(policy.suppression <= Duration::hours(6));
+        assert!(policy.reprobe_claim < policy.suppression);
     }
 
     #[tokio::test]
