@@ -13,6 +13,7 @@ use std::{
     sync::Arc,
 };
 
+pub use super::sync_targets::{SyncAudioTrack, SyncPreview, SyncReference, SyncTargets};
 use crate::{
     AppError, AppResult,
     disk::{Access, Disk, Open, Replace},
@@ -192,7 +193,7 @@ pub async fn sync_subtitle_with_policy_and_plugin_sync(
     policy: SyncPolicy,
     subtitle_sync_client: Option<Arc<dyn SubtitleSyncClient>>,
     plugin_installed: bool,
-    reference_subtitle_path: Option<&Path>,
+    reference: Option<SyncReference>,
     media_metadata: Option<SubtitleSyncMediaMetadataSnapshot>,
 ) -> AppResult<SyncResult> {
     if let Some(reason) = policy.skip_reason() {
@@ -212,7 +213,7 @@ pub async fn sync_subtitle_with_policy_and_plugin_sync(
         policy.max_offset_seconds,
         subtitle_sync_client,
         plugin_installed,
-        reference_subtitle_path,
+        reference,
         media_metadata,
     )
     .await
@@ -253,35 +254,119 @@ pub async fn sync_subtitle_with_plugin_sync(
     max_offset_seconds: i64,
     subtitle_sync_client: Option<Arc<dyn SubtitleSyncClient>>,
     plugin_installed: bool,
-    reference_subtitle_path: Option<&Path>,
+    reference: Option<SyncReference>,
     media_metadata: Option<SubtitleSyncMediaMetadataSnapshot>,
 ) -> AppResult<SyncResult> {
     let Some(subtitle_sync_client) = subtitle_sync_client else {
-        // The plugin is optional, so going without it is not worth a warning
-        // for every download. One that is too old to use is.
-        let reason = if plugin_installed {
-            tracing::warn!(
-                path = %video_path.display(),
-                plugin_id = ENHANCED_SUBTITLE_SYNC_PLUGIN_ID,
-                "{}",
-                missing_enhanced_sync_update_hint()
-            );
-            SyncSkipReason::SubtitleSyncPluginRequired
-        } else {
-            tracing::debug!(
-                path = %video_path.display(),
-                plugin_id = ENHANCED_SUBTITLE_SYNC_PLUGIN_ID,
-                "{}",
-                missing_enhanced_sync_install_hint()
-            );
-            SyncSkipReason::SubtitleSyncPluginNotInstalled
-        };
-        return Ok(skipped_sync_result(0, None, None, None, None, reason));
+        return Ok(missing_plugin_result(video_path, plugin_installed));
     };
+    let targets = SyncTargets {
+        reference,
+        audio: None,
+    };
+    let (result, rewritten) = align_subtitle(
+        video_path,
+        subtitle_path,
+        max_offset_seconds,
+        subtitle_sync_client,
+        targets,
+        media_metadata,
+    )
+    .await?;
+    let Some((bytes, access)) = rewritten else {
+        return Ok(result);
+    };
+    // The replacement is a new file, so it has to be given the permissions of
+    // the one it replaces for a media server running as another account to
+    // still read it.
+    Disk::process()
+        .write_atomic(subtitle_path, bytes, Replace::Allowed, access)
+        .await
+        .map_err(|e| AppError::Repository(format!("cannot replace subtitle file: {e}")))?;
+
+    tracing::info!(
+        path = %subtitle_path.display(),
+        format = result.format.map(SubtitleTimingFormat::label),
+        offset_ms = result.offset_ms,
+        consistency_ratio = result.consistency_ratio,
+        nosplit_score = result.nosplit_score,
+        split_score = result.split_score,
+        "subtitle synchronized"
+    );
+    Ok(result)
+}
+
+/// Works out the sync of `subtitle_path` against `targets` without writing
+/// anything: the result, and the re-timed subtitle when the engine made one.
+pub async fn preview_subtitle_sync(
+    video_path: &Path,
+    subtitle_path: &Path,
+    max_offset_seconds: i64,
+    subtitle_sync_client: Option<Arc<dyn SubtitleSyncClient>>,
+    plugin_installed: bool,
+    targets: SyncTargets,
+    media_metadata: Option<SubtitleSyncMediaMetadataSnapshot>,
+) -> AppResult<SyncPreview> {
+    let Some(subtitle_sync_client) = subtitle_sync_client else {
+        return Ok(SyncPreview {
+            result: missing_plugin_result(video_path, plugin_installed),
+            rewritten: None,
+        });
+    };
+    let (result, rewritten) = align_subtitle(
+        video_path,
+        subtitle_path,
+        max_offset_seconds,
+        subtitle_sync_client,
+        targets,
+        media_metadata,
+    )
+    .await?;
+    Ok(SyncPreview {
+        result,
+        rewritten: rewritten.map(|(bytes, _)| bytes),
+    })
+}
+
+fn missing_plugin_result(video_path: &Path, plugin_installed: bool) -> SyncResult {
+    // The plugin is optional, so going without it is not worth a warning
+    // for every download. One that is too old to use is.
+    let reason = if plugin_installed {
+        tracing::warn!(
+            path = %video_path.display(),
+            plugin_id = ENHANCED_SUBTITLE_SYNC_PLUGIN_ID,
+            "{}",
+            missing_enhanced_sync_update_hint()
+        );
+        SyncSkipReason::SubtitleSyncPluginRequired
+    } else {
+        tracing::debug!(
+            path = %video_path.display(),
+            plugin_id = ENHANCED_SUBTITLE_SYNC_PLUGIN_ID,
+            "{}",
+            missing_enhanced_sync_install_hint()
+        );
+        SyncSkipReason::SubtitleSyncPluginNotInstalled
+    };
+    skipped_sync_result(0, None, None, None, None, reason)
+}
+
+/// Asks the sync engine to align `subtitle_path`. Returns the result and,
+/// when the engine re-timed the subtitle, the new bytes with the access the
+/// current file has.
+async fn align_subtitle(
+    video_path: &Path,
+    subtitle_path: &Path,
+    max_offset_seconds: i64,
+    subtitle_sync_client: Arc<dyn SubtitleSyncClient>,
+    targets: SyncTargets,
+    media_metadata: Option<SubtitleSyncMediaMetadataSnapshot>,
+) -> AppResult<(SyncResult, Option<(Vec<u8>, Access)>)> {
+    let audio_language = targets.audio.as_ref().map(|audio| audio.language.clone());
     let prepared = prepare_subtitle_sync_job_blocking(
         video_path.to_path_buf(),
         subtitle_path.to_path_buf(),
-        reference_subtitle_path.map(Path::to_path_buf),
+        targets,
         media_metadata,
     )
     .await?;
@@ -291,13 +376,16 @@ pub async fn sync_subtitle_with_plugin_sync(
             path = %subtitle_path.display(),
             "subtitle sync skipped: unsupported subtitle format"
         );
-        return Ok(skipped_sync_result(
-            0,
+        return Ok((
+            skipped_sync_result(
+                0,
+                None,
+                None,
+                None,
+                None,
+                SyncSkipReason::UnsupportedSubtitleFormat,
+            ),
             None,
-            None,
-            None,
-            None,
-            SyncSkipReason::UnsupportedSubtitleFormat,
         ));
     };
 
@@ -314,6 +402,7 @@ pub async fn sync_subtitle_with_plugin_sync(
             sync_options: SubtitleSyncOptions::default(),
             expected_codec: prepared.expected_codec,
             media_metadata: prepared.media_metadata,
+            audio_language,
         })
         .await
     {
@@ -325,13 +414,16 @@ pub async fn sync_subtitle_with_plugin_sync(
                 error = %error,
                 "subtitle sync skipped: plugin execution failed"
             );
-            return Ok(skipped_sync_result(
-                0,
-                Some(subtitle_format),
+            return Ok((
+                skipped_sync_result(
+                    0,
+                    Some(subtitle_format),
+                    None,
+                    None,
+                    None,
+                    SyncSkipReason::AudioDecodeFailed,
+                ),
                 None,
-                None,
-                None,
-                SyncSkipReason::AudioDecodeFailed,
             ));
         }
     };
@@ -346,7 +438,10 @@ pub async fn sync_subtitle_with_plugin_sync(
     }
 
     if !response.applied {
-        return Ok(sync_result_from_plugin_response(subtitle_format, response));
+        return Ok((
+            sync_result_from_plugin_response(subtitle_format, response),
+            None,
+        ));
     }
 
     let rewritten_subtitle = response.rewritten_subtitle.as_ref().ok_or_else(|| {
@@ -361,53 +456,34 @@ pub async fn sync_subtitle_with_plugin_sync(
                 "subtitle sync plugin returned invalid rewritten subtitle base64: {error}"
             ))
         })?;
-    // The replacement is a new file, so it has to be given the permissions of
-    // the one it replaces for a media server running as another account to
-    // still read it.
-    Disk::process()
-        .write_atomic(
-            subtitle_path,
-            bytes,
-            Replace::Allowed,
-            prepared.subtitle_access,
-        )
-        .await
-        .map_err(|e| AppError::Repository(format!("cannot replace subtitle file: {e}")))?;
-
-    tracing::info!(
+    tracing::debug!(
         path = %subtitle_path.display(),
-        format = subtitle_format.label(),
         backend = response.backend.as_str(),
         offset_ms = response.offset_ms,
-        consistency_ratio = response.consistency_ratio,
-        nosplit_score = response.nosplit_score,
-        split_score = response.split_score,
-        "subtitle synchronized"
+        "subtitle sync aligned"
     );
-    Ok(SyncResult {
-        offset_ms: response.offset_ms,
-        applied: true,
-        format: Some(subtitle_format),
-        consistency_ratio: response.consistency_ratio,
-        nosplit_score: response.nosplit_score,
-        split_score: response.split_score,
-        skipped_reason: None,
-    })
+    Ok((
+        SyncResult {
+            offset_ms: response.offset_ms,
+            applied: true,
+            format: Some(subtitle_format),
+            consistency_ratio: response.consistency_ratio,
+            nosplit_score: response.nosplit_score,
+            split_score: response.split_score,
+            skipped_reason: None,
+        },
+        Some((bytes, prepared.subtitle_access)),
+    ))
 }
 
 async fn prepare_subtitle_sync_job_blocking(
     video_path: PathBuf,
     subtitle_path: PathBuf,
-    reference_subtitle_path: Option<PathBuf>,
+    targets: SyncTargets,
     media_metadata: Option<SubtitleSyncMediaMetadataSnapshot>,
 ) -> AppResult<Option<PreparedSubtitleSyncJob>> {
     tokio::task::spawn_blocking(move || {
-        prepare_subtitle_sync_job(
-            &video_path,
-            &subtitle_path,
-            reference_subtitle_path.as_deref(),
-            media_metadata,
-        )
+        prepare_subtitle_sync_job(&video_path, &subtitle_path, &targets, media_metadata)
     })
     .await
     .map_err(|error| {
@@ -416,9 +492,9 @@ async fn prepare_subtitle_sync_job_blocking(
 }
 
 fn prepare_subtitle_sync_job(
-    _video_path: &Path,
+    video_path: &Path,
     subtitle_path: &Path,
-    reference_subtitle_path: Option<&Path>,
+    targets: &SyncTargets,
     media_metadata: Option<SubtitleSyncMediaMetadataSnapshot>,
 ) -> AppResult<Option<PreparedSubtitleSyncJob>> {
     let cannot_read = |error: &dyn std::fmt::Display| {
@@ -441,7 +517,18 @@ fn prepare_subtitle_sync_job(
         return Ok(None);
     };
 
-    let expected_codec = expected_codec_from_metadata(media_metadata.as_ref());
+    // A chosen audio track names its own codec; otherwise the file's main one.
+    let expected_codec = match &targets.audio {
+        Some(audio) => targeted_audio_codec(audio.codec.as_deref(), audio.profile.as_deref()),
+        None => expected_codec_from_metadata(media_metadata.as_ref()),
+    };
+    let reference_subtitle = match &targets.reference {
+        Some(SyncReference::File(path)) => reference_subtitle_from_path(Some(path), subtitle_path),
+        Some(SyncReference::Embedded { ordinal }) => {
+            embedded_reference_subtitle(video_path, *ordinal, MAX_EMBEDDED_REFERENCE_BYTES)?
+        }
+        None => None,
+    };
 
     Ok(Some(PreparedSubtitleSyncJob {
         subtitle_file_name: subtitle_path
@@ -449,7 +536,7 @@ fn prepare_subtitle_sync_job(
             .and_then(|name| name.to_str())
             .map(str::to_string),
         subtitle_encoding_hint: subtitle_encoding_hint(&subtitle_content),
-        reference_subtitle: reference_subtitle_from_path(reference_subtitle_path, subtitle_path),
+        reference_subtitle,
         expected_codec,
         media_metadata,
         subtitle_content,
@@ -595,6 +682,67 @@ fn detect_subtitle_format(path: &Path, content: &[u8]) -> Option<SubtitleTimingF
     }
 
     None
+}
+
+/// The most cues read from an embedded track for a sync reference.
+const MAX_EMBEDDED_REFERENCE_CUES: usize = 20_000;
+
+/// The most bytes of the video read to collect an embedded track's cues.
+/// Text cues are spread through the whole file, so the read covers the file
+/// up to here; a longer file is refused rather than read further.
+const MAX_EMBEDDED_REFERENCE_BYTES: u64 = 16 << 30;
+
+/// The video's own text subtitle track as an SRT reference, or `None` when
+/// the track cannot be read. Reads the video front to back once, at most
+/// `max_bytes` of it; a track that goes on past that is refused.
+fn embedded_reference_subtitle(
+    video_path: &Path,
+    ordinal: usize,
+    max_bytes: u64,
+) -> AppResult<Option<SubtitleSyncReferenceSubtitle>> {
+    let file = match Disk::process().open_blocking(video_path, Open::read()) {
+        Ok(file) => file,
+        Err(error) => {
+            tracing::debug!(
+                path = %video_path.display(),
+                error = %error,
+                "embedded subtitle reference unavailable"
+            );
+            return Ok(None);
+        }
+    };
+    let mut limited = std::io::BufReader::with_capacity(1 << 20, file.take(max_bytes));
+    let cues = scryer_matroska_join::text_track_cues(
+        &mut limited,
+        &scryer_matroska_join::JoinLimits::default(),
+        ordinal,
+        MAX_EMBEDDED_REFERENCE_CUES,
+    );
+    // Checked first: a read cut off at the limit can also fail to parse.
+    if limited.get_ref().limit() == 0 {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::subtitles::RESYNC_EMBEDDED_READ_LIMIT,
+            "the embedded subtitle track runs past the part of the video a re-sync reads",
+        ));
+    }
+    let cues = match cues {
+        Ok(Some(cues)) if !cues.is_empty() => cues,
+        Ok(_) => return Ok(None),
+        Err(error) => {
+            tracing::debug!(
+                path = %video_path.display(),
+                error = %error,
+                "embedded subtitle reference unreadable"
+            );
+            return Ok(None);
+        }
+    };
+    Ok(Some(SubtitleSyncReferenceSubtitle {
+        content: scryer_matroska_join::cues_to_srt(&cues),
+        format: "srt".to_string(),
+        file_name: Some(format!("embedded-{ordinal}.srt")),
+        encoding_hint: Some("utf-8".to_string()),
+    }))
 }
 
 fn reference_subtitle_from_path(
@@ -941,7 +1089,7 @@ mod tests {
                 }),
             })),
             true,
-            Some(&reference_path),
+            Some(SyncReference::File(reference_path.clone())),
             None,
         )
         .await
@@ -949,6 +1097,176 @@ mod tests {
 
         assert!(result.applied);
         assert_eq!(std::fs::read(&subtitle_path).unwrap(), rewritten);
+    }
+
+    /// Records the job it is given and re-times nothing.
+    #[derive(Default)]
+    struct RecordingSubtitleSyncClient {
+        jobs: std::sync::Mutex<Vec<crate::ports::SubtitleSyncJob>>,
+    }
+
+    #[async_trait::async_trait]
+    impl crate::ports::SubtitleSyncClient for RecordingSubtitleSyncClient {
+        async fn align_subtitle(
+            &self,
+            job: crate::ports::SubtitleSyncJob,
+        ) -> AppResult<SubtitleSyncAlignResponse> {
+            self.jobs.lock().unwrap().push(job);
+            Ok(SubtitleSyncAlignResponse {
+                applied: true,
+                offset_ms: 1500,
+                rewritten_subtitle: Some(scryer_plugin_sdk::SubtitleSyncRewrittenSubtitle {
+                    content_base64: BASE64.encode(b"1\n00:00:02,500 --> 00:00:03,500\nHello\n"),
+                    format: "srt".to_string(),
+                }),
+                score: None,
+                selected_framerate_ratio: None,
+                consistency_ratio: None,
+                nosplit_score: None,
+                split_score: None,
+                skipped_reason: None,
+                backend: "test-subtitle-sync".to_string(),
+                warnings: Vec::new(),
+                message: None,
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn a_preview_returns_the_new_timing_and_leaves_the_file_alone() {
+        let temp_dir = tempfile::tempdir().unwrap();
+        let subtitle_path = temp_dir.path().join("synthetic.eng.srt");
+        let original = b"1\n00:00:01,000 --> 00:00:02,000\nHello\n".to_vec();
+        std::fs::write(&subtitle_path, &original).unwrap();
+        let client = Arc::new(RecordingSubtitleSyncClient::default());
+
+        let preview = preview_subtitle_sync(
+            Path::new("/synthetic/video.mkv"),
+            &subtitle_path,
+            60,
+            Some(client.clone()),
+            true,
+            SyncTargets {
+                reference: None,
+                audio: Some(SyncAudioTrack {
+                    language: "jpn".to_string(),
+                    codec: Some("eac3".to_string()),
+                    profile: None,
+                }),
+            },
+            None,
+        )
+        .await
+        .unwrap();
+
+        assert!(preview.result.applied);
+        assert_eq!(preview.result.offset_ms, 1500);
+        assert_eq!(
+            preview.rewritten.as_deref(),
+            Some(&b"1\n00:00:02,500 --> 00:00:03,500\nHello\n"[..])
+        );
+        assert_eq!(std::fs::read(&subtitle_path).unwrap(), original);
+        let jobs = client.jobs.lock().unwrap();
+        assert_eq!(jobs[0].audio_language.as_deref(), Some("jpn"));
+        assert_eq!(jobs[0].expected_codec, Some(SubtitleSyncAudioCodec::Eac3));
+    }
+
+    #[test]
+    fn an_embedded_track_past_the_read_limit_is_refused() {
+        use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+
+        let temp_dir = tempfile::tempdir().unwrap();
+        let video_path = temp_dir.path().join("synthetic.mkv");
+        let synth = SynthFile {
+            scale: 1_000_000,
+            tracks: vec![SynthTrack::video(1, 10), SynthTrack::subtitles(2, 20)],
+            ..SynthFile::default()
+        };
+        let mut cue = SynthPacket::simple(2, 3_000, true, b"embedded line".to_vec());
+        cue.group_duration = Some(1_000);
+        let video = synth.to_bytes(&[
+            SynthPacket::simple(1, 0, true, packet_bytes(1, 0, 4_096)),
+            cue,
+        ]);
+        let size = video.len() as u64;
+        std::fs::write(&video_path, video).unwrap();
+
+        let whole = embedded_reference_subtitle(&video_path, 0, size + 1)
+            .unwrap()
+            .expect("the whole file is within the limit");
+        assert!(String::from_utf8_lossy(&whole.content).contains("embedded line"));
+
+        let error = embedded_reference_subtitle(&video_path, 0, size / 2).unwrap_err();
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::subtitles::RESYNC_EMBEDDED_READ_LIMIT)
+        );
+    }
+
+    #[tokio::test]
+    async fn an_embedded_text_track_reaches_the_engine_as_an_srt_reference() {
+        use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
+
+        let temp_dir = tempfile::tempdir().unwrap();
+        let video_path = temp_dir.path().join("synthetic.mkv");
+        let subtitle_path = temp_dir.path().join("synthetic.eng.srt");
+        std::fs::write(&subtitle_path, b"1\n00:00:01,000 --> 00:00:02,000\nHello\n").unwrap();
+        let synth = SynthFile {
+            scale: 1_000_000,
+            tracks: vec![
+                SynthTrack::video(1, 10),
+                SynthTrack::pgs(2, 20),
+                SynthTrack::subtitles(3, 30),
+            ],
+            ..SynthFile::default()
+        };
+        let mut cue = SynthPacket::simple(3, 3_000, true, b"embedded line".to_vec());
+        cue.group_duration = Some(1_000);
+        let video = synth.to_bytes(&[SynthPacket::simple(1, 0, true, packet_bytes(1, 0, 64)), cue]);
+        std::fs::write(&video_path, video).unwrap();
+        let client = Arc::new(RecordingSubtitleSyncClient::default());
+
+        preview_subtitle_sync(
+            &video_path,
+            &subtitle_path,
+            60,
+            Some(client.clone()),
+            true,
+            SyncTargets {
+                reference: Some(SyncReference::Embedded { ordinal: 1 }),
+                audio: None,
+            },
+            None,
+        )
+        .await
+        .unwrap();
+
+        let jobs = client.jobs.lock().unwrap();
+        let reference = jobs[0].reference_subtitle.as_ref().expect("reference sent");
+        assert_eq!(reference.format, "srt");
+        assert_eq!(
+            reference.content,
+            b"1\n00:00:03,000 --> 00:00:04,000\nembedded line\n\n".to_vec()
+        );
+        assert_eq!(jobs[0].audio_language, None);
+
+        // An image track gives no reference, and the sync still runs.
+        drop(jobs);
+        preview_subtitle_sync(
+            &video_path,
+            &subtitle_path,
+            60,
+            Some(client.clone()),
+            true,
+            SyncTargets {
+                reference: Some(SyncReference::Embedded { ordinal: 0 }),
+                audio: None,
+            },
+            None,
+        )
+        .await
+        .unwrap();
+        assert!(client.jobs.lock().unwrap()[1].reference_subtitle.is_none());
     }
 
     #[tokio::test]

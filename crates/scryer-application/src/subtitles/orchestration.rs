@@ -1744,6 +1744,37 @@ fn read_subtitle_sync_settings(settings: &AppSubtitleSettings) -> SubtitleSyncSe
     }
 }
 
+/// What an automatic sync aligns against besides the audio: the best other
+/// recorded subtitle of the video, or else the video's own text subtitle
+/// track.
+/// Whether subtitle stream `ordinal` of the media file is a text track of a
+/// Matroska file, which the sync can read as a reference.
+pub(crate) fn is_embedded_text_reference(media_file: &TitleMediaFile, ordinal: usize) -> bool {
+    let matroska = match media_file.container_format.as_deref() {
+        Some(format) => {
+            let format = format.to_ascii_lowercase();
+            format.contains("matroska") || format == "webm" || format == "mkv"
+        }
+        None => Path::new(&media_file.file_path)
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| {
+                extension.eq_ignore_ascii_case("mkv") || extension.eq_ignore_ascii_case("webm")
+            }),
+    };
+    matroska
+        && media_file
+            .subtitle_streams
+            .get(ordinal)
+            .and_then(|stream| stream.codec.as_deref())
+            .is_some_and(|codec| {
+                matches!(
+                    codec.to_ascii_lowercase().as_str(),
+                    "subrip" | "srt" | "ass" | "ssa" | "webvtt" | "text"
+                )
+            })
+}
+
 async fn reference_subtitle_path_for_sync(
     app: &AppUseCase,
     media_file_id: &str,
@@ -1897,10 +1928,17 @@ async fn maybe_sync_downloaded_subtitle(
     });
     // Read only for a sync that is going to run.
     let runs = subtitle_sync_client.is_some() && sync::policy_skip_reason(policy).is_none();
-    let (reference_subtitle_path, media_metadata) = if runs {
+    let (reference, media_metadata) = if runs {
+        let media_file = load_sync_media_file(app, media_file_id).await;
         (
-            reference_subtitle_path_for_sync(app, media_file_id, subtitle_path, download_id).await,
-            subtitle_sync_media_metadata(app, media_file_id).await,
+            // The automatic sync uses only an external reference file. An
+            // embedded track is read only when an operator chooses it.
+            reference_subtitle_path_for_sync(app, media_file_id, subtitle_path, download_id)
+                .await
+                .map(sync::SyncReference::File),
+            media_file
+                .as_ref()
+                .map(media_file_to_subtitle_sync_metadata),
         )
     } else {
         (None, None)
@@ -1912,7 +1950,7 @@ async fn maybe_sync_downloaded_subtitle(
         policy,
         subtitle_sync_client,
         plugin_installed,
-        reference_subtitle_path.as_deref(),
+        reference,
         media_metadata,
     )
     .await
@@ -1957,10 +1995,7 @@ async fn maybe_sync_downloaded_subtitle(
     }
 }
 
-async fn subtitle_sync_media_metadata(
-    app: &AppUseCase,
-    media_file_id: &str,
-) -> Option<SubtitleSyncMediaMetadataSnapshot> {
+async fn load_sync_media_file(app: &AppUseCase, media_file_id: &str) -> Option<TitleMediaFile> {
     match app
         .services
         .library
@@ -1968,7 +2003,7 @@ async fn subtitle_sync_media_metadata(
         .get_media_file_by_id(media_file_id)
         .await
     {
-        Ok(Some(media_file)) => Some(media_file_to_subtitle_sync_metadata(&media_file)),
+        Ok(Some(media_file)) => Some(media_file),
         Ok(None) => {
             debug!(
                 media_file_id,
@@ -1987,7 +2022,7 @@ async fn subtitle_sync_media_metadata(
     }
 }
 
-fn media_file_to_subtitle_sync_metadata(
+pub(super) fn media_file_to_subtitle_sync_metadata(
     media_file: &TitleMediaFile,
 ) -> SubtitleSyncMediaMetadataSnapshot {
     SubtitleSyncMediaMetadataSnapshot {

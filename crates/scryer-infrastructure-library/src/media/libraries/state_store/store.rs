@@ -4108,6 +4108,56 @@ async fn fetch_subtitle_downloads(
         .collect()
 }
 
+const INSERT_SUBTITLE_DOWNLOAD_SQL: &str = "INSERT INTO subtitle_downloads
+             (id, media_file_id, title_id, episode_id, source_kind, language, provider,
+              provider_file_id, file_path, score, hearing_impaired, forced,
+              ai_translated, machine_translated, uploader, release_info, synced, downloaded_at)
+             VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+             ON CONFLICT (id) DO UPDATE SET
+                media_file_id = excluded.media_file_id,
+                title_id = excluded.title_id,
+                episode_id = excluded.episode_id,
+                source_kind = excluded.source_kind,
+                language = excluded.language,
+                provider = excluded.provider,
+                provider_file_id = excluded.provider_file_id,
+                file_path = excluded.file_path,
+                score = excluded.score,
+                hearing_impaired = excluded.hearing_impaired,
+                forced = excluded.forced,
+                ai_translated = excluded.ai_translated,
+                machine_translated = excluded.machine_translated,
+                uploader = excluded.uploader,
+                release_info = excluded.release_info,
+                synced = excluded.synced,
+                downloaded_at = excluded.downloaded_at";
+
+fn subtitle_download_insert_args(
+    datastore: &StoreDatastore,
+    download: &SubtitleDownload,
+) -> AppResult<Vec<SqlArg>> {
+    Ok(vec![
+                SqlArg::Text(download.id.clone()),
+                SqlArg::Text(download.media_file_id.clone()),
+                SqlArg::Text(download.title_id.clone()),
+                SqlArg::OptText(download.episode_id.clone()),
+                SqlArg::Text(download.source_kind.as_str().to_string()),
+                SqlArg::Text(download.language.clone()),
+                SqlArg::Text(download.provider.clone().unwrap_or_default()),
+                SqlArg::OptText(download.provider_file_id.clone()),
+                SqlArg::Text(download.file_path.clone()),
+                SqlArg::OptI32(download.score),
+                SqlArg::Bool(download.hearing_impaired),
+                SqlArg::Bool(download.forced),
+                SqlArg::Bool(download.ai_translated),
+                SqlArg::Bool(download.machine_translated),
+                SqlArg::OptText(download.uploader.clone()),
+                SqlArg::OptText(download.release_info.clone()),
+                SqlArg::Bool(download.synced),
+                datastore.timestamp_text_arg(&download.downloaded_at)?,
+            ])
+}
+
 #[async_trait]
 impl SubtitleDownloadRepository for SubtitleDownloadStore {
     async fn list_for_title(&self, title_id: &str) -> AppResult<Vec<SubtitleDownload>> {
@@ -4200,49 +4250,8 @@ impl SubtitleDownloadRepository for SubtitleDownloadStore {
         execute_datastore_write(
             &self.datastore,
             "insert_subtitle_download",
-            "INSERT INTO subtitle_downloads
-             (id, media_file_id, title_id, episode_id, source_kind, language, provider,
-              provider_file_id, file_path, score, hearing_impaired, forced,
-              ai_translated, machine_translated, uploader, release_info, synced, downloaded_at)
-             VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
-             ON CONFLICT (id) DO UPDATE SET
-                media_file_id = excluded.media_file_id,
-                title_id = excluded.title_id,
-                episode_id = excluded.episode_id,
-                source_kind = excluded.source_kind,
-                language = excluded.language,
-                provider = excluded.provider,
-                provider_file_id = excluded.provider_file_id,
-                file_path = excluded.file_path,
-                score = excluded.score,
-                hearing_impaired = excluded.hearing_impaired,
-                forced = excluded.forced,
-                ai_translated = excluded.ai_translated,
-                machine_translated = excluded.machine_translated,
-                uploader = excluded.uploader,
-                release_info = excluded.release_info,
-                synced = excluded.synced,
-                downloaded_at = excluded.downloaded_at",
-            vec![
-                SqlArg::Text(download.id.clone()),
-                SqlArg::Text(download.media_file_id.clone()),
-                SqlArg::Text(download.title_id.clone()),
-                SqlArg::OptText(download.episode_id.clone()),
-                SqlArg::Text(download.source_kind.as_str().to_string()),
-                SqlArg::Text(download.language.clone()),
-                SqlArg::Text(download.provider.clone().unwrap_or_default()),
-                SqlArg::OptText(download.provider_file_id.clone()),
-                SqlArg::Text(download.file_path.clone()),
-                SqlArg::OptI32(download.score),
-                SqlArg::Bool(download.hearing_impaired),
-                SqlArg::Bool(download.forced),
-                SqlArg::Bool(download.ai_translated),
-                SqlArg::Bool(download.machine_translated),
-                SqlArg::OptText(download.uploader.clone()),
-                SqlArg::OptText(download.release_info.clone()),
-                SqlArg::Bool(download.synced),
-                self.datastore.timestamp_text_arg(&download.downloaded_at)?,
-            ],
+            INSERT_SUBTITLE_DOWNLOAD_SQL,
+            subtitle_download_insert_args(&self.datastore, download)?,
         )
         .await?;
         Ok(())

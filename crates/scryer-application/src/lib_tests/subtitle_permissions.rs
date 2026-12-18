@@ -29,6 +29,8 @@ pub(super) struct StubSubtitleDownloadRepo {
     search_backoff_writes: std::sync::atomic::AtomicUsize,
     /// Makes `replace_upgraded` fail, as a record write after a swap can.
     pub(super) fail_upgrade_record: std::sync::atomic::AtomicBool,
+    /// Makes `insert` fail, as a record write after an upload can.
+    pub(super) fail_insert: std::sync::atomic::AtomicBool,
 }
 
 impl StubSubtitleDownloadRepo {
@@ -93,6 +95,9 @@ impl crate::SubtitleDownloadRepository for StubSubtitleDownloadRepo {
     }
 
     async fn insert(&self, download: &SubtitleDownload) -> AppResult<()> {
+        if self.fail_insert.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(AppError::Repository("synthetic insert failure".into()));
+        }
         self.rows.lock().await.push(download.clone());
         Ok(())
     }
@@ -3130,4 +3135,370 @@ async fn a_backoff_with_nanoseconds_is_written_once() {
     );
     assert_eq!(row.due_at.timestamp_subsec_nanos(), 0);
     assert!(row.due_at - retry_after < chrono::Duration::seconds(1));
+}
+
+// ── Manual tools ──────────────────────────────────────────────────────────
+
+fn upload_request(
+    media_file_id: &str,
+    language: &str,
+    content: &[u8],
+) -> crate::subtitles::manual::UploadSubtitleRequest {
+    crate::subtitles::manual::UploadSubtitleRequest {
+        media_file_id: media_file_id.to_string(),
+        language: language.to_string(),
+        forced: false,
+        hearing_impaired: false,
+        file_name: "synthetic-upload.srt".to_string(),
+        content: content.to_vec(),
+    }
+}
+
+const SYNTHETIC_SRT: &[u8] = b"1\n00:00:01,000 --> 00:00:02,000\nSynthetic line\n";
+
+fn folder_names(folder: &std::path::Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(folder)
+        .expect("read title folder")
+        .map(|entry| {
+            entry
+                .expect("entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    names.sort();
+    names
+}
+
+#[tokio::test]
+async fn an_upload_needs_manage_subtitles_and_never_replaces_a_file() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let library = fixture.movie_library_id.as_str();
+    let existing = fixture
+        .subtitle_downloads
+        .get(&fixture.movie_subtitle_id)
+        .await
+        .unwrap()
+        .expect("seeded subtitle");
+    let existing_path = std::path::PathBuf::from(&existing.file_path);
+    let folder = existing_path.parent().unwrap().to_path_buf();
+
+    assert_unauthorized(
+        fixture
+            .app
+            .upload_subtitle(
+                &viewer_for(library),
+                upload_request(&fixture.movie_media_file_id, "swe", SYNTHETIC_SRT),
+            )
+            .await,
+        "view-only upload",
+    );
+    assert_unauthorized(
+        fixture
+            .app
+            .upload_subtitle(
+                &subtitle_manager_for(library),
+                upload_request(&fixture.series_media_file_id, "swe", SYNTHETIC_SRT),
+            )
+            .await,
+        "upload into another library",
+    );
+
+    let uploaded = fixture
+        .app
+        .upload_subtitle(
+            &subtitle_manager_for(library),
+            upload_request(&fixture.movie_media_file_id, "sv", SYNTHETIC_SRT),
+        )
+        .await
+        .expect("upload");
+    assert_eq!(uploaded.source_kind, ExternalSubtitleSourceKind::Discovered);
+    assert_eq!(uploaded.language, "swe");
+    assert_eq!(uploaded.provider, None);
+    let uploaded_path = folder.join("Lumen Drift.swe.srt");
+    assert_eq!(std::path::PathBuf::from(&uploaded.file_path), uploaded_path);
+    assert_eq!(std::fs::read(&uploaded_path).unwrap(), SYNTHETIC_SRT);
+    assert!(
+        fixture
+            .subtitle_downloads
+            .get(&uploaded.id)
+            .await
+            .unwrap()
+            .is_some(),
+        "the upload is recorded"
+    );
+
+    // The name is taken by the seeded subtitle: refused, and it is kept.
+    let refused = fixture
+        .app
+        .upload_subtitle(
+            &subtitle_manager_for(library),
+            upload_request(&fixture.movie_media_file_id, "eng", SYNTHETIC_SRT),
+        )
+        .await
+        .expect_err("a taken name is refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(crate::error_reasons::subtitles::UPLOAD_DESTINATION_TAKEN)
+    );
+    assert_eq!(std::fs::read(&existing_path).unwrap(), b"subtitle");
+    assert_eq!(
+        folder_names(&folder),
+        [
+            "Lumen Drift.eng.srt",
+            "Lumen Drift.mkv",
+            "Lumen Drift.swe.srt"
+        ],
+        "nothing else is left in the folder"
+    );
+    assert_eq!(
+        std::fs::read(folder.join("Lumen Drift.mkv")).unwrap(),
+        b"video"
+    );
+
+    for (name, content, reason) in [
+        (
+            "synthetic.srt",
+            &b""[..],
+            crate::error_reasons::subtitles::UPLOAD_EMPTY,
+        ),
+        (
+            "synthetic.sub",
+            &b"{1}{2}line"[..],
+            crate::error_reasons::subtitles::UPLOAD_FORMAT_UNSUPPORTED,
+        ),
+    ] {
+        let mut request = upload_request(&fixture.movie_media_file_id, "fin", content);
+        request.file_name = name.to_string();
+        let error = fixture
+            .app
+            .upload_subtitle(&subtitle_manager_for(library), request)
+            .await
+            .expect_err("refused");
+        assert_eq!(error.validation_reason(), Some(reason), "{name}");
+    }
+    let mut too_large = upload_request(&fixture.movie_media_file_id, "fin", SYNTHETIC_SRT);
+    too_large.content = vec![b'x'; crate::subtitles::manual::MAX_MANUAL_SUBTITLE_BYTES + 1];
+    assert_eq!(
+        fixture
+            .app
+            .upload_subtitle(&subtitle_manager_for(library), too_large)
+            .await
+            .expect_err("too large")
+            .validation_reason(),
+        Some(crate::error_reasons::subtitles::UPLOAD_TOO_LARGE)
+    );
+    assert!(!folder.join("Lumen Drift.fin.srt").exists());
+}
+
+#[tokio::test]
+async fn preview_and_shift_read_the_subtitle_and_change_nothing() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let library = fixture.movie_library_id.as_str();
+    let existing = fixture
+        .subtitle_downloads
+        .get(&fixture.movie_subtitle_id)
+        .await
+        .unwrap()
+        .expect("seeded subtitle");
+    let path = std::path::PathBuf::from(&existing.file_path);
+    std::fs::write(&path, SYNTHETIC_SRT).unwrap();
+
+    assert_unauthorized(
+        fixture
+            .app
+            .preview_subtitle(&viewer_for(library), &fixture.movie_subtitle_id)
+            .await,
+        "view-only preview",
+    );
+    assert_unauthorized(
+        fixture
+            .app
+            .preview_subtitle_shift(
+                &subtitle_manager_for(library),
+                &fixture.series_subtitle_id,
+                0,
+            )
+            .await,
+        "shift in another library",
+    );
+
+    let preview = fixture
+        .app
+        .preview_subtitle(&subtitle_manager_for(library), &fixture.movie_subtitle_id)
+        .await
+        .expect("preview");
+    assert_eq!(preview.text.as_bytes(), SYNTHETIC_SRT);
+    assert_eq!(preview.format, "srt");
+    assert!(!preview.truncated);
+
+    let shifted = fixture
+        .app
+        .preview_subtitle_shift(
+            &subtitle_manager_for(library),
+            &fixture.movie_subtitle_id,
+            1_250,
+        )
+        .await
+        .expect("shift preview");
+    assert_eq!(shifted.shifted_cues, Some(1));
+    assert_eq!(
+        shifted.text,
+        "1\n00:00:02,250 --> 00:00:03,250\nSynthetic line\n"
+    );
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        SYNTHETIC_SRT,
+        "the file is unchanged"
+    );
+
+    assert_eq!(
+        fixture
+            .app
+            .preview_subtitle_shift(
+                &subtitle_manager_for(library),
+                &fixture.movie_subtitle_id,
+                crate::subtitles::timing::MAX_SUBTITLE_SHIFT_MS + 1,
+            )
+            .await
+            .expect_err("out of range")
+            .validation_reason(),
+        Some(crate::error_reasons::subtitles::SHIFT_OUT_OF_RANGE)
+    );
+}
+
+#[tokio::test]
+async fn a_resync_refuses_targets_it_cannot_use() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let library = fixture.movie_library_id.as_str();
+    let request = |reference: Option<&str>, audio: Option<usize>, embedded: Option<usize>| {
+        crate::subtitles::manual::SubtitleResyncRequest {
+            subtitle_id: fixture.movie_subtitle_id.clone(),
+            audio_stream: audio,
+            reference_subtitle_id: reference.map(str::to_string),
+            embedded_subtitle_stream: embedded,
+        }
+    };
+
+    assert_unauthorized(
+        fixture
+            .app
+            .preview_subtitle_resync(&viewer_for(library), request(None, None, None))
+            .await,
+        "view-only re-sync",
+    );
+    let cases = [
+        (
+            request(Some(&fixture.movie_subtitle_id), None, None),
+            crate::error_reasons::subtitles::RESYNC_REFERENCE_INVALID,
+        ),
+        (
+            request(Some(&fixture.series_subtitle_id), None, None),
+            crate::error_reasons::subtitles::RESYNC_REFERENCE_INVALID,
+        ),
+        (
+            request(None, None, Some(0)),
+            crate::error_reasons::subtitles::RESYNC_REFERENCE_INVALID,
+        ),
+        (
+            request(None, Some(0), None),
+            crate::error_reasons::subtitles::RESYNC_AUDIO_TRACK_INVALID,
+        ),
+        // Valid targets, but the stub plugin host has no sync engine.
+        (
+            request(None, None, None),
+            crate::error_reasons::subtitles::SYNC_PLUGIN_UNAVAILABLE,
+        ),
+    ];
+    for (index, (request, reason)) in cases.into_iter().enumerate() {
+        let error = fixture
+            .app
+            .preview_subtitle_resync(&subtitle_manager_for(library), request)
+            .await
+            .expect_err("refused");
+        assert_eq!(error.validation_reason(), Some(reason), "case {index}");
+    }
+}
+
+#[tokio::test]
+async fn an_upload_that_cannot_be_recorded_takes_back_only_its_own_file() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let library = fixture.movie_library_id.as_str();
+    let existing = fixture
+        .subtitle_downloads
+        .get(&fixture.movie_subtitle_id)
+        .await
+        .unwrap()
+        .expect("seeded subtitle");
+    let folder = std::path::PathBuf::from(&existing.file_path)
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    // A neighbour at another name, not recorded anywhere.
+    std::fs::write(folder.join("Lumen Drift.fin.srt"), b"neighbour").unwrap();
+    fixture
+        .subtitle_downloads
+        .fail_insert
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+
+    let error = fixture
+        .app
+        .upload_subtitle(
+            &subtitle_manager_for(library),
+            upload_request(&fixture.movie_media_file_id, "sv", SYNTHETIC_SRT),
+        )
+        .await
+        .expect_err("recording fails");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::subtitles::UPLOAD_NOT_RECORDED)
+    );
+    assert_eq!(
+        folder_names(&folder),
+        [
+            "Lumen Drift.eng.srt",
+            "Lumen Drift.fin.srt",
+            "Lumen Drift.mkv"
+        ],
+        "the unrecorded upload is gone and nothing else is"
+    );
+    assert_eq!(std::fs::read(&existing.file_path).unwrap(), b"subtitle");
+    assert_eq!(
+        std::fs::read(folder.join("Lumen Drift.fin.srt")).unwrap(),
+        b"neighbour"
+    );
+
+    // A retry is not refused by the first attempt's file.
+    fixture
+        .subtitle_downloads
+        .fail_insert
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    let uploaded = fixture
+        .app
+        .upload_subtitle(
+            &subtitle_manager_for(library),
+            upload_request(&fixture.movie_media_file_id, "sv", SYNTHETIC_SRT),
+        )
+        .await
+        .expect("the retry is saved");
+    assert_eq!(std::fs::read(&uploaded.file_path).unwrap(), SYNTHETIC_SRT);
+}
+
+#[tokio::test]
+async fn an_unrecorded_upload_keeps_a_file_that_changed_since() {
+    let tempdir = tempfile::tempdir().unwrap();
+    let path = tempdir.path().join("Lumen Drift.swe.srt");
+    std::fs::write(&path, b"someone else's subtitle").unwrap();
+    let neighbour = tempdir.path().join("Lumen Drift.eng.srt");
+    std::fs::write(&neighbour, SYNTHETIC_SRT).unwrap();
+
+    let removed = crate::subtitles::manual::remove_unrecorded_upload(
+        path.clone(),
+        blake3::hash(SYNTHETIC_SRT),
+    )
+    .await;
+    assert!(!removed);
+    assert_eq!(std::fs::read(&path).unwrap(), b"someone else's subtitle");
+    assert_eq!(std::fs::read(&neighbour).unwrap(), SYNTHETIC_SRT);
 }

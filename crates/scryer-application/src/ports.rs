@@ -15706,6 +15706,9 @@ pub struct SubtitleSyncJob {
     pub sync_options: SubtitleSyncOptions,
     pub expected_codec: Option<SubtitleSyncAudioCodec>,
     pub media_metadata: Option<SubtitleSyncMediaMetadataSnapshot>,
+    /// The language tag of the audio track to align against; `None` lets
+    /// the sync engine take the default track.
+    pub audio_language: Option<String>,
 }
 
 #[async_trait]

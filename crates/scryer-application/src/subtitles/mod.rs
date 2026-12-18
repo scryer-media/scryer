@@ -22,6 +22,7 @@ pub mod extraction;
 #[path = "extraction_stub.rs"]
 pub mod extraction;
 pub mod language;
+pub mod manual;
 pub mod missing;
 pub mod orchestration;
 pub mod profiles;
@@ -34,6 +35,8 @@ pub mod sync;
 #[cfg(not(feature = "runtime-media-analysis"))]
 #[path = "sync_stub.rs"]
 pub mod sync;
+mod sync_targets;
+pub mod timing;
 pub mod upgrade;
 pub mod wanted;
 

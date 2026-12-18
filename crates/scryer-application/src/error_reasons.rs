@@ -5492,6 +5492,39 @@ pub mod subtitles {
     /// The cursor of a page of files missing a subtitle is not one the
     /// server handed out.
     pub const MISSING_CURSOR_INVALID: &str = "SUBTITLES_MISSING_CURSOR_INVALID";
+    /// No subtitle is recorded with this id.
+    pub const SUBTITLE_NOT_FOUND: &str = "SUBTITLES_SUBTITLE_NOT_FOUND";
+    /// An uploaded subtitle has no content.
+    pub const UPLOAD_EMPTY: &str = "SUBTITLES_UPLOAD_EMPTY";
+    /// The uploaded file could not be read from the request.
+    pub const UPLOAD_UNREADABLE: &str = "SUBTITLES_UPLOAD_UNREADABLE";
+    /// An uploaded subtitle could not be recorded; the file it wrote was
+    /// taken back out when nothing else had changed it.
+    pub const UPLOAD_NOT_RECORDED: &str = "SUBTITLES_UPLOAD_NOT_RECORDED";
+    /// An uploaded subtitle is larger than an upload may be.
+    pub const UPLOAD_TOO_LARGE: &str = "SUBTITLES_UPLOAD_TOO_LARGE";
+    /// An uploaded file is not a text subtitle Scryer reads (SRT, ASS, SSA
+    /// or WebVTT).
+    pub const UPLOAD_FORMAT_UNSUPPORTED: &str = "SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED";
+    /// A file already sits where the uploaded subtitle would be saved, and
+    /// an upload never replaces one.
+    pub const UPLOAD_DESTINATION_TAKEN: &str = "SUBTITLES_UPLOAD_DESTINATION_TAKEN";
+    /// The subtitle is not in a timing format Scryer can shift or re-sync.
+    pub const TIMING_FORMAT_UNSUPPORTED: &str = "SUBTITLES_TIMING_FORMAT_UNSUPPORTED";
+    /// A timing shift is larger than a shift may be.
+    pub const SHIFT_OUT_OF_RANGE: &str = "SUBTITLES_SHIFT_OUT_OF_RANGE";
+    /// A re-sync reference subtitle is the subtitle being re-synced, or
+    /// belongs to another media file.
+    pub const RESYNC_REFERENCE_INVALID: &str = "SUBTITLES_RESYNC_REFERENCE_INVALID";
+    /// The chosen audio track does not exist on the media file, or has no
+    /// language tag to pick it out by.
+    pub const RESYNC_AUDIO_TRACK_INVALID: &str = "SUBTITLES_RESYNC_AUDIO_TRACK_INVALID";
+    /// The chosen embedded subtitle track could not be read within the
+    /// part of the video a re-sync reads for a reference.
+    pub const RESYNC_EMBEDDED_READ_LIMIT: &str = "SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT";
+    /// The subtitle sync plugin is not installed, or too old, so nothing
+    /// can be re-synced.
+    pub const SYNC_PLUGIN_UNAVAILABLE: &str = "SUBTITLES_SYNC_PLUGIN_UNAVAILABLE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BATCH_SELECTION_INVALID,
@@ -5532,6 +5565,19 @@ pub mod subtitles {
         PROFILE_NAME_TAKEN,
         PROFILE_CUTOFF_NOT_IN_PROFILE,
         MISSING_CURSOR_INVALID,
+        SUBTITLE_NOT_FOUND,
+        UPLOAD_EMPTY,
+        UPLOAD_UNREADABLE,
+        UPLOAD_NOT_RECORDED,
+        UPLOAD_TOO_LARGE,
+        UPLOAD_FORMAT_UNSUPPORTED,
+        UPLOAD_DESTINATION_TAKEN,
+        TIMING_FORMAT_UNSUPPORTED,
+        SHIFT_OUT_OF_RANGE,
+        RESYNC_REFERENCE_INVALID,
+        RESYNC_AUDIO_TRACK_INVALID,
+        RESYNC_EMBEDDED_READ_LIMIT,
+        SYNC_PLUGIN_UNAVAILABLE,
     ];
 }
 
