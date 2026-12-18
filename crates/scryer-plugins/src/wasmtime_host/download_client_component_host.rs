@@ -338,7 +338,18 @@ async fn instrumented_download_client_component(
         stdout: _stdout,
         stderr,
         _scratch,
-    } = sandbox::build_component_sandbox(&spec.preopens)?;
+    } = {
+        // Creating the scratch folder and opening the client's folders are
+        // blocking filesystem calls.
+        let preopens = spec.preopens.clone();
+        tokio::task::spawn_blocking(move || sandbox::build_component_sandbox(&preopens))
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!(
+                    "download client plugin sandbox setup did not finish: {error}"
+                ))
+            })??
+    };
 
     let (mut store, plugin) = match runtime
         .instantiate(
