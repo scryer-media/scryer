@@ -70,10 +70,16 @@ fn malformed<T>(at: u64, what: Malformation) -> Res<T> {
     Err(RawErr::Malformed { at, what })
 }
 
+/// Moves a source by a signed offset from where it stands.
+pub(crate) type SeekBy<R> = fn(&mut R, i64) -> io::Result<()>;
+
 /// The byte source with its position.
 struct Src<R> {
     r: R,
     pos: u64,
+    /// Set only by [`MkvReader::open_seeking`]: skips then move the source
+    /// instead of reading the skipped bytes. Every other reader reads them.
+    seek: Option<SeekBy<R>>,
 }
 
 impl<R: Read> Src<R> {
@@ -157,12 +163,31 @@ impl<R: Read> Src<R> {
         if size == UNKNOWN_SIZE {
             return malformed(at, Malformation::UnknownSize);
         }
+        if self.seek.is_some() {
+            return self.seek_to(self.pos.checked_add(size).ok_or(RawErr::Malformed {
+                at,
+                what: Malformation::OverrunsParent,
+            })?);
+        }
         let got = io::copy(&mut (&mut self.r).take(size), &mut io::sink())
             .map_err(|e| RawErr::Io(e.kind()))?;
         self.pos += got;
         if got < size {
             return Err(RawErr::Eof { at: self.pos });
         }
+        Ok(())
+    }
+
+    /// Moves a seeking source to `to`. A move past the end of the input is
+    /// found by the next read.
+    fn seek_to(&mut self, to: u64) -> Res<()> {
+        let Some(seek) = self.seek else {
+            return Err(RawErr::Io(io::ErrorKind::Unsupported));
+        };
+        let by = i128::from(to) - i128::from(self.pos);
+        let by = i64::try_from(by).map_err(|_| RawErr::Io(io::ErrorKind::InvalidInput))?;
+        seek(&mut self.r, by).map_err(|e| RawErr::Io(e.kind()))?;
+        self.pos = to;
         Ok(())
     }
 }
@@ -304,6 +329,9 @@ pub(crate) struct MkvReader<R> {
     ended: bool,
     /// File offset of the last block's payload (its track number).
     last_pos: u64,
+    /// With a seeking source: the only track whose blocks are read. The
+    /// payload of every other track's block is passed over with a seek.
+    only_track: Option<u64>,
 }
 
 /// Where a [`MkvReader`] stands between two blocks, for reading on from
@@ -322,8 +350,28 @@ pub(crate) struct ReaderState {
 impl<R: Read> MkvReader<R> {
     /// Reads the EBML header and every Segment child up to the first cluster.
     pub(crate) fn open(r: R, limits: &JoinLimits) -> Res<Self> {
-        let mut me = MkvReader {
-            src: Src { r, pos: 0 },
+        let mut me = Self::open_lazy(r, limits);
+        me.read_header()?;
+        Ok(me)
+    }
+
+    /// As [`Self::open`], over a source that `seek` can move: skipped
+    /// elements are passed over instead of read, and after
+    /// [`Self::read_only_track`] so is every other track's block payload.
+    pub(crate) fn open_seeking(r: R, limits: &JoinLimits, seek: SeekBy<R>) -> Res<Self> {
+        let mut me = Self::open_lazy(r, limits);
+        me.src.seek = Some(seek);
+        me.read_header()?;
+        Ok(me)
+    }
+
+    fn open_lazy(r: R, limits: &JoinLimits) -> Self {
+        MkvReader {
+            src: Src {
+                r,
+                pos: 0,
+                seek: None,
+            },
             limits: limits.clone(),
             header: Header::default(),
             track_numbers: HashSet::new(),
@@ -333,9 +381,14 @@ impl<R: Read> MkvReader<R> {
             cluster_ts: None,
             ended: false,
             last_pos: 0,
-        };
-        me.read_header()?;
-        Ok(me)
+            only_track: None,
+        }
+    }
+
+    /// With a seeking source, [`Self::next_block`] returns only `track`'s
+    /// blocks from here on. Without one this changes nothing.
+    pub(crate) fn read_only_track(&mut self, track: u64) {
+        self.only_track = Some(track);
     }
 
     /// Where the reader stands, between two blocks.
@@ -357,7 +410,11 @@ impl<R: Read> MkvReader<R> {
     /// `state.pos`. Only the header's TimestampScale is known.
     pub(crate) fn resume(r: R, limits: &JoinLimits, state: &ReaderState) -> Self {
         MkvReader {
-            src: Src { r, pos: state.pos },
+            src: Src {
+                r,
+                pos: state.pos,
+                seek: None,
+            },
             limits: limits.clone(),
             header: Header {
                 timestamp_scale: state.timestamp_scale,
@@ -370,6 +427,7 @@ impl<R: Read> MkvReader<R> {
             cluster_ts: state.cluster_ts,
             ended: false,
             last_pos: state.pos,
+            only_track: None,
         }
     }
 
@@ -654,6 +712,8 @@ impl<R: Read> MkvReader<R> {
                         None => return Err(RawErr::TimestampOutOfRange(i64::MAX)),
                     }
                 }
+                id::SIMPLE_BLOCK if self.passes_over(size, false)? => {}
+                id::BLOCK_GROUP if self.passes_over(size, true)? => {}
                 id::SIMPLE_BLOCK => {
                     self.last_pos = self.src.pos;
                     let b = self
@@ -702,6 +762,53 @@ impl<R: Read> MkvReader<R> {
                 _ => self.src.skip(size, at)?,
             }
         }
+    }
+
+    /// With [`Self::read_only_track`] set: when the block (or the Block of
+    /// the BlockGroup) of `size` bytes starting here belongs to another
+    /// track, moves past it and answers true. Otherwise moves back to its
+    /// start for the ordinary read, which also reports any malformation.
+    fn passes_over(&mut self, size: u64, group: bool) -> Res<bool> {
+        let Some(want) = self.only_track.filter(|_| self.src.seek.is_some()) else {
+            return Ok(false);
+        };
+        let start = self.src.pos;
+        let Some(end) = start.checked_add(size) else {
+            return Ok(false);
+        };
+        match self.peek_track(end, group) {
+            Some(track) if track != want => {
+                self.src.seek_to(end)?;
+                Ok(true)
+            }
+            _ => {
+                self.src.seek_to(start)?;
+                Ok(false)
+            }
+        }
+    }
+
+    /// The track number of the block starting here, reading only element
+    /// headers and the number itself; `None` when it cannot be told.
+    fn peek_track(&mut self, end: u64, group: bool) -> Option<u64> {
+        if group {
+            loop {
+                if self.src.pos >= end {
+                    return None;
+                }
+                let (cid, size, _) = self.src.header().ok()??;
+                let child_end = self.src.pos.checked_add(size).filter(|e| *e <= end)?;
+                if cid == id::BLOCK {
+                    break;
+                }
+                self.src.seek_to(child_end).ok()?;
+            }
+        }
+        let mut b = [0u8; 8];
+        self.src.read_exact(&mut b[..1]).ok()?;
+        let len = ebml::vint_len(b[0]).filter(|l| *l <= 8)?;
+        self.src.read_exact(&mut b[1..len]).ok()?;
+        ebml::parse_size(&b[..len]).map(|(track, _)| track)
     }
 
     fn block(
