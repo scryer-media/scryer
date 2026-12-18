@@ -445,6 +445,55 @@ async fn a_running_main_download_neither_blocks_nor_is_replaced_by_an_added_prof
     assert_eq!(main_after.id, main_before.id);
 }
 
+/// The release main is still downloading is held for main, not "already
+/// active" for the added profile, which stays wanted for a release of its own.
+#[tokio::test]
+async fn a_release_main_is_still_downloading_is_held_for_main() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    seed_running_download(&fixture, ProfileSlot::main(), "main-job", RELEASE).await;
+    fixture
+        .download_client
+        .queue_items
+        .lock()
+        .await
+        .iter_mut()
+        .find(|item| item.id == "main-job")
+        .expect("main's queue item")
+        .title_name = RELEASE.to_string();
+    {
+        let mut rows = fixture.wanted.store.lock().await;
+        let main = rows
+            .iter_mut()
+            .find(|row| row.profile_slot.is_main())
+            .expect("main row");
+        main.status = AcquisitionScopeStatus::Grabbed;
+    }
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert_eq!(
+        submissions.len(),
+        1,
+        "nothing is fetched again: {submissions:?}"
+    );
+    let rows = fixture.wanted.store.lock().await.clone();
+    let added_row = row_for(&rows, &added);
+    assert_eq!(added_row.status, AcquisitionScopeStatus::Wanted);
+    let decisions = fixture.wanted.release_decisions.lock().await.clone();
+    let added_codes = decisions
+        .iter()
+        .filter(|decision| decision.wanted_item_id == added_row.id)
+        .map(|decision| decision.decision_code.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        added_codes,
+        vec![held_for_other_profile()],
+        "the added profile's decision names the hold: {decisions:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_main_grab_that_replaces_early_leaves_an_added_profile_download_running() {
     let fixture = multi_profile_fixture(true).await;
