@@ -2424,6 +2424,7 @@ async fn graphql_reset_user_mfa_requires_manage_users_and_rejects_self() {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         }),
     )
@@ -2444,6 +2445,7 @@ async fn graphql_reset_user_mfa_requires_manage_users_and_rejects_self() {
         actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
         login_status: Default::default(),
         loaded: true,
+        caller: Default::default(),
     };
     let self_reset = schema_exec(&ctx, &mutation, Some(self_actor)).await;
     let errors = self_reset["errors"]
@@ -2583,6 +2585,7 @@ async fn graphql_external_account_invites_expose_last_login() {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     };
     let denied = schema_exec(
@@ -3038,6 +3041,7 @@ async fn delete_media_file_honors_custom_library_permissions_after_library_refac
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     };
     UserRepository::create(&ctx.users, actor.clone(), Default::default())
@@ -3389,6 +3393,7 @@ async fn subtitle_search_and_download_require_manage_subtitles() {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     };
     let viewer = actor_with("lantern-viewer", LibraryPermissionMask::VIEW);
@@ -5604,6 +5609,7 @@ async fn media_server_connection_accounts_need_connection_management_permission(
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     };
     UserRepository::create(&ctx.users, user_manager.clone(), Default::default())

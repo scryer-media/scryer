@@ -2747,6 +2747,7 @@ mod tests {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         }
     }
@@ -2765,6 +2766,7 @@ mod tests {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         }
     }
@@ -3902,6 +3904,7 @@ mod tests {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         };
         let now = Utc::now();
@@ -3984,6 +3987,7 @@ mod tests {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         };
         let now = Utc::now();

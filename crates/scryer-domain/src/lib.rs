@@ -808,6 +808,82 @@ impl LibraryPermissionMask {
     }
 }
 
+/// What kind of caller a request or a piece of work comes from. A display
+/// name never decides this.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum CallerKind {
+    /// A person, by any sign-in method, or a user whose stored work is run.
+    #[default]
+    Person,
+    /// An API key acting for its owner.
+    ApiKey,
+    /// An OAuth client acting for a user.
+    OAuthClient,
+    /// An indexer client, which has no user of its own.
+    IndexerClient,
+    /// Access without login, acting as the default administrator.
+    AccessWithoutLogin,
+    /// Scryer's own work.
+    Scryer,
+}
+
+/// How a caller proved who it is.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum CallerAuthentication {
+    /// No credential: the account was read from storage, for stored work or
+    /// an account view.
+    #[default]
+    StoredAccount,
+    /// A Scryer session token.
+    SessionToken,
+    /// An API key.
+    ApiKey,
+    /// An OAuth access token granted by a signed-in person.
+    OAuthAccessToken,
+    /// An OAuth access token granted without a login.
+    OAuthAccessTokenWithoutLogin,
+    /// An indexer client key.
+    IndexerClientKey,
+    /// Sign-in is turned off for this instance.
+    LoginDisabled,
+    /// The request came from an address trusted to skip sign-in.
+    TrustedLocalAddress,
+    /// Scryer itself; nothing was presented.
+    Internal,
+}
+
+/// Who a caller is: its kind and how it was authenticated. Only the
+/// identity module sets this; everything else reads it through `User`.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
+pub struct CallerIdentity {
+    pub kind: CallerKind,
+    pub authentication: CallerAuthentication,
+}
+
+impl CallerIdentity {
+    pub const fn new(kind: CallerKind, authentication: CallerAuthentication) -> Self {
+        Self {
+            kind,
+            authentication,
+        }
+    }
+
+    /// Scryer's own work.
+    pub const SCRYER: Self = Self::new(CallerKind::Scryer, CallerAuthentication::Internal);
+
+    /// True when the caller acts without anyone having signed in: access
+    /// without login, or an OAuth client authorized that way.
+    pub const fn acts_without_login(self) -> bool {
+        matches!(self.kind, CallerKind::AccessWithoutLogin)
+            || matches!(
+                self.authentication,
+                CallerAuthentication::OAuthAccessTokenWithoutLogin
+            )
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryGrant {
     pub user_id: String,
@@ -827,6 +903,10 @@ pub struct UserAuthorization {
     #[serde(default)]
     pub login_status: UserLoginStatus,
     pub loaded: bool,
+    /// Who the caller is, set by the identity module; read through
+    /// `User::caller`.
+    #[serde(default)]
+    pub caller: CallerIdentity,
 }
 
 impl Default for UserAuthorization {
@@ -838,6 +918,7 @@ impl Default for UserAuthorization {
             actor_capabilities: ActorCapabilityMask::NONE,
             login_status: UserLoginStatus::Enabled,
             loaded: false,
+            caller: CallerIdentity::default(),
         }
     }
 }
@@ -865,6 +946,7 @@ impl UserAuthorization {
             actor_capabilities: ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: UserLoginStatus::Enabled,
             loaded: true,
+            caller: CallerIdentity::default(),
         }
     }
 
@@ -878,6 +960,18 @@ impl UserAuthorization {
     pub fn has_app_permission(&self, permission: AppPermission) -> bool {
         self.app
             .contains(AppPermissionMask::from_permission(permission))
+    }
+
+    /// The app permissions held, for display.
+    pub fn app_permissions(&self) -> AppPermissionMask {
+        self.app
+    }
+
+    /// The permissions held on each library granted by name, for display.
+    pub fn into_named_library_permissions(
+        self,
+    ) -> std::collections::HashMap<String, LibraryPermissionMask> {
+        self.libraries
     }
 
     pub fn has_any_app_permission(&self, permissions: AppPermissionMask) -> bool {
@@ -8814,6 +8908,16 @@ impl User {
         self.authorization.login_status = status;
     }
 
+    /// Who this caller is and how it was authenticated.
+    pub const fn caller(&self) -> CallerIdentity {
+        self.authorization.caller
+    }
+
+    /// Records who this caller is. Only the identity module calls this.
+    pub fn set_caller(&mut self, caller: CallerIdentity) {
+        self.authorization.caller = caller;
+    }
+
     pub fn new_admin(username: impl Into<String>) -> Self {
         Self {
             id: Id::new().0,
@@ -8832,7 +8936,10 @@ impl User {
             password_hash: None,
             password_change_required: false,
             account_kind: UserAccountKind::Local,
-            authorization: UserAuthorization::full_admin(),
+            authorization: UserAuthorization {
+                caller: CallerIdentity::SCRYER,
+                ..UserAuthorization::full_admin()
+            },
         }
     }
 

@@ -8,6 +8,8 @@
 //! have their live connections closed here, whoever asked for the change.
 
 pub(crate) mod authorization;
+mod callers;
+mod credentials;
 mod groups;
 mod guard;
 pub mod refusal;
@@ -23,6 +25,11 @@ use scryer_domain::{
 
 use crate::{AppError, AppResult, AppUseCase};
 
+pub use callers::{
+    CallerCredential, CallerRequestFacts, IdentifiedCaller, OAuthAuthorizer,
+    OAuthAuthorizerCredential, OAuthAuthorizerRefusal, is_api_key_credential,
+    restrict_to_api_key_access, restrict_to_oauth_access, same_permissions,
+};
 pub use guard::{AccessGuard, AdminCensus, AdminCensusEntry};
 pub(crate) use guard::{GuardRefusals, admin_guard};
 

@@ -3,7 +3,7 @@ use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chrono::{Duration, Utc};
-use scryer_domain::{ActorCapability, AppPermissionMask, Id, User};
+use scryer_domain::{ActorCapability, Id, User};
 use std::collections::HashSet;
 
 use crate::{ApiKeyProvisioningSource, ApiKeyRecord, AppError, AppResult, AppUseCase};
@@ -135,86 +135,6 @@ impl AppUseCase {
             .await
     }
 
-    pub async fn authenticate_api_key(&self, raw_key: &str) -> AppResult<ApiKeyAuthentication> {
-        let (lookup_id, secret) = parse_api_key(raw_key).ok_or_else(|| {
-            AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::VALUE_INVALID,
-                "invalid API key",
-            )
-        })?;
-        let record = self
-            .services
-            .identity
-            .oauth
-            .get_api_key_by_lookup_id(&lookup_id)
-            .await?
-            .ok_or_else(|| {
-                AppError::unauthorized_reason(
-                    crate::error_reasons::api_keys::VALUE_INVALID,
-                    "invalid API key",
-                )
-            })?;
-        if record.revoked_at.is_some()
-            || record
-                .expires_at
-                .is_some_and(|expires_at| expires_at <= Utc::now())
-        {
-            return Err(AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::EXPIRED_REVOKED,
-                "API key is expired or revoked",
-            ));
-        }
-        if !verify_key_material(
-            &self.auth.jwt_signing_salt,
-            "api-key",
-            &lookup_id,
-            &secret,
-            &record.secret_hash,
-        ) {
-            return Err(AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::VALUE_INVALID,
-                "invalid API key",
-            ));
-        }
-        let user = self
-            .services
-            .identity
-            .users
-            .get_by_id(&record.user_id)
-            .await?
-            .ok_or_else(|| {
-                AppError::unauthorized_reason(
-                    crate::error_reasons::api_keys::OWNER_NO_LONGER_EXISTS,
-                    "API key owner no longer exists",
-                )
-            })?;
-        if !user.login_status().is_enabled() {
-            return Err(AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::OWNER_DISABLED,
-                "API key owner is disabled",
-            ));
-        }
-        let user = self.attach_user_authorization(user).await?;
-        self.ensure_api_key_owner_is_eligible(&user).await?;
-        let still_active = self
-            .services
-            .identity
-            .oauth
-            .touch_api_key_last_used(&record.id, Utc::now())
-            .await?;
-        if !still_active {
-            return Err(AppError::unauthorized_reason(
-                crate::error_reasons::api_keys::EXPIRED_REVOKED,
-                "API key is expired or revoked",
-            ));
-        }
-        Ok(ApiKeyAuthentication {
-            user,
-            key_id: record.id,
-            key_label: record.label,
-        })
-    }
-
     pub async fn sync_development_api_keys(
         &self,
         seeds: Vec<DevelopmentApiKeySeed>,
@@ -325,8 +245,7 @@ impl AppUseCase {
             .api_keys_restrict_to_system_settings_users
             && !actor
                 .authorization
-                .app
-                .contains(AppPermissionMask::MANAGE_SYSTEM_SETTINGS)
+                .has_app_permission(scryer_domain::AppPermission::ManageSystemSettings)
         {
             return Err(AppError::unauthorized_reason(crate::error_reasons::api_keys::API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS, "API keys are restricted to users who manage system settings"));
         }
@@ -340,8 +259,7 @@ impl AppUseCase {
         Ok(!settings.api_keys_restrict_to_system_settings_users
             || actor
                 .authorization
-                .app
-                .contains(AppPermissionMask::MANAGE_SYSTEM_SETTINGS))
+                .has_app_permission(scryer_domain::AppPermission::ManageSystemSettings))
     }
 
     fn api_key_hash(&self, lookup_id: &str, secret: &str) -> String {

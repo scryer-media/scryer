@@ -17,10 +17,12 @@ use futures_util::{
     stream::{self, BoxStream},
 };
 use scryer_application::{
-    API_KEY_PREFIX, AppError, AppResult, AppUseCase, AuthenticatedTokenClaims, JwtSessionScope,
-    OAuthAuthorizationSource,
+    AppError, AppResult, AppUseCase, AuthenticatedTokenClaims, CallerCredential,
+    CallerRequestFacts, IdentifiedCaller, JwtSessionScope, is_api_key_credential,
 };
-use scryer_domain::{ActorCapabilityMask, AppPermissionMask, Id};
+#[cfg(test)]
+use scryer_domain::{ActorCapabilityMask, AppPermissionMask};
+use scryer_domain::{CallerKind, Id};
 use scryer_interface::RequestLoaders;
 use scryer_interface::context::{
     ApiKeyManagementSession, AuthRuntimeStateHandle, AuthlessDefaultSession, ConnectionAuthEpoch,
@@ -1316,7 +1318,7 @@ pub(crate) async fn graphql_ws_handler(
     if authorization_token_from_headers(&headers)
         .ok()
         .flatten()
-        .is_some_and(is_api_key_bearer)
+        .is_some_and(is_api_key_credential)
     {
         return (
             StatusCode::UNAUTHORIZED,
@@ -1786,7 +1788,7 @@ async fn validate_ws_oauth_session(
         .expect("OAuth session lock must not be poisoned")
         .clone();
     if let Some(oauth_session) = oauth_session {
-        app.validate_oauth_access_token(&oauth_session.client_id, &oauth_session.grant_id)
+        app.recheck_oauth_caller(&oauth_session.client_id, &oauth_session.grant_id)
             .await?;
     }
     Ok(())
@@ -2240,7 +2242,7 @@ pub(crate) async fn graphql_handler(
     let api_key_bearer = authorization_token_from_headers(&headers)
         .ok()
         .flatten()
-        .is_some_and(is_api_key_bearer);
+        .is_some_and(is_api_key_credential);
     // Public first-run metadata and the code-authorized choice must also work
     // when this browser retains a token from an earlier database.
     let actor_result = if setup.is_some()
@@ -2503,7 +2505,7 @@ pub(crate) enum ApiKeyCallerRefusal {
 
 /// Admit a request that authenticates with an API key and nothing else.
 ///
-/// Only a bearer token that carries the API-key prefix ([`API_KEY_PREFIX`]
+/// Only a bearer token that carries the API-key prefix ([`scryer_application::API_KEY_PREFIX`]
 /// followed by `_`) is resolved, so a request with no credentials never falls
 /// through to the authless default actor, and a refusal costs no database
 /// read.
@@ -2513,7 +2515,7 @@ pub(crate) async fn admit_api_key_caller(
     remote_addr: SocketAddr,
 ) -> Result<ApiKeyCaller, ApiKeyCallerRefusal> {
     match authorization_token_from_headers(headers) {
-        Ok(Some(token)) if is_api_key_bearer(token) => {}
+        Ok(Some(token)) if is_api_key_credential(token) => {}
         Ok(Some(_)) => return Err(ApiKeyCallerRefusal::NotApiKey),
         Ok(None) => return Err(ApiKeyCallerRefusal::Required),
         Err(_) => return Err(ApiKeyCallerRefusal::HeaderInvalid),
@@ -3168,28 +3170,21 @@ async fn resolve_ws_connection_init_actor(
 
     if let Some(raw) = auth_value {
         return match parse_bearer_token(raw) {
-            Some(token) if is_api_key_bearer(token) => {
+            Some(token) if is_api_key_credential(token) => {
                 Err(to_gql_error(AppError::unauthorized_reason(
                     crate::error_reasons::HTTP_WEBSOCKET_API_KEY_UNSUPPORTED,
                     "API keys are not supported for WebSocket connections",
                 )))
             }
-            Some(token) => match app.authenticate_token_with_claims(token).await {
-                Ok((user, token_claims)) => attach_resolved_actor(
-                    app,
-                    user,
-                    token_claims,
-                    ResolvedActorSource::AuthenticatedToken,
-                    None,
-                )
+            Some(token) => app
+                .identify_websocket_token_caller(token)
                 .await
-                .map(|actor| {
+                .map(|caller| {
+                    let actor = ResolvedActor::from(caller);
                     touch_oauth_grant_last_used_background(app, &actor);
                     Some(actor)
                 })
                 .map_err(to_gql_error),
-                Err(error) => Err(to_gql_error(error)),
-            },
             None => Err(to_gql_error(AppError::unauthorized_reason(
                 crate::error_reasons::HTTP_AUTHORIZATION_HEADER_INVALID,
                 "invalid authorization header",
@@ -3226,76 +3221,49 @@ pub(crate) async fn resolve_actor(
 ) -> AppResult<Option<ResolvedActor>> {
     let snapshot = state.auth_runtime.snapshot();
     let local_trust = LocalTrustContext::from_app(&state.app).snapshot();
-    let local_bypass = local_ip_bypass_active_with(&snapshot, &local_trust, headers, remote_addr);
-    let actor = match authorization_token_from_headers(headers) {
-        Ok(Some(token)) if is_api_key_bearer(token) => {
-            match state.app.authenticate_api_key(token).await {
-                Ok(authentication) => {
-                    let mut user = authentication.user;
-                    user.username =
-                        format!("api ({}) obo {}", authentication.key_label, user.username);
-                    Some((
-                        user,
-                        AuthenticatedTokenClaims::default(),
-                        ResolvedActorSource::ApiKey,
-                        Some(authentication.key_id),
-                    ))
-                }
-                Err(error) => return Err(error),
-            }
-        }
-        Ok(Some(token)) => match state.app.authenticate_token_with_claims(token).await {
-            Ok((user, token_claims)) => {
-                if snapshot.effective_form_login_enabled
-                    && token_claims.oauth_authorization_source == OAuthAuthorizationSource::Authless
-                {
-                    None
-                } else {
-                    Some((
-                        user,
-                        token_claims,
-                        ResolvedActorSource::AuthenticatedToken,
-                        None,
-                    ))
-                }
-            }
-            Err(error) => return Err(error),
-        },
-        Ok(None) if !snapshot.effective_form_login_enabled && !local_trust.allows_host(headers) => {
-            None
-        }
-        Ok(None) if !snapshot.effective_form_login_enabled => {
-            resolve_default_user(&state.app, true).await.map(|user| {
-                (
-                    anonymous_user(user),
-                    AuthenticatedTokenClaims::default(),
-                    ResolvedActorSource::AuthlessDefault,
-                    None,
-                )
-            })
-        }
-        Ok(None) if local_bypass => resolve_default_user(&state.app, false).await.map(|user| {
-            (
-                anonymous_user(user),
-                mfa_bypass_token_claims(),
-                ResolvedActorSource::AuthlessDefault,
-                None,
-            )
-        }),
-        Ok(None) => None,
-        Err(error) => return Err(error),
+    let facts = CallerRequestFacts {
+        login_required: snapshot.effective_form_login_enabled,
+        host_allows_access_without_login: local_trust.allows_host(headers),
+        trusted_local_address: local_ip_bypass_active_with(
+            &snapshot,
+            &local_trust,
+            headers,
+            remote_addr,
+        ),
     };
+    let credential = match authorization_token_from_headers(headers)? {
+        Some(token) => CallerCredential::Bearer(token),
+        None => CallerCredential::None,
+    };
+    Ok(state
+        .app
+        .identify_caller(credential, facts)
+        .await?
+        .map(ResolvedActor::from))
+}
 
-    match actor {
-        Some((user, token_claims, source, api_key_id)) => {
-            attach_resolved_actor(&state.app, user, token_claims, source, api_key_id)
-                .await
-                .map(Some)
+impl From<IdentifiedCaller> for ResolvedActor {
+    fn from(caller: IdentifiedCaller) -> Self {
+        let source = match caller.kind() {
+            CallerKind::ApiKey => ResolvedActorSource::ApiKey,
+            CallerKind::AccessWithoutLogin => ResolvedActorSource::AuthlessDefault,
+            CallerKind::Person
+            | CallerKind::OAuthClient
+            | CallerKind::IndexerClient
+            | CallerKind::Scryer => ResolvedActorSource::AuthenticatedToken,
+        };
+        Self {
+            user: caller.user,
+            token_claims: caller.token_claims,
+            source,
+            api_key_id: caller.api_key_id,
         }
-        None => Ok(None),
     }
 }
 
+/// Builds a caller the way the identity module admits one, for tests that
+/// need an actor of a given source without a credential.
+#[cfg(test)]
 async fn attach_resolved_actor(
     app: &AppUseCase,
     user: scryer_domain::User,
@@ -3303,65 +3271,25 @@ async fn attach_resolved_actor(
     source: ResolvedActorSource,
     api_key_id: Option<String>,
 ) -> AppResult<ResolvedActor> {
-    if token_claims.is_oauth_access_token() {
-        app.validate_oauth_access_token(
-            token_claims
-                .oauth_client_id
-                .as_deref()
-                .expect("OAuth token includes a client ID"),
-            token_claims
-                .oauth_grant_id
-                .as_deref()
-                .expect("OAuth token includes a grant ID"),
-        )
-        .await?;
-    }
-    let mut user = app.attach_user_authorization(user).await?;
-    user.authorization.actor_capabilities = match source {
-        ResolvedActorSource::AuthenticatedToken => token_claims.actor_capabilities,
-        ResolvedActorSource::ApiKey | ResolvedActorSource::Explorer(_) => ActorCapabilityMask::NONE,
-        ResolvedActorSource::AuthlessDefault => ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
-    };
-    if source == ResolvedActorSource::ApiKey {
-        api_explorer::AccessMode::ApiKey.restrict(&mut user);
-    }
-    if token_claims.is_oauth_access_token() {
-        if token_claims.oauth_authorization_source == OAuthAuthorizationSource::Authless {
-            user = anonymous_user(user);
+    use scryer_domain::{CallerAuthentication, CallerIdentity};
+    let caller = match source {
+        ResolvedActorSource::ApiKey => {
+            CallerIdentity::new(CallerKind::ApiKey, CallerAuthentication::ApiKey)
         }
-        api_explorer::AccessMode::OAuth.restrict(&mut user);
-    }
-    Ok(ResolvedActor {
-        user,
-        token_claims,
-        source,
-        api_key_id,
-    })
-}
-
-async fn resolve_default_user(
-    app_use_case: &AppUseCase,
-    create_if_missing: bool,
-) -> Option<scryer_domain::User> {
-    match app_use_case.find_default_user().await {
-        Ok(Some(user)) => Some(user),
-        Ok(None) if create_if_missing => app_use_case.find_or_create_default_user().await.ok(),
-        Ok(None) => None,
-        Err(_) => None,
-    }
-}
-
-fn anonymous_user(mut user: scryer_domain::User) -> scryer_domain::User {
-    user.username = "Anonymous".to_string();
-    user
-}
-
-fn mfa_bypass_token_claims() -> AuthenticatedTokenClaims {
-    AuthenticatedTokenClaims {
-        mfa_verified_until: Some(i64::MAX),
-        mfa_step_up_verified_until: Some(i64::MAX),
-        ..AuthenticatedTokenClaims::default()
-    }
+        ResolvedActorSource::AuthlessDefault => CallerIdentity::new(
+            CallerKind::AccessWithoutLogin,
+            CallerAuthentication::LoginDisabled,
+        ),
+        ResolvedActorSource::AuthenticatedToken | ResolvedActorSource::Explorer(_) => {
+            CallerIdentity::new(CallerKind::Person, CallerAuthentication::SessionToken)
+        }
+    };
+    let mut actor = ResolvedActor::from(
+        app.admit_caller(user, token_claims, caller, api_key_id)
+            .await?,
+    );
+    actor.source = source;
+    Ok(actor)
 }
 
 fn authorization_token_from_headers(headers: &HeaderMap) -> Result<Option<&str>, AppError> {
@@ -3383,12 +3311,6 @@ fn authorization_token_from_headers(headers: &HeaderMap) -> Result<Option<&str>,
     })?;
 
     Ok(Some(token))
-}
-
-fn is_api_key_bearer(token: &str) -> bool {
-    token
-        .strip_prefix(API_KEY_PREFIX)
-        .is_some_and(|suffix| suffix.starts_with('_'))
 }
 
 pub(crate) fn parse_bearer_token(raw: &str) -> Option<&str> {
@@ -5000,7 +4922,7 @@ mod tests {
                 .await
                 .is_ok()
         );
-        assert!(is_api_key_bearer(&issued_key.raw_key));
+        assert!(is_api_key_credential(&issued_key.raw_key));
         assert!(proof_state.validate_headers(&headers, Some(&proof)));
         assert!(!proof_state.validate_headers(&headers, None));
         let api_key = format!("Bearer {}", issued_key.raw_key);
@@ -6894,17 +6816,6 @@ mod tests {
             &missing_chain_headers,
             peer
         ));
-    }
-
-    #[test]
-    fn local_ip_bypass_claims_satisfy_step_up_checks() {
-        let claims = mfa_bypass_token_claims();
-
-        assert_eq!(claims.mfa_verified_until, Some(i64::MAX));
-        assert_eq!(
-            claims.session_scope,
-            scryer_application::JwtSessionScope::Full
-        );
     }
 
     #[test]

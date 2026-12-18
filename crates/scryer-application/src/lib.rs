@@ -88,8 +88,11 @@ pub mod source_import;
 pub use grabbed_file_names::GrabbedFileName;
 pub use identity::{
     AccessChange, AccessChangeOutcome, AccessGuard, AccessRepository, AdminCensus,
-    ConnectionRevoker, GroupDraft, GroupListEntry, GroupListParts, GroupMember, GroupMemberPage,
-    GroupPage, MemberListParts, NullAccessRepository, UserGroupMembership, UserPermissionSets,
+    CallerCredential, CallerRequestFacts, ConnectionRevoker, GroupDraft, GroupListEntry,
+    GroupListParts, GroupMember, GroupMemberPage, GroupPage, IdentifiedCaller, MemberListParts,
+    NullAccessRepository, OAuthAuthorizer, OAuthAuthorizerCredential, OAuthAuthorizerRefusal,
+    UserGroupMembership, UserPermissionSets, is_api_key_credential,
+    restrict_to_api_key_access, restrict_to_oauth_access, same_permissions,
 };
 mod health;
 mod helpers;

@@ -13,6 +13,7 @@ const KEY_DOMAIN: &str = "indexer-client-key";
 mod model;
 pub use model::*;
 mod management;
+pub(crate) use management::invalid_key as invalid_indexer_client_key;
 pub use management::{AuthenticatedIndexerClient, CreatedIndexerClient};
 mod search;
 pub use scryer_plugin_sdk::PluginNabOperation as IndexerClientSearchOperation;

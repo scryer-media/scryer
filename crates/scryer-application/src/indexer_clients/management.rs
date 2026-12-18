@@ -30,7 +30,7 @@ impl AuthenticatedIndexerClient {
     }
 }
 
-fn invalid_key() -> AppError {
+pub(crate) fn invalid_key() -> AppError {
     AppError::unauthorized_reason(reasons::KEY_INVALID, "Invalid indexer client key")
 }
 
@@ -330,48 +330,6 @@ impl AppUseCase {
             .grants
             .sort_by(|left, right| left.indexer_id.cmp(&right.indexer_id));
         Ok(configuration)
-    }
-
-    pub async fn authenticate_indexer_client(
-        &self,
-        raw_key: &str,
-    ) -> AppResult<AuthenticatedIndexerClient> {
-        let lookup = indexer_client_key_lookup(raw_key).ok_or_else(invalid_key)?;
-        let client = self
-            .indexer_client_repository()?
-            .get_by_lookup_id(&lookup)
-            .await?
-            .ok_or_else(invalid_key)?;
-        if !client.configuration.enabled
-            || !client.secret_hash.as_ref().is_some_and(|hash| {
-                verify_indexer_client_key(&self.auth.jwt_signing_salt, raw_key, hash)
-            })
-        {
-            return Err(invalid_key());
-        }
-        Ok(AuthenticatedIndexerClient { client })
-    }
-
-    /// Recheck before delivering a retained page. A grant change, rotation,
-    /// disablement or revocation during source execution denies stale access.
-    pub async fn revalidate_indexer_client(
-        &self,
-        authenticated: &AuthenticatedIndexerClient,
-    ) -> AppResult<()> {
-        let current = self
-            .indexer_client_repository()?
-            .get_by_id(&authenticated.client.id)
-            .await?
-            .ok_or_else(invalid_key)?;
-        if !current.configuration.enabled
-            || current.secret_hash.is_none()
-            || current.configuration != authenticated.client.configuration
-            || current.revision != authenticated.client.revision
-            || current.key_generation != authenticated.client.key_generation
-        {
-            return Err(invalid_key());
-        }
-        Ok(())
     }
 }
 

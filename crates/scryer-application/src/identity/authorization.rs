@@ -72,6 +72,7 @@ fn build_authorization(sets: &UserPermissionSets) -> UserAuthorization {
         actor_capabilities: ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
         login_status: Default::default(),
         loaded: true,
+        caller: Default::default(),
     }
 }
 
@@ -103,6 +104,41 @@ pub(crate) fn effective_library_permission(
             .app
             .contains(AppPermissionMask::MANAGE_CATALOG_SETTINGS)
             && permission_allows_app_library_override(permission))
+}
+
+/// Whether `allowed` holds for some library: one granted by name, or any
+/// other through the access every library gets.
+pub(crate) fn effective_library_access_anywhere(
+    authorization: &UserAuthorization,
+    allowed: impl Fn(&UserAuthorization, &str) -> bool,
+) -> bool {
+    if authorization
+        .libraries
+        .keys()
+        .any(|library_id| allowed(authorization, library_id))
+    {
+        return true;
+    }
+    let unnamed = UserAuthorization {
+        libraries: std::collections::HashMap::new(),
+        ..authorization.clone()
+    };
+    allowed(&unnamed, "")
+}
+
+/// The one administrator: every app permission, and every library
+/// permission on every library. Accounts and Scryer's own caller are built
+/// from this alone.
+pub(crate) fn administrator_authorization() -> UserAuthorization {
+    UserAuthorization::full_admin()
+}
+
+/// True when the authorization holds every app permission an administrator
+/// holds.
+pub(crate) fn holds_every_administrator_app_permission(authorization: &UserAuthorization) -> bool {
+    authorization
+        .app
+        .contains(administrator_authorization().app)
 }
 
 /// The one rule for privileged library access: where a library's media lives
@@ -176,9 +212,11 @@ impl AppUseCase {
             .into_iter()
             .map(|mut user| {
                 let login_status = user.login_status();
+                let caller = user.caller();
                 user.authorization =
                     build_authorization(&sets.remove(&user.id).unwrap_or_default());
                 user.set_login_status(login_status);
+                user.set_caller(caller);
                 user
             })
             .collect())

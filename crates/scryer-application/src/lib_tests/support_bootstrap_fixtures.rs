@@ -552,6 +552,7 @@ pub(super) fn library_permission_user_with_grants(
         actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
         login_status: Default::default(),
         loaded: true,
+        caller: Default::default(),
     };
     user
 }

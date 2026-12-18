@@ -1,0 +1,348 @@
+//! Who is calling: turns a credential and the facts of a request into a
+//! caller with today's permissions. HTTP, the WebSocket, OAuth
+//! authorization and every route behind them come through here; they read
+//! headers and decide which facts hold, and nothing else.
+
+use scryer_domain::{ActorCapabilityMask, CallerAuthentication, CallerIdentity, CallerKind, User};
+
+use crate::api_keys::API_KEY_PREFIX;
+use crate::types::{AuthenticatedTokenClaims, JwtSessionScope, OAuthAuthorizationSource};
+use crate::{AppError, AppResult, AppUseCase};
+
+/// The display name a caller acting without a login is shown under.
+const WITHOUT_LOGIN_DISPLAY_NAME: &str = "Anonymous";
+
+/// What the caller presented.
+#[derive(Clone, Copy, Debug)]
+pub enum CallerCredential<'a> {
+    /// Nothing.
+    None,
+    /// A bearer value: a session token, an OAuth access token or an API key.
+    Bearer(&'a str),
+}
+
+/// The facts of a request that decide whether a caller without a credential
+/// is let in. The entry point works them out; identity only reads them.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CallerRequestFacts {
+    /// Sign-in is required on this instance.
+    pub login_required: bool,
+    /// The request names a host that may be used without a login.
+    pub host_allows_access_without_login: bool,
+    /// The request came from an address trusted to skip sign-in.
+    pub trusted_local_address: bool,
+}
+
+/// A caller identified from a credential, with today's permissions.
+#[derive(Clone, Debug)]
+pub struct IdentifiedCaller {
+    pub user: User,
+    pub token_claims: AuthenticatedTokenClaims,
+    pub api_key_id: Option<String>,
+}
+
+impl IdentifiedCaller {
+    pub fn kind(&self) -> CallerKind {
+        self.user.caller().kind
+    }
+}
+
+/// True when a bearer value is an API key rather than a token.
+pub fn is_api_key_credential(token: &str) -> bool {
+    token
+        .strip_prefix(API_KEY_PREFIX)
+        .is_some_and(|suffix| suffix.starts_with('_'))
+}
+
+/// Takes away what an API key may never do, whoever owns it.
+pub fn restrict_to_api_key_access(user: &mut User) {
+    user.authorization.actor_capabilities = ActorCapabilityMask::NONE;
+}
+
+/// Takes away what an OAuth client may never do, whoever granted it.
+pub fn restrict_to_oauth_access(user: &mut User) {
+    user.authorization.actor_capabilities = ActorCapabilityMask::NONE;
+    user.authorization.app = scryer_domain::AppPermissionMask::NONE;
+}
+
+/// True when two snapshots of a caller hold the same permissions.
+pub fn same_permissions(left: &User, right: &User) -> bool {
+    left.authorization.app == right.authorization.app
+        && left.authorization.libraries == right.authorization.libraries
+        && left.authorization.default_library == right.authorization.default_library
+}
+
+/// The person who authorizes an OAuth client.
+#[derive(Clone, Copy, Debug)]
+pub enum OAuthAuthorizerCredential<'a> {
+    /// Sign-in is turned off; the default administrator authorizes.
+    WithoutLogin,
+    /// A signed-in person's session token.
+    Session(&'a str),
+}
+
+/// Who authorizes an OAuth client, and the session facts the grant keeps.
+#[derive(Clone, Debug)]
+pub struct OAuthAuthorizer {
+    pub user: User,
+    pub source: OAuthAuthorizationSource,
+    pub auth_session_version: Option<String>,
+    pub security_action_verified_until: Option<i64>,
+}
+
+/// Why a session may not authorize an OAuth client.
+#[derive(Debug)]
+pub enum OAuthAuthorizerRefusal {
+    /// The session token is not valid.
+    InvalidSession,
+    /// The session is valid but of a kind that cannot authorize clients.
+    SessionCannotAuthorize,
+    /// Reading the account failed.
+    Failed(AppError),
+}
+
+impl AppUseCase {
+    /// Who is calling, given this credential and the facts of the request.
+    /// `None` means nobody: the entry point decides whether that is allowed.
+    pub async fn identify_caller(
+        &self,
+        credential: CallerCredential<'_>,
+        facts: CallerRequestFacts,
+    ) -> AppResult<Option<IdentifiedCaller>> {
+        let token = match credential {
+            CallerCredential::Bearer(token) => token,
+            CallerCredential::None => return self.identify_caller_without_credential(facts).await,
+        };
+        if is_api_key_credential(token) {
+            let authentication = self.authenticate_api_key(token).await?;
+            let mut user = authentication.user;
+            user.username = format!("api ({}) obo {}", authentication.key_label, user.username);
+            return self
+                .admit_caller(
+                    user,
+                    AuthenticatedTokenClaims::default(),
+                    CallerIdentity::new(CallerKind::ApiKey, CallerAuthentication::ApiKey),
+                    Some(authentication.key_id),
+                )
+                .await
+                .map(Some);
+        }
+        let (user, token_claims) = self.authenticate_token_with_claims(token).await?;
+        if facts.login_required
+            && token_claims.oauth_authorization_source == OAuthAuthorizationSource::Authless
+        {
+            return Ok(None);
+        }
+        self.admit_token_caller(user, token_claims).await.map(Some)
+    }
+
+    /// Who is calling, given a token sent after a WebSocket opened. The
+    /// request facts were applied to the upgrade request; API keys are
+    /// refused by the WebSocket before this is called.
+    pub async fn identify_websocket_token_caller(
+        &self,
+        token: &str,
+    ) -> AppResult<IdentifiedCaller> {
+        let (user, token_claims) = self.authenticate_token_with_claims(token).await?;
+        self.admit_token_caller(user, token_claims).await
+    }
+
+    /// Which indexer client this key belongs to. An indexer client has no
+    /// user and keeps its own grants per indexer.
+    pub async fn identify_indexer_client(
+        &self,
+        raw_key: &str,
+    ) -> AppResult<crate::indexer_clients::AuthenticatedIndexerClient> {
+        self.authenticate_indexer_client(raw_key).await
+    }
+
+    /// Checks again that an OAuth client's grant still stands, for a
+    /// connection that outlives the request that opened it.
+    pub async fn recheck_oauth_caller(&self, client_id: &str, grant_id: &str) -> AppResult<()> {
+        self.validate_oauth_access_token(client_id, grant_id).await
+    }
+
+    /// Who authorizes an OAuth client: the default administrator when sign-in
+    /// is off, otherwise the person whose full, recently confirmed session
+    /// this is.
+    pub async fn identify_oauth_authorizer(
+        &self,
+        credential: OAuthAuthorizerCredential<'_>,
+    ) -> Result<OAuthAuthorizer, OAuthAuthorizerRefusal> {
+        match credential {
+            OAuthAuthorizerCredential::WithoutLogin => {
+                let user = self
+                    .find_or_create_default_user()
+                    .await
+                    .map_err(OAuthAuthorizerRefusal::Failed)?;
+                let auth_session_version = self
+                    .current_actor_auth_session_version(&user)
+                    .await
+                    .map_err(OAuthAuthorizerRefusal::Failed)?;
+                Ok(OAuthAuthorizer {
+                    user,
+                    source: OAuthAuthorizationSource::Authless,
+                    auth_session_version,
+                    security_action_verified_until: None,
+                })
+            }
+            OAuthAuthorizerCredential::Session(token) => {
+                let (user, claims) = self
+                    .authenticate_token_with_claims(token)
+                    .await
+                    .map_err(|_| OAuthAuthorizerRefusal::InvalidSession)?;
+                if claims.session_scope != JwtSessionScope::Full
+                    || claims.is_oauth_access_token()
+                    || Self::is_reserved_recovery_username(&user.username)
+                {
+                    return Err(OAuthAuthorizerRefusal::SessionCannotAuthorize);
+                }
+                Ok(OAuthAuthorizer {
+                    user,
+                    source: OAuthAuthorizationSource::Authenticated,
+                    auth_session_version: claims.auth_session_version,
+                    security_action_verified_until: claims.security_action_verified_until,
+                })
+            }
+        }
+    }
+
+    async fn identify_caller_without_credential(
+        &self,
+        facts: CallerRequestFacts,
+    ) -> AppResult<Option<IdentifiedCaller>> {
+        let (user, token_claims, authentication) = if !facts.login_required {
+            if !facts.host_allows_access_without_login {
+                return Ok(None);
+            }
+            let Some(user) = self.access_without_login_account(true).await else {
+                return Ok(None);
+            };
+            (
+                user,
+                AuthenticatedTokenClaims::default(),
+                CallerAuthentication::LoginDisabled,
+            )
+        } else if facts.trusted_local_address {
+            let Some(user) = self.access_without_login_account(false).await else {
+                return Ok(None);
+            };
+            (
+                user,
+                trusted_local_address_claims(),
+                CallerAuthentication::TrustedLocalAddress,
+            )
+        } else {
+            return Ok(None);
+        };
+        let mut user = user;
+        user.username = WITHOUT_LOGIN_DISPLAY_NAME.to_string();
+        self.admit_caller(
+            user,
+            token_claims,
+            CallerIdentity::new(CallerKind::AccessWithoutLogin, authentication),
+            None,
+        )
+        .await
+        .map(Some)
+    }
+
+    /// The account access without login acts as: the default administrator.
+    async fn access_without_login_account(&self, create_if_missing: bool) -> Option<User> {
+        match self.find_default_user().await {
+            Ok(Some(user)) => Some(user),
+            Ok(None) if create_if_missing => self.find_or_create_default_user().await.ok(),
+            Ok(None) | Err(_) => None,
+        }
+    }
+
+    async fn admit_token_caller(
+        &self,
+        user: User,
+        token_claims: AuthenticatedTokenClaims,
+    ) -> AppResult<IdentifiedCaller> {
+        let caller = if !token_claims.is_oauth_access_token() {
+            CallerIdentity::new(CallerKind::Person, CallerAuthentication::SessionToken)
+        } else if token_claims.oauth_authorization_source == OAuthAuthorizationSource::Authless {
+            CallerIdentity::new(
+                CallerKind::OAuthClient,
+                CallerAuthentication::OAuthAccessTokenWithoutLogin,
+            )
+        } else {
+            CallerIdentity::new(
+                CallerKind::OAuthClient,
+                CallerAuthentication::OAuthAccessToken,
+            )
+        };
+        self.admit_caller(user, token_claims, caller, None).await
+    }
+
+    /// Gives an authenticated account its permissions as this kind of caller.
+    /// Public for the entry points' own tests, which build callers directly.
+    pub async fn admit_caller(
+        &self,
+        user: User,
+        token_claims: AuthenticatedTokenClaims,
+        caller: CallerIdentity,
+        api_key_id: Option<String>,
+    ) -> AppResult<IdentifiedCaller> {
+        if token_claims.is_oauth_access_token() {
+            self.validate_oauth_access_token(
+                token_claims
+                    .oauth_client_id
+                    .as_deref()
+                    .expect("OAuth token includes a client ID"),
+                token_claims
+                    .oauth_grant_id
+                    .as_deref()
+                    .expect("OAuth token includes a grant ID"),
+            )
+            .await?;
+        }
+        let mut user = self.attach_user_authorization(user).await?;
+        user.authorization.actor_capabilities = match caller.kind {
+            CallerKind::Person | CallerKind::OAuthClient => token_claims.actor_capabilities,
+            CallerKind::AccessWithoutLogin => ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
+            CallerKind::ApiKey | CallerKind::IndexerClient | CallerKind::Scryer => {
+                ActorCapabilityMask::NONE
+            }
+        };
+        if caller.kind == CallerKind::ApiKey {
+            restrict_to_api_key_access(&mut user);
+        }
+        if token_claims.is_oauth_access_token() {
+            if token_claims.oauth_authorization_source == OAuthAuthorizationSource::Authless {
+                user.username = WITHOUT_LOGIN_DISPLAY_NAME.to_string();
+            }
+            restrict_to_oauth_access(&mut user);
+        }
+        user.set_caller(caller);
+        Ok(IdentifiedCaller {
+            user,
+            token_claims,
+            api_key_id,
+        })
+    }
+}
+
+/// A trusted local address skips the second factor as well as sign-in.
+fn trusted_local_address_claims() -> AuthenticatedTokenClaims {
+    AuthenticatedTokenClaims {
+        mfa_verified_until: Some(i64::MAX),
+        mfa_step_up_verified_until: Some(i64::MAX),
+        ..AuthenticatedTokenClaims::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn local_ip_bypass_claims_satisfy_step_up_checks() {
+        let claims = trusted_local_address_claims();
+
+        assert_eq!(claims.mfa_verified_until, Some(i64::MAX));
+        assert_eq!(claims.session_scope, JwtSessionScope::Full);
+    }
+}
