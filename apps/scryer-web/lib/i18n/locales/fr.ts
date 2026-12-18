@@ -9701,6 +9701,7 @@ const fr: LocaleDictionary = {
   "subtitle.blocklisted": "Sous-titre ajouté à la liste de blocage",
   "subtitle.deleted": "Sous-titre supprimé",
   "subtitle.onDisk": "Sur le disque",
+  "subtitle.adjusted": "Ajusté",
   "subtitle.releaseInfo": "Version",
   "subtitle.provider": "Fournisseur",
   "subtitle.flags": "Indicateurs",
@@ -16924,6 +16925,7 @@ const fr: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Le fichier de sous-titres a changé pendant l'application. Rien n'a été remplacé ; relancez l'aperçu.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "Le sous-titre resterait exactement tel quel.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Le moteur de synchronisation n'a trouvé aucun nouveau minutage, il n'y a donc rien à appliquer.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Le résultat ne correspond plus à l'aperçu. Affichez de nouveau l'aperçu avant d'appliquer.",
 };
 
 export default fr;

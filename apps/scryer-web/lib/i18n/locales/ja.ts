@@ -9536,6 +9536,7 @@ const ja: LocaleDictionary = {
   "subtitle.blocklisted": "字幕をブロックリストに追加しました",
   "subtitle.deleted": "字幕を削除しました",
   "subtitle.onDisk": "ディスク上",
+  "subtitle.adjusted": "調整済み",
   "subtitle.releaseInfo": "リリース",
   "subtitle.provider": "プロバイダー",
   "subtitle.flags": "フラグ",
@@ -16579,6 +16580,7 @@ const ja: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "変更の適用中に字幕ファイルが変わりました。何も置き換えていません。もう一度プレビューしてください。",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "字幕はまったく変わりません。",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "同期エンジンが新しいタイミングを見つけられなかったため、適用するものがありません。",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "結果がプレビューと一致しなくなりました。適用する前にもう一度プレビューしてください。",
 };
 
 export default ja;

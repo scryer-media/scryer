@@ -3570,6 +3570,7 @@ const ru: LocaleDictionary = {
   "subtitle.blocklisted": "Субтитры добавлены в список блокировок",
   "subtitle.deleted": "Субтитры удалены",
   "subtitle.onDisk": "На диске",
+  "subtitle.adjusted": "Скорректировано",
   "subtitle.releaseInfo": "Релиз",
   "subtitle.provider": "Провайдер",
   "subtitle.flags": "Метки",
@@ -16745,6 +16746,7 @@ const ru: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Файл субтитров изменился во время применения. Ничего не заменено; повторите предпросмотр.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "Субтитры остались бы точно такими же.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Синхронизация не нашла нового тайминга, применять нечего.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Результат больше не совпадает с предпросмотром. Перед применением откройте предпросмотр заново.",
 };
 
 export default ru;

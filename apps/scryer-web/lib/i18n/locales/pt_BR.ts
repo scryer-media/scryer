@@ -9622,6 +9622,7 @@ const pt_BR: LocaleDictionary = {
   "subtitle.blocklisted": "Legenda adicionada à lista de bloqueio",
   "subtitle.deleted": "Legenda excluída",
   "subtitle.onDisk": "No disco",
+  "subtitle.adjusted": "Ajustado",
   "subtitle.releaseInfo": "Lançamento",
   "subtitle.provider": "Provedor",
   "subtitle.flags": "Indicadores",
@@ -16762,6 +16763,7 @@ const pt_BR: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "O arquivo de legenda mudou enquanto a alteração era aplicada. Nada foi substituído; gere a prévia novamente.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "A legenda ficaria exatamente como está.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "O mecanismo de sincronização não encontrou um novo tempo, então não há nada a aplicar.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "O resultado não é mais o que foi visualizado. Visualize novamente antes de aplicar.",
 };
 
 export default pt_BR;

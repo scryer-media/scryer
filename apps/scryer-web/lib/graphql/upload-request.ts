@@ -1,21 +1,17 @@
 import { scryerFetch } from "@/lib/graphql/urql-client";
 import { getAuthToken } from "@/lib/hooks/use-auth";
 import { getRuntimeGraphqlUrl } from "@/lib/runtime-config";
-
-type GraphQlErrorEntry = {
-  message: string;
-  extensions?: Record<string, unknown>;
-};
-
-type UploadResponse<T> = {
-  data?: T | null;
-  errors?: GraphQlErrorEntry[];
-};
+import {
+  type UploadTooLarge,
+  uploadResult,
+} from "@/lib/graphql/upload-response";
 
 /**
  * Send one GraphQL operation with a single file through the multipart request
  * format. A failure is thrown in the shape the shared error translation reads,
- * so its reason codes stay beside the server's sentence.
+ * so its reason codes stay beside the server's sentence. A response that is
+ * not JSON throws `fallbackMessage`; a 413 with no GraphQL errors of its own
+ * throws `tooLarge.reason`, so it is translated like the server's refusal.
  */
 export async function postGraphqlUpload<T>(
   query: string,
@@ -23,6 +19,7 @@ export async function postGraphqlUpload<T>(
   fileVariable: string,
   file: File,
   fallbackMessage: string,
+  tooLarge?: UploadTooLarge,
 ): Promise<T> {
   const formData = new FormData();
   formData.append(
@@ -48,16 +45,11 @@ export async function postGraphqlUpload<T>(
     { method: "POST", headers, body: formData },
   );
   const text = await response.text().catch(() => "");
-  const payload = text.trim()
-    ? (JSON.parse(text) as UploadResponse<T>)
-    : undefined;
-  const errors = payload?.errors?.filter((entry) => entry.message.trim()) ?? [];
-  if (!response.ok || errors.length > 0 || !payload?.data) {
-    const error = new Error(
-      errors[0]?.message.trim() ?? fallbackMessage,
-    ) as Error & { graphQLErrors: GraphQlErrorEntry[] };
-    error.graphQLErrors = errors;
-    throw error;
-  }
-  return payload.data;
+  return uploadResult<T>(
+    response.status,
+    response.ok,
+    text,
+    fallbackMessage,
+    tooLarge,
+  );
 }

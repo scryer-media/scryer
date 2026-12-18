@@ -9629,6 +9629,7 @@ const it: LocaleDictionary = {
   "subtitle.blocklisted": "Sottotitolo aggiunto alla lista di blocco",
   "subtitle.deleted": "Sottotitolo eliminato",
   "subtitle.onDisk": "Su disco",
+  "subtitle.adjusted": "Regolato",
   "subtitle.releaseInfo": "Release",
   "subtitle.provider": "Fornitore",
   "subtitle.flags": "Indicatori",
@@ -16804,6 +16805,7 @@ const it: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Il file di sottotitoli è cambiato durante l'applicazione. Non è stato sostituito nulla; rigenera l'anteprima.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "Il sottotitolo resterebbe esattamente com'è.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Il motore di sincronizzazione non ha trovato una nuova temporizzazione, quindi non c'è nulla da applicare.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Il risultato non è più quello dell'anteprima. Genera di nuovo l'anteprima prima di applicare.",
 };
 
 export default it;

@@ -9779,6 +9779,7 @@ const el: LocaleDictionary = {
   "subtitle.blocklisted": "Ο υπότιτλος προστέθηκε στη λίστα αποκλεισμού",
   "subtitle.deleted": "Ο υπότιτλος διαγράφηκε",
   "subtitle.onDisk": "Στον δίσκο",
+  "subtitle.adjusted": "Προσαρμοσμένο",
   "subtitle.releaseInfo": "Κυκλοφορία",
   "subtitle.provider": "Πάροχος",
   "subtitle.flags": "Ενδείξεις",
@@ -16948,6 +16949,7 @@ const el: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Το αρχείο υποτίτλων άλλαξε κατά την εφαρμογή. Δεν αντικαταστάθηκε τίποτα· κάντε ξανά προεπισκόπηση.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "Οι υπότιτλοι θα έμεναν ακριβώς ίδιοι.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Ο μηχανισμός συγχρονισμού δεν βρήκε νέο χρονισμό, οπότε δεν υπάρχει κάτι να εφαρμοστεί.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Το αποτέλεσμα δεν είναι πλέον αυτό της προεπισκόπησης. Κάντε ξανά προεπισκόπηση πριν την εφαρμογή.",
 };
 
 export default el;

@@ -9411,6 +9411,7 @@ const tr: LocaleDictionary = {
   "subtitle.blocklisted": "Altyazı engellenenler listesine eklendi",
   "subtitle.deleted": "Altyazı silindi",
   "subtitle.onDisk": "Diskte",
+  "subtitle.adjusted": "Ayarlandı",
   "subtitle.releaseInfo": "Sürüm",
   "subtitle.provider": "Sağlayıcı",
   "subtitle.flags": "İşaretler",
@@ -16323,6 +16324,7 @@ const tr: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Değişiklik uygulanırken altyazı dosyası değişti. Hiçbir şey değiştirilmedi; önizlemeyi yeniden oluşturun.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "Altyazı tam olarak olduğu gibi kalırdı.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Eşitleme motoru yeni bir zamanlama bulamadı, uygulanacak bir şey yok.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Sonuç artık önizlenen ile aynı değil. Uygulamadan önce yeniden önizleyin.",
 };
 
 export default tr;

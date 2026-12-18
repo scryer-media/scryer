@@ -1,4 +1,5 @@
-export type ExternalSubtitleSourceKind = "downloaded" | "discovered";
+export type ExternalSubtitleSourceKind =
+  "downloaded" | "discovered" | "adjusted";
 
 export type ExternalSubtitleRecord = {
   id: string;
@@ -39,6 +40,8 @@ export type SubtitleTextPreview = {
   text: string;
   truncated: boolean;
   shiftedCues: number | null;
+  /** BLAKE3 of the whole previewed content; an apply sends it back. */
+  contentHash: string;
 };
 
 export type SubtitleResyncPreview = {

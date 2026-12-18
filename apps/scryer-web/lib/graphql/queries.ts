@@ -1462,7 +1462,8 @@ const SUBTITLE_TEXT_PREVIEW_FIELDS = `
     sizeBytes
     text
     truncated
-    shiftedCues`;
+    shiftedCues
+    contentHash`;
 
 export const subtitlePreviewQuery = `query SubtitlePreview($externalSubtitleId: ID!) {
   subtitlePreview(externalSubtitleId: $externalSubtitleId) {${SUBTITLE_TEXT_PREVIEW_FIELDS}
@@ -1502,7 +1503,7 @@ export const applySubtitleShiftMutation = `mutation ApplySubtitleShift($input: A
   }
 }`;
 
-export const applySubtitleResyncMutation = `mutation ApplySubtitleResync($input: SubtitleResyncInput!) {
+export const applySubtitleResyncMutation = `mutation ApplySubtitleResync($input: ApplySubtitleResyncInput!) {
   applySubtitleResync(input: $input) {
     externalSubtitleId
     filePath
@@ -3978,10 +3979,8 @@ export const titleSubtitleLanguageProfileQuery = `query TitleSubtitleLanguagePro
   subtitleLanguageProfiles {
     id
     name
-    isDefault
   }
   titleSubtitleLanguageProfile(titleId: $titleId) {
-    titleId
     assignedProfileId
     effectiveProfileId
   }

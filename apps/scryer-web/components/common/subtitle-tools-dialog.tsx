@@ -75,9 +75,13 @@ type ResyncInput = {
   embeddedSubtitleStream: number | null;
 };
 
-/** The inputs of the preview on screen: what Apply puts in place. */
+/**
+ * The inputs of the preview on screen and the hash of what it would write:
+ * Apply puts exactly that in place, or is refused.
+ */
 type PreviewedChange =
-  { kind: "shift"; offsetMs: number } | { kind: "resync"; input: ResyncInput };
+  | { kind: "shift"; offsetMs: number; contentHash: string }
+  | { kind: "resync"; input: ResyncInput; contentHash: string };
 
 export function SubtitleToolsDialog({
   subtitle,
@@ -190,7 +194,11 @@ export function SubtitleToolsDialog({
           setResync(result);
           setPreview(result?.preview ?? null);
           if (result?.aligned && result.preview) {
-            setPreviewed({ kind: "resync", input });
+            setPreviewed({
+              kind: "resync",
+              input,
+              contentHash: result.preview.contentHash,
+            });
           }
           return;
         }
@@ -212,8 +220,12 @@ export function SubtitleToolsDialog({
         const result =
           (shift ? data?.subtitleShiftPreview : data?.subtitlePreview) ?? null;
         setPreview(result);
-        if (shift && shiftMs !== 0 && (result?.shiftedCues ?? 0) > 0) {
-          setPreviewed({ kind: "shift", offsetMs: shiftMs });
+        if (result && shift && shiftMs !== 0 && (result.shiftedCues ?? 0) > 0) {
+          setPreviewed({
+            kind: "shift",
+            offsetMs: shiftMs,
+            contentHash: result.contentHash,
+          });
         }
       } catch (nextError) {
         setError(
@@ -245,11 +257,17 @@ export function SubtitleToolsDialog({
                 input: {
                   externalSubtitleId: subtitle.id,
                   offsetMs: previewed.offsetMs,
+                  previewedContentHash: previewed.contentHash,
                 },
               })
               .toPromise()
           : await client
-              .mutation(applySubtitleResyncMutation, { input: previewed.input })
+              .mutation(applySubtitleResyncMutation, {
+                input: {
+                  resync: previewed.input,
+                  previewedContentHash: previewed.contentHash,
+                },
+              })
               .toPromise();
       if (mutationError) throw mutationError;
       setGlobalStatus(t("subtitle.tools.applied"), { level: "SUCCESS" });
@@ -449,6 +467,7 @@ export function SubtitleUploadDialog({
         "file",
         file,
         t("status.apiError"),
+        { reason: "SUBTITLES_UPLOAD_TOO_LARGE" },
       );
       setGlobalStatus(t("subtitle.tools.uploaded"), { level: "SUCCESS" });
       await onUploaded?.();

@@ -9548,6 +9548,7 @@ const fi: LocaleDictionary = {
   "subtitle.blocklisted": "Tekstitys lisätty estolistalle",
   "subtitle.deleted": "Tekstitys poistettu",
   "subtitle.onDisk": "Levyllä",
+  "subtitle.adjusted": "Säädetty",
   "subtitle.releaseInfo": "Julkaisu",
   "subtitle.provider": "Palveluntarjoaja",
   "subtitle.flags": "Merkinnät",
@@ -16543,6 +16544,7 @@ const fi: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Tekstitystiedosto muuttui muutoksen aikana. Mitään ei korvattu; esikatsele uudelleen.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "Tekstitys pysyisi täsmälleen ennallaan.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Synkronointi ei löytänyt uutta ajoitusta, joten käytettävää ei ole.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Tulos ei ole enää sama kuin esikatselussa. Esikatsele uudelleen ennen käyttöä.",
 };
 
 export default fi;

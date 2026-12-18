@@ -9585,6 +9585,7 @@ const nb: LocaleDictionary = {
   "subtitle.blocklisted": "Underteksten er lagt til i blokkeringslisten",
   "subtitle.deleted": "Underteksten er slettet",
   "subtitle.onDisk": "På disk",
+  "subtitle.adjusted": "Justert",
   "subtitle.releaseInfo": "Utgivelse",
   "subtitle.provider": "Leverandør",
   "subtitle.flags": "Flagg",
@@ -16604,6 +16605,7 @@ const nb: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Undertekstfilen endret seg mens endringen ble brukt. Ingenting ble erstattet; forhåndsvis på nytt.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "Underteksten ville blitt nøyaktig som den er.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Synkroniseringen fant ingen ny timing, så det er ingenting å bruke.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Resultatet er ikke lenger det som ble forhåndsvist. Forhåndsvis på nytt før du bruker det.",
 };
 
 export default nb;

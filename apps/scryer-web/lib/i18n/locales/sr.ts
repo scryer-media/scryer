@@ -9565,6 +9565,7 @@ const sr: LocaleDictionary = {
   "subtitle.blocklisted": "Титл је додат на листу блокираних",
   "subtitle.deleted": "Титл је обрисан",
   "subtitle.onDisk": "На диску",
+  "subtitle.adjusted": "Подешено",
   "subtitle.releaseInfo": "Издање",
   "subtitle.provider": "Добављач",
   "subtitle.flags": "Ознаке",
@@ -16591,6 +16592,7 @@ const sr: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Датотека титла се променила током примене. Ништа није замењено; поново направите преглед.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "Титл би остао потпуно исти.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Усклађивање није пронашло ново време, па нема шта да се примени.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Резултат више није оно што је приказано у прегледу. Поново прикажите преглед пре примене.",
 };
 
 export default sr;

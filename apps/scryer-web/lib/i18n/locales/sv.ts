@@ -9587,6 +9587,7 @@ const sv: LocaleDictionary = {
   "subtitle.blocklisted": "Undertexten har lagts till i spärrlistan",
   "subtitle.deleted": "Undertexten har raderats",
   "subtitle.onDisk": "På disk",
+  "subtitle.adjusted": "Justerad",
   "subtitle.releaseInfo": "Utgåva",
   "subtitle.provider": "Leverantör",
   "subtitle.flags": "Flaggor",
@@ -16628,6 +16629,7 @@ const sv: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Undertextfilen ändrades medan ändringen verkställdes. Inget ersattes; förhandsgranska igen.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "Undertexten skulle bli exakt som den är.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Synkroniseringen hittade ingen ny tidsättning, så det finns inget att verkställa.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Resultatet är inte längre det som förhandsgranskades. Förhandsgranska igen innan du verkställer.",
 };
 
 export default sv;

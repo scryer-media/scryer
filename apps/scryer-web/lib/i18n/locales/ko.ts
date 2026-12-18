@@ -9309,6 +9309,7 @@ const ko: LocaleDictionary = {
   "subtitle.blocklisted": "자막이 차단 목록에 추가되었습니다.",
   "subtitle.deleted": "자막을 삭제했습니다",
   "subtitle.onDisk": "디스크에 있음",
+  "subtitle.adjusted": "조정됨",
   "subtitle.releaseInfo": "출시",
   "subtitle.provider": "공급자",
   "subtitle.flags": "표시",
@@ -16182,6 +16183,7 @@ const ko: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "변경을 적용하는 동안 자막 파일이 바뀌었습니다. 아무것도 교체되지 않았습니다. 다시 미리 보세요.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "자막이 전혀 바뀌지 않습니다.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "동기화 엔진이 새 타이밍을 찾지 못해 적용할 것이 없습니다.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "결과가 더 이상 미리 보기와 같지 않습니다. 적용하기 전에 다시 미리 보기하세요.",
 };
 
 export default ko;

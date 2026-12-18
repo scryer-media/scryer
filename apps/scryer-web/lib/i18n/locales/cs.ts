@@ -6411,6 +6411,7 @@ const cs: LocaleDictionary = {
   "subtitle.blocklisted": "Titulky přidány na seznam blokovaných",
   "subtitle.deleted": "Titulky smazány",
   "subtitle.onDisk": "Na disku",
+  "subtitle.adjusted": "Upraveno",
   "subtitle.releaseInfo": "Vydání",
   "subtitle.provider": "Poskytovatel",
   "subtitle.flags": "Příznaky",
@@ -16375,6 +16376,7 @@ const cs: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Soubor titulků se během použití změny změnil. Nic nebylo nahrazeno; vytvořte náhled znovu.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "Titulky by zůstaly přesně tak, jak jsou.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Synchronizace nenašla nové časování, takže není co použít.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Výsledek už neodpovídá náhledu. Před použitím si zobrazte náhled znovu.",
 };
 
 export default cs;

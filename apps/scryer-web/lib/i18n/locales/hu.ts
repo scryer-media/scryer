@@ -9604,6 +9604,7 @@ const hu: LocaleDictionary = {
   "subtitle.blocklisted": "Felirat tiltólistára téve",
   "subtitle.deleted": "Felirat törölve",
   "subtitle.onDisk": "A lemezen",
+  "subtitle.adjusted": "Igazítva",
   "subtitle.releaseInfo": "Kiadás",
   "subtitle.provider": "Szolgáltató",
   "subtitle.flags": "Jelzők",
@@ -16610,6 +16611,7 @@ const hu: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "A feliratfájl megváltozott az alkalmazás közben. Semmit sem cseréltünk; készíts új előnézetet.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "A felirat pontosan ugyanaz maradna.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "A szinkronizáló nem talált új időzítést, így nincs mit alkalmazni.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Az eredmény már nem egyezik az előnézettel. Alkalmazás előtt nézd meg újra az előnézetet.",
 };
 
 export default hu;

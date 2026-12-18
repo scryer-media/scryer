@@ -9616,6 +9616,7 @@ const de: LocaleDictionary = {
   "subtitle.blocklisted": "Untertitel zur Sperrliste hinzugefügt",
   "subtitle.deleted": "Untertitel gelöscht",
   "subtitle.onDisk": "Auf Datenträger",
+  "subtitle.adjusted": "Angepasst",
   "subtitle.releaseInfo": "Veröffentlichung",
   "subtitle.provider": "Anbieter",
   "subtitle.flags": "Merkmale",
@@ -16803,6 +16804,7 @@ const de: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Die Untertiteldatei hat sich während der Änderung geändert. Nichts wurde ersetzt; erstelle die Vorschau erneut.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "Der Untertitel bliebe damit genau wie er ist.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Die Synchronisierung hat kein neues Timing gefunden, daher gibt es nichts zu übernehmen.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Das Ergebnis entspricht nicht mehr der Vorschau. Zeige die Vorschau erneut an, bevor du sie übernimmst.",
 };
 
 export default de;

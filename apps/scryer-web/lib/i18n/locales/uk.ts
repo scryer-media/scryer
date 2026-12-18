@@ -9578,6 +9578,7 @@ const uk: LocaleDictionary = {
   "subtitle.blocklisted": "Субтитри додано до чорного списку",
   "subtitle.deleted": "Субтитри видалено",
   "subtitle.onDisk": "На диску",
+  "subtitle.adjusted": "Скориговано",
   "subtitle.releaseInfo": "Реліз",
   "subtitle.provider": "Постачальник",
   "subtitle.flags": "Позначки",
@@ -16614,6 +16615,7 @@ const uk: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Файл субтитрів змінився під час застосування. Нічого не замінено; повторіть попередній перегляд.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "Субтитри залишилися б точно такими самими.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Синхронізація не знайшла нового таймінгу, тож застосовувати нічого.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Результат більше не збігається з попереднім переглядом. Перед застосуванням перегляньте його знову.",
 };
 
 export default uk;

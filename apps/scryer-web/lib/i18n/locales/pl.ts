@@ -9667,6 +9667,7 @@ const pl: LocaleDictionary = {
   "subtitle.blocklisted": "Dodano napisy do czarnej listy",
   "subtitle.deleted": "Usunięto napisy",
   "subtitle.onDisk": "Na dysku",
+  "subtitle.adjusted": "Dostosowane",
   "subtitle.releaseInfo": "Wydanie",
   "subtitle.provider": "Dostawca",
   "subtitle.flags": "Flagi",
@@ -16714,6 +16715,7 @@ const pl: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Plik napisów zmienił się podczas stosowania zmiany. Niczego nie zastąpiono; wygeneruj podgląd ponownie.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "Napisy pozostałyby dokładnie takie same.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Silnik synchronizacji nie znalazł nowego taktowania, więc nie ma czego zastosować.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Wynik nie odpowiada już podglądowi. Przed zastosowaniem wyświetl podgląd ponownie.",
 };
 
 export default pl;

@@ -9536,6 +9536,7 @@ const nl: LocaleDictionary = {
   "subtitle.blocklisted": "Ondertitel toegevoegd aan blocklist",
   "subtitle.deleted": "Ondertitel verwijderd",
   "subtitle.onDisk": "Op schijf",
+  "subtitle.adjusted": "Aangepast",
   "subtitle.releaseInfo": "Release",
   "subtitle.provider": "Provider",
   "subtitle.flags": "Vlaggen",
@@ -16652,6 +16653,7 @@ const nl: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Het ondertitelbestand veranderde terwijl de wijziging werd toegepast. Er is niets vervangen; maak opnieuw een voorbeeld.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "De ondertitel zou precies hetzelfde blijven.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "De synchronisatie vond geen nieuwe timing, dus er is niets toe te passen.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Het resultaat is niet meer wat er in het voorbeeld stond. Bekijk het voorbeeld opnieuw voordat je het toepast.",
 };
 
 export default nl;

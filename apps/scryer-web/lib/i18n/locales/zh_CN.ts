@@ -8488,6 +8488,7 @@ const zh_CN: LocaleDictionary = {
   "subtitle.blocklisted": "字幕已添加到阻止列表",
   "subtitle.deleted": "字幕已删除",
   "subtitle.onDisk": "磁盘上",
+  "subtitle.adjusted": "已调整",
   "subtitle.releaseInfo": "发布资源",
   "subtitle.provider": "提供商",
   "subtitle.flags": "标记",
@@ -14931,6 +14932,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "应用更改时字幕文件发生了变化。未替换任何内容；请重新预览。",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "字幕将保持完全不变。",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "同步引擎未找到新的时间轴，因此没有可应用的内容。",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "结果已与预览不同。请重新预览后再应用。",
 };
 
 export default zh_CN;

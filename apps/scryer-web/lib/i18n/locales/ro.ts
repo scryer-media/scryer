@@ -9757,6 +9757,7 @@ const ro: LocaleDictionary = {
   "subtitle.blocklisted": "Subtitrarea a fost adăugată în lista de blocare",
   "subtitle.deleted": "Subtitrarea a fost ștearsă",
   "subtitle.onDisk": "Pe disc",
+  "subtitle.adjusted": "Ajustat",
   "subtitle.releaseInfo": "Lansare",
   "subtitle.provider": "Furnizor",
   "subtitle.flags": "Indicatori",
@@ -16905,6 +16906,7 @@ const ro: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Fișierul de subtitrare s-a schimbat în timpul aplicării. Nu s-a înlocuit nimic; generează din nou previzualizarea.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "Subtitrarea ar rămâne exact la fel.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Motorul de sincronizare nu a găsit o nouă temporizare, deci nu este nimic de aplicat.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Rezultatul nu mai este cel din previzualizare. Previzualizează din nou înainte de a aplica.",
 };
 
 export default ro;

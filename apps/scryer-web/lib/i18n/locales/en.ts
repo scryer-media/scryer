@@ -9396,6 +9396,7 @@ const en: LocaleDictionary = {
   "subtitle.blocklisted": "Subtitle added to blocklist",
   "subtitle.deleted": "Subtitle deleted",
   "subtitle.onDisk": "On Disk",
+  "subtitle.adjusted": "Adjusted",
   "subtitle.releaseInfo": "Release",
   "subtitle.provider": "Provider",
   "subtitle.flags": "Flags",
@@ -16272,6 +16273,7 @@ const en: LocaleDictionary = {
   "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "The subtitle file changed while the change was applied. Nothing was replaced; preview again.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "This would leave the subtitle exactly as it is.",
   "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "The sync engine found no new timing, so there is nothing to apply.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "The result is no longer what was previewed. Preview it again before applying.",
 };
 
 export default en;
