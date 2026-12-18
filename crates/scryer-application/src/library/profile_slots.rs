@@ -535,7 +535,7 @@ impl AppUseCase {
             .quality_profile_slots
             .upsert_library_profile_slot(&slot)
             .await?;
-        self.runtime.acquisition.added_profile_keys.invalidate();
+        self.added_profile_keys_changed();
         self.runtime.acquisition.target_cache.mark_everything();
         Ok(slot)
     }
@@ -561,7 +561,7 @@ impl AppUseCase {
             .quality_profile_slots
             .delete_library_profile_slot(&library.id, &profile_slot)
             .await;
-        self.runtime.acquisition.added_profile_keys.invalidate();
+        self.added_profile_keys_changed();
         self.runtime.acquisition.target_cache.mark_everything();
         removed
     }
@@ -926,7 +926,7 @@ impl AppUseCase {
             }
         }
         if !by_key.is_empty() {
-            self.runtime.acquisition.added_profile_keys.invalidate();
+            self.added_profile_keys_changed();
             for title_id in by_key.values().flatten() {
                 self.runtime.acquisition.target_cache.mark_title(title_id);
             }
@@ -942,7 +942,17 @@ impl AppUseCase {
     /// profile each one judges with: its targets are derived again, missing
     /// and cutoff alike, on the next walk.
     fn forget_title_profile_slots(&self, title_id: &str) {
-        self.runtime.acquisition.added_profile_keys.invalidate();
+        self.added_profile_keys_changed();
         self.runtime.acquisition.target_cache.mark_title(title_id);
+    }
+
+    /// The quality profiles some title keeps changed. The Wanted list is
+    /// derived from them, so its cached projection is rebuilt on the next
+    /// read rather than when an unrelated change next invalidates it.
+    fn added_profile_keys_changed(&self) {
+        self.runtime.acquisition.added_profile_keys.invalidate();
+        self.runtime
+            .acquisition
+            .invalidate_wanted_projection_cache();
     }
 }

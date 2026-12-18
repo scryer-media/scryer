@@ -18,11 +18,11 @@ e2e-harness = []
 jemalloc-prof = ["dep:tikv-jemalloc-ctl"]
 
 [dependencies]
-application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.3" }
+application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.4" }
 scryer-application = { path = "../scryer-application", features = ["runtime"] }
 # The transcode worker Scryer runs as its own child for "Transcode on this
 # machine" (`__transcode-worker`); tests also start it over SSH.
-scryer-transcode-worker = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "4df3c9eac5042b08bc4fc5f19c5855dc292dacd2" }
+scryer-transcode-worker = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-interface = { path = "../scryer-interface" }
 scryer-infrastructure-acquisition = { path = "../scryer-infrastructure-acquisition" }
@@ -49,8 +49,8 @@ futures-util = "0.3"
 axum-server = { version = "0.9", features = ["tls-rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "logging", "std", "tls12"] }
 tower = "0.5"
-tower-http = { version = "0.7", features = ["compression-br", "compression-gzip", "compression-zstd"] }
-http = "1.5"
+tower-http = { version = "0.6", features = ["compression-br", "compression-gzip", "compression-zstd"] }
+http = "1.6"
 dotenvy = { workspace = true }
 chrono = { workspace = true }
 tokio = { workspace = true }
@@ -67,8 +67,8 @@ flate2 = "1"
 percent-encoding = "2"
 toml = { workspace = true }
 metrics = { workspace = true }
-metrics-exporter-prometheus = { version = "0.18", default-features = false }
-metrics-util = { version = "0.20", default-features = false }
+metrics-exporter-prometheus = { version = "0.19", default-features = false }
+metrics-util = { version = "0.21", default-features = false }
 directories = "6"
 open = "5"
 governor = { workspace = true }
@@ -89,17 +89,17 @@ rmcp = { workspace = true }
 # first. `unprefixed_malloc_on_supported_platforms` is what makes jemalloc read
 # `MALLOC_CONF` rather than `_RJEM_MALLOC_CONF`.
 [target.'cfg(not(windows))'.dependencies]
-tikv-jemallocator = { version = "0.7", features = [
+tikv-jemallocator = { version = "0.8", features = [
     "profiling",
     "stats",
     "unprefixed_malloc_on_supported_platforms",
 ] }
 # Linux turns on jemalloc's background purge thread at startup; elsewhere the
 # control interface is only needed for `jemalloc-prof` dumps.
-tikv-jemalloc-ctl = { version = "0.7", features = ["use_std"], optional = true }
+tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"], optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-tikv-jemalloc-ctl = { version = "0.7", features = ["use_std"] }
+tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"] }
 
 [dev-dependencies]
 async-trait = { workspace = true }
@@ -112,7 +112,7 @@ scryer-infrastructure-workflow = { path = "../scryer-infrastructure-workflow", f
 # virtual time it advances rather than by wall-clock elapsed time.
 tokio = { workspace = true, features = ["test-util"] }
 chrono = { workspace = true }
-metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }
+metrics-util = { version = "0.21", default-features = false, features = ["debugging"] }
 wiremock = { workspace = true }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider", "http2", "gzip", "brotli", "deflate"] }
 tempfile = "3"

@@ -27,7 +27,7 @@ chrono = { workspace = true }
 kamadak-exif = { version = "0.6", optional = true }
 quick-xml = { workspace = true }
 rayon = { version = "=1.12.0", optional = true }
-resvg = { version = "0.48", default-features = false, features = ["text"], optional = true }
+resvg = { version = "0.51", default-features = false, features = ["text"], optional = true }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider", "http2", "gzip", "brotli", "zstd", "deflate", "stream"] }
 serde = { workspace = true }
 serde_json = { workspace = true }

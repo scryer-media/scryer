@@ -33425,3 +33425,78 @@ async fn a_queued_disc_copy_keeps_waiting_and_a_new_pick_is_refused_on_a_disable
     assert!(primary_movie_files(&fixture).await.is_empty());
     assert_eq!(tree_bytes(&download_dir), before, "every file is kept");
 }
+
+/// A disc import held for the operator lists on the import page with the
+/// hold's own code, read back from the stored import result on every poll.
+#[tokio::test]
+async fn a_held_disc_import_lists_on_the_import_page_with_its_code() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let (base_app, user) = bootstrap_with_cleanup_tracking(
+        download_client.clone(),
+        download_submissions,
+        pending_releases,
+    );
+    let import_repo = Arc::new(TrackingImportRepo::default());
+    let app = base_app.with_test_overrides(|services| services.with_imports(import_repo.clone()));
+    create_enabled_download_client_config(&app, &user, "NZBGet", "nzbget").await;
+
+    let blocked = queue_history_fixture_item("disc-held-1", DownloadQueueState::Completed, 20);
+    download_client
+        .queue_items
+        .lock()
+        .await
+        .push(blocked.clone());
+    insert_tracked_download_snapshot(
+        &app,
+        "disc-held-1",
+        TrackedDownloadState::ImportBlocked,
+        blocked,
+    )
+    .await;
+    let now = Utc::now().to_rfc3339();
+    import_repo.records.lock().await.push(ImportRecord {
+        id: "import-disc-1".to_string(),
+        source_client_id: Some("primary".to_string()),
+        source_system: "nzbget".to_string(),
+        source_ref: "disc-held-1".to_string(),
+        import_type: ImportType::MovieDownload,
+        status: ImportStatus::Skipped,
+        payload_json: "{}".to_string(),
+        result_json: Some(format!(
+            r#"{{"import_id":"import-disc-1","decision":"skipped","skip_reason":"policy_mismatch","source_path":"/downloads/Disc/BDMV/STREAM/00001.m2ts","episode_ids":[],"error_message":"held","reason_code":"{}","started_at":"{now}","completed_at":"{now}"}}"#,
+            crate::error_reasons::import::DISC_NO_REMUX_POLICY
+        )),
+        download_id: None,
+        import_transfer_phase: None,
+        import_transfer_bytes: None,
+        import_transfer_total_bytes: None,
+        import_transfer_started_at: None,
+        import_transfer_updated_at: None,
+        started_at: Some(now.clone()),
+        finished_at: Some(now.clone()),
+        created_at: now.clone(),
+        updated_at: now,
+    });
+    let outcome = app
+        .collect_download_snapshot_items_excluding_client_types(true, true, true, &[])
+        .await
+        .expect("poll the download clients");
+    publish_test_download_queue_snapshot(&app, outcome.items).await;
+
+    let page = app
+        .list_download_import_page(&user, 50, 0, DownloadImportFilter::All)
+        .await
+        .expect("import page");
+    let row = page
+        .items
+        .iter()
+        .find(|item| item.download_client_item_id == "disc-held-1")
+        .expect("the held download lists on the import page");
+    assert_eq!(row.tracked_state, Some(TrackedDownloadState::ImportBlocked));
+    assert_eq!(
+        row.attention_reason_code.as_deref(),
+        Some(crate::error_reasons::import::DISC_NO_REMUX_POLICY)
+    );
+}

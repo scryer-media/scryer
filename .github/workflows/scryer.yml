@@ -1688,111 +1688,23 @@ jobs:
             --tray "$CARGO_TARGET_DIR/${{ matrix.target }}/${SCRYER_CARGO_PROFILE}/scryer-tray" \
             --output dist/app
 
-      # The secrets context is not readable from a step `if:`, so whether a real
-      # Developer ID is available has to be decided in a step body and published
-      # as an output. Every signing and signature-verifying step below is gated
-      # on it; with no identity configured they are skipped outright and the
-      # unsigned, ad-hoc-signed image is what ships.
-      - name: Detect macOS signing identity
-        id: signing
-        if: ${{ steps.scope.outputs.run == 'true' && (github.event_name != 'pull_request') }}
+      - name: Sign and notarize macOS artifacts
+        if: steps.scope.outputs.run == 'true' && github.event_name == 'push'
         env:
-          CERT_P12: ${{ secrets.APPLE_SIGNING_CERT_P12 }}
-          CERT_PASSWORD: ${{ secrets.APPLE_SIGNING_CERT_PASSWORD }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -n "${CERT_P12}" ] && [ -n "${CERT_PASSWORD}" ]; then
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Apple signing secrets are not configured; shipping the ad-hoc signed bundle."
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Codesign binary
-        if: ${{ steps.scope.outputs.run == 'true' && steps.signing.outputs.signed == 'true' }}
-        env:
-          CERT_P12: ${{ secrets.APPLE_SIGNING_CERT_P12 }}
-          CERT_PASSWORD: ${{ secrets.APPLE_SIGNING_CERT_PASSWORD }}
-        run: |
-          KEYCHAIN="build.keychain-db"
-          KEYCHAIN_PASS="ci-ephemeral"
-          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
-          security set-keychain-settings -lut 900 "$KEYCHAIN"
-          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
-          echo -n "$CERT_P12" | base64 --decode > /tmp/cert.p12
-          security import /tmp/cert.p12 -k "$KEYCHAIN" -P "$CERT_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN"
-          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
-          codesign --sign "Scryer Media Signing" --identifier media.scryer.app --force "$CARGO_TARGET_DIR/${{ matrix.target }}/${SCRYER_CARGO_PROFILE}/scryer"
-          codesign --verify --verbose "$CARGO_TARGET_DIR/${{ matrix.target }}/${SCRYER_CARGO_PROFILE}/scryer"
-          # The bundle carries its own copies, made before the signature above,
-          # so each executable is signed where it will actually be shipped and
-          # the bundle is sealed around them last, replacing the ad-hoc seal.
-          # Hardened runtime and a secure timestamp are preconditions for
-          # notarization. Only the server needs the Wasmtime executable-memory exemption.
-          codesign --sign "Scryer Media Signing" --identifier media.scryer.app --options runtime --entitlements packaging/macos/server-entitlements.plist --timestamp --force dist/app/Scryer.app/Contents/MacOS/scryer
-          codesign --sign "Scryer Media Signing" --identifier media.scryer.app --options runtime --timestamp --force dist/app/Scryer.app/Contents/MacOS/scryer-tray
-          codesign --sign "Scryer Media Signing" --identifier media.scryer.app --options runtime --timestamp --force dist/app/Scryer.app
-          codesign --verify --deep --verbose dist/app/Scryer.app
-          rm /tmp/cert.p12
-          # The keychain stays for the disk-image signature below and is removed
-          # by the dedicated cleanup step.
+          APPLE_SIGNING_CERT_P12: ${{ secrets.APPLE_SIGNING_CERT_P12 }}
+          APPLE_SIGNING_CERT_PASSWORD: ${{ secrets.APPLE_SIGNING_CERT_PASSWORD }}
+          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
+        run: python3 packaging/macos/sign-macos.py "$CARGO_TARGET_DIR/${{ matrix.target }}/${SCRYER_CARGO_PROFILE}/scryer" scryer-darwin-${{ matrix.arch }}.dmg
 
       - name: Package tarball
         if: steps.scope.outputs.run == 'true'
         run: tar -czf ${{ matrix.artifact_name }}.tar.gz -C "$CARGO_TARGET_DIR/${{ matrix.target }}/${SCRYER_CARGO_PROFILE}" scryer
 
-      # Built from dist/app as it stands, so on a signed build the image wraps
-      # the already-signed bundle. Re-signing anything after this point would
-      # break the seal the image carries.
-      - name: Build disk image
-        if: steps.scope.outputs.run == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          packaging/macos/build-dmg.sh \
-            --app dist/app/Scryer.app \
-            --output scryer-darwin-${{ matrix.arch }}.dmg
-
-      - name: Codesign disk image
-        if: ${{ steps.scope.outputs.run == 'true' && steps.signing.outputs.signed == 'true' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          security unlock-keychain -p "ci-ephemeral" build.keychain-db
-          codesign --sign "Scryer Media Signing" --timestamp --force scryer-darwin-${{ matrix.arch }}.dmg
-          codesign --verify --verbose scryer-darwin-${{ matrix.arch }}.dmg
-
-      # Optional lane on top of the optional signing lane. It needs an App Store
-      # Connect API key published as APPLE_NOTARY_KEY (base64 of the .p8),
-      # APPLE_NOTARY_KEY_ID and APPLE_NOTARY_ISSUER. Without them the release
-      # still ships a signed but unnotarized image.
-      - name: Notarize disk image
-        if: ${{ steps.scope.outputs.run == 'true' && steps.signing.outputs.signed == 'true' }}
-        env:
-          NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
-          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
-          NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # The secrets context is not readable from a step `if:`, so the
-          # absent-secret no-op has to be decided here.
-          if [ -z "$NOTARY_KEY" ] || [ -z "$NOTARY_KEY_ID" ] || [ -z "$NOTARY_ISSUER" ]; then
-            echo "notary key not configured; shipping the image unnotarized"
-            exit 0
-          fi
-          key_file="$(mktemp)"
-          trap 'rm -f "$key_file"' EXIT
-          printf '%s' "$NOTARY_KEY" | base64 --decode > "$key_file"
-          xcrun notarytool submit scryer-darwin-${{ matrix.arch }}.dmg \
-            --key "$key_file" \
-            --key-id "$NOTARY_KEY_ID" \
-            --issuer "$NOTARY_ISSUER" \
-            --wait
-          xcrun stapler staple scryer-darwin-${{ matrix.arch }}.dmg
-          xcrun stapler validate scryer-darwin-${{ matrix.arch }}.dmg
+      - name: Build disk image without Apple credentials
+        if: steps.scope.outputs.run == 'true' && github.event_name != 'push'
+        run: packaging/macos/build-dmg.sh --app dist/app/Scryer.app --output scryer-darwin-${{ matrix.arch }}.dmg
 
       # The upgrade artifact for an `.app` install. Archived after every step
       # that touches the bundle, so what ships carries the bundle's final
@@ -1833,10 +1745,6 @@ jobs:
           python3 packaging/macos/smoke-test-app.py "$extracted/Scryer.app" \
             2>&1 | tee "${{ matrix.artifact_name }}-startup-smoke.log"
 
-      - name: Remove signing keychain
-        if: ${{ steps.scope.outputs.run == 'true' && (always() && steps.signing.outputs.signed == 'true') }}
-        run: security delete-keychain build.keychain-db || true
-
       # Mounting is the only check that sees what a user sees: the layout is
       # baked into a .DS_Store the build wrote, not into any file list. The
       # bundle is native to this runner, so the tray binary is actually run.
@@ -1845,7 +1753,7 @@ jobs:
       - name: Validate disk image
         if: steps.scope.outputs.run == 'true'
         env:
-          SIGNED: ${{ steps.signing.outputs.signed }}
+          SIGNED: ${{ github.event_name == 'push' }}
         shell: bash
         run: |
           set -euo pipefail

@@ -84,7 +84,6 @@ pub const EPISODE_PREVIEW_HEIGHT: u32 = 360;
 
 #[derive(Clone)]
 pub struct OverlayRenderer {
-    fontdb: Arc<usvg::fontdb::Database>,
     /// Text widths in the embedded font, shared by every render and clone:
     /// a width depends only on the text, so each word is laid out once.
     widths: Arc<Mutex<HashMap<String, f64>>>,
@@ -97,33 +96,18 @@ impl Default for OverlayRenderer {
 }
 
 impl OverlayRenderer {
-    /// Builds the font database from the embedded font only. Called once at
-    /// startup; system fonts are never consulted.
+    /// Text is drawn with the embedded font only; system fonts are never
+    /// consulted.
     pub fn new() -> Self {
-        let mut fontdb = usvg::fontdb::Database::new();
-        fontdb.load_font_data(EMBEDDED_FONT.to_vec());
-        fontdb.set_sans_serif_family(EMBEDDED_FONT_FAMILY);
-        fontdb.set_serif_family(EMBEDDED_FONT_FAMILY);
-        fontdb.set_monospace_family(EMBEDDED_FONT_FAMILY);
-        fontdb.set_cursive_family(EMBEDDED_FONT_FAMILY);
-        fontdb.set_fantasy_family(EMBEDDED_FONT_FAMILY);
         Self {
-            fontdb: Arc::new(fontdb),
             widths: Arc::default(),
         }
     }
 
-    fn options(&self) -> usvg::Options<'static> {
+    fn options(&self) -> usvg::Options {
         usvg::Options {
             resources_dir: None,
             font_family: EMBEDDED_FONT_FAMILY.to_string(),
-            fontdb: self.fontdb.clone(),
-            // Templates may not reference images; refuse any that slip past
-            // validation instead of resolving them.
-            image_href_resolver: usvg::ImageHrefResolver {
-                resolve_data: Box::new(|_, _, _| None),
-                resolve_string: Box::new(|_, _| None),
-            },
             ..usvg::Options::default()
         }
     }
@@ -139,7 +123,7 @@ impl OverlayRenderer {
         let options = self.options();
         let resolved =
             template::preprocess_measured(svg, &values, &FontMeasure::new(&options, &self.widths))?;
-        usvg::Tree::from_str(&resolved, &options)
+        parse_tree(&resolved, &options)
             .map(|_| ())
             .map_err(|error| {
                 AppError::validation_refused(
@@ -609,7 +593,7 @@ impl OverlayRenderer {
             values,
             &FontMeasure::new(&options, &self.widths),
         )?;
-        let tree = usvg::Tree::from_str(&resolved, &options).map_err(|error| {
+        let tree = parse_tree(&resolved, &options).map_err(|error| {
             AppError::validation_refused(
                 scryer_application::overlays::reasons::TEMPLATE_INVALID,
                 format!("overlay template: {error}"),
@@ -935,11 +919,50 @@ fn glow_background(color: [u8; 3]) -> AppResult<Rgba8> {
     Rgba8::from_vec(width, height, rgba).ok_or_else(wrong_size)
 }
 
+/// Serves the embedded font for every family, weight and style a template
+/// names, so no other font can be selected.
+struct EmbeddedFont;
+
+const EMBEDDED_FONT_KEY: usvg::FontKey = usvg::FontKey(0);
+
+impl usvg::FontResolver for EmbeddedFont {
+    fn select_font(&self, _font: &usvg::Font) -> Option<usvg::FontKey> {
+        Some(EMBEDDED_FONT_KEY)
+    }
+
+    fn select_fallback(
+        &self,
+        _c: char,
+        _font: &usvg::Font,
+        _used: &[usvg::FontKey],
+    ) -> Option<usvg::FontKey> {
+        None
+    }
+
+    fn load(&self, key: usvg::FontKey) -> Option<usvg::FontData> {
+        (key == EMBEDDED_FONT_KEY).then(|| usvg::FontData::new(EMBEDDED_FONT, 0))
+    }
+}
+
+/// Parses a template into a render tree with the embedded font.
+fn parse_tree(svg: &str, options: &usvg::Options) -> Result<usvg::Tree, usvg::Error> {
+    let resolvers = usvg::Resolvers {
+        // Templates may not reference images; refuse any that slip past
+        // validation instead of resolving them.
+        image_href: usvg::ImageHrefResolver {
+            resolve_data: Box::new(|_, _, _, _| None),
+            resolve_string: Box::new(|_, _, _| None),
+        },
+        font: &EmbeddedFont,
+    };
+    usvg::Tree::from_str(svg, options, &resolvers)
+}
+
 /// Neutral slate gradient standing in for a poster.
 /// Measures text with the embedded font, by laying it out the way the
 /// renderer will. Each word is measured once per render.
 struct FontMeasure<'a> {
-    options: &'a usvg::Options<'static>,
+    options: &'a usvg::Options,
     widths: &'a Mutex<HashMap<String, f64>>,
 }
 
@@ -948,7 +971,7 @@ struct FontMeasure<'a> {
 const MAX_MEASURED_TEXTS: usize = 4096;
 
 impl<'a> FontMeasure<'a> {
-    fn new(options: &'a usvg::Options<'static>, widths: &'a Mutex<HashMap<String, f64>>) -> Self {
+    fn new(options: &'a usvg::Options, widths: &'a Mutex<HashMap<String, f64>>) -> Self {
         Self { options, widths }
     }
 }
@@ -967,8 +990,13 @@ impl template::TextMeasure for FontMeasure<'_> {
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="100000" height="400"><text x="0" y="200" font-family="{EMBEDDED_FONT_FAMILY}" font-weight="700" font-size="100">{}</text></svg>"#,
             quick_xml::escape::escape(text)
         );
-        let width = usvg::Tree::from_str(&svg, self.options)
-            .map(|tree| f64::from(tree.root().abs_bounding_box().width()))
+        let width = parse_tree(&svg, self.options)
+            .map(|tree| {
+                // Text that draws nothing has no box.
+                tree.root()
+                    .abs_bounding_box()
+                    .map_or(0.0, |bounds| f64::from(bounds.width()))
+            })
             .unwrap_or_else(|_| template::ApproximateMeasure.width_at_100(text));
         let mut widths = self.widths.lock().unwrap_or_else(PoisonError::into_inner);
         if widths.len() >= MAX_MEASURED_TEXTS {
@@ -1315,12 +1343,9 @@ mod stage_measure {
         .unwrap();
         row(
             "SVG parse + text shaping (usvg::Tree::from_str)",
-            stage(
-                || (),
-                |()| usvg::Tree::from_str(&resolved, &options).unwrap(),
-            ),
+            stage(|| (), |()| parse_tree(&resolved, &options).unwrap()),
         );
-        let tree = usvg::Tree::from_str(&resolved, &options).unwrap();
+        let tree = parse_tree(&resolved, &options).unwrap();
         let transform = fit_transform(tree.size(), width, height);
         let blank = tiny_skia::Pixmap::new(width, height).unwrap();
         let poster = tiny_skia::Pixmap::from_vec(
