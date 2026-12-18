@@ -2967,6 +2967,7 @@ pub struct AppRuntimeSecurityState {
     pub(crate) public_url: crate::public_url::PublicUrlRuntime,
     pub(crate) local_trust: crate::local_trust::LocalTrustRuntime,
     pub(crate) service_settings_lock: Arc<tokio::sync::Mutex<()>>,
+    pub(crate) connection_revocation: crate::identity::ConnectionRevocation,
 }
 
 #[derive(Clone)]
@@ -3016,6 +3017,7 @@ impl AppRuntimeState {
                 public_url: Default::default(),
                 local_trust: Default::default(),
                 service_settings_lock: Default::default(),
+                connection_revocation: Default::default(),
             },
             events: AppRuntimeEventState {
                 domain_event_broadcast: domain_event_tx,

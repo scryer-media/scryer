@@ -893,8 +893,9 @@ mod tests {
             ("library_quality_profile_slots", 384),
             ("title_quality_profile_slots", 384),
             ("permission_groups", 384),
-            ("permission_group_library_masks", 384),
             ("permission_group_members", 384),
+            ("permission_sets", 384),
+            ("permission_set_libraries", 384),
         ];
         let mut export_tables = vec!["titles".to_string()];
         export_tables.extend(introduced.iter().map(|(table, _)| table.to_string()));

@@ -5,6 +5,11 @@ use super::*;
 #[derive(Default)]
 pub(super) struct MockUserRepo {
     pub(super) store: Arc<Mutex<Vec<User>>>,
+    /// Each user's own permission set, as the access store keeps it.
+    pub(super) permission_sets: Arc<Mutex<HashMap<String, scryer_domain::PermissionSet>>>,
+    /// How many times each user's permissions were read: one per
+    /// authorization load.
+    pub(super) permission_reads: Arc<std::sync::Mutex<HashMap<String, usize>>>,
     pub(super) auth_session_versions: Arc<Mutex<HashMap<String, String>>>,
     pub(super) get_by_id_calls: Arc<AtomicUsize>,
     pub(super) list_all_calls: Arc<AtomicUsize>,
@@ -2390,8 +2395,16 @@ impl UserRepository for MockUserRepo {
         Ok(users.iter().find(|user| user.id == id).cloned())
     }
 
-    async fn create(&self, user: User) -> AppResult<User> {
+    async fn create(
+        &self,
+        user: User,
+        permissions: scryer_domain::PermissionSet,
+    ) -> AppResult<User> {
         self.store.lock().await.push(user.clone());
+        self.permission_sets
+            .lock()
+            .await
+            .insert(user.id.clone(), permissions);
         Ok(user)
     }
 
@@ -2658,34 +2671,28 @@ impl MockMediaFileRepo {
     }
 }
 
-/// Access changes over the in-memory user and permission stores, with the
-/// administrator guard checked against the stores before and after the
-/// change and the change undone when the guard refuses. Users here belong
-/// to no group.
+/// Access changes over the in-memory user store, with the administrator
+/// guard checked against the store before and after the change and the
+/// change undone when the guard refuses. Users here belong to no group.
 pub(super) struct InMemoryAccessRepo {
     users: Arc<MockUserRepo>,
-    libraries: Arc<MockLibraryRepo>,
     writer: Mutex<()>,
 }
 
 impl InMemoryAccessRepo {
-    pub(super) fn new(users: Arc<MockUserRepo>, libraries: Arc<MockLibraryRepo>) -> Self {
+    pub(super) fn new(users: Arc<MockUserRepo>) -> Self {
         Self {
             users,
-            libraries,
             writer: Mutex::new(()),
         }
     }
 
-    async fn census(&self) -> crate::groups::AdminCensus {
+    async fn census(&self) -> crate::AdminCensus {
         let users = self.users.store.lock().await.clone();
-        let masks = self.libraries.app_permissions.lock().await.clone();
-        let mut census = crate::groups::AdminCensus::default();
+        let sets = self.users.permission_sets.lock().await.clone();
+        let mut census = crate::AdminCensus::default();
         for user in users {
-            let app = masks
-                .get(&user.id)
-                .copied()
-                .unwrap_or(AppPermissionMask::NONE);
+            let app = sets.get(&user.id).map(|set| set.app).unwrap_or_default();
             if app.is_empty() {
                 continue;
             }
@@ -2700,23 +2707,36 @@ impl InMemoryAccessRepo {
         census
     }
 
-    async fn apply(
-        &self,
-        change: &crate::groups::AccessChange,
-    ) -> AppResult<crate::groups::AccessChangeOutcome> {
-        use crate::groups::{AccessChange, AccessChangeOutcome};
+    async fn apply(&self, change: &crate::AccessChange) -> AppResult<crate::AccessChangeOutcome> {
+        use crate::{AccessChange, AccessChangeOutcome};
+        let changed = |user_id: &String| AccessChangeOutcome {
+            affected_user_ids: vec![user_id.clone()],
+            user: None,
+        };
         match change {
             AccessChange::SetUserAppPermissions {
                 user_id,
                 permissions,
             } => {
-                self.libraries
-                    .set_app_permission_mask_for_user(user_id, *permissions)
-                    .await?;
-                Ok(AccessChangeOutcome {
-                    affected_user_ids: vec![user_id.clone()],
-                    user: None,
-                })
+                let mut sets = self.users.permission_sets.lock().await;
+                sets.entry(user_id.clone()).or_default().app = *permissions;
+                Ok(changed(user_id))
+            }
+            AccessChange::SetUserLibraryPermissions { user_id, libraries } => {
+                let mut sets = self.users.permission_sets.lock().await;
+                sets.entry(user_id.clone()).or_default().libraries = libraries.clone();
+                Ok(changed(user_id))
+            }
+            AccessChange::SetUserPermissions {
+                user_id,
+                permissions,
+            } => {
+                self.users
+                    .permission_sets
+                    .lock()
+                    .await
+                    .insert(user_id.clone(), permissions.clone());
+                Ok(changed(user_id))
             }
             AccessChange::SetUserLoginStatus {
                 user_id,
@@ -2734,10 +2754,8 @@ impl InMemoryAccessRepo {
             }
             AccessChange::DeleteUser { user_id } => {
                 self.users.delete(user_id).await?;
-                Ok(AccessChangeOutcome {
-                    affected_user_ids: vec![user_id.clone()],
-                    user: None,
-                })
+                self.users.permission_sets.lock().await.remove(user_id);
+                Ok(changed(user_id))
             }
             _ => Err(AppError::Repository(
                 "groups are not stored by the in-memory test stores".into(),
@@ -2747,23 +2765,37 @@ impl InMemoryAccessRepo {
 }
 
 #[async_trait]
-impl crate::groups::PermissionGroupRepository for InMemoryAccessRepo {
-    async fn group_grants_for_users(
+impl crate::AccessRepository for InMemoryAccessRepo {
+    async fn permission_sets_for_users(
         &self,
-        _user_ids: &[String],
-    ) -> AppResult<HashMap<String, scryer_domain::GroupGrants>> {
-        Ok(HashMap::new())
+        user_ids: &[String],
+    ) -> AppResult<HashMap<String, crate::UserPermissionSets>> {
+        let sets = self.users.permission_sets.lock().await;
+        let mut reads = self.users.permission_reads.lock().expect("read counter");
+        Ok(user_ids
+            .iter()
+            .filter_map(|user_id| {
+                *reads.entry(user_id.clone()).or_default() += 1;
+                sets.get(user_id).map(|own| {
+                    (
+                        user_id.clone(),
+                        crate::UserPermissionSets {
+                            own: own.clone(),
+                            groups: Default::default(),
+                        },
+                    )
+                })
+            })
+            .collect())
     }
 
-    async fn list_groups(&self, _limit: usize, _offset: usize) -> AppResult<crate::GroupPage> {
+    async fn list_groups(
+        &self,
+        _limit: usize,
+        _offset: usize,
+        _parts: crate::GroupListParts,
+    ) -> AppResult<crate::GroupPage> {
         Ok(crate::GroupPage::default())
-    }
-
-    async fn get_group(
-        &self,
-        _group_id: &str,
-    ) -> AppResult<Option<scryer_domain::PermissionGroup>> {
-        Ok(None)
     }
 
     async fn groups_by_ids(
@@ -2778,6 +2810,7 @@ impl crate::groups::PermissionGroupRepository for InMemoryAccessRepo {
         _group_id: &str,
         _limit: usize,
         _offset: usize,
+        _parts: crate::MemberListParts,
     ) -> AppResult<crate::GroupMemberPage> {
         Ok(crate::GroupMemberPage::default())
     }
@@ -2789,28 +2822,92 @@ impl crate::groups::PermissionGroupRepository for InMemoryAccessRepo {
         Ok(HashMap::new())
     }
 
-    async fn admin_census(&self) -> AppResult<crate::groups::AdminCensus> {
+    async fn admin_census(&self) -> AppResult<crate::AdminCensus> {
         Ok(self.census().await)
     }
 
     async fn apply_access_change(
         &self,
-        change: crate::groups::AccessChange,
-        guard: crate::groups::AccessGuard,
-    ) -> AppResult<crate::groups::AccessChangeOutcome> {
+        change: crate::AccessChange,
+        guard: crate::AccessGuard,
+    ) -> AppResult<crate::AccessChangeOutcome> {
         let _writer = self.writer.lock().await;
         let users_before = self.users.store.lock().await.clone();
         let sessions_before = self.users.auth_session_versions.lock().await.clone();
-        let masks_before = self.libraries.app_permissions.lock().await.clone();
+        let sets_before = self.users.permission_sets.lock().await.clone();
         let before = self.census().await;
         let outcome = self.apply(&change).await?;
         let after = self.census().await;
         if let Err(error) = guard(&before, &after) {
             *self.users.store.lock().await = users_before;
             *self.users.auth_session_versions.lock().await = sessions_before;
-            *self.libraries.app_permissions.lock().await = masks_before;
+            *self.users.permission_sets.lock().await = sets_before;
             return Err(error);
         }
         Ok(outcome)
     }
+}
+
+/// Store a user's own app permissions directly, as a test's starting state.
+pub(super) async fn set_test_app_permissions(
+    app: &AppUseCase,
+    user_id: &str,
+    permissions: AppPermissionMask,
+) -> AppResult<()> {
+    app.services
+        .identity
+        .access
+        .apply_access_change(
+            crate::AccessChange::SetUserAppPermissions {
+                user_id: user_id.to_string(),
+                permissions,
+            },
+            Arc::new(|_, _| Ok(())),
+        )
+        .await
+        .map(drop)
+}
+
+/// Store a user's own library rows directly, as a test's starting state.
+pub(super) async fn set_test_library_grants(
+    app: &AppUseCase,
+    user_id: &str,
+    grants: Vec<scryer_domain::LibraryGrant>,
+) -> AppResult<()> {
+    app.services
+        .identity
+        .access
+        .apply_access_change(
+            crate::AccessChange::SetUserLibraryPermissions {
+                user_id: user_id.to_string(),
+                libraries: grants
+                    .into_iter()
+                    .filter(|grant| !grant.permissions.is_empty())
+                    .map(|grant| (grant.library_id, grant.permissions))
+                    .collect(),
+            },
+            Arc::new(|_, _| Ok(())),
+        )
+        .await
+        .map(drop)
+}
+
+/// A user's own library rows as stored.
+pub(super) async fn test_library_grants(
+    app: &AppUseCase,
+    user_id: &str,
+) -> AppResult<Vec<scryer_domain::LibraryGrant>> {
+    let mut sets = app.user_permission_sets(&[user_id.to_string()]).await?;
+    Ok(sets
+        .remove(user_id)
+        .unwrap_or_default()
+        .own
+        .libraries
+        .into_iter()
+        .map(|(library_id, permissions)| scryer_domain::LibraryGrant {
+            user_id: user_id.to_string(),
+            library_id,
+            permissions,
+        })
+        .collect())
 }

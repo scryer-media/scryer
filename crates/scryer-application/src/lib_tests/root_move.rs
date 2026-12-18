@@ -619,7 +619,7 @@ async fn confirming_a_move_relocates_the_files_and_then_the_catalog() {
         .services
         .identity
         .users
-        .create(fixture.user.clone())
+        .create(fixture.user.clone(), Default::default())
         .await
         .unwrap();
     let title = fixture
@@ -3567,7 +3567,7 @@ async fn confirming_a_preview_reuses_its_plan_instead_of_walking_the_folders_aga
         .services
         .identity
         .users
-        .create(fixture.user.clone())
+        .create(fixture.user.clone(), Default::default())
         .await
         .unwrap();
     let title = fixture
@@ -3629,7 +3629,7 @@ async fn a_catalog_change_after_the_preview_refuses_the_confirmation_as_stale() 
         .services
         .identity
         .users
-        .create(fixture.user.clone())
+        .create(fixture.user.clone(), Default::default())
         .await
         .unwrap();
     let title = fixture

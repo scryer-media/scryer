@@ -13,9 +13,8 @@ use crate::services::{
     ReleaseCandidatePasswordTicket, RuntimeFeature,
 };
 use crate::types::{
-    AuthenticatedTokenClaims, BackupDownloadTicket, BackupDownloadTokenClaims,
-    JwtSessionScope, LoginFailureTimingClass, OAuthAuthorizationSource,
-    ReleaseCandidateTokenClaims,
+    AuthenticatedTokenClaims, BackupDownloadTicket, BackupDownloadTokenClaims, JwtSessionScope,
+    LoginFailureTimingClass, OAuthAuthorizationSource, ReleaseCandidateTokenClaims,
 };
 
 const DUMMY_LOGIN_PASSWORD_HASH: &str = "v2$$argon2id$v=19$m=19456,t=2,p=1$zyGbHzPhFQTT8+t6oz3ZNw$CtJ2dcsWSe1CCV4O30Gm9zPD/03F7MfEIMDvBvjc/ig";
@@ -516,7 +515,9 @@ impl AppUseCase {
             .unwrap_or_else(|| format!("federated:{}", user.id));
 
         let session_fingerprint = self.auth_session_fingerprint(&user.id).await?;
-        Ok(Some(self.derive_jwt_key(&signing_seed, &session_fingerprint)))
+        Ok(Some(
+            self.derive_jwt_key(&signing_seed, &session_fingerprint),
+        ))
     }
 
     async fn write_cached_jwt_signing_key(&self, user: &User, evict_first: bool) -> AppResult<()> {

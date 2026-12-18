@@ -1325,15 +1325,16 @@ impl AppUseCase {
             account_kind: scryer_domain::UserAccountKind::ExternalAutoProvisioned,
             authorization: Default::default(),
         };
-        let grants = connection
-            .default_library_grants
-            .iter()
-            .map(|grant| scryer_domain::LibraryGrant {
-                user_id: user.id.clone(),
-                library_id: grant.library_id.clone(),
-                permissions: grant.permissions,
-            })
-            .collect();
+        let permissions = scryer_domain::PermissionSet {
+            app: connection.default_app_permissions,
+            all_libraries: scryer_domain::LibraryPermissionMask::NONE,
+            libraries: connection
+                .default_library_grants
+                .iter()
+                .map(|grant| (grant.library_id.clone(), grant.permissions))
+                .collect(),
+        }
+        .normalized_for_storage();
 
         let now = Utc::now();
         self.services
@@ -1341,8 +1342,7 @@ impl AppUseCase {
             .external_accounts
             .create_auto_added_user_with_account(
                 user.clone(),
-                connection.default_app_permissions,
-                grants,
+                permissions,
                 scryer_domain::UserExternalAccount {
                     id: scryer_domain::Id::new().0,
                     user_id: user.id,
@@ -1865,8 +1865,7 @@ mod tests {
         async fn create_auto_added_user_with_account(
             &self,
             user: User,
-            _app_permissions: AppPermissionMask,
-            _library_grants: Vec<scryer_domain::LibraryGrant>,
+            _permissions: scryer_domain::PermissionSet,
             account: UserExternalAccount,
         ) -> AppResult<(User, UserExternalAccount)> {
             let account = self.create(account).await?;
@@ -2425,7 +2424,11 @@ mod tests {
                 .cloned())
         }
 
-        async fn create(&self, user: User) -> AppResult<User> {
+        async fn create(
+            &self,
+            user: User,
+            _permissions: scryer_domain::PermissionSet,
+        ) -> AppResult<User> {
             self.users.lock().await.push(user.clone());
             Ok(user)
         }

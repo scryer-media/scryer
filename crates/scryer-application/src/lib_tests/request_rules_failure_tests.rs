@@ -368,8 +368,7 @@ impl crate::ports::UserExternalAccountRepository for UnreadableExternalAccounts 
     async fn create_auto_added_user_with_account(
         &self,
         _: scryer_domain::User,
-        _: scryer_domain::AppPermissionMask,
-        _: Vec<scryer_domain::LibraryGrant>,
+        _: scryer_domain::PermissionSet,
         _: scryer_domain::UserExternalAccount,
     ) -> AppResult<(scryer_domain::User, scryer_domain::UserExternalAccount)> {
         Err(AppError::Repository(

@@ -65,21 +65,24 @@ fn empty_secret_draft_input() -> Value {
 
 async fn create_admin(ctx: &TestContext, username: &str) -> User {
     ctx.users
-        .create(User::new_admin(username))
+        .create(User::new_admin(username), Default::default())
         .await
         .expect("test admin should create")
 }
 
 async fn create_denied_user(ctx: &TestContext, username: &str) -> User {
     ctx.users
-        .create(User {
-            id: Id::new().0,
-            username: username.to_string(),
-            password_hash: None,
-            password_change_required: false,
-            account_kind: Default::default(),
-            authorization: UserAuthorization::default(),
-        })
+        .create(
+            User {
+                id: Id::new().0,
+                username: username.to_string(),
+                password_hash: None,
+                password_change_required: false,
+                account_kind: Default::default(),
+                authorization: UserAuthorization::default(),
+            },
+            Default::default(),
+        )
         .await
         .expect("denied user should create")
 }

@@ -1834,7 +1834,7 @@ impl DatastoreAssembly {
                 .with_user_ui_settings_store(ui_settings)
                 .with_external_account_store(external_accounts)
                 .with_oauth_store(oauth)
-                .with_permission_group_store(user_store.clone())
+                .with_access_store(user_store.clone())
                 .with_proxy_config_store(self.proxy_configs())
                 .with_seeding_profiles(self.seeding_profiles())
                 .with_delay_profiles(self.delay_profiles())
@@ -1979,7 +1979,7 @@ impl DatastoreAssembly {
                 .with_user_ui_settings_store(ui_settings)
                 .with_external_account_store(external_accounts)
                 .with_oauth_store(oauth)
-                .with_permission_group_store(user_store.clone())
+                .with_access_store(user_store.clone())
                 .with_proxy_config_store(self.proxy_configs())
                 .with_seeding_profiles(self.seeding_profiles())
                 .with_delay_profiles(self.delay_profiles())
@@ -3086,7 +3086,12 @@ mod tests {
             )
             .await?;
 
-        UserRepository::create(users, User::new_admin("backup-matrix-admin")).await?;
+        UserRepository::create(
+            users,
+            User::new_admin("backup-matrix-admin"),
+            Default::default(),
+        )
+        .await?;
         TitleRepository::create(titles, backup_matrix_title()).await?;
         Ok(())
     }

@@ -48,7 +48,10 @@ async fn fixture_with(provider: ListAccountFixtureProvider) -> MatrixFixture {
     member.username = "another-member".into();
     let admin = User::new_admin("private-admin");
     for actor in [&owner, &member, &admin] {
-        ctx.users.create(actor.clone()).await.unwrap();
+        ctx.users
+            .create(actor.clone(), Default::default())
+            .await
+            .unwrap();
     }
     ctx.settings_store
         .upsert_setting_json(

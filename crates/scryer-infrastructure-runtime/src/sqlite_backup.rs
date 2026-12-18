@@ -1439,8 +1439,14 @@ mod tests {
     /// the table would make `validate_backup_catalog` reject that schema and
     /// fail every backup it takes. Each must be classified `Ignore` — a
     /// retained entry may not claim to back anything up.
-    const CATALOG_ENTRIES_ABSENT_FROM_A_FRESH_SCHEMA: &[&str] =
-        &["_sqlx_migrations", "subtitle_providers"];
+    /// `user_app_permission_masks` and `user_library_permission_masks` held
+    /// users' permissions until they moved into permission sets.
+    const CATALOG_ENTRIES_ABSENT_FROM_A_FRESH_SCHEMA: &[&str] = &[
+        "_sqlx_migrations",
+        "subtitle_providers",
+        "user_app_permission_masks",
+        "user_library_permission_masks",
+    ];
 
     /// The catalog must not accumulate entries for tables nothing creates.
     ///

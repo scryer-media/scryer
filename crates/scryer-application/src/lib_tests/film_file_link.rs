@@ -64,10 +64,7 @@ impl PairFixture {
         let app = base.with_test_overrides(|services| services.with_media_files(media_files));
         // A delete reloads the actor's grants, so the administrator's are
         // stored as well as carried.
-        app.services
-            .catalog
-            .libraries
-            .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+        set_test_app_permissions(&app, &user.id, user.authorization.app)
             .await
             .expect("store the administrator's permissions");
 

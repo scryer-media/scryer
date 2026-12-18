@@ -291,14 +291,17 @@ async fn user_with(
     };
     let stored = ctx
         .users
-        .create(User {
-            id: Id::new().0,
-            username: username.to_string(),
-            password_hash: None,
-            password_change_required: false,
-            account_kind: Default::default(),
-            authorization: authorization.clone(),
-        })
+        .create(
+            User {
+                id: Id::new().0,
+                username: username.to_string(),
+                password_hash: None,
+                password_change_required: false,
+                account_kind: Default::default(),
+                authorization: authorization.clone(),
+            },
+            Default::default(),
+        )
         .await
         .expect("user should create");
     User {

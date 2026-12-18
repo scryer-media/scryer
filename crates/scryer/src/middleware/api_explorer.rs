@@ -503,13 +503,8 @@ mod tests {
             .expect("disabling the explorer should end the session at its next recheck")
             .expect("revocation task");
         set_enabled(&ctx, &admin, true).await;
-        scryer_application::LibraryRepository::set_app_permission_mask_for_user(
-            &ctx.libraries,
-            &admin.user.id,
-            AppPermissionMask::NONE,
-        )
-        .await
-        .unwrap();
+        ctx.store_app_permissions(&admin.user.id, AppPermissionMask::NONE)
+            .await;
         assert!(validate_session(&ctx.app, &session).await.is_err());
     }
 }

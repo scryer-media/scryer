@@ -2700,7 +2700,7 @@ const REQUESTED_SOURCE: &str = "package whatever\n\
 async fn provenance_app() -> (EvaluationFixture, Arc<MockMediaRequestRepo>) {
     let users = Arc::new(MockUserRepo::default());
     let (app, user) = bootstrap_with_user_repo(users.clone());
-    UserRepository::create(users.as_ref(), user.clone())
+    UserRepository::create(users.as_ref(), user.clone(), Default::default())
         .await
         .expect("seed the acting user");
 

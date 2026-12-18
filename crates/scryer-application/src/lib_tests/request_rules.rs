@@ -816,17 +816,13 @@ async fn deleting_a_rule_set_keeps_the_decisions_it_made() {
 #[tokio::test]
 async fn previewing_lists_every_app_permission_the_requester_holds() {
     let harness = bootstrap_media_request_app();
-    harness
-        .app
-        .services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(
-            &harness.user.id,
-            scryer_domain::AppPermissionMask::MANAGE_LISTS,
-        )
-        .await
-        .expect("grant the requester one app permission");
+    set_test_app_permissions(
+        &harness.app,
+        &harness.user.id,
+        scryer_domain::AppPermissionMask::MANAGE_LISTS,
+    )
+    .await
+    .expect("grant the requester one app permission");
     harness.users.store.lock().await.push(harness.user.clone());
     let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
 
@@ -3585,26 +3581,23 @@ approve if {
         ..Default::default()
     };
     harness.users.store.lock().await.push(owner.clone());
-    harness
-        .libraries
-        .set_app_permission_mask_for_user(&owner.id, AppPermissionMask::MANAGE_LISTS)
+    set_test_app_permissions(&harness.app, &owner.id, AppPermissionMask::MANAGE_LISTS)
         .await
         .unwrap();
-    harness
-        .libraries
-        .set_grants_for_user(
-            &owner.id,
-            vec![scryer_domain::LibraryGrant {
-                user_id: owner.id.clone(),
-                library_id: library_id.clone(),
-                permissions: scryer_domain::LibraryPermissionMask::from_permissions([
-                    scryer_domain::LibraryPermission::View,
-                    scryer_domain::LibraryPermission::Request,
-                ]),
-            }],
-        )
-        .await
-        .unwrap();
+    set_test_library_grants(
+        &harness.app,
+        &owner.id,
+        vec![scryer_domain::LibraryGrant {
+            user_id: owner.id.clone(),
+            library_id: library_id.clone(),
+            permissions: scryer_domain::LibraryPermissionMask::from_permissions([
+                scryer_domain::LibraryPermission::View,
+                scryer_domain::LibraryPermission::Request,
+            ]),
+        }],
+    )
+    .await
+    .unwrap();
 
     let mut list = crate::lists::test_support::subscription("public-list-one");
     list.owner_user_id = owner.id.clone();
@@ -3627,8 +3620,8 @@ approve if {
     drop(requests);
     assert_eq!(
         harness
-            .libraries
-            .app_permission_reads
+            .users
+            .permission_reads
             .lock()
             .unwrap()
             .get(&owner.id)

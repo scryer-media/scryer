@@ -51,37 +51,42 @@ impl AppUseCase {
         }
     }
 
+    /// Every app permission, and every library permission on every library
+    /// that exists now.
+    async fn full_admin_permission_set(&self) -> AppResult<scryer_domain::PermissionSet> {
+        let admin = scryer_domain::UserAuthorization::full_admin();
+        Ok(scryer_domain::PermissionSet {
+            app: admin.app,
+            all_libraries: scryer_domain::LibraryPermissionMask::NONE,
+            libraries: self
+                .services
+                .catalog
+                .libraries
+                .list(None)
+                .await?
+                .into_iter()
+                .map(|library| (library.id, admin.default_library))
+                .collect(),
+        }
+        .normalized_for_storage())
+    }
+
     async fn ensure_user_admin_permission_masks(&self, user: &User) -> AppResult<()> {
-        let admin_authorization = scryer_domain::UserAuthorization::full_admin();
-        self.services
-            .catalog
-            .libraries
-            .set_app_permission_mask_for_user(&user.id, admin_authorization.app)
-            .await?;
-        let mut seen_library_ids = std::collections::HashSet::new();
-        let grants = self
-            .services
-            .catalog
-            .libraries
-            .list(None)
-            .await?
-            .into_iter()
-            .filter_map(|library| {
-                if !seen_library_ids.insert(library.id.clone()) {
-                    return None;
-                }
-                Some(scryer_domain::LibraryGrant {
-                    user_id: user.id.clone(),
-                    library_id: library.id,
-                    permissions: admin_authorization.default_library,
-                })
-            })
-            .collect();
-        self.services
-            .catalog
-            .libraries
-            .set_grants_for_user(&user.id, grants)
-            .await
+        let permissions = self.full_admin_permission_set().await?;
+        self.apply_access_change(
+            None,
+            crate::identity::AccessChange::SetUserPermissions {
+                user_id: user.id.clone(),
+                permissions,
+            },
+            Self::user_refusals((
+                crate::error_reasons::security::CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR,
+                "cannot demote the last full administrator",
+            )),
+            false,
+        )
+        .await?;
+        Ok(())
     }
 
     pub async fn system_health(&self, actor: &User) -> AppResult<SystemHealth> {
@@ -289,8 +294,13 @@ impl AppUseCase {
             authorization: Default::default(),
         };
 
-        let user = self.services.identity.users.create(user).await?;
-        self.ensure_user_admin_permission_masks(&user).await?;
+        let permissions = self.full_admin_permission_set().await?;
+        let user = self
+            .services
+            .identity
+            .users
+            .create(user, permissions)
+            .await?;
         self.cache_jwt_signing_key(&user).await?;
         self.emit_configuration_changed_event(
             None,
@@ -336,8 +346,13 @@ impl AppUseCase {
             authorization: Default::default(),
         };
 
-        let user = self.services.identity.users.create(user).await?;
-        self.ensure_user_admin_permission_masks(&user).await?;
+        let permissions = self.full_admin_permission_set().await?;
+        let user = self
+            .services
+            .identity
+            .users
+            .create(user, permissions)
+            .await?;
         self.cache_jwt_signing_key(&user).await?;
         self.emit_configuration_changed_event(
             None,
@@ -542,24 +557,12 @@ impl AppUseCase {
                     account_kind: scryer_domain::UserAccountKind::Local,
                     authorization: scryer_domain::UserAuthorization::full_admin(),
                 };
-                let grants = self
-                    .services
-                    .catalog
-                    .libraries
-                    .list(None)
-                    .await?
-                    .into_iter()
-                    .map(|library| scryer_domain::LibraryGrant {
-                        user_id: user.id.clone(),
-                        library_id: library.id,
-                        permissions: user.authorization.default_library,
-                    })
-                    .collect();
+                let permissions = self.full_admin_permission_set().await?;
                 let user = self
                     .services
                     .identity
                     .users
-                    .create_bootstrap_admin(user, grants, initialize_seed)
+                    .create_bootstrap_admin(user, permissions, initialize_seed)
                     .await?;
                 self.cache_jwt_signing_key(&user).await?;
                 self.emit_configuration_changed_event(
@@ -607,38 +610,18 @@ impl AppUseCase {
             .await
     }
 
-    pub async fn usable_admin_login_exists(&self) -> AppResult<bool> {
-        Ok(self
-            .services
-            .identity
-            .groups
-            .admin_census()
-            .await?
-            .has_usable_full_admin())
-    }
-
-    /// The guard for a change an administrator makes to one user's access,
-    /// raising the user-management refusals.
-    fn user_access_guard(
-        actor: Option<&User>,
-        form_login_enabled: bool,
-        last_admin: (&'static str, &'static str),
-    ) -> crate::groups::AccessGuard {
-        crate::groups::admin_guard(
-            actor.map(|actor| actor.id.clone()),
-            form_login_enabled,
-            crate::groups::GuardRefusals {
-                last_admin,
-                last_usable_admin: (
-                    crate::error_reasons::security::CANNOT_DISABLE_LAST_USABLE_FULL_ADMINISTRATOR,
-                    "cannot disable the last usable full administrator",
-                ),
-                own_access: (
-                    crate::error_reasons::security::CANNOT_REMOVE_OWN_USER_MANAGEMENT_PERMISSION_MANAGEMENT_ACCESS,
-                    "cannot remove your own user-management or permission-management access",
-                ),
-            },
-        )
+    /// The refusals for a change an administrator makes to one user's
+    /// access. Leaving no administrator at all, or none who can sign in,
+    /// raises the same refusal.
+    fn user_refusals(last_admin: (&'static str, &'static str)) -> crate::identity::GuardRefusals {
+        crate::identity::GuardRefusals {
+            last_admin,
+            last_usable_admin: last_admin,
+            own_access: (
+                crate::error_reasons::security::CANNOT_REMOVE_OWN_USER_MANAGEMENT_PERMISSION_MANAGEMENT_ACCESS,
+                "cannot remove your own user-management or permission-management access",
+            ),
+        }
     }
 
     pub async fn recover_reserved_admin_access(&self, password: &str) -> AppResult<User> {
@@ -654,8 +637,11 @@ impl AppUseCase {
                 return Err(AppError::validation_refused(crate::error_reasons::security::RECOVERY_ADMIN_USER_EXTERNALLY_MANAGED_CANNOT_REPAIRED_LOCAL_LOGIN, "recovery admin user is externally managed and cannot be repaired for local login"
                         ));
             }
-            self.update_user_password_hash(&existing, &existing.id, password.to_string(), false)
-                .await?
+            let repaired = self
+                .update_user_password_hash(&existing, &existing.id, password.to_string(), false)
+                .await?;
+            self.ensure_user_admin_permission_masks(&repaired).await?;
+            repaired
         } else {
             let user = User {
                 id: Id::new().0,
@@ -665,7 +651,13 @@ impl AppUseCase {
                 account_kind: scryer_domain::UserAccountKind::Local,
                 authorization: Default::default(),
             };
-            let user = self.services.identity.users.create(user).await?;
+            let permissions = self.full_admin_permission_set().await?;
+            let user = self
+                .services
+                .identity
+                .users
+                .create(user, permissions)
+                .await?;
             self.cache_jwt_signing_key(&user).await?;
             self.emit_configuration_changed_event(
                 None,
@@ -676,8 +668,6 @@ impl AppUseCase {
             .await;
             user
         };
-        self.ensure_user_admin_permission_masks(&recovery_admin)
-            .await?;
 
         self.services
             .identity
@@ -919,24 +909,20 @@ impl AppUseCase {
             authorization: Default::default(),
         };
 
-        let user = self.services.identity.users.create(user).await?;
-        self.services
-            .catalog
-            .libraries
-            .set_app_permission_mask_for_user(&user.id, app_permissions)
-            .await?;
-        let grants = library_grants
-            .into_iter()
-            .map(|mut grant| {
-                grant.user_id = user.id.clone();
-                grant.permissions = grant.permissions.normalized_for_storage();
-                grant
-            })
-            .collect();
-        self.services
-            .catalog
-            .libraries
-            .set_grants_for_user(&user.id, grants)
+        let permissions = scryer_domain::PermissionSet {
+            app: app_permissions,
+            all_libraries: scryer_domain::LibraryPermissionMask::NONE,
+            libraries: library_grants
+                .into_iter()
+                .map(|grant| (grant.library_id, grant.permissions))
+                .collect(),
+        }
+        .normalized_for_storage();
+        let user = self
+            .services
+            .identity
+            .users
+            .create(user, permissions)
             .await?;
         self.cache_jwt_signing_key(&user).await?;
         self.emit_configuration_changed_event(
@@ -1322,24 +1308,19 @@ impl AppUseCase {
         // untouched. The guard checks the effective result: the acting
         // administrator keeps user and permission management, and someone
         // still holds every app permission.
-        self.services
-            .identity
-            .groups
-            .apply_access_change(
-                crate::groups::AccessChange::SetUserAppPermissions {
-                    user_id: user.id.clone(),
-                    permissions,
-                },
-                Self::user_access_guard(
-                    Some(actor),
-                    false,
-                    (
-                        crate::error_reasons::security::CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR,
-                        "cannot demote the last full administrator",
-                    ),
-                ),
-            )
-            .await?;
+        self.apply_access_change(
+            Some(actor),
+            crate::identity::AccessChange::SetUserAppPermissions {
+                user_id: user.id.clone(),
+                permissions,
+            },
+            Self::user_refusals((
+                crate::error_reasons::security::CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR,
+                "cannot demote the last full administrator",
+            )),
+            false,
+        )
+        .await?;
         self.emit_configuration_changed_event(
             actor,
             "user_permissions",
@@ -1373,18 +1354,28 @@ impl AppUseCase {
                     format!("user {}", user_id),
                 )
             })?;
-        let grants = grants
-            .into_iter()
-            .map(|mut grant| {
-                grant.permissions = grant.permissions.normalized_for_storage();
-                grant
-            })
-            .collect();
-        self.services
-            .catalog
-            .libraries
-            .set_grants_for_user(user_id, grants)
-            .await?;
+        let libraries = scryer_domain::PermissionSet {
+            libraries: grants
+                .into_iter()
+                .map(|grant| (grant.library_id, grant.permissions))
+                .collect(),
+            ..Default::default()
+        }
+        .normalized_for_storage()
+        .libraries;
+        self.apply_access_change(
+            Some(actor),
+            crate::identity::AccessChange::SetUserLibraryPermissions {
+                user_id: user.id.clone(),
+                libraries,
+            },
+            Self::user_refusals((
+                crate::error_reasons::security::CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR,
+                "cannot demote the last full administrator",
+            )),
+            false,
+        )
+        .await?;
         self.emit_configuration_changed_event(
             actor,
             "user_permissions",
@@ -1484,31 +1475,27 @@ impl AppUseCase {
             // With form login on, disabling must leave a full administrator
             // who can still sign in with a password; the check runs inside
             // the write, against effective permissions.
-            let form_login_enabled = effective_form_login_enabled
-                || self.load_security_settings().await?.form_login_enabled;
-            let usable_admin_refusal = (
-                crate::error_reasons::security::CANNOT_DISABLE_LAST_USABLE_FULL_ADMINISTRATOR,
-                "cannot disable the last usable full administrator",
-            );
-            self.services
-                .identity
-                .groups
-                .apply_access_change(
-                    crate::groups::AccessChange::SetUserLoginStatus {
-                        user_id: user_id.to_string(),
-                        status,
-                        auth_session_version: auth_session_version.clone(),
-                    },
-                    Self::user_access_guard(actor, form_login_enabled, usable_admin_refusal),
+            self.apply_access_change(
+                actor,
+                crate::identity::AccessChange::SetUserLoginStatus {
+                    user_id: user_id.to_string(),
+                    status,
+                    auth_session_version: auth_session_version.clone(),
+                },
+                Self::user_refusals((
+                    crate::error_reasons::security::CANNOT_DISABLE_LAST_USABLE_FULL_ADMINISTRATOR,
+                    "cannot disable the last usable full administrator",
+                )),
+                effective_form_login_enabled,
+            )
+            .await?
+            .user
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::security::USER_NOT_FOUND,
+                    format!("user {user_id}"),
                 )
-                .await?
-                .user
-                .ok_or_else(|| {
-                    AppError::not_found_reason(
-                        crate::error_reasons::security::USER_NOT_FOUND,
-                        format!("user {user_id}"),
-                    )
-                })?
+            })?
         };
         updated.authorization = user.authorization;
         updated.set_login_status(status);
@@ -1568,23 +1555,18 @@ impl AppUseCase {
 
         // Someone must still hold every app permission afterwards, counting
         // what groups grant; the check runs inside the delete.
-        self.services
-            .identity
-            .groups
-            .apply_access_change(
-                crate::groups::AccessChange::DeleteUser {
-                    user_id: user.id.clone(),
-                },
-                Self::user_access_guard(
-                    Some(actor),
-                    false,
-                    (
-                        crate::error_reasons::security::CANNOT_DELETE_LAST_FULL_ADMINISTRATOR,
-                        "cannot delete the last full administrator",
-                    ),
-                ),
-            )
-            .await?;
+        self.apply_access_change(
+            Some(actor),
+            crate::identity::AccessChange::DeleteUser {
+                user_id: user.id.clone(),
+            },
+            Self::user_refusals((
+                crate::error_reasons::security::CANNOT_DELETE_LAST_FULL_ADMINISTRATOR,
+                "cannot delete the last full administrator",
+            )),
+            false,
+        )
+        .await?;
         self.revoke_oauth_refresh_grants_for_user(user_id, "user_deleted")
             .await?;
         self.evict_cached_jwt_signing_key(user_id).await;

@@ -4762,17 +4762,14 @@ mod tests {
     #[tokio::test]
     async fn background_restore_http_gate_blocks_aliases_fragments_batches_and_api_keys() {
         tokio::time::timeout(Duration::from_mins(2), async {
-        use scryer_application::LibraryRepository;
         let context = common::TestContext::new().await;
         let administrator = context.app.find_or_create_default_user().await.unwrap();
         context
-            .libraries
-            .set_app_permission_mask_for_user(
+            .store_app_permissions(
                 &administrator.id,
                 scryer_domain::AppPermissionMask::MANAGE_SYSTEM_SETTINGS,
             )
-            .await
-            .unwrap();
+            .await;
         let proof = AuthlessWebClientProofState::new();
         let state = AuthState {
             app: context.app.clone(),

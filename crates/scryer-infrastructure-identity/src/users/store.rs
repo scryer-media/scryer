@@ -10,9 +10,11 @@ use scryer_application::{
     UserRepository, UserUiSettingsRepository,
 };
 use scryer_domain::{
-    AppPermissionMask, ExternalAccountProvider, ExternalAccountStatus, LibraryGrant, User,
-    UserAccountKind, UserExternalAccount, UserLoginStatus,
+    ExternalAccountProvider, ExternalAccountStatus, PermissionSet, User, UserAccountKind,
+    UserExternalAccount, UserLoginStatus,
 };
+
+use super::access_store::{SetOwner, write_set_tx};
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
 
@@ -57,12 +59,13 @@ impl UserRepository for UserStore {
                     &[SqlArg::OptText(user.password_hash.clone()), SqlArg::Bool(false), SqlArg::Text(scryer_domain::Id::new().0), SqlArg::Text(user.id.clone())],
                 ).await?;
                 if rows != 1 { return Err(AppError::validation_refused(refusal::ALREADY_COMPLETED, "the initial administrator has changed")); }
-                upsert_app_permission_mask_tx(tx, &user.id, user.authorization.app).await?;
                 let libraries = SqlRuntime::fetch_all(SqlExec::Tx(tx), "SELECT id FROM libraries", &[]).await?;
-                let grants = libraries.iter().map(|row| Ok(LibraryGrant {
-                    user_id: user.id.clone(), library_id: row.text("id")?, permissions: user.authorization.default_library,
-                })).collect::<AppResult<Vec<_>>>()?;
-                replace_library_grants_tx(tx, &user.id, &grants).await?;
+                let permissions = PermissionSet {
+                    app: user.authorization.app,
+                    all_libraries: Default::default(),
+                    libraries: libraries.iter().map(|row| Ok((row.text("id")?, user.authorization.default_library))).collect::<AppResult<_>>()?,
+                };
+                write_set_tx(tx, SetOwner::User(&user.id), &permissions).await?;
                 save_initial_auth_setting_tx(tx, "auth.form_login_enabled", user.password_hash.is_some()).await?;
                 save_initial_auth_setting_tx(tx, "auth.skip_login_for_local_ips", false).await?;
                 Ok(user)
@@ -109,11 +112,16 @@ impl UserRepository for UserStore {
         load_user_login_snapshot_by_username(self.datastore.read_exec(), username).await
     }
 
-    async fn create(&self, user: User) -> AppResult<User> {
+    async fn create(&self, user: User, permissions: PermissionSet) -> AppResult<User> {
         SqlRuntime::run_in_transaction(&self.datastore, "create_user", move |tx| {
             let user = user.clone();
+            let permissions = permissions.clone();
             Box::pin(async move {
                 insert_user_tx(tx, &user).await?;
+                // A new user with no permissions needs no set.
+                if !permissions.is_empty() {
+                    write_set_tx(tx, SetOwner::User(&user.id), &permissions).await?;
+                }
                 Ok(user)
             })
         })
@@ -123,7 +131,7 @@ impl UserRepository for UserStore {
     // Canonical baselines seed this passwordless row without permission records.
     async fn bootstrap_seed_is_uninitialized(&self, id: &str) -> AppResult<bool> {
         Ok(SqlRuntime::fetch_optional(self.datastore.read_exec(),
-            "SELECT id FROM users WHERE id = {} AND id = '00000000000000000000000000000001' AND username = 'admin' AND password_hash IS NULL AND auth_session_version IS NULL AND account_kind = 'local' AND status = 'active' AND NOT EXISTS (SELECT 1 FROM user_app_permission_masks WHERE user_id = users.id) AND NOT EXISTS (SELECT 1 FROM user_library_permission_masks WHERE user_id = users.id)",
+            "SELECT id FROM users WHERE id = {} AND id = '00000000000000000000000000000001' AND username = 'admin' AND password_hash IS NULL AND auth_session_version IS NULL AND account_kind = 'local' AND status = 'active' AND NOT EXISTS (SELECT 1 FROM permission_sets WHERE user_id = users.id)",
             &[SqlArg::Text(id.to_string())],
         ).await?.is_some())
     }
@@ -131,24 +139,23 @@ impl UserRepository for UserStore {
     async fn create_bootstrap_admin(
         &self,
         user: User,
-        grants: Vec<LibraryGrant>,
+        permissions: PermissionSet,
         initialize_seed: bool,
     ) -> AppResult<User> {
         SqlRuntime::run_in_transaction(&self.datastore, "create_bootstrap_admin", move |tx| {
             let user = user.clone();
-            let grants = grants.clone();
+            let permissions = permissions.clone();
             Box::pin(async move {
                 if initialize_seed {
                     let rows = tx.execute(
-                        "UPDATE users SET password_hash = {}, password_change_required = {} WHERE id = {} AND id = '00000000000000000000000000000001' AND username = 'admin' AND password_hash IS NULL AND auth_session_version IS NULL AND account_kind = 'local' AND status = 'active' AND NOT EXISTS (SELECT 1 FROM user_app_permission_masks WHERE user_id = users.id) AND NOT EXISTS (SELECT 1 FROM user_library_permission_masks WHERE user_id = users.id)",
+                        "UPDATE users SET password_hash = {}, password_change_required = {} WHERE id = {} AND id = '00000000000000000000000000000001' AND username = 'admin' AND password_hash IS NULL AND auth_session_version IS NULL AND account_kind = 'local' AND status = 'active' AND NOT EXISTS (SELECT 1 FROM permission_sets WHERE user_id = users.id)",
                         &[SqlArg::OptText(user.password_hash.clone()), SqlArg::Bool(true), SqlArg::Text(user.id.clone())],
                     ).await?;
                     if rows != 1 { return Err(AppError::validation_refused(crate::error_reasons::IDENTITY_ADMINISTRATOR_BOOTSTRAP_SEED_STALE, "default administrator seed changed during bootstrap")); }
                 } else {
                     insert_user_tx(tx, &user).await?;
                 }
-                upsert_app_permission_mask_tx(tx, &user.id, user.authorization.app).await?;
-                replace_library_grants_tx(tx, &user.id, &grants).await?;
+                write_set_tx(tx, SetOwner::User(&user.id), &permissions).await?;
                 begin_initial_password_replacement_tx(tx, &user.id).await?;
                 Ok(user)
             })
@@ -1485,8 +1492,7 @@ impl UserExternalAccountRepository for UserStore {
     async fn create_auto_added_user_with_account(
         &self,
         user: User,
-        app_permissions: AppPermissionMask,
-        library_grants: Vec<LibraryGrant>,
+        permissions: PermissionSet,
         account: UserExternalAccount,
     ) -> AppResult<(User, UserExternalAccount)> {
         SqlRuntime::run_in_transaction(
@@ -1495,11 +1501,12 @@ impl UserExternalAccountRepository for UserStore {
             move |tx| {
                 let user = user.clone();
                 let account = account.clone();
-                let library_grants = library_grants.clone();
+                let permissions = permissions.clone();
                 Box::pin(async move {
                     insert_user_tx(tx, &user).await?;
-                    upsert_app_permission_mask_tx(tx, &user.id, app_permissions).await?;
-                    replace_library_grants_tx(tx, &user.id, &library_grants).await?;
+                    if !permissions.is_empty() {
+                        write_set_tx(tx, SetOwner::User(&user.id), &permissions).await?;
+                    }
                     insert_external_account_tx(tx, &account).await?;
                     let account = load_external_account_by_id_tx(tx, &account.id)
                         .await?
@@ -1687,54 +1694,6 @@ async fn insert_user_tx(tx: &mut SqlTx<'_>, user: &User) -> AppResult<()> {
         ],
     )
     .await?;
-    Ok(())
-}
-
-pub(crate) async fn upsert_app_permission_mask_tx(
-    tx: &mut SqlTx<'_>,
-    user_id: &str,
-    permissions: AppPermissionMask,
-) -> AppResult<()> {
-    tx.execute(
-        "INSERT INTO user_app_permission_masks (user_id, permission_mask, updated_at)
-         VALUES ({}, {}, {})
-         ON CONFLICT(user_id) DO UPDATE SET
-            permission_mask = excluded.permission_mask,
-            updated_at = excluded.updated_at",
-        &[
-            SqlArg::Text(user_id.to_string()),
-            SqlArg::I64(permissions.bits() as i64),
-            SqlArg::Timestamp(chrono::Utc::now()),
-        ],
-    )
-    .await?;
-    Ok(())
-}
-
-async fn replace_library_grants_tx(
-    tx: &mut SqlTx<'_>,
-    user_id: &str,
-    grants: &[LibraryGrant],
-) -> AppResult<()> {
-    tx.execute(
-        "DELETE FROM user_library_permission_masks WHERE user_id = {}",
-        &[SqlArg::Text(user_id.to_string())],
-    )
-    .await?;
-    for grant in grants.iter().filter(|grant| !grant.permissions.is_empty()) {
-        tx.execute(
-            "INSERT INTO user_library_permission_masks
-             (user_id, library_id, permission_mask, updated_at)
-             VALUES ({}, {}, {}, {})",
-            &[
-                SqlArg::Text(user_id.to_string()),
-                SqlArg::Text(grant.library_id.clone()),
-                SqlArg::I64(grant.permissions.bits() as i64),
-                SqlArg::Timestamp(chrono::Utc::now()),
-            ],
-        )
-        .await?;
-    }
     Ok(())
 }
 
@@ -3067,7 +3026,7 @@ mod tests {
     #[tokio::test]
     async fn emby_pending_invite_provider_round_trips_through_repository() {
         let store = test_store().await;
-        UserRepository::create(&store, test_user("emby_invited_user"))
+        UserRepository::create(&store, test_user("emby_invited_user"), Default::default())
             .await
             .expect("create invited user");
         let expected = test_account(
@@ -3094,7 +3053,7 @@ mod tests {
     #[tokio::test]
     async fn ui_settings_defaults_upsert_replace_and_cascade() {
         let store = test_store().await;
-        let user = UserRepository::create(&store, test_user("ui_user"))
+        let user = UserRepository::create(&store, test_user("ui_user"), Default::default())
             .await
             .expect("create user");
 
@@ -3288,7 +3247,7 @@ mod tests {
     #[tokio::test]
     async fn layout_and_catalog_saves_never_write_general_preferences() {
         let store = test_store().await;
-        let user = UserRepository::create(&store, test_user("isolation_user"))
+        let user = UserRepository::create(&store, test_user("isolation_user"), Default::default())
             .await
             .expect("create user");
         let defaults = UiSettings::defaults_for_user(user.id.clone());
@@ -3399,10 +3358,10 @@ mod tests {
         let store = test_store().await;
         let user_a = test_user("filter_a");
         let user_b = test_user("filter_b");
-        UserRepository::create(&store, user_a.clone())
+        UserRepository::create(&store, user_a.clone(), Default::default())
             .await
             .expect("create user a");
-        UserRepository::create(&store, user_b.clone())
+        UserRepository::create(&store, user_b.clone(), Default::default())
             .await
             .expect("create user b");
 
@@ -3659,10 +3618,10 @@ mod tests {
         let store = test_store().await;
         let user_a = test_user("tourist_a");
         let user_b = test_user("tourist_b");
-        UserRepository::create(&store, user_a.clone())
+        UserRepository::create(&store, user_a.clone(), Default::default())
             .await
             .expect("create user a");
-        UserRepository::create(&store, user_b.clone())
+        UserRepository::create(&store, user_b.clone(), Default::default())
             .await
             .expect("create user b");
 
@@ -3733,7 +3692,7 @@ mod tests {
     #[tokio::test]
     async fn dashboard_layouts_replace_reset_and_cascade_with_the_user() {
         let store = test_store().await;
-        let user = UserRepository::create(&store, test_user("dashboard_user"))
+        let user = UserRepository::create(&store, test_user("dashboard_user"), Default::default())
             .await
             .expect("create user");
 
@@ -3835,9 +3794,10 @@ mod tests {
     #[tokio::test]
     async fn dashboard_panel_settings_round_trip_and_tolerate_rows_without_them() {
         let store = test_store().await;
-        let user = UserRepository::create(&store, test_user("panel_settings_user"))
-            .await
-            .expect("create user");
+        let user =
+            UserRepository::create(&store, test_user("panel_settings_user"), Default::default())
+                .await
+                .expect("create user");
         let configured = UiDashboardLayoutItem {
             settings: Some(serde_json::json!({ "actions": ["delete_files"], "name": "Soon" })),
             ..dashboard_item("lifecycle-upcoming--k3x9a2", 0, 0)
@@ -3883,9 +3843,10 @@ mod tests {
     #[tokio::test]
     async fn catalog_sort_is_kept_with_the_view_mode() {
         let store = test_store().await;
-        let user = UserRepository::create(&store, test_user("catalog_sort_user"))
-            .await
-            .expect("create user");
+        let user =
+            UserRepository::create(&store, test_user("catalog_sort_user"), Default::default())
+                .await
+                .expect("create user");
         let layout = |view_mode: Option<UiCatalogViewMode>, sort: Option<(&str, SortDirection)>| {
             UiCatalogViewUpdate {
                 device_class: UiDeviceClass::Desktop,
@@ -3980,9 +3941,10 @@ mod tests {
     #[tokio::test]
     async fn catalog_graph_view_mode_round_trips() {
         let store = test_store().await;
-        let user = UserRepository::create(&store, test_user("catalog_graph_user"))
-            .await
-            .expect("create user");
+        let user =
+            UserRepository::create(&store, test_user("catalog_graph_user"), Default::default())
+                .await
+                .expect("create user");
 
         UserUiSettingsRepository::set_catalog_view(
             &store,
@@ -4016,12 +3978,14 @@ mod tests {
     #[tokio::test]
     async fn catalog_views_are_kept_per_user_device_class_and_facet() {
         let store = test_store().await;
-        let user_a = UserRepository::create(&store, test_user("catalog_user_a"))
-            .await
-            .expect("create first user");
-        let user_b = UserRepository::create(&store, test_user("catalog_user_b"))
-            .await
-            .expect("create second user");
+        let user_a =
+            UserRepository::create(&store, test_user("catalog_user_a"), Default::default())
+                .await
+                .expect("create first user");
+        let user_b =
+            UserRepository::create(&store, test_user("catalog_user_b"), Default::default())
+                .await
+                .expect("create second user");
 
         // A catalog save leaves the general preferences at their defaults.
         let desktop = UserUiSettingsRepository::set_catalog_view(
@@ -4220,7 +4184,7 @@ mod tests {
     async fn external_accounts_for_several_users_match_the_per_user_reads() {
         let store = test_store().await;
         for user_id in ["emberfall", "cinderwake", "ashgrove", "unrequested"] {
-            UserRepository::create(&store, test_user(user_id))
+            UserRepository::create(&store, test_user(user_id), Default::default())
                 .await
                 .expect("create user");
         }
@@ -4335,10 +4299,10 @@ mod tests {
     #[tokio::test]
     async fn external_account_provider_identity_is_unique() {
         let store = test_store().await;
-        UserRepository::create(&store, test_user("user_a"))
+        UserRepository::create(&store, test_user("user_a"), Default::default())
             .await
             .expect("create first user");
-        UserRepository::create(&store, test_user("user_b"))
+        UserRepository::create(&store, test_user("user_b"), Default::default())
             .await
             .expect("create second user");
 
@@ -4373,10 +4337,10 @@ mod tests {
     #[tokio::test]
     async fn claim_external_account_provider_identity_returns_the_existing_owner() {
         let store = test_store().await;
-        UserRepository::create(&store, test_user("user_a"))
+        UserRepository::create(&store, test_user("user_a"), Default::default())
             .await
             .expect("create first user");
-        UserRepository::create(&store, test_user("user_b"))
+        UserRepository::create(&store, test_user("user_b"), Default::default())
             .await
             .expect("create second user");
 
@@ -4413,7 +4377,7 @@ mod tests {
     #[tokio::test]
     async fn claim_external_account_rejects_a_different_identity_for_the_same_user_binding() {
         let store = test_store().await;
-        UserRepository::create(&store, test_user("user_a"))
+        UserRepository::create(&store, test_user("user_a"), Default::default())
             .await
             .expect("create user");
 
@@ -4452,7 +4416,7 @@ mod tests {
     #[tokio::test]
     async fn claim_external_account_provider_identity_requires_a_nonempty_identity() {
         let store = test_store().await;
-        UserRepository::create(&store, test_user("user_a"))
+        UserRepository::create(&store, test_user("user_a"), Default::default())
             .await
             .expect("create user");
 
@@ -4480,10 +4444,10 @@ mod tests {
     #[tokio::test]
     async fn pending_external_account_username_is_unique_for_connection() {
         let store = test_store().await;
-        UserRepository::create(&store, test_user("user_a"))
+        UserRepository::create(&store, test_user("user_a"), Default::default())
             .await
             .expect("create first user");
-        UserRepository::create(&store, test_user("user_b"))
+        UserRepository::create(&store, test_user("user_b"), Default::default())
             .await
             .expect("create second user");
 
@@ -4517,7 +4481,7 @@ mod tests {
     #[tokio::test]
     async fn pending_external_account_can_be_found_by_username() {
         let store = test_store().await;
-        UserRepository::create(&store, test_user("user_a"))
+        UserRepository::create(&store, test_user("user_a"), Default::default())
             .await
             .expect("create user");
 
@@ -4551,7 +4515,7 @@ mod tests {
     #[tokio::test]
     async fn external_account_user_provider_connection_is_unique() {
         let store = test_store().await;
-        UserRepository::create(&store, test_user("user_a"))
+        UserRepository::create(&store, test_user("user_a"), Default::default())
             .await
             .expect("create user");
 
@@ -4586,7 +4550,7 @@ mod tests {
     #[tokio::test]
     async fn external_account_status_transition_persists() {
         let store = test_store().await;
-        UserRepository::create(&store, test_user("user_a"))
+        UserRepository::create(&store, test_user("user_a"), Default::default())
             .await
             .expect("create user");
         let mut new_account = test_account(
@@ -4626,7 +4590,7 @@ mod tests {
     #[tokio::test]
     async fn deleting_user_cascades_external_accounts() {
         let store = test_store().await;
-        UserRepository::create(&store, test_user("user_a"))
+        UserRepository::create(&store, test_user("user_a"), Default::default())
             .await
             .expect("create user");
         UserExternalAccountRepository::create(
@@ -4655,10 +4619,10 @@ mod tests {
     #[tokio::test]
     async fn delete_user_clears_the_monitor_selections_of_their_media_requests() {
         let store = test_store().await;
-        UserRepository::create(&store, test_user("user_a"))
+        UserRepository::create(&store, test_user("user_a"), Default::default())
             .await
             .expect("create user a");
-        UserRepository::create(&store, test_user("user_b"))
+        UserRepository::create(&store, test_user("user_b"), Default::default())
             .await
             .expect("create user b");
         let StoreDatastore::Sqlite { pool, .. } = &store.datastore else {

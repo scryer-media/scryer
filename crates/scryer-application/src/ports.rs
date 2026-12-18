@@ -3982,41 +3982,6 @@ pub trait LibraryRepository: Send + Sync {
     /// `update` cannot express: the same row, a different path.
     async fn set_root_path(&self, root_id: &str, path: &str) -> AppResult<Library>;
     async fn delete_library(&self, library_id: &str) -> AppResult<bool>;
-    async fn app_permission_mask_for_user(&self, user_id: &str) -> AppResult<AppPermissionMask>;
-    async fn set_app_permission_mask_for_user(
-        &self,
-        user_id: &str,
-        permissions: AppPermissionMask,
-    ) -> AppResult<()>;
-    async fn permission_masks_for_user(&self, user_id: &str) -> AppResult<Vec<LibraryGrant>>;
-    /// [`Self::app_permission_mask_for_user`] for several users, keyed by user
-    /// id. SQL stores override this with one read.
-    async fn app_permission_masks_for_users(
-        &self,
-        user_ids: &[String],
-    ) -> AppResult<std::collections::HashMap<String, AppPermissionMask>> {
-        let mut masks = std::collections::HashMap::with_capacity(user_ids.len());
-        for user_id in user_ids {
-            let mask = self.app_permission_mask_for_user(user_id).await?;
-            masks.insert(user_id.clone(), mask);
-        }
-        Ok(masks)
-    }
-    /// [`Self::permission_masks_for_user`] for several users, keyed by user
-    /// id, each user's grants in the same order. SQL stores override this
-    /// with one read.
-    async fn permission_masks_for_users(
-        &self,
-        user_ids: &[String],
-    ) -> AppResult<std::collections::HashMap<String, Vec<LibraryGrant>>> {
-        let mut grants = std::collections::HashMap::with_capacity(user_ids.len());
-        for user_id in user_ids {
-            let user_grants = self.permission_masks_for_user(user_id).await?;
-            grants.insert(user_id.clone(), user_grants);
-        }
-        Ok(grants)
-    }
-    async fn set_grants_for_user(&self, user_id: &str, grants: Vec<LibraryGrant>) -> AppResult<()>;
     async fn title_library_id(&self, title_id: &str) -> AppResult<Option<String>>;
     /// The number of titles under each library root, keyed by root id. A
     /// title counts toward a root of its own library only. Roots with no
@@ -5346,14 +5311,19 @@ pub trait UserRepository: Send + Sync {
             auth_session_version,
         }))
     }
-    async fn create(&self, user: User) -> AppResult<User>;
+    /// Create the account and its own permission set in one write.
+    async fn create(
+        &self,
+        user: User,
+        permissions: scryer_domain::PermissionSet,
+    ) -> AppResult<User>;
     async fn bootstrap_seed_is_uninitialized(&self, _id: &str) -> AppResult<bool> {
         Ok(false)
     }
     async fn create_bootstrap_admin(
         &self,
         _user: User,
-        _grants: Vec<LibraryGrant>,
+        _permissions: scryer_domain::PermissionSet,
         _initialize_seed: bool,
     ) -> AppResult<User> {
         Err(AppError::Repository(
@@ -5687,8 +5657,7 @@ pub trait UserExternalAccountRepository: Send + Sync {
     async fn create_auto_added_user_with_account(
         &self,
         user: scryer_domain::User,
-        app_permissions: scryer_domain::AppPermissionMask,
-        library_grants: Vec<scryer_domain::LibraryGrant>,
+        permissions: scryer_domain::PermissionSet,
         account: scryer_domain::UserExternalAccount,
     ) -> AppResult<(scryer_domain::User, scryer_domain::UserExternalAccount)>;
     async fn delete(&self, id: &str) -> AppResult<()>;

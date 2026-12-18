@@ -168,7 +168,7 @@ async fn existing_short_password_remains_valid_after_minimum_is_raised() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("create short-password user");
 
@@ -403,7 +403,7 @@ async fn local_password_login_requires_exact_spacing() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("create spaced-password user");
 
@@ -435,7 +435,7 @@ async fn change_own_password_requires_exact_current_password_spacing() {
         .services
         .identity
         .users
-        .create(user)
+        .create(user, Default::default())
         .await
         .expect("create exact-current-password user");
 
@@ -538,7 +538,7 @@ async fn issue_and_authenticate_token_round_trips() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     let token = app.issue_access_token(&user).await.expect("issue token");
@@ -564,7 +564,7 @@ async fn token_signed_without_auth_session_version_authenticates() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     let claims = JwtClaims {
@@ -613,7 +613,7 @@ async fn token_forged_with_the_credential_salt_is_rejected() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     let claims = JwtClaims {
@@ -706,7 +706,7 @@ async fn issue_mfa_enrollment_token_sets_enrollment_scope() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
 
@@ -750,7 +750,7 @@ async fn login_mfa_claim_does_not_imply_step_up_claim() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
 
@@ -813,7 +813,7 @@ async fn legacy_token_without_scope_claim_defaults_to_full_scope() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     let claims = LegacyJwtClaims {
@@ -1035,7 +1035,7 @@ async fn oauth_token_with_app_permissions_is_rejected_during_authentication() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("create user");
     app.ensure_jwt_signing_keys_loaded()
@@ -1095,7 +1095,7 @@ async fn oauth_token_with_actor_capabilities_is_rejected_during_authentication()
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("create user");
     app.ensure_jwt_signing_keys_loaded()
@@ -1885,7 +1885,7 @@ async fn expired_token_returns_unauthorized() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     // Encode a token with an exp 100 seconds in the past
@@ -1930,7 +1930,7 @@ async fn wrong_issuer_token_returns_unauthorized() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     let claims = JwtClaims {
@@ -1978,7 +1978,7 @@ async fn authenticate_token_uses_cached_signing_key_and_loads_current_user() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
 
@@ -2000,7 +2000,10 @@ async fn passkey_registration_allows_external_user() {
     let mut user = test_user_with_app_permissions("jellyfin_user", AppPermissionMask::NONE);
     user.account_kind = scryer_domain::UserAccountKind::ExternalAutoProvisioned;
     user.authorization.actor_capabilities = scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT;
-    users.create(user.clone()).await.expect("create user");
+    users
+        .create(user.clone(), Default::default())
+        .await
+        .expect("create user");
 
     let (mut app, _) = bootstrap_with_user_repo(users);
     let origin = url::Url::parse("https://scryer.test").expect("valid WebAuthn origin");
@@ -2022,7 +2025,10 @@ async fn passkey_registration_allows_external_user() {
 async fn passkey_registration_requires_own_account_capability() {
     let users = Arc::new(MockUserRepo::default());
     let user = test_user_with_app_permissions("passkey_unauthorized", AppPermissionMask::NONE);
-    users.create(user.clone()).await.expect("create user");
+    users
+        .create(user.clone(), Default::default())
+        .await
+        .expect("create user");
 
     let (app, _) = bootstrap_with_user_repo(users);
 
@@ -2045,7 +2051,10 @@ async fn passkey_management_requires_enabled_form_login() {
         account_kind: Default::default(),
         authorization: Default::default(),
     };
-    users.create(user.clone()).await.expect("create user");
+    users
+        .create(user.clone(), Default::default())
+        .await
+        .expect("create user");
 
     let (mut app, _) = bootstrap_with_user_repo(users);
     let origin = url::Url::parse("https://scryer.test").expect("valid WebAuthn origin");
@@ -2362,12 +2371,12 @@ async fn discoverable_passkey_start_does_not_enumerate_disabled_or_unknown_users
     let mut disabled_user = User::with_password_hash("disabled_passkey", TEST_PASSWORD_HASH);
     disabled_user.set_login_status(scryer_domain::UserLoginStatus::Disabled);
     users
-        .create(disabled_user.clone())
+        .create(disabled_user.clone(), Default::default())
         .await
         .expect("create disabled user");
     let enabled_user = User::with_password_hash("enabled_passkey", TEST_PASSWORD_HASH);
     users
-        .create(enabled_user.clone())
+        .create(enabled_user.clone(), Default::default())
         .await
         .expect("create enabled user");
 
@@ -2548,7 +2557,7 @@ async fn token_permission_claims_do_not_override_database_authorization() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     app.ensure_jwt_signing_keys_loaded()
@@ -2639,14 +2648,17 @@ async fn failed_local_login_logs_username_client_ip_and_reason_without_the_passw
     app.services
         .identity
         .users
-        .create(User {
-            id: "user-failed-login-log".to_string(),
-            username: "failed_login_log".to_string(),
-            password_hash: Some(stored_hash.clone()),
-            password_change_required: false,
-            account_kind: Default::default(),
-            authorization: Default::default(),
-        })
+        .create(
+            User {
+                id: "user-failed-login-log".to_string(),
+                username: "failed_login_log".to_string(),
+                password_hash: Some(stored_hash.clone()),
+                password_change_required: false,
+                account_kind: Default::default(),
+                authorization: Default::default(),
+            },
+            Default::default(),
+        )
         .await
         .unwrap();
     let captured = CapturedEvents::default();

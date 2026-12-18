@@ -1386,14 +1386,13 @@ async fn seed_subtitle_batch() -> (SubtitleFixture, String, Vec<String>) {
     fixture.app = fixture.app.with_test_overrides(|services| {
         services.with_job_runs(Arc::new(RecordingJobRunRepo::default()))
     });
-    fixture
-        .app
-        .services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&fixture.admin.id, fixture.admin.authorization.app)
-        .await
-        .unwrap();
+    set_test_app_permissions(
+        &fixture.app,
+        &fixture.admin.id,
+        fixture.admin.authorization.app,
+    )
+    .await
+    .unwrap();
     let file = fixture
         .app
         .services
@@ -1618,10 +1617,7 @@ async fn subtitle_batch_rechecks_revoked_permissions_after_waiting_for_a_file() 
             permissions: *permissions,
         })
         .collect();
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(&actor.id, grants)
+    set_test_library_grants(&app, &actor.id, grants)
         .await
         .unwrap();
     let guard = app
@@ -1643,10 +1639,7 @@ async fn subtitle_batch_rechecks_revoked_permissions_after_waiting_for_a_file() 
             .len(),
         1
     );
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(&actor.id, vec![])
+    set_test_library_grants(&app, &actor.id, vec![])
         .await
         .unwrap();
     drop(guard);

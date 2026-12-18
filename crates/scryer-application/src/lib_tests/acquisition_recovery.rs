@@ -18538,7 +18538,11 @@ async fn await_acquisition_search_job(
 #[tokio::test]
 async fn accepted_lifecycle_searches_recover_once_with_original_job_ids() {
     let harness = bootstrap_media_request_app();
-    harness.users.create(harness.manager.clone()).await.unwrap();
+    harness
+        .users
+        .create(harness.manager.clone(), Default::default())
+        .await
+        .unwrap();
     let jobs = Arc::new(RecordingJobRunRepo::default());
     let app = harness.app.with_test_overrides({
         let jobs = jobs.clone();
@@ -18617,7 +18621,11 @@ async fn accepted_lifecycle_searches_recover_once_with_original_job_ids() {
 #[tokio::test]
 async fn a_lifecycle_search_dispatched_by_the_system_actor_recovers() {
     let harness = bootstrap_media_request_app();
-    harness.users.create(harness.manager.clone()).await.unwrap();
+    harness
+        .users
+        .create(harness.manager.clone(), Default::default())
+        .await
+        .unwrap();
     let jobs = Arc::new(RecordingJobRunRepo::default());
     let app = harness.app.with_test_overrides({
         let jobs = jobs.clone();
@@ -18668,7 +18676,11 @@ async fn a_lifecycle_search_dispatched_by_the_system_actor_recovers() {
 #[tokio::test]
 async fn a_system_lifecycle_search_stores_no_actor_id_and_still_recovers() {
     let harness = bootstrap_media_request_app();
-    harness.users.create(harness.manager.clone()).await.unwrap();
+    harness
+        .users
+        .create(harness.manager.clone(), Default::default())
+        .await
+        .unwrap();
     let evaluation = Arc::new(
         crate::lib_tests::lifecycle_evaluation::InMemoryLifecycleEvaluationRepo::default(),
     );
@@ -18784,7 +18796,7 @@ async fn recovered_lifecycle_search_does_not_resubmit_pending_downloads() {
     app.services
         .identity
         .users
-        .create(actor.clone())
+        .create(actor.clone(), Default::default())
         .await
         .unwrap();
     let now = Utc::now();

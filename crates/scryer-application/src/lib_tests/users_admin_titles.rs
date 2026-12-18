@@ -366,10 +366,7 @@ async fn delete_title_removes_title_from_catalog() {
         .await
         .expect("create title");
 
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &created.id, false, None)
@@ -1376,10 +1373,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
         },
     ];
 
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &created.id, false, None)
@@ -1521,10 +1515,7 @@ async fn delete_title_keeps_live_downloads_unmatched_and_retires_completed_ones(
         }
     });
 
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &created.id, false, None)
@@ -1670,10 +1661,7 @@ async fn delete_title_then_regrab_of_the_same_torrent_tracks_a_fresh_downloading
         "the terminal marker is what revives the dead download's outcome"
     );
 
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &deleted.id, false, None)
@@ -1787,10 +1775,7 @@ async fn delete_title_keeps_bound_and_unbound_active_grabs_available_for_import(
         }
     });
 
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &created.id, false, None)
@@ -2646,10 +2631,7 @@ async fn password_retry_claim_and_title_delete_exclude_each_other() {
                 .add_title(&user, synthetic_movie("Synthetic Claim Guard"))
                 .await
                 .unwrap();
-            app.services
-                .catalog
-                .libraries
-                .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+            set_test_app_permissions(&app, &user.id, user.authorization.app)
                 .await
                 .unwrap();
             let id = scryer_domain::download_identity::DownloadId::new();
@@ -2741,10 +2723,7 @@ async fn explicit_queue_removal_recovers_password_retry_fenced_download() {
             *submissions.linked_registry.lock().await = Some(registry.clone());
             let app = base_app
                 .with_test_overrides(|services| services.with_download_registry(registry.clone()));
-            app.services
-                .catalog
-                .libraries
-                .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+            set_test_app_permissions(&app, &user.id, user.authorization.app)
                 .await
                 .unwrap();
             let title = app

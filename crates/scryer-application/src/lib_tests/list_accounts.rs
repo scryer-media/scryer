@@ -273,8 +273,16 @@ impl ListPluginProvider for Plugins {
 async fn harness(auth: Arc<Auth>) -> MediaRequestTestHarness {
     let mut harness = bootstrap_media_request_app_with_list_plugins(Arc::new(Plugins::new()));
     harness.app.services.lists.auth = auth;
-    harness.users.create(harness.user.clone()).await.unwrap();
-    harness.users.create(harness.manager.clone()).await.unwrap();
+    harness
+        .users
+        .create(harness.user.clone(), Default::default())
+        .await
+        .unwrap();
+    harness
+        .users
+        .create(harness.manager.clone(), Default::default())
+        .await
+        .unwrap();
     super::list_experimental_gate::set_experimental_features(&harness, true).await;
     harness
 }

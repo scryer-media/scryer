@@ -6813,10 +6813,7 @@ async fn delete_title_settles_the_pending_cleanup_of_its_seeding_download() {
             _ => panic!("unexpected tracked-download command"),
         }
     });
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &title.id, false, None)

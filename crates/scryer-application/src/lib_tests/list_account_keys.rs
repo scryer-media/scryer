@@ -283,8 +283,16 @@ async fn harness_with(auth: KeyAuth) -> KeyHarness {
     let auth = Arc::new(auth);
     let mut harness = bootstrap_media_request_app_with_list_plugins(plugins.clone());
     harness.app.services.lists.auth = auth.clone();
-    harness.users.create(harness.user.clone()).await.unwrap();
-    harness.users.create(harness.manager.clone()).await.unwrap();
+    harness
+        .users
+        .create(harness.user.clone(), Default::default())
+        .await
+        .unwrap();
+    harness
+        .users
+        .create(harness.manager.clone(), Default::default())
+        .await
+        .unwrap();
     super::list_experimental_gate::set_experimental_features(&harness, true).await;
     KeyHarness {
         harness,

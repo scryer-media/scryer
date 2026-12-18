@@ -970,52 +970,73 @@ impl GroupMembershipSource {
     }
 }
 
+/// App permissions, permissions on every library and permissions on chosen
+/// libraries: what a user, a group or a key holds. The one value every
+/// holder of permissions stores.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PermissionSet {
+    pub app: AppPermissionMask,
+    /// Held on every library, including libraries created later.
+    pub all_libraries: LibraryPermissionMask,
+    /// Held on each chosen library.
+    pub libraries: BTreeMap<String, LibraryPermissionMask>,
+}
+
+impl PermissionSet {
+    /// Add everything `other` holds, both expanded first.
+    pub fn add(&mut self, other: &PermissionSet) {
+        *self = std::mem::take(self).expanded();
+        self.app.insert(other.app);
+        self.all_libraries
+            .insert(other.all_libraries.with_request_shadowing());
+        for (library_id, mask) in &other.libraries {
+            self.libraries
+                .entry(library_id.clone())
+                .or_default()
+                .insert(mask.with_request_shadowing());
+        }
+    }
+
+    /// Every mask with its implied permissions added.
+    pub fn expanded(mut self) -> Self {
+        self.all_libraries = self.all_libraries.with_request_shadowing();
+        for mask in self.libraries.values_mut() {
+            *mask = mask.with_request_shadowing();
+        }
+        self
+    }
+
+    /// Every mask with its implied permissions removed, and libraries that
+    /// hold nothing dropped: the form that is stored.
+    pub fn normalized_for_storage(mut self) -> Self {
+        self.all_libraries = self.all_libraries.normalized_for_storage();
+        self.libraries = self
+            .libraries
+            .into_iter()
+            .map(|(library_id, mask)| (library_id, mask.normalized_for_storage()))
+            .filter(|(_, mask)| !mask.is_empty())
+            .collect();
+        self
+    }
+
+    /// Whether the set holds nothing at all.
+    pub fn is_empty(&self) -> bool {
+        self.app.is_empty()
+            && self.all_libraries.is_empty()
+            && self.libraries.values().all(|mask| mask.is_empty())
+    }
+}
+
 /// A named set of permissions its members hold on top of their own.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PermissionGroup {
     pub id: String,
     pub name: String,
     pub description: String,
-    pub app_permissions: AppPermissionMask,
-    /// Held on every library, including libraries created later.
-    pub all_libraries_permissions: LibraryPermissionMask,
-    /// Held on each chosen library, as stored.
-    pub library_permissions: BTreeMap<String, LibraryPermissionMask>,
+    /// As stored: implied permissions removed.
+    pub permissions: PermissionSet,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
-}
-
-/// What a user's groups grant together, every mask expanded with
-/// [`LibraryPermissionMask::with_request_shadowing`].
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct GroupGrants {
-    pub app: AppPermissionMask,
-    pub all_libraries: LibraryPermissionMask,
-    pub libraries: HashMap<String, LibraryPermissionMask>,
-}
-
-impl GroupGrants {
-    /// Add one group's app and all-libraries masks.
-    pub fn add_group(&mut self, app: AppPermissionMask, all_libraries: LibraryPermissionMask) {
-        self.app.insert(app);
-        self.all_libraries
-            .insert(all_libraries.with_request_shadowing());
-    }
-
-    /// Add one group's mask for one library.
-    pub fn add_library(&mut self, library_id: String, permissions: LibraryPermissionMask) {
-        self.libraries
-            .entry(library_id)
-            .or_default()
-            .insert(permissions.with_request_shadowing());
-    }
-
-    /// Whether the groups grant nothing at all.
-    pub fn is_empty(&self) -> bool {
-        self.app.is_empty()
-            && self.all_libraries.is_empty()
-            && self.libraries.values().all(|mask| mask.is_empty())
-    }
 }
 
 /// One external identity for a title.

@@ -8,13 +8,10 @@ async fn fixture() -> (AppUseCase, User, Arc<MockMediaFileRepo>, String) {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .unwrap();
     let app = app.with_test_overrides(|services| {
@@ -177,10 +174,7 @@ async fn score_evaluation_rechecks_permissions_before_queued_work() {
         .refresh_selected_file_scores(&user, ScoreRefreshSelection::Files(vec![id]))
         .await
         .unwrap();
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, AppPermissionMask::NONE)
+    set_test_app_permissions(&app, &user.id, AppPermissionMask::NONE)
         .await
         .unwrap();
     drop(worker);
@@ -252,10 +246,7 @@ async fn score_evaluation_episode_selection_validates_before_acceptance() {
     assert!(app.cancel_file_score_refresh(&user, &run.id).await.unwrap());
     assert_eq!(terminal(&app, &run.id).await.status, JobRunStatus::Warning);
     drop(worker);
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, AppPermissionMask::NONE)
+    set_test_app_permissions(&app, &user.id, AppPermissionMask::NONE)
         .await
         .unwrap();
     let denied = app.attach_user_authorization(user).await.unwrap();

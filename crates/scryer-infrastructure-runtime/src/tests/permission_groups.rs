@@ -1,12 +1,13 @@
 use super::*;
-use scryer_application::groups::{GroupListEntry, group_name_key, refusal};
+use scryer_application::identity::refusal;
 use scryer_application::{
-    AccessChange, AccessGuard, AdminCensus, GroupWrite, PermissionGroupRepository,
+    AccessChange, AccessGuard, AccessRepository, AdminCensus, GroupDraft, GroupListEntry,
+    GroupListParts, MemberListParts,
 };
 use scryer_domain::{
-    AppPermissionMask, GroupMembershipSource, LibraryPermissionMask, User, UserAuthorization,
+    AppPermissionMask, GroupMembershipSource, LibraryPermissionMask, PermissionSet, User,
+    UserAuthorization,
 };
-use std::collections::BTreeMap;
 
 async fn group_store() -> (tempfile::TempDir, SqliteServices, crate::UserStore) {
     let temp = tempfile::tempdir().unwrap();
@@ -21,6 +22,21 @@ async fn group_store() -> (tempfile::TempDir, SqliteServices, crate::UserStore) 
     super::lifecycle_rule_sets::seed_rule_libraries(&services.datastore()).await;
     let store = crate::UserStore::new(services.datastore());
     (temp, services, store)
+}
+
+fn all_group_parts() -> GroupListParts {
+    GroupListParts {
+        total: true,
+        member_counts: true,
+        library_rows: true,
+    }
+}
+
+fn all_member_parts() -> MemberListParts {
+    MemberListParts {
+        total: true,
+        sources: true,
+    }
 }
 
 fn allow_all() -> AccessGuard {
@@ -43,7 +59,10 @@ fn keep_an_administrator() -> AccessGuard {
 async fn seed_user(store: &crate::UserStore, username: &str) -> User {
     let mut user = User::new_admin(username);
     user.authorization = UserAuthorization::default();
-    store.create(user).await.expect("seed user")
+    store
+        .create(user, PermissionSet::default())
+        .await
+        .expect("seed user")
 }
 
 async fn set_app(store: &crate::UserStore, user_id: &str, permissions: AppPermissionMask) {
@@ -59,33 +78,39 @@ async fn set_app(store: &crate::UserStore, user_id: &str, permissions: AppPermis
         .expect("set app permissions");
 }
 
-fn group_write(
+fn group(
     name: &str,
     app: AppPermissionMask,
     all_libraries: LibraryPermissionMask,
     libraries: &[(&str, LibraryPermissionMask)],
-) -> GroupWrite {
-    GroupWrite {
-        id: scryer_domain::Id::new().0,
+) -> GroupDraft {
+    GroupDraft {
         name: name.to_string(),
-        name_key: group_name_key(name),
         description: String::new(),
-        app_permissions: app,
-        all_libraries_permissions: all_libraries,
-        library_permissions: libraries
-            .iter()
-            .map(|(id, mask)| ((*id).to_string(), *mask))
-            .collect::<BTreeMap<_, _>>(),
+        permissions: PermissionSet {
+            app,
+            all_libraries,
+            libraries: libraries
+                .iter()
+                .map(|(id, mask)| ((*id).to_string(), *mask))
+                .collect(),
+        },
     }
 }
 
-async fn create_group(store: &crate::UserStore, write: GroupWrite) -> String {
-    let id = write.id.clone();
+async fn create_group(store: &crate::UserStore, group: GroupDraft) -> String {
+    let group_id = scryer_domain::Id::new().0;
     store
-        .apply_access_change(AccessChange::CreateGroup(write), allow_all())
+        .apply_access_change(
+            AccessChange::CreateGroup {
+                group_id: group_id.clone(),
+                group,
+            },
+            allow_all(),
+        )
         .await
         .expect("create group");
-    id
+    group_id
 }
 
 async fn add_members(store: &crate::UserStore, group_id: &str, user_ids: &[&str]) {
@@ -124,13 +149,13 @@ fn reason(error: AppError) -> Option<&'static str> {
 
 #[tokio::test]
 async fn group_grants_add_up_every_group_of_each_user() {
-    let (_temp, services, store) = group_store().await;
+    let (_temp, _services, store) = group_store().await;
     let alice = seed_user(&store, "alice").await;
     let bob = seed_user(&store, "bob").await;
     let carol = seed_user(&store, "carol").await;
     let lists = create_group(
         &store,
-        group_write(
+        group(
             "Lists",
             AppPermissionMask::MANAGE_LISTS,
             LibraryPermissionMask::VIEW,
@@ -140,7 +165,7 @@ async fn group_grants_add_up_every_group_of_each_user() {
     .await;
     let requesters = create_group(
         &store,
-        group_write(
+        group(
             "Requesters",
             AppPermissionMask::NONE,
             LibraryPermissionMask::NONE,
@@ -151,32 +176,32 @@ async fn group_grants_add_up_every_group_of_each_user() {
     add_members(&store, &lists, &[&alice.id, &bob.id]).await;
     add_members(&store, &requesters, &[&alice.id]).await;
 
-    let grants = store
-        .group_grants_for_users(&[alice.id.clone(), bob.id.clone(), carol.id.clone()])
+    let sets = store
+        .permission_sets_for_users(&[alice.id.clone(), bob.id.clone(), carol.id.clone()])
         .await
         .unwrap();
-    assert!(!grants.contains_key(&carol.id), "carol is in no group");
-    let alice_grants = &grants[&alice.id];
+    assert!(!sets.contains_key(&carol.id), "carol holds nothing");
+    let alice_grants = &sets[&alice.id].groups;
     assert_eq!(alice_grants.app, AppPermissionMask::MANAGE_LISTS);
     assert_eq!(alice_grants.all_libraries, LibraryPermissionMask::VIEW);
     assert_eq!(
         alice_grants.libraries["library-1"],
-        LibraryPermissionMask::MANAGE_TITLES.with_request_shadowing()
+        LibraryPermissionMask::MANAGE_TITLES
     );
     assert_eq!(
         alice_grants.libraries["library-2"],
-        LibraryPermissionMask::REQUEST.with_request_shadowing()
+        LibraryPermissionMask::REQUEST
     );
-    assert!(!grants[&bob.id].libraries.contains_key("library-2"));
+    assert!(!sets[&bob.id].groups.libraries.contains_key("library-2"));
 }
 
 #[tokio::test]
 async fn memberships_keep_every_source_and_count_each_user_once() {
     let (_temp, services, store) = group_store().await;
     let alice = seed_user(&store, "alice").await;
-    let group = create_group(
+    let family = create_group(
         &store,
-        group_write(
+        group(
             "Family",
             AppPermissionMask::NONE,
             LibraryPermissionMask::VIEW,
@@ -184,16 +209,35 @@ async fn memberships_keep_every_source_and_count_each_user_once() {
         ),
     )
     .await;
-    add_members(&store, &group, &[&alice.id]).await;
-    add_oidc_membership(&services, &group, &alice.id).await;
+    add_members(&store, &family, &[&alice.id]).await;
+    add_oidc_membership(&services, &family, &alice.id).await;
 
-    let page = store.list_groups(10, 0).await.unwrap();
-    assert_eq!(page.total, 1);
+    let page = store.list_groups(10, 0, all_group_parts()).await.unwrap();
+    assert_eq!(page.total, Some(1));
     let GroupListEntry { member_count, .. } = &page.groups[0];
-    assert_eq!(*member_count, 1);
+    assert_eq!(*member_count, Some(1));
 
-    let members = store.list_group_members(&group, 10, 0).await.unwrap();
-    assert_eq!(members.total, 1);
+    // Parts nobody asked for are not read.
+    let bare = store
+        .list_groups(10, 0, GroupListParts::default())
+        .await
+        .unwrap();
+    assert_eq!(bare.total, None);
+    assert_eq!(bare.groups[0].member_count, None);
+    assert_eq!(bare.groups[0].group.name, page.groups[0].group.name);
+    let bare = store
+        .list_group_members(&family, 10, 0, MemberListParts::default())
+        .await
+        .unwrap();
+    assert_eq!(bare.total, None);
+    assert_eq!(bare.members[0].user_id, alice.id);
+    assert!(bare.members[0].sources.is_empty());
+
+    let members = store
+        .list_group_members(&family, 10, 0, all_member_parts())
+        .await
+        .unwrap();
+    assert_eq!(members.total, Some(1));
     assert_eq!(
         members.members[0].sources,
         vec![
@@ -230,7 +274,7 @@ async fn memberships_keep_every_source_and_count_each_user_once() {
     let error = store
         .apply_access_change(
             AccessChange::RemoveGroupMembers {
-                group_id: group.clone(),
+                group_id: family.clone(),
                 user_ids: vec![alice.id.clone()],
             },
             allow_all(),
@@ -246,7 +290,7 @@ async fn group_writes_refuse_taken_names_and_unknown_ids() {
     let alice = seed_user(&store, "alice").await;
     create_group(
         &store,
-        group_write(
+        group(
             "Staff",
             AppPermissionMask::NONE,
             LibraryPermissionMask::VIEW,
@@ -257,12 +301,15 @@ async fn group_writes_refuse_taken_names_and_unknown_ids() {
 
     let taken = store
         .apply_access_change(
-            AccessChange::CreateGroup(group_write(
-                "  STAFF ",
-                AppPermissionMask::NONE,
-                LibraryPermissionMask::NONE,
-                &[],
-            )),
+            AccessChange::CreateGroup {
+                group_id: "group-2".into(),
+                group: group(
+                    "STAFF",
+                    AppPermissionMask::NONE,
+                    LibraryPermissionMask::NONE,
+                    &[],
+                ),
+            },
             allow_all(),
         )
         .await
@@ -271,12 +318,15 @@ async fn group_writes_refuse_taken_names_and_unknown_ids() {
 
     let unknown_library = store
         .apply_access_change(
-            AccessChange::CreateGroup(group_write(
-                "Other",
-                AppPermissionMask::NONE,
-                LibraryPermissionMask::NONE,
-                &[("library-missing", LibraryPermissionMask::VIEW)],
-            )),
+            AccessChange::CreateGroup {
+                group_id: "group-3".into(),
+                group: group(
+                    "Other",
+                    AppPermissionMask::NONE,
+                    LibraryPermissionMask::NONE,
+                    &[("library-missing", LibraryPermissionMask::VIEW)],
+                ),
+            },
             allow_all(),
         )
         .await
@@ -295,14 +345,18 @@ async fn group_writes_refuse_taken_names_and_unknown_ids() {
         .unwrap_err();
     assert_eq!(reason(unknown_group), Some(refusal::NOT_FOUND));
 
-    let group = store.list_groups(10, 0).await.unwrap().groups[0]
+    let staff = store
+        .list_groups(10, 0, GroupListParts::default())
+        .await
+        .unwrap()
+        .groups[0]
         .group
         .id
         .clone();
     let unknown_user = store
         .apply_access_change(
             AccessChange::AddGroupMembers {
-                group_id: group,
+                group_id: staff,
                 user_ids: vec!["user-missing".into()],
             },
             allow_all(),
@@ -310,7 +364,14 @@ async fn group_writes_refuse_taken_names_and_unknown_ids() {
         .await
         .unwrap_err();
     assert_eq!(reason(unknown_user), Some(refusal::MEMBER_NOT_FOUND));
-    assert_eq!(store.list_groups(10, 0).await.unwrap().total, 1);
+    assert_eq!(
+        store
+            .list_groups(10, 0, all_group_parts())
+            .await
+            .unwrap()
+            .total,
+        Some(1)
+    );
 }
 
 #[tokio::test]
@@ -322,7 +383,7 @@ async fn the_guard_counts_administrators_whose_permissions_come_from_a_group() {
     set_app(&store, &owner.id, full).await;
     let admins = create_group(
         &store,
-        group_write("Admins", full, LibraryPermissionMask::NONE, &[]),
+        group("Admins", full, LibraryPermissionMask::NONE, &[]),
     )
     .await;
     add_members(&store, &admins, &[&deputy.id]).await;
@@ -355,15 +416,20 @@ async fn the_guard_counts_administrators_whose_permissions_come_from_a_group() {
         .unwrap_err();
     assert_eq!(reason(removal), Some(refusal::LAST_ADMINISTRATOR));
 
-    let mut emptied = group_write(
+    let emptied = group(
         "Admins",
         AppPermissionMask::NONE,
         LibraryPermissionMask::NONE,
         &[],
     );
-    emptied.id = admins.clone();
     let update = store
-        .apply_access_change(AccessChange::UpdateGroup(emptied), keep_an_administrator())
+        .apply_access_change(
+            AccessChange::UpdateGroup {
+                group_id: admins.clone(),
+                group: emptied,
+            },
+            keep_an_administrator(),
+        )
         .await
         .unwrap_err();
     assert_eq!(reason(update), Some(refusal::LAST_ADMINISTRATOR));
@@ -379,11 +445,11 @@ async fn the_guard_counts_administrators_whose_permissions_come_from_a_group() {
         .unwrap_err();
     assert_eq!(reason(deletion), Some(refusal::LAST_ADMINISTRATOR));
 
-    let grants = store
-        .group_grants_for_users(std::slice::from_ref(&deputy.id))
+    let sets = store
+        .permission_sets_for_users(std::slice::from_ref(&deputy.id))
         .await
         .unwrap();
-    assert_eq!(grants[&deputy.id].app, full);
+    assert_eq!(sets[&deputy.id].groups.app, full);
     assert!(store.admin_census().await.unwrap().has_full_admin());
 }
 
@@ -392,9 +458,9 @@ async fn updating_or_deleting_a_group_reports_its_members() {
     let (_temp, _services, store) = group_store().await;
     let alice = seed_user(&store, "alice").await;
     let bob = seed_user(&store, "bob").await;
-    let group = create_group(
+    let viewers = create_group(
         &store,
-        group_write(
+        group(
             "Viewers",
             AppPermissionMask::NONE,
             LibraryPermissionMask::VIEW,
@@ -402,42 +468,58 @@ async fn updating_or_deleting_a_group_reports_its_members() {
         ),
     )
     .await;
-    add_members(&store, &group, &[&alice.id, &bob.id]).await;
-    let mut write = group_write(
+    add_members(&store, &viewers, &[&alice.id, &bob.id]).await;
+    let write = group(
         "Viewers",
         AppPermissionMask::NONE,
         LibraryPermissionMask::NONE,
         &[("library-1", LibraryPermissionMask::VIEW)],
     );
-    write.id = group.clone();
     let mut expected = vec![alice.id.clone(), bob.id.clone()];
     expected.sort();
     let outcome = store
-        .apply_access_change(AccessChange::UpdateGroup(write), allow_all())
-        .await
-        .unwrap();
-    assert_eq!(outcome.affected_user_ids, expected);
-    let stored = store.get_group(&group).await.unwrap().unwrap();
-    assert_eq!(
-        stored.all_libraries_permissions,
-        LibraryPermissionMask::NONE
-    );
-    assert_eq!(
-        stored.library_permissions.get("library-1"),
-        Some(&LibraryPermissionMask::VIEW)
-    );
-
-    let outcome = store
         .apply_access_change(
-            AccessChange::DeleteGroup {
-                group_id: group.clone(),
+            AccessChange::UpdateGroup {
+                group_id: viewers.clone(),
+                group: write,
             },
             allow_all(),
         )
         .await
         .unwrap();
     assert_eq!(outcome.affected_user_ids, expected);
-    assert!(store.get_group(&group).await.unwrap().is_none());
+    let stored = store
+        .groups_by_ids(std::slice::from_ref(&viewers))
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert_eq!(
+        stored.permissions.all_libraries,
+        LibraryPermissionMask::NONE
+    );
+    assert_eq!(
+        stored.permissions.libraries.get("library-1"),
+        Some(&LibraryPermissionMask::VIEW)
+    );
+
+    let outcome = store
+        .apply_access_change(
+            AccessChange::DeleteGroup {
+                group_id: viewers.clone(),
+            },
+            allow_all(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(outcome.affected_user_ids, expected);
+    assert!(
+        store
+            .groups_by_ids(std::slice::from_ref(&viewers))
+            .await
+            .unwrap()
+            .is_empty()
+    );
     assert!(
         store
             .group_memberships_for_users(&expected)
@@ -477,4 +559,113 @@ async fn two_concurrent_demotions_cannot_both_pass_the_guard() {
     let refused = results.into_iter().find_map(Result::err).unwrap();
     assert_eq!(reason(refused), Some(refusal::LAST_ADMINISTRATOR));
     assert!(store.admin_census().await.unwrap().has_full_admin());
+}
+
+/// One batched read returns, for each user, exactly what reading that user
+/// alone returns: their own set and the sum of their groups' sets, with no
+/// other user's rows.
+#[tokio::test]
+async fn batched_permission_reads_match_the_single_user_reads() {
+    let (_temp, _services, store) = group_store().await;
+    let emberfall = seed_user(&store, "emberfall").await;
+    let cinderwake = seed_user(&store, "cinderwake").await;
+    let ashgrove = seed_user(&store, "ashgrove").await;
+    let unrequested = seed_user(&store, "unrequested").await;
+    set_app(&store, &emberfall.id, AppPermissionMask::MANAGE_LISTS).await;
+    set_app(&store, &unrequested.id, AppPermissionMask::MANAGE_USERS).await;
+    store
+        .apply_access_change(
+            AccessChange::SetUserLibraryPermissions {
+                user_id: emberfall.id.clone(),
+                libraries: [
+                    ("library-9".to_string(), LibraryPermissionMask::VIEW),
+                    (
+                        "library-1".to_string(),
+                        LibraryPermissionMask::MANAGE_TITLES,
+                    ),
+                ]
+                .into(),
+            },
+            allow_all(),
+        )
+        .await
+        .unwrap();
+    let viewers = create_group(
+        &store,
+        group(
+            "Viewers",
+            AppPermissionMask::NONE,
+            LibraryPermissionMask::VIEW,
+            &[("library-2", LibraryPermissionMask::REQUEST)],
+        ),
+    )
+    .await;
+    add_members(&store, &viewers, &[&cinderwake.id, &unrequested.id]).await;
+
+    let requested = vec![
+        ashgrove.id.clone(),
+        cinderwake.id.clone(),
+        emberfall.id.clone(),
+        emberfall.id.clone(),
+        "user-missing".to_string(),
+    ];
+    let batched = store.permission_sets_for_users(&requested).await.unwrap();
+    assert!(!batched.contains_key(&unrequested.id));
+    for user_id in &requested {
+        let single = store
+            .permission_sets_for_users(std::slice::from_ref(user_id))
+            .await
+            .unwrap();
+        assert_eq!(
+            batched.get(user_id),
+            single.get(user_id),
+            "permissions for {user_id}"
+        );
+    }
+    let emberfall_sets = &batched[&emberfall.id];
+    assert_eq!(emberfall_sets.own.app, AppPermissionMask::MANAGE_LISTS);
+    assert_eq!(emberfall_sets.own.libraries.len(), 2);
+    assert!(emberfall_sets.groups.is_empty());
+    let cinderwake_sets = &batched[&cinderwake.id];
+    assert!(cinderwake_sets.own.is_empty());
+    assert_eq!(
+        cinderwake_sets.groups.all_libraries,
+        LibraryPermissionMask::VIEW
+    );
+    assert!(
+        store
+            .permission_sets_for_users(&[])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn creating_a_user_fails_as_a_whole_when_its_permissions_cannot_be_written() {
+    use scryer_infrastructure_sql::runtime::SqlRuntime;
+    let (_temp, services, store) = group_store().await;
+    SqlRuntime::execute_write(
+        &services.datastore(),
+        "reject_permission_rows",
+        "CREATE TRIGGER reject_permission_rows BEFORE INSERT ON permission_set_libraries
+         BEGIN SELECT RAISE(ABORT, 'fixture permission failure'); END",
+        vec![],
+    )
+    .await
+    .unwrap();
+    let mut user = User::new_admin("half-created");
+    user.authorization = UserAuthorization::default();
+    let permissions = PermissionSet {
+        libraries: [("library-1".to_string(), LibraryPermissionMask::VIEW)].into(),
+        ..PermissionSet::default()
+    };
+    assert!(store.create(user, permissions).await.is_err());
+    assert!(
+        store
+            .get_by_username("half-created")
+            .await
+            .unwrap()
+            .is_none()
+    );
 }

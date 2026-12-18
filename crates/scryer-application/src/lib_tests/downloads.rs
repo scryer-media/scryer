@@ -6064,7 +6064,7 @@ async fn build_fail_closed_pack_fixture(
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("seed import actor");
 
@@ -14991,7 +14991,7 @@ async fn path_manual_import_can_target_series_movie_link() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("seed manual import actor");
 
@@ -15096,7 +15096,7 @@ async fn path_manual_import_rejects_another_title_folder_before_source_mutation(
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("seed manual import actor");
 
@@ -20251,7 +20251,7 @@ async fn manual_series_movie_preparation_case(inconclusive: bool) {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("seed manual import actor");
 

@@ -4,9 +4,8 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_domain::ImportFileResult;
 use scryer_domain::{
-    AppPermissionMask, DomainEvent, DomainEventFilter, DomainEventType, ImportRecord, ImportStatus,
-    ImportType, Library, LibraryGrant, MediaFacet, MediaRequest, NewDomainEvent,
-    TitleHistoryEventType, User,
+    DomainEvent, DomainEventFilter, DomainEventType, ImportRecord, ImportStatus, ImportType,
+    Library, MediaFacet, MediaRequest, NewDomainEvent, TitleHistoryEventType, User,
 };
 
 use scryer_domain::RuleSet;
@@ -3910,30 +3909,6 @@ impl LibraryRepository for NullLibraryRepository {
         Ok(false)
     }
 
-    async fn app_permission_mask_for_user(&self, _user_id: &str) -> AppResult<AppPermissionMask> {
-        Ok(AppPermissionMask::NONE)
-    }
-
-    async fn set_app_permission_mask_for_user(
-        &self,
-        _user_id: &str,
-        _permissions: AppPermissionMask,
-    ) -> AppResult<()> {
-        Ok(())
-    }
-
-    async fn permission_masks_for_user(&self, _user_id: &str) -> AppResult<Vec<LibraryGrant>> {
-        Ok(vec![])
-    }
-
-    async fn set_grants_for_user(
-        &self,
-        _user_id: &str,
-        _grants: Vec<LibraryGrant>,
-    ) -> AppResult<()> {
-        Ok(())
-    }
-
     async fn title_library_id(&self, _title_id: &str) -> AppResult<Option<String>> {
         Ok(None)
     }
@@ -4743,8 +4718,7 @@ impl UserExternalAccountRepository for NullUserExternalAccountRepository {
     async fn create_auto_added_user_with_account(
         &self,
         _: scryer_domain::User,
-        _: scryer_domain::AppPermissionMask,
-        _: Vec<scryer_domain::LibraryGrant>,
+        _: scryer_domain::PermissionSet,
         _: scryer_domain::UserExternalAccount,
     ) -> AppResult<(scryer_domain::User, scryer_domain::UserExternalAccount)> {
         Err(AppError::Repository("not configured".into()))
@@ -5423,7 +5397,7 @@ pub mod test_nulls {
         async fn get_by_username(&self, _: &str) -> AppResult<Option<User>> {
             Ok(None)
         }
-        async fn create(&self, _: User) -> AppResult<User> {
+        async fn create(&self, _: User, _: scryer_domain::PermissionSet) -> AppResult<User> {
             Err(AppError::Repository("not configured".into()))
         }
         async fn list_all(&self) -> AppResult<Vec<User>> {

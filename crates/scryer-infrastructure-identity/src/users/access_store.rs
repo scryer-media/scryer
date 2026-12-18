@@ -1,25 +1,23 @@
-//! Permission groups, their members, and the guarded write every access
-//! change runs through.
+//! Permission sets, groups, their members, and the guarded write every
+//! access change runs through.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap};
 
 use async_trait::async_trait;
 use chrono::Utc;
-use scryer_application::groups::GroupListEntry;
-use scryer_application::groups::refusal;
+use scryer_application::identity::refusal;
 use scryer_application::{
-    AccessChange, AccessChangeOutcome, AccessGuard, AdminCensus, AppError, AppResult, GroupMember,
-    GroupMemberPage, GroupPage, GroupWrite, PermissionGroupRepository, UserGroupMembership,
+    AccessChange, AccessChangeOutcome, AccessGuard, AccessRepository, AdminCensus, AppError,
+    AppResult, GroupDraft, GroupListEntry, GroupListParts, GroupMember, GroupMemberPage, GroupPage,
+    MemberListParts, UserGroupMembership, UserPermissionSets,
 };
 use scryer_domain::{
-    AppPermissionMask, GroupGrants, GroupMembershipSource, LibraryPermissionMask, PermissionGroup,
-    UserAccountKind, UserLoginStatus,
+    AppPermissionMask, GroupMembershipSource, Id, LibraryPermissionMask, PermissionGroup,
+    PermissionSet, UserAccountKind, UserLoginStatus,
 };
 
 use super::USER_ID_BATCH;
-use super::store::{
-    UserStore, delete_user_tx, update_login_status_tx, upsert_app_permission_mask_tx,
-};
+use super::store::{UserStore, delete_user_tx, update_login_status_tx};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx};
 
 /// Key of the transaction-scoped Postgres lock that serializes access
@@ -59,48 +57,197 @@ fn distinct_ids(ids: &[String]) -> Vec<String> {
         .collect()
 }
 
-const GROUP_COLUMNS: &str = "id, name, description, app_permission_mask, \
-     all_libraries_permission_mask, created_at, updated_at";
+/// Who a permission set belongs to.
+#[derive(Clone, Copy)]
+pub(crate) enum SetOwner<'a> {
+    User(&'a str),
+    Group(&'a str),
+}
+
+impl SetOwner<'_> {
+    fn column(self) -> &'static str {
+        match self {
+            Self::User(_) => "user_id",
+            Self::Group(_) => "group_id",
+        }
+    }
+
+    fn id(self) -> String {
+        match self {
+            Self::User(id) | Self::Group(id) => id.to_string(),
+        }
+    }
+}
+
+fn mask_arg(bits: u64) -> SqlArg {
+    SqlArg::I64(bits as i64)
+}
+
+/// The owner's set as stored, or an empty set if it has none.
+async fn read_set_tx(tx: &mut SqlTx<'_>, owner: SetOwner<'_>) -> AppResult<PermissionSet> {
+    let column = owner.column();
+    let mut set = PermissionSet::default();
+    let Some(row) = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &format!(
+            "SELECT app_permission_mask, all_libraries_permission_mask
+               FROM permission_sets WHERE {column} = {{}}"
+        ),
+        &[SqlArg::Text(owner.id())],
+    )
+    .await?
+    else {
+        return Ok(set);
+    };
+    set.app = app_mask(&row, "app_permission_mask")?;
+    set.all_libraries = library_mask(&row, "all_libraries_permission_mask")?;
+    for row in SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        &format!(
+            "SELECT l.library_id, l.permission_mask
+               FROM permission_sets s
+               JOIN permission_set_libraries l ON l.set_id = s.id
+              WHERE s.{column} = {{}}"
+        ),
+        &[SqlArg::Text(owner.id())],
+    )
+    .await?
+    {
+        set.libraries.insert(
+            row.text("library_id")?,
+            library_mask(&row, "permission_mask")?,
+        );
+    }
+    Ok(set)
+}
+
+/// Replace the owner's whole set with `set`, normalized for storage.
+pub(crate) async fn write_set_tx(
+    tx: &mut SqlTx<'_>,
+    owner: SetOwner<'_>,
+    set: &PermissionSet,
+) -> AppResult<()> {
+    let set = set.clone().normalized_for_storage();
+    let column = owner.column();
+    let now = Utc::now();
+    let existing = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &format!("SELECT id FROM permission_sets WHERE {column} = {{}}"),
+        &[SqlArg::Text(owner.id())],
+    )
+    .await?;
+    let set_id = match existing {
+        Some(row) => {
+            let set_id = row.text("id")?;
+            tx.execute(
+                "UPDATE permission_sets
+                    SET app_permission_mask = {}, all_libraries_permission_mask = {}, updated_at = {}
+                  WHERE id = {}",
+                &[
+                    mask_arg(set.app.bits()),
+                    mask_arg(set.all_libraries.bits()),
+                    SqlArg::Timestamp(now),
+                    SqlArg::Text(set_id.clone()),
+                ],
+            )
+            .await?;
+            tx.execute(
+                "DELETE FROM permission_set_libraries WHERE set_id = {}",
+                &[SqlArg::Text(set_id.clone())],
+            )
+            .await?;
+            set_id
+        }
+        None => {
+            let set_id = Id::new().0;
+            tx.execute(
+                &format!(
+                    "INSERT INTO permission_sets
+                        (id, {column}, app_permission_mask, all_libraries_permission_mask, updated_at)
+                     VALUES ({{}}, {{}}, {{}}, {{}}, {{}})"
+                ),
+                &[
+                    SqlArg::Text(set_id.clone()),
+                    SqlArg::Text(owner.id()),
+                    mask_arg(set.app.bits()),
+                    mask_arg(set.all_libraries.bits()),
+                    SqlArg::Timestamp(now),
+                ],
+            )
+            .await?;
+            set_id
+        }
+    };
+    let rows = set
+        .libraries
+        .iter()
+        .map(|(library_id, mask)| {
+            vec![
+                SqlArg::Text(set_id.clone()),
+                SqlArg::Text(library_id.clone()),
+                mask_arg(mask.bits()),
+            ]
+        })
+        .collect();
+    SqlRuntime::execute_batch_insert(
+        tx,
+        "INSERT INTO permission_set_libraries (set_id, library_id, permission_mask)",
+        3,
+        rows,
+        "",
+    )
+    .await?;
+    Ok(())
+}
+
+const GROUP_COLUMNS: &str = "g.id, g.name, g.description, g.created_at, g.updated_at, \
+     s.app_permission_mask, s.all_libraries_permission_mask";
+
+const GROUP_FROM: &str = "permission_groups g JOIN permission_sets s ON s.group_id = g.id";
 
 fn row_to_group(row: &SqlRow) -> AppResult<PermissionGroup> {
     Ok(PermissionGroup {
         id: row.text("id")?,
         name: row.text("name")?,
         description: row.text("description")?,
-        app_permissions: app_mask(row, "app_permission_mask")?,
-        all_libraries_permissions: library_mask(row, "all_libraries_permission_mask")?,
-        library_permissions: BTreeMap::new(),
+        permissions: PermissionSet {
+            app: app_mask(row, "app_permission_mask")?,
+            all_libraries: library_mask(row, "all_libraries_permission_mask")?,
+            libraries: Default::default(),
+        },
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
     })
 }
 
-/// Fill in the library masks of `groups`, read by group id.
-async fn attach_library_masks(
-    exec_store: &UserStore,
-    groups: &mut [PermissionGroup],
-) -> AppResult<()> {
+/// Fill in the library rows of `groups`, read by group id.
+async fn attach_library_masks(store: &UserStore, groups: &mut [PermissionGroup]) -> AppResult<()> {
     let ids: Vec<String> = groups.iter().map(|group| group.id.clone()).collect();
-    let mut masks: HashMap<String, BTreeMap<String, LibraryPermissionMask>> = HashMap::new();
+    let mut masks: HashMap<String, PermissionSet> = HashMap::new();
     for chunk in ids.chunks(USER_ID_BATCH) {
         let sql = format!(
-            "SELECT group_id, library_id, permission_mask
-               FROM permission_group_library_masks
-              WHERE group_id IN ({})",
+            "SELECT s.group_id, l.library_id, l.permission_mask
+               FROM permission_sets s
+               JOIN permission_set_libraries l ON l.set_id = s.id
+              WHERE s.group_id IN ({})",
             placeholders(chunk.len())
         );
         for row in
-            SqlRuntime::fetch_all(exec_store.datastore.read_exec(), &sql, &text_args(chunk)).await?
+            SqlRuntime::fetch_all(store.datastore.read_exec(), &sql, &text_args(chunk)).await?
         {
-            masks.entry(row.text("group_id")?).or_default().insert(
-                row.text("library_id")?,
-                library_mask(&row, "permission_mask")?,
-            );
+            masks
+                .entry(row.text("group_id")?)
+                .or_default()
+                .libraries
+                .insert(
+                    row.text("library_id")?,
+                    library_mask(&row, "permission_mask")?,
+                );
         }
     }
     for group in groups {
-        if let Some(group_masks) = masks.remove(&group.id) {
-            group.library_permissions = group_masks;
+        if let Some(set) = masks.remove(&group.id) {
+            group.permissions.libraries = set.libraries;
         }
     }
     Ok(())
@@ -112,14 +259,17 @@ async fn read_admin_census(exec: SqlExec<'_, '_>) -> AppResult<AdminCensus> {
     let rows = SqlRuntime::fetch_all(
         exec,
         "SELECT u.id AS user_id, u.status, u.account_kind, u.password_hash,
-                COALESCE(a.permission_mask, 0) AS own_mask,
-                COALESCE(g.app_permission_mask, 0) AS group_mask
+                s.app_permission_mask AS app_mask
            FROM users u
-           LEFT JOIN user_app_permission_masks a ON a.user_id = u.id
-           LEFT JOIN permission_group_members m ON m.user_id = u.id
-           LEFT JOIN permission_groups g ON g.id = m.group_id
-          WHERE COALESCE(a.permission_mask, 0) <> 0
-             OR COALESCE(g.app_permission_mask, 0) <> 0",
+           JOIN permission_sets s ON s.user_id = u.id
+          WHERE s.app_permission_mask <> 0
+         UNION ALL
+         SELECT u.id AS user_id, u.status, u.account_kind, u.password_hash,
+                s.app_permission_mask AS app_mask
+           FROM users u
+           JOIN permission_group_members m ON m.user_id = u.id
+           JOIN permission_sets s ON s.group_id = m.group_id
+          WHERE s.app_permission_mask <> 0",
         &[],
     )
     .await?;
@@ -133,14 +283,12 @@ async fn read_admin_census(exec: SqlExec<'_, '_>) -> AppResult<AdminCensus> {
         let local_credentials = UserAccountKind::parse(&account_kind)
             .ok_or_else(|| AppError::Repository(format!("invalid account kind {account_kind}")))?
             .allows_local_credentials();
-        let mut app = app_mask(&row, "own_mask")?;
-        app.insert(app_mask(&row, "group_mask")?);
         census.add(
             row.text("user_id")?,
             login_enabled,
             local_credentials,
             row.opt_text("password_hash")?,
-            app,
+            app_mask(&row, "app_mask")?,
         );
     }
     Ok(census)
@@ -196,23 +344,27 @@ async fn require_users_tx(tx: &mut SqlTx<'_>, user_ids: &[String]) -> AppResult<
     Ok(())
 }
 
-async fn require_name_free_tx(tx: &mut SqlTx<'_>, write: &GroupWrite) -> AppResult<()> {
+async fn require_name_free_tx(
+    tx: &mut SqlTx<'_>,
+    group_id: &str,
+    group: &GroupDraft,
+) -> AppResult<()> {
     let row = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
         "SELECT id FROM permission_groups WHERE name_key = {} AND id <> {}",
         &[
-            SqlArg::Text(write.name_key.clone()),
-            SqlArg::Text(write.id.clone()),
+            SqlArg::Text(scryer_application::identity::group_name_key(&group.name)),
+            SqlArg::Text(group_id.to_string()),
         ],
     )
     .await?;
     if row.is_some() {
         return Err(AppError::validation_refused(
             refusal::NAME_TAKEN,
-            format!("a group named {} already exists", write.name),
+            format!("a group named {} already exists", group.name),
         ));
     }
-    let library_ids: Vec<String> = write.library_permissions.keys().cloned().collect();
+    let library_ids: Vec<String> = group.permissions.libraries.keys().cloned().collect();
     let missing = missing_ids_tx(tx, "libraries", &library_ids).await?;
     if let Some(library_id) = missing.first() {
         return Err(AppError::not_found_reason(
@@ -220,33 +372,6 @@ async fn require_name_free_tx(tx: &mut SqlTx<'_>, write: &GroupWrite) -> AppResu
             format!("library {library_id}"),
         ));
     }
-    Ok(())
-}
-
-async fn insert_group_library_masks_tx(tx: &mut SqlTx<'_>, write: &GroupWrite) -> AppResult<()> {
-    let now = Utc::now();
-    let rows = write
-        .library_permissions
-        .iter()
-        .filter(|(_, mask)| !mask.is_empty())
-        .map(|(library_id, mask)| {
-            vec![
-                SqlArg::Text(write.id.clone()),
-                SqlArg::Text(library_id.clone()),
-                SqlArg::I64(mask.bits() as i64),
-                SqlArg::Timestamp(now),
-            ]
-        })
-        .collect();
-    SqlRuntime::execute_batch_insert(
-        tx,
-        "INSERT INTO permission_group_library_masks
-            (group_id, library_id, permission_mask, updated_at)",
-        4,
-        rows,
-        "",
-    )
-    .await?;
     Ok(())
 }
 
@@ -295,56 +420,45 @@ async fn apply_change_tx(
     change: &AccessChange,
 ) -> AppResult<AccessChangeOutcome> {
     match change {
-        AccessChange::CreateGroup(write) => {
-            require_name_free_tx(tx, write).await?;
+        AccessChange::CreateGroup { group_id, group } => {
+            require_name_free_tx(tx, group_id, group).await?;
             let now = Utc::now();
             tx.execute(
                 "INSERT INTO permission_groups
-                    (id, name, name_key, description, app_permission_mask,
-                     all_libraries_permission_mask, created_at, updated_at)
-                 VALUES ({}, {}, {}, {}, {}, {}, {}, {})",
+                    (id, name, name_key, description, created_at, updated_at)
+                 VALUES ({}, {}, {}, {}, {}, {})",
                 &[
-                    SqlArg::Text(write.id.clone()),
-                    SqlArg::Text(write.name.clone()),
-                    SqlArg::Text(write.name_key.clone()),
-                    SqlArg::Text(write.description.clone()),
-                    SqlArg::I64(write.app_permissions.bits() as i64),
-                    SqlArg::I64(write.all_libraries_permissions.bits() as i64),
+                    SqlArg::Text(group_id.clone()),
+                    SqlArg::Text(group.name.clone()),
+                    SqlArg::Text(scryer_application::identity::group_name_key(&group.name)),
+                    SqlArg::Text(group.description.clone()),
                     SqlArg::Timestamp(now),
                     SqlArg::Timestamp(now),
                 ],
             )
             .await?;
-            insert_group_library_masks_tx(tx, write).await?;
+            write_set_tx(tx, SetOwner::Group(group_id), &group.permissions).await?;
             Ok(AccessChangeOutcome::default())
         }
-        AccessChange::UpdateGroup(write) => {
-            require_group_tx(tx, &write.id).await?;
-            require_name_free_tx(tx, write).await?;
+        AccessChange::UpdateGroup { group_id, group } => {
+            require_group_tx(tx, group_id).await?;
+            require_name_free_tx(tx, group_id, group).await?;
             tx.execute(
                 "UPDATE permission_groups
-                    SET name = {}, name_key = {}, description = {}, app_permission_mask = {},
-                        all_libraries_permission_mask = {}, updated_at = {}
+                    SET name = {}, name_key = {}, description = {}, updated_at = {}
                   WHERE id = {}",
                 &[
-                    SqlArg::Text(write.name.clone()),
-                    SqlArg::Text(write.name_key.clone()),
-                    SqlArg::Text(write.description.clone()),
-                    SqlArg::I64(write.app_permissions.bits() as i64),
-                    SqlArg::I64(write.all_libraries_permissions.bits() as i64),
+                    SqlArg::Text(group.name.clone()),
+                    SqlArg::Text(scryer_application::identity::group_name_key(&group.name)),
+                    SqlArg::Text(group.description.clone()),
                     SqlArg::Timestamp(Utc::now()),
-                    SqlArg::Text(write.id.clone()),
+                    SqlArg::Text(group_id.clone()),
                 ],
             )
             .await?;
-            tx.execute(
-                "DELETE FROM permission_group_library_masks WHERE group_id = {}",
-                &[SqlArg::Text(write.id.clone())],
-            )
-            .await?;
-            insert_group_library_masks_tx(tx, write).await?;
+            write_set_tx(tx, SetOwner::Group(group_id), &group.permissions).await?;
             Ok(AccessChangeOutcome {
-                affected_user_ids: group_member_ids_tx(tx, &write.id).await?,
+                affected_user_ids: group_member_ids_tx(tx, group_id).await?,
                 user: None,
             })
         }
@@ -463,8 +577,33 @@ async fn apply_change_tx(
             user_id,
             permissions,
         } => {
+            let owner = SetOwner::User(user_id);
             require_users_tx(tx, std::slice::from_ref(user_id)).await?;
-            upsert_app_permission_mask_tx(tx, user_id, *permissions).await?;
+            let mut set = read_set_tx(tx, owner).await?;
+            set.app = *permissions;
+            write_set_tx(tx, owner, &set).await?;
+            Ok(AccessChangeOutcome {
+                affected_user_ids: vec![user_id.clone()],
+                user: None,
+            })
+        }
+        AccessChange::SetUserLibraryPermissions { user_id, libraries } => {
+            let owner = SetOwner::User(user_id);
+            require_users_tx(tx, std::slice::from_ref(user_id)).await?;
+            let mut set = read_set_tx(tx, owner).await?;
+            set.libraries = libraries.clone();
+            write_set_tx(tx, owner, &set).await?;
+            Ok(AccessChangeOutcome {
+                affected_user_ids: vec![user_id.clone()],
+                user: None,
+            })
+        }
+        AccessChange::SetUserPermissions {
+            user_id,
+            permissions,
+        } => {
+            require_users_tx(tx, std::slice::from_ref(user_id)).await?;
+            write_set_tx(tx, SetOwner::User(user_id), permissions).await?;
             Ok(AccessChangeOutcome {
                 affected_user_ids: vec![user_id.clone()],
                 user: None,
@@ -498,61 +637,96 @@ async fn apply_change_tx(
 }
 
 #[async_trait]
-impl PermissionGroupRepository for UserStore {
-    async fn group_grants_for_users(
+impl AccessRepository for UserStore {
+    async fn permission_sets_for_users(
         &self,
         user_ids: &[String],
-    ) -> AppResult<HashMap<String, GroupGrants>> {
+    ) -> AppResult<HashMap<String, UserPermissionSets>> {
         let ids = distinct_ids(user_ids);
-        let mut grants: HashMap<String, GroupGrants> = HashMap::new();
+        let mut sets: HashMap<String, UserPermissionSets> = HashMap::new();
+        fn side<'a>(
+            sets: &'a mut HashMap<String, UserPermissionSets>,
+            row: &SqlRow,
+        ) -> AppResult<&'a mut PermissionSet> {
+            let entry = sets.entry(row.text("user_id")?).or_default();
+            Ok(if row.i64("own")? == 1 {
+                &mut entry.own
+            } else {
+                &mut entry.groups
+            })
+        }
         for chunk in ids.chunks(USER_ID_BATCH) {
-            let args = text_args(chunk);
+            let marks = placeholders(chunk.len());
+            let mut args = text_args(chunk);
+            args.extend(text_args(chunk));
             let sql = format!(
-                "SELECT m.user_id, g.app_permission_mask, g.all_libraries_permission_mask
+                "SELECT s.user_id AS user_id, 1 AS own,
+                        s.app_permission_mask, s.all_libraries_permission_mask
+                   FROM permission_sets s
+                  WHERE s.user_id IN ({marks})
+                 UNION ALL
+                 SELECT m.user_id AS user_id, 0 AS own,
+                        s.app_permission_mask, s.all_libraries_permission_mask
                    FROM permission_group_members m
-                   JOIN permission_groups g ON g.id = m.group_id
-                  WHERE m.user_id IN ({})",
-                placeholders(chunk.len())
+                   JOIN permission_sets s ON s.group_id = m.group_id
+                  WHERE m.user_id IN ({marks})"
             );
             for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
-                grants.entry(row.text("user_id")?).or_default().add_group(
-                    app_mask(&row, "app_permission_mask")?,
-                    library_mask(&row, "all_libraries_permission_mask")?,
-                );
+                let set = side(&mut sets, &row)?;
+                set.app.insert(app_mask(&row, "app_permission_mask")?);
+                set.all_libraries
+                    .insert(library_mask(&row, "all_libraries_permission_mask")?);
             }
             let sql = format!(
-                "SELECT m.user_id, l.library_id, l.permission_mask
+                "SELECT s.user_id AS user_id, 1 AS own, l.library_id, l.permission_mask
+                   FROM permission_sets s
+                   JOIN permission_set_libraries l ON l.set_id = s.id
+                  WHERE s.user_id IN ({marks})
+                 UNION ALL
+                 SELECT m.user_id AS user_id, 0 AS own, l.library_id, l.permission_mask
                    FROM permission_group_members m
-                   JOIN permission_group_library_masks l ON l.group_id = m.group_id
-                  WHERE m.user_id IN ({})",
-                placeholders(chunk.len())
+                   JOIN permission_sets s ON s.group_id = m.group_id
+                   JOIN permission_set_libraries l ON l.set_id = s.id
+                  WHERE m.user_id IN ({marks})"
             );
             for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
-                grants.entry(row.text("user_id")?).or_default().add_library(
-                    row.text("library_id")?,
-                    library_mask(&row, "permission_mask")?,
-                );
+                let mask = library_mask(&row, "permission_mask")?;
+                side(&mut sets, &row)?
+                    .libraries
+                    .entry(row.text("library_id")?)
+                    .or_default()
+                    .insert(mask);
             }
         }
-        grants.retain(|_, grants| !grants.is_empty());
-        Ok(grants)
+        Ok(sets)
     }
 
-    async fn list_groups(&self, limit: usize, offset: usize) -> AppResult<GroupPage> {
-        let total = SqlRuntime::fetch_optional(
-            self.datastore.read_exec(),
-            "SELECT COUNT(*) AS total FROM permission_groups",
-            &[],
-        )
-        .await?
-        .map(|row| row.i64("total"))
-        .transpose()?
-        .unwrap_or(0);
+    async fn list_groups(
+        &self,
+        limit: usize,
+        offset: usize,
+        parts: GroupListParts,
+    ) -> AppResult<GroupPage> {
+        let total = if parts.total {
+            Some(
+                SqlRuntime::fetch_optional(
+                    self.datastore.read_exec(),
+                    "SELECT COUNT(*) AS total FROM permission_groups",
+                    &[],
+                )
+                .await?
+                .map(|row| row.i64("total"))
+                .transpose()?
+                .unwrap_or(0),
+            )
+        } else {
+            None
+        };
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             &format!(
-                "SELECT {GROUP_COLUMNS} FROM permission_groups
-                  ORDER BY name_key, id LIMIT {{}} OFFSET {{}}"
+                "SELECT {GROUP_COLUMNS} FROM {GROUP_FROM}
+                  ORDER BY g.name_key, g.id LIMIT {{}} OFFSET {{}}"
             ),
             &[
                 SqlArg::I64(limit as i64),
@@ -564,28 +738,35 @@ impl PermissionGroupRepository for UserStore {
             .iter()
             .map(row_to_group)
             .collect::<AppResult<Vec<_>>>()?;
-        attach_library_masks(self, &mut groups).await?;
+        if parts.library_rows {
+            attach_library_masks(self, &mut groups).await?;
+        }
         let mut counts: HashMap<String, i64> = HashMap::new();
-        let ids: Vec<String> = groups.iter().map(|group| group.id.clone()).collect();
-        for chunk in ids.chunks(USER_ID_BATCH) {
-            let sql = format!(
-                "SELECT group_id, COUNT(DISTINCT user_id) AS member_count
-                   FROM permission_group_members
-                  WHERE group_id IN ({})
-                  GROUP BY group_id",
-                placeholders(chunk.len())
-            );
-            for row in
-                SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &text_args(chunk)).await?
-            {
-                counts.insert(row.text("group_id")?, row.i64("member_count")?);
+        if parts.member_counts {
+            let ids: Vec<String> = groups.iter().map(|group| group.id.clone()).collect();
+            for chunk in ids.chunks(USER_ID_BATCH) {
+                let sql = format!(
+                    "SELECT group_id, COUNT(DISTINCT user_id) AS member_count
+                       FROM permission_group_members
+                      WHERE group_id IN ({})
+                      GROUP BY group_id",
+                    placeholders(chunk.len())
+                );
+                for row in
+                    SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &text_args(chunk))
+                        .await?
+                {
+                    counts.insert(row.text("group_id")?, row.i64("member_count")?);
+                }
             }
         }
         Ok(GroupPage {
             groups: groups
                 .into_iter()
                 .map(|group| GroupListEntry {
-                    member_count: counts.get(&group.id).copied().unwrap_or(0),
+                    member_count: parts
+                        .member_counts
+                        .then(|| counts.get(&group.id).copied().unwrap_or(0)),
                     group,
                 })
                 .collect(),
@@ -593,20 +774,13 @@ impl PermissionGroupRepository for UserStore {
         })
     }
 
-    async fn get_group(&self, group_id: &str) -> AppResult<Option<PermissionGroup>> {
-        Ok(self
-            .groups_by_ids(&[group_id.to_string()])
-            .await?
-            .into_iter()
-            .next())
-    }
-
     async fn groups_by_ids(&self, group_ids: &[String]) -> AppResult<Vec<PermissionGroup>> {
         let ids = distinct_ids(group_ids);
-        let mut groups = Vec::new();
+        let mut groups = Vec::with_capacity(ids.len());
         for chunk in ids.chunks(USER_ID_BATCH) {
             let sql = format!(
-                "SELECT {GROUP_COLUMNS} FROM permission_groups WHERE id IN ({})",
+                "SELECT {GROUP_COLUMNS} FROM {GROUP_FROM} WHERE g.id IN ({})
+                  ORDER BY g.name_key, g.id",
                 placeholders(chunk.len())
             );
             for row in
@@ -616,7 +790,6 @@ impl PermissionGroupRepository for UserStore {
             }
         }
         attach_library_masks(self, &mut groups).await?;
-        groups.sort_by(|left, right| left.name.cmp(&right.name).then(left.id.cmp(&right.id)));
         Ok(groups)
     }
 
@@ -625,23 +798,37 @@ impl PermissionGroupRepository for UserStore {
         group_id: &str,
         limit: usize,
         offset: usize,
+        parts: MemberListParts,
     ) -> AppResult<GroupMemberPage> {
-        if self.get_group(group_id).await?.is_none() {
+        let group_arg = SqlArg::Text(group_id.to_string());
+        if SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT id FROM permission_groups WHERE id = {}",
+            std::slice::from_ref(&group_arg),
+        )
+        .await?
+        .is_none()
+        {
             return Err(AppError::not_found_reason(
                 refusal::NOT_FOUND,
                 format!("group {group_id}"),
             ));
         }
-        let group_arg = SqlArg::Text(group_id.to_string());
-        let total = SqlRuntime::fetch_optional(
-            self.datastore.read_exec(),
-            "SELECT COUNT(DISTINCT user_id) AS total FROM permission_group_members WHERE group_id = {}",
-            std::slice::from_ref(&group_arg),
-        )
-        .await?
-        .map(|row| row.i64("total"))
-        .transpose()?
-        .unwrap_or(0);
+        let total = if parts.total {
+            Some(
+                SqlRuntime::fetch_optional(
+                    self.datastore.read_exec(),
+                    "SELECT COUNT(DISTINCT user_id) AS total FROM permission_group_members WHERE group_id = {}",
+                    std::slice::from_ref(&group_arg),
+                )
+                .await?
+                .map(|row| row.i64("total"))
+                .transpose()?
+                .unwrap_or(0),
+            )
+        } else {
+            None
+        };
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             "SELECT m.user_id, u.username
@@ -666,29 +853,31 @@ impl PermissionGroupRepository for UserStore {
                 sources: Vec::new(),
             });
         }
-        let ids: Vec<String> = members
-            .iter()
-            .map(|member| member.user_id.clone())
-            .collect();
-        let mut sources: HashMap<String, Vec<GroupMembershipSource>> = HashMap::new();
-        for chunk in ids.chunks(USER_ID_BATCH) {
-            let sql = format!(
-                "SELECT user_id, source_kind, source_id FROM permission_group_members
-                  WHERE group_id = {{}} AND user_id IN ({})
-                  ORDER BY source_kind, source_id",
-                placeholders(chunk.len())
-            );
-            let mut args = vec![group_arg.clone()];
-            args.extend(text_args(chunk));
-            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
-                sources
-                    .entry(row.text("user_id")?)
-                    .or_default()
-                    .push(membership_source(&row)?);
+        if parts.sources {
+            let ids: Vec<String> = members
+                .iter()
+                .map(|member| member.user_id.clone())
+                .collect();
+            let mut sources: HashMap<String, Vec<GroupMembershipSource>> = HashMap::new();
+            for chunk in ids.chunks(USER_ID_BATCH) {
+                let sql = format!(
+                    "SELECT user_id, source_kind, source_id FROM permission_group_members
+                      WHERE group_id = {{}} AND user_id IN ({})
+                      ORDER BY source_kind, source_id",
+                    placeholders(chunk.len())
+                );
+                let mut args = vec![group_arg.clone()];
+                args.extend(text_args(chunk));
+                for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                    sources
+                        .entry(row.text("user_id")?)
+                        .or_default()
+                        .push(membership_source(&row)?);
+                }
             }
-        }
-        for member in &mut members {
-            member.sources = sources.remove(&member.user_id).unwrap_or_default();
+            for member in &mut members {
+                member.sources = sources.remove(&member.user_id).unwrap_or_default();
+            }
         }
         Ok(GroupMemberPage { members, total })
     }

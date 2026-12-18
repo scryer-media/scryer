@@ -4,7 +4,7 @@
 mod acquisition;
 mod api_keys;
 pub mod application_upgrade;
-mod authorization;
+pub(crate) use identity::authorization;
 mod catalog;
 pub mod challenge_solver;
 pub mod child_process;
@@ -79,17 +79,17 @@ mod folder_ownership;
 pub mod fs_integrity;
 pub mod fs_safety;
 pub mod grabbed_file_names;
-pub mod groups;
+pub mod identity;
 pub mod nzb_text;
 pub mod rule_import;
 pub mod rule_import_arr;
 pub mod rule_import_maintainerr;
 pub mod source_import;
 pub use grabbed_file_names::GrabbedFileName;
-pub use groups::{
-    AccessChange, AccessChangeOutcome, AccessGuard, AdminCensus, GroupMember, GroupMemberPage,
-    GroupPage, GroupWrite, NullPermissionGroupRepository, PermissionGroupRepository,
-    UserGroupMembership,
+pub use identity::{
+    AccessChange, AccessChangeOutcome, AccessGuard, AccessRepository, AdminCensus,
+    ConnectionRevoker, GroupDraft, GroupListEntry, GroupListParts, GroupMember, GroupMemberPage,
+    GroupPage, MemberListParts, NullAccessRepository, UserGroupMembership, UserPermissionSets,
 };
 mod health;
 mod helpers;
@@ -393,13 +393,12 @@ use scryer_domain::{
     AppPermission, AppPermissionMask, BlocklistEntry, CalendarEpisode, Collection, CollectionType,
     CompletedDownload, DomainEvent, DomainEventFilter, DomainEventType, DownloadClientConfig,
     DownloadQueueItem, DownloadQueueState, Episode, ExternalId, HistoryEvent, Id, ImportFileResult,
-    ImportMode, ImportRecord, ImportResult, ImportStatus, IndexerConfig, Library, LibraryGrant,
-    MediaFacet, MediaRequest, MediaRequestKeys, MediaServerConnection,
-    MediaServerDefaultLibraryGrant, MediaServerPathMapping, MediaServerProvider, NewDomainEvent,
-    NewDownloadClientConfig, NewIndexerConfig, NewTitle, PluginCatalogSource,
-    PluginCatalogStatusRecord, PluginInstallation, PolicyInput, PolicyOutput, RulePackInstallation,
-    RuleSet, SubtitleProviderConfig, TaggedAlias, Title, TitleHistoryEventType, TitleHistoryRecord,
-    User,
+    ImportMode, ImportRecord, ImportResult, ImportStatus, IndexerConfig, Library, MediaFacet,
+    MediaRequest, MediaRequestKeys, MediaServerConnection, MediaServerDefaultLibraryGrant,
+    MediaServerPathMapping, MediaServerProvider, NewDomainEvent, NewDownloadClientConfig,
+    NewIndexerConfig, NewTitle, PluginCatalogSource, PluginCatalogStatusRecord, PluginInstallation,
+    PolicyInput, PolicyOutput, RulePackInstallation, RuleSet, SubtitleProviderConfig, TaggedAlias,
+    Title, TitleHistoryEventType, TitleHistoryRecord, User,
 };
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};

@@ -9931,11 +9931,7 @@ async fn find_or_create_default_user_dedupes_duplicate_default_library_grants() 
         .expect("create default admin");
     assert_eq!(admin.username, user.username);
 
-    let grants = app
-        .services
-        .catalog
-        .libraries
-        .permission_masks_for_user(&admin.id)
+    let grants = test_library_grants(&app, &admin.id)
         .await
         .expect("load grants");
     let unique_library_ids = grants
@@ -9972,7 +9968,7 @@ async fn existing_default_admin_uses_bootstrap_password_detects_admin_password()
     app.services
         .identity
         .users
-        .create(admin)
+        .create(admin, Default::default())
         .await
         .expect("seed default admin");
 
@@ -9992,16 +9988,17 @@ async fn usable_admin_login_accepts_non_default_full_admin() {
         app.hash_password("correct horse battery staple")
             .expect("hash owner password"),
     );
-    let owner = users.create(owner).await.expect("seed owner");
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(
-            &owner.id,
-            scryer_domain::UserAuthorization::full_admin().app,
-        )
+    let owner = users
+        .create(owner, Default::default())
         .await
-        .expect("grant full admin permissions");
+        .expect("seed owner");
+    set_test_app_permissions(
+        &app,
+        &owner.id,
+        scryer_domain::UserAuthorization::full_admin().app,
+    )
+    .await
+    .expect("grant full admin permissions");
 
     assert!(
         app.usable_admin_login_exists()
@@ -10030,16 +10027,17 @@ async fn usable_admin_login_rejects_malformed_password_hash() {
     let (app, _) = bootstrap_with_user_repo(users.clone());
     let mut owner = User::new_admin("owner");
     owner.password_hash = Some("v2$not-a-phc-hash".to_string());
-    let owner = users.create(owner).await.expect("seed owner");
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(
-            &owner.id,
-            scryer_domain::UserAuthorization::full_admin().app,
-        )
+    let owner = users
+        .create(owner, Default::default())
         .await
-        .expect("grant full admin permissions");
+        .expect("seed owner");
+    set_test_app_permissions(
+        &app,
+        &owner.id,
+        scryer_domain::UserAuthorization::full_admin().app,
+    )
+    .await
+    .expect("grant full admin permissions");
 
     assert!(
         !app.usable_admin_login_exists()
@@ -13247,10 +13245,7 @@ async fn deleting_a_title_removes_its_pending_imports() {
 
     // Deletion re-reads the actor's stored grants, so the fixture
     // administrator's permissions have to be persisted like a real account's.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.delete_title(&user, &title.id, false, None)
@@ -16458,10 +16453,7 @@ impl LinkedLibraryFixture {
             Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
             Arc::new(EmptySearchMetadataGateway),
         );
-        app.services
-            .catalog
-            .libraries
-            .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+        set_test_app_permissions(&app, &user.id, user.authorization.app)
             .await
             .expect("persist fixture administrator permissions");
         app.reconcile_default_library_roots()

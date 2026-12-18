@@ -1260,15 +1260,19 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
-        table: "permission_group_library_masks",
-        classification: BackupTableClassification::Export,
-    },
-    BackupTableCatalogEntry {
         table: "permission_group_members",
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
         table: "permission_groups",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "permission_set_libraries",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "permission_sets",
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
@@ -1528,17 +1532,21 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "totp_recovery_codes",
         classification: BackupTableClassification::Export,
     },
+    // Dropped by 0384, which copies it into `permission_sets`. The entry
+    // stays so a schema that still has the table is not rejected.
     BackupTableCatalogEntry {
         table: "user_app_permission_masks",
-        classification: BackupTableClassification::Export,
+        classification: BackupTableClassification::Ignore,
     },
     BackupTableCatalogEntry {
         table: "user_external_accounts",
         classification: BackupTableClassification::Export,
     },
+    // Dropped by 0384, which copies it into `permission_sets`. The entry
+    // stays so a schema that still has the table is not rejected.
     BackupTableCatalogEntry {
         table: "user_library_permission_masks",
-        classification: BackupTableClassification::Export,
+        classification: BackupTableClassification::Ignore,
     },
     BackupTableCatalogEntry {
         table: "user_saved_filter_defaults",
@@ -1776,8 +1784,9 @@ pub fn validate_restore_manifest_table_set(
                     "library_quality_profile_slots" | "title_quality_profile_slots" => number < 384,
                     "title_artwork_choices" => number < 382,
                     "permission_groups"
-                    | "permission_group_library_masks"
-                    | "permission_group_members" => number < 384,
+                    | "permission_group_members"
+                    | "permission_sets"
+                    | "permission_set_libraries" => number < 384,
                     _ => false,
                 })
             })

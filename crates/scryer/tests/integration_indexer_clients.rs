@@ -68,7 +68,10 @@ async fn client_management_graphql_requires_session_full_permissions_and_enrolle
     let mut actor = User::new_admin("client-operator");
     actor.authorization.app = AppPermissionMask::ALL;
     actor.authorization.loaded = true;
-    ctx.users.create(actor.clone()).await.unwrap();
+    ctx.users
+        .create(actor.clone(), Default::default())
+        .await
+        .unwrap();
     // With login on, the default actor is the local-IP bypass and is refused.
     ctx.auth_runtime.apply_saved_security_settings(true, true);
     for (interactive, bypass) in [(false, false), (false, true), (true, true)] {
@@ -176,7 +179,10 @@ async fn graphql_client_rotation_revocation_and_disable_invalidate_authenticated
     let mut actor = User::new_admin("client-operator");
     actor.authorization.app = AppPermissionMask::ALL;
     actor.authorization.loaded = true;
-    ctx.users.create(actor.clone()).await.unwrap();
+    ctx.users
+        .create(actor.clone(), Default::default())
+        .await
+        .unwrap();
     let now = chrono::Utc::now();
     TotpStore::new(ctx.db.datastore(), ctx.db.encryption_key_state())
         .upsert_credential(TotpCredentialRecord {
@@ -287,7 +293,10 @@ async fn revoking_a_key_disables_the_client_until_a_rotated_key_is_enabled() {
     let mut actor = User::new_admin("client-operator");
     actor.authorization.app = AppPermissionMask::ALL;
     actor.authorization.loaded = true;
-    ctx.users.create(actor.clone()).await.unwrap();
+    ctx.users
+        .create(actor.clone(), Default::default())
+        .await
+        .unwrap();
     let until = Some(i64::MAX);
     let execute = |query: &'static str, variables: Value| {
         let schema = schema.clone();

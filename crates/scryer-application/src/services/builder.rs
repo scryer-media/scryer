@@ -241,9 +241,9 @@ impl AppServicesBuilder {
     );
     app_services_builder_setter!(with_oauth_store, identity.oauth, Arc<dyn OAuthRepository>);
     app_services_builder_setter!(
-        with_permission_group_store,
-        identity.groups,
-        Arc<dyn crate::groups::PermissionGroupRepository>
+        with_access_store,
+        identity.access,
+        Arc<dyn crate::identity::AccessRepository>
     );
     pub fn with_customization_store<T>(mut self, store: Arc<T>) -> Self
     where

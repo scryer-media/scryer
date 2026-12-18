@@ -4767,7 +4767,7 @@ scope = "all"
 
 [[migration]]
 version = 384
-description = "permission groups"
+description = "permission sets and groups"
 checksum_algo = "blake3"
 
 [[migration.steps]]
