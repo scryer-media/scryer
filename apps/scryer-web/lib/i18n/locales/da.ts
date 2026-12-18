@@ -1138,7 +1138,7 @@ const da: LocaleDictionary = {
   "error.missingDriveNamed":
     "Titelmappen {{titleFolder}} kan ikke nås: drevet eller diskenheden {{missingDrive}} mangler.",
   "error.downloadClientFolderUnreachableNamed":
-    "Mappen {{folder}} i downloadklientens indstillinger kan ikke åbnes. Kontrollér, at den findes, og at Scryer kan læse og skrive i den.",
+    "Mappen {{folder}} i downloadklientens indstillinger kan ikke bruges. Kontrollér, at det er den fulde sti til en eksisterende mappe, som Scryer har adgang til.",
   "error.weaverVersionUnsupportedNamed":
     "Torrents kræver Weaver {{requiredVersion}} eller nyere; denne Weaver oplyser version {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1741,7 +1741,9 @@ const da: LocaleDictionary = {
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Forbindelsestesten af downloadklienten mislykkedes.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
-    "En mappe i downloadklientens indstillinger kan ikke åbnes. Kontrollér, at den findes, og at Scryer kan læse og skrive i den.",
+    "En mappe i downloadklientens indstillinger kan ikke bruges. Kontrollér, at det er den fulde sti til en eksisterende mappe, som Scryer har adgang til.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "En skrivebeskyttet mappe i downloadklientens indstillinger ligger inde i en mappe, som klienten må ændre. Vælg mapper, der ikke overlapper.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Indekseren kunne ikke nås.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

@@ -1164,7 +1164,7 @@ const el: LocaleDictionary = {
   "error.missingDriveNamed":
     "Ο φάκελος τίτλου {{titleFolder}} δεν είναι προσβάσιμος: λείπει η μονάδα δίσκου ή ο τόμος {{missingDrive}}.",
   "error.downloadClientFolderUnreachableNamed":
-    "Δεν είναι δυνατό να ανοίξει ο φάκελος {{folder}} από τις ρυθμίσεις του προγράμματος λήψης. Ελέγξτε ότι υπάρχει και ότι το Scryer μπορεί να διαβάζει και να γράφει σε αυτόν.",
+    "Δεν είναι δυνατή η χρήση του φακέλου {{folder}} από τις ρυθμίσεις του προγράμματος λήψης. Ελέγξτε ότι είναι η πλήρης διαδρομή ενός υπάρχοντος φακέλου στον οποίο έχει πρόσβαση το Scryer.",
   "error.weaverVersionUnsupportedNamed":
     "Τα torrent χρειάζονται Weaver {{requiredVersion}} ή νεότερο· αυτό το Weaver αναφέρει έκδοση {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1775,7 +1775,9 @@ const el: LocaleDictionary = {
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Η δοκιμή σύνδεσης του προγράμματος λήψης απέτυχε.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
-    "Δεν είναι δυνατό να ανοίξει ένας φάκελος από τις ρυθμίσεις του προγράμματος λήψης. Ελέγξτε ότι υπάρχει και ότι το Scryer μπορεί να διαβάζει και να γράφει σε αυτόν.",
+    "Δεν είναι δυνατή η χρήση ενός φακέλου από τις ρυθμίσεις του προγράμματος λήψης. Ελέγξτε ότι είναι η πλήρης διαδρομή ενός υπάρχοντος φακέλου στον οποίο έχει πρόσβαση το Scryer.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "Ένας φάκελος μόνο για ανάγνωση στις ρυθμίσεις του προγράμματος λήψης βρίσκεται μέσα σε φάκελο που το πρόγραμμα μπορεί να αλλάζει. Επιλέξτε φακέλους που δεν επικαλύπτονται.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Δεν ήταν δυνατή η επικοινωνία με τον indexer.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

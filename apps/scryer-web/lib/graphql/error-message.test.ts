@@ -200,12 +200,12 @@ test("an unreachable download-client folder names the folder from its facts", ()
       refusal({ fieldKey: "watch_folder", folder: "/fixture/watch" }),
       "Failed",
     ),
-    "The folder /fixture/watch in the download client's settings cannot be opened. Check that it exists and that Scryer can read and write it.",
+    "The folder /fixture/watch in the download client's settings cannot be used. Check that it is the full path of an existing folder that Scryer can access.",
   );
   for (const facts of [{}, { folder: "" }, { folder: 7 }]) {
     assert.equal(
       userFacingGraphQlErrorMessage(refusal(facts), "Failed"),
-      "A folder in the download client's settings cannot be opened. Check that it exists and that Scryer can read and write it.",
+      "A folder in the download client's settings cannot be used. Check that it is the full path of an existing folder that Scryer can access.",
     );
   }
 });

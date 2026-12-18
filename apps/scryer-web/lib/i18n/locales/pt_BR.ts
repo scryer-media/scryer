@@ -616,7 +616,7 @@ const pt_BR: LocaleDictionary = {
   "error.missingDriveNamed":
     "Não é possível acessar a pasta do título {{titleFolder}}: a unidade ou o volume {{missingDrive}} está ausente.",
   "error.downloadClientFolderUnreachableNamed":
-    "Não é possível abrir a pasta {{folder}} das configurações do cliente de download. Verifique se ela existe e se o Scryer pode ler e gravar nela.",
+    "Não é possível usar a pasta {{folder}} das configurações do cliente de download. Verifique se é o caminho completo de uma pasta existente que o Scryer pode acessar.",
   "error.weaverVersionUnsupportedNamed":
     "Torrents exigem o Weaver {{requiredVersion}} ou posterior; este Weaver informa a versão {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1226,7 +1226,9 @@ const pt_BR: LocaleDictionary = {
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Falha no teste de conexão do cliente de download.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
-    "Não é possível abrir uma pasta das configurações do cliente de download. Verifique se ela existe e se o Scryer pode ler e gravar nela.",
+    "Não é possível usar uma pasta das configurações do cliente de download. Verifique se é o caminho completo de uma pasta existente que o Scryer pode acessar.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "Uma pasta somente leitura das configurações do cliente de download fica dentro de uma pasta que o cliente pode alterar. Escolha pastas que não se sobreponham.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Não foi possível acessar o indexador.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

@@ -8252,7 +8252,7 @@ const ru: LocaleDictionary = {
   "error.missingDriveNamed":
     "Папка тайтла {{titleFolder}} недоступна: диск или том {{missingDrive}} отсутствует.",
   "error.downloadClientFolderUnreachableNamed":
-    "Не удаётся открыть папку {{folder}} из настроек клиента загрузки. Убедитесь, что она существует и Scryer может читать и записывать в неё.",
+    "Не удаётся использовать папку {{folder}} из настроек клиента загрузки. Убедитесь, что это полный путь к существующей папке, к которой у Scryer есть доступ.",
   "error.weaverVersionUnsupportedNamed":
     "Для торрентов требуется Weaver {{requiredVersion}} или новее; этот Weaver сообщает версию {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -14521,7 +14521,9 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Проверка подключения к клиенту загрузки не пройдена.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
-    "Не удаётся открыть папку из настроек клиента загрузки. Убедитесь, что она существует и Scryer может читать и записывать в неё.",
+    "Не удаётся использовать папку из настроек клиента загрузки. Убедитесь, что это полный путь к существующей папке, к которой у Scryer есть доступ.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "Папка только для чтения из настроек клиента загрузки находится внутри папки, которую клиент может изменять. Выберите непересекающиеся папки.",
   "error.reason.INTERFACE_DISCOVERY_SECTION_BLANK":
     "Выберите раздел обзора, который нужно открыть.",
   "settings.publicUrlBindPending": "Адрес прослушивания после перезапуска",

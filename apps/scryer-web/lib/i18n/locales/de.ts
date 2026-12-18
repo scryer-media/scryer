@@ -615,7 +615,7 @@ const de: LocaleDictionary = {
   "error.missingDriveNamed":
     "Der Titelordner {{titleFolder}} ist nicht erreichbar: Laufwerk oder Volume {{missingDrive}} fehlt.",
   "error.downloadClientFolderUnreachableNamed":
-    "Der Ordner {{folder}} aus den Einstellungen des Download-Clients kann nicht geöffnet werden. Prüfe, ob er existiert und ob Scryer darin lesen und schreiben darf.",
+    "Der Ordner {{folder}} aus den Einstellungen des Download-Clients kann nicht verwendet werden. Prüfe, ob es der vollständige Pfad eines vorhandenen Ordners ist, auf den Scryer zugreifen kann.",
   "error.weaverVersionUnsupportedNamed":
     "Torrents benötigen Weaver {{requiredVersion}} oder neuer; dieser Weaver meldet Version {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1223,7 +1223,9 @@ const de: LocaleDictionary = {
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Der Verbindungstest des Download-Clients ist fehlgeschlagen.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
-    "Ein Ordner aus den Einstellungen des Download-Clients kann nicht geöffnet werden. Prüfe, ob er existiert und ob Scryer darin lesen und schreiben darf.",
+    "Ein Ordner aus den Einstellungen des Download-Clients kann nicht verwendet werden. Prüfe, ob es der vollständige Pfad eines vorhandenen Ordners ist, auf den Scryer zugreifen kann.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "Ein schreibgeschützter Ordner aus den Einstellungen des Download-Clients liegt in einem Ordner, den der Client ändern darf. Wähle Ordner, die sich nicht überschneiden.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Der Indexer war nicht erreichbar.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

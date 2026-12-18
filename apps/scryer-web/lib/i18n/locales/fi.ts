@@ -1133,7 +1133,7 @@ const fi: LocaleDictionary = {
   "error.missingDriveNamed":
     "Nimikkeen kansioon {{titleFolder}} ei saada yhteyttä: asema tai taltio {{missingDrive}} puuttuu.",
   "error.downloadClientFolderUnreachableNamed":
-    "Latauspalvelun asetuksissa olevaa kansiota {{folder}} ei voi avata. Tarkista, että kansio on olemassa ja että Scryer voi lukea ja kirjoittaa siihen.",
+    "Latauspalvelun asetuksissa olevaa kansiota {{folder}} ei voi käyttää. Tarkista, että se on olemassa olevan kansion koko polku ja että Scryer pääsee siihen.",
   "error.weaverVersionUnsupportedNamed":
     "Torrentit vaativat Weaverin version {{requiredVersion}} tai uudemman; tämä Weaver ilmoittaa versioksi {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1736,7 +1736,9 @@ const fi: LocaleDictionary = {
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Latauspalvelun yhteystesti epäonnistui.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
-    "Latauspalvelun asetuksissa olevaa kansiota ei voi avata. Tarkista, että kansio on olemassa ja että Scryer voi lukea ja kirjoittaa siihen.",
+    "Latauspalvelun asetuksissa olevaa kansiota ei voi käyttää. Tarkista, että se on olemassa olevan kansion koko polku ja että Scryer pääsee siihen.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "Latauspalvelun asetuksissa oleva vain luku -kansio on kansion sisällä, jota palvelu saa muuttaa. Valitse kansiot, jotka eivät ole päällekkäin.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Hakupalveluun ei saatu yhteyttä.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

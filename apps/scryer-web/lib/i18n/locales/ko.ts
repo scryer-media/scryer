@@ -605,7 +605,7 @@ const ko: LocaleDictionary = {
   "error.missingDriveNamed":
     "타이틀 폴더 {{titleFolder}}에 접근할 수 없습니다. 드라이브 또는 볼륨 {{missingDrive}}이(가) 없습니다.",
   "error.downloadClientFolderUnreachableNamed":
-    "다운로드 클라이언트 설정의 폴더 {{folder}}을(를) 열 수 없습니다. 폴더가 존재하고 Scryer가 읽고 쓸 수 있는지 확인하세요.",
+    "다운로드 클라이언트 설정의 폴더 {{folder}}을(를) 사용할 수 없습니다. Scryer가 접근할 수 있는 기존 폴더의 전체 경로인지 확인하세요.",
   "error.weaverVersionUnsupportedNamed":
     "토렌트에는 Weaver {{requiredVersion}} 이상이 필요합니다. 이 Weaver의 버전은 {{reportedVersion}}입니다.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1208,7 +1208,9 @@ const ko: LocaleDictionary = {
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "다운로드 클라이언트 연결 테스트에 실패했습니다.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
-    "다운로드 클라이언트 설정의 폴더를 열 수 없습니다. 폴더가 존재하고 Scryer가 읽고 쓸 수 있는지 확인하세요.",
+    "다운로드 클라이언트 설정의 폴더를 사용할 수 없습니다. Scryer가 접근할 수 있는 기존 폴더의 전체 경로인지 확인하세요.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "다운로드 클라이언트 설정의 읽기 전용 폴더가 클라이언트가 변경할 수 있는 폴더 안에 있습니다. 서로 겹치지 않는 폴더를 선택하세요.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "인덱서에 연결할 수 없습니다.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

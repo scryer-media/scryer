@@ -1143,7 +1143,7 @@ const sv: LocaleDictionary = {
   "error.missingDriveNamed":
     "Titelmappen {{titleFolder}} kan inte nås: enheten eller volymen {{missingDrive}} saknas.",
   "error.downloadClientFolderUnreachableNamed":
-    "Mappen {{folder}} i nedladdningsklientens inställningar kan inte öppnas. Kontrollera att den finns och att Scryer kan läsa och skriva i den.",
+    "Mappen {{folder}} i nedladdningsklientens inställningar kan inte användas. Kontrollera att det är den fullständiga sökvägen till en befintlig mapp som Scryer har åtkomst till.",
   "error.weaverVersionUnsupportedNamed":
     "Torrenter kräver Weaver {{requiredVersion}} eller senare; den här Weaver rapporterar version {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1745,7 +1745,9 @@ const sv: LocaleDictionary = {
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Anslutningstestet för nedladdningsklienten misslyckades.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
-    "En mapp i nedladdningsklientens inställningar kan inte öppnas. Kontrollera att den finns och att Scryer kan läsa och skriva i den.",
+    "En mapp i nedladdningsklientens inställningar kan inte användas. Kontrollera att det är den fullständiga sökvägen till en befintlig mapp som Scryer har åtkomst till.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "En skrivskyddad mapp i nedladdningsklientens inställningar ligger inuti en mapp som klienten får ändra. Välj mappar som inte överlappar.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Indexeraren kunde inte nås.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

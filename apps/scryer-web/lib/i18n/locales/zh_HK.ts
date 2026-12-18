@@ -10351,7 +10351,7 @@ const zh_HK: LocaleDictionary = {
   "error.missingDriveNamed":
     "無法存取作品資料夾 {{titleFolder}}：磁碟機或磁碟區 {{missingDrive}} 不見了。",
   "error.downloadClientFolderUnreachableNamed":
-    "無法開啟下載客戶端設定中的資料夾 {{folder}}。請確認它存在，而且 Scryer 可以讀寫該資料夾。",
+    "無法使用下載客戶端設定中的資料夾 {{folder}}。請確認它是 Scryer 可以存取的現有資料夾的完整路徑。",
   "error.weaverVersionUnsupportedNamed":
     "Torrent 需要 Weaver {{requiredVersion}} 或更新版本；此 Weaver 回報的版本為 {{reportedVersion}}。",
   "error.unprovenLinkLeftBehindNamed":
@@ -10909,7 +10909,9 @@ const zh_HK: LocaleDictionary = {
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "下載客戶端連線測試失敗。",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
-    "無法開啟下載客戶端設定中的資料夾。請確認它存在，而且 Scryer 可以讀寫該資料夾。",
+    "無法使用下載客戶端設定中的資料夾。請確認它是 Scryer 可以存取的現有資料夾的完整路徑。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "下載客戶端設定中的一個唯讀資料夾位於客戶端可以修改的資料夾內。請選擇互不重疊的資料夾。",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "無法連線到索引器。",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

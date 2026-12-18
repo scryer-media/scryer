@@ -616,7 +616,7 @@ const ja: LocaleDictionary = {
   "error.missingDriveNamed":
     "タイトルフォルダー {{titleFolder}} にアクセスできません：ドライブまたはボリューム {{missingDrive}} が見つかりません。",
   "error.downloadClientFolderUnreachableNamed":
-    "ダウンロードクライアントの設定にあるフォルダー {{folder}} を開けません。フォルダーが存在し、Scryer が読み書きできることを確認してください。",
+    "ダウンロードクライアントの設定にあるフォルダー {{folder}} を使用できません。Scryer がアクセスできる既存のフォルダーのフルパスであることを確認してください。",
   "error.weaverVersionUnsupportedNamed":
     "トレントには Weaver {{requiredVersion}} 以降が必要です。この Weaver のバージョンは {{reportedVersion}} です。",
   "error.unprovenLinkLeftBehindNamed":
@@ -1226,7 +1226,9 @@ const ja: LocaleDictionary = {
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "ダウンロードクライアントの接続テストに失敗しました。",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
-    "ダウンロードクライアントの設定にあるフォルダーを開けません。フォルダーが存在し、Scryer が読み書きできることを確認してください。",
+    "ダウンロードクライアントの設定にあるフォルダーを使用できません。Scryer がアクセスできる既存のフォルダーのフルパスであることを確認してください。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "ダウンロードクライアントの設定にある読み取り専用フォルダーが、クライアントが変更できるフォルダーの中にあります。重ならないフォルダーを選んでください。",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "インデクサーに接続できませんでした。",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

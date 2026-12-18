@@ -543,7 +543,7 @@ const zh_CN: LocaleDictionary = {
   "error.missingDriveNamed":
     "无法访问作品文件夹 {{titleFolder}}：磁盘机或磁盘区 {{missingDrive}} 不见了。",
   "error.downloadClientFolderUnreachableNamed":
-    "无法打开下载客户端设置中的文件夹 {{folder}}。请确认它存在，并且 Scryer 可以读写该文件夹。",
+    "无法使用下载客户端设置中的文件夹 {{folder}}。请确认它是 Scryer 可以访问的现有文件夹的完整路径。",
   "error.weaverVersionUnsupportedNamed":
     "Torrent 需要 Weaver {{requiredVersion}} 或更新版本；此 Weaver 报告的版本为 {{reportedVersion}}。",
   "error.unprovenLinkLeftBehindNamed":
@@ -1099,7 +1099,9 @@ const zh_CN: LocaleDictionary = {
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "下载客户端连接测试失败。",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
-    "无法打开下载客户端设置中的文件夹。请确认它存在，并且 Scryer 可以读写该文件夹。",
+    "无法使用下载客户端设置中的文件夹。请确认它是 Scryer 可以访问的现有文件夹的完整路径。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "下载客户端设置中的一个只读文件夹位于客户端可以修改的文件夹内。请选择互不重叠的文件夹。",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "无法连接到索引器。",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

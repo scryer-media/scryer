@@ -1159,7 +1159,7 @@ const ro: LocaleDictionary = {
   "error.missingDriveNamed":
     "Folderul titlului {{titleFolder}} nu poate fi accesat: unitatea sau volumul {{missingDrive}} lipsește.",
   "error.downloadClientFolderUnreachableNamed":
-    "Folderul {{folder}} din setările clientului de descărcare nu poate fi deschis. Verificați că există și că Scryer poate citi și scrie în el.",
+    "Folderul {{folder}} din setările clientului de descărcare nu poate fi folosit. Verificați că este calea completă a unui folder existent la care Scryer are acces.",
   "error.weaverVersionUnsupportedNamed":
     "Torrentele necesită Weaver {{requiredVersion}} sau mai nou; acest Weaver raportează versiunea {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1767,7 +1767,9 @@ const ro: LocaleDictionary = {
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Testul conexiunii clientului de descărcare a eșuat.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
-    "Un folder din setările clientului de descărcare nu poate fi deschis. Verificați că există și că Scryer poate citi și scrie în el.",
+    "Un folder din setările clientului de descărcare nu poate fi folosit. Verificați că este calea completă a unui folder existent la care Scryer are acces.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "Un folder doar în citire din setările clientului de descărcare se află în interiorul unui folder pe care clientul îl poate modifica. Alegeți foldere care nu se suprapun.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Indexatorul nu a putut fi contactat.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

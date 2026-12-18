@@ -11683,7 +11683,7 @@ const cs: LocaleDictionary = {
   "error.missingDriveNamed":
     "Složka titulu {{titleFolder}} není dostupná: chybí jednotka nebo svazek {{missingDrive}}.",
   "error.downloadClientFolderUnreachableNamed":
-    "Složku {{folder}} z nastavení klienta pro stahování nelze otevřít. Zkontrolujte, že existuje a že do ní Scryer může číst i zapisovat.",
+    "Složku {{folder}} z nastavení klienta pro stahování nelze použít. Zkontrolujte, že jde o úplnou cestu k existující složce, ke které má Scryer přístup.",
   "error.weaverVersionUnsupportedNamed":
     "Torrenty vyžadují Weaver {{requiredVersion}} nebo novější; tento Weaver hlásí verzi {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -12283,7 +12283,9 @@ const cs: LocaleDictionary = {
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Test připojení klienta pro stahování selhal.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
-    "Složku z nastavení klienta pro stahování nelze otevřít. Zkontrolujte, že existuje a že do ní Scryer může číst i zapisovat.",
+    "Složku z nastavení klienta pro stahování nelze použít. Zkontrolujte, že jde o úplnou cestu k existující složce, ke které má Scryer přístup.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "Složka jen pro čtení v nastavení klienta pro stahování leží uvnitř složky, kterou klient smí měnit. Zvolte složky, které se nepřekrývají.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Indexer se nepodařilo kontaktovat.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":
