@@ -5689,6 +5689,7 @@ const el: LocaleDictionary = {
   "settings.downloadClients": "Προγράμματα λήψης",
   "settings.mediaServers": "Διακομιστές πολυμέσων",
   "settings.downloadClientRouting": "Δρομολόγηση προγραμμάτων λήψης",
+  "settings.indexerRouting": "Δρομολόγηση indexer",
   "settings.moviesSettings": "Ρυθμίσεις ταινιών",
   "settings.seriesSettings": "Ρυθμίσεις σειρών",
   "settings.animeSettings": "Ρυθμίσεις anime",

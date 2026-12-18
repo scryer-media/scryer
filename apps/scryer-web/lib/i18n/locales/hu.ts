@@ -5616,6 +5616,7 @@ const hu: LocaleDictionary = {
   "settings.downloadClients": "Letöltőkliensek",
   "settings.mediaServers": "Médiaszerverek",
   "settings.downloadClientRouting": "Letöltőkliens-irányítás",
+  "settings.indexerRouting": "Indexelő-irányítás",
   "settings.moviesSettings": "Filmbeállítások",
   "settings.seriesSettings": "Sorozatbeállítások",
   "settings.animeSettings": "Animebeállítások",

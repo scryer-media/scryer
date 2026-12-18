@@ -5576,6 +5576,7 @@ const da: LocaleDictionary = {
   "settings.downloadClients": "Downloadklienter",
   "settings.mediaServers": "Medieservere",
   "settings.downloadClientRouting": "Ruter for downloadklienter",
+  "settings.indexerRouting": "Ruter for indeksere",
   "settings.moviesSettings": "Filmindstillinger",
   "settings.seriesSettings": "Serieindstillinger",
   "settings.animeSettings": "Animeindstillinger",

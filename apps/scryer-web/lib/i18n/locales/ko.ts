@@ -5271,6 +5271,7 @@ const ko: LocaleDictionary = {
   "settings.downloadClients": "다운로드 클라이언트",
   "settings.mediaServers": "미디어 서버",
   "settings.downloadClientRouting": "다운로드 클라이언트 라우팅",
+  "settings.indexerRouting": "인덱서 라우팅",
   "settings.moviesSettings": "영화 설정",
   "settings.seriesSettings": "시리즈 설정",
   "settings.animeSettings": "애니메이션 설정",

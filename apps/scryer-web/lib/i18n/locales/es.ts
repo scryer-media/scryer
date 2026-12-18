@@ -5389,6 +5389,7 @@ const es: LocaleDictionary = {
   "settings.downloadClients": "Clientes de descarga",
   "settings.mediaServers": "Servidores multimedia",
   "settings.downloadClientRouting": "Enrutamiento de clientes de descarga",
+  "settings.indexerRouting": "Enrutamiento de indexadores",
   "settings.moviesSettings": "Ajustes de películas",
   "settings.seriesSettings": "Ajustes de series",
   "settings.animeSettings": "Ajustes de anime",

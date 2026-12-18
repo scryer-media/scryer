@@ -2483,6 +2483,7 @@ const cs: LocaleDictionary = {
   "settings.downloadClients": "Klienti pro stahování",
   "settings.mediaServers": "Mediální servery",
   "settings.downloadClientRouting": "Směrování klientů pro stahování",
+  "settings.indexerRouting": "Směrování indexerů",
   "settings.moviesSettings": "Nastavení filmů",
   "settings.seriesSettings": "Nastavení seriálů",
   "settings.animeSettings": "Nastavení anime",

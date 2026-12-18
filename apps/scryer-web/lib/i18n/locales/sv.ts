@@ -5582,6 +5582,7 @@ const sv: LocaleDictionary = {
   "settings.downloadClients": "Nedladdningsklienter",
   "settings.mediaServers": "Medieservrar",
   "settings.downloadClientRouting": "Routning av nedladdningsklienter",
+  "settings.indexerRouting": "Routning av indexerare",
   "settings.moviesSettings": "Filminställningar",
   "settings.seriesSettings": "Serieinställningar",
   "settings.animeSettings": "Animeinställningar",

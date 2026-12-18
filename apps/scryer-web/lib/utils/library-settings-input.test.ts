@@ -130,7 +130,9 @@ const saved: LibrarySettingsRecord = {
   movieReleaseMarket: "US",
   movieAvailabilityDelayDaysOverride: 3,
   movieAvailabilityDelayDays: 3,
-  indexerRoutingOverride: [{ indexerId: "indexer" }],
+  indexerRoutingOverride: [
+    { indexerId: "indexer", enabled: true, categories: [], priority: 1 },
+  ],
   downloadClientRoutingOverride: [],
 };
 

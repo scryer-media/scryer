@@ -3924,6 +3924,24 @@ export const downloadClientRoutingInitQuery = `query DownloadClientRoutingInit($
   }
 }`;
 
+/** The indexer fields a library's routing list shows. */
+export const libraryIndexersQuery = `query LibraryIndexers {
+  indexers {
+    id
+    name
+    isEnabled
+    capsCategories {
+      code
+      label
+    }
+  }
+}`;
+
+export const indexerRoutingQuery = `query IndexerRouting($scopeId: ContentScopeValue!) {
+  indexerRouting(scope: $scopeId) {${indexerRoutingFieldSelection}
+  }
+}`;
+
 export const downloadClientRoutingQuery = `query DownloadClientRouting($scopeId: ContentScopeValue!) {
   downloadClientRouting(scope: $scopeId) {${downloadClientRoutingFieldSelection}
   }

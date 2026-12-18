@@ -5496,6 +5496,7 @@ const tr: LocaleDictionary = {
   "settings.downloadClients": "İndirme istemcileri",
   "settings.mediaServers": "Medya sunucuları",
   "settings.downloadClientRouting": "İndirme istemcisi yönlendirmesi",
+  "settings.indexerRouting": "İndeksleyici yönlendirmesi",
   "settings.moviesSettings": "Film ayarları",
   "settings.seriesSettings": "Dizi ayarları",
   "settings.animeSettings": "Anime ayarları",

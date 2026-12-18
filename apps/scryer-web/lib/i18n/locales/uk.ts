@@ -5602,6 +5602,7 @@ const uk: LocaleDictionary = {
   "settings.downloadClients": "Клієнти завантаження",
   "settings.mediaServers": "Медіасервери",
   "settings.downloadClientRouting": "Маршрутизація клієнтів завантаження",
+  "settings.indexerRouting": "Маршрутизація індексаторів",
   "settings.moviesSettings": "Параметри фільмів",
   "settings.seriesSettings": "Параметри серіалів",
   "settings.animeSettings": "Параметри аніме",

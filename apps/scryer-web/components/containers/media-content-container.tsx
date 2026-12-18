@@ -43,11 +43,13 @@ import {
   browsePathQuery,
   deleteTitlePreviewQuery,
   downloadClientRoutingQuery,
+  indexerRoutingQuery,
   listExclusionTitleQuery,
   jobRunEventsSubscription,
   jobRunsQuery,
   librariesQuery,
   libraryDownloadClientsQuery,
+  libraryIndexersQuery,
   libraryRootTitleCountsQuery,
   librarySettingsQuery,
   externalSubtitlesQuery,
@@ -151,6 +153,7 @@ import { fetchTitleMoreLikeThis } from "@/lib/title-overview-loader";
 import type {
   DownloadClientRecord,
   DownloadClientRoutingEntry,
+  IndexerRoutingEntry,
   JobRun,
   LibraryRecord,
   LibraryRootRecord,
@@ -169,6 +172,7 @@ import type {
   RuleSetRecord,
 } from "@/lib/types";
 import type { ExternalSubtitleRecord } from "@/lib/types/subtitles";
+import type { RoutingIndexer } from "@/lib/utils/indexer-routing";
 import {
   linkedFilmDeleteInput,
   type DeletePreview,
@@ -1177,6 +1181,11 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     DownloadClientRecord[]
   >([]);
   const [libraryDownloadClientsLoading, setLibraryDownloadClientsLoading] =
+    React.useState(false);
+  const [libraryIndexers, setLibraryIndexers] = React.useState<
+    RoutingIndexer[]
+  >([]);
+  const [libraryIndexersLoading, setLibraryIndexersLoading] =
     React.useState(false);
   const [catalogBootstrapState, setCatalogBootstrapState] =
     React.useState<CatalogBootstrapState>({
@@ -4868,6 +4877,80 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     [client],
   );
 
+  const loadFacetIndexerRouting = React.useCallback(
+    async (scopeId: LibraryRecord["facet"]): Promise<IndexerRoutingEntry[]> => {
+      const { data, error } = await client
+        .query<{
+          indexerRouting: IndexerRoutingEntry[];
+        }>(indexerRoutingQuery, { scopeId }, { requestPolicy: "network-only" })
+        .toPromise();
+      if (error) {
+        throw error;
+      }
+      return data?.indexerRouting ?? [];
+    },
+    [client],
+  );
+
+  // A library's indexer routing is offered to catalog managers only: copying
+  // the catalog's list into a library reads the catalog routing, which needs
+  // that permission.
+  React.useEffect(() => {
+    if (
+      !isMediaView ||
+      contentSettingsSection !== "library" ||
+      !canManageCatalogSettings
+    ) {
+      setLibraryIndexers([]);
+      setLibraryIndexersLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLibraryIndexersLoading(true);
+    void client
+      .query<{ indexers: RoutingIndexer[] }>(
+        libraryIndexersQuery,
+        {},
+        { requestPolicy: "network-only" },
+      )
+      .toPromise()
+      .then(({ data, error }) => {
+        if (cancelled) {
+          return;
+        }
+        if (error) {
+          throw error;
+        }
+        setLibraryIndexers(data?.indexers ?? []);
+      })
+      .catch((error) => {
+        if (cancelled) {
+          return;
+        }
+        setGlobalStatus(
+          userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
+          { level: "ERROR" },
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLibraryIndexersLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    canManageCatalogSettings,
+    client,
+    contentSettingsSection,
+    isMediaView,
+    setGlobalStatus,
+    t,
+  ]);
+
   React.useEffect(() => {
     const canManageDownloadClientRouting =
       canManageSystemSettings || canManageCatalogSettings;
@@ -5764,6 +5847,8 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           librariesLoading,
           libraryDownloadClients,
           libraryDownloadClientsLoading,
+          libraryIndexers,
+          libraryIndexersLoading,
           rootValidationLibraries,
           rootValidationLibrariesLoading,
           rootValidationUnavailable,
@@ -5774,6 +5859,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           loadLibrarySettings,
           loadLibraryRoots,
           loadFacetDownloadClientRouting,
+          loadFacetIndexerRouting,
           createLibrary,
           updateLibrary,
           deleteLibrary,

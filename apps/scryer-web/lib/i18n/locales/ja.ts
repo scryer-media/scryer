@@ -5364,6 +5364,7 @@ const ja: LocaleDictionary = {
   "settings.downloadClients": "ダウンロードクライアント",
   "settings.mediaServers": "メディアサーバー",
   "settings.downloadClientRouting": "ダウンロードクライアントルーティング",
+  "settings.indexerRouting": "インデクサールーティング",
   "settings.moviesSettings": "映画設定",
   "settings.seriesSettings": "シリーズ設定",
   "settings.animeSettings": "アニメ設定",

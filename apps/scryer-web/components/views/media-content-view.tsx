@@ -110,6 +110,7 @@ import type {
   DownloadClientRoutingEntry,
   IndexerCategoryRoutingSettings,
   IndexerRecord,
+  IndexerRoutingEntry,
   JobRun,
   LibraryScanSummary,
   LibraryRecord,
@@ -136,6 +137,7 @@ import type { ExternalSubtitleRecord } from "@/lib/types/subtitles";
 import type { ViewCategoryId } from "./media-content/indexer-category-picker";
 import { MediaLibrarySettingsPanel } from "./media-content/media-library-settings-panel";
 import { IndexerRoutingPanel } from "./media-content/indexer-routing-panel";
+import type { RoutingIndexer } from "@/lib/utils/indexer-routing";
 import { DownloadClientRoutingPanel } from "./media-content/download-client-routing-panel";
 import { GeneralSettingsPanel } from "./media-content/general-settings-panel";
 import { QualitySettingsPanel } from "./media-content/quality-settings-panel";
@@ -2291,6 +2293,8 @@ export function MediaContentView({
     setSelectedLibraryIds: (value: string[]) => void;
     libraryDownloadClients: DownloadClientRecord[];
     libraryDownloadClientsLoading: boolean;
+    libraryIndexers: RoutingIndexer[];
+    libraryIndexersLoading: boolean;
     loadLibrarySettings: (
       libraryId: string,
     ) => Promise<LibrarySettingsRecord | null>;
@@ -2300,6 +2304,7 @@ export function MediaContentView({
     loadFacetDownloadClientRouting: (
       scopeId: Facet,
     ) => Promise<DownloadClientRoutingEntry[]>;
+    loadFacetIndexerRouting: (scopeId: Facet) => Promise<IndexerRoutingEntry[]>;
     createLibrary: (input: {
       name: string;
       roots: import("@/lib/types/titles").RootFolderOption[];
@@ -2538,6 +2543,8 @@ export function MediaContentView({
     librariesLoading,
     libraryDownloadClients,
     libraryDownloadClientsLoading,
+    libraryIndexers,
+    libraryIndexersLoading,
     rootValidationLibraries,
     rootValidationLibrariesLoading,
     rootValidationUnavailable,
@@ -4067,6 +4074,9 @@ export function MediaContentView({
                 qualityProfiles={qualityProfiles}
                 downloadClients={libraryDownloadClients}
                 downloadClientsLoading={libraryDownloadClientsLoading}
+                indexers={libraryIndexers}
+                indexersLoading={libraryIndexersLoading}
+                canManageIndexerRouting={canManageCatalogSettings}
                 canCreateLibrary={canManageCatalogSettings}
                 canManageDownloadClientRouting={
                   canManageSystemSettings || canManageCatalogSettings
@@ -4076,6 +4086,7 @@ export function MediaContentView({
                 loadFacetDownloadClientRouting={
                   state.loadFacetDownloadClientRouting
                 }
+                loadFacetIndexerRouting={state.loadFacetIndexerRouting}
                 onCreateLibrary={state.createLibrary}
                 onUpdateLibrary={state.updateLibrary}
                 onDeleteLibrary={state.deleteLibrary}

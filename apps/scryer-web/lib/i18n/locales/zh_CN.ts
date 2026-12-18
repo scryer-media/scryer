@@ -5084,6 +5084,7 @@ const zh_CN: LocaleDictionary = {
   "settings.downloadClients": "下载客户端",
   "settings.mediaServers": "媒体服务器",
   "settings.downloadClientRouting": "下载客户端路由",
+  "settings.indexerRouting": "索引器路由",
   "settings.moviesSettings": "电影设置",
   "settings.seriesSettings": "剧集设置",
   "settings.animeSettings": "动漫设置",

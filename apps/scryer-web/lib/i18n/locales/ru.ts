@@ -714,6 +714,7 @@ const ru: LocaleDictionary = {
   "settings.downloadClients": "Клиенты загрузки",
   "settings.mediaServers": "Медиасерверы",
   "settings.downloadClientRouting": "Маршрутизация клиентов загрузки",
+  "settings.indexerRouting": "Маршрутизация индексаторов",
   "settings.moviesSettings": "Настройки фильмов",
   "settings.seriesSettings": "Настройки сериалов",
   "settings.animeSettings": "Настройки аниме",

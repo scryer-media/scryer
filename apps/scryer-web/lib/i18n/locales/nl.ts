@@ -5323,6 +5323,7 @@ const nl: LocaleDictionary = {
   "settings.downloadClients": "Downloadclients",
   "settings.mediaServers": "Mediaservers",
   "settings.downloadClientRouting": "Downloadclient-routing",
+  "settings.indexerRouting": "Indexer-routing",
   "settings.moviesSettings": "Filminstellingen",
   "settings.seriesSettings": "Seriesinstellingen",
   "settings.animeSettings": "Anime-instellingen",

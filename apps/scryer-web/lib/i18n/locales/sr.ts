@@ -5599,6 +5599,7 @@ const sr: LocaleDictionary = {
   "settings.downloadClients": "Клијенти за преузимање",
   "settings.mediaServers": "Медијски сервери",
   "settings.downloadClientRouting": "Рутирање клијената за преузимање",
+  "settings.indexerRouting": "Рутирање индексера",
   "settings.moviesSettings": "Подешавања филмова",
   "settings.seriesSettings": "Подешавања серија",
   "settings.animeSettings": "Подешавања анимеа",

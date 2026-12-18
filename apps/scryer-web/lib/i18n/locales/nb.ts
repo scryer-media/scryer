@@ -5589,6 +5589,7 @@ const nb: LocaleDictionary = {
   "settings.downloadClients": "Nedlastingsklienter",
   "settings.mediaServers": "Medieservere",
   "settings.downloadClientRouting": "Ruting av nedlastingsklienter",
+  "settings.indexerRouting": "Ruting av indeksere",
   "settings.moviesSettings": "Filminnstillinger",
   "settings.seriesSettings": "Serieinnstillinger",
   "settings.animeSettings": "Animeinnstillinger",

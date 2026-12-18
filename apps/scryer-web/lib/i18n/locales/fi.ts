@@ -5585,6 +5585,7 @@ const fi: LocaleDictionary = {
   "settings.downloadClients": "Latauspalvelut",
   "settings.mediaServers": "Mediapalvelimet",
   "settings.downloadClientRouting": "Latauspalvelujen reititys",
+  "settings.indexerRouting": "Hakupalvelujen reititys",
   "settings.moviesSettings": "Elokuva-asetukset",
   "settings.seriesSettings": "Sarja-asetukset",
   "settings.animeSettings": "Anime-asetukset",

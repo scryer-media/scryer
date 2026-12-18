@@ -5683,6 +5683,7 @@ const ro: LocaleDictionary = {
   "settings.downloadClients": "Clienți de descărcare",
   "settings.mediaServers": "Servere media",
   "settings.downloadClientRouting": "Rutarea clienților de descărcare",
+  "settings.indexerRouting": "Rutarea indexatorilor",
   "settings.moviesSettings": "Setări filme",
   "settings.seriesSettings": "Setări seriale",
   "settings.animeSettings": "Setări anime",

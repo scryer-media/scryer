@@ -1,5 +1,6 @@
 import type { CanonicalMediaTag } from "./canonical-tags";
 import type { DownloadClientRoutingEntry } from "./download-clients";
+import type { IndexerRoutingEntry } from "./indexers";
 import type { CatalogDiscoveryItem } from "./discovery";
 import type {
   MediaRequestLeaseRecord,
@@ -523,7 +524,7 @@ export type LibrarySettingsRecord = {
   movieReleaseMarket?: string | null;
   movieAvailabilityDelayDaysOverride?: number | null;
   movieAvailabilityDelayDays?: number | null;
-  indexerRoutingOverride: unknown[] | null;
+  indexerRoutingOverride: IndexerRoutingEntry[] | null;
   downloadClientRoutingOverride: DownloadClientRoutingEntry[] | null;
 };
 
@@ -555,7 +556,7 @@ export type LibrarySettingsDraft = {
   defaultMovieAvailability?: string | null;
   movieReleaseMarket?: string | null;
   movieAvailabilityDelayDays?: number | null;
-  indexerRouting?: unknown[] | null;
+  indexerRouting?: IndexerRoutingEntry[] | null;
   downloadClientRouting?: DownloadClientRoutingEntry[] | null;
 };
 
