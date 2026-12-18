@@ -9237,6 +9237,8 @@ const fi: LocaleDictionary = {
   "episode.numberLabel": "Jakso",
   "episode.quality": "Laatu",
   "episode.missing": "Puuttuu",
+  "episode.airingToday": "Tänään lähetyksessä",
+  "episode.notAired": "Ei vielä esitetty",
   "episode.noBlockedReleases":
     "Tälle jaksolle ei ole kirjattu estettyjä julkaisuja.",
   "episode.untitledRelease": "Nimetön julkaisu",
@@ -14481,6 +14483,7 @@ const fi: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Elokuva",
   "calendar.type.series": "Sarja",
+  "calendar.notReleased": "Ei vielä julkaistu",
   "calendar.seasonEpisode": "Kausi {{season}}, jakso {{episode}}",
   "calendar.episode": "Jakso {{episode}}",
   "calendar.library": "Kirjasto: {{library}}",

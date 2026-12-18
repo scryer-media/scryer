@@ -9258,6 +9258,8 @@ const sr: LocaleDictionary = {
   "episode.numberLabel": "Епизода",
   "episode.quality": "Квалитет",
   "episode.missing": "Недостаје",
+  "episode.airingToday": "Емитује се данас",
+  "episode.notAired": "Није емитовано",
   "episode.noBlockedReleases":
     "За ову епизоду нису забележена блокирана издања.",
   "episode.untitledRelease": "Издање без наслова",
@@ -14549,6 +14551,7 @@ const sr: LocaleDictionary = {
   "calendar.type.anime": "Аниме",
   "calendar.type.movie": "Филм",
   "calendar.type.series": "Серија",
+  "calendar.notReleased": "Није објављено",
   "calendar.seasonEpisode": "Сезона {{season}}, епизода {{episode}}",
   "calendar.episode": "Епизода {{episode}}",
   "calendar.library": "Библиотека: {{library}}",

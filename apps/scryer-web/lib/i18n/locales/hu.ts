@@ -9295,6 +9295,8 @@ const hu: LocaleDictionary = {
   "episode.numberLabel": "Epizód",
   "episode.quality": "Minőség",
   "episode.missing": "Hiányzik",
+  "episode.airingToday": "Ma kerül adásba",
+  "episode.notAired": "Még nem adták le",
   "episode.noBlockedReleases":
     "Ehhez az epizódhoz nincs rögzített tiltott kiadás.",
   "episode.untitledRelease": "Cím nélküli kiadás",
@@ -14534,6 +14536,7 @@ const hu: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Sorozat",
+  "calendar.notReleased": "Még nem jelent meg",
   "calendar.seasonEpisode": "{{season}}. évad, {{episode}}. epizód",
   "calendar.episode": "{{episode}}. epizód",
   "calendar.library": "Könyvtár: {{library}}",

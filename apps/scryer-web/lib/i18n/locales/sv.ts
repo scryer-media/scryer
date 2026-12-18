@@ -9275,6 +9275,8 @@ const sv: LocaleDictionary = {
   "episode.numberLabel": "Avsnitt",
   "episode.quality": "Kvalitet",
   "episode.missing": "Saknas",
+  "episode.airingToday": "Sänds i dag",
+  "episode.notAired": "Inte sänd",
   "episode.noBlockedReleases":
     "Inga spärrade utgåvor registrerade för det här avsnittet.",
   "episode.untitledRelease": "Namnlös utgåva",
@@ -14580,6 +14582,7 @@ const sv: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Serie",
+  "calendar.notReleased": "Inte släppt",
   "calendar.seasonEpisode": "Säsong {{season}}, avsnitt {{episode}}",
   "calendar.episode": "Avsnitt {{episode}}",
   "calendar.library": "Bibliotek: {{library}}",

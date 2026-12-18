@@ -9437,6 +9437,8 @@ const ro: LocaleDictionary = {
   "episode.numberLabel": "Episod",
   "episode.quality": "Calitate",
   "episode.missing": "Lipsă",
+  "episode.airingToday": "Se difuzează azi",
+  "episode.notAired": "Nedifuzat",
   "episode.noBlockedReleases":
     "Nu sunt înregistrate lansări blocate pentru acest episod.",
   "episode.untitledRelease": "Lansare fără titlu",
@@ -14818,6 +14820,7 @@ const ro: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Serial",
+  "calendar.notReleased": "Nelansat",
   "calendar.seasonEpisode": "Sezonul {{season}}, episodul {{episode}}",
   "calendar.episode": "Episodul {{episode}}",
   "calendar.library": "Bibliotecă: {{library}}",

@@ -9108,6 +9108,8 @@ const tr: LocaleDictionary = {
   "episode.numberLabel": "Bölüm",
   "episode.quality": "Kalite",
   "episode.missing": "Eksik",
+  "episode.airingToday": "Bugün yayında",
+  "episode.notAired": "Yayınlanmadı",
   "episode.noBlockedReleases":
     "Bu bölüm için kaydedilmiş engellenen sürüm yok.",
   "episode.untitledRelease": "Başlıksız sürüm",
@@ -14282,6 +14284,7 @@ const tr: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Dizi",
+  "calendar.notReleased": "Henüz çıkmadı",
   "calendar.seasonEpisode": "Sezon {{season}}, Bölüm {{episode}}",
   "calendar.episode": "Bölüm {{episode}}",
   "calendar.library": "Kitaplık: {{library}}",

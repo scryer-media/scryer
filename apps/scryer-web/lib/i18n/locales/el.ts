@@ -9455,6 +9455,8 @@ const el: LocaleDictionary = {
   "episode.numberLabel": "Επεισόδιο",
   "episode.quality": "Ποιότητα",
   "episode.missing": "Λείπει",
+  "episode.airingToday": "Προβάλλεται σήμερα",
+  "episode.notAired": "Δεν έχει προβληθεί",
   "episode.noBlockedReleases":
     "Δεν έχουν καταγραφεί αποκλεισμένες κυκλοφορίες για αυτό το επεισόδιο.",
   "episode.untitledRelease": "Κυκλοφορία χωρίς τίτλο",
@@ -14846,6 +14848,7 @@ const el: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Ταινία",
   "calendar.type.series": "Σειρά",
+  "calendar.notReleased": "Δεν έχει κυκλοφορήσει",
   "calendar.seasonEpisode": "Σεζόν {{season}}, Επεισόδιο {{episode}}",
   "calendar.episode": "Επεισόδιο {{episode}}",
   "calendar.library": "Βιβλιοθήκη: {{library}}",

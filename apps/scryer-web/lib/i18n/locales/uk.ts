@@ -9267,6 +9267,8 @@ const uk: LocaleDictionary = {
   "episode.numberLabel": "Епізод",
   "episode.quality": "Якість",
   "episode.missing": "Відсутній",
+  "episode.airingToday": "Виходить сьогодні",
+  "episode.notAired": "Ще не вийшло",
   "episode.noBlockedReleases":
     "Для цього епізоду не записано заблокованих релізів.",
   "episode.untitledRelease": "Реліз без назви",
@@ -14564,6 +14566,7 @@ const uk: LocaleDictionary = {
   "calendar.type.anime": "Аніме",
   "calendar.type.movie": "Фільм",
   "calendar.type.series": "Серіал",
+  "calendar.notReleased": "Ще не вийшов",
   "calendar.seasonEpisode": "Сезон {{season}}, епізод {{episode}}",
   "calendar.episode": "Епізод {{episode}}",
   "calendar.library": "Бібліотека: {{library}}",

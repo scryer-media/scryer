@@ -9273,6 +9273,8 @@ const nb: LocaleDictionary = {
   "episode.numberLabel": "Episode",
   "episode.quality": "Kvalitet",
   "episode.missing": "Mangler",
+  "episode.airingToday": "Sendes i dag",
+  "episode.notAired": "Ikke sendt",
   "episode.noBlockedReleases":
     "Ingen blokkerte utgivelser registrert for denne episoden.",
   "episode.untitledRelease": "Utgivelse uten tittel",
@@ -14548,6 +14550,7 @@ const nb: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Serie",
+  "calendar.notReleased": "Ikke utgitt",
   "calendar.seasonEpisode": "Sesong {{season}}, episode {{episode}}",
   "calendar.episode": "Episode {{episode}}",
   "calendar.library": "Bibliotek: {{library}}",

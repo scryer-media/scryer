@@ -9224,6 +9224,8 @@ const ja: LocaleDictionary = {
   "episode.numberLabel": "話数",
   "episode.quality": "品質",
   "episode.missing": "未取得",
+  "episode.airingToday": "本日放送",
+  "episode.notAired": "未放送",
   "episode.noBlockedReleases":
     "このエピソードに記録されたブロック済みリリースはありません。",
   "episode.untitledRelease": "無題のリリース",
@@ -14162,6 +14164,7 @@ const ja: LocaleDictionary = {
   "calendar.type.anime": "アニメ",
   "calendar.type.movie": "映画",
   "calendar.type.series": "シリーズ",
+  "calendar.notReleased": "未公開",
   "calendar.seasonEpisode": "シーズン {{season}}、エピソード {{episode}}",
   "calendar.episode": "エピソード {{episode}}",
   "calendar.library": "ライブラリ: {{library}}",

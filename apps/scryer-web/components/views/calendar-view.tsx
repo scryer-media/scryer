@@ -41,6 +41,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
+import { useLocalDay } from "@/lib/hooks/use-local-day";
 import type { LibraryRecord } from "@/lib/types";
 import { artworkFallbackStyle } from "@/lib/utils/artwork-fallback";
 import {
@@ -55,7 +56,7 @@ import {
   writeStoredCalendarViewMode,
 } from "@/lib/utils/calendar-view-mode";
 import {
-  episodeAvailabilityPill,
+  calendarAvailabilityPill,
   type EpisodeMediaAvailability,
 } from "@/lib/utils/episode-media-availability";
 import { episodeTitleOrTba } from "@/lib/utils/episode-title";
@@ -341,18 +342,34 @@ function formatEpisodeBadge(
   return ep.titleFacet === "movie" ? t("calendar.type.movie") : null;
 }
 
+function calendarPillOf(
+  ep: CalendarEpisodeItem,
+  t: ReturnType<typeof useTranslate>,
+  today: string,
+) {
+  return calendarAvailabilityPill(ep.mediaAvailability, t, {
+    airDate: ep.airDate,
+    today,
+    isMovie: ep.titleFacet === "movie",
+  });
+}
+
 /** A run has a pill only when all of its episodes share it. */
 function availabilityPillOf(
   ep: CalendarEpisodeItem,
   t: ReturnType<typeof useTranslate>,
+  today: string,
 ) {
-  const pill = episodeAvailabilityPill(ep.mediaAvailability, t);
+  const pill = calendarPillOf(ep, t, today);
   const shared = ep.run?.every(
-    (other) =>
-      episodeAvailabilityPill(other.mediaAvailability, t)?.label ===
-      pill?.label,
+    (other) => calendarPillOf(other, t, today)?.label === pill?.label,
   );
   return shared === false ? null : pill;
+}
+
+/** The colour class of a badge for an entry with no file. */
+function airStateClass(pill: { airState: string | null } | null): string {
+  return pill?.airState ? ` is-${pill.airState}` : "";
 }
 
 // The comp chip shows an air time next to the code badge. Only render it when
@@ -404,8 +421,9 @@ function formatTooltip(
 
 function EpisodeTile({ ep }: { ep: CalendarEpisodeItem }) {
   const t = useTranslate();
+  const today = useLocalDay();
   const badge = formatEpisodeBadge(ep, t);
-  const availabilityPill = availabilityPillOf(ep, t);
+  const availabilityPill = availabilityPillOf(ep, t, today);
   const time = formatAirTime(ep.airDate);
 
   return (
@@ -437,7 +455,9 @@ function EpisodeTile({ ep }: { ep: CalendarEpisodeItem }) {
             </span>
           ) : null}
           {availabilityPill ? (
-            <span className="fc-scryer-event-badge">
+            <span
+              className={`fc-scryer-event-badge${airStateClass(availabilityPill)}`}
+            >
               {availabilityPill.label}
             </span>
           ) : null}
@@ -490,6 +510,7 @@ export function CalendarEventHoverCard({
   onMouseLeave: () => void;
 }) {
   const t = useTranslate();
+  const today = useLocalDay();
   const { episode, anchor } = preview;
   const [failedImages, setFailedImages] = useState<string[]>([]);
   const cardRef = useRef<HTMLElement | null>(null);
@@ -540,7 +561,7 @@ export function CalendarEventHoverCard({
     ),
   );
   const badge = formatEpisodeBadge(episode, t);
-  const availabilityPill = availabilityPillOf(episode, t);
+  const availabilityPill = availabilityPillOf(episode, t, today);
   // A run lists all of its episodes once any of them has details of its own.
   const runHasDetails = episode.run?.some(
     (ep) =>
@@ -592,7 +613,9 @@ export function CalendarEventHoverCard({
             <span className="fc-scryer-hover-card-meta-badge">{badge}</span>
           ) : null}
           {availabilityPill ? (
-            <span className="fc-scryer-hover-card-meta-badge">
+            <span
+              className={`fc-scryer-hover-card-meta-badge${airStateClass(availabilityPill)}`}
+            >
               {availabilityPill.label}
             </span>
           ) : null}

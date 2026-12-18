@@ -9310,6 +9310,8 @@ const pt_BR: LocaleDictionary = {
   "episode.numberLabel": "Episódio",
   "episode.quality": "Qualidade",
   "episode.missing": "Ausente",
+  "episode.airingToday": "Exibição hoje",
+  "episode.notAired": "Não exibido",
   "episode.noBlockedReleases":
     "Nenhum lançamento bloqueado foi registrado para este episódio.",
   "episode.untitledRelease": "Lançamento sem título",
@@ -14316,6 +14318,7 @@ const pt_BR: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Filme",
   "calendar.type.series": "Série",
+  "calendar.notReleased": "Não lançado",
   "calendar.seasonEpisode": "Temporada {{season}}, episódio {{episode}}",
   "calendar.episode": "Episódio {{episode}}",
   "calendar.library": "Biblioteca: {{library}}",

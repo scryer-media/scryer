@@ -9219,6 +9219,8 @@ const nl: LocaleDictionary = {
   "episode.numberLabel": "Aflevering",
   "episode.quality": "Kwaliteit",
   "episode.missing": "Ontbreekt",
+  "episode.airingToday": "Vandaag op tv",
+  "episode.notAired": "Nog niet uitgezonden",
   "episode.noBlockedReleases":
     "Geen geblokkeerde releases geregistreerd voor deze aflevering.",
   "episode.untitledRelease": "Naamloze release",
@@ -14179,6 +14181,7 @@ const nl: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Serie",
+  "calendar.notReleased": "Nog niet uit",
   "calendar.seasonEpisode": "Seizoen {{season}}, aflevering {{episode}}",
   "calendar.episode": "Aflevering {{episode}}",
   "calendar.library": "Bibliotheek: {{library}}",

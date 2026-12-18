@@ -6105,6 +6105,8 @@ const cs: LocaleDictionary = {
   "episode.numberLabel": "Epizoda",
   "episode.quality": "Kvalita",
   "episode.missing": "Chybí",
+  "episode.airingToday": "Dnes se vysílá",
+  "episode.notAired": "Neodvysíláno",
   "episode.noBlockedReleases":
     "Pro tuto epizodu nejsou zaznamenána žádná blokovaná vydání.",
   "episode.untitledRelease": "Vydání bez názvu",
@@ -6854,6 +6856,7 @@ const cs: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Seriál",
+  "calendar.notReleased": "Zatím nevydáno",
   "calendar.seasonEpisode": "Řada {{season}}, epizoda {{episode}}",
   "calendar.episode": "Epizoda {{episode}}",
   "calendar.library": "Knihovna: {{library}}",
