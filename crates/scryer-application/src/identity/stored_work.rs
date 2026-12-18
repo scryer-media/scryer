@@ -133,13 +133,9 @@ impl AppUseCase {
         let Some(mut user) = self.services.identity.users.get_by_id(&actor.id).await? else {
             return Ok(None);
         };
+        // Always read the permissions again: this is asked for work that has
+        // outlived the request, and what the account held then may be gone.
         user.authorization.caller = actor.authorization.caller.clone();
-        if user.authorization.loaded {
-            if let Some(limit) = user.authorization.caller.limit.clone() {
-                super::key_limits::apply_key_limit(&mut user.authorization, &limit);
-            }
-            return Ok(Some(user));
-        }
         self.attach_user_authorization(user).await.map(Some)
     }
 }
