@@ -1147,6 +1147,26 @@ async fn walk_selected_scopes(
     }
     Some(round)
 }
+
+/// Submissions whose deferral was already logged at info. A submission
+/// defers every scope it covers on every walk until its state is known, so
+/// only the first deferral is worth an info line. Bounded: the set starts
+/// over once it holds this many.
+const LOGGED_DEFERRALS_CAP: usize = 4_096;
+static LOGGED_DEFERRALS: std::sync::LazyLock<
+    std::sync::Mutex<HashSet<scryer_domain::download_identity::DownloadId>>,
+> = std::sync::LazyLock::new(Default::default);
+
+fn first_deferral_of(download_id: scryer_domain::download_identity::DownloadId) -> bool {
+    let mut logged = LOGGED_DEFERRALS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if logged.len() >= LOGGED_DEFERRALS_CAP && !logged.contains(&download_id) {
+        logged.clear();
+    }
+    logged.insert(download_id)
+}
+
 /// Whether an in-flight submission should stop this scope being searched again.
 ///
 /// `scope_is_occupied` says whether a primary file already sits in the scope. It
@@ -1212,12 +1232,21 @@ fn submission_blocks_search_for_wanted_item(
                 && !scope_is_occupied
                 && tracked_state.is_some_and(|state| state.counts_as_imported())))
     {
-        tracing::info!(
-            client_id = ?submission.download_client_id,
-            download_id = %submission.download_id,
-            title_id = %item.title_id,
-            "client state unknown; acquisition deferred"
-        );
+        if first_deferral_of(submission.download_id) {
+            tracing::info!(
+                client_id = ?submission.download_client_id,
+                download_id = %submission.download_id,
+                title_id = %item.title_id,
+                "client state unknown; acquisition deferred"
+            );
+        } else {
+            tracing::debug!(
+                client_id = ?submission.download_client_id,
+                download_id = %submission.download_id,
+                title_id = %item.title_id,
+                "client state unknown; acquisition deferred"
+            );
+        }
         return true;
     }
 

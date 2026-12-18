@@ -157,7 +157,10 @@ pub use ports::{
     CatalogOwnedSeriesMovieRecord, CatalogOwnedTitleRecord, DiscoveryItemTargetRecord,
     IndexerSearchNumberingContext, TitleOptionsPatch,
 };
-pub use ports::{ClientPresenceScopeUpdate, ClientPresenceTransition};
+pub use ports::{
+    ClientPresenceScopeUpdate, ClientPresenceTransition, IMPORT_BLOCKED_SUBMISSIONS_PER_PASS,
+    ImportBlockedSubmission,
+};
 pub use ports::{
     DOWNLOAD_PASSWORD_AMBIGUOUS_REASON, DOWNLOAD_PASSWORD_REQUIRED_REASON,
     DOWNLOAD_PASSWORD_RETRY_DISPATCH_TIMEOUT, DOWNLOAD_PASSWORD_RETRY_REASON,
