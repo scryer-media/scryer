@@ -16469,6 +16469,27 @@ const fi: LocaleDictionary = {
     "Kuvapalvelin ei enää tarjoa tätä kuvaa. Valitse toinen.",
   "titleArtwork.refusal.fetchFailed":
     "Kuvaa ei voitu hakea juuri nyt. Mitään ei muutettu; yritä hetken päästä uudelleen.",
+  "wanted.tabSubtitles": "Tekstitykset",
+  "subtitleMissing.noItems": "Yhdeltäkään valvotulta tiedostolta ei puutu haluttua tekstitystä.",
+  "subtitleMissing.loadFailed": "Tiedostoja, joilta puuttuu tekstitys, ei voitu ladata.",
+  "subtitleMissing.totalCount": "Tiedostoja ilman tekstitystä: {{count}}",
+  "subtitleMissing.searchSelected": "Hae valitut ({{count}})",
+  "subtitleMissing.searchAll": "Hae kaikki",
+  "subtitleMissing.searchAllHint": "Hakee taustalla tämän luettelon ensimmäiset 1000 tiedostoa.",
+  "subtitleMissing.selectPage": "Valitse kaikki tämän sivun tiedostot",
+  "subtitleMissing.selectFile": "Valitse {{name}}",
+  "subtitleMissing.columnFile": "Tiedosto",
+  "subtitleMissing.columnMissing": "Puuttuvat kielet",
+  "subtitleMissing.stateSearchDue": "Haku odottaa",
+  "subtitleMissing.stateNothingFound": "Mitään ei vielä löytynyt; haetaan uudelleen {{time}}",
+  "subtitleMissing.selectionInvalid": "Valitse yhdestä 1000 tiedostoon tästä luettelosta.",
+  "subtitleMissing.alreadyRunning": "Tekstityshaku on jo käynnissä.",
+  "subtitle.titleProfileHeading": "Tekstitysprofiili",
+  "subtitle.titleProfileHelp": "Tälle nimikkeelle haettavat tekstityskielet.",
+  "subtitle.titleProfileFromLibrary": "Kirjaston profiili",
+  "subtitle.titleProfileFromLibraryNamed": "Kirjaston profiili ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Tekstitysprofiilia ei voitu vaihtaa.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Tämä luettelo on vanhentunut. Lataa se uudelleen.",
 };
 
 export default fi;

@@ -16640,6 +16640,27 @@ const pl: LocaleDictionary = {
     "Serwer obrazów nie udostępnia już tej grafiki. Wybierz inną.",
   "titleArtwork.refusal.fetchFailed":
     "Nie udało się teraz pobrać tej grafiki. Nic nie zostało zmienione; spróbuj ponownie za chwilę.",
+  "wanted.tabSubtitles": "Napisy",
+  "subtitleMissing.noItems": "Żadnemu monitorowanemu plikowi nie brakuje wymaganych napisów.",
+  "subtitleMissing.loadFailed": "Nie udało się wczytać plików bez napisów.",
+  "subtitleMissing.totalCount": "Pliki bez napisów: {{count}}",
+  "subtitleMissing.searchSelected": "Szukaj zaznaczonych ({{count}})",
+  "subtitleMissing.searchAll": "Szukaj wszystkich",
+  "subtitleMissing.searchAllHint": "Wyszukuje w tle pierwsze 1000 plików z tej listy.",
+  "subtitleMissing.selectPage": "Zaznacz wszystkie pliki na tej stronie",
+  "subtitleMissing.selectFile": "Zaznacz {{name}}",
+  "subtitleMissing.columnFile": "Plik",
+  "subtitleMissing.columnMissing": "Brakujące języki",
+  "subtitleMissing.stateSearchDue": "Wyszukiwanie zaplanowane",
+  "subtitleMissing.stateNothingFound": "Jeszcze nic nie znaleziono; kolejne wyszukiwanie {{time}}",
+  "subtitleMissing.selectionInvalid": "Zaznacz od jednego do 1000 plików z tej listy.",
+  "subtitleMissing.alreadyRunning": "Wyszukiwanie napisów już trwa.",
+  "subtitle.titleProfileHeading": "Profil napisów",
+  "subtitle.titleProfileHelp": "Języki napisów wyszukiwane dla tego tytułu.",
+  "subtitle.titleProfileFromLibrary": "Profil biblioteki",
+  "subtitle.titleProfileFromLibraryNamed": "Profil biblioteki ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Nie udało się zmienić profilu napisów.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Ta lista jest nieaktualna. Wczytaj ją ponownie.",
 };
 
 export default pl;

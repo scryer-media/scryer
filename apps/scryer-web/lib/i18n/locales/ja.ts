@@ -16505,6 +16505,27 @@ const ja: LocaleDictionary = {
     "画像ホストはこのアートワークを提供しなくなりました。別のものを選択してください。",
   "titleArtwork.refusal.fetchFailed":
     "現在このアートワークを取得できません。何も変更されていません。しばらくしてからもう一度お試しください。",
+  "wanted.tabSubtitles": "字幕",
+  "subtitleMissing.noItems": "監視中のファイルで、必要な字幕が欠けているものはありません。",
+  "subtitleMissing.loadFailed": "字幕のないファイルを読み込めませんでした。",
+  "subtitleMissing.totalCount": "字幕のないファイル: {{count}}",
+  "subtitleMissing.searchSelected": "選択項目を検索 ({{count}})",
+  "subtitleMissing.searchAll": "すべて検索",
+  "subtitleMissing.searchAllHint": "このリストの先頭 1000 ファイルをバックグラウンドで検索します。",
+  "subtitleMissing.selectPage": "このページのファイルをすべて選択",
+  "subtitleMissing.selectFile": "{{name}} を選択",
+  "subtitleMissing.columnFile": "ファイル",
+  "subtitleMissing.columnMissing": "不足している言語",
+  "subtitleMissing.stateSearchDue": "検索予定",
+  "subtitleMissing.stateNothingFound": "まだ見つかっていません。次回の検索: {{time}}",
+  "subtitleMissing.selectionInvalid": "このリストから 1～1000 個のファイルを選択してください。",
+  "subtitleMissing.alreadyRunning": "字幕検索のバッチがすでに実行中です。",
+  "subtitle.titleProfileHeading": "字幕プロファイル",
+  "subtitle.titleProfileHelp": "このタイトルで検索する字幕の言語です。",
+  "subtitle.titleProfileFromLibrary": "ライブラリのプロファイル",
+  "subtitle.titleProfileFromLibraryNamed": "ライブラリのプロファイル ({{name}})",
+  "subtitle.titleProfileSaveFailed": "字幕プロファイルを変更できませんでした。",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "このリストは古くなっています。再読み込みしてください。",
 };
 
 export default ja;

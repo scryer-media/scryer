@@ -16198,6 +16198,27 @@ const en: LocaleDictionary = {
     "The image host no longer serves that artwork. Pick another one.",
   "titleArtwork.refusal.fetchFailed":
     "That artwork could not be fetched right now. Nothing was changed; try again shortly.",
+  "wanted.tabSubtitles": "Subtitles",
+  "subtitleMissing.noItems": "No monitored files are missing a wanted subtitle.",
+  "subtitleMissing.loadFailed": "Could not load the files missing subtitles.",
+  "subtitleMissing.totalCount": "Files missing subtitles: {{count}}",
+  "subtitleMissing.searchSelected": "Search selected ({{count}})",
+  "subtitleMissing.searchAll": "Search all",
+  "subtitleMissing.searchAllHint": "Searches the first 1000 files of this list in the background.",
+  "subtitleMissing.selectPage": "Select every file on this page",
+  "subtitleMissing.selectFile": "Select {{name}}",
+  "subtitleMissing.columnFile": "File",
+  "subtitleMissing.columnMissing": "Missing languages",
+  "subtitleMissing.stateSearchDue": "Search due",
+  "subtitleMissing.stateNothingFound": "Nothing found yet; searches again {{time}}",
+  "subtitleMissing.selectionInvalid": "Select between one and 1000 files from this list.",
+  "subtitleMissing.alreadyRunning": "A subtitle search batch is already running.",
+  "subtitle.titleProfileHeading": "Subtitle profile",
+  "subtitle.titleProfileHelp": "The subtitle languages searched for this title.",
+  "subtitle.titleProfileFromLibrary": "Library's profile",
+  "subtitle.titleProfileFromLibraryNamed": "Library's profile ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Could not change the subtitle profile.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "This list is out of date. Reload it.",
 };
 
 export default en;

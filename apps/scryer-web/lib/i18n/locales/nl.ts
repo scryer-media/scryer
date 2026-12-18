@@ -16578,6 +16578,27 @@ const nl: LocaleDictionary = {
     "De afbeeldingshost levert dit artwork niet meer. Kies een ander.",
   "titleArtwork.refusal.fetchFailed":
     "Het artwork kon nu niet worden opgehaald. Er is niets gewijzigd; probeer het zo opnieuw.",
+  "wanted.tabSubtitles": "Ondertitels",
+  "subtitleMissing.noItems": "Geen enkel bewaakt bestand mist een gewenste ondertitel.",
+  "subtitleMissing.loadFailed": "De bestanden zonder ondertitels konden niet worden geladen.",
+  "subtitleMissing.totalCount": "Bestanden zonder ondertitels: {{count}}",
+  "subtitleMissing.searchSelected": "Selectie zoeken ({{count}})",
+  "subtitleMissing.searchAll": "Alles zoeken",
+  "subtitleMissing.searchAllHint": "Zoekt op de achtergrond naar de eerste 1000 bestanden van deze lijst.",
+  "subtitleMissing.selectPage": "Alle bestanden op deze pagina selecteren",
+  "subtitleMissing.selectFile": "{{name}} selecteren",
+  "subtitleMissing.columnFile": "Bestand",
+  "subtitleMissing.columnMissing": "Ontbrekende talen",
+  "subtitleMissing.stateSearchDue": "Zoeken gepland",
+  "subtitleMissing.stateNothingFound": "Nog niets gevonden; zoekt opnieuw {{time}}",
+  "subtitleMissing.selectionInvalid": "Selecteer tussen één en 1000 bestanden uit deze lijst.",
+  "subtitleMissing.alreadyRunning": "Er loopt al een zoekopdracht naar ondertitels.",
+  "subtitle.titleProfileHeading": "Ondertitelprofiel",
+  "subtitle.titleProfileHelp": "De ondertiteltalen die voor deze titel worden gezocht.",
+  "subtitle.titleProfileFromLibrary": "Profiel van de bibliotheek",
+  "subtitle.titleProfileFromLibraryNamed": "Profiel van de bibliotheek ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Het ondertitelprofiel kon niet worden gewijzigd.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Deze lijst is verouderd. Laad hem opnieuw.",
 };
 
 export default nl;

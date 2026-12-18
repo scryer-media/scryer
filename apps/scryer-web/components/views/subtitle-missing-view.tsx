@@ -1,0 +1,413 @@
+import * as React from "react";
+import { useClient } from "urql";
+import { Link } from "react-router";
+import { Captions, RefreshCw, Search } from "lucide-react";
+
+import { LibraryMultiSelect } from "@/components/common/library-multi-select";
+import { LoadingMark } from "@/components/common/loading-mark";
+import { useJobRunToasts } from "@/components/root/job-run-provider";
+import type { ViewId } from "@/components/root/types";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useGlobalStatus } from "@/lib/context/global-status-context";
+import { useTranslate } from "@/lib/context/translate-context";
+import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
+import { FacetGate, useFacets } from "@/lib/facets/use-facets";
+import { startSubtitleMissingSearchMutation } from "@/lib/graphql/mutations";
+import { subtitleMissingFilesQuery } from "@/lib/graphql/queries";
+import type { Facet, LibraryRecord } from "@/lib/types";
+import { formatUiDateTime } from "@/lib/utils/date-format";
+import { normalizeJobRun } from "@/lib/utils/job-runs";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
+import { buildOverviewDetailPath } from "@/lib/utils/routing";
+import { subtitleMissingSearchErrorMessage } from "@/lib/utils/episode-subtitle-search";
+
+const PAGE_SIZE = 50;
+
+type MissingLanguage = {
+  code: string;
+  hearingImpairedMode: "EXCLUDE" | "ACCEPT" | "REQUIRE";
+  forced: boolean;
+};
+
+type SubtitleMissingFile = {
+  mediaFileId: string;
+  titleId: string;
+  titleName: string;
+  libraryId: string;
+  facet: Facet;
+  fileName: string;
+  missing: MissingLanguage[];
+  state: "SEARCH_DUE" | "NOTHING_FOUND";
+  nextSearchAt: string | null;
+};
+
+type SubtitleMissingPage = {
+  items: SubtitleMissingFile[];
+  nextCursor: string | null;
+  totalCount: number | null;
+};
+
+function overviewView(facet: Facet): ViewId | null {
+  switch (facet) {
+    case "MOVIE":
+      return "movies";
+    case "SERIES":
+      return "series";
+    case "ANIME":
+      return "anime";
+    default:
+      return null;
+  }
+}
+
+function titleHref(
+  item: SubtitleMissingFile,
+  librarySlug: string | undefined,
+): string | null {
+  const view = overviewView(item.facet);
+  if (!view) return null;
+  return `${buildOverviewDetailPath(view, librarySlug ?? null, null)}?id=${encodeURIComponent(item.titleId)}`;
+}
+
+/**
+ * The Wanted list of monitored files that miss a wanted subtitle language,
+ * in the libraries the viewer manages subtitles in. Pages by cursor, and
+ * searches the selected files or the first 1000 of the list as one
+ * background batch.
+ */
+export function SubtitleMissingView({
+  libraries,
+  librariesLoading,
+}: {
+  libraries: LibraryRecord[];
+  librariesLoading: boolean;
+}) {
+  const client = useClient();
+  const t = useTranslate();
+  const dateTimeFormat = useUiDateTimeFormat();
+  const setStatus = useGlobalStatus();
+  const { registerInteractiveJobRun } = useJobRunToasts();
+  const visible = useFacets();
+  const [facetFilter, setFacetFilter] = React.useState<Facet | undefined>();
+  const [selectedLibraryIds, setSelectedLibraryIds] = React.useState<
+    string[]
+  >([]);
+  const [items, setItems] = React.useState<SubtitleMissingFile[]>([]);
+  const [nextCursor, setNextCursor] = React.useState<string | null>(null);
+  const [total, setTotal] = React.useState<number | null>(null);
+  const [loading, setLoading] = React.useState(false);
+  const [selected, setSelected] = React.useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const visibleLibraries = React.useMemo(
+    () => visible.filter(libraries, (library) => library.facet),
+    [libraries, visible],
+  );
+  const librarySlugs = React.useMemo(
+    () => new Map(libraries.map((library) => [library.id, library.slug])),
+    [libraries],
+  );
+  // A hidden facet leaves the list: with no facet chosen, ask for the
+  // visible ones.
+  const facets = React.useMemo(
+    () => (facetFilter ? [facetFilter] : visible.ids),
+    [facetFilter, visible.ids],
+  );
+  const filterKey = `${facets.join(",")}|${selectedLibraryIds.join(",")}`;
+
+  const loadPage = React.useCallback(
+    async (after: string | null) => {
+      setLoading(true);
+      try {
+        const result = await client
+          .query(
+            subtitleMissingFilesQuery,
+            {
+              facets,
+              libraryIds: selectedLibraryIds.length ? selectedLibraryIds : null,
+              after,
+              limit: PAGE_SIZE,
+              // The count is read once per filter, not per page.
+              withTotal: after === null,
+            },
+            { requestPolicy: "network-only" },
+          )
+          .toPromise();
+        if (result.error) throw result.error;
+        const page = result.data?.subtitleMissingFiles as
+          | SubtitleMissingPage
+          | undefined;
+        const pageItems = page?.items ?? [];
+        setItems((current) =>
+          after ? [...current, ...pageItems] : pageItems,
+        );
+        setNextCursor(page?.nextCursor ?? null);
+        if (after === null) setTotal(page?.totalCount ?? null);
+      } catch {
+        setStatus(t("subtitleMissing.loadFailed"), { level: "ERROR" });
+      } finally {
+        setLoading(false);
+      }
+    },
+    // filterKey stands for facets and selectedLibraryIds.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [client, filterKey, setStatus, t],
+  );
+
+  const refresh = React.useCallback(() => {
+    setSelected(new Set());
+    void loadPage(null);
+  }, [loadPage]);
+
+  React.useEffect(() => {
+    refresh();
+  }, [refresh]);
+
+  const toggle = (id: string, checked: boolean) => {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+  const allSelected =
+    items.length > 0 && items.every((item) => selected.has(item.mediaFileId));
+
+  const search = async (mediaFileIds: string[]) => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const result = await client
+        .mutation(startSubtitleMissingSearchMutation, {
+          input: {
+            mediaFileIds,
+            facets,
+            libraryIds: selectedLibraryIds,
+          },
+        })
+        .toPromise();
+      if (result.error) throw result.error;
+      const run = normalizeJobRun(result.data?.startSubtitleMissingSearch);
+      if (!run) throw new Error(t("subtitle.batchFailed"));
+      registerInteractiveJobRun(run);
+      setSelected(new Set());
+      setStatus(t("subtitle.batchQueued"), { level: "SUCCESS" });
+    } catch (error) {
+      setStatus(subtitleMissingSearchErrorMessage(error, t), {
+        level: "ERROR",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const missingLabel = (language: MissingLanguage) =>
+    [
+      language.code,
+      language.hearingImpairedMode === "REQUIRE"
+        ? t("subtitle.hearingImpaired")
+        : null,
+      language.forced ? t("subtitle.forced") : null,
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+  return (
+    <Card className="overflow-hidden rounded-none border-0 bg-transparent p-0 shadow-none">
+      <CardContent>
+        <div className="mb-4 flex flex-col gap-3 rounded-[14px] border border-[var(--scry-border3)] bg-[var(--scry-surfC)] p-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <LibraryMultiSelect
+            libraries={visibleLibraries}
+            selectedLibraryIds={selectedLibraryIds}
+            onSelectedLibraryIdsChange={setSelectedLibraryIds}
+            disabled={librariesLoading}
+            triggerClassName="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[210px]"
+          />
+          <Select
+            value={facetFilter ?? "__all__"}
+            onValueChange={(value) =>
+              setFacetFilter(value === "__all__" ? undefined : (value as Facet))
+            }
+          >
+            <SelectTrigger className="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[150px]">
+              <SelectValue placeholder={t("cutoff.filterFacet")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">{t("cutoff.allFacets")}</SelectItem>
+              <FacetGate facet="MOVIE">
+                <SelectItem value="MOVIE">{t("uiText.movie")}</SelectItem>
+              </FacetGate>
+              <FacetGate facet="SERIES">
+                <SelectItem value="SERIES">
+                  {t("dashboard.metricSeries")}
+                </SelectItem>
+              </FacetGate>
+              <FacetGate facet="ANIME">
+                <SelectItem value="ANIME">
+                  {t("dashboard.metricAnime")}
+                </SelectItem>
+              </FacetGate>
+            </SelectContent>
+          </Select>
+          <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+            {total !== null ? (
+              <span className="text-sm font-medium text-[var(--scry-muted3)]">
+                {t("subtitleMissing.totalCount", { count: total })}
+              </span>
+            ) : null}
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={loading}
+              onClick={refresh}
+            >
+              <RefreshCw className="mr-1 h-3 w-3" />
+              {t("label.refresh")}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={submitting || selected.size === 0}
+              onClick={() => void search([...selected])}
+            >
+              <Search className="mr-1 h-3 w-3" />
+              {t("subtitleMissing.searchSelected", { count: selected.size })}
+            </Button>
+            <Button
+              size="sm"
+              disabled={submitting || items.length === 0}
+              title={t("subtitleMissing.searchAllHint")}
+              onClick={() => void search([])}
+            >
+              <Captions className="mr-1 h-3 w-3" />
+              {t("subtitleMissing.searchAll")}
+            </Button>
+          </div>
+        </div>
+
+        {items.length === 0 && !loading ? (
+          <p className="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] px-4 py-8 text-center text-sm text-[var(--scry-muted3)]">
+            {t("subtitleMissing.noItems")}
+          </p>
+        ) : (
+          <div className={TABLE_FRAME_CLASS}>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-10">
+                    <Checkbox
+                      size="table"
+                      aria-label={t("subtitleMissing.selectPage")}
+                      checked={allSelected}
+                      onCheckedChange={(checked) =>
+                        setSelected(
+                          checked === true
+                            ? new Set(items.map((item) => item.mediaFileId))
+                            : new Set(),
+                        )
+                      }
+                    />
+                  </TableHead>
+                  <TableHead>{t("label.title")}</TableHead>
+                  <TableHead>{t("subtitleMissing.columnFile")}</TableHead>
+                  <TableHead>{t("subtitleMissing.columnMissing")}</TableHead>
+                  <TableHead>{t("label.status")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((item) => {
+                  const href = titleHref(item, librarySlugs.get(item.libraryId));
+                  return (
+                    <TableRow key={item.mediaFileId}>
+                      <TableCell>
+                        <Checkbox
+                          size="table"
+                          aria-label={t("subtitleMissing.selectFile", {
+                            name: item.fileName || item.titleName,
+                          })}
+                          checked={selected.has(item.mediaFileId)}
+                          onCheckedChange={(checked) =>
+                            toggle(item.mediaFileId, checked === true)
+                          }
+                        />
+                      </TableCell>
+                      <TableCell className="font-medium">
+                        {href ? (
+                          <Link to={href} className="hover:underline">
+                            {item.titleName}
+                          </Link>
+                        ) : (
+                          item.titleName
+                        )}
+                      </TableCell>
+                      <TableCell className="max-w-[360px] truncate text-xs text-muted-foreground">
+                        {item.fileName}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {item.missing.map((language) => (
+                            <span
+                              key={`${language.code}:${language.hearingImpairedMode}:${language.forced}`}
+                              className="rounded bg-[var(--scry-inset)] px-1.5 py-0.5 text-xs font-medium uppercase"
+                            >
+                              {missingLabel(language)}
+                            </span>
+                          ))}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {item.state === "NOTHING_FOUND" && item.nextSearchAt
+                          ? t("subtitleMissing.stateNothingFound", {
+                              time: formatUiDateTime(
+                                item.nextSearchAt,
+                                dateTimeFormat,
+                              ),
+                            })
+                          : t("subtitleMissing.stateSearchDue")}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+        {loading ? (
+          <div className="flex justify-center py-4">
+            <LoadingMark />
+          </div>
+        ) : nextCursor ? (
+          <div className="flex justify-center py-4">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => void loadPage(nextCursor)}
+            >
+              {t("label.loadMore")}
+            </Button>
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}

@@ -3917,6 +3917,43 @@ export const subtitleLanguageProfilesQuery = `query SubtitleLanguageProfiles {
   }
 }`;
 
+/** The profiles a title can pick from, and the one it names and uses. */
+export const titleSubtitleLanguageProfileQuery = `query TitleSubtitleLanguageProfile($titleId: ID!) {
+  subtitleLanguageProfiles {
+    id
+    name
+    isDefault
+  }
+  titleSubtitleLanguageProfile(titleId: $titleId) {
+    titleId
+    assignedProfileId
+    effectiveProfileId
+  }
+}`;
+
+/** One page of the Wanted subtitles list. */
+export const subtitleMissingFilesQuery = `query SubtitleMissingFiles($facets: [MediaFacetValue!], $libraryIds: [ID!], $after: String, $limit: Int!, $withTotal: Boolean!) {
+  subtitleMissingFiles(facets: $facets, libraryIds: $libraryIds, after: $after, limit: $limit) {
+    items {
+      mediaFileId
+      titleId
+      titleName
+      libraryId
+      facet
+      fileName
+      missing {
+        code
+        hearingImpairedMode
+        forced
+      }
+      state
+      nextSearchAt
+    }
+    nextCursor
+    totalCount @include(if: $withTotal)
+  }
+}`;
+
 export const subtitleProviderTypesQuery = `query SubtitleProviderTypes {
   subtitleProviderTypes {${PROVIDER_TYPE_FIELDS}
   }

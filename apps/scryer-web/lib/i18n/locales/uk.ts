@@ -16540,6 +16540,27 @@ const uk: LocaleDictionary = {
     "Сервер зображень більше не надає це зображення. Виберіть інше.",
   "titleArtwork.refusal.fetchFailed":
     "Зараз не вдалося отримати це зображення. Нічого не змінено; спробуйте ще раз трохи згодом.",
+  "wanted.tabSubtitles": "Субтитри",
+  "subtitleMissing.noItems": "Жодному відстежуваному файлу не бракує потрібних субтитрів.",
+  "subtitleMissing.loadFailed": "Не вдалося завантажити файли без субтитрів.",
+  "subtitleMissing.totalCount": "Файли без субтитрів: {{count}}",
+  "subtitleMissing.searchSelected": "Шукати вибрані ({{count}})",
+  "subtitleMissing.searchAll": "Шукати всі",
+  "subtitleMissing.searchAllHint": "Шукає у фоні перші 1000 файлів цього списку.",
+  "subtitleMissing.selectPage": "Вибрати всі файли на цій сторінці",
+  "subtitleMissing.selectFile": "Вибрати {{name}}",
+  "subtitleMissing.columnFile": "Файл",
+  "subtitleMissing.columnMissing": "Відсутні мови",
+  "subtitleMissing.stateSearchDue": "Пошук очікується",
+  "subtitleMissing.stateNothingFound": "Поки нічого не знайдено; наступний пошук {{time}}",
+  "subtitleMissing.selectionInvalid": "Виберіть від одного до 1000 файлів із цього списку.",
+  "subtitleMissing.alreadyRunning": "Пошук субтитрів уже виконується.",
+  "subtitle.titleProfileHeading": "Профіль субтитрів",
+  "subtitle.titleProfileHelp": "Мови субтитрів, які шукаються для цього тайтлу.",
+  "subtitle.titleProfileFromLibrary": "Профіль бібліотеки",
+  "subtitle.titleProfileFromLibraryNamed": "Профіль бібліотеки ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Не вдалося змінити профіль субтитрів.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Цей список застарів. Завантажте його знову.",
 };
 
 export default uk;

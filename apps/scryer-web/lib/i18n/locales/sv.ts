@@ -16554,6 +16554,27 @@ const sv: LocaleDictionary = {
     "Bildvärden levererar inte längre den bilden. Välj en annan.",
   "titleArtwork.refusal.fetchFailed":
     "Det gick inte att hämta bilden just nu. Inget ändrades; försök igen om en stund.",
+  "wanted.tabSubtitles": "Undertexter",
+  "subtitleMissing.noItems": "Inga bevakade filer saknar en önskad undertext.",
+  "subtitleMissing.loadFailed": "Det gick inte att läsa in filerna som saknar undertexter.",
+  "subtitleMissing.totalCount": "Filer utan undertexter: {{count}}",
+  "subtitleMissing.searchSelected": "Sök valda ({{count}})",
+  "subtitleMissing.searchAll": "Sök alla",
+  "subtitleMissing.searchAllHint": "Söker i bakgrunden efter de första 1000 filerna i listan.",
+  "subtitleMissing.selectPage": "Markera alla filer på den här sidan",
+  "subtitleMissing.selectFile": "Markera {{name}}",
+  "subtitleMissing.columnFile": "Fil",
+  "subtitleMissing.columnMissing": "Saknade språk",
+  "subtitleMissing.stateSearchDue": "Sökning väntar",
+  "subtitleMissing.stateNothingFound": "Inget hittat ännu; söker igen {{time}}",
+  "subtitleMissing.selectionInvalid": "Välj mellan en och 1000 filer från listan.",
+  "subtitleMissing.alreadyRunning": "En sökning efter undertexter pågår redan.",
+  "subtitle.titleProfileHeading": "Undertextprofil",
+  "subtitle.titleProfileHelp": "Undertextspråken som söks för den här titeln.",
+  "subtitle.titleProfileFromLibrary": "Bibliotekets profil",
+  "subtitle.titleProfileFromLibraryNamed": "Bibliotekets profil ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Det gick inte att ändra undertextprofilen.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Listan är inaktuell. Läs in den igen.",
 };
 
 export default sv;

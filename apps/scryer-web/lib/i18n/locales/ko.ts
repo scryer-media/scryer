@@ -16108,6 +16108,27 @@ const ko: LocaleDictionary = {
     "이미지 호스트가 더 이상 이 아트워크를 제공하지 않습니다. 다른 것을 선택하세요.",
   "titleArtwork.refusal.fetchFailed":
     "지금은 이 아트워크를 가져올 수 없습니다. 변경된 내용은 없습니다. 잠시 후 다시 시도하세요.",
+  "wanted.tabSubtitles": "자막",
+  "subtitleMissing.noItems": "원하는 자막이 없는 모니터링 파일이 없습니다.",
+  "subtitleMissing.loadFailed": "자막이 없는 파일을 불러오지 못했습니다.",
+  "subtitleMissing.totalCount": "자막이 없는 파일: {{count}}",
+  "subtitleMissing.searchSelected": "선택 항목 검색 ({{count}})",
+  "subtitleMissing.searchAll": "모두 검색",
+  "subtitleMissing.searchAllHint": "이 목록의 처음 1000개 파일을 백그라운드에서 검색합니다.",
+  "subtitleMissing.selectPage": "이 페이지의 모든 파일 선택",
+  "subtitleMissing.selectFile": "{{name}} 선택",
+  "subtitleMissing.columnFile": "파일",
+  "subtitleMissing.columnMissing": "누락된 언어",
+  "subtitleMissing.stateSearchDue": "검색 예정",
+  "subtitleMissing.stateNothingFound": "아직 찾지 못했습니다. 다음 검색: {{time}}",
+  "subtitleMissing.selectionInvalid": "이 목록에서 1개에서 1000개 사이의 파일을 선택하세요.",
+  "subtitleMissing.alreadyRunning": "자막 검색 배치가 이미 실행 중입니다.",
+  "subtitle.titleProfileHeading": "자막 프로필",
+  "subtitle.titleProfileHelp": "이 타이틀에 대해 검색하는 자막 언어입니다.",
+  "subtitle.titleProfileFromLibrary": "라이브러리 프로필",
+  "subtitle.titleProfileFromLibraryNamed": "라이브러리 프로필 ({{name}})",
+  "subtitle.titleProfileSaveFailed": "자막 프로필을 변경하지 못했습니다.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "이 목록은 오래되었습니다. 다시 불러오세요.",
 };
 
 export default ko;

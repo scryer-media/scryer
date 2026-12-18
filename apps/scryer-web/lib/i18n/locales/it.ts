@@ -16730,6 +16730,27 @@ const it: LocaleDictionary = {
     "L'host delle immagini non fornisce più questa immagine. Scegline un'altra.",
   "titleArtwork.refusal.fetchFailed":
     "Impossibile recuperare l'immagine in questo momento. Non è stato modificato nulla; riprova tra poco.",
+  "wanted.tabSubtitles": "Sottotitoli",
+  "subtitleMissing.noItems": "A nessun file monitorato manca un sottotitolo desiderato.",
+  "subtitleMissing.loadFailed": "Impossibile caricare i file senza sottotitoli.",
+  "subtitleMissing.totalCount": "File senza sottotitoli: {{count}}",
+  "subtitleMissing.searchSelected": "Cerca selezionati ({{count}})",
+  "subtitleMissing.searchAll": "Cerca tutti",
+  "subtitleMissing.searchAllHint": "Cerca in background i primi 1000 file di questo elenco.",
+  "subtitleMissing.selectPage": "Seleziona tutti i file di questa pagina",
+  "subtitleMissing.selectFile": "Seleziona {{name}}",
+  "subtitleMissing.columnFile": "File",
+  "subtitleMissing.columnMissing": "Lingue mancanti",
+  "subtitleMissing.stateSearchDue": "Ricerca prevista",
+  "subtitleMissing.stateNothingFound": "Ancora nessun risultato; nuova ricerca {{time}}",
+  "subtitleMissing.selectionInvalid": "Seleziona da uno a 1000 file di questo elenco.",
+  "subtitleMissing.alreadyRunning": "Una ricerca di sottotitoli è già in corso.",
+  "subtitle.titleProfileHeading": "Profilo sottotitoli",
+  "subtitle.titleProfileHelp": "Le lingue dei sottotitoli cercate per questo titolo.",
+  "subtitle.titleProfileFromLibrary": "Profilo della libreria",
+  "subtitle.titleProfileFromLibraryNamed": "Profilo della libreria ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Impossibile cambiare il profilo sottotitoli.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Questo elenco non è aggiornato. Ricaricalo.",
 };
 
 export default it;

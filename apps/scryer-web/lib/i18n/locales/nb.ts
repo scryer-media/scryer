@@ -16530,6 +16530,27 @@ const nb: LocaleDictionary = {
     "Bildeverten leverer ikke lenger dette bildet. Velg et annet.",
   "titleArtwork.refusal.fetchFailed":
     "Bildet kunne ikke hentes akkurat nå. Ingenting ble endret; prøv igjen om litt.",
+  "wanted.tabSubtitles": "Undertekster",
+  "subtitleMissing.noItems": "Ingen overvåkede filer mangler en ønsket undertekst.",
+  "subtitleMissing.loadFailed": "Kunne ikke laste inn filene som mangler undertekster.",
+  "subtitleMissing.totalCount": "Filer uten undertekster: {{count}}",
+  "subtitleMissing.searchSelected": "Søk i valgte ({{count}})",
+  "subtitleMissing.searchAll": "Søk i alle",
+  "subtitleMissing.searchAllHint": "Søker i bakgrunnen etter de første 1000 filene i denne listen.",
+  "subtitleMissing.selectPage": "Velg alle filer på denne siden",
+  "subtitleMissing.selectFile": "Velg {{name}}",
+  "subtitleMissing.columnFile": "Fil",
+  "subtitleMissing.columnMissing": "Manglende språk",
+  "subtitleMissing.stateSearchDue": "Søk venter",
+  "subtitleMissing.stateNothingFound": "Ingenting funnet ennå; søker igjen {{time}}",
+  "subtitleMissing.selectionInvalid": "Velg mellom én og 1000 filer fra denne listen.",
+  "subtitleMissing.alreadyRunning": "Et undertekstsøk kjører allerede.",
+  "subtitle.titleProfileHeading": "Undertekstprofil",
+  "subtitle.titleProfileHelp": "Undertekstspråkene det søkes etter for denne tittelen.",
+  "subtitle.titleProfileFromLibrary": "Bibliotekets profil",
+  "subtitle.titleProfileFromLibraryNamed": "Bibliotekets profil ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Kunne ikke endre undertekstprofilen.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Denne listen er utdatert. Last den inn på nytt.",
 };
 
 export default nb;

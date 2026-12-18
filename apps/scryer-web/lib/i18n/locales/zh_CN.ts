@@ -14857,6 +14857,27 @@ const zh_CN: LocaleDictionary = {
     "图片服务器已不再提供此图片。请选择其他图片。",
   "titleArtwork.refusal.fetchFailed":
     "暂时无法获取此图片。未做任何更改，请稍后重试。",
+  "wanted.tabSubtitles": "字幕",
+  "subtitleMissing.noItems": "没有受监控的文件缺少所需字幕。",
+  "subtitleMissing.loadFailed": "无法加载缺少字幕的文件。",
+  "subtitleMissing.totalCount": "缺少字幕的文件：{{count}}",
+  "subtitleMissing.searchSelected": "搜索所选项 ({{count}})",
+  "subtitleMissing.searchAll": "全部搜索",
+  "subtitleMissing.searchAllHint": "在后台搜索此列表的前 1000 个文件。",
+  "subtitleMissing.selectPage": "选择此页上的所有文件",
+  "subtitleMissing.selectFile": "选择 {{name}}",
+  "subtitleMissing.columnFile": "文件",
+  "subtitleMissing.columnMissing": "缺少的语言",
+  "subtitleMissing.stateSearchDue": "待搜索",
+  "subtitleMissing.stateNothingFound": "尚未找到；下次搜索 {{time}}",
+  "subtitleMissing.selectionInvalid": "请从此列表中选择 1 到 1000 个文件。",
+  "subtitleMissing.alreadyRunning": "已有字幕搜索批次正在运行。",
+  "subtitle.titleProfileHeading": "字幕配置",
+  "subtitle.titleProfileHelp": "为此作品搜索的字幕语言。",
+  "subtitle.titleProfileFromLibrary": "媒体库的配置",
+  "subtitle.titleProfileFromLibraryNamed": "媒体库的配置 ({{name}})",
+  "subtitle.titleProfileSaveFailed": "无法更改字幕配置。",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "此列表已过期，请重新加载。",
 };
 
 export default zh_CN;

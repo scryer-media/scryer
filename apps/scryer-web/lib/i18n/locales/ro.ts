@@ -16831,6 +16831,27 @@ const ro: LocaleDictionary = {
     "Serverul de imagini nu mai oferă această imagine. Alege alta.",
   "titleArtwork.refusal.fetchFailed":
     "Imaginea nu a putut fi descărcată acum. Nu s-a schimbat nimic; încearcă din nou în curând.",
+  "wanted.tabSubtitles": "Subtitrări",
+  "subtitleMissing.noItems": "Niciunui fișier monitorizat nu îi lipsește o subtitrare dorită.",
+  "subtitleMissing.loadFailed": "Fișierele fără subtitrări nu au putut fi încărcate.",
+  "subtitleMissing.totalCount": "Fișiere fără subtitrări: {{count}}",
+  "subtitleMissing.searchSelected": "Caută selecția ({{count}})",
+  "subtitleMissing.searchAll": "Caută tot",
+  "subtitleMissing.searchAllHint": "Caută în fundal primele 1000 de fișiere din această listă.",
+  "subtitleMissing.selectPage": "Selectează toate fișierele de pe această pagină",
+  "subtitleMissing.selectFile": "Selectează {{name}}",
+  "subtitleMissing.columnFile": "Fișier",
+  "subtitleMissing.columnMissing": "Limbi lipsă",
+  "subtitleMissing.stateSearchDue": "Căutare programată",
+  "subtitleMissing.stateNothingFound": "Nimic găsit încă; se caută din nou {{time}}",
+  "subtitleMissing.selectionInvalid": "Selectează între unul și 1000 de fișiere din această listă.",
+  "subtitleMissing.alreadyRunning": "O căutare de subtitrări rulează deja.",
+  "subtitle.titleProfileHeading": "Profil de subtitrări",
+  "subtitle.titleProfileHelp": "Limbile de subtitrare căutate pentru acest titlu.",
+  "subtitle.titleProfileFromLibrary": "Profilul bibliotecii",
+  "subtitle.titleProfileFromLibraryNamed": "Profilul bibliotecii ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Profilul de subtitrări nu a putut fi schimbat.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Această listă nu mai este actuală. Reîncarc-o.",
 };
 
 export default ro;

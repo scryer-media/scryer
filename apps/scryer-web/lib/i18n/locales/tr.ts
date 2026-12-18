@@ -16249,6 +16249,27 @@ const tr: LocaleDictionary = {
     "Görsel sunucusu artık bu görseli sunmuyor. Başka birini seçin.",
   "titleArtwork.refusal.fetchFailed":
     "Bu görsel şu anda alınamadı. Hiçbir şey değişmedi; biraz sonra tekrar deneyin.",
+  "wanted.tabSubtitles": "Altyazılar",
+  "subtitleMissing.noItems": "İzlenen hiçbir dosyada istenen bir altyazı eksik değil.",
+  "subtitleMissing.loadFailed": "Altyazısı eksik dosyalar yüklenemedi.",
+  "subtitleMissing.totalCount": "Altyazısı eksik dosyalar: {{count}}",
+  "subtitleMissing.searchSelected": "Seçilenleri ara ({{count}})",
+  "subtitleMissing.searchAll": "Tümünü ara",
+  "subtitleMissing.searchAllHint": "Bu listenin ilk 1000 dosyasını arka planda arar.",
+  "subtitleMissing.selectPage": "Bu sayfadaki tüm dosyaları seç",
+  "subtitleMissing.selectFile": "{{name}} öğesini seç",
+  "subtitleMissing.columnFile": "Dosya",
+  "subtitleMissing.columnMissing": "Eksik diller",
+  "subtitleMissing.stateSearchDue": "Arama bekliyor",
+  "subtitleMissing.stateNothingFound": "Henüz bir şey bulunamadı; yeniden arama {{time}}",
+  "subtitleMissing.selectionInvalid": "Bu listeden bir ile 1000 arasında dosya seçin.",
+  "subtitleMissing.alreadyRunning": "Bir altyazı araması zaten çalışıyor.",
+  "subtitle.titleProfileHeading": "Altyazı profili",
+  "subtitle.titleProfileHelp": "Bu başlık için aranan altyazı dilleri.",
+  "subtitle.titleProfileFromLibrary": "Kütüphanenin profili",
+  "subtitle.titleProfileFromLibraryNamed": "Kütüphanenin profili ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Altyazı profili değiştirilemedi.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Bu liste güncel değil. Yeniden yükleyin.",
 };
 
 export default tr;

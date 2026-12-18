@@ -16301,6 +16301,27 @@ const cs: LocaleDictionary = {
     "Server s obrázky tuto grafiku už neposkytuje. Vyberte jinou.",
   "titleArtwork.refusal.fetchFailed":
     "Grafiku teď nelze stáhnout. Nic se nezměnilo; zkuste to za chvíli znovu.",
+  "wanted.tabSubtitles": "Titulky",
+  "subtitleMissing.noItems": "Žádným sledovaným souborům nechybí požadované titulky.",
+  "subtitleMissing.loadFailed": "Soubory bez titulků se nepodařilo načíst.",
+  "subtitleMissing.totalCount": "Soubory bez titulků: {{count}}",
+  "subtitleMissing.searchSelected": "Hledat vybrané ({{count}})",
+  "subtitleMissing.searchAll": "Hledat vše",
+  "subtitleMissing.searchAllHint": "Na pozadí prohledá prvních 1000 souborů tohoto seznamu.",
+  "subtitleMissing.selectPage": "Vybrat všechny soubory na této stránce",
+  "subtitleMissing.selectFile": "Vybrat {{name}}",
+  "subtitleMissing.columnFile": "Soubor",
+  "subtitleMissing.columnMissing": "Chybějící jazyky",
+  "subtitleMissing.stateSearchDue": "Hledání čeká",
+  "subtitleMissing.stateNothingFound": "Zatím nic nenalezeno; znovu se hledá {{time}}",
+  "subtitleMissing.selectionInvalid": "Vyberte jeden až 1000 souborů z tohoto seznamu.",
+  "subtitleMissing.alreadyRunning": "Dávka hledání titulků už běží.",
+  "subtitle.titleProfileHeading": "Profil titulků",
+  "subtitle.titleProfileHelp": "Jazyky titulků, které se pro tento titul hledají.",
+  "subtitle.titleProfileFromLibrary": "Profil knihovny",
+  "subtitle.titleProfileFromLibraryNamed": "Profil knihovny ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Profil titulků se nepodařilo změnit.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Tento seznam je zastaralý. Načtěte ho znovu.",
 };
 
 export default cs;

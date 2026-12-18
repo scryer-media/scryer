@@ -16517,6 +16517,27 @@ const sr: LocaleDictionary = {
     "Сервер слика више не нуди ову слику. Изаберите другу.",
   "titleArtwork.refusal.fetchFailed":
     "Слику тренутно није могуће преузети. Ништа није промењено; покушајте поново ускоро.",
+  "wanted.tabSubtitles": "Титлови",
+  "subtitleMissing.noItems": "Ниједној праћеној датотеци не недостаје жељени титл.",
+  "subtitleMissing.loadFailed": "Датотеке без титлова нису могле да се учитају.",
+  "subtitleMissing.totalCount": "Датотеке без титлова: {{count}}",
+  "subtitleMissing.searchSelected": "Претражи изабране ({{count}})",
+  "subtitleMissing.searchAll": "Претражи све",
+  "subtitleMissing.searchAllHint": "У позадини претражује првих 1000 датотека са ове листе.",
+  "subtitleMissing.selectPage": "Изабери све датотеке на овој страници",
+  "subtitleMissing.selectFile": "Изабери {{name}}",
+  "subtitleMissing.columnFile": "Датотека",
+  "subtitleMissing.columnMissing": "Језици који недостају",
+  "subtitleMissing.stateSearchDue": "Претрага на чекању",
+  "subtitleMissing.stateNothingFound": "Још ништа није пронађено; поновна претрага {{time}}",
+  "subtitleMissing.selectionInvalid": "Изаберите од једне до 1000 датотека са ове листе.",
+  "subtitleMissing.alreadyRunning": "Претрага титлова је већ у току.",
+  "subtitle.titleProfileHeading": "Профил титлова",
+  "subtitle.titleProfileHelp": "Језици титлова који се траже за овај наслов.",
+  "subtitle.titleProfileFromLibrary": "Профил библиотеке",
+  "subtitle.titleProfileFromLibraryNamed": "Профил библиотеке ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Профил титлова није могао да се промени.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Ова листа је застарела. Учитајте је поново.",
 };
 
 export default sr;

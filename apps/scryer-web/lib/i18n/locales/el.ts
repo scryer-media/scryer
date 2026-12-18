@@ -16874,6 +16874,27 @@ const el: LocaleDictionary = {
     "Ο διακομιστής εικόνων δεν διαθέτει πλέον αυτό το εικαστικό. Επιλέξτε άλλο.",
   "titleArtwork.refusal.fetchFailed":
     "Δεν ήταν δυνατή η λήψη του εικαστικού αυτή τη στιγμή. Δεν άλλαξε τίποτα· δοκιμάστε ξανά σε λίγο.",
+  "wanted.tabSubtitles": "Υπότιτλοι",
+  "subtitleMissing.noItems": "Σε κανένα παρακολουθούμενο αρχείο δεν λείπει επιθυμητός υπότιτλος.",
+  "subtitleMissing.loadFailed": "Δεν ήταν δυνατή η φόρτωση των αρχείων χωρίς υπότιτλους.",
+  "subtitleMissing.totalCount": "Αρχεία χωρίς υπότιτλους: {{count}}",
+  "subtitleMissing.searchSelected": "Αναζήτηση επιλεγμένων ({{count}})",
+  "subtitleMissing.searchAll": "Αναζήτηση όλων",
+  "subtitleMissing.searchAllHint": "Αναζητά στο παρασκήνιο τα πρώτα 1000 αρχεία αυτής της λίστας.",
+  "subtitleMissing.selectPage": "Επιλογή όλων των αρχείων αυτής της σελίδας",
+  "subtitleMissing.selectFile": "Επιλογή {{name}}",
+  "subtitleMissing.columnFile": "Αρχείο",
+  "subtitleMissing.columnMissing": "Γλώσσες που λείπουν",
+  "subtitleMissing.stateSearchDue": "Αναζήτηση σε αναμονή",
+  "subtitleMissing.stateNothingFound": "Δεν βρέθηκε τίποτα ακόμη· νέα αναζήτηση {{time}}",
+  "subtitleMissing.selectionInvalid": "Επιλέξτε από ένα έως 1000 αρχεία από αυτή τη λίστα.",
+  "subtitleMissing.alreadyRunning": "Μια αναζήτηση υποτίτλων εκτελείται ήδη.",
+  "subtitle.titleProfileHeading": "Προφίλ υποτίτλων",
+  "subtitle.titleProfileHelp": "Οι γλώσσες υποτίτλων που αναζητούνται για αυτόν τον τίτλο.",
+  "subtitle.titleProfileFromLibrary": "Προφίλ της βιβλιοθήκης",
+  "subtitle.titleProfileFromLibraryNamed": "Προφίλ της βιβλιοθήκης ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Δεν ήταν δυνατή η αλλαγή του προφίλ υποτίτλων.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Αυτή η λίστα δεν είναι ενημερωμένη. Φορτώστε την ξανά.",
 };
 
 export default el;

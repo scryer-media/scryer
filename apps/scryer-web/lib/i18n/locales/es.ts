@@ -16787,6 +16787,27 @@ const es: LocaleDictionary = {
     "El servidor de imágenes ya no ofrece esa imagen. Elige otra.",
   "titleArtwork.refusal.fetchFailed":
     "No se pudo obtener esa imagen ahora mismo. No se ha cambiado nada; inténtalo de nuevo en un momento.",
+  "wanted.tabSubtitles": "Subtítulos",
+  "subtitleMissing.noItems": "A ningún archivo monitorizado le falta un subtítulo deseado.",
+  "subtitleMissing.loadFailed": "No se pudieron cargar los archivos sin subtítulos.",
+  "subtitleMissing.totalCount": "Archivos sin subtítulos: {{count}}",
+  "subtitleMissing.searchSelected": "Buscar seleccionados ({{count}})",
+  "subtitleMissing.searchAll": "Buscar todos",
+  "subtitleMissing.searchAllHint": "Busca en segundo plano los primeros 1000 archivos de esta lista.",
+  "subtitleMissing.selectPage": "Seleccionar todos los archivos de esta página",
+  "subtitleMissing.selectFile": "Seleccionar {{name}}",
+  "subtitleMissing.columnFile": "Archivo",
+  "subtitleMissing.columnMissing": "Idiomas que faltan",
+  "subtitleMissing.stateSearchDue": "Búsqueda pendiente",
+  "subtitleMissing.stateNothingFound": "Aún no se encontró nada; se buscará de nuevo {{time}}",
+  "subtitleMissing.selectionInvalid": "Selecciona entre uno y 1000 archivos de esta lista.",
+  "subtitleMissing.alreadyRunning": "Ya hay una búsqueda de subtítulos en curso.",
+  "subtitle.titleProfileHeading": "Perfil de subtítulos",
+  "subtitle.titleProfileHelp": "Los idiomas de subtítulos que se buscan para este título.",
+  "subtitle.titleProfileFromLibrary": "Perfil de la biblioteca",
+  "subtitle.titleProfileFromLibraryNamed": "Perfil de la biblioteca ({{name}})",
+  "subtitle.titleProfileSaveFailed": "No se pudo cambiar el perfil de subtítulos.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Esta lista está desactualizada. Vuelve a cargarla.",
 };
 
 export default es;

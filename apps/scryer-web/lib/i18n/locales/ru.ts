@@ -16671,6 +16671,27 @@ const ru: LocaleDictionary = {
     "Сервер изображений больше не отдаёт это изображение. Выберите другое.",
   "titleArtwork.refusal.fetchFailed":
     "Сейчас не удалось получить это изображение. Ничего не изменено; повторите попытку чуть позже.",
+  "wanted.tabSubtitles": "Субтитры",
+  "subtitleMissing.noItems": "Ни одному отслеживаемому файлу не нужны недостающие субтитры.",
+  "subtitleMissing.loadFailed": "Не удалось загрузить файлы без субтитров.",
+  "subtitleMissing.totalCount": "Файлы без субтитров: {{count}}",
+  "subtitleMissing.searchSelected": "Искать выбранные ({{count}})",
+  "subtitleMissing.searchAll": "Искать все",
+  "subtitleMissing.searchAllHint": "Ищет в фоне первые 1000 файлов этого списка.",
+  "subtitleMissing.selectPage": "Выбрать все файлы на этой странице",
+  "subtitleMissing.selectFile": "Выбрать {{name}}",
+  "subtitleMissing.columnFile": "Файл",
+  "subtitleMissing.columnMissing": "Недостающие языки",
+  "subtitleMissing.stateSearchDue": "Поиск ожидается",
+  "subtitleMissing.stateNothingFound": "Пока ничего не найдено; следующий поиск {{time}}",
+  "subtitleMissing.selectionInvalid": "Выберите от одного до 1000 файлов из этого списка.",
+  "subtitleMissing.alreadyRunning": "Поиск субтитров уже выполняется.",
+  "subtitle.titleProfileHeading": "Профиль субтитров",
+  "subtitle.titleProfileHelp": "Языки субтитров, которые ищутся для этого тайтла.",
+  "subtitle.titleProfileFromLibrary": "Профиль библиотеки",
+  "subtitle.titleProfileFromLibraryNamed": "Профиль библиотеки ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Не удалось изменить профиль субтитров.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Этот список устарел. Загрузите его заново.",
 };
 
 export default ru;

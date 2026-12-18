@@ -16536,6 +16536,27 @@ const hu: LocaleDictionary = {
     "A képkiszolgáló már nem szolgálja ki ezt a képet. Válasszon másikat.",
   "titleArtwork.refusal.fetchFailed":
     "A képet most nem sikerült letölteni. Semmi sem változott; próbálja újra kicsit később.",
+  "wanted.tabSubtitles": "Feliratok",
+  "subtitleMissing.noItems": "Egyik figyelt fájlból sem hiányzik kívánt felirat.",
+  "subtitleMissing.loadFailed": "A felirat nélküli fájlokat nem sikerült betölteni.",
+  "subtitleMissing.totalCount": "Felirat nélküli fájlok: {{count}}",
+  "subtitleMissing.searchSelected": "Kijelöltek keresése ({{count}})",
+  "subtitleMissing.searchAll": "Összes keresése",
+  "subtitleMissing.searchAllHint": "A háttérben keresi a lista első 1000 fájlját.",
+  "subtitleMissing.selectPage": "Az oldal összes fájljának kijelölése",
+  "subtitleMissing.selectFile": "{{name}} kijelölése",
+  "subtitleMissing.columnFile": "Fájl",
+  "subtitleMissing.columnMissing": "Hiányzó nyelvek",
+  "subtitleMissing.stateSearchDue": "Keresés esedékes",
+  "subtitleMissing.stateNothingFound": "Még nincs találat; újabb keresés: {{time}}",
+  "subtitleMissing.selectionInvalid": "Válasszon egy és 1000 közötti fájlt ebből a listából.",
+  "subtitleMissing.alreadyRunning": "Már fut egy feliratkeresés.",
+  "subtitle.titleProfileHeading": "Feliratprofil",
+  "subtitle.titleProfileHelp": "Az ehhez a címhez keresett feliratnyelvek.",
+  "subtitle.titleProfileFromLibrary": "A könyvtár profilja",
+  "subtitle.titleProfileFromLibraryNamed": "A könyvtár profilja ({{name}})",
+  "subtitle.titleProfileSaveFailed": "A feliratprofilt nem sikerült módosítani.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Ez a lista elavult. Töltse be újra.",
 };
 
 export default hu;

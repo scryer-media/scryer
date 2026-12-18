@@ -16729,6 +16729,27 @@ const de: LocaleDictionary = {
     "Der Bildserver liefert dieses Artwork nicht mehr aus. Wähle ein anderes.",
   "titleArtwork.refusal.fetchFailed":
     "Das Artwork konnte gerade nicht abgerufen werden. Nichts wurde geändert; versuche es gleich noch einmal.",
+  "wanted.tabSubtitles": "Untertitel",
+  "subtitleMissing.noItems": "Keiner überwachten Datei fehlt ein gewünschter Untertitel.",
+  "subtitleMissing.loadFailed": "Die Dateien ohne Untertitel konnten nicht geladen werden.",
+  "subtitleMissing.totalCount": "Dateien ohne Untertitel: {{count}}",
+  "subtitleMissing.searchSelected": "Auswahl durchsuchen ({{count}})",
+  "subtitleMissing.searchAll": "Alle durchsuchen",
+  "subtitleMissing.searchAllHint": "Durchsucht die ersten 1000 Dateien dieser Liste im Hintergrund.",
+  "subtitleMissing.selectPage": "Alle Dateien auf dieser Seite auswählen",
+  "subtitleMissing.selectFile": "{{name}} auswählen",
+  "subtitleMissing.columnFile": "Datei",
+  "subtitleMissing.columnMissing": "Fehlende Sprachen",
+  "subtitleMissing.stateSearchDue": "Suche fällig",
+  "subtitleMissing.stateNothingFound": "Noch nichts gefunden; nächste Suche {{time}}",
+  "subtitleMissing.selectionInvalid": "Wähle zwischen einer und 1000 Dateien aus dieser Liste.",
+  "subtitleMissing.alreadyRunning": "Eine Untertitelsuche läuft bereits.",
+  "subtitle.titleProfileHeading": "Untertitelprofil",
+  "subtitle.titleProfileHelp": "Die Untertitelsprachen, die für diesen Titel gesucht werden.",
+  "subtitle.titleProfileFromLibrary": "Profil der Bibliothek",
+  "subtitle.titleProfileFromLibraryNamed": "Profil der Bibliothek ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Das Untertitelprofil konnte nicht geändert werden.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Diese Liste ist veraltet. Lade sie neu.",
 };
 
 export default de;

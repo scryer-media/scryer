@@ -433,7 +433,8 @@ export const WantedContainer = memo(function WantedContainer({
     if (
       wantedSection !== "wanted" &&
       wantedSection !== "waiting" &&
-      wantedSection !== "cutoff"
+      wantedSection !== "cutoff" &&
+      wantedSection !== "subtitles"
     ) {
       return;
     }
@@ -442,7 +443,13 @@ export const WantedContainer = memo(function WantedContainer({
     void client
       .query(
         librariesQuery,
-        { facet: null, permission: "VIEW" },
+        {
+          facet: null,
+          // The subtitles list holds only libraries whose subtitles the
+          // viewer manages.
+          permission:
+            wantedSection === "subtitles" ? "MANAGE_SUBTITLES" : "VIEW",
+        },
         { requestPolicy: "network-only" },
       )
       .toPromise()

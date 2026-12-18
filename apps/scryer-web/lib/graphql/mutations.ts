@@ -3959,3 +3959,18 @@ export const clearTitleArtworkChoiceMutation = `mutation ClearTitleArtworkChoice
     id
   }
 }`;
+
+export const setTitleSubtitleLanguageProfileMutation = `mutation SetTitleSubtitleLanguageProfile($titleId: ID!, $profileId: ID) {
+  setTitleSubtitleLanguageProfile(titleId: $titleId, profileId: $profileId) {
+    titleId
+    assignedProfileId
+    effectiveProfileId
+  }
+}`;
+
+/** Queue a subtitle search for files of the Wanted subtitles list. */
+export const startSubtitleMissingSearchMutation = `mutation StartSubtitleMissingSearch($input: SubtitleMissingSearchInput!) {
+  startSubtitleMissingSearch(input: $input) {
+${JOB_RUN_FIELDS}
+  }
+}`;

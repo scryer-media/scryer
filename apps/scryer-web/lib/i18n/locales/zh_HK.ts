@@ -14877,6 +14877,27 @@ const zh_HK: LocaleDictionary = {
     "圖片伺服器已不再提供此圖片。請選擇其他圖片。",
   "titleArtwork.refusal.fetchFailed":
     "暫時無法取得此圖片。未有作出任何更改，請稍後再試。",
+  "wanted.tabSubtitles": "字幕",
+  "subtitleMissing.noItems": "沒有受監察的檔案缺少所需字幕。",
+  "subtitleMissing.loadFailed": "無法載入缺少字幕的檔案。",
+  "subtitleMissing.totalCount": "缺少字幕的檔案：{{count}}",
+  "subtitleMissing.searchSelected": "搜尋所選項目 ({{count}})",
+  "subtitleMissing.searchAll": "全部搜尋",
+  "subtitleMissing.searchAllHint": "在背景搜尋此清單的首 1000 個檔案。",
+  "subtitleMissing.selectPage": "選取此頁上的所有檔案",
+  "subtitleMissing.selectFile": "選取 {{name}}",
+  "subtitleMissing.columnFile": "檔案",
+  "subtitleMissing.columnMissing": "缺少的語言",
+  "subtitleMissing.stateSearchDue": "待搜尋",
+  "subtitleMissing.stateNothingFound": "尚未找到；下次搜尋 {{time}}",
+  "subtitleMissing.selectionInvalid": "請從此清單中選取 1 至 1000 個檔案。",
+  "subtitleMissing.alreadyRunning": "已有字幕搜尋批次正在執行。",
+  "subtitle.titleProfileHeading": "字幕設定檔",
+  "subtitle.titleProfileHelp": "為此作品搜尋的字幕語言。",
+  "subtitle.titleProfileFromLibrary": "媒體庫的設定檔",
+  "subtitle.titleProfileFromLibraryNamed": "媒體庫的設定檔 ({{name}})",
+  "subtitle.titleProfileSaveFailed": "無法更改字幕設定檔。",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "此清單已過時，請重新載入。",
 };
 
 export default zh_HK;

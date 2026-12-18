@@ -16688,6 +16688,27 @@ const pt_BR: LocaleDictionary = {
     "O servidor de imagens não fornece mais essa imagem. Escolha outra.",
   "titleArtwork.refusal.fetchFailed":
     "Não foi possível buscar essa imagem agora. Nada foi alterado; tente novamente em instantes.",
+  "wanted.tabSubtitles": "Legendas",
+  "subtitleMissing.noItems": "Nenhum arquivo monitorado está sem uma legenda desejada.",
+  "subtitleMissing.loadFailed": "Não foi possível carregar os arquivos sem legendas.",
+  "subtitleMissing.totalCount": "Arquivos sem legendas: {{count}}",
+  "subtitleMissing.searchSelected": "Buscar selecionados ({{count}})",
+  "subtitleMissing.searchAll": "Buscar todos",
+  "subtitleMissing.searchAllHint": "Busca em segundo plano os primeiros 1000 arquivos desta lista.",
+  "subtitleMissing.selectPage": "Selecionar todos os arquivos desta página",
+  "subtitleMissing.selectFile": "Selecionar {{name}}",
+  "subtitleMissing.columnFile": "Arquivo",
+  "subtitleMissing.columnMissing": "Idiomas ausentes",
+  "subtitleMissing.stateSearchDue": "Busca pendente",
+  "subtitleMissing.stateNothingFound": "Nada encontrado ainda; nova busca {{time}}",
+  "subtitleMissing.selectionInvalid": "Selecione de um a 1000 arquivos desta lista.",
+  "subtitleMissing.alreadyRunning": "Já há uma busca de legendas em andamento.",
+  "subtitle.titleProfileHeading": "Perfil de legendas",
+  "subtitle.titleProfileHelp": "Os idiomas de legenda buscados para este título.",
+  "subtitle.titleProfileFromLibrary": "Perfil da biblioteca",
+  "subtitle.titleProfileFromLibraryNamed": "Perfil da biblioteca ({{name}})",
+  "subtitle.titleProfileSaveFailed": "Não foi possível alterar o perfil de legendas.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Esta lista está desatualizada. Recarregue-a.",
 };
 
 export default pt_BR;
