@@ -2654,6 +2654,7 @@ async fn run_manual_import_beside_a_prior_import_recording_runs(
     ]);
     let payload = crate::import_workflow::ManualImportRequestPayload {
         requested_by_user_id: Some(actor.id),
+        requested_by_limit: None,
         title_id: Some(title.id),
         download_client_item_id: item_id.to_string(),
         client_id: Some(client_id.to_string()),
@@ -31461,6 +31462,7 @@ async fn queue_placeable_manual_import(fixture: &DispositionFixture) -> String {
     let import_id = queue_manual_import(fixture).await;
     let payload = crate::import_workflow::ManualImportRequestPayload {
         requested_by_user_id: Some(fixture.user.id.clone()),
+        requested_by_limit: None,
         title_id: Some(fixture.title.id.clone()),
         download_client_item_id: fixture.completed.download_client_item_id.clone(),
         client_id: Some(fixture.completed.client_id.clone()),

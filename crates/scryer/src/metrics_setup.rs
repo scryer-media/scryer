@@ -691,12 +691,17 @@ mod tests {
             let app = context.app.clone();
             let actor = actor.clone();
             async move {
+                let actor = app
+                    .attach_user_authorization(actor)
+                    .await
+                    .expect("owner authorization");
                 app.create_api_key(
                     &actor,
-                    CreateApiKey {
-                        label: "prometheus".into(),
-                        expiry: ApiKeyExpiryPreset::Never,
-                    },
+                    CreateApiKey::with_everything_held(
+                        "prometheus",
+                        ApiKeyExpiryPreset::Never,
+                        &actor,
+                    ),
                 )
                 .await
                 .expect("create API key")

@@ -237,6 +237,9 @@ struct PlannedConflict {
 struct ConflictTaskJournal {
     task: ConflictTask,
     actor_id: String,
+    /// A copy of the limit of the API key that confirmed the task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    actor_limit: Option<scryer_domain::PermissionSet>,
     plans: Vec<PlannedConflict>,
     next: usize,
     current_operation_id: Option<String>,
@@ -2282,6 +2285,7 @@ impl AppUseCase {
         let journal = ConflictTaskJournal {
             task: task.clone(),
             actor_id: actor.id.clone(),
+            actor_limit: crate::WorkOwner::of(actor).limit().cloned(),
             library_ids: plans
                 .iter()
                 .filter_map(|plan| plan.plan.header.source_library_id.clone())
@@ -2446,18 +2450,14 @@ impl AppUseCase {
         while journal.next < journal.plans.len() {
             let planned = journal.plans[journal.next].clone();
             let operation_id = format!("conflict:{}:{}", id, journal.next);
-            let actor = self
-                .services
-                .identity
-                .users
-                .get_by_id(&journal.actor_id)
-                .await?
-                .ok_or_else(|| {
-                    refused(
-                        refusal::NOT_FOUND,
-                        "The confirming account no longer exists",
-                    )
-                })?;
+            let owner = crate::WorkOwner::from_stored_user_id(Some(&journal.actor_id))
+                .with_limit(journal.actor_limit.clone());
+            let actor = self.caller_for_work(&owner).await?.ok_or_else(|| {
+                refused(
+                    refusal::NOT_FOUND,
+                    "The confirming account no longer exists",
+                )
+            })?;
             let attempt: AppResult<super::model::LocationOperationState> = async {
                 let library = planned
                     .plan

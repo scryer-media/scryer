@@ -381,34 +381,83 @@ pub fn group_draft_from_input(input: PermissionGroupInput) -> scryer_application
     scryer_application::GroupDraft {
         name: input.name,
         description: input.description.unwrap_or_default(),
-        permissions: scryer_domain::PermissionSet {
-            app: scryer_domain::AppPermissionMask::from_permissions(
-                input
-                    .app_permissions
-                    .into_iter()
-                    .map(AppPermissionValue::into_domain),
-            ),
-            all_libraries: scryer_domain::LibraryPermissionMask::from_permissions(
-                input
-                    .all_libraries_permissions
-                    .into_iter()
-                    .map(LibraryPermissionValue::into_domain),
-            ),
-            libraries: input
-                .library_permissions
+        permissions: permission_set_from_values(
+            input.app_permissions,
+            input.all_libraries_permissions,
+            input.library_permissions,
+        ),
+    }
+}
+
+/// An API key's permissions as the client sent them.
+pub fn api_key_permissions_from_input(
+    input: ApiKeyPermissionsInput,
+) -> scryer_domain::PermissionSet {
+    permission_set_from_values(
+        input.app_permissions,
+        input.all_libraries_permissions,
+        input.library_permissions,
+    )
+}
+
+fn permission_set_from_values(
+    app_permissions: Vec<AppPermissionValue>,
+    all_libraries_permissions: Vec<LibraryPermissionValue>,
+    library_permissions: Vec<LibraryPermissionGrantInput>,
+) -> scryer_domain::PermissionSet {
+    scryer_domain::PermissionSet {
+        app: scryer_domain::AppPermissionMask::from_permissions(
+            app_permissions
                 .into_iter()
-                .map(|grant| {
-                    (
-                        String::from(grant.library_id),
-                        scryer_domain::LibraryPermissionMask::from_permissions(
-                            grant
-                                .permissions
-                                .into_iter()
-                                .map(LibraryPermissionValue::into_domain),
-                        ),
-                    )
-                })
-                .collect(),
-        },
+                .map(AppPermissionValue::into_domain),
+        ),
+        all_libraries: scryer_domain::LibraryPermissionMask::from_permissions(
+            all_libraries_permissions
+                .into_iter()
+                .map(LibraryPermissionValue::into_domain),
+        ),
+        libraries: library_permissions
+            .into_iter()
+            .map(|grant| {
+                (
+                    String::from(grant.library_id),
+                    scryer_domain::LibraryPermissionMask::from_permissions(
+                        grant
+                            .permissions
+                            .into_iter()
+                            .map(LibraryPermissionValue::into_domain),
+                    ),
+                )
+            })
+            .collect(),
+    }
+}
+
+/// An API key's non-secret metadata, with the permissions a limited key
+/// holds.
+pub fn from_api_key(key: scryer_application::ApiKeySummary, owner_username: &str) -> ApiKeyPayload {
+    let (access_kind, permissions) = match key.access {
+        scryer_application::ApiKeyAccess::Full => (
+            ApiKeyAccessKindValue::Full,
+            scryer_domain::PermissionSet::default(),
+        ),
+        scryer_application::ApiKeyAccess::Limited(permissions) => {
+            (ApiKeyAccessKindValue::Limited, permissions)
+        }
+    };
+    ApiKeyPayload {
+        id: key.id.into(),
+        actor: format!("api ({}) obo {owner_username}", key.label),
+        label: key.label,
+        expires_at: key.expires_at,
+        revoked_at: key.revoked_at,
+        last_used_at: key.last_used_at,
+        created_at: key.created_at,
+        provisioning_source: key.provisioning_source.as_str().to_owned(),
+        access_kind,
+        mcp_access: key.mcp_access,
+        app_permissions: app_permission_values(permissions.app),
+        all_libraries_permissions: library_permission_values(permissions.all_libraries),
+        library_permissions: library_grant_payloads(permissions.libraries),
     }
 }

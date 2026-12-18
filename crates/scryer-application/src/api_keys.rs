@@ -6,7 +6,9 @@ use chrono::{Duration, Utc};
 use scryer_domain::{ActorCapability, Id, User};
 use std::collections::HashSet;
 
-use crate::{ApiKeyProvisioningSource, ApiKeyRecord, AppError, AppResult, AppUseCase};
+use crate::{
+    ApiKeyAccess, ApiKeyProvisioningSource, ApiKeyRecord, AppError, AppResult, AppUseCase,
+};
 
 pub const API_KEY_PREFIX: &str = "ska";
 const API_KEY_LOOKUP_BYTES: usize = 16;
@@ -36,6 +38,65 @@ impl ApiKeyExpiryPreset {
 pub struct CreateApiKey {
     pub label: String,
     pub expiry: ApiKeyExpiryPreset,
+    /// What the key may do, from what its owner holds. Every new key is
+    /// limited to its own set.
+    pub permissions: scryer_domain::PermissionSet,
+    /// Whether the key may use the MCP endpoint.
+    pub mcp_access: bool,
+}
+
+impl CreateApiKey {
+    /// A key given everything a key may hold, as the "select everything"
+    /// choice does: every application permission except those never on a
+    /// key, every library permission on every library, and MCP use. It still
+    /// holds no more than its owner.
+    pub fn with_everything_offered(label: impl Into<String>, expiry: ApiKeyExpiryPreset) -> Self {
+        use scryer_domain::{AppPermissionMask, LibraryPermission, LibraryPermissionMask};
+        Self {
+            label: label.into(),
+            expiry,
+            permissions: scryer_domain::PermissionSet {
+                app: AppPermissionMask::from_bits_retain(
+                    AppPermissionMask::ALL.bits() & !crate::identity::never_on_a_key().bits(),
+                ),
+                all_libraries: LibraryPermissionMask::from_permissions([
+                    LibraryPermission::View,
+                    LibraryPermission::ManageTitles,
+                    LibraryPermission::ResolveImports,
+                    LibraryPermission::ManageLibrary,
+                    LibraryPermission::Request,
+                    LibraryPermission::AutoApproveRequests,
+                    LibraryPermission::ManageSubtitles,
+                ]),
+                libraries: Default::default(),
+            },
+            mcp_access: true,
+        }
+    }
+
+    /// A key given everything `owner` holds now, with MCP use.
+    pub fn with_everything_held(
+        label: impl Into<String>,
+        expiry: ApiKeyExpiryPreset,
+        owner: &scryer_domain::User,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            expiry,
+            permissions: crate::identity::everything_held_by(owner),
+            mcp_access: true,
+        }
+    }
+}
+
+/// A change to what one of the owner's keys may do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UpdateApiKeyAccess {
+    pub id: String,
+    /// The key's new set. A full access key given one becomes limited, and
+    /// stays limited. `None` keeps the key's access as it is.
+    pub permissions: Option<scryer_domain::PermissionSet>,
+    pub mcp_access: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,6 +108,8 @@ pub struct ApiKeySummary {
     pub last_used_at: Option<chrono::DateTime<Utc>>,
     pub created_at: chrono::DateTime<Utc>,
     pub provisioning_source: ApiKeyProvisioningSource,
+    pub access: ApiKeyAccess,
+    pub mcp_access: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,6 +123,8 @@ pub struct ApiKeyAuthentication {
     pub user: User,
     pub key_id: String,
     pub key_label: String,
+    pub access: crate::ApiKeyAccess,
+    pub mcp_access: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -93,6 +158,9 @@ impl AppUseCase {
             .await?;
         self.ensure_api_key_owner_is_eligible(actor).await?;
         let label = validate_api_key_label(input.label)?;
+        let permissions = self
+            .checked_key_permissions(actor, input.permissions)
+            .await?;
         let (lookup_id, secret) = generate_api_key_material()?;
         let now = Utc::now();
         let record = ApiKeyRecord {
@@ -106,12 +174,51 @@ impl AppUseCase {
             last_used_at: None,
             created_at: now,
             provisioning_source: ApiKeyProvisioningSource::User,
+            access: ApiKeyAccess::Limited(permissions),
+            mcp_access: input.mcp_access,
         };
         let record = self.services.identity.oauth.create_api_key(record).await?;
         Ok(CreatedApiKey {
             api_key: api_key_summary(record)?,
             raw_key: format!("{API_KEY_PREFIX}_{lookup_id}.{secret}"),
         })
+    }
+
+    /// Change what one of the actor's own keys may do. A key made from the
+    /// development environment variable is managed there and refused.
+    pub async fn update_api_key_access(
+        &self,
+        actor: &User,
+        input: UpdateApiKeyAccess,
+    ) -> AppResult<ApiKeySummary> {
+        self.require_actor_capability(actor, ActorCapability::ManageOwnAccount)
+            .await?;
+        let keys = self
+            .services
+            .identity
+            .oauth
+            .list_api_keys(&actor.id)
+            .await?;
+        let Some(current) = keys.into_iter().find(|key| key.id == input.id) else {
+            return Err(api_key_not_found());
+        };
+        if current.provisioning_source == ApiKeyProvisioningSource::Environment {
+            return Err(AppError::validation_refused(crate::error_reasons::api_keys::ENVIRONMENT_SEEDED_API_KEYS_MANAGED_SCRYER_DEV_API_KEYS, "environment-seeded API keys are managed by SCRYER_DEV_API_KEYS"));
+        }
+        let access = match input.permissions {
+            Some(permissions) => {
+                ApiKeyAccess::Limited(self.checked_key_permissions(actor, permissions).await?)
+            }
+            None => current.access,
+        };
+        let record = self
+            .services
+            .identity
+            .oauth
+            .set_api_key_access(&input.id, &actor.id, access, input.mcp_access)
+            .await?
+            .ok_or_else(api_key_not_found)?;
+        api_key_summary(record)
     }
 
     pub async fn revoke_api_key(&self, actor: &User, id: &str) -> AppResult<bool> {
@@ -196,6 +303,8 @@ impl AppUseCase {
                     last_used_at: existing.last_used_at,
                     created_at: existing.created_at,
                     provisioning_source: ApiKeyProvisioningSource::Environment,
+                    access: ApiKeyAccess::Full,
+                    mcp_access: true,
                 },
                 None => ApiKeyRecord {
                     id: Id::new().0,
@@ -208,6 +317,8 @@ impl AppUseCase {
                     last_used_at: None,
                     created_at: now,
                     provisioning_source: ApiKeyProvisioningSource::Environment,
+                    access: ApiKeyAccess::Full,
+                    mcp_access: true,
                 },
             };
             records.push(record);
@@ -276,7 +387,16 @@ fn api_key_summary(record: ApiKeyRecord) -> AppResult<ApiKeySummary> {
         last_used_at: record.last_used_at,
         created_at: record.created_at,
         provisioning_source: record.provisioning_source,
+        access: record.access,
+        mcp_access: record.mcp_access,
     })
+}
+
+fn api_key_not_found() -> AppError {
+    AppError::validation_refused(
+        crate::error_reasons::api_keys::NOT_FOUND,
+        "you have no active API key with this id",
+    )
 }
 
 pub fn parse_api_key(raw_key: &str) -> Option<(String, String)> {

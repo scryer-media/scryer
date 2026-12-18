@@ -404,6 +404,50 @@ pub struct CreateMyApiKeyInput {
     pub label: String,
     /// Expiration policy. Omission uses 90 days.
     pub expiry: Option<ApiKeyExpiryPresetValue>,
+    /// What the key may do, chosen from what its owner holds. A key never
+    /// does more than its owner can do at the time of the request. Omission
+    /// gives the key no permissions.
+    pub permissions: Option<ApiKeyPermissionsInput>,
+    /// Whether the key may use the MCP endpoint. Omission means it may not.
+    #[graphql(default)]
+    pub mcp_access: bool,
+}
+
+/// The permissions an API key holds.
+#[derive(InputObject)]
+pub struct ApiKeyPermissionsInput {
+    /// Application-wide permissions. Manage Users and Manage Permissions
+    /// are never given to a key.
+    pub app_permissions: Vec<AppPermissionValue>,
+    /// Library permissions on every library, including libraries created
+    /// later.
+    pub all_libraries_permissions: Vec<LibraryPermissionValue>,
+    /// Library permissions on chosen libraries.
+    pub library_permissions: Vec<LibraryPermissionGrantInput>,
+}
+
+/// A change to what one of the actor's API keys may do.
+#[derive(InputObject)]
+pub struct UpdateMyApiKeyAccessInput {
+    /// API-key record ID.
+    pub id: ID,
+    /// The key's new permissions. A full access key given permissions
+    /// becomes limited and cannot become full again. Omission keeps the
+    /// key's permissions as they are.
+    pub permissions: Option<ApiKeyPermissionsInput>,
+    /// Whether the key may use the MCP endpoint.
+    pub mcp_access: bool,
+}
+
+/// How much of its owner's access an API key carries.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum ApiKeyAccessKindValue {
+    /// Everything its owner may do. Only keys made before keys held their
+    /// own permissions, and keys from the development environment variable.
+    Full,
+    /// Only the permissions chosen for the key that its owner still holds.
+    Limited,
 }
 
 /// Non-secret API-key metadata.
@@ -425,6 +469,19 @@ pub struct ApiKeyPayload {
     pub created_at: DateTime<Utc>,
     /// Provisioning source (`user` or `environment`).
     pub provisioning_source: String,
+    /// Whether the key carries its owner's full access or only its own
+    /// permissions.
+    pub access_kind: ApiKeyAccessKindValue,
+    /// Whether the key may use the MCP endpoint.
+    pub mcp_access: bool,
+    /// Application-wide permissions of a limited key; empty for a full
+    /// access key.
+    pub app_permissions: Vec<AppPermissionValue>,
+    /// Library permissions a limited key holds on every library; empty for
+    /// a full access key.
+    pub all_libraries_permissions: Vec<LibraryPermissionValue>,
+    /// Library permissions a limited key holds on chosen libraries.
+    pub library_permissions: Vec<UserLibraryPermissionGrantPayload>,
 }
 
 /// Creation result. `apiKey` is shown once and must be stored by the caller.

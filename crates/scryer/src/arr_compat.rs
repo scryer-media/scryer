@@ -546,10 +546,10 @@ mod tests {
                 .app
                 .create_api_key(
                     &admin,
-                    scryer_application::CreateApiKey {
-                        label: "Fixture".into(),
-                        expiry: scryer_application::ApiKeyExpiryPreset::Never,
-                    },
+                    scryer_application::CreateApiKey::with_everything_offered(
+                        "Fixture",
+                        scryer_application::ApiKeyExpiryPreset::Never,
+                    ),
                 )
                 .await
                 .unwrap();
@@ -604,9 +604,7 @@ mod tests {
             let context = TestContext::new().await;
             let admin = context.app.find_or_create_default_user().await.unwrap();
             let (scopes, _) = duplicate_library_fixture(&context, &admin).await;
-            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey {
-                label: "Scoped fixture".into(), expiry: scryer_application::ApiKeyExpiryPreset::Never,
-            }).await.unwrap();
+            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey::with_everything_offered("Scoped fixture", scryer_application::ApiKeyExpiryPreset::Never)).await.unwrap();
             let router = test_router(&context);
             for (flavor, scope, list) in [("radarr", "RADARR_PRIMARY", "movie"), ("sonarr", "SONARR_PRIMARY", "series")] {
                 let id = scopes[scope].as_str().unwrap();
@@ -775,9 +773,7 @@ mod tests {
                 .expect("supply the isolated application driver");
             let context = TestContext::new().await;
             let admin = context.app.find_or_create_default_user().await.unwrap();
-            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey {
-                label: "Autobrr fixture".into(), expiry: scryer_application::ApiKeyExpiryPreset::Never,
-            }).await.unwrap();
+            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey::with_everything_offered("Autobrr fixture", scryer_application::ApiKeyExpiryPreset::Never)).await.unwrap();
             let jobs = Arc::new(Mutex::new(Vec::<Value>::new()));
             let jobs_rpc = jobs.clone();
             let unexpected_rpc = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -868,7 +864,7 @@ mod tests {
         tokio::time::timeout(std::time::Duration::from_mins(2), async {
             let context = TestContext::new().await;
             let admin = context.app.find_or_create_default_user().await.unwrap();
-            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey { label:"Fixture".into(), expiry:scryer_application::ApiKeyExpiryPreset::Never }).await.unwrap();
+            let key = context.app.create_api_key(&admin, scryer_application::CreateApiKey::with_everything_offered("Fixture", scryer_application::ApiKeyExpiryPreset::Never)).await.unwrap();
             for number in 0..301 {
                 context.app.add_title(&admin, scryer_domain::NewTitle { name:format!("Catalog Movie {number:04}"), facet:MediaFacet::Movie, monitored:number % 2 == 0, ..Default::default() }).await.unwrap();
             }
@@ -912,10 +908,10 @@ mod tests {
                 .app
                 .create_api_key(
                     &admin,
-                    scryer_application::CreateApiKey {
-                        label: "Fixture".into(),
-                        expiry: scryer_application::ApiKeyExpiryPreset::Never,
-                    },
+                    scryer_application::CreateApiKey::with_everything_offered(
+                        "Fixture",
+                        scryer_application::ApiKeyExpiryPreset::Never,
+                    ),
                 )
                 .await
                 .unwrap();

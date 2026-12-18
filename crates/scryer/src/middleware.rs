@@ -2485,6 +2485,11 @@ impl ApiKeyCaller {
     pub(crate) fn api_key_id(&self) -> Option<&str> {
         self.actor.api_key_id.as_deref()
     }
+
+    /// Whether the key's owner allowed it to use the MCP endpoint.
+    pub(crate) fn mcp_access(&self) -> bool {
+        self.actor.mcp_access
+    }
 }
 
 /// Why a request could not be admitted as an API-key caller.
@@ -2897,6 +2902,7 @@ pub(crate) struct ResolvedActor {
     pub(crate) token_claims: AuthenticatedTokenClaims,
     source: ResolvedActorSource,
     api_key_id: Option<String>,
+    mcp_access: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -3257,6 +3263,7 @@ impl From<IdentifiedCaller> for ResolvedActor {
             token_claims: caller.token_claims,
             source,
             api_key_id: caller.api_key_id,
+            mcp_access: caller.mcp_access,
         }
     }
 }
@@ -3288,8 +3295,13 @@ mod test_callers {
             }
         };
         let mut actor = ResolvedActor::from(
-            app.admit_caller(user, token_claims, caller, api_key_id)
-                .await?,
+            app.admit_caller(
+                user,
+                token_claims,
+                caller,
+                api_key_id.map(scryer_application::AdmittedKey::full),
+            )
+            .await?,
         );
         actor.source = source;
         Ok(actor)
@@ -4511,13 +4523,25 @@ mod tests {
             .app
             .create_api_key(
                 &admin,
-                scryer_application::CreateApiKey {
-                    label: "local integration".into(),
-                    expiry: scryer_application::ApiKeyExpiryPreset::Never,
-                },
+                scryer_application::CreateApiKey::with_everything_offered(
+                    "local integration",
+                    scryer_application::ApiKeyExpiryPreset::Never,
+                ),
             )
             .await
             .expect("create API key");
+        // A full access key, as a key made before key permissions is: even
+        // it must not pass configuration MFA step-up below.
+        sqlx::query("UPDATE api_keys SET access_kind = 'full' WHERE id = ?")
+            .bind(&created.api_key.id)
+            .execute(context.db.pool())
+            .await
+            .expect("make the key full access");
+        sqlx::query("DELETE FROM permission_sets WHERE api_key_id = ?")
+            .bind(&created.api_key.id)
+            .execute(context.db.pool())
+            .await
+            .expect("drop the key's set");
         let mut headers = HeaderMap::new();
         headers.insert(
             header::AUTHORIZATION,
@@ -4914,10 +4938,10 @@ mod tests {
             .app
             .create_api_key(
                 &admin,
-                scryer_application::CreateApiKey {
-                    label: "WebSocket refusal fixture".into(),
-                    expiry: scryer_application::ApiKeyExpiryPreset::Never,
-                },
+                scryer_application::CreateApiKey::with_everything_offered(
+                    "WebSocket refusal fixture",
+                    scryer_application::ApiKeyExpiryPreset::Never,
+                ),
             )
             .await
             .expect("isolated API key");
@@ -4981,10 +5005,7 @@ mod tests {
         tokio::time::timeout(Duration::from_mins(1), async {
             let context = common::TestContext::new().await;
             let admin = context.app.find_or_create_default_user().await.expect("administrator");
-            let api_key = context.app.create_api_key(&admin, scryer_application::CreateApiKey {
-                label: "origin boundary".into(),
-                expiry: scryer_application::ApiKeyExpiryPreset::Never,
-            }).await.expect("API key");
+            let api_key = context.app.create_api_key(&admin, scryer_application::CreateApiKey::with_everything_offered("origin boundary", scryer_application::ApiKeyExpiryPreset::Never)).await.expect("API key");
             crate::settings_bootstrap::seed_service_setting_definitions(context.settings_store.clone())
                 .await
                 .expect("seed setting definitions");
@@ -6113,6 +6134,7 @@ mod tests {
             token_claims: AuthenticatedTokenClaims::default(),
             source: ResolvedActorSource::AuthlessDefault,
             api_key_id: None,
+            mcp_access: false,
         }
     }
 

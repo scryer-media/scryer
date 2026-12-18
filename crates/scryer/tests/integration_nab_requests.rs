@@ -196,10 +196,10 @@ async fn keys_do_not_cross_protocol_grants_and_revocation_applies_to_both_routes
         .app
         .create_api_key(
             &actor,
-            scryer_application::CreateApiKey {
-                label: "Personal fixture".into(),
-                expiry: scryer_application::ApiKeyExpiryPreset::Days30,
-            },
+            scryer_application::CreateApiKey::with_everything_offered(
+                "Personal fixture",
+                scryer_application::ApiKeyExpiryPreset::Days30,
+            ),
         )
         .await
         .unwrap();

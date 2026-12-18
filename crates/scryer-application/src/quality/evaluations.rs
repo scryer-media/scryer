@@ -87,17 +87,12 @@ impl AppUseCase {
         // Jobs may outlive the request's authorization snapshot.
         let fresh_actor;
         let actor = if manage {
-            fresh_actor = self
-                .caller_for_work(&crate::WorkOwner::User {
-                    user_id: actor.id.clone(),
-                })
-                .await?
-                .ok_or_else(|| {
-                    AppError::unauthorized_reason(
-                        crate::error_reasons::quality::SCORE_REFRESH_USER_NO_LONGER_EXISTS,
-                        "score refresh user no longer exists",
-                    )
-                })?;
+            fresh_actor = self.refreshed_caller(actor).await?.ok_or_else(|| {
+                AppError::unauthorized_reason(
+                    crate::error_reasons::quality::SCORE_REFRESH_USER_NO_LONGER_EXISTS,
+                    "score refresh user no longer exists",
+                )
+            })?;
             &fresh_actor
         } else {
             actor

@@ -556,6 +556,13 @@ pub(super) async fn confirm_media_issue(
     // operator now confirms.
     let review_args = vec![
         SqlArg::OptText(confirm.reviewer_user_id.map(str::to_string)),
+        SqlArg::OptText(
+            confirm
+                .reviewer_limit
+                .map(serde_json::to_string)
+                .transpose()
+                .map_err(|error| AppError::Repository(error.to_string()))?,
+        ),
         now.clone(),
         SqlArg::Text(confirm.remediation.as_str().to_string()),
         SqlArg::Text(execution_status.as_str().to_string()),
@@ -594,6 +601,7 @@ pub(super) async fn confirm_media_issue(
                 "UPDATE media_issues
                     SET status = 'approved',
                         reviewed_by_user_id = COALESCE({}, reviewed_by_user_id),
+                        reviewed_by_limit_json = {},
                         reviewed_at = {},
                         authorized_remediation = {},
                         execution_status = {},
@@ -884,7 +892,7 @@ pub(super) async fn interrupted_media_issue_recycles(
     // resume it is an empty index read.
     SqlRuntime::fetch_all(
         datastore.read_exec(),
-        "SELECT id, reviewed_by_user_id, recycle_preview_fingerprint
+        "SELECT id, reviewed_by_user_id, reviewed_by_limit_json, recycle_preview_fingerprint
            FROM media_issues
           WHERE execution_status = 'recycling'
             AND status = 'approved'
@@ -901,6 +909,11 @@ pub(super) async fn interrupted_media_issue_recycles(
         Ok(MediaIssueRecycleIntent {
             issue_id: row.text("id")?,
             actor_id: row.text("reviewed_by_user_id")?,
+            actor_limit: row
+                .opt_text("reviewed_by_limit_json")?
+                .map(|json| serde_json::from_str(&json))
+                .transpose()
+                .map_err(|error| AppError::Repository(error.to_string()))?,
             preview_fingerprint: row.text("recycle_preview_fingerprint")?,
         })
     })
@@ -1081,6 +1094,7 @@ mod tests {
                 .confirm_media_issue(ConfirmMediaIssue {
                     issue_id: &issue.id,
                     reviewer_user_id: Some("user-1"),
+                    reviewer_limit: None,
                     remediation: MediaIssueRemediation::MarkBad,
                     title_id: TITLE,
                     content: &content(),

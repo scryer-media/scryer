@@ -4813,6 +4813,33 @@ impl ApiKeyProvisioningSource {
     }
 }
 
+/// What an API key may do. A full key acts with all of its owner's
+/// permissions; a limited key holds a set of its own and acts only with
+/// what both allow.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ApiKeyAccess {
+    Full,
+    Limited(scryer_domain::PermissionSet),
+}
+
+impl ApiKeyAccess {
+    /// The stored `access_kind`.
+    pub fn kind_str(&self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Limited(_) => "limited",
+        }
+    }
+
+    /// The key's own set, for a limited key.
+    pub fn limit(&self) -> Option<&scryer_domain::PermissionSet> {
+        match self {
+            Self::Full => None,
+            Self::Limited(set) => Some(set),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ApiKeyRecord {
     pub id: String,
@@ -4825,6 +4852,9 @@ pub struct ApiKeyRecord {
     pub last_used_at: Option<chrono::DateTime<chrono::Utc>>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub provisioning_source: ApiKeyProvisioningSource,
+    pub access: ApiKeyAccess,
+    /// Whether the key may call the MCP endpoint.
+    pub mcp_access: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

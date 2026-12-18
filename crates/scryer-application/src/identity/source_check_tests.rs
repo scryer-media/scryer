@@ -66,6 +66,9 @@ const RULES: &[(&str, &str)] = &[
         "changes access without the guard",
         r"\baccess\s*\.apply_access_change\(",
     ),
+    ("sets an API key's limit", r"\bset_key_limit\("),
+    ("sets an API key's limit", r"\bapply_key_limit\("),
+    ("reads an API key's limit", r"\bcaller\s*\.limit\b"),
 ];
 
 /// Files outside the module that may do one thing on the list, and why.

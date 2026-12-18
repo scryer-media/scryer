@@ -884,6 +884,17 @@ impl CallerIdentity {
     }
 }
 
+/// The caller a [`User`] acts as: who it is, and the limit its credential
+/// puts on its owner's permissions. Set by the identity module only.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CallerState {
+    pub identity: CallerIdentity,
+    /// The permissions an API key was given, expanded. The caller holds only
+    /// what both its owner and this set allow. `None` for every other
+    /// caller and for an API key with full access.
+    pub limit: Option<std::sync::Arc<PermissionSet>>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryGrant {
     pub user_id: String,
@@ -903,11 +914,11 @@ pub struct UserAuthorization {
     #[serde(default)]
     pub login_status: UserLoginStatus,
     pub loaded: bool,
-    /// Who the caller is, set by the identity module; read through
-    /// `User::caller`. Never stored or sent: a deserialized value always
-    /// starts as the default.
+    /// Who the caller is and any limit on it, set by the identity module;
+    /// read through `User::caller` and `User::permission_limit`. Never
+    /// stored or sent: a deserialized value always starts as the default.
     #[serde(skip)]
-    pub caller: CallerIdentity,
+    pub caller: CallerState,
 }
 
 impl Default for UserAuthorization {
@@ -919,7 +930,7 @@ impl Default for UserAuthorization {
             actor_capabilities: ActorCapabilityMask::NONE,
             login_status: UserLoginStatus::Enabled,
             loaded: false,
-            caller: CallerIdentity::default(),
+            caller: CallerState::default(),
         }
     }
 }
@@ -947,7 +958,7 @@ impl UserAuthorization {
             actor_capabilities: ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: UserLoginStatus::Enabled,
             loaded: true,
-            caller: CallerIdentity::default(),
+            caller: CallerState::default(),
         }
     }
 
@@ -8911,12 +8922,18 @@ impl User {
 
     /// Who this caller is and how it was authenticated.
     pub const fn caller(&self) -> CallerIdentity {
-        self.authorization.caller
+        self.authorization.caller.identity
     }
 
     /// Records who this caller is. Only the identity module calls this.
     pub fn set_caller(&mut self, caller: CallerIdentity) {
-        self.authorization.caller = caller;
+        self.authorization.caller.identity = caller;
+    }
+
+    /// The limit this caller's credential puts on its owner's permissions,
+    /// expanded. `None` when there is none.
+    pub fn permission_limit(&self) -> Option<&PermissionSet> {
+        self.authorization.caller.limit.as_deref()
     }
 
     pub fn new_admin(username: impl Into<String>) -> Self {
@@ -8938,7 +8955,10 @@ impl User {
             password_change_required: false,
             account_kind: UserAccountKind::Local,
             authorization: UserAuthorization {
-                caller: CallerIdentity::SCRYER,
+                caller: CallerState {
+                    identity: CallerIdentity::SCRYER,
+                    limit: None,
+                },
                 ..UserAuthorization::full_admin()
             },
         }
@@ -10194,6 +10214,7 @@ mod tests {
         fn a_deserialized_user_never_carries_a_caller_kind() {
             let mut user = User::new_admin("stored-account");
             user.set_caller(CallerIdentity::SCRYER);
+            user.authorization.caller.limit = Some(std::sync::Arc::new(Default::default()));
             let mut json = serde_json::to_value(&user).expect("serialize user");
             assert!(
                 json["authorization"].get("caller").is_none(),
@@ -10210,6 +10231,7 @@ mod tests {
                 read.caller().authentication,
                 CallerAuthentication::StoredAccount
             );
+            assert!(read.permission_limit().is_none(), "nor is a key's limit");
         }
     }
 

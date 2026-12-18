@@ -76,7 +76,7 @@ fn build_authorization(sets: &UserPermissionSets) -> UserAuthorization {
     }
 }
 
-fn permission_allows_app_library_override(permission: LibraryPermission) -> bool {
+pub(super) fn permission_allows_app_library_override(permission: LibraryPermission) -> bool {
     !matches!(
         permission,
         LibraryPermission::Request
@@ -103,7 +103,8 @@ pub(crate) fn effective_library_permission(
         || (authorization
             .app
             .contains(AppPermissionMask::MANAGE_CATALOG_SETTINGS)
-            && permission_allows_app_library_override(permission))
+            && permission_allows_app_library_override(permission)
+            && super::key_limits::limit_allows_library(authorization, library_id, permission))
 }
 
 /// Whether `allowed` holds for some library: one granted by name, or any
@@ -179,10 +180,14 @@ pub(crate) fn privileged_library_access(
 ) -> bool {
     effective_library_permission(authorization, library_id, LibraryPermission::ManageTitles)
         || effective_library_permission(authorization, library_id, LibraryPermission::ManageLibrary)
-        || authorization.has_any_app_permission(AppPermissionMask::from_permissions([
+        || (authorization.has_any_app_permission(AppPermissionMask::from_permissions([
             AppPermission::ManageSystemSettings,
             AppPermission::ManageCatalogSettings,
-        ]))
+        ])) && super::key_limits::limit_allows_library(
+            authorization,
+            library_id,
+            LibraryPermission::View,
+        ))
 }
 
 fn default_library_ids(facet: Option<MediaFacet>) -> Vec<String> {
@@ -235,11 +240,25 @@ impl AppUseCase {
             .into_iter()
             .map(|mut user| {
                 let login_status = user.login_status();
-                let caller = user.caller();
+                let caller = std::mem::take(&mut user.authorization.caller);
                 user.authorization =
                     build_authorization(&sets.remove(&user.id).unwrap_or_default());
                 user.set_login_status(login_status);
-                user.set_caller(caller);
+                // A reload keeps what the caller's kind and credential take
+                // away, so code that loads the owner again cannot drop it.
+                if let Some(limit) = caller.limit.as_deref() {
+                    super::key_limits::apply_key_limit(&mut user.authorization, limit);
+                }
+                match caller.identity.kind {
+                    scryer_domain::CallerKind::ApiKey => {
+                        super::restrict_to_api_key_access(&mut user)
+                    }
+                    scryer_domain::CallerKind::OAuthClient => {
+                        super::restrict_to_oauth_access(&mut user)
+                    }
+                    _ => {}
+                }
+                user.authorization.caller = caller;
                 user
             })
             .collect())
@@ -262,11 +281,11 @@ impl AppUseCase {
         permission: AppPermission,
     ) -> AppResult<()> {
         let authorization = self.authorization_for_actor(actor).await?;
-        if authorization
-            .app
-            .contains(AppPermissionMask::from_permission(permission))
-        {
+        let required = AppPermissionMask::from_permission(permission);
+        if authorization.app.contains(required) {
             Ok(())
+        } else if super::key_limits::limit_refuses_app(&authorization, required) {
+            Err(super::key_limits::outside_key_permissions())
         } else {
             Err(AppError::unauthorized_reason(
                 crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
@@ -341,11 +360,11 @@ impl AppUseCase {
         library_id: &str,
         permission: LibraryPermission,
     ) -> AppResult<()> {
-        if self
-            .has_library_permission(actor, library_id, permission)
-            .await?
-        {
+        let authorization = self.authorization_for_actor(actor).await?;
+        if effective_library_permission(&authorization, library_id, permission) {
             Ok(())
+        } else if !super::key_limits::limit_allows_library(&authorization, library_id, permission) {
+            Err(super::key_limits::outside_key_permissions())
         } else {
             Err(AppError::unauthorized_reason(
                 crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,

@@ -102,10 +102,10 @@ async fn an_api_key_identifies_an_api_key_caller() {
         .app
         .create_api_key(
             &admin,
-            scryer_application::CreateApiKey {
-                label: "caller kinds".into(),
-                expiry: scryer_application::ApiKeyExpiryPreset::Never,
-            },
+            scryer_application::CreateApiKey::with_everything_offered(
+                "caller kinds",
+                scryer_application::ApiKeyExpiryPreset::Never,
+            ),
         )
         .await
         .unwrap();
@@ -369,6 +369,12 @@ async fn an_api_key_does_not_read_stored_permissions() {
             scryer_application::CreateApiKey {
                 label: "stored permissions".into(),
                 expiry: scryer_application::ApiKeyExpiryPreset::Never,
+                permissions: scryer_domain::PermissionSet {
+                    app: AppPermissionMask::MANAGE_LISTS,
+                    all_libraries: scryer_domain::LibraryPermissionMask::VIEW,
+                    ..Default::default()
+                },
+                mcp_access: false,
             },
         )
         .await

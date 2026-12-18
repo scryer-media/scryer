@@ -8,6 +8,8 @@ mod common;
 mod account_auth_users;
 #[path = "integration_graphql/activity_history.rs"]
 mod activity_history;
+#[path = "integration_graphql/api_key_permissions.rs"]
+mod api_key_permissions;
 #[path = "integration_graphql/auth_runtime_passkeys.rs"]
 mod auth_runtime_passkeys;
 #[path = "integration_graphql/backups.rs"]

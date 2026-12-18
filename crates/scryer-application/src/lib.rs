@@ -87,7 +87,7 @@ pub mod rule_import_maintainerr;
 pub mod source_import;
 pub use grabbed_file_names::GrabbedFileName;
 pub use identity::{
-    AccessChange, AccessChangeOutcome, AccessGuard, AccessRepository, AdminCensus,
+    AccessChange, AccessChangeOutcome, AccessGuard, AccessRepository, AdminCensus, AdmittedKey,
     CallerCredential, CallerRequestFacts, ConnectionRevoker, GroupDraft, GroupListEntry,
     GroupListParts, GroupMember, GroupMemberPage, GroupPage, IdentifiedCaller, MemberListParts,
     NullAccessRepository, OAuthAuthorizer, OAuthAuthorizerCredential, OAuthAuthorizerRefusal,
@@ -316,7 +316,7 @@ pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
 pub use api_keys::{
     API_KEY_PREFIX, ApiKeyAuthentication, ApiKeyExpiryPreset, ApiKeySummary, CreateApiKey,
-    CreatedApiKey, DevelopmentApiKeySeed, parse_api_key,
+    CreatedApiKey, DevelopmentApiKeySeed, UpdateApiKeyAccess, parse_api_key,
 };
 pub use events::metrics::describe_domain_event_metrics;
 pub use events::retention::live_feed_domain_event_types;
@@ -967,7 +967,7 @@ pub(crate) use types::ReleaseCandidateTokenClaims;
 pub use types::{
     AcquisitionScopeCompleteTransition, AcquisitionScopeGrabTransition,
     AcquisitionScopePauseTransition, AcquisitionScopeState, AcquisitionScopeStatus,
-    AddTitleAndQueueDownloadOutcome, AddTitleHydrationState, AddTitleOutcome,
+    AddTitleAndQueueDownloadOutcome, AddTitleHydrationState, AddTitleOutcome, ApiKeyAccess,
     ApiKeyProvisioningSource, ApiKeyRecord, AuthenticatedTokenClaims, BackupDownloadTicket,
     BackupInfo, BackupStatus, BackupTrigger, CalendarEntryKind, CalendarFilter,
     CalendarTextCondition, CancelLibraryScanResult, CollectionEpisodeProgressSummary,

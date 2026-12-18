@@ -12,6 +12,7 @@ mod callers;
 mod credentials;
 mod groups;
 mod guard;
+mod key_limits;
 pub mod refusal;
 #[cfg(test)]
 mod source_check_tests;
@@ -29,12 +30,14 @@ use scryer_domain::{
 use crate::{AppError, AppResult, AppUseCase};
 
 pub use callers::{
-    CallerCredential, CallerRequestFacts, IdentifiedCaller, OAuthAuthorizer,
+    AdmittedKey, CallerCredential, CallerRequestFacts, IdentifiedCaller, OAuthAuthorizer,
     OAuthAuthorizerCredential, OAuthAuthorizerRefusal, is_api_key_credential,
     restrict_to_api_key_access, restrict_to_oauth_access, same_permissions,
 };
 pub use guard::{AccessGuard, AdminCensus, AdminCensusEntry};
 pub(crate) use guard::{GuardRefusals, admin_guard};
+pub(crate) use key_limits::set_key_limit;
+pub use key_limits::{everything_held_by, never_on_a_key};
 pub use stored_work::{WorkOwner, is_scryer, scryer_caller};
 
 /// The most groups one page lists, and the default page size.

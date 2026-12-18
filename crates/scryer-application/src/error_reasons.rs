@@ -3629,6 +3629,18 @@ pub mod api_keys {
     pub const LABEL_TOO_LONG: &str = "API_KEY_LABEL_TOO_LONG";
     /// API key label must not contain control characters.
     pub const LABEL_CONTROL_CHARACTER: &str = "API_KEY_LABEL_CONTROL_CHARACTER";
+    /// A key was given a permission its owner does not hold.
+    pub const PERMISSION_NOT_HELD: &str = "API_KEY_PERMISSION_NOT_HELD";
+    /// A key was given Manage Users or Manage Permissions, which no key may
+    /// hold.
+    pub const PERMISSION_NOT_OFFERED: &str = "API_KEY_PERMISSION_NOT_OFFERED";
+    /// A library named in a key's permissions does not exist.
+    pub const LIBRARY_NOT_FOUND: &str = "API_KEY_LIBRARY_NOT_FOUND";
+    /// The owner has no unrevoked key of their own with this id.
+    pub const NOT_FOUND: &str = "API_KEY_NOT_FOUND";
+    /// The request needs a permission the key was not given, though its
+    /// owner may hold it.
+    pub const OUTSIDE_KEY_PERMISSIONS: &str = "API_KEY_OUTSIDE_KEY_PERMISSIONS";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         ENVIRONMENT_SEEDED_API_KEYS_MANAGED_SCRYER_DEV_API_KEYS,
@@ -3645,6 +3657,11 @@ pub mod api_keys {
         LABEL_REQUIRED,
         LABEL_TOO_LONG,
         LABEL_CONTROL_CHARACTER,
+        PERMISSION_NOT_HELD,
+        PERMISSION_NOT_OFFERED,
+        LIBRARY_NOT_FOUND,
+        NOT_FOUND,
+        OUTSIDE_KEY_PERMISSIONS,
     ];
 }
 

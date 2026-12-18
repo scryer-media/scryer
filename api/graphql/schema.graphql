@@ -703,6 +703,21 @@ type AddTitleResult {
 }
 
 """
+How much of its owner's access an API key carries.
+"""
+enum ApiKeyAccessKindValue {
+	"""
+	Everything its owner may do. Only keys made before keys held their
+	own permissions, and keys from the development environment variable.
+	"""
+	FULL
+	"""
+	Only the permissions chosen for the key that its owner still holds.
+	"""
+	LIMITED
+}
+
+"""
 Expiration choices available when creating an API key.
 """
 enum ApiKeyExpiryPresetValue {
@@ -760,6 +775,49 @@ type ApiKeyPayload {
 	Provisioning source (`user` or `environment`).
 	"""
 	provisioningSource: String!
+	"""
+	Whether the key carries its owner's full access or only its own
+	permissions.
+	"""
+	accessKind: ApiKeyAccessKindValue!
+	"""
+	Whether the key may use the MCP endpoint.
+	"""
+	mcpAccess: Boolean!
+	"""
+	Application-wide permissions of a limited key; empty for a full
+	access key.
+	"""
+	appPermissions: [AppPermissionValue!]!
+	"""
+	Library permissions a limited key holds on every library; empty for
+	a full access key.
+	"""
+	allLibrariesPermissions: [LibraryPermissionValue!]!
+	"""
+	Library permissions a limited key holds on chosen libraries.
+	"""
+	libraryPermissions: [UserLibraryPermissionGrantPayload!]!
+}
+
+"""
+The permissions an API key holds.
+"""
+input ApiKeyPermissionsInput {
+	"""
+	Application-wide permissions. Manage Users and Manage Permissions
+	are never given to a key.
+	"""
+	appPermissions: [AppPermissionValue!]!
+	"""
+	Library permissions on every library, including libraries created
+	later.
+	"""
+	allLibrariesPermissions: [LibraryPermissionValue!]!
+	"""
+	Library permissions on chosen libraries.
+	"""
+	libraryPermissions: [LibraryPermissionGrantInput!]!
 }
 
 """
@@ -2823,6 +2881,16 @@ input CreateMyApiKeyInput {
 	Expiration policy. Omission uses 90 days.
 	"""
 	expiry: ApiKeyExpiryPresetValue
+	"""
+	What the key may do, chosen from what its owner holds. A key never
+	does more than its owner can do at the time of the request. Omission
+	gives the key no permissions.
+	"""
+	permissions: ApiKeyPermissionsInput
+	"""
+	Whether the key may use the MCP endpoint. Omission means it may not.
+	"""
+	mcpAccess: Boolean! = false
 }
 
 """
@@ -23406,6 +23474,16 @@ type MutationRoot {
 		"""
 		input: CreateMyApiKeyInput!
 	): CreateMyApiKeyPayload!
+	"""
+	Changes what one of the interactive actor's API keys may do. Giving a
+	full access key permissions limits it for good.
+	"""
+	updateMyApiKeyAccess(
+		"""
+		The key and what it may do.
+		"""
+		input: UpdateMyApiKeyAccessInput!
+	): ApiKeyPayload!
 	"""
 	Revokes one user-created API key owned by the interactive actor.
 	"""
@@ -45965,6 +46043,26 @@ input UpdateMediaSettingsInput {
 	Signed offset in days from the applicable release date. Movie scope only.
 	"""
 	movieAvailabilityDelayDays: Int
+}
+
+"""
+A change to what one of the actor's API keys may do.
+"""
+input UpdateMyApiKeyAccessInput {
+	"""
+	API-key record ID.
+	"""
+	id: ID!
+	"""
+	The key's new permissions. A full access key given permissions
+	becomes limited and cannot become full again. Omission keeps the
+	key's permissions as they are.
+	"""
+	permissions: ApiKeyPermissionsInput
+	"""
+	Whether the key may use the MCP endpoint.
+	"""
+	mcpAccess: Boolean!
 }
 
 """

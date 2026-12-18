@@ -478,6 +478,7 @@ async fn an_interrupted_permanent_delete_follows_its_receipt_and_the_bin_setting
                 .confirm_media_issue(scryer_application::ConfirmMediaIssue {
                     issue_id: &issue.id,
                     reviewer_user_id: Some(&operator.id),
+                    reviewer_limit: None,
                     remediation: MediaIssueRemediation::RecycleAndSearch,
                     title_id: &issue.title_id,
                     content: &issue.content,

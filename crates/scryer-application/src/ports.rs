@@ -10,11 +10,11 @@ use crate::location::model::{
 };
 use crate::location::ownership_guard::{OwnedEntity, OwnershipConflict};
 use crate::types::{
-    ApiKeyRecord, CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
-    IndexerSearchPlanCapability, IndexerSearchPlanRequest, IndexerSearchPlanSummary,
-    IndexerSearchStrategyEventSink, LibraryManagedBytes, LibraryRootManagedBytes,
-    LoginVerificationChallengeRecord, OAuthClientRegistrationRecord, PendingReleaseObservation,
-    PendingReleaseRole, TitleCatalogFilterCounts,
+    ApiKeyAccess, ApiKeyRecord, CollectionMediaSizeSummary, EpisodeMediaAvailability,
+    EpisodeMediaSizeSummary, IndexerSearchPlanCapability, IndexerSearchPlanRequest,
+    IndexerSearchPlanSummary, IndexerSearchStrategyEventSink, LibraryManagedBytes,
+    LibraryRootManagedBytes, LoginVerificationChallengeRecord, OAuthClientRegistrationRecord,
+    PendingReleaseObservation, PendingReleaseRole, TitleCatalogFilterCounts,
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -5482,6 +5482,16 @@ pub trait OAuthRepository: Send + Sync {
         id: &str,
         used_at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool>;
+    /// Give one of the user's own unrevoked, user-made keys this access and
+    /// MCP choice, with its set written by the same code as every other
+    /// permission set. `None` when the user has no such key.
+    async fn set_api_key_access(
+        &self,
+        id: &str,
+        user_id: &str,
+        access: ApiKeyAccess,
+        mcp_access: bool,
+    ) -> AppResult<Option<ApiKeyRecord>>;
     async fn create_client_registration(
         &self,
         record: OAuthClientRegistrationRecord,

@@ -151,18 +151,7 @@ fn from_oauth_connected_app(
     }
 }
 
-fn from_api_key(key: scryer_application::ApiKeySummary, owner_username: &str) -> ApiKeyPayload {
-    ApiKeyPayload {
-        id: key.id.into(),
-        actor: format!("api ({}) obo {owner_username}", key.label),
-        label: key.label,
-        expires_at: key.expires_at,
-        revoked_at: key.revoked_at,
-        last_used_at: key.last_used_at,
-        created_at: key.created_at,
-        provisioning_source: key.provisioning_source.as_str().to_owned(),
-    }
-}
+pub(crate) use scryer_interface_media::mappers::from_api_key;
 
 fn from_oauth_client_registration(
     client: scryer_application::OAuthClientInfo,

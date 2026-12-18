@@ -2716,6 +2716,11 @@ impl SettingsMutations {
                 CreateApiKey {
                     label: input.label,
                     expiry,
+                    permissions: input
+                        .permissions
+                        .map(scryer_interface_media::mappers::api_key_permissions_from_input)
+                        .unwrap_or_default(),
+                    mcp_access: input.mcp_access,
                 },
             )
             .await
@@ -2724,6 +2729,35 @@ impl SettingsMutations {
             api_key: created.raw_key,
             key: from_api_key(created.api_key, &actor.username),
         })
+    }
+
+    /// Changes what one of the interactive actor's API keys may do. Giving a
+    /// full access key permissions limits it for good.
+    async fn update_my_api_key_access(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The key and what it may do.")] input: UpdateMyApiKeyAccessInput,
+    ) -> GqlResult<ApiKeyPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = api_key_management_actor_from_ctx(ctx)?;
+        let mfa = mfa_verification_from_ctx(ctx);
+        app.require_api_key_mfa_step_up(&actor, mfa.step_up_verified_until)
+            .await
+            .map_err(to_gql_error)?;
+        let updated = app
+            .update_api_key_access(
+                &actor,
+                scryer_application::UpdateApiKeyAccess {
+                    id: input.id.to_string(),
+                    permissions: input
+                        .permissions
+                        .map(scryer_interface_media::mappers::api_key_permissions_from_input),
+                    mcp_access: input.mcp_access,
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_api_key(updated, &actor.username))
     }
 
     /// Revokes one user-created API key owned by the interactive actor.

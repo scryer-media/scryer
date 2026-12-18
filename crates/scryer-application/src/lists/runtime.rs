@@ -113,9 +113,7 @@ impl<'a> AppListActions<'a> {
     /// disabled check.
     async fn list_owner(&self, subscription: &ListSubscription) -> AppResult<User> {
         self.app
-            .caller_for_work(&crate::WorkOwner::User {
-                user_id: subscription.owner_user_id.clone(),
-            })
+            .caller_for_work(&crate::WorkOwner::user(subscription.owner_user_id.clone()))
             .await?
             .ok_or_else(|| {
                 AppError::not_found_reason(

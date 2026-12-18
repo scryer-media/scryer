@@ -238,6 +238,8 @@ impl AppUseCase {
             user,
             key_id: record.id,
             key_label: record.label,
+            access: record.access,
+            mcp_access: record.mcp_access,
         })
     }
 

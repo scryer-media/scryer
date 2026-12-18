@@ -39,6 +39,29 @@ pub struct IdentifiedCaller {
     pub user: User,
     pub token_claims: AuthenticatedTokenClaims,
     pub api_key_id: Option<String>,
+    /// Whether the caller may use the MCP endpoint: an API key whose owner
+    /// allowed it. False for every other caller.
+    pub mcp_access: bool,
+}
+
+/// The API key a caller presented, as its owner set it up.
+#[derive(Clone, Debug)]
+pub struct AdmittedKey {
+    pub id: String,
+    pub access: crate::ApiKeyAccess,
+    pub mcp_access: bool,
+}
+
+impl AdmittedKey {
+    /// A key with its owner's full permissions and MCP use, as every key
+    /// made before keys held permissions of their own.
+    pub fn full(id: String) -> Self {
+        Self {
+            id,
+            access: crate::ApiKeyAccess::Full,
+            mcp_access: true,
+        }
+    }
 }
 
 impl IdentifiedCaller {
@@ -143,7 +166,11 @@ impl AppUseCase {
                     user,
                     AuthenticatedTokenClaims::default(),
                     CallerIdentity::new(CallerKind::ApiKey, CallerAuthentication::ApiKey),
-                    Some(authentication.key_id),
+                    Some(AdmittedKey {
+                        id: authentication.key_id,
+                        access: authentication.access,
+                        mcp_access: authentication.mcp_access,
+                    }),
                 )
                 .await
                 .map(Some);
@@ -305,7 +332,7 @@ impl AppUseCase {
         user: User,
         token_claims: AuthenticatedTokenClaims,
         caller: CallerIdentity,
-        api_key_id: Option<String>,
+        api_key: Option<AdmittedKey>,
     ) -> AppResult<IdentifiedCaller> {
         if token_claims.is_oauth_access_token() {
             self.validate_oauth_access_token(
@@ -320,6 +347,13 @@ impl AppUseCase {
             )
             .await?;
         }
+        let mut user = user;
+        user.set_caller(caller);
+        let limit = api_key
+            .as_ref()
+            .and_then(|key| key.access.limit().cloned())
+            .filter(|_| caller.kind == CallerKind::ApiKey);
+        super::set_key_limit(&mut user, limit);
         let mut user = self.attach_user_authorization(user).await?;
         user.authorization.actor_capabilities = match caller.kind {
             CallerKind::Person | CallerKind::OAuthClient => token_claims.actor_capabilities,
@@ -338,10 +372,13 @@ impl AppUseCase {
             restrict_to_oauth_access(&mut user);
         }
         user.set_caller(caller);
+        let mcp_access =
+            caller.kind == CallerKind::ApiKey && api_key.as_ref().is_some_and(|key| key.mcp_access);
         Ok(IdentifiedCaller {
             user,
             token_claims,
-            api_key_id,
+            api_key_id: api_key.map(|key| key.id),
+            mcp_access,
         })
     }
 }

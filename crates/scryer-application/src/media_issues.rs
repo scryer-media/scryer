@@ -1102,6 +1102,7 @@ impl AppUseCase {
             .confirm_media_issue(crate::ConfirmMediaIssue {
                 issue_id: &issue.id,
                 reviewer_user_id: reviewer.map(|actor| actor.id.as_str()),
+                reviewer_limit: reviewer.and_then(User::permission_limit),
                 remediation,
                 title_id: &issue.title_id,
                 content: &issue.content,
@@ -1583,11 +1584,10 @@ impl AppUseCase {
             .await?;
         for intent in intents {
             let issue = self.load_media_issue(&intent.issue_id).await?;
+            let owner = crate::WorkOwner::from_stored_user_id(Some(&intent.actor_id))
+                .with_limit(intent.actor_limit.clone());
             let actor = self
-                .services
-                .identity
-                .users
-                .get_by_id(&intent.actor_id)
+                .caller_for_work(&owner)
                 .await?
                 .filter(|actor| actor.login_status().is_enabled());
             let Some(actor) = actor else {
@@ -1679,10 +1679,7 @@ impl AppUseCase {
         }
         let confirmation = confirmation.ok_or_else(unavailable)?;
         let actor = self
-            .services
-            .identity
-            .users
-            .get_by_id(&actor.id)
+            .refreshed_caller(actor)
             .await?
             .filter(|actor| actor.login_status().is_enabled())
             .ok_or_else(unavailable)?;

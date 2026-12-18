@@ -1763,6 +1763,7 @@ impl AppUseCase {
                 let mut summary = serde_json::json!({
                     "schema_version": 1,
                     "system_actor": crate::WorkOwner::of(actor).is_scryer(),
+                    "permission_limit": crate::WorkOwner::of(actor).limit(),
                     "maintenance_action_request": {
                         "automatic": request.automatic,
                         "wanted_kind": request.wanted_kind.as_str(),
@@ -1950,7 +1951,15 @@ impl AppUseCase {
                         let actor_id = persisted.actor_user_id.as_deref().ok_or_else(|| {
                             AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_ACTOR_UNAVAILABLE, "search actor is unavailable")
                         })?;
-                        crate::WorkOwner::from_stored_user_id(Some(actor_id))
+                        // A search an API key queued keeps that key's limit.
+                        let stored_limit = summary
+                            .get("permission_limit")
+                            .cloned()
+                            .map(serde_json::from_value::<Option<scryer_domain::PermissionSet>>)
+                            .transpose()
+                            .map_err(|error| AppError::Repository(error.to_string()))?
+                            .flatten();
+                        crate::WorkOwner::from_stored_user_id(Some(actor_id)).with_limit(stored_limit)
                     };
                     let actor = app.caller_for_work(&owner).await?.ok_or_else(|| {
                         AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_ACTOR_NO_LONGER_EXISTS, "search actor no longer exists")

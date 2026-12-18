@@ -1,11 +1,11 @@
 use super::*;
 use crate::diagnostics_routes::DiagnosticsProcessFacts;
 use crate::error_reasons::{
-    HTTP_DIAGNOSTICS_PERMISSION_DENIED, HTTP_MCP_ARGUMENTS_INVALID, HTTP_MCP_CONFIRMATION_MISMATCH,
-    HTTP_MCP_CONFIRMATION_UNKNOWN, HTTP_MCP_DISABLED, HTTP_MCP_GRAPHQL_ERROR,
-    HTTP_MCP_LOG_PATTERN_INVALID, HTTP_MCP_OPERATION_AMBIGUOUS, HTTP_MCP_OPERATION_KIND_MISMATCH,
-    HTTP_MCP_OPERATION_UNKNOWN, HTTP_MCP_RESULT_TOO_LARGE, HTTP_MCP_SKILL_UNKNOWN,
-    HTTP_MCP_TOOL_UNKNOWN,
+    HTTP_DIAGNOSTICS_PERMISSION_DENIED, HTTP_MCP_API_KEY_NOT_ALLOWED, HTTP_MCP_ARGUMENTS_INVALID,
+    HTTP_MCP_CONFIRMATION_MISMATCH, HTTP_MCP_CONFIRMATION_UNKNOWN, HTTP_MCP_DISABLED,
+    HTTP_MCP_GRAPHQL_ERROR, HTTP_MCP_LOG_PATTERN_INVALID, HTTP_MCP_OPERATION_AMBIGUOUS,
+    HTTP_MCP_OPERATION_KIND_MISMATCH, HTTP_MCP_OPERATION_UNKNOWN, HTTP_MCP_RESULT_TOO_LARGE,
+    HTTP_MCP_SKILL_UNKNOWN, HTTP_MCP_TOOL_UNKNOWN,
 };
 use crate::log_buffer::LogRingBuffer;
 use crate::middleware::integration_test_common as common;
@@ -107,14 +107,20 @@ fn diagnostics_host(data_dir: &Path, logs: LogRingBuffer) -> DiagnosticsHost {
 }
 
 async fn create_key(context: &common::TestContext, owner: &scryer_domain::User) -> String {
+    let owner = &context
+        .app
+        .attach_user_authorization(owner.clone())
+        .await
+        .expect("owner authorization");
     within(
         "API key",
         context.app.create_api_key(
             owner,
-            scryer_application::CreateApiKey {
-                label: "mcp-fixture-key".into(),
-                expiry: scryer_application::ApiKeyExpiryPreset::Never,
-            },
+            scryer_application::CreateApiKey::with_everything_held(
+                "mcp-fixture-key",
+                scryer_application::ApiKeyExpiryPreset::Never,
+                owner,
+            ),
         ),
     )
     .await
@@ -522,16 +528,64 @@ async fn mcp_refuses_every_caller_that_is_not_an_api_key() {
 }
 
 #[tokio::test]
+async fn mcp_refuses_a_key_its_owner_kept_off_mcp() {
+    let fixture = fixture().await;
+    let kept_off = within(
+        "API key",
+        fixture.context.app.create_api_key(
+            &fixture.admin,
+            scryer_application::CreateApiKey {
+                mcp_access: false,
+                ..scryer_application::CreateApiKey::with_everything_offered(
+                    "mcp-fixture-off",
+                    scryer_application::ApiKeyExpiryPreset::Never,
+                )
+            },
+        ),
+    )
+    .await
+    .expect("create API key");
+    let (status, _, body) = send(
+        &fixture.router,
+        rpc_request(Some(&kept_off.raw_key), None, list_tools()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["reason"], HTTP_MCP_API_KEY_NOT_ALLOWED);
+
+    // Allowing it later lets the same key in.
+    within(
+        "allow MCP",
+        fixture.context.app.update_api_key_access(
+            &fixture.admin,
+            scryer_application::UpdateApiKeyAccess {
+                id: kept_off.api_key.id.clone(),
+                permissions: None,
+                mcp_access: true,
+            },
+        ),
+    )
+    .await
+    .expect("allow MCP");
+    let (status, _, body) = send(
+        &fixture.router,
+        rpc_request(Some(&kept_off.raw_key), None, list_tools()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+}
+
+#[tokio::test]
 async fn mcp_refuses_a_revoked_key_and_an_expired_key() {
     let fixture = fixture().await;
     let doomed = within(
         "API key",
         fixture.context.app.create_api_key(
             &fixture.admin,
-            scryer_application::CreateApiKey {
-                label: "mcp-fixture-revoked".into(),
-                expiry: scryer_application::ApiKeyExpiryPreset::Never,
-            },
+            scryer_application::CreateApiKey::with_everything_offered(
+                "mcp-fixture-revoked",
+                scryer_application::ApiKeyExpiryPreset::Never,
+            ),
         ),
     )
     .await

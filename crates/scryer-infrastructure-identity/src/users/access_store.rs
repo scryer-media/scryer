@@ -18,7 +18,7 @@ use scryer_domain::{
 
 use super::USER_ID_BATCH;
 use super::store::{UserStore, delete_user_tx, update_login_status_tx};
-use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
 
 /// Key of the transaction-scoped Postgres lock that serializes access
 /// changes, so two changes cannot both pass the administrator guard against
@@ -62,6 +62,7 @@ fn distinct_ids(ids: &[String]) -> Vec<String> {
 pub(crate) enum SetOwner<'a> {
     User(&'a str),
     Group(&'a str),
+    ApiKey(&'a str),
 }
 
 impl SetOwner<'_> {
@@ -69,14 +70,55 @@ impl SetOwner<'_> {
         match self {
             Self::User(_) => "user_id",
             Self::Group(_) => "group_id",
+            Self::ApiKey(_) => "api_key_id",
         }
     }
 
     fn id(self) -> String {
         match self {
-            Self::User(id) | Self::Group(id) => id.to_string(),
+            Self::User(id) | Self::Group(id) | Self::ApiKey(id) => id.to_string(),
         }
     }
+}
+
+/// The sets of these API keys, keyed by key id; a key with no stored set
+/// is absent. Two statements per bind-safe chunk of ids.
+pub(crate) async fn read_api_key_sets(
+    datastore: &StoreDatastore,
+    key_ids: &[String],
+) -> AppResult<HashMap<String, PermissionSet>> {
+    let mut sets: HashMap<String, PermissionSet> = HashMap::new();
+    let ids = distinct_ids(key_ids);
+    for chunk in ids.chunks(USER_ID_BATCH) {
+        let sql = format!(
+            "SELECT api_key_id, app_permission_mask, all_libraries_permission_mask
+               FROM permission_sets
+              WHERE api_key_id IN ({})",
+            placeholders(chunk.len())
+        );
+        for row in SqlRuntime::fetch_all(datastore.read_exec(), &sql, &text_args(chunk)).await? {
+            let set = sets.entry(row.text("api_key_id")?).or_default();
+            set.app = app_mask(&row, "app_permission_mask")?;
+            set.all_libraries = library_mask(&row, "all_libraries_permission_mask")?;
+        }
+        let sql = format!(
+            "SELECT s.api_key_id, l.library_id, l.permission_mask
+               FROM permission_sets s
+               JOIN permission_set_libraries l ON l.set_id = s.id
+              WHERE s.api_key_id IN ({})",
+            placeholders(chunk.len())
+        );
+        for row in SqlRuntime::fetch_all(datastore.read_exec(), &sql, &text_args(chunk)).await? {
+            sets.entry(row.text("api_key_id")?)
+                .or_default()
+                .libraries
+                .insert(
+                    row.text("library_id")?,
+                    library_mask(&row, "permission_mask")?,
+                );
+        }
+    }
+    Ok(sets)
 }
 
 fn mask_arg(bits: u64) -> SqlArg {
@@ -84,7 +126,10 @@ fn mask_arg(bits: u64) -> SqlArg {
 }
 
 /// The owner's set as stored, or an empty set if it has none.
-async fn read_set_tx(tx: &mut SqlTx<'_>, owner: SetOwner<'_>) -> AppResult<PermissionSet> {
+pub(crate) async fn read_set_tx(
+    tx: &mut SqlTx<'_>,
+    owner: SetOwner<'_>,
+) -> AppResult<PermissionSet> {
     let column = owner.column();
     let mut set = PermissionSet::default();
     let Some(row) = SqlRuntime::fetch_optional(
@@ -123,7 +168,7 @@ async fn read_set_tx(tx: &mut SqlTx<'_>, owner: SetOwner<'_>) -> AppResult<Permi
 
 /// Replace the owner's whole set with `set`, normalized for storage.
 /// Writes nothing, and returns false, when the stored set is already that
-/// set, or when a user with no set would be given an empty one. A library
+/// set, or when a user or key with no set would be given an empty one. A library
 /// deleted since the set was chosen is left out, as its deletion removes
 /// every row that names it.
 pub(crate) async fn write_set_tx(
@@ -171,7 +216,7 @@ pub(crate) async fn write_set_tx(
             .await?;
             set_id
         }
-        None if matches!(owner, SetOwner::User(_)) && set == PermissionSet::default() => {
+        None if !matches!(owner, SetOwner::Group(_)) && set == PermissionSet::default() => {
             return Ok(false);
         }
         None => {

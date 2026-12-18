@@ -4471,6 +4471,16 @@ impl OAuthRepository for NullOAuthRepository {
         Err(AppError::Repository("not configured".into()))
     }
 
+    async fn set_api_key_access(
+        &self,
+        _: &str,
+        _: &str,
+        _: crate::ApiKeyAccess,
+        _: bool,
+    ) -> AppResult<Option<ApiKeyRecord>> {
+        Ok(None)
+    }
+
     async fn get_api_key_by_lookup_id(&self, _: &str) -> AppResult<Option<ApiKeyRecord>> {
         Ok(None)
     }
