@@ -1804,9 +1804,9 @@ pub fn validate_restore_manifest_table_set(
                     | "permission_group_members"
                     | "permission_sets"
                     | "permission_set_libraries" => number < 384,
-                    "oidc_providers"
-                    | "oidc_provider_starting_groups"
-                    | "oidc_group_mappings" => number < 386,
+                    "oidc_providers" | "oidc_provider_starting_groups" | "oidc_group_mappings" => {
+                        number < 386
+                    }
                     _ => false,
                 })
             })
