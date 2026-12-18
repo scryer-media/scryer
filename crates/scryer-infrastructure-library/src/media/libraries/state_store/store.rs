@@ -4362,6 +4362,19 @@ impl SubtitleDownloadRepository for SubtitleDownloadStore {
                     }
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
+                        "UPDATE subtitle_downloads SET source_kind = {} \
+                         WHERE id = {} AND source_kind = {}",
+                        &[
+                            SqlArg::Text(ExternalSubtitleSourceKind::Adjusted.as_str().to_string()),
+                            SqlArg::Text(id.clone()),
+                            SqlArg::Text(
+                                ExternalSubtitleSourceKind::Downloaded.as_str().to_string(),
+                            ),
+                        ],
+                    )
+                    .await?;
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
                         "DELETE FROM subtitle_upgrades WHERE subtitle_download_id = {}",
                         &[SqlArg::Text(id)],
                     )

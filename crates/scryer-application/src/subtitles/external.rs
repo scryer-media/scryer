@@ -191,9 +191,11 @@ pub(crate) async fn reconcile_external_subtitles_for_media_file_with_cache(
         .collect::<BTreeMap<_, _>>();
     let discovered_candidates =
         discover_external_subtitles_for_video_with_cache(video_path, directory_cache).await?;
+    // Paths Scryer wrote, as downloaded or since adjusted, keep their own
+    // record and its provider details; discovery leaves them alone.
     let downloaded_paths = existing
         .iter()
-        .filter(|record| record.source_kind == ExternalSubtitleSourceKind::Downloaded)
+        .filter(|record| record.source_kind != ExternalSubtitleSourceKind::Discovered)
         .map(|record| record.file_path.clone())
         .collect::<HashSet<_>>();
 

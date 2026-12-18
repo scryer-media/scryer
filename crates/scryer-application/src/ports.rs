@@ -16942,9 +16942,12 @@ pub trait SubtitleDownloadRepository: Send + Sync {
     ) -> AppResult<()>;
     async fn set_synced(&self, id: &str, synced: bool) -> AppResult<()>;
     /// Record that an operator re-timed subtitle `id` in place: set its
-    /// synced flag when `synced` is given, and stop watching it for upgrades,
-    /// since the file no longer holds what Scryer downloaded. SQL stores do
-    /// this in one transaction; the default sets the flag only.
+    /// synced flag when `synced` is given, mark a downloaded subtitle
+    /// [`scryer_domain::ExternalSubtitleSourceKind::Adjusted`] so no later
+    /// download or upgrade overwrites it, and stop watching it for upgrades,
+    /// since the file no longer holds what Scryer downloaded. A discovered
+    /// subtitle stays discovered. SQL stores do this in one transaction; the
+    /// default sets the flag only.
     async fn record_adjusted(&self, id: &str, synced: Option<bool>) -> AppResult<()> {
         if let Some(synced) = synced {
             self.set_synced(id, synced).await?;

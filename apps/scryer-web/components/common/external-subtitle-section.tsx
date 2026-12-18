@@ -35,7 +35,7 @@ function formatDateTime(value: string, dateTimeFormat: UiDateTimeFormat) {
 
 function canBlocklistSubtitle(subtitle: ExternalSubtitleRecord) {
   return (
-    subtitle.sourceKind === "downloaded" &&
+    subtitle.sourceKind !== "discovered" &&
     typeof subtitle.provider === "string" &&
     subtitle.provider.trim().length > 0 &&
     typeof subtitle.providerFileId === "string" &&
@@ -237,6 +237,12 @@ export function ExternalSubtitleSection({
                       <span className="rounded-full border border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--scry-success-text)]">
                         {t("subtitle.onDisk")}
                       </span>
+                    ) : null}
+                    {download.sourceKind === "adjusted" ? (
+                      <SubtitleFlag
+                        label={t("subtitle.adjusted")}
+                        className="bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]"
+                      />
                     ) : null}
                     {download.synced ? (
                       <SubtitleFlag

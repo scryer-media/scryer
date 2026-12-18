@@ -1749,7 +1749,7 @@ impl AppUseCase {
             })?;
 
         if matches!(mode, ExternalSubtitleRemovalMode::DeleteAndBlocklist { .. })
-            && (subtitle.source_kind != scryer_domain::ExternalSubtitleSourceKind::Downloaded
+            && (subtitle.source_kind == scryer_domain::ExternalSubtitleSourceKind::Discovered
                 || subtitle.provider.as_deref().is_none_or(str::is_empty)
                 || subtitle.provider_file_id.is_none())
         {

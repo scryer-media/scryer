@@ -10564,8 +10564,14 @@ mod tests {
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ExternalSubtitleSourceKind {
+    /// Saved by Scryer from a provider, and unchanged since.
     Downloaded,
+    /// Found beside the video, or uploaded; never written by a download.
     Discovered,
+    /// Downloaded, then shifted or re-synced by an operator. It keeps its
+    /// provider details, so it can still be blocklisted, but no download or
+    /// upgrade replaces it.
+    Adjusted,
 }
 
 impl ExternalSubtitleSourceKind {
@@ -10573,6 +10579,7 @@ impl ExternalSubtitleSourceKind {
         match self {
             Self::Downloaded => "downloaded",
             Self::Discovered => "discovered",
+            Self::Adjusted => "adjusted",
         }
     }
 
@@ -10580,6 +10587,7 @@ impl ExternalSubtitleSourceKind {
         match value.trim().to_ascii_lowercase().as_str() {
             "downloaded" => Some(Self::Downloaded),
             "discovered" => Some(Self::Discovered),
+            "adjusted" => Some(Self::Adjusted),
             _ => None,
         }
     }
