@@ -996,7 +996,7 @@ pub(super) fn bootstrap_with_search_settings_indexer_configs_and_management(
         download_client_configs,
         release_attempts,
         settings,
-        Arc::new(MockQualityProfileRepo),
+        Arc::new(StoredQualityProfileRepo::default()),
         String::new(),
     )
     .with_plugin_provider(plugin_provider)

@@ -147,14 +147,31 @@ pub struct WantedScopeView {
     pub availability_hold: Option<crate::types::MovieAvailabilityProjection>,
 }
 
-/// Resolved `(fingerprint, facet, routed indexers)` for one title — identical
-/// across all of a title's scopes (same profile, routing and match identity), so
-/// it is resolved once per title and reused for every scope of that title (#12).
+/// Resolved `(fingerprint, routed indexers)` for one [`ConvergenceContextKey`]:
+/// identical across the scopes that share it (same quality profile, routing
+/// and match identity), so it is resolved once per key and reused.
 #[derive(Clone)]
 struct TitleConvergenceContext {
     fingerprint: String,
     routed_indexer_ids: Vec<String>,
 }
+
+/// One scope a page shows convergence for.
+#[derive(Clone, Debug)]
+pub struct PageConvergenceScope {
+    pub title_id: String,
+    pub scope_key: String,
+    /// The quality profile the scope is searched under; an added profile's
+    /// coverage is recorded under its own fingerprint.
+    pub profile_slot: scryer_domain::ProfileSlot,
+    /// The episode the scope covers, whose search phase (before or after its
+    /// air date settles) is part of the walk's fingerprint.
+    pub episode_id: Option<String>,
+}
+
+/// What the walk's fingerprint for a scope depends on beyond the title:
+/// the quality profile slot and whether the search is pre-release.
+type ConvergenceContextKey = (String, scryer_domain::ProfileSlot, bool);
 
 fn wanted_projection_time_bucket(kind: WantedKind, now: chrono::DateTime<Utc>) -> Option<i64> {
     match kind {
@@ -733,10 +750,15 @@ impl AppUseCase {
             return Ok(());
         }
         // A held movie is not searched, so it has no coverage to derive.
-        let scopes: Vec<(String, String)> = page
+        let scopes: Vec<PageConvergenceScope> = page
             .iter()
             .filter(|view| view.availability_hold.is_none())
-            .map(|view| (view.title_id.clone(), view.scope_key.clone()))
+            .map(|view| PageConvergenceScope {
+                title_id: view.title_id.clone(),
+                scope_key: view.scope_key.clone(),
+                profile_slot: view.profile_slot.clone(),
+                episode_id: view.episode_id.clone(),
+            })
             .collect();
         let by_scope = self.page_convergence_by_scope_key(&scopes).await;
         for view in page.iter_mut() {
@@ -748,48 +770,104 @@ impl AppUseCase {
     }
 
     /// Batched per-scope convergence progress for a page, keyed by
-    /// scope key. Resolves `(fingerprint, routed indexers)` once per title, fetches
+    /// scope key. Resolves `(fingerprint, routed indexers)` once per title,
+    /// quality profile slot and search phase, the inputs the walk's
+    /// fingerprint depends on, reads the page's episodes once, fetches
     /// all coverage rows for the page's scope keys in one round-trip, computes
     /// covered/routed counts in memory, and folds in the scheduler availability
     /// snapshot to distinguish `Deferred` from `Queued`. Shared by the Missing /
     /// Upgrades views and the cutoff-unmet page so both show identical convergence.
     pub async fn page_convergence_by_scope_key(
         &self,
-        scopes: &[(String, String)],
+        scopes: &[PageConvergenceScope],
     ) -> HashMap<String, WantedViewConvergence> {
         let mut result = HashMap::new();
         if scopes.is_empty() {
             return result;
         }
 
-        // One (fingerprint, routed) resolution per unique title — identical across a
-        // title's scopes.
         let title_ids = scopes
             .iter()
-            .map(|(title_id, _)| title_id.clone())
+            .map(|scope| scope.title_id.clone())
             .collect::<HashSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
-        let titles = self
+        let titles: HashMap<String, scryer_domain::Title> = self
             .services
             .catalog
             .titles
             .get_by_ids(&title_ids)
             .await
-            .unwrap_or_default();
-        let mut title_context: HashMap<String, Option<TitleConvergenceContext>> = HashMap::new();
-        // Titles of one page mostly share their routing inputs, so the routed
-        // indexer set is resolved once per distinct input, not once per title.
+            .unwrap_or_default()
+            .into_iter()
+            .map(|title| (title.id.clone(), title))
+            .collect();
+        // An episode's search phase comes from its air date, as in the walk:
+        // one read for the page's episodes.
+        let episode_ids = scopes
+            .iter()
+            .filter_map(|scope| scope.episode_id.clone())
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let now = Utc::now();
+        let pre_release_episodes: HashSet<String> = if episode_ids.is_empty() {
+            HashSet::new()
+        } else {
+            self.services
+                .catalog
+                .shows
+                .get_episodes_by_ids(&episode_ids)
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|episode| {
+                    crate::acquisition::release_search::episode_is_pre_release(
+                        episode.air_date.as_deref(),
+                        &now,
+                    )
+                })
+                .map(|episode| episode.id)
+                .collect()
+        };
+        let context_key = |scope: &PageConvergenceScope| -> ConvergenceContextKey {
+            (
+                scope.title_id.clone(),
+                scope.profile_slot.clone(),
+                scope
+                    .episode_id
+                    .as_ref()
+                    .is_some_and(|id| pre_release_episodes.contains(id)),
+            )
+        };
+        // One (fingerprint, routed) resolution per distinct key. Titles of
+        // one page mostly share their routing inputs, so the routed indexer
+        // set is resolved once per distinct input, not once per title.
         let memo = crate::acquisition::convergence::ConvergenceInputMemo::default();
-        for title in titles {
-            let context = self
-                .resolve_title_convergence_context_for_title(&title, &memo)
-                .await;
-            title_context.insert(title.id.clone(), context);
+        let mut title_context: HashMap<ConvergenceContextKey, Option<TitleConvergenceContext>> =
+            HashMap::new();
+        for scope in scopes {
+            let key = context_key(scope);
+            if title_context.contains_key(&key) {
+                continue;
+            }
+            let context = match titles.get(&scope.title_id) {
+                Some(title) => {
+                    self.resolve_title_convergence_context_for_title(
+                        title,
+                        &scope.profile_slot,
+                        key.2,
+                        &memo,
+                    )
+                    .await
+                }
+                None => None,
+            };
+            title_context.insert(key, context);
         }
 
         // One coverage fetch for the whole page.
-        let scope_keys: Vec<String> = scopes.iter().map(|(_, key)| key.clone()).collect();
+        let scope_keys: Vec<String> = scopes.iter().map(|scope| scope.scope_key.clone()).collect();
         let coverage_rows = self
             .services
             .integrations
@@ -819,8 +897,9 @@ impl AppUseCase {
         let availability = self.scheduler_availability().await;
         let destination_keys = self.indexer_scheduler_destination_keys().await;
 
-        for (title_id, scope_key) in scopes {
-            let Some(Some(context)) = title_context.get(title_id) else {
+        for scope in scopes {
+            let scope_key = &scope.scope_key;
+            let Some(Some(context)) = title_context.get(&context_key(scope)) else {
                 // No routing/profile resolvable — nothing to converge; present as
                 // converged (0/0) so the UI does not show a perpetual sweep.
                 result.insert(
@@ -872,18 +951,23 @@ impl AppUseCase {
         result
     }
 
-    /// Resolve `(fingerprint, routed indexers)` for a title via its title-level
-    /// search subject — the values every scope of the title shares. `None` when the
-    /// title is gone or nothing is routed.
+    /// Resolve `(fingerprint, routed indexers)` for a title's scopes under
+    /// `profile_slot`, via its title-level search subject in that slot and
+    /// search phase: the values the walk's own subject for each of those
+    /// scopes gives. `None` when nothing is routed.
     async fn resolve_title_convergence_context_for_title(
         &self,
         title: &scryer_domain::Title,
+        profile_slot: &scryer_domain::ProfileSlot,
+        episode_pre_release: bool,
         memo: &crate::acquisition::convergence::ConvergenceInputMemo,
     ) -> Option<TitleConvergenceContext> {
-        let subject = self
+        let mut subject = self
             .resolve_release_search_subject_for_title(title)
             .await
             .ok()?;
+        subject.profile_slot = profile_slot.clone();
+        subject.pre_release |= episode_pre_release;
         let convergence = self
             .resolve_scope_convergence_memoized(title, &subject, memo)
             .await?;
