@@ -208,10 +208,10 @@ pub(crate) struct AdmissionPolicy {
     /// tier than this never replaces a file already held: the archival
     /// quality is the level kept for long-term retention, and replacements
     /// do not go above it. An unoccupied scope is not capped — the first
-    /// grab may land above archival quality. `None`
-    /// when the profile sets no archival quality, and on the manual and
-    /// import policies, which do not second-guess an explicit request or a
-    /// download grab already authorised.
+    /// grab may land above archival quality. `None` when the profile sets
+    /// no archival quality, on the manual policy, and on imports an operator
+    /// asked for. An automatic import keeps the cap, so a pack admitted for
+    /// its missing members does not replace a held member from above it.
     pub archival_tier_index: Option<usize>,
 }
 

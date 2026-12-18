@@ -422,10 +422,23 @@ pub(crate) async fn decide_import(
                 &input.scoring_context.profile().criteria,
             );
 
+    let operator_intent = input.operator_intent || input.origin.operator_grab_wins();
+    // An automatic import keeps grab's archival cap: a pack admitted for its
+    // missing members does not replace a held member from above it.
+    let archival_tier_index = (!operator_intent && input.origin == ImportOrigin::Automatic)
+        .then(|| {
+            input
+                .scoring_context
+                .profile()
+                .criteria
+                .archival_tier_index()
+        })
+        .flatten();
     match evaluate_import_admission(
         &subject,
         candidate,
-        input.operator_intent || input.origin.operator_grab_wins(),
+        operator_intent,
+        archival_tier_index,
         &input.incumbent_rows,
         input.scope_label,
     ) {
@@ -469,13 +482,17 @@ pub(crate) fn evaluate_import_admission(
     subject: &crate::admission::AdmissionSubject,
     candidate: crate::admission::CandidateFacts,
     operator_intent: bool,
+    archival_tier_index: Option<usize>,
     rows: &IncumbentRows<'_>,
     scope_label: &str,
 ) -> Result<AdmittedIncumbents, Box<ImportAdmissionRefusal>> {
     let policy = if operator_intent {
         crate::admission::AdmissionPolicy::manual()
     } else {
-        crate::admission::AdmissionPolicy::not_a_downgrade()
+        crate::admission::AdmissionPolicy {
+            archival_tier_index,
+            ..crate::admission::AdmissionPolicy::not_a_downgrade()
+        }
     };
 
     let (ranked_superseded, previous_best_score) =
