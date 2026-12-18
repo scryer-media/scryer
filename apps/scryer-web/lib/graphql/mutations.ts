@@ -3962,7 +3962,6 @@ export const clearTitleArtworkChoiceMutation = `mutation ClearTitleArtworkChoice
 
 export const setTitleSubtitleLanguageProfileMutation = `mutation SetTitleSubtitleLanguageProfile($titleId: ID!, $profileId: ID) {
   setTitleSubtitleLanguageProfile(titleId: $titleId, profileId: $profileId) {
-    titleId
     assignedProfileId
     effectiveProfileId
   }

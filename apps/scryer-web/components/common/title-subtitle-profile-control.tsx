@@ -11,7 +11,7 @@ import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { canManageLibrarySubtitles } from "@/lib/utils/permissions";
 
-type ProfileOption = { id: string; name: string; isDefault: boolean };
+type ProfileOption = { id: string; name: string };
 
 type TitleProfile = {
   assignedProfileId: string | null;
