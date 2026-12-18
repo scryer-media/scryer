@@ -515,20 +515,25 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
         if library_ids.is_empty() {
             return Ok(0);
         }
-        let mut args = library_ids
-            .iter()
-            .cloned()
-            .map(SqlArg::Text)
-            .collect::<Vec<_>>();
-        args.push(SqlArg::Bool(true));
-        let sql = format!(
-            "SELECT COUNT(*) AS total FROM subtitle_missing
-              WHERE library_id IN ({}) AND monitored = {{}}",
-            placeholders(library_ids.len())
-        );
-        SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, &args)
-            .await?
-            .map_or(Ok(0), |row| row.i64("total"))
+        let exec = self.datastore.read_exec();
+        let limit = max_binds(&exec);
+        // A list too long for one statement is deduplicated and counted in
+        // parts, so the parts add up to the whole.
+        let (ids, per_statement) = id_list_statements(library_ids, 1, 1, limit, ID_CHUNK);
+        let mut total = 0;
+        for chunk in ids.chunks(per_statement) {
+            let mut args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            args.push(SqlArg::Bool(true));
+            let sql = format!(
+                "SELECT COUNT(*) AS total FROM subtitle_missing
+                  WHERE library_id IN ({}) AND monitored = {{}}",
+                placeholders(chunk.len())
+            );
+            total += SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, &args)
+                .await?
+                .map_or(Ok(0), |row| row.i64("total"))?;
+        }
+        Ok(total)
     }
 
     async fn set_subtitle_missing_due_at(

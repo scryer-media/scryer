@@ -957,7 +957,11 @@ impl AppUseCase {
     /// The libraries `actor` may manage subtitles in, of `facets` (every
     /// facet when empty), narrowed to `library_ids` when any are given. Read
     /// once per request: the libraries and the actor's grants.
-    pub(crate) async fn subtitle_managed_library_ids(
+    /// The libraries of `facets` and `library_ids` (empty: all) that `actor`
+    /// may manage subtitles in, sorted: read once per request and shared by
+    /// [`Self::list_subtitle_missing_page_in`] and
+    /// [`Self::count_subtitle_missing_in`].
+    pub async fn subtitle_managed_library_ids(
         &self,
         actor: &scryer_domain::User,
         facets: &[scryer_domain::MediaFacet],
@@ -997,13 +1001,25 @@ impl AppUseCase {
         after: Option<&str>,
         limit: usize,
     ) -> AppResult<SubtitleMissingPage> {
+        let libraries = self
+            .subtitle_managed_library_ids(actor, facets, library_ids)
+            .await?;
+        self.list_subtitle_missing_page_in(&libraries, after, limit)
+            .await
+    }
+
+    /// [`Self::list_subtitle_missing_page`] over libraries already resolved
+    /// by [`Self::subtitle_managed_library_ids`].
+    pub async fn list_subtitle_missing_page_in(
+        &self,
+        libraries: &[String],
+        after: Option<&str>,
+        limit: usize,
+    ) -> AppResult<SubtitleMissingPage> {
         let after = after
             .filter(|text| !text.trim().is_empty())
             .map(decode_missing_cursor)
             .transpose()?;
-        let libraries = self
-            .subtitle_managed_library_ids(actor, facets, library_ids)
-            .await?;
         let limit = limit.clamp(1, SUBTITLE_MISSING_PAGE_MAX);
         if libraries.is_empty() {
             return Ok(SubtitleMissingPage::default());
@@ -1013,7 +1029,7 @@ impl AppUseCase {
             .services
             .workflow
             .subtitle_wanted
-            .list_subtitle_missing_page(&libraries, after.as_ref(), limit + 1)
+            .list_subtitle_missing_page(libraries, after.as_ref(), limit + 1)
             .await?;
         let more = rows.len() > limit;
         rows.truncate(limit);
@@ -1034,10 +1050,16 @@ impl AppUseCase {
         let libraries = self
             .subtitle_managed_library_ids(actor, facets, library_ids)
             .await?;
+        self.count_subtitle_missing_in(&libraries).await
+    }
+
+    /// [`Self::count_subtitle_missing`] over libraries already resolved by
+    /// [`Self::subtitle_managed_library_ids`].
+    pub async fn count_subtitle_missing_in(&self, libraries: &[String]) -> AppResult<i64> {
         self.services
             .workflow
             .subtitle_wanted
-            .count_subtitle_missing(&libraries)
+            .count_subtitle_missing(libraries)
             .await
     }
 }

@@ -1888,19 +1888,19 @@ impl SettingsQueries {
             .into_iter()
             .map(|id| id.to_string())
             .collect::<Vec<_>>();
+        // The libraries and the viewer's permissions are read once for the
+        // page and its count.
+        let libraries = app
+            .subtitle_managed_library_ids(&actor, &facets, &library_ids)
+            .await
+            .map_err(to_gql_error)?;
         let page = app
-            .list_subtitle_missing_page(
-                &actor,
-                &facets,
-                &library_ids,
-                after.as_deref(),
-                limit.max(1) as usize,
-            )
+            .list_subtitle_missing_page_in(&libraries, after.as_deref(), limit.max(1) as usize)
             .await
             .map_err(to_gql_error)?;
         let total_count = if ctx.look_ahead().field("totalCount").exists() {
             Some(
-                app.count_subtitle_missing(&actor, &facets, &library_ids)
+                app.count_subtitle_missing_in(&libraries)
                     .await
                     .map_err(to_gql_error)?,
             )
