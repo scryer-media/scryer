@@ -98,7 +98,10 @@ function redirectToLogin() {
   const currentAppPath = redirectTarget ?? "/";
   clearClientAuthSession();
 
-  if (currentAppPath === "/login" || currentAppPath.startsWith("/login?")) {
+  // Already on the sign-in page, whatever its query or fragment: a single
+  // sign-on code arrives in the fragment and must stay where the page reads
+  // it.
+  if (/^\/login(?:[?#]|$)/.test(currentAppPath)) {
     return;
   }
 
