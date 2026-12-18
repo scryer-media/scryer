@@ -1554,6 +1554,8 @@ fn upgrade_platform_name(platform: UpgradePlatform) -> &'static str {
 fn upgrade_architecture_name(architecture: UpgradeArchitecture) -> &'static str {
     match architecture {
         UpgradeArchitecture::Arm64 => "arm64",
+        UpgradeArchitecture::Armv7 => "armv7",
+        UpgradeArchitecture::I686 => "i686",
         UpgradeArchitecture::X86_64 => "x86_64",
     }
 }
