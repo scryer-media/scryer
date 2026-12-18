@@ -24,6 +24,42 @@ struct BatchFile {
     media_file_id: String,
 }
 
+/// The batch's actor, with authorization read once, and whether it may
+/// manage subtitles in each library met so far.
+struct BatchAccess {
+    actor: User,
+    libraries: HashMap<String, bool>,
+}
+
+impl BatchAccess {
+    /// The refusal `require_library_permission` gives, from one check per
+    /// library.
+    async fn require(&mut self, app: &AppUseCase, library_id: &str) -> AppResult<()> {
+        let allowed = match self.libraries.get(library_id) {
+            Some(allowed) => *allowed,
+            None => {
+                let allowed = app
+                    .has_library_permission(
+                        &self.actor,
+                        library_id,
+                        LibraryPermission::ManageSubtitles,
+                    )
+                    .await?;
+                self.libraries.insert(library_id.to_string(), allowed);
+                allowed
+            }
+        };
+        if allowed {
+            Ok(())
+        } else {
+            Err(AppError::unauthorized_reason(
+                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                "You do not have access to this library".to_string(),
+            ))
+        }
+    }
+}
+
 fn normalize_episode_selection(mut ids: Vec<String>) -> AppResult<Vec<String>> {
     if ids.is_empty() || ids.len() > MAX_EPISODES || ids.iter().any(|id| id.trim().is_empty()) {
         return Err(AppError::validation_refused(
@@ -82,7 +118,7 @@ impl ItemResult {
         // Subtitle-only users can read the result, but repository and provider diagnostics
         // can contain paths or configuration they are not authorized to inspect.
         warn!(%error, media_file_id = %id, "subtitle batch item failed");
-        let status = if error.validation_reason() == Some(reasons::MEDIA_FILE_NOT_FOUND) {
+        let status = if error.reason() == Some(reasons::MEDIA_FILE_NOT_FOUND) {
             ItemStatus::MissingMedia
         } else if error.validation_reason() == Some(reasons::BATCH_DISABLED) {
             ItemStatus::Disabled
@@ -146,6 +182,8 @@ impl AppUseCase {
             LibraryPermission::ManageSubtitles,
         )
         .await?;
+        self.ensure_facet_enabled(&title.facet, "Subtitle search")
+            .await?;
         let episodes = self
             .services
             .catalog
@@ -274,6 +312,16 @@ impl AppUseCase {
                     reasons::BATCH_SELECTION_INVALID,
                     "Select between one and 1000 files missing a subtitle in libraries you manage",
                 ));
+            }
+            // A file of a facet turned off for the instance is refused, as
+            // the whole-list search leaves it out.
+            let disabled = self.disabled_facets().await?;
+            if let Some(facet) = rows
+                .iter()
+                .filter_map(|row| scryer_domain::MediaFacet::parse(&row.facet))
+                .find(|facet| disabled.contains(facet))
+            {
+                self.ensure_facet_enabled(&facet, "Subtitle search").await?;
             }
             SubtitleBatchPlan::Missing {
                 files: rows
@@ -527,6 +575,35 @@ impl AppUseCase {
             ),
             ..Default::default()
         };
+        // Titles, files and the actor's authorization are read once for the
+        // batch. The search of each file reads them again under its guard, so
+        // a file moved or a permission revoked while it waited still counts.
+        let titles = self
+            .services
+            .catalog
+            .titles
+            .get_by_ids(&title_ids)
+            .await?
+            .into_iter()
+            .map(|title| (title.id.clone(), title))
+            .collect::<HashMap<_, _>>();
+        let file_ids = files
+            .iter()
+            .map(|file| file.media_file_id.clone())
+            .collect::<Vec<_>>();
+        let mut media_files = self
+            .services
+            .library
+            .media_files
+            .list_media_files_by_ids(&file_ids)
+            .await?
+            .into_iter()
+            .map(|file| (file.id.clone(), file))
+            .collect::<HashMap<_, _>>();
+        let mut access = BatchAccess {
+            actor: self.attach_user_authorization(actor.clone()).await?,
+            libraries: HashMap::new(),
+        };
         for file in files {
             let BatchFile {
                 title_id,
@@ -547,7 +624,13 @@ impl AppUseCase {
             // Do not cancel a file write halfway through. Existing provider deadlines bound each file;
             // shutdown stops the next file and the provider pacing wait below is cancellation-aware.
             let item = self
-                .search_selected_file(actor, &title_id, &id, &mut search)
+                .search_selected_file(
+                    &mut access,
+                    titles.get(&title_id),
+                    &id,
+                    media_files.remove(&id),
+                    &mut search,
+                )
                 .await;
             results.push(match item {
                 Ok(item) => item,
@@ -582,56 +665,44 @@ impl AppUseCase {
         Ok(results)
     }
 
+    /// Search one file of a batch, from the batch's own reads of its title
+    /// and file. The search checks the file on disk and the permission again
+    /// under the file's guard.
     async fn search_selected_file(
         &self,
-        actor: &User,
-        title_id: &str,
+        access: &mut BatchAccess,
+        title: Option<&Title>,
         id: &str,
+        mf: Option<TitleMediaFile>,
         search: &mut AutomaticSubtitleSearch,
     ) -> AppResult<ItemResult> {
-        let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(title_id)
-            .await?
-            .ok_or_else(|| {
-                AppError::not_found_reason(reasons::TITLE_NOT_FOUND, "Title not found")
-            })?;
-        let actor = self.attach_user_authorization(actor.clone()).await?;
-        self.require_library_permission(
-            &actor,
-            &title.library_id,
-            LibraryPermission::ManageSubtitles,
-        )
-        .await?;
-        let Some(mf) = self
-            .services
-            .library
-            .media_files
-            .get_media_file_by_id(id)
-            .await?
-        else {
+        let title = title.ok_or_else(|| {
+            AppError::not_found_reason(reasons::TITLE_NOT_FOUND, "Title not found")
+        })?;
+        access.require(self, &title.library_id).await?;
+        let Some(mf) = mf.filter(|mf| mf.title_id == title.id) else {
             return Ok(ItemResult::simple(id.to_owned(), ItemStatus::MissingMedia));
         };
-        if mf.title_id != title.id
-            || !crate::disk::Disk::process()
-                .follow(stored_path_to_path_buf(&mf.file_path))
-                .await
-                .exists()
-                .ok_or_else(|| {
-                    AppError::Repository("could not read the media file's path".to_string())
-                })?
-        {
-            return Ok(ItemResult::simple(id.to_owned(), ItemStatus::MissingMedia));
-        }
         if !search.settings(self).await?.enabled
-            || search.profile_for(self, &title).await?.items.is_empty()
+            || search.profile_for(self, title).await?.items.is_empty()
         {
             return Ok(ItemResult::simple(id.to_owned(), ItemStatus::Disabled));
         }
-        let outcome =
-            search_automatic_subtitles_for_file(self, &title, &mf, Some(&actor), search).await?;
+        let outcome = match search_automatic_subtitles_for_file(
+            self,
+            title,
+            &mf,
+            Some(&access.actor),
+            search,
+        )
+        .await
+        {
+            Ok(outcome) => outcome,
+            Err(error) if error.reason() == Some(reasons::MEDIA_FILE_NOT_FOUND) => {
+                return Ok(ItemResult::simple(id.to_owned(), ItemStatus::MissingMedia));
+            }
+            Err(error) => return Err(error),
+        };
         let status = if outcome.failed > 0 {
             ItemStatus::Failed
         } else if outcome.deferred > 0 {
