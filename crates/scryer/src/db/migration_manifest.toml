@@ -4815,3 +4815,20 @@ kind = "sql"
 file = "postgres/migrations/0386_upstream_cooldown_reason_code.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 387
+description = "indexer search learning usable index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0387_indexer_search_learning_usable_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0387_indexer_search_learning_usable_index.sql"
+engine = "postgres"
+scope = "all"
