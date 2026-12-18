@@ -193,8 +193,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "此媒體檔案已有刪除作業正在執行。",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "找不到媒體檔案。",
-  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
-    "此檔案不包含該集。",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE": "此檔案不包含該集。",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "中繼資料語言必須是 eng、spa、fra、deu、ita、por、kor、zho、jpn、nld、ces 或 rus 之一。",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

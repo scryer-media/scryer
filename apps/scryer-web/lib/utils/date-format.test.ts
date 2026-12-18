@@ -12,10 +12,7 @@ test("a date without a time is shown as that day", () => {
 
   assert.equal(formatUiDate("2026-12-13", "LOCALE"), shown);
   assert.equal(formatUiDate("2026-12-13", "ISO24H"), "2026-12-13");
-  assert.equal(
-    formatUiDateTime("2026-12-13", "ISO24H"),
-    "2026-12-13 00:00",
-  );
+  assert.equal(formatUiDateTime("2026-12-13", "ISO24H"), "2026-12-13 00:00");
 });
 
 test("a date with a time is still converted to the viewer's zone", () => {
