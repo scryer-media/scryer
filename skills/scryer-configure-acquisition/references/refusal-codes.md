@@ -96,6 +96,10 @@ Refused write = GraphQL error. Branch on `extensions.reason` (and
   from the saved client's.
 - `INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED`: client unreachable or
   credentials wrong; check from the Scryer host or container.
+- `INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE`: a folder setting of a
+  folder-based client (facts `fieldKey`, `folder`) is not an absolute path, or
+  does not exist or cannot be opened from the Scryer host or container; fix
+  the path or its permissions.
 - `INTEGRATION_ACTION_PERMISSION_DENIED`: user lacks the permission.
 
 Remote path mappings (`remote_path_mappings`), all prefixed
