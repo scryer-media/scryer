@@ -324,6 +324,9 @@ async fn list_cutoff_unmet_titles_targets_the_top_tier_without_a_cutoff() {
     let mut profile = cutoff_projection_test_profile("no-cutoff", "720P");
     profile.criteria.cutoff_tier = None;
     profile.criteria.quality_tiers = vec!["720P".to_string(), "1080P".to_string()];
+    // What a stored profile without an archival quality resolves to: its top
+    // tier, which caps nothing.
+    profile.criteria.archival_quality = Some("720P".to_string());
     quality_profiles.set_profiles(vec![profile]).await;
     let media_files = Arc::new(MockMediaFileRepo::default());
     let (app, user, _) =
@@ -1231,6 +1234,61 @@ async fn list_cutoff_unmet_titles_page_bounds_and_total() {
         .expect("paged cutoff query should succeed");
     assert_eq!(page.total, 3);
     assert!(page.items.is_empty());
+}
+
+/// A file at the archival quality cannot be replaced above it, so the page
+/// and its count leave it out and aim the rest at the archival tier.
+#[tokio::test]
+async fn cutoff_unmet_stops_at_the_archival_quality() {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    settings
+        .set_value(
+            SETTINGS_SCOPE_SYSTEM,
+            QUALITY_PROFILE_ID_KEY,
+            r#""archival""#,
+        )
+        .await;
+    let mut profile = cutoff_projection_test_profile("archival", "1080p");
+    profile.criteria.archival_quality = Some("720P".to_string());
+    let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
+    quality_profiles.set_profiles(vec![profile]).await;
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    let (app, user, _) =
+        bootstrap_with_cutoff_projection_state(settings, quality_profiles, media_files.clone());
+
+    for (name, quality) in [("At Archival", "720p"), ("Below Archival", "480p")] {
+        let title = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: name.into(),
+                    facet: MediaFacet::Movie,
+                    monitored: true,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create title");
+        media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: format!("/library/{name}.mkv"),
+                size_bytes: 1_000,
+                quality_label: Some(quality.to_string()),
+                ..Default::default()
+            })
+            .await
+            .expect("insert media file");
+    }
+
+    let page = app
+        .list_cutoff_unmet_titles_page(&user, Some(MediaFacet::Movie), None, 10, 0)
+        .await
+        .expect("paged cutoff query should succeed");
+    assert_eq!(page.total, 1);
+    assert_eq!(page.items.len(), 1);
+    assert_eq!(page.items[0].title_name, "Below Archival");
+    assert_eq!(page.items[0].target_tier, "720P");
 }
 
 /// The page is served from the instance-wide item set kept per projection

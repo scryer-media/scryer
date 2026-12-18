@@ -8635,6 +8635,7 @@ mod tests {
         let criteria = crate::QualityProfileCriteria {
             quality_tiers: vec!["2160P".into(), "720P".into(), "1080P".into()],
             cutoff_tier: Some("720P".into()),
+            archival_quality: None,
             ..Default::default()
         };
         let season = CutoffScope::Episodes(vec!["episode-1".into(), "episode-2".into()]);
