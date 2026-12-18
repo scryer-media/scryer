@@ -1,3 +1,4 @@
+import * as React from "react";
 import {
   CircleCheckIcon,
   InfoIcon,
@@ -20,12 +21,12 @@ import {
   type NotificationTone,
 } from "@/lib/notification-center";
 import { isDarkTheme } from "@/lib/theme";
+import {
+  toastPlacementForModal,
+  type ToastPlacement,
+  type ToastSide,
+} from "@/lib/utils/modal-toast-placement";
 import { LoadingMark } from "@/components/common/loading-mark";
-
-// Toasts sit above a modal's dimmed backdrop (`z-[80]`) and under the modal
-// itself (`z-[82]`): a toast never covers a dialog's buttons, and the part
-// beside the dialog stays readable and clickable.
-const TOAST_LAYER = 81;
 
 // Sonner's phone offset ignores the notch and home indicator.
 const MOBILE_TOAST_OFFSET = {
@@ -35,9 +36,111 @@ const MOBILE_TOAST_OFFSET = {
   left: "16px",
 };
 
-const Toaster = ({ style, toastOptions, ...props }: ToasterProps) => {
+// An open modal: a dialog, sheet, confirm or tour card. Popovers are dialogs
+// too but never lock the page.
+const OPEN_MODAL_SELECTOR =
+  '[role="dialog"][data-state="open"]:not([data-slot="popover-content"]), [role="alertdialog"][data-state="open"]';
+const MODAL_FOOTER_SELECTOR =
+  '[data-slot="dialog-footer"], [data-slot="sheet-footer"]';
+
+/**
+ * Where this toaster's toasts go while a modal is open. Toasts stay above
+ * every modal, so a dialog's own error is never hidden; this only moves them
+ * off the modal's buttons. Nothing is observed beyond the page's scroll lock
+ * until a modal opens.
+ */
+function useModalToastPlacement(preferred: ToastSide): ToastPlacement {
+  const [placement, setPlacement] = React.useState<ToastPlacement>({
+    side: preferred,
+    bottomOffset: null,
+  });
+  React.useEffect(() => {
+    if (typeof document === "undefined") {
+      return;
+    }
+    const body = document.body;
+    let frame = 0;
+    let watched: HTMLElement | null = null;
+    const resize =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(() => schedule());
+    const update = (next: ToastPlacement) =>
+      setPlacement((current) =>
+        current.side === next.side && current.bottomOffset === next.bottomOffset
+          ? current
+          : next,
+      );
+    const measure = () => {
+      frame = 0;
+      const modals = body.hasAttribute("data-scroll-locked")
+        ? document.querySelectorAll<HTMLElement>(OPEN_MODAL_SELECTOR)
+        : [];
+      const modal = modals.length > 0 ? modals[modals.length - 1] : null;
+      if (modal !== watched) {
+        if (watched) resize?.unobserve(watched);
+        if (modal) resize?.observe(modal);
+        watched = modal;
+      }
+      if (!modal) {
+        update(
+          toastPlacementForModal(preferred, window.innerHeight, null, null),
+        );
+        return;
+      }
+      const footers = modal.querySelectorAll<HTMLElement>(
+        MODAL_FOOTER_SELECTOR,
+      );
+      const footer = footers.length > 0 ? footers[footers.length - 1] : null;
+      update(
+        toastPlacementForModal(
+          preferred,
+          window.innerHeight,
+          modal.getBoundingClientRect(),
+          footer ? footer.getBoundingClientRect().top : null,
+        ),
+      );
+    };
+    function schedule() {
+      if (frame === 0) frame = window.requestAnimationFrame(measure);
+    }
+    const lock = new MutationObserver(schedule);
+    lock.observe(body, {
+      attributes: true,
+      attributeFilter: ["data-scroll-locked"],
+    });
+    window.addEventListener("resize", schedule);
+    schedule();
+    return () => {
+      lock.disconnect();
+      resize?.disconnect();
+      window.removeEventListener("resize", schedule);
+      if (frame !== 0) window.cancelAnimationFrame(frame);
+    };
+  }, [preferred]);
+  return placement;
+}
+
+const Toaster = ({
+  style,
+  toastOptions,
+  position = "bottom-right",
+  offset,
+  mobileOffset,
+  ...props
+}: ToasterProps) => {
   const { resolvedTheme } = useTheme();
   const isDark = isDarkTheme(resolvedTheme);
+  const [preferredSide, horizontal] = position.split("-") as [
+    ToastSide,
+    string,
+  ];
+  const placement = useModalToastPlacement(preferredSide);
+  const placedPosition = `${placement.side}-${horizontal}` as NonNullable<
+    ToasterProps["position"]
+  >;
+  const lifted =
+    placement.bottomOffset === null ? null : `${placement.bottomOffset}px`;
 
   const themeStyle = (
     isDark
@@ -88,7 +191,13 @@ const Toaster = ({ style, toastOptions, ...props }: ToasterProps) => {
       theme={isDark ? "dark" : "light"}
       richColors
       className="toaster group"
-      mobileOffset={MOBILE_TOAST_OFFSET}
+      position={placedPosition}
+      offset={lifted ? { bottom: lifted } : offset}
+      mobileOffset={
+        lifted
+          ? { ...MOBILE_TOAST_OFFSET, bottom: lifted }
+          : (mobileOffset ?? MOBILE_TOAST_OFFSET)
+      }
       toastOptions={{
         className: "shadow-[0_18px_48px_rgba(0,0,0,0.34)]",
         classNames: {
@@ -119,7 +228,6 @@ const Toaster = ({ style, toastOptions, ...props }: ToasterProps) => {
       style={
         {
           ...themeStyle,
-          zIndex: TOAST_LAYER,
           // An open modal turns pointer events off on the page; toasts stay
           // clickable, and `ignoringToasts` keeps the click from closing it.
           pointerEvents: "auto",
