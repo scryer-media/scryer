@@ -626,6 +626,11 @@ pub(crate) struct RuntimeSampleValidation {
     /// release of its codec should have. Only a transcode Scryer made is not:
     /// its release was judged as its original's.
     pub judges_release: bool,
+    /// The file is a member of a pack that holds fewer videos than its
+    /// regular season lists episodes, and is named as exactly one episode.
+    /// An automatic import then holds it to the tighter upper limit
+    /// [`SHORT_PACK_SINGLE_EPISODE_MAX_PERCENT`].
+    pub short_pack_single_episode: bool,
 }
 
 impl RuntimeSampleValidation {
@@ -634,6 +639,7 @@ impl RuntimeSampleValidation {
             mode: RuntimeSampleValidationMode::EnforceAutomatic,
             expected_runtime_seconds,
             judges_release: true,
+            short_pack_single_episode: false,
         }
     }
 
@@ -642,6 +648,29 @@ impl RuntimeSampleValidation {
             mode: RuntimeSampleValidationMode::BypassRuntimeSampleCheck,
             expected_runtime_seconds,
             judges_release: true,
+            short_pack_single_episode: false,
+        }
+    }
+
+    /// Marks the file as a single-episode-named member of a pack with fewer
+    /// videos than its regular season has episodes.
+    pub(crate) fn with_short_pack_single_episode(self, short_pack_single_episode: bool) -> Self {
+        Self {
+            short_pack_single_episode,
+            ..self
+        }
+    }
+
+    /// The upper end of the runtime band, as a percentage of the expected
+    /// runtime.
+    #[cfg(any(feature = "runtime-media-analysis", test))]
+    fn band_max_percent(self) -> i32 {
+        if self.mode == RuntimeSampleValidationMode::EnforceAutomatic
+            && self.short_pack_single_episode
+        {
+            SHORT_PACK_SINGLE_EPISODE_MAX_PERCENT
+        } else {
+            RUNTIME_BAND_MAX_PERCENT
         }
     }
 
@@ -687,6 +716,14 @@ const SAMPLE_RUNTIME_PERCENT: i32 = 10;
 /// incumbent file's stored duration when no expected runtime exists.
 const RUNTIME_BAND_MIN_PERCENT: i32 = 50;
 const RUNTIME_BAND_MAX_PERCENT: i32 = 200;
+/// Upper band for an automatically imported pack member named as one episode
+/// when the pack holds fewer videos than its regular season has episodes.
+/// Such a pack often carries two episodes per file under single-episode
+/// names, and a two-episode file sits just under twice the expected runtime,
+/// inside the wide band. Scryer never maps a file to more episodes than its
+/// name gives, so the file is held for manual import instead.
+#[cfg(any(feature = "runtime-media-analysis", test))]
+const SHORT_PACK_SINGLE_EPISODE_MAX_PERCENT: i32 = 150;
 
 /// Reason code for an automatic replacement held back for manual resolution
 /// because the incoming file's duration is implausible against the file it
@@ -754,7 +791,7 @@ fn runtime_sample_rejection(
         // never re-multiplied here. Band endpoints pass; only a duration strictly
         // outside them rejects.
         let band_min_seconds = expected_seconds.saturating_mul(RUNTIME_BAND_MIN_PERCENT) / 100;
-        let band_max_seconds = expected_seconds.saturating_mul(RUNTIME_BAND_MAX_PERCENT) / 100;
+        let band_max_seconds = expected_seconds.saturating_mul(validation.band_max_percent()) / 100;
         if actual_seconds < band_min_seconds {
             return Some(imported_runtime_sample_rejection(
                 RUNTIME_OUT_OF_BAND_CODE,
@@ -827,7 +864,7 @@ fn sample_rejection(
         // 90-second sample floor used for conventional television runtimes.
         if expected < MIN_EXPECTED_RUNTIME_FOR_SAMPLE_RATIO_SECONDS
             && (actual < expected.saturating_mul(RUNTIME_BAND_MIN_PERCENT) / 100
-                || actual > expected.saturating_mul(RUNTIME_BAND_MAX_PERCENT) / 100)
+                || actual > expected.saturating_mul(validation.band_max_percent()) / 100)
         {
             return Some(imported_runtime_sample_rejection(
                 RUNTIME_OUT_OF_BAND_CODE,
@@ -4644,6 +4681,53 @@ mod tests {
         // Band endpoints are inclusive: exactly 50% and exactly 200% pass.
         assert!(runtime_sample_rejection(automatic(Some(3300)), Some(1650)).is_none());
         assert!(runtime_sample_rejection(automatic(Some(3300)), Some(6600)).is_none());
+    }
+
+    fn short_pack_member(expected_runtime_seconds: Option<i32>) -> RuntimeSampleValidation {
+        automatic(expected_runtime_seconds).with_short_pack_single_episode(true)
+    }
+
+    #[test]
+    fn short_pack_single_episode_member_holds_past_one_and_a_half_episodes() {
+        // An 11-minute episode: exactly 150% passes, anything longer holds.
+        assert!(runtime_sample_rejection(short_pack_member(Some(660)), Some(990)).is_none());
+        let rejection = runtime_sample_rejection(short_pack_member(Some(660)), Some(997))
+            .expect("151% of an episode should hold a short pack's single-named member");
+        assert_eq!(rejection.recycle_reason, RUNTIME_OUT_OF_BAND_CODE);
+        assert!(rejection.requires_review());
+
+        // Two 11-minute episodes in a file named as one (21:59).
+        let rejection = runtime_sample_rejection(short_pack_member(Some(660)), Some(1319))
+            .expect("199.8% of an episode should hold a short pack's single-named member");
+        assert_eq!(rejection.recycle_reason, RUNTIME_OUT_OF_BAND_CODE);
+        assert_eq!(
+            rejection.blocking_rule_codes,
+            vec![RUNTIME_OUT_OF_BAND_CODE.to_string()]
+        );
+        assert_eq!(
+            rejection.message,
+            "imported file runtime is too long for the expected runtime: expected about 11 minutes, probed file is 21:59"
+        );
+
+        // 22 minutes against a listed 12.
+        let rejection = runtime_sample_rejection(short_pack_member(Some(720)), Some(1320))
+            .expect("183% of an episode should hold a short pack's single-named member");
+        assert_eq!(rejection.recycle_reason, RUNTIME_OUT_OF_BAND_CODE);
+    }
+
+    #[test]
+    fn the_wide_band_applies_outside_a_short_pack_single_episode_member() {
+        // Not a short pack's single-named member (a single download, a full
+        // pack, a file named as two episodes, or counts unknown): the same
+        // durations stay inside the 200% band.
+        assert!(runtime_sample_rejection(automatic(Some(660)), Some(1319)).is_none());
+        assert!(runtime_sample_rejection(automatic(Some(720)), Some(1320)).is_none());
+        assert!(runtime_sample_rejection(automatic(Some(660)), Some(1320)).is_none());
+        // Manual import keeps its bypass.
+        let manual_member = manual(Some(660)).with_short_pack_single_episode(true);
+        assert!(runtime_sample_rejection(manual_member, Some(1319)).is_none());
+        // The short-pack limit does not move the lower end of the band.
+        assert!(runtime_sample_rejection(short_pack_member(Some(660)), Some(330)).is_none());
     }
 
     #[test]

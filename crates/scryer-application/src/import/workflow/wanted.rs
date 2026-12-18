@@ -153,6 +153,10 @@ async fn execute_resolved_episode_import(
     // the archival cap refuses leaves its episodes to the library copy
     // instead of holding the whole download.
     pack_member: bool,
+    // The file is a member of a pack with fewer videos than its regular
+    // season has episodes, and is named as one episode: an automatic import
+    // holds it to the tighter upper runtime limit.
+    short_pack_single_episode: bool,
 ) -> AppResult<EpisodeImportOutcome> {
     // One file for several episodes is named the way rename names a file
     // linked to all of them, so a rename right after the import changes
@@ -521,6 +525,7 @@ async fn execute_resolved_episode_import(
     let runtime_sample_validation = match runtime_sample_mode {
         crate::post_download_gate::RuntimeSampleValidationMode::EnforceAutomatic => {
             crate::post_download_gate::RuntimeSampleValidation::automatic(expected_runtime_seconds)
+                .with_short_pack_single_episode(short_pack_single_episode)
         }
         crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck => {
             crate::post_download_gate::RuntimeSampleValidation::manual_override(
