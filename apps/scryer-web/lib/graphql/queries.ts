@@ -994,6 +994,7 @@ export const SUBTITLE_SETTINGS_FIELDS = `
     countEmbeddedImageSubtitles
     upgradeEnabled
     upgradeWindowDays
+    cleanDownloadedSubtitles
     syncEnabled
     syncThresholdSeries
     syncThresholdMovie
@@ -1483,6 +1484,19 @@ export const subtitleResyncPreviewQuery = `query SubtitleResyncPreview($input: S
     skippedReason
     preview {${SUBTITLE_TEXT_PREVIEW_FIELDS}
     }
+  }
+}`;
+
+export const imageSubtitleSourcesQuery = `query ImageSubtitleSources($mediaFileId: ID!) {
+  imageSubtitleSources(mediaFileId: $mediaFileId) {
+    sourceId
+    kind
+    codec
+    label
+    language
+    forced
+    hearingImpaired
+    generatorAvailable
   }
 }`;
 

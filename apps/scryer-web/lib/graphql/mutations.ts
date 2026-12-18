@@ -3972,6 +3972,12 @@ export const setTitleSubtitleLanguageProfileMutation = `mutation SetTitleSubtitl
 }`;
 
 /** Queue a subtitle search for files of the Wanted subtitles list. */
+export const startSubtitleGenerationMutation = `mutation StartSubtitleGeneration($input: StartSubtitleGenerationInput!) {
+  startSubtitleGeneration(input: $input) {
+    id
+  }
+}`;
+
 export const startSubtitleMissingSearchMutation = `mutation StartSubtitleMissingSearch($input: SubtitleMissingSearchInput!) {
   startSubtitleMissingSearch(input: $input) {
 ${JOB_RUN_FIELDS}

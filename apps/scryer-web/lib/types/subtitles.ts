@@ -1,5 +1,16 @@
 export type ExternalSubtitleSourceKind =
-  "downloaded" | "discovered" | "adjusted";
+  "downloaded" | "discovered" | "adjusted" | "generated";
+
+export type ImageSubtitleSource = {
+  sourceId: string;
+  kind: "EMBEDDED" | "SUP" | "IDX_SUB";
+  codec: "PGS" | "VOBSUB";
+  label: string | null;
+  language: string | null;
+  forced: boolean;
+  hearingImpaired: boolean;
+  generatorAvailable: boolean;
+};
 
 export type ExternalSubtitleRecord = {
   id: string;

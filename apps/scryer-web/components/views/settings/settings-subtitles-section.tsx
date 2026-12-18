@@ -430,6 +430,18 @@ export function SettingsSubtitlesSection({
           </div>
           <div className="space-y-1">
             <Toggle
+              id="settings-subtitles-clean-downloaded"
+              checked={settings.cleanDownloadedSubtitles}
+              onChange={(v) => update({ cleanDownloadedSubtitles: v })}
+              label={t("settings.sub.cleanDownloaded")}
+              disabled={disabled}
+            />
+            <p className={`text-xs ${SUBTITLES_MUTED_CLASS}`}>
+              {t("settings.sub.cleanDownloadedHelp")}
+            </p>
+          </div>
+          <div className="space-y-1">
+            <Toggle
               id="settings-subtitles-upgrade-enabled"
               checked={settings.upgradeEnabled}
               onChange={(v) => update({ upgradeEnabled: v })}
