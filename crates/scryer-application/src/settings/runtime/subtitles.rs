@@ -50,6 +50,12 @@ pub struct SubtitleSettings {
 pub struct UpdateSubtitleSettings {
     pub enabled: bool,
     pub languages: Vec<SubtitleLanguagePref>,
+    /// Positions in `languages` that a client sent with only the old
+    /// hearing-impaired flag, set false, and so arrive as Exclude. Such a
+    /// language keeps a stored Accept for the same code and forced choice,
+    /// so that a client from before Accept existed, saving what it read,
+    /// changes nothing.
+    pub legacy_exclude_positions: Vec<usize>,
     pub auto_download_on_import: bool,
     pub minimum_score_series: i32,
     pub minimum_score_movie: i32,
@@ -67,7 +73,9 @@ pub struct UpdateSubtitleSettings {
     /// `None` keeps the saved value; otherwise 1 to 30.
     pub upgrade_window_days: Option<i32>,
 }
-pub(crate) fn normalize_subtitle_languages(languages: Vec<SubtitleLanguagePref>) -> Vec<SubtitleLanguagePref> {
+pub(crate) fn normalize_subtitle_languages(
+    languages: Vec<SubtitleLanguagePref>,
+) -> Vec<SubtitleLanguagePref> {
     let mut seen = HashSet::new();
     let mut normalized = Vec::with_capacity(languages.len());
 
@@ -191,16 +199,35 @@ impl AppUseCase {
 
     /// Save `languages` as the default profile's list. A language kept from
     /// the list before keeps its audio condition, and the cutoff stays on
-    /// the language it named. Returns whether the profile changed.
+    /// the language it named. A language at one of `legacy_exclude_positions`
+    /// keeps a stored Accept (see [`UpdateSubtitleSettings`]). Returns
+    /// whether the profile changed.
     pub(crate) async fn save_default_subtitle_languages(
         &self,
-        languages: Vec<SubtitleLanguagePref>,
+        mut languages: Vec<SubtitleLanguagePref>,
+        legacy_exclude_positions: &[usize],
     ) -> AppResult<bool> {
         use crate::subtitles::profiles::{
-            SubtitleLanguageProfile, SubtitleProfileCutoff, SubtitleProfileItem,
-            normalize_profile,
+            SubtitleLanguageProfile, SubtitleProfileCutoff, SubtitleProfileItem, normalize_profile,
         };
         let current = self.default_subtitle_profile().await?;
+        for &position in legacy_exclude_positions {
+            let Some(language) = languages.get_mut(position) else {
+                continue;
+            };
+            if language.hearing_impaired != SubtitleHearingImpaired::Exclude {
+                continue;
+            }
+            let code = normalize_subtitle_language_code(&language.code);
+            let accepted = current.items.iter().any(|item| {
+                item.language.hearing_impaired == SubtitleHearingImpaired::Accept
+                    && item.language.forced == language.forced
+                    && Some(&item.language.code) == code.as_ref()
+            });
+            if accepted {
+                language.hearing_impaired = SubtitleHearingImpaired::Accept;
+            }
+        }
         let languages = normalize_subtitle_languages(languages);
         if languages == current.languages() {
             return Ok(false);
@@ -221,7 +248,11 @@ impl AppUseCase {
             SubtitleProfileCutoff::Item(position) => current
                 .items
                 .get(position)
-                .and_then(|named| items.iter().position(|item| item.language == named.language))
+                .and_then(|named| {
+                    items
+                        .iter()
+                        .position(|item| item.language == named.language)
+                })
                 .map_or(SubtitleProfileCutoff::None, SubtitleProfileCutoff::Item),
             cutoff => cutoff,
         };
@@ -310,7 +341,9 @@ impl AppUseCase {
             Some(actor.id.clone()),
         )
         .await?;
-        let languages_changed = self.save_default_subtitle_languages(input.languages).await?;
+        let languages_changed = self
+            .save_default_subtitle_languages(input.languages, &input.legacy_exclude_positions)
+            .await?;
         let image_setting_changed = match input.count_embedded_image_subtitles {
             Some(count) => {
                 self.read_setting_bool_value(SUBTITLES_COUNT_EMBEDDED_IMAGE_SUBTITLES_KEY, None)

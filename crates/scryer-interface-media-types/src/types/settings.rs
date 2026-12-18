@@ -1666,6 +1666,15 @@ pub struct SubtitleLanguagePreferenceInput {
     pub forced: Option<bool>,
 }
 
+impl SubtitleLanguagePreferenceInput {
+    /// Whether this language came from a client that sent only the old
+    /// flag, set false (or omitted), and no mode: it reads as Exclude but
+    /// keeps a stored Accept.
+    pub fn is_legacy_exclude(&self) -> bool {
+        self.hearing_impaired_mode.is_none() && self.hearing_impaired != Some(true)
+    }
+}
+
 impl From<SubtitleLanguagePreferenceInput>
     for scryer_application::subtitles::wanted::SubtitleLanguagePref
 {

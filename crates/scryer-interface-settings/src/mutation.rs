@@ -1095,6 +1095,13 @@ impl SettingsMutations {
                 &actor,
                 AppUpdateSubtitleSettings {
                     enabled: input.enabled,
+                    legacy_exclude_positions: input
+                        .languages
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, language)| language.is_legacy_exclude())
+                        .map(|(position, _)| position)
+                        .collect(),
                     languages: input.languages.into_iter().map(Into::into).collect(),
                     auto_download_on_import: input.auto_download_on_import,
                     minimum_score_series: input.minimum_score_series,

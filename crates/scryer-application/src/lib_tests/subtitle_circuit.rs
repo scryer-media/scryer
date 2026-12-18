@@ -457,6 +457,7 @@ pub(super) async fn circuit_fixture_with_stores(
                 hearing_impaired: crate::subtitles::wanted::SubtitleHearingImpaired::Exclude,
                 forced: false,
             }],
+            legacy_exclude_positions: Vec::new(),
             auto_download_on_import: false,
             minimum_score_series: 90,
             minimum_score_movie: 70,
