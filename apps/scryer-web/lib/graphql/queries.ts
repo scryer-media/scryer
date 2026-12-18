@@ -7130,6 +7130,15 @@ export const singleSignOnSignInQuery = `query SingleSignOnSignIn {
   }
 }`;
 
+/** The provider's name, and whether this user may confirm a protected
+ *  change there instead of with Scryer's own second factor. */
+export const oidcStepUpOfferQuery = `query OidcStepUpOffer {
+  singleSignOnSignIn {
+    displayName
+  }
+  oidcStepUpOffered
+}`;
+
 export const OIDC_PROVIDER_FIELDS = `
     id
     displayName
@@ -7154,6 +7163,14 @@ export const oidcSettingsQuery = `query OidcSettings {
     callbackUrl
     provider {${OIDC_PROVIDER_FIELDS}
     }
+  }
+}`;
+
+/** How many people lose single sign-on if the provider is removed or its
+ *  issuer changes, asked for only when a confirmation needs it. */
+export const oidcLinkedAccountCountQuery = `query OidcLinkedAccountCount {
+  oidcSettings {
+    linkedAccountCount
   }
 }`;
 

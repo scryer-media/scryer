@@ -27,7 +27,10 @@ import {
   saveOidcProviderMutation,
   testOidcProviderMutation,
 } from "@/lib/graphql/mutations";
-import { oidcSettingsQuery } from "@/lib/graphql/queries";
+import {
+  oidcLinkedAccountCountQuery,
+  oidcSettingsQuery,
+} from "@/lib/graphql/queries";
 import type {
   OidcProvider,
   OidcProviderTest,
@@ -78,6 +81,26 @@ function draftOf(provider: OidcProvider | null): ProviderDraft {
   };
 }
 
+/** The draft with every field the person has not edited taken from the
+ *  stored settings. */
+function mergeLoaded(
+  current: ProviderDraft,
+  loaded: ProviderDraft,
+  edited: ReadonlySet<keyof ProviderDraft>,
+): ProviderDraft {
+  const merged = { ...loaded };
+  for (const key of edited) {
+    (merged as Record<keyof ProviderDraft, unknown>)[key] = current[key];
+  }
+  return merged;
+}
+
+/** The issuer as links compare it: one trailing slash makes no difference. */
+function linkIssuer(issuer: string): string {
+  const trimmed = issuer.trim();
+  return trimmed.endsWith("/") ? trimmed.slice(0, -1) : trimmed;
+}
+
 function providerInput(draft: ProviderDraft, groupsClaim: string | null) {
   return {
     displayName: draft.displayName.trim(),
@@ -97,7 +120,9 @@ function providerInput(draft: ProviderDraft, groupsClaim: string | null) {
 function graphQlReason(error: unknown): string | null {
   const errors = (
     error as {
-      graphQLErrors?: Array<{ extensions?: { reason?: unknown; code?: unknown } }>;
+      graphQLErrors?: Array<{
+        extensions?: { reason?: unknown; code?: unknown };
+      }>;
     }
   )?.graphQLErrors;
   const extensions = errors?.[0]?.extensions;
@@ -106,8 +131,7 @@ function graphQlReason(error: unknown): string | null {
 }
 
 type TestResult =
-  | { state: "passed" }
-  | { state: "failed"; reason: string; message: string };
+  { state: "passed" } | { state: "failed"; reason: string; message: string };
 
 /** The single sign-on provider: its settings, the Test button, and group
  *  mappings. Shown to people who manage users and permissions. */
@@ -117,8 +141,16 @@ export function SingleSignOnSettingsPanel() {
   const setGlobalStatus = useGlobalStatus();
   const { groups, refreshGroups } = usePermissionGroups();
   const [loading, setLoading] = React.useState(true);
+  // The form stays locked until the stored settings have loaded, so
+  // nothing typed before then is lost or saved over them.
+  const [answered, setAnswered] = React.useState(false);
   const [settings, setSettings] = React.useState<OidcSettings | null>(null);
   const [draft, setDraft] = React.useState<ProviderDraft>(EMPTY_DRAFT);
+  const edited = React.useRef(new Set<keyof ProviderDraft>());
+  // How many people a removal or a new issuer leaves without single
+  // sign-on; null while it loads.
+  const [linkedCount, setLinkedCount] = React.useState<number | null>(null);
+  const [issuerChangeOpen, setIssuerChangeOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [testResult, setTestResult] = React.useState<TestResult | null>(null);
   const [mappingProviderGroup, setMappingProviderGroup] = React.useState("");
@@ -139,7 +171,10 @@ export function SingleSignOnSettingsPanel() {
       if (error) throw error;
       const loaded = data?.oidcSettings ?? null;
       setSettings(loaded);
-      setDraft(draftOf(loaded?.provider ?? null));
+      setDraft((current) =>
+        mergeLoaded(current, draftOf(loaded?.provider ?? null), edited.current),
+      );
+      setAnswered(true);
     } catch (error) {
       setGlobalStatus(
         userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
@@ -159,8 +194,30 @@ export function SingleSignOnSettingsPanel() {
     key: K,
     value: ProviderDraft[K],
   ) => {
+    edited.current.add(key);
     setDraft((current) => ({ ...current, [key]: value }));
     setTestResult(null);
+  };
+  const locked = busy || !answered;
+
+  const loadLinkedCount = async () => {
+    setLinkedCount(null);
+    try {
+      const { data, error } = await client
+        .query<{ oidcSettings?: { linkedAccountCount: number } }>(
+          oidcLinkedAccountCountQuery,
+          {},
+          { requestPolicy: "network-only" },
+        )
+        .toPromise();
+      if (error) throw error;
+      setLinkedCount(data?.oidcSettings?.linkedAccountCount ?? 0);
+    } catch (error) {
+      setGlobalStatus(
+        userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t),
+        { level: "ERROR" },
+      );
+    }
   };
 
   const groupName = (groupId: string) =>
@@ -180,11 +237,7 @@ export function SingleSignOnSettingsPanel() {
         setTestResult({
           state: "failed",
           reason: graphQlReason(error) ?? "UNKNOWN",
-          message: userFacingGraphQlErrorMessage(
-            error,
-            t("sso.testFailed"),
-            t,
-          ),
+          message: userFacingGraphQlErrorMessage(error, t("sso.testFailed"), t),
         });
         return;
       }
@@ -212,16 +265,32 @@ export function SingleSignOnSettingsPanel() {
   };
 
   const handleSave = async () => {
+    // A new issuer is a different set of people: confirm first, showing
+    // how many lose single sign-on.
+    if (
+      provider &&
+      !issuerChangeOpen &&
+      linkIssuer(draft.issuer) !== linkIssuer(provider.issuer)
+    ) {
+      setIssuerChangeOpen(true);
+      void loadLinkedCount();
+      return;
+    }
     setBusy(true);
     try {
       const { data, error } = await client
-        .mutation<{ saveOidcProvider?: OidcProvider }>(saveOidcProviderMutation, {
-          input: providerInput(draft, provider?.groupsClaim ?? null),
-        })
+        .mutation<{ saveOidcProvider?: OidcProvider }>(
+          saveOidcProviderMutation,
+          {
+            input: providerInput(draft, provider?.groupsClaim ?? null),
+          },
+        )
         .toPromise();
       if (error) throw error;
       applyProvider(data?.saveOidcProvider);
+      edited.current.clear();
       setDraft(draftOf(data?.saveOidcProvider ?? null));
+      setIssuerChangeOpen(false);
       setGlobalStatus(t("sso.saved"));
     } catch (error) {
       setGlobalStatus(
@@ -270,6 +339,7 @@ export function SingleSignOnSettingsPanel() {
         .toPromise();
       if (error) throw error;
       setDeleteOpen(false);
+      edited.current.clear();
       await load();
     } catch (error) {
       setGlobalStatus(
@@ -304,7 +374,7 @@ export function SingleSignOnSettingsPanel() {
           id="settings-oidc-enabled"
           label={t("sso.enabled")}
           checked={draft.enabled}
-          disabled={busy}
+          disabled={locked}
           onCheckedChange={(checked) => update("enabled", checked === true)}
         />
         <div className="grid gap-3 sm:grid-cols-2">
@@ -316,7 +386,7 @@ export function SingleSignOnSettingsPanel() {
               id="settings-oidc-display-name"
               value={draft.displayName}
               maxLength={100}
-              disabled={busy}
+              disabled={locked}
               onChange={(event) => update("displayName", event.target.value)}
             />
           </div>
@@ -326,18 +396,16 @@ export function SingleSignOnSettingsPanel() {
               id="settings-oidc-issuer"
               value={draft.issuer}
               placeholder="https://"
-              disabled={busy}
+              disabled={locked}
               onChange={(event) => update("issuer", event.target.value)}
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="settings-oidc-client-id">
-              {t("sso.clientId")}
-            </Label>
+            <Label htmlFor="settings-oidc-client-id">{t("sso.clientId")}</Label>
             <Input
               id="settings-oidc-client-id"
               value={draft.clientId}
-              disabled={busy}
+              disabled={locked}
               onChange={(event) => update("clientId", event.target.value)}
             />
           </div>
@@ -354,7 +422,7 @@ export function SingleSignOnSettingsPanel() {
               placeholder={
                 provider?.clientSecretSet ? t("sso.clientSecretKept") : ""
               }
-              disabled={busy}
+              disabled={locked}
               onChange={(event) => update("clientSecret", event.target.value)}
             />
           </div>
@@ -366,7 +434,7 @@ export function SingleSignOnSettingsPanel() {
               id="settings-oidc-required-group"
               value={draft.requiredGroup}
               placeholder={t("sso.requiredGroupHint")}
-              disabled={busy}
+              disabled={locked}
               onChange={(event) => update("requiredGroup", event.target.value)}
             />
           </div>
@@ -386,7 +454,7 @@ export function SingleSignOnSettingsPanel() {
           id="settings-oidc-add-new-users"
           label={t("sso.addNewUsers")}
           checked={draft.addNewUsers}
-          disabled={busy}
+          disabled={locked}
           onCheckedChange={(checked) => update("addNewUsers", checked === true)}
         />
         <div className="space-y-1">
@@ -402,14 +470,14 @@ export function SingleSignOnSettingsPanel() {
             }
             triggerLabel={t("sso.startingGroups")}
             placeholder={t("sso.startingGroups")}
-            disabled={busy || groupOptions.length === 0}
+            disabled={locked || groupOptions.length === 0}
           />
         </div>
         <CheckboxField
           id="settings-oidc-require-second-factor"
           label={t("sso.requireSecondFactor")}
           checked={draft.requireSecondFactor}
-          disabled={busy}
+          disabled={locked}
           onCheckedChange={(checked) =>
             update("requireSecondFactor", checked === true)
           }
@@ -423,10 +491,8 @@ export function SingleSignOnSettingsPanel() {
             value={draft.caCertificatePem}
             rows={3}
             spellCheck={false}
-            disabled={busy}
-            onChange={(event) =>
-              update("caCertificatePem", event.target.value)
-            }
+            disabled={locked}
+            onChange={(event) => update("caCertificatePem", event.target.value)}
           />
         </div>
         <p className="text-xs text-[var(--scry-muted3)]">
@@ -436,7 +502,7 @@ export function SingleSignOnSettingsPanel() {
           <Button
             id="settings-oidc-save"
             type="button"
-            disabled={busy}
+            disabled={locked}
             onClick={() => void handleSave()}
           >
             {t("label.save")}
@@ -445,7 +511,7 @@ export function SingleSignOnSettingsPanel() {
             id="settings-oidc-test"
             type="button"
             variant="secondary"
-            disabled={busy}
+            disabled={locked}
             onClick={() => void handleTest()}
           >
             {t("sso.test")}
@@ -455,8 +521,11 @@ export function SingleSignOnSettingsPanel() {
               id="settings-oidc-delete"
               type="button"
               variant="destructive"
-              disabled={busy}
-              onClick={() => setDeleteOpen(true)}
+              disabled={locked}
+              onClick={() => {
+                setDeleteOpen(true);
+                void loadLinkedCount();
+              }}
             >
               {t("sso.delete")}
             </Button>
@@ -513,7 +582,7 @@ export function SingleSignOnSettingsPanel() {
                       type="button"
                       size="sm"
                       variant="ghost"
-                      disabled={busy}
+                      disabled={locked}
                       onClick={() =>
                         void changeMapping(
                           removeOidcGroupMappingMutation,
@@ -538,7 +607,7 @@ export function SingleSignOnSettingsPanel() {
                   id="settings-oidc-mapping-provider-group"
                   value={mappingProviderGroup}
                   maxLength={512}
-                  disabled={busy}
+                  disabled={locked}
                   onChange={(event) =>
                     setMappingProviderGroup(event.target.value)
                   }
@@ -551,7 +620,7 @@ export function SingleSignOnSettingsPanel() {
                 <Select
                   value={mappingGroupId}
                   onValueChange={setMappingGroupId}
-                  disabled={busy || groups.length === 0}
+                  disabled={locked || groups.length === 0}
                 >
                   <SelectTrigger id="settings-oidc-mapping-group-trigger">
                     <SelectValue placeholder={t("sso.mappingGroup")} />
@@ -603,9 +672,46 @@ export function SingleSignOnSettingsPanel() {
         confirmButtonId="settings-oidc-delete-confirm"
         cancelButtonId="settings-oidc-delete-cancel"
         isBusy={busy}
+        confirmDisabled={linkedCount === null}
         onConfirm={() => void handleDelete()}
         onCancel={() => setDeleteOpen(false)}
-      />
+      >
+        <LinkedCountNote count={linkedCount} />
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={issuerChangeOpen}
+        contentId="settings-oidc-issuer-change-dialog"
+        title={t("sso.issuerChangeTitle")}
+        description={t("sso.issuerChangeConfirm")}
+        confirmLabel={t("label.save")}
+        cancelLabel={t("label.cancel")}
+        confirmButtonId="settings-oidc-issuer-change-confirm"
+        cancelButtonId="settings-oidc-issuer-change-cancel"
+        isBusy={busy}
+        confirmDisabled={linkedCount === null}
+        onConfirm={() => void handleSave()}
+        onCancel={() => setIssuerChangeOpen(false)}
+      >
+        <LinkedCountNote count={linkedCount} />
+      </ConfirmDialog>
     </Panel>
+  );
+}
+
+/** "People who lose single sign-on: N", or a spinner while it loads. */
+function LinkedCountNote({ count }: { count: number | null }) {
+  const t = useTranslate();
+  return (
+    <p
+      id="settings-oidc-linked-count"
+      data-count={count ?? undefined}
+      className="text-sm text-[var(--scry-muted2)]"
+    >
+      {count === null ? (
+        <LoadingMark className="h-4 w-4" />
+      ) : (
+        t("sso.linkedAccountCount", { count })
+      )}
+    </p>
   );
 }

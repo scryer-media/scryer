@@ -20,6 +20,8 @@ export const OIDC_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   OIDC_AUTH_TIME_REQUIRED: "error.reason.OIDC_AUTH_TIME_REQUIRED",
   OIDC_CODE_INVALID: "error.reason.OIDC_CODE_INVALID",
   OIDC_NOT_LINKED_FOR_STEP_UP: "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP",
+  OIDC_STEP_UP_NOT_ALLOWED: "error.reason.OIDC_STEP_UP_NOT_ALLOWED",
+  OIDC_SIGN_IN_OTHER_BROWSER: "error.reason.OIDC_SIGN_IN_OTHER_BROWSER",
 };
 
 /** The coarse code each single sign-on refusal arrives with. */
@@ -44,6 +46,8 @@ export const OIDC_REFUSAL_CODES: Readonly<Record<string, string>> = {
   OIDC_AUTH_TIME_REQUIRED: "VALIDATION_ERROR",
   OIDC_CODE_INVALID: "UNAUTHORIZED",
   OIDC_NOT_LINKED_FOR_STEP_UP: "VALIDATION_ERROR",
+  OIDC_STEP_UP_NOT_ALLOWED: "VALIDATION_ERROR",
+  OIDC_SIGN_IN_OTHER_BROWSER: "UNAUTHORIZED",
 };
 
 /** The sign-in page's message for a refusal in its `oidc_error` address

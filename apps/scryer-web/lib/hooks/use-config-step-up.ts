@@ -6,7 +6,7 @@ import {
 } from "@/lib/graphql/urql-client";
 import {
   authRuntimeStateQuery,
-  singleSignOnSignInQuery,
+  oidcStepUpOfferQuery,
 } from "@/lib/graphql/queries";
 import {
   completeOidcStepUpMutation,
@@ -108,9 +108,7 @@ export function useConfigStepUp({
     null,
   );
   const [settingsStepUpForced, setSettingsStepUpForced] = useState(false);
-  const [singleSignOnName, setSingleSignOnName] = useState<string | null>(
-    null,
-  );
+  const [singleSignOnName, setSingleSignOnName] = useState<string | null>(null);
   const singleSignOnResultRead = useRef(false);
 
   const refreshConfigStepUpPolicy = useCallback(
@@ -311,14 +309,16 @@ export function useConfigStepUp({
     }
     let cancelled = false;
     void backendClient
-      .query<{ singleSignOnSignIn?: { displayName: string } | null }>(
-        singleSignOnSignInQuery,
-        {},
-      )
+      .query<{
+        singleSignOnSignIn?: { displayName: string } | null;
+        oidcStepUpOffered?: boolean;
+      }>(oidcStepUpOfferQuery, {})
       .toPromise()
       .then(({ data }) => {
-        if (!cancelled) {
-          setSingleSignOnName(data?.singleSignOnSignIn?.displayName ?? null);
+        // Offered only to people without an authenticator or passkey, and
+        // never when the provider asks for Scryer's second factor too.
+        if (!cancelled && data?.oidcStepUpOffered) {
+          setSingleSignOnName(data.singleSignOnSignIn?.displayName ?? null);
         }
       })
       .catch(() => {

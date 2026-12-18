@@ -4031,6 +4031,14 @@ export const startOidcLinkMutation = `mutation StartOidcLink {
   startOidcLink
 }`;
 
+export const completeOidcLinkMutation = `mutation CompleteOidcLink($code: String!) {
+  completeOidcLink(code: $code)
+}`;
+
+export const startOidcClaimMutation = `mutation StartOidcClaim($token: String!) {
+  startOidcClaim(token: $token)
+}`;
+
 export const startOidcStepUpMutation = `mutation StartOidcStepUp($returnTo: String) {
   startOidcStepUp(returnTo: $returnTo)
 }`;

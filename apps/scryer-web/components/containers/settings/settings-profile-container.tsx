@@ -32,6 +32,7 @@ import {
   revokeMyOauthAppMutation,
   setUserPasswordMutation,
   startOidcLinkMutation,
+  completeOidcLinkMutation,
   totpDisableMutation,
   totpEnrollmentCompleteMutation,
   totpEnrollmentStartMutation,
@@ -276,9 +277,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
   });
   const [linkAccountBusy, setLinkAccountBusy] = useState(false);
   const [oidcLinkBusy, setOidcLinkBusy] = useState(false);
-  const [singleSignOnName, setSingleSignOnName] = useState<string | null>(
-    null,
-  );
+  const [singleSignOnName, setSingleSignOnName] = useState<string | null>(null);
   const [linkAccountError, setLinkAccountError] = useState<string | null>(null);
   // The selected connection's accounts, keyed by the connection they were
   // read from so a list from an earlier selection is never offered.
@@ -1337,13 +1336,16 @@ export function SettingsProfileContainer({ userId, username }: Props) {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const fragment = new URLSearchParams(
+      window.location.hash.replace(/^#/, ""),
+    );
     const query = new URLSearchParams(window.location.search);
-    const linked = fragment.get("oidc_linked") === "1";
+    const code = fragment.get("oidc_link");
     const refusal = query.get("oidc_error");
-    if (!linked && !refusal) return;
+    if (!code && !refusal) return;
     query.delete("oidc_error");
     const search = query.toString();
+    // The code is a single-use secret; keep it out of the history entry.
     window.history.replaceState(
       window.history.state,
       "",
@@ -1351,10 +1353,31 @@ export function SettingsProfileContainer({ userId, username }: Props) {
     );
     if (refusal) {
       setGlobalStatus(t(oidcRefusalKey(refusal)), { level: "ERROR" });
-    } else {
-      setGlobalStatus(t("sso.linked"));
+      return;
     }
-  }, [setGlobalStatus, t]);
+    if (!code) return;
+    // The provider confirmed who this is; the link is written only now,
+    // for the person signed in here.
+    void client
+      .mutation<{ completeOidcLink?: boolean }>(completeOidcLinkMutation, {
+        code,
+      })
+      .toPromise()
+      .then(({ data, error }) => {
+        if (error || !data?.completeOidcLink) {
+          throw error ?? new Error("link could not complete");
+        }
+        setGlobalStatus(t("sso.linked"));
+        void loadLinkedAccounts();
+      })
+      .catch((error: unknown) => {
+        setGlobalStatus(
+          userFacingGraphQlErrorMessage(error, t("sso.linkFailed"), t),
+          { level: "ERROR" },
+        );
+      });
+    // Reading the fragment clears it, so a later run finds nothing to do.
+  }, [client, loadLinkedAccounts, setGlobalStatus, t]);
 
   useEffect(() => {
     let cancelled = false;
