@@ -2657,8 +2657,7 @@ fn upgrade_to_archival_quality_admits() {
 
 #[test]
 fn first_grab_above_archival_quality_admits() {
-    // Nothing held: the first grab may land above the archival quality and
-    // be replaced later, per the archival quality help text.
+    // Nothing held: the first grab may land above the archival quality.
     let subject = AdmissionSubject::new(episodes(&["ep-1"]), []);
 
     assert!(
@@ -2717,4 +2716,45 @@ fn pack_above_archival_quality_fills_missing_members_only() {
         verdict.rejection().map(|r| &r.reason),
         Some(AdmissionRejectionReason::AboveArchivalQuality { .. })
     ));
+}
+
+#[test]
+fn revision_win_from_another_tier_stays_under_the_archival_cap() {
+    // Without the tier step a revision decides across tiers. A PROPER in a
+    // tier above the archival quality, replacing a file at the archival
+    // tier, is better quality, not a repair, so the cap refuses it.
+    let subject = AdmissionSubject::new(episodes(&["ep-1"]), [incumbent_at_tier("file-1", 1, 900)]);
+    let proper = score_first(
+        CandidateFacts::new(Some(0), 1, 400).with_revision_policy(Some("group"), false),
+    );
+    let verdict = evaluate_admission(&subject, proper, &archival_capped());
+    assert_matches!(
+        rejection_reason(&verdict),
+        Some(AdmissionRejectionReason::AboveArchivalQuality {
+            candidate_tier_index: 0,
+            archival_tier_index: 1
+        })
+    );
+
+    // The same PROPER of the held tier still escapes it.
+    let subject = AdmissionSubject::new(episodes(&["ep-1"]), [incumbent_at_tier("file-1", 0, 900)]);
+    let proper = score_first(
+        CandidateFacts::new(Some(0), 1, 400).with_revision_policy(Some("group"), false),
+    );
+    assert!(evaluate_admission(&subject, proper, &archival_capped()).is_admitted());
+}
+
+#[test]
+fn pack_revision_from_another_tier_does_not_improve_a_held_member() {
+    let proper = score_first(
+        CandidateFacts::new(Some(0), 1, 400).with_revision_policy(Some("group"), false),
+    );
+    let (held, primary) = incumbent_at_tier("file-1", 1, 900);
+    let subject = AdmissionSubject::new(episodes(&["ep-1"]), [(held, primary)]).per_member();
+    let verdict = evaluate_admission(&subject, proper, &archival_capped());
+    assert!(!verdict.is_admitted(), "{verdict:?}");
+
+    let (held, primary) = incumbent_at_tier("file-1", 0, 900);
+    let subject = AdmissionSubject::new(episodes(&["ep-1"]), [(held, primary)]).per_member();
+    assert!(evaluate_admission(&subject, proper, &archival_capped()).is_admitted());
 }

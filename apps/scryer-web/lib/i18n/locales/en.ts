@@ -9000,7 +9000,7 @@ const en: LocaleDictionary = {
   "qualityProfile.allQualityTiersSelected": "All known quality tiers selected.",
   "qualityProfile.archivalQuality": "Archival quality",
   "qualityProfile.archivalQualityInfo":
-    "The quality level to keep for long-term retention. Scryer may download a higher quality first if no archival quality exists yet, then replace it later when the archival quality release is found.",
+    "The quality level to keep for long-term retention.",
   "qualityProfile.qualityTiers": "Quality tiers",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR allowed",

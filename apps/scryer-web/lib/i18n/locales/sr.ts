@@ -9165,7 +9165,7 @@ const sr: LocaleDictionary = {
     "Изабрани су сви познати нивои квалитета.",
   "qualityProfile.archivalQuality": "Архивски квалитет",
   "qualityProfile.archivalQualityInfo":
-    "Ниво квалитета који се чува дугорочно. Scryer може прво да преузме виши квалитет ако архивски квалитет још не постоји, па да га касније замени када пронађе издање архивског квалитета.",
+    "Ниво квалитета који се чува дугорочно.",
   "qualityProfile.qualityTiers": "Нивои квалитета",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR дозвољен",

@@ -9343,7 +9343,7 @@ const ro: LocaleDictionary = {
     "Toate nivelurile de calitate cunoscute sunt selectate.",
   "qualityProfile.archivalQuality": "Calitate de arhivă",
   "qualityProfile.archivalQualityInfo":
-    "Nivelul de calitate de păstrat pe termen lung. Scryer poate descărca mai întâi o calitate mai mare dacă nu există încă una de arhivă, apoi o înlocuiește mai târziu când găsește lansarea de calitate de arhivă.",
+    "Nivelul de calitate de păstrat pe termen lung.",
   "qualityProfile.qualityTiers": "Niveluri de calitate",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR permis",

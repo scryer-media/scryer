@@ -9202,7 +9202,7 @@ const hu: LocaleDictionary = {
     "Minden ismert minőségi szint ki van választva.",
   "qualityProfile.archivalQuality": "Archív minőség",
   "qualityProfile.archivalQualityInfo":
-    "A hosszú távú megőrzésre szánt minőségi szint. Ha még nincs archív minőség, a Scryer először magasabb minőséget is letölthet, majd később lecseréli, amikor megtalálja az archív minőségű kiadást.",
+    "A hosszú távú megőrzésre szánt minőségi szint.",
   "qualityProfile.qualityTiers": "Minőségi szintek",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR engedélyezve",

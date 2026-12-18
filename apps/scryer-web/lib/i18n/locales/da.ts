@@ -9170,7 +9170,7 @@ const da: LocaleDictionary = {
     "Alle kendte kvalitetsniveauer er valgt.",
   "qualityProfile.archivalQuality": "Arkivkvalitet",
   "qualityProfile.archivalQualityInfo":
-    "Det kvalitetsniveau, der skal beholdes til langtidsopbevaring. Scryer kan hente en højere kvalitet først, hvis der endnu ikke findes en i arkivkvalitet, og erstatte den senere, når en udgivelse i arkivkvalitet findes.",
+    "Det kvalitetsniveau, der skal beholdes til langtidsopbevaring.",
   "qualityProfile.qualityTiers": "Kvalitetsniveauer",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR tilladt",

@@ -510,7 +510,7 @@ export function buildQualityProfileTemplate(
     id: profileId,
     name: profileName,
     quality_tiers: [...DEFAULT_QUALITY_PROFILE_QUALITY_TIERS],
-    archival_quality: "2160P",
+    archival_quality: "",
     allow_unknown_quality: false,
     source_allowlist: [],
     source_blocklist: [],
@@ -577,11 +577,12 @@ export function toQualityProfileDraft(
       entry.criteria.quality_tiers === null
         ? [...DEFAULT_QUALITY_PROFILE_QUALITY_TIERS]
         : normalizeQualityTierList(entry.criteria.quality_tiers),
+    // An unset archival quality stays unset (no cap) and saves as null.
     archival_quality:
       typeof entry.criteria.archival_quality === "string" &&
       entry.criteria.archival_quality.trim().length > 0
         ? entry.criteria.archival_quality.trim().toUpperCase()
-        : "2160P",
+        : "",
     allow_unknown_quality:
       typeof entry.criteria.allow_unknown_quality === "boolean"
         ? entry.criteria.allow_unknown_quality

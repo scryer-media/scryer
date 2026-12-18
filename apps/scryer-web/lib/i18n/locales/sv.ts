@@ -9182,7 +9182,7 @@ const sv: LocaleDictionary = {
     "Alla kända kvalitetsnivåer är valda.",
   "qualityProfile.archivalQuality": "Arkivkvalitet",
   "qualityProfile.archivalQualityInfo":
-    "Den kvalitetsnivå som ska behållas långsiktigt. Scryer kan först ladda ner en högre kvalitet om ingen arkivkvalitet finns än, och ersätta den senare när en utgåva i arkivkvalitet hittas.",
+    "Den kvalitetsnivå som ska behållas långsiktigt.",
   "qualityProfile.qualityTiers": "Kvalitetsnivåer",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR tillåtet",

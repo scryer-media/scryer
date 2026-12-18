@@ -9285,7 +9285,7 @@ const fr: LocaleDictionary = {
     "Tous les paliers de qualité connus sont sélectionnés.",
   "qualityProfile.archivalQuality": "Qualité d'archivage",
   "qualityProfile.archivalQualityInfo":
-    "Le niveau de qualité à conserver pour la rétention à long terme. Scryer peut d'abord télécharger une qualité supérieure si aucune qualité d'archivage n'existe encore, puis la remplacer lorsque la version en qualité d'archivage est trouvée.",
+    "Le niveau de qualité à conserver pour la rétention à long terme.",
   "qualityProfile.qualityTiers": "Paliers de qualité",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR autorisé",

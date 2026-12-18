@@ -8916,8 +8916,7 @@ const ko: LocaleDictionary = {
   "qualityProfile.availableQualityTiers": "사용 가능한 품질 티어",
   "qualityProfile.allQualityTiersSelected": "모든 품질 티어가 선택되었습니다.",
   "qualityProfile.archivalQuality": "보관 품질",
-  "qualityProfile.archivalQualityInfo":
-    "장기 보존을 위한 품질 수준입니다. Scryer는 아직 보관 품질이 없으면 먼저 더 높은 품질을 다운로드한 다음, 보관 품질 릴리스가 발견되면 나중에 교체할 수 있습니다.",
+  "qualityProfile.archivalQualityInfo": "장기 보존을 위한 품질 수준입니다.",
   "qualityProfile.qualityTiers": "품질 티어",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR 허용",

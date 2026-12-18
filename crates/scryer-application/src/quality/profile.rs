@@ -274,7 +274,7 @@ impl QualityProfileCriteria {
 
     /// The tier index of the profile's archival quality, when one is set and
     /// names one of the profile's tiers. Replacements never go above this
-    /// tier; an initial grab still may, per the archival quality help text.
+    /// tier; the first grab into an empty scope still may.
     pub(crate) fn archival_tier_index(&self) -> Option<usize> {
         quality_tier_index(self, self.archival_quality.as_deref())
     }

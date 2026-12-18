@@ -6013,7 +6013,7 @@ const cs: LocaleDictionary = {
     "Vybrány všechny známé úrovně kvality.",
   "qualityProfile.archivalQuality": "Archivační kvalita",
   "qualityProfile.archivalQualityInfo":
-    "Úroveň kvality, která se uchovává pro dlouhodobé uložení. Scryer může nejprve stáhnout vyšší kvalitu, pokud archivační kvalita zatím neexistuje, a později ji nahradit, jakmile je vydání s archivační kvalitou nalezeno.",
+    "Úroveň kvality, která se uchovává pro dlouhodobé uložení.",
   "qualityProfile.qualityTiers": "Úrovně kvality",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR povoleno",

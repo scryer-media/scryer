@@ -9146,7 +9146,7 @@ const fi: LocaleDictionary = {
     "Kaikki tunnetut laatutasot on valittu.",
   "qualityProfile.archivalQuality": "Arkistolaatu",
   "qualityProfile.archivalQualityInfo":
-    "Laatutaso, joka säilytetään pitkäaikaisesti. Scryer voi ladata ensin paremman laadun, jos arkistolaatua ei vielä ole, ja korvata sen myöhemmin, kun arkistolaatuinen julkaisu löytyy.",
+    "Laatutaso, joka säilytetään pitkäaikaisesti.",
   "qualityProfile.qualityTiers": "Laatutasot",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR sallittu",

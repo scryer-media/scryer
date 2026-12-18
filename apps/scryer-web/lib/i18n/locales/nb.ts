@@ -9181,7 +9181,7 @@ const nb: LocaleDictionary = {
     "Alle kjente kvalitetsnivåer er valgt.",
   "qualityProfile.archivalQuality": "Arkivkvalitet",
   "qualityProfile.archivalQualityInfo":
-    "Kvalitetsnivået som skal beholdes på lang sikt. Scryer kan laste ned en høyere kvalitet først hvis det ennå ikke finnes noen arkivkvalitet, og erstatte den senere når en utgivelse i arkivkvalitet blir funnet.",
+    "Kvalitetsnivået som skal beholdes på lang sikt.",
   "qualityProfile.qualityTiers": "Kvalitetsnivåer",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR tillatt",

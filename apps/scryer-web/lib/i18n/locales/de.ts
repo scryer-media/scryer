@@ -9211,7 +9211,7 @@ const de: LocaleDictionary = {
     "Alle bekannten Qualitätsstufen ausgewählt.",
   "qualityProfile.archivalQuality": "Archivierungsqualität",
   "qualityProfile.archivalQualityInfo":
-    "Die Qualitätsstufe für die Langzeitaufbewahrung. Scryer lädt möglicherweise zuerst eine höhere Qualität herunter, wenn noch keine Archivierungsqualität vorhanden ist, und ersetzt sie später, wenn das Archivierungsqualitäts-Release gefunden wird.",
+    "Die Qualitätsstufe für die Langzeitaufbewahrung.",
   "qualityProfile.qualityTiers": "Qualitätsstufen",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR erlaubt",

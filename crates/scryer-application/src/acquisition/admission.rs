@@ -208,7 +208,7 @@ pub(crate) struct AdmissionPolicy {
     /// tier than this never replaces a file already held: the archival
     /// quality is the level kept for long-term retention, and replacements
     /// do not go above it. An unoccupied scope is not capped — the first
-    /// grab may land above archival quality and be replaced later. `None`
+    /// grab may land above archival quality. `None`
     /// when the profile sets no archival quality, and on the manual and
     /// import policies, which do not second-guess an explicit request or a
     /// download grab already authorised.
@@ -990,6 +990,12 @@ pub(crate) fn upgrades_disabled(incumbent: &Incumbent) -> AdmissionRejection {
     }
 }
 
+/// Whether a revision win repairs the file in its own tier: only then does it
+/// escape the archival cap.
+fn repairs_held_tier(candidate: CandidateFacts, incumbent: &Incumbent) -> bool {
+    candidate.tier_index == incumbent.tier_index
+}
+
 /// "The candidate is above the profile's archival quality and this file is
 /// in the way." One construction because the single-file ladder and the pack
 /// summary both reach it and their wording must not drift.
@@ -1197,9 +1203,12 @@ fn evaluate_any_member(
             match ladder_against_incumbent(candidate, incumbent) {
                 LadderOutcome::Lost(_) => false,
                 LadderOutcome::Won(gate) => {
-                    gate.step().admits_despite_upgrade_guard()
-                        || (policy.allow_upgrades
-                            && policy.above_archival_quality(candidate).is_none())
+                    let within_cap = policy.above_archival_quality(candidate).is_none();
+                    if gate.step().admits_despite_upgrade_guard() {
+                        within_cap || repairs_held_tier(candidate, incumbent)
+                    } else {
+                        policy.allow_upgrades && within_cap
+                    }
                 }
                 LadderOutcome::ReachedScore => {
                     policy.allow_upgrades
@@ -1422,25 +1431,24 @@ pub(crate) fn evaluate_admission(
         // a Bluray release of the same resolution from the same group.
         match ladder_against_incumbent(candidate, incumbent) {
             LadderOutcome::Won(gate) => {
-                if !gate.step().admits_despite_upgrade_guard() {
-                    if !policy.allow_upgrades {
-                        return AdmissionVerdict::Reject(upgrades_disabled(incumbent));
-                    }
-                    // The archival cap binds a gate win the same way the
-                    // upgrade guard does, and the revision gate escapes it
-                    // for the same reason: a PROPER of the quality already
-                    // held repairs that file rather than chasing better
-                    // quality, even when the held tier is itself above the
-                    // archival quality.
-                    if let Some((candidate_tier_index, archival_tier_index)) =
+                let revision = gate.step().admits_despite_upgrade_guard();
+                if !revision && !policy.allow_upgrades {
+                    return AdmissionVerdict::Reject(upgrades_disabled(incumbent));
+                }
+                // The archival cap binds a gate win the same way the upgrade
+                // guard does. A revision of the tier already held escapes it:
+                // a PROPER repairs that file rather than chasing better
+                // quality, even when the held tier is itself above the
+                // archival quality. A revision in another tier does not.
+                if !(revision && repairs_held_tier(candidate, incumbent))
+                    && let Some((candidate_tier_index, archival_tier_index)) =
                         policy.above_archival_quality(candidate)
-                    {
-                        return AdmissionVerdict::Reject(above_archival_quality(
-                            incumbent,
-                            candidate_tier_index,
-                            archival_tier_index,
-                        ));
-                    }
+                {
+                    return AdmissionVerdict::Reject(above_archival_quality(
+                        incumbent,
+                        candidate_tier_index,
+                        archival_tier_index,
+                    ));
                 }
                 continue;
             }

@@ -9130,8 +9130,7 @@ const ja: LocaleDictionary = {
   "qualityProfile.allQualityTiersSelected":
     "すべての品質ティアが選択されています。",
   "qualityProfile.archivalQuality": "アーカイブ品質",
-  "qualityProfile.archivalQualityInfo":
-    "長期保存用の品質レベルです。Scryerはアーカイブ品質がまだない場合、先により高い品質をダウンロードし、アーカイブ品質のリリースが見つかったら後で置き換える場合があります。",
+  "qualityProfile.archivalQualityInfo": "長期保存用の品質レベルです。",
   "qualityProfile.qualityTiers": "品質ティア",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR許可",

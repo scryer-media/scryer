@@ -5587,8 +5587,7 @@ const zh_TW: LocaleDictionary = {
   "qualityProfile.availableQualityTiers": "可用品質級別",
   "qualityProfile.allQualityTiersSelected": "已選擇所有已知品質級別。",
   "qualityProfile.archivalQuality": "存檔品質",
-  "qualityProfile.archivalQualityInfo":
-    "用於長期儲存的品質級別。Scryer 可能會在沒有存檔品質時先下載更高品質，然後在找到存檔品質版本時替換。",
+  "qualityProfile.archivalQualityInfo": "用於長期儲存的品質級別。",
   "qualityProfile.qualityTiers": "品質級別",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "允許 HDR",

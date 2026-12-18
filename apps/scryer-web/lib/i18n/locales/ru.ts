@@ -3309,7 +3309,7 @@ const ru: LocaleDictionary = {
     "Выбраны все известные уровни качества.",
   "qualityProfile.archivalQuality": "Архивное качество",
   "qualityProfile.archivalQualityInfo":
-    "Уровень качества, который будет сохраняться для долгосрочного хранения. Scryer может сначала загрузить версию более высокого качества, если архивная версия ещё недоступна, а затем заменить её, когда будет найден архивный релиз.",
+    "Уровень качества, который будет сохраняться для долгосрочного хранения.",
   "qualityProfile.qualityTiers": "Уровни качества",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "Разрешить HDR",

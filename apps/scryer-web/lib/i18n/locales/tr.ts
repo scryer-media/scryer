@@ -9014,7 +9014,7 @@ const tr: LocaleDictionary = {
     "Bilinen tüm kalite düzeyleri seçildi.",
   "qualityProfile.archivalQuality": "Arşiv kalitesi",
   "qualityProfile.archivalQualityInfo":
-    "Uzun süreli saklama için tutulacak kalite düzeyi. Henüz arşiv kalitesinde bir sürüm yoksa Scryer önce daha yüksek bir kaliteyi indirebilir, ardından arşiv kalitesindeki sürüm bulunduğunda onu değiştirir.",
+    "Uzun süreli saklama için tutulacak kalite düzeyi.",
   "qualityProfile.qualityTiers": "Kalite düzeyleri",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR'ye izin verilir",

@@ -9174,7 +9174,7 @@ const uk: LocaleDictionary = {
   "qualityProfile.allQualityTiersSelected": "Вибрано всі відомі рівні якості.",
   "qualityProfile.archivalQuality": "Архівна якість",
   "qualityProfile.archivalQualityInfo":
-    "Рівень якості для довгострокового зберігання. Scryer може спершу завантажити вищу якість, якщо архівної ще немає, а потім замінити її, коли знайдеться реліз архівної якості.",
+    "Рівень якості для довгострокового зберігання.",
   "qualityProfile.qualityTiers": "Рівні якості",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR дозволено",

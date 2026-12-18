@@ -9218,7 +9218,7 @@ const it: LocaleDictionary = {
     "Tutti i livelli di qualità noti selezionati.",
   "qualityProfile.archivalQuality": "Qualità archivistica",
   "qualityProfile.archivalQualityInfo":
-    "Il livello di qualità da conservare a lungo termine. Scryer potrebbe scaricare prima una qualità superiore se non esiste ancora una versione archivistica, per poi sostituirla quando viene trovata la release con qualità archivistica.",
+    "Il livello di qualità da conservare a lungo termine.",
   "qualityProfile.qualityTiers": "Livelli di qualità",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR consentito",

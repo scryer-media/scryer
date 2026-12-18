@@ -9360,7 +9360,7 @@ const el: LocaleDictionary = {
     "Επιλέχθηκαν όλες οι γνωστές βαθμίδες ποιότητας.",
   "qualityProfile.archivalQuality": "Αρχειακή ποιότητα",
   "qualityProfile.archivalQualityInfo":
-    "Το επίπεδο ποιότητας που διατηρείται μακροπρόθεσμα. Το Scryer μπορεί να κατεβάσει πρώτα υψηλότερη ποιότητα αν δεν υπάρχει ακόμα αρχειακή ποιότητα, και να την αντικαταστήσει αργότερα όταν βρεθεί κυκλοφορία αρχειακής ποιότητας.",
+    "Το επίπεδο ποιότητας που διατηρείται μακροπρόθεσμα.",
   "qualityProfile.qualityTiers": "Βαθμίδες ποιότητας",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "Επιτρέπεται HDR",
