@@ -244,7 +244,7 @@ async fn rejecting_ordinary_request_does_not_reject_advanced_requests() {
 }
 
 #[tokio::test]
-async fn approving_advanced_request_still_resolves_overlapping_requests() {
+async fn approving_advanced_request_leaves_other_seasons_pending() {
     let store = test_store().await;
     seed_resolution_requests(&store).await;
     seed_advanced_season(&store, "primary", 1).await;
@@ -256,12 +256,15 @@ async fn approving_advanced_request_still_resolves_overlapping_requests() {
             .await
             .unwrap()
             .updated,
-        2
+        1
     );
     assert_eq!(
-        store.get("sibling").await.unwrap().unwrap().status,
+        store.get("primary").await.unwrap().unwrap().status,
         MediaRequestStatus::Approved
     );
+    let sibling = store.get("sibling").await.unwrap().unwrap();
+    assert_eq!(sibling.status, MediaRequestStatus::Pending);
+    assert_eq!(sibling.requested_monitor_selection.unwrap().seasons, [5]);
 }
 
 #[tokio::test]

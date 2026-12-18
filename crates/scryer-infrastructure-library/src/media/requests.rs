@@ -1362,6 +1362,17 @@ async fn resolve_pending_overlapping_tx(
         ));
         args.push(SqlArg::Text(request.library_id.clone()));
         args.push(SqlArg::Text(request.facet.as_str().to_string()));
+        // An advanced request asks for its own seasons: approving one leaves
+        // other advanced requests pending, and rejecting a whole-title
+        // request does not reject them.
+        let selection_filter = if request.requested_monitor_type.as_deref() == Some("advanced") {
+            args.push(SqlArg::Text(request.id.clone()));
+            "AND (id = {} OR COALESCE(requested_monitor_type, '') <> 'advanced')"
+        } else if resolution.status == MediaRequestStatus::Rejected {
+            "AND COALESCE(requested_monitor_type, '') <> 'advanced'"
+        } else {
+            ""
+        };
         args.push(SqlArg::Text(request.library_id.clone()));
         let overlap_clauses = std::iter::repeat_n(
             "(source = {} AND external_id = {})",
@@ -1373,11 +1384,6 @@ async fn resolve_pending_overlapping_tx(
             args.push(SqlArg::Text(external_id.source.clone()));
             args.push(SqlArg::Text(external_id.value.clone()));
         }
-        let selection_filter = if resolution.status == MediaRequestStatus::Rejected {
-            "AND COALESCE(requested_monitor_type, '') <> 'advanced'"
-        } else {
-            ""
-        };
         format!(
             "status = {{}}
              AND library_id = {{}}

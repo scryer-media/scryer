@@ -795,12 +795,14 @@ impl MediaRequestRepository for MockMediaRequestRepo {
             candidate.status == MediaRequestStatus::Pending
                 && candidate.library_id == request.library_id
                 && candidate.facet == request.facet
-                && (resolution.status != MediaRequestStatus::Rejected
-                    || if request.requested_monitor_type.as_deref() == Some("advanced") {
-                        candidate.id == request.id
-                    } else {
-                        candidate.requested_monitor_type.as_deref() != Some("advanced")
-                    })
+                && if request.requested_monitor_type.as_deref() == Some("advanced") {
+                    candidate.id == request.id
+                        || (resolution.status != MediaRequestStatus::Rejected
+                            && candidate.requested_monitor_type.as_deref() != Some("advanced"))
+                } else {
+                    resolution.status != MediaRequestStatus::Rejected
+                        || candidate.requested_monitor_type.as_deref() != Some("advanced")
+                }
                 && candidate.external_ids.iter().any(|candidate_id| {
                     request.external_ids.iter().any(|request_id| {
                         candidate_id.source == request_id.source
