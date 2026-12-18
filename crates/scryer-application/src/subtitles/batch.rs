@@ -284,7 +284,8 @@ impl AppUseCase {
     ) -> AppResult<JobRun> {
         let libraries = self
             .subtitle_managed_library_ids(actor, &facets, &library_ids)
-            .await?;
+            .await?
+            .into_ids();
         if libraries.is_empty() {
             return Err(AppError::unauthorized_reason(
                 crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,

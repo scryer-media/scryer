@@ -930,6 +930,28 @@ pub struct SubtitleMissingPage {
     pub next_cursor: Option<String>,
 }
 
+/// The libraries an actor may manage subtitles in, as
+/// [`AppUseCase::subtitle_managed_library_ids`] resolved them. Only that
+/// resolution builds one, so a list read with it has passed the check.
+#[derive(Clone, Debug, Default)]
+pub struct SubtitleManagedLibraries {
+    ids: Vec<String>,
+}
+
+impl SubtitleManagedLibraries {
+    pub fn is_empty(&self) -> bool {
+        self.ids.is_empty()
+    }
+
+    pub(crate) fn ids(&self) -> &[String] {
+        &self.ids
+    }
+
+    pub(crate) fn into_ids(self) -> Vec<String> {
+        self.ids
+    }
+}
+
 /// The cursor a client sends back for the page after `row`.
 pub(crate) fn encode_missing_cursor(row: &SubtitleMissingRow) -> String {
     use base64::Engine as _;
@@ -954,9 +976,6 @@ pub(crate) fn decode_missing_cursor(text: &str) -> AppResult<SubtitleMissingPage
 }
 
 impl AppUseCase {
-    /// The libraries `actor` may manage subtitles in, of `facets` (every
-    /// facet when empty), narrowed to `library_ids` when any are given. Read
-    /// once per request: the libraries and the actor's grants.
     /// The libraries of `facets` and `library_ids` (empty: all) that `actor`
     /// may manage subtitles in, sorted: read once per request and shared by
     /// [`Self::list_subtitle_missing_page_in`] and
@@ -966,7 +985,7 @@ impl AppUseCase {
         actor: &scryer_domain::User,
         facets: &[scryer_domain::MediaFacet],
         library_ids: &[String],
-    ) -> AppResult<Vec<String>> {
+    ) -> AppResult<SubtitleManagedLibraries> {
         let libraries = self.services.catalog.libraries.list(None).await?;
         let authorization = self.authorization_for_actor(actor).await?;
         let requested = library_ids
@@ -988,7 +1007,7 @@ impl AppUseCase {
             .map(|library| library.id)
             .collect::<Vec<_>>();
         ids.sort();
-        Ok(ids)
+        Ok(SubtitleManagedLibraries { ids })
     }
 
     /// A page of the files missing a subtitle in the libraries `actor` may
@@ -1012,7 +1031,7 @@ impl AppUseCase {
     /// by [`Self::subtitle_managed_library_ids`].
     pub async fn list_subtitle_missing_page_in(
         &self,
-        libraries: &[String],
+        libraries: &SubtitleManagedLibraries,
         after: Option<&str>,
         limit: usize,
     ) -> AppResult<SubtitleMissingPage> {
@@ -1029,7 +1048,7 @@ impl AppUseCase {
             .services
             .workflow
             .subtitle_wanted
-            .list_subtitle_missing_page(libraries, after.as_ref(), limit + 1)
+            .list_subtitle_missing_page(libraries.ids(), after.as_ref(), limit + 1)
             .await?;
         let more = rows.len() > limit;
         rows.truncate(limit);
@@ -1055,11 +1074,14 @@ impl AppUseCase {
 
     /// [`Self::count_subtitle_missing`] over libraries already resolved by
     /// [`Self::subtitle_managed_library_ids`].
-    pub async fn count_subtitle_missing_in(&self, libraries: &[String]) -> AppResult<i64> {
+    pub async fn count_subtitle_missing_in(
+        &self,
+        libraries: &SubtitleManagedLibraries,
+    ) -> AppResult<i64> {
         self.services
             .workflow
             .subtitle_wanted
-            .count_subtitle_missing(libraries)
+            .count_subtitle_missing(libraries.ids())
             .await
     }
 }
