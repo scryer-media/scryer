@@ -9629,7 +9629,7 @@ const it: LocaleDictionary = {
   "subtitle.blocklisted": "Sottotitolo aggiunto alla lista di blocco",
   "subtitle.deleted": "Sottotitolo eliminato",
   "subtitle.onDisk": "Su disco",
-  "subtitle.adjusted": "Regolato",
+  "subtitle.adjusted": "Modificato",
   "subtitle.releaseInfo": "Release",
   "subtitle.provider": "Fornitore",
   "subtitle.flags": "Indicatori",
