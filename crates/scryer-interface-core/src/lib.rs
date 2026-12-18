@@ -139,6 +139,12 @@ impl UserRevocationWatch {
 #[derive(Clone)]
 pub struct ConnectionUserRevocation(pub UserRevocationWatch);
 
+impl scryer_application::ConnectionRevoker for AuthRuntimeStateHandle {
+    fn revoke_user_connections(&self, user_id: &str) {
+        AuthRuntimeStateHandle::revoke_user_connections(self, user_id);
+    }
+}
+
 impl AuthRuntimeStateHandle {
     pub fn new(snapshot: AuthRuntimeStateSnapshot) -> Self {
         Self::with_local_login_bypass_policy(snapshot, false)

@@ -16,6 +16,26 @@ use crate::types::*;
 
 const RELATION_PAGE_MAX_LIMIT: i32 = 300;
 
+/// The permissions stored on a user's own account, from the request's shared
+/// load when there is one.
+async fn user_own_permissions(
+    ctx: &Context<'_>,
+    user_id: &ID,
+) -> GqlResult<Option<scryer_domain::PermissionSet>> {
+    if let Some(loaders) = loaders_from_ctx(ctx) {
+        return loaders
+            .user_own_authorization
+            .load_one(user_id.to_string())
+            .await;
+    }
+    Ok(app_from_ctx(ctx)?
+        .user_permission_sets(std::slice::from_ref(&**user_id))
+        .await
+        .map_err(to_gql_error)?
+        .remove(user_id.as_str())
+        .map(|sets| sets.own))
+}
+
 /// A title's quality profiles from the request's shared load, or null when the
 /// title is not visible to the caller.
 async fn title_quality_profiles(
@@ -476,7 +496,75 @@ impl TitlePayload {
 }
 
 #[ComplexObject]
+impl UserGroupMembershipPayload {
+    /// The group with its permissions, read once for every membership the
+    /// query lists; null if the group was deleted meanwhile.
+    async fn group(&self, ctx: &Context<'_>) -> GqlResult<Option<PermissionGroupPayload>> {
+        let group = match loaders_from_ctx(ctx) {
+            Some(loaders) => {
+                loaders
+                    .permission_groups
+                    .load_one(self.group_id.to_string())
+                    .await?
+            }
+            None => app_from_ctx(ctx)?
+                .permission_groups_by_ids(std::slice::from_ref(&self.group_id.to_string()))
+                .await
+                .map_err(to_gql_error)?
+                .pop(),
+        };
+        Ok(group.map(crate::mappers::from_permission_group))
+    }
+}
+
+#[ComplexObject]
 impl UserPayload {
+    /// Application-wide permissions stored on the user's own account, without
+    /// what their groups grant. The user editor reads and saves these;
+    /// `appPermissions` is what checks use.
+    async fn own_app_permissions(&self, ctx: &Context<'_>) -> GqlResult<Vec<AppPermissionValue>> {
+        Ok(user_own_permissions(ctx, &self.id)
+            .await?
+            .map(|permissions| crate::mappers::own_app_permission_values(&permissions))
+            .unwrap_or_default())
+    }
+
+    /// Library rows stored on the user's own account, without what their
+    /// groups grant. The user editor reads and saves these;
+    /// `libraryPermissions` is what checks use.
+    async fn own_library_permissions(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<UserLibraryPermissionGrantPayload>> {
+        Ok(user_own_permissions(ctx, &self.id)
+            .await?
+            .map(|permissions| crate::mappers::own_library_permission_payloads(&permissions))
+            .unwrap_or_default())
+    }
+
+    /// The groups the user belongs to, one entry per group and source,
+    /// ordered by group name.
+    async fn groups(&self, ctx: &Context<'_>) -> GqlResult<Vec<UserGroupMembershipPayload>> {
+        let memberships = match loaders_from_ctx(ctx) {
+            Some(loaders) => {
+                loaders
+                    .user_group_memberships
+                    .load_one(self.id.to_string())
+                    .await?
+            }
+            None => app_from_ctx(ctx)?
+                .permission_group_memberships_for_users(std::slice::from_ref(&*self.id))
+                .await
+                .map_err(to_gql_error)?
+                .remove(self.id.as_str()),
+        };
+        Ok(memberships
+            .unwrap_or_default()
+            .into_iter()
+            .map(crate::mappers::from_user_group_membership)
+            .collect())
+    }
+
     /// Media servers this user has an active, verified account link to, such
     /// as the server whose login created the account. Listed in link-creation
     /// order, earliest first. Pending invites and disabled links are not

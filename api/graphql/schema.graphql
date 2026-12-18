@@ -4052,6 +4052,20 @@ type DeleteOAuthClientRegistrationPayload {
 }
 
 """
+Result of deleting a group.
+"""
+type DeletePermissionGroupPayload {
+	"""
+	ID of the deleted group.
+	"""
+	id: ID!
+	"""
+	Number of users who belonged to the group.
+	"""
+	affectedUserCount: Int!
+}
+
+"""
 Identifier of a deleted post-processing script.
 """
 type DeletePostProcessingScriptPayload {
@@ -9168,6 +9182,36 @@ input GrabStandbyReleaseInput {
 	The conflicts the operator saw and confirmed; any other running download is listed again instead.
 	"""
 	confirmed: [StandbyConflictIdentityInput!]! = []
+}
+
+"""
+Where a group membership comes from.
+"""
+enum GroupMembershipSourceKindValue {
+	"""
+	Set by hand by someone who manages users and permissions.
+	"""
+	MANUAL
+	"""
+	Set by a single sign-on provider when the user signs in; it cannot be
+	removed by hand.
+	"""
+	OIDC
+}
+
+"""
+One source of a group membership.
+"""
+type GroupMembershipSourcePayload {
+	"""
+	Whether the membership was set by hand or by single sign-on.
+	"""
+	kind: GroupMembershipSourceKindValue!
+	"""
+	The single sign-on provider that set the membership; null for a
+	manual membership.
+	"""
+	providerId: ID
 }
 
 """
@@ -23448,6 +23492,60 @@ type MutationRoot {
 		input: SetUserLibraryPermissionsInput!
 	): UserPayload!
 	"""
+	Creates a group. Needs Manage Users and Manage Permissions.
+	"""
+	createPermissionGroup(
+		"""
+		The group's name, description and permissions.
+		"""
+		input: PermissionGroupInput!
+	): PermissionGroupPayload!
+	"""
+	Replaces a group's name, description and permissions, and closes its members' live connections so they reconnect with the new permissions. Needs Manage Users and Manage Permissions.
+	"""
+	updatePermissionGroup(
+		"""
+		The group and its new name, description and permissions.
+		"""
+		input: UpdatePermissionGroupInput!
+	): PermissionGroupPayload!
+	"""
+	Deletes a group, and closes its former members' live connections so they reconnect with the permissions they keep. Needs Manage Users and Manage Permissions.
+	"""
+	deletePermissionGroup(
+		"""
+		ID of the group to delete.
+		"""
+		id: ID!
+	): DeletePermissionGroupPayload!
+	"""
+	Adds users to a group by hand. Needs Manage Users and Manage Permissions.
+	"""
+	addPermissionGroupMembers(
+		"""
+		The group and the users to add.
+		"""
+		input: PermissionGroupMembersInput!
+	): PermissionGroupMembersPayload!
+	"""
+	Removes users' manual memberships of a group. A membership set by single sign-on is refused. Needs Manage Users and Manage Permissions.
+	"""
+	removePermissionGroupMembers(
+		"""
+		The group and the users to remove.
+		"""
+		input: PermissionGroupMembersInput!
+	): PermissionGroupMembersPayload!
+	"""
+	Sets the groups a user belongs to by hand; memberships set by single sign-on are kept. Needs Manage Users and Manage Permissions.
+	"""
+	setUserPermissionGroups(
+		"""
+		The user and every group they should belong to by hand.
+		"""
+		input: SetUserPermissionGroupsInput!
+	): UserPayload!
+	"""
 	Enables or disables login for the user identified in the input and invalidates active connections.
 	"""
 	setUserLoginEnabled(
@@ -27676,6 +27774,160 @@ type PendingReleasesPayload {
 }
 
 """
+A group's name, description and permissions.
+"""
+input PermissionGroupInput {
+	"""
+	Group name, unique ignoring case.
+	"""
+	name: String!
+	"""
+	Optional description.
+	"""
+	description: String
+	"""
+	Application-wide permissions the group grants.
+	"""
+	appPermissions: [AppPermissionValue!]!
+	"""
+	Library permissions the group grants on every library, including
+	libraries created later.
+	"""
+	allLibrariesPermissions: [LibraryPermissionValue!]!
+	"""
+	Library permissions the group grants on chosen libraries.
+	"""
+	libraryPermissions: [LibraryPermissionGrantInput!]!
+}
+
+"""
+A group in a list, with how many users belong to it.
+"""
+type PermissionGroupListEntryPayload {
+	"""
+	The group.
+	"""
+	group: PermissionGroupPayload!
+	"""
+	Number of users who belong to the group, from any source.
+	"""
+	memberCount: Int!
+}
+
+"""
+One page of a group's members, ordered by username.
+"""
+type PermissionGroupMemberPagePayload {
+	"""
+	Members on this page.
+	"""
+	members: [PermissionGroupMemberPayload!]!
+	"""
+	Total number of members.
+	"""
+	total: Int!
+}
+
+"""
+A member of a group.
+"""
+type PermissionGroupMemberPayload {
+	"""
+	ID of the member.
+	"""
+	userId: ID!
+	"""
+	The member's login username.
+	"""
+	username: String!
+	"""
+	Every source the membership comes from.
+	"""
+	sources: [GroupMembershipSourcePayload!]!
+}
+
+"""
+Users to add to or remove from a group by hand.
+"""
+input PermissionGroupMembersInput {
+	"""
+	ID of the group.
+	"""
+	groupId: ID!
+	"""
+	IDs of the users.
+	"""
+	userIds: [ID!]!
+}
+
+"""
+Result of adding users to or removing them from a group.
+"""
+type PermissionGroupMembersPayload {
+	"""
+	ID of the group.
+	"""
+	groupId: ID!
+	"""
+	IDs of the users whose membership changed.
+	"""
+	changedUserIds: [ID!]!
+}
+
+"""
+One page of groups, ordered by name.
+"""
+type PermissionGroupPagePayload {
+	"""
+	Groups on this page.
+	"""
+	groups: [PermissionGroupListEntryPayload!]!
+	"""
+	Total number of groups.
+	"""
+	total: Int!
+}
+
+"""
+A group: permissions every member holds on top of their own.
+"""
+type PermissionGroupPayload {
+	"""
+	ID of the group.
+	"""
+	id: ID!
+	"""
+	Group name, unique ignoring case.
+	"""
+	name: String!
+	"""
+	Optional description; empty when none was given.
+	"""
+	description: String!
+	"""
+	Application-wide permissions the group grants.
+	"""
+	appPermissions: [AppPermissionValue!]!
+	"""
+	Library permissions the group grants on every library, including
+	libraries created later.
+	"""
+	allLibrariesPermissions: [LibraryPermissionValue!]!
+	"""
+	Library permissions the group grants on chosen libraries.
+	"""
+	libraryPermissions: [UserLibraryPermissionGrantPayload!]!
+	"""
+	When the group was created, in UTC.
+	"""
+	createdAt: DateTime!
+	"""
+	When the group was last changed, in UTC.
+	"""
+	updatedAt: DateTime!
+}
+
+"""
 A public list and its Plex collection, which carries the list's name.
 """
 type PlexCollectionList {
@@ -31025,6 +31277,45 @@ type QueryRoot {
 		"""
 		providerType: String
 	): [SubtitleProviderConfigPayload!]!
+	"""
+	Lists groups by name with member counts. Needs Manage Users or Manage Permissions.
+	"""
+	permissionGroups(
+		"""
+		Most groups to return; defaults to and is capped at 200.
+		"""
+		limit: Int,
+		"""
+		Groups to skip before the page starts.
+		"""
+		offset: Int
+	): PermissionGroupPagePayload!
+	"""
+	Reads one group. Needs Manage Users or Manage Permissions.
+	"""
+	permissionGroup(
+		"""
+		ID of the group.
+		"""
+		id: ID!
+	): PermissionGroupPayload!
+	"""
+	Lists a group's members by username, with where each membership comes from. Needs Manage Users or Manage Permissions.
+	"""
+	permissionGroupMembers(
+		"""
+		ID of the group.
+		"""
+		groupId: ID!,
+		"""
+		Most members to return; defaults to and is capped at 200.
+		"""
+		limit: Int,
+		"""
+		Members to skip before the page starts.
+		"""
+		offset: Int
+	): PermissionGroupMemberPagePayload!
 	"""
 	Lists users with authorization and authentication-factor status, excluding secret values.
 	"""
@@ -36920,6 +37211,21 @@ input SetUserPasswordInput {
 	Current password when required by the authorization policy.
 	"""
 	currentPassword: String
+}
+
+"""
+The groups a user belongs to by hand.
+"""
+input SetUserPermissionGroupsInput {
+	"""
+	ID of the user.
+	"""
+	userId: ID!
+	"""
+	IDs of every group the user should belong to by hand. Memberships
+	set by single sign-on are kept.
+	"""
+	groupIds: [ID!]!
 }
 
 """
@@ -45756,6 +46062,20 @@ input UpdateOverlaySettingsInput {
 }
 
 """
+Replacement name, description and permissions for a group.
+"""
+input UpdatePermissionGroupInput {
+	"""
+	ID of the group to change.
+	"""
+	id: ID!
+	"""
+	The group's new name, description and permissions.
+	"""
+	group: PermissionGroupInput!
+}
+
+"""
 Automatic official-plugin patch update setting.
 """
 input UpdatePluginAutoUpdateSettingsInput {
@@ -46428,6 +46748,29 @@ enum UserAccountKindValue {
 }
 
 """
+A group a user belongs to, from one source.
+"""
+type UserGroupMembershipPayload {
+	"""
+	ID of the group.
+	"""
+	groupId: ID!
+	"""
+	Name of the group.
+	"""
+	groupName: String!
+	"""
+	Where this membership comes from.
+	"""
+	source: GroupMembershipSourcePayload!
+	"""
+	The group with its permissions, read once for every membership the
+	query lists; null if the group was deleted meanwhile.
+	"""
+	group: PermissionGroupPayload
+}
+
+"""
 Permissions granted to one library for one user.
 """
 type UserLibraryPermissionGrantPayload {
@@ -46507,6 +46850,23 @@ type UserPayload {
 	Library-specific permission grants.
 	"""
 	libraryPermissions: [UserLibraryPermissionGrantPayload!]!
+	"""
+	Application-wide permissions stored on the user's own account, without
+	what their groups grant. The user editor reads and saves these;
+	`appPermissions` is what checks use.
+	"""
+	ownAppPermissions: [AppPermissionValue!]!
+	"""
+	Library rows stored on the user's own account, without what their
+	groups grant. The user editor reads and saves these;
+	`libraryPermissions` is what checks use.
+	"""
+	ownLibraryPermissions: [UserLibraryPermissionGrantPayload!]!
+	"""
+	The groups the user belongs to, one entry per group and source,
+	ordered by group name.
+	"""
+	groups: [UserGroupMembershipPayload!]!
 	"""
 	Media servers this user has an active, verified account link to, such
 	as the server whose login created the account. Listed in link-creation

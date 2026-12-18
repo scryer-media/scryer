@@ -71,6 +71,9 @@ pub fn build_schema_with_log_buffer_and_restore_and_application_upgrade(
     restore: Option<RestoreContext>,
     application_upgrade_assessment: InstallationAssessment,
 ) -> ApiSchema {
+    // Access changes made anywhere close the affected users' live
+    // connections on this schema's runtime.
+    app.set_connection_revoker(std::sync::Arc::new(auth_runtime.clone()));
     let mut builder = Schema::build(
         QueryRoot::default(),
         MutationRoot::default(),

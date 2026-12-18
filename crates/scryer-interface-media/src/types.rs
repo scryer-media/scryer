@@ -138,6 +138,18 @@ pub struct LoginPasskeyEnrollmentCompletePayload {
     pub login: LoginPayload,
 }
 
+/// A group a user belongs to, from one source.
+#[derive(SimpleObject, Clone)]
+#[graphql(complex)]
+pub struct UserGroupMembershipPayload {
+    /// ID of the group.
+    pub group_id: ID,
+    /// Name of the group.
+    pub group_name: String,
+    /// Where this membership comes from.
+    pub source: GroupMembershipSourcePayload,
+}
+
 /// User summary with authorization and credential-presence flags, never credential values.
 #[derive(SimpleObject, Clone)]
 #[graphql(complex)]

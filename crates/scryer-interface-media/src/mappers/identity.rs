@@ -240,3 +240,175 @@ pub fn from_activity_event(event: ActivityEvent) -> ActivityEventPayload {
         occurred_at: event.occurred_at,
     }
 }
+
+fn library_grant_payloads(
+    masks: impl IntoIterator<Item = (String, scryer_domain::LibraryPermissionMask)>,
+) -> Vec<UserLibraryPermissionGrantPayload> {
+    let mut grants = masks
+        .into_iter()
+        .map(
+            |(library_id, permissions)| UserLibraryPermissionGrantPayload {
+                library_id: library_id.into(),
+                permissions: library_permission_values(permissions),
+            },
+        )
+        .collect::<Vec<_>>();
+    grants.sort_by(|left, right| left.library_id.as_str().cmp(right.library_id.as_str()));
+    grants
+}
+
+fn library_permission_values(
+    permissions: scryer_domain::LibraryPermissionMask,
+) -> Vec<LibraryPermissionValue> {
+    permissions
+        .with_request_shadowing()
+        .to_permissions()
+        .into_iter()
+        .map(LibraryPermissionValue::from_domain)
+        .collect()
+}
+
+fn app_permission_values(permissions: scryer_domain::AppPermissionMask) -> Vec<AppPermissionValue> {
+    permissions
+        .to_permissions()
+        .into_iter()
+        .map(AppPermissionValue::from_domain)
+        .collect()
+}
+
+/// The permissions stored on a user's own account, as the user editor reads
+/// them.
+pub fn own_app_permission_values(
+    permissions: &scryer_domain::PermissionSet,
+) -> Vec<AppPermissionValue> {
+    app_permission_values(permissions.app)
+}
+
+/// The library rows stored on a user's own account, as the user editor reads
+/// them.
+pub fn own_library_permission_payloads(
+    permissions: &scryer_domain::PermissionSet,
+) -> Vec<UserLibraryPermissionGrantPayload> {
+    library_grant_payloads(
+        permissions
+            .libraries
+            .iter()
+            .map(|(library_id, mask)| (library_id.clone(), *mask)),
+    )
+}
+
+pub fn from_permission_group(group: scryer_domain::PermissionGroup) -> PermissionGroupPayload {
+    PermissionGroupPayload {
+        id: group.id.into(),
+        name: group.name,
+        description: group.description,
+        app_permissions: app_permission_values(group.permissions.app),
+        all_libraries_permissions: library_permission_values(group.permissions.all_libraries),
+        library_permissions: library_grant_payloads(group.permissions.libraries),
+        created_at: group.created_at,
+        updated_at: group.updated_at,
+    }
+}
+
+pub fn from_permission_group_page(
+    page: scryer_application::GroupPage,
+) -> PermissionGroupPagePayload {
+    PermissionGroupPagePayload {
+        groups: page
+            .groups
+            .into_iter()
+            .map(|entry| PermissionGroupListEntryPayload {
+                group: from_permission_group(entry.group),
+                member_count: entry.member_count.unwrap_or_default(),
+            })
+            .collect(),
+        // Parts the query did not select were not read, and their zero is
+        // never sent.
+        total: page.total.unwrap_or_default(),
+    }
+}
+
+pub fn from_group_membership_source(
+    source: scryer_domain::GroupMembershipSource,
+) -> GroupMembershipSourcePayload {
+    match source {
+        scryer_domain::GroupMembershipSource::Manual => GroupMembershipSourcePayload {
+            kind: GroupMembershipSourceKindValue::Manual,
+            provider_id: None,
+        },
+        scryer_domain::GroupMembershipSource::Oidc { provider_id } => {
+            GroupMembershipSourcePayload {
+                kind: GroupMembershipSourceKindValue::Oidc,
+                provider_id: Some(provider_id.into()),
+            }
+        }
+    }
+}
+
+pub fn from_permission_group_member_page(
+    page: scryer_application::GroupMemberPage,
+) -> PermissionGroupMemberPagePayload {
+    PermissionGroupMemberPagePayload {
+        members: page
+            .members
+            .into_iter()
+            .map(|member| PermissionGroupMemberPayload {
+                user_id: member.user_id.into(),
+                username: member.username,
+                sources: member
+                    .sources
+                    .into_iter()
+                    .map(from_group_membership_source)
+                    .collect(),
+            })
+            .collect(),
+        total: page.total.unwrap_or_default(),
+    }
+}
+
+pub fn from_user_group_membership(
+    membership: scryer_application::UserGroupMembership,
+) -> UserGroupMembershipPayload {
+    UserGroupMembershipPayload {
+        group_id: membership.group_id.into(),
+        group_name: membership.group_name,
+        source: from_group_membership_source(membership.source),
+    }
+}
+
+/// A group as the client sent it. Masks are normalized when stored.
+pub fn group_draft_from_input(input: PermissionGroupInput) -> scryer_application::GroupDraft {
+    scryer_application::GroupDraft {
+        name: input.name,
+        description: input.description.unwrap_or_default(),
+        permissions: scryer_domain::PermissionSet {
+            app: scryer_domain::AppPermissionMask::from_permissions(
+                input
+                    .app_permissions
+                    .into_iter()
+                    .map(AppPermissionValue::into_domain),
+            ),
+            all_libraries: scryer_domain::LibraryPermissionMask::from_permissions(
+                input
+                    .all_libraries_permissions
+                    .into_iter()
+                    .map(LibraryPermissionValue::into_domain),
+            ),
+            libraries: input
+                .library_permissions
+                .into_iter()
+                .map(|grant| {
+                    (
+                        String::from(grant.library_id),
+                        scryer_domain::LibraryPermissionMask::from_permissions(
+                            grant
+                                .permissions
+                                .into_iter()
+                                .map(LibraryPermissionValue::into_domain),
+                        ),
+                    )
+                })
+                .collect(),
+        },
+    }
+}
