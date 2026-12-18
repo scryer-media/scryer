@@ -10892,6 +10892,9 @@ pub enum ExternalSubtitleSourceKind {
     /// provider details, so it can still be blocklisted, but no download or
     /// upgrade replaces it.
     Adjusted,
+    /// Written by Scryer from a generator plugin, such as text recognised
+    /// from an image subtitle track. No download or upgrade replaces it.
+    Generated,
 }
 
 impl ExternalSubtitleSourceKind {
@@ -10900,6 +10903,7 @@ impl ExternalSubtitleSourceKind {
             Self::Downloaded => "downloaded",
             Self::Discovered => "discovered",
             Self::Adjusted => "adjusted",
+            Self::Generated => "generated",
         }
     }
 
@@ -10908,6 +10912,7 @@ impl ExternalSubtitleSourceKind {
             "downloaded" => Some(Self::Downloaded),
             "discovered" => Some(Self::Discovered),
             "adjusted" => Some(Self::Adjusted),
+            "generated" => Some(Self::Generated),
             _ => None,
         }
     }

@@ -181,6 +181,7 @@ impl AppUseCase {
                         "count_embedded_image_subtitles": subtitles.count_embedded_image_subtitles,
                         "upgrade_enabled": subtitles.upgrade_enabled,
                         "upgrade_window_days": subtitles.upgrade_window_days,
+                        "clean_downloaded_subtitles": subtitles.clean_downloaded_subtitles,
                     }),
                 );
             }

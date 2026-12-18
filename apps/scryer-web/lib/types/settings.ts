@@ -43,6 +43,7 @@ export type SubtitleSettings = {
   countEmbeddedImageSubtitles: boolean;
   upgradeEnabled: boolean;
   upgradeWindowDays: number;
+  cleanDownloadedSubtitles: boolean;
   syncEnabled: boolean;
   syncThresholdSeries: number;
   syncThresholdMovie: number;

@@ -76,7 +76,7 @@
       "$ref": "#/$defs/SubtitleSyncAlignRequest"
     },
     "subtitle_sync_align_result": {
-      "$ref": "#/$defs/PluginResult32"
+      "$ref": "#/$defs/PluginResult33"
     },
     "subtitle_sync_process_request": {
       "$ref": "#/$defs/SubtitleSyncPluginProcessRequest"
@@ -124,7 +124,7 @@
       "$ref": "#/$defs/ArchivePluginProcessRequest"
     },
     "archive_process_result": {
-      "$ref": "#/$defs/PluginResult33"
+      "$ref": "#/$defs/PluginResult34"
     },
     "notification_request": {
       "$ref": "#/$defs/PluginNotificationRequest"
@@ -136,19 +136,19 @@
       "$ref": "#/$defs/ListPluginFetchRequest"
     },
     "list_fetch_result": {
-      "$ref": "#/$defs/PluginResult18"
+      "$ref": "#/$defs/PluginResult19"
     },
     "list_account_request": {
       "$ref": "#/$defs/ListPluginAccountRequest"
     },
     "list_account_result": {
-      "$ref": "#/$defs/PluginResult19"
+      "$ref": "#/$defs/PluginResult20"
     },
     "list_health_request": {
       "$ref": "#/$defs/ListPluginHealthRequest"
     },
     "list_health_result": {
-      "$ref": "#/$defs/PluginResult20"
+      "$ref": "#/$defs/PluginResult21"
     }
   },
   "required": [
@@ -2111,6 +2111,39 @@
               "type": "null"
             }
           ]
+        },
+        "generator_inputs": {
+          "description": "What a generator consumes. Empty means a media file, which is what\nevery generator before SDK 3.23.0 takes. The host never hands a\ngenerator an input of a kind it does not list here.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SubtitleGeneratorInputKind"
+          }
+        },
+        "image_subtitle_codecs": {
+          "description": "The image subtitle codecs a generator that lists\n[`SubtitleGeneratorInputKind::ImageSubtitleStream`] reads.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SubtitleImageCodec"
+          }
+        },
+        "generator_resources": {
+          "description": "Files the host fetches once, verifies, caches and stages read-only for\na generate call, such as recognition models. The host stages only the\nresources that serve the request's language and lists them in\n[`SubtitlePluginGenerateRequest::resources`].",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PluginResource"
+          }
+        },
+        "supports_text_cleanup": {
+          "description": "The plugin answers [`command::PluginSubtitleCommand::Cleanup`]: it\nrepairs recognition errors in a text subtitle. Added in SDK 3.23.0.",
+          "type": "boolean",
+          "default": false
+        },
+        "text_cleanup_languages": {
+          "description": "The languages cleanup has rules for, in the codes subtitle search uses\n(see [`SubtitlePluginSearchRequest::languages`]). Empty with\n`supports_text_cleanup` means the plugin takes any language.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -2212,6 +2245,78 @@
         "decode_window"
       ]
     },
+    "SubtitleGeneratorInputKind": {
+      "description": "What a subtitle generator reads. Added in SDK 3.23.0.",
+      "oneOf": [
+        {
+          "description": "A video or audio file, for example for speech recognition.",
+          "type": "string",
+          "const": "media_file"
+        },
+        {
+          "description": "One image subtitle track, extracted by the host into its codec's own\nstream format (see [`SubtitleImageCodec`]).",
+          "type": "string",
+          "const": "image_subtitle_stream"
+        }
+      ]
+    },
+    "SubtitleImageCodec": {
+      "description": "An image subtitle codec a generator can read. Added in SDK 3.23.0.",
+      "oneOf": [
+        {
+          "description": "Blu-ray Presentation Graphic Stream, staged as a `.sup` file: the\ntrack's segments, each with its `PG` header and 90 kHz timestamps.",
+          "type": "string",
+          "const": "pgs"
+        },
+        {
+          "description": "DVD subpictures. Staged as a packet stream: repeated records of an\n8-byte big-endian presentation time in milliseconds, a 4-byte\nbig-endian length and that many bytes of one complete SPU packet (with\nits control sequences). The track's `.idx`-style header text (palette,\nframe size) is staged beside it and named by\n[`SubtitleGeneratorInputRef::codec_header_path`].",
+          "type": "string",
+          "const": "vobsub"
+        },
+        {
+          "description": "DVB subtitles (ETSI EN 300 743). Declared for later use; no host stages\nthis codec yet.",
+          "type": "string",
+          "const": "dvb_subtitle"
+        }
+      ]
+    },
+    "PluginResource": {
+      "description": "A file a plugin needs the host to fetch and cache for it. Added in SDK\n3.23.0.\n\nThe host downloads `url` once into a cache it owns, refuses it unless its\nsize is `size_bytes` and its BLAKE3 hash is `blake3`, and only then stages\nit read-only for the plugin. A changed file needs a new `id` or hash.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Stable name, unique within the plugin: lowercase ASCII letters, digits,\n`.`, `_` and `-`, at most 64 characters. The staged file takes this\nname.",
+          "type": "string"
+        },
+        "url": {
+          "description": "Where the host fetches the file. `https` only.",
+          "type": "string"
+        },
+        "blake3": {
+          "description": "The file's BLAKE3 hash, 64 lowercase hex characters.",
+          "type": "string"
+        },
+        "size_bytes": {
+          "description": "The file's exact size in bytes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "languages": {
+          "description": "The languages this resource serves, in the codes subtitle search uses:\nthree-letter ISO 639-2/T where one exists (`eng`, `fra`, `deu`), plus\nScryer's own `pob`, `zht` and `ea`. Empty means every request needs it.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "url",
+        "blake3",
+        "size_bytes"
+      ]
+    },
     "SubtitleDescriptor": {
       "type": "object",
       "properties": {
@@ -2250,7 +2355,8 @@
             "supports_forced": false,
             "supports_hearing_impaired": false,
             "supports_ai_translated": false,
-            "supports_machine_translated": false
+            "supports_machine_translated": false,
+            "supports_text_cleanup": false
           }
         }
       },
@@ -6136,6 +6242,23 @@
             "operation",
             "request"
           ]
+        },
+        {
+          "description": "Repair recognition errors in a text subtitle. Sent only to a plugin\nwhose capabilities set `supports_text_cleanup`. Added in SDK 3.23.0.",
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "const": "cleanup"
+            },
+            "request": {
+              "$ref": "#/$defs/SubtitlePluginCleanupRequest"
+            }
+          },
+          "required": [
+            "operation",
+            "request"
+          ]
         }
       ]
     },
@@ -6378,6 +6501,13 @@
           "items": {
             "type": "string"
           }
+        },
+        "resources": {
+          "description": "The declared resources the host staged for this call. Added in SDK\n3.23.0.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StagedPluginResource"
+          }
         }
       },
       "required": [
@@ -6404,6 +6534,48 @@
         },
         "checksum": {
           "type": "string"
+        },
+        "kind": {
+          "description": "What `path` holds. Added in SDK 3.23.0; absent means a media file.",
+          "$ref": "#/$defs/SubtitleGeneratorInputKind",
+          "default": "media_file"
+        },
+        "image_codec": {
+          "description": "The codec of an image subtitle stream input.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SubtitleImageCodec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "track": {
+          "description": "The track an image subtitle stream input was extracted from.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SubtitleGeneratorTrack"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "codec_header_path": {
+          "description": "A second staged file with the codec's header, for codecs that keep one\napart from the stream (the VobSub `.idx` text). Guest spelling.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "codec_header_size_bytes": {
+          "description": "The size of the file at `codec_header_path`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
         }
       },
       "required": [
@@ -6412,6 +6584,62 @@
         "duration_seconds",
         "size_bytes",
         "checksum"
+      ]
+    },
+    "SubtitleGeneratorTrack": {
+      "description": "The subtitle track a generator input came from. Added in SDK 3.23.0.",
+      "type": "object",
+      "properties": {
+        "language": {
+          "description": "The track's language tag as stored in the container, if any.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "description": "The track's title as stored in the container, if any.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "forced": {
+          "type": "boolean",
+          "default": false
+        },
+        "hearing_impaired": {
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "StagedPluginResource": {
+      "description": "A resource the host staged for one call. Added in SDK 3.23.0.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The [`PluginResource::id`] it was declared with.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Where the plugin reads it, in the guest's `/`-separated spelling.",
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "blake3": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "size_bytes",
+        "blake3"
       ]
     },
     "SubtitleSyncPluginProcessRequest": {
@@ -7018,6 +7246,47 @@
       },
       "required": [
         "data_base64"
+      ]
+    },
+    "SubtitlePluginCleanupRequest": {
+      "description": "A text subtitle to repair. Added in SDK 3.23.0.",
+      "type": "object",
+      "properties": {
+        "content_base64": {
+          "type": "string"
+        },
+        "format": {
+          "description": "The subtitle format, for example `srt`.",
+          "type": "string"
+        },
+        "language": {
+          "description": "The subtitle's language, a code as subtitle search uses it (`eng`,\n`fra`, `pob`).",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/SubtitleCleanupSource",
+          "default": "ocr"
+        }
+      },
+      "required": [
+        "content_base64",
+        "format",
+        "language"
+      ]
+    },
+    "SubtitleCleanupSource": {
+      "description": "Where the subtitle handed to cleanup came from. Added in SDK 3.23.0.",
+      "oneOf": [
+        {
+          "description": "Text recognised from an image subtitle.",
+          "type": "string",
+          "const": "ocr"
+        },
+        {
+          "description": "A subtitle downloaded from a catalog provider.",
+          "type": "string",
+          "const": "download"
+        }
       ]
     },
     "PluginListCommand": {
@@ -9163,6 +9432,23 @@
             "operation",
             "result"
           ]
+        },
+        {
+          "description": "The answer to [`PluginSubtitleCommand::Cleanup`].",
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "const": "cleanup"
+            },
+            "result": {
+              "$ref": "#/$defs/PluginResult18"
+            }
+          },
+          "required": [
+            "operation",
+            "result"
+          ]
         }
       ]
     },
@@ -9765,6 +10051,57 @@
         "unsupported"
       ]
     },
+    "PluginResult18": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "$ref": "#/$defs/SubtitlePluginCleanupResponse"
+            }
+          },
+          "required": [
+            "ok"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "err": {
+              "$ref": "#/$defs/PluginError"
+            }
+          },
+          "required": [
+            "err"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "SubtitlePluginCleanupResponse": {
+      "description": "The repaired subtitle. Added in SDK 3.23.0.",
+      "type": "object",
+      "properties": {
+        "content_base64": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "changes": {
+          "description": "How many replacements were made.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "default": 0
+        }
+      },
+      "required": [
+        "content_base64",
+        "format"
+      ]
+    },
     "PluginListCommandResult": {
       "oneOf": [
         {
@@ -9773,22 +10110,6 @@
             "operation": {
               "type": "string",
               "const": "fetch"
-            },
-            "result": {
-              "$ref": "#/$defs/PluginResult18"
-            }
-          },
-          "required": [
-            "operation",
-            "result"
-          ]
-        },
-        {
-          "type": "object",
-          "properties": {
-            "operation": {
-              "type": "string",
-              "const": "account"
             },
             "result": {
               "$ref": "#/$defs/PluginResult19"
@@ -9804,7 +10125,7 @@
           "properties": {
             "operation": {
               "type": "string",
-              "const": "health"
+              "const": "account"
             },
             "result": {
               "$ref": "#/$defs/PluginResult20"
@@ -9814,10 +10135,26 @@
             "operation",
             "result"
           ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "const": "health"
+            },
+            "result": {
+              "$ref": "#/$defs/PluginResult21"
+            }
+          },
+          "required": [
+            "operation",
+            "result"
+          ]
         }
       ]
     },
-    "PluginResult18": {
+    "PluginResult19": {
       "oneOf": [
         {
           "type": "object",
@@ -10028,7 +10365,7 @@
         "value"
       ]
     },
-    "PluginResult19": {
+    "PluginResult20": {
       "oneOf": [
         {
           "type": "object",
@@ -10137,7 +10474,7 @@
         "label"
       ]
     },
-    "PluginResult20": {
+    "PluginResult21": {
       "oneOf": [
         {
           "type": "object",
@@ -10629,7 +10966,7 @@
           "type": "object",
           "properties": {
             "ConfigGet": {
-              "$ref": "#/$defs/PluginResult21"
+              "$ref": "#/$defs/PluginResult22"
             }
           },
           "required": [
@@ -10641,7 +10978,7 @@
           "type": "object",
           "properties": {
             "StateGet": {
-              "$ref": "#/$defs/PluginResult22"
+              "$ref": "#/$defs/PluginResult23"
             }
           },
           "required": [
@@ -10653,7 +10990,7 @@
           "type": "object",
           "properties": {
             "StateSet": {
-              "$ref": "#/$defs/PluginResult23"
+              "$ref": "#/$defs/PluginResult24"
             }
           },
           "required": [
@@ -10665,7 +11002,7 @@
           "type": "object",
           "properties": {
             "StateDelete": {
-              "$ref": "#/$defs/PluginResult23"
+              "$ref": "#/$defs/PluginResult24"
             }
           },
           "required": [
@@ -10677,7 +11014,7 @@
           "type": "object",
           "properties": {
             "Http": {
-              "$ref": "#/$defs/PluginResult24"
+              "$ref": "#/$defs/PluginResult25"
             }
           },
           "required": [
@@ -10689,7 +11026,7 @@
           "type": "object",
           "properties": {
             "SocketOpen": {
-              "$ref": "#/$defs/PluginResult25"
+              "$ref": "#/$defs/PluginResult26"
             }
           },
           "required": [
@@ -10701,7 +11038,7 @@
           "type": "object",
           "properties": {
             "SocketRead": {
-              "$ref": "#/$defs/PluginResult26"
+              "$ref": "#/$defs/PluginResult27"
             }
           },
           "required": [
@@ -10713,7 +11050,7 @@
           "type": "object",
           "properties": {
             "SocketWrite": {
-              "$ref": "#/$defs/PluginResult27"
+              "$ref": "#/$defs/PluginResult28"
             }
           },
           "required": [
@@ -10725,7 +11062,7 @@
           "type": "object",
           "properties": {
             "SocketStartTls": {
-              "$ref": "#/$defs/PluginResult28"
+              "$ref": "#/$defs/PluginResult29"
             }
           },
           "required": [
@@ -10737,7 +11074,7 @@
           "type": "object",
           "properties": {
             "SocketClose": {
-              "$ref": "#/$defs/PluginResult29"
+              "$ref": "#/$defs/PluginResult30"
             }
           },
           "required": [
@@ -10749,7 +11086,7 @@
           "type": "object",
           "properties": {
             "ProcessExec": {
-              "$ref": "#/$defs/PluginResult30"
+              "$ref": "#/$defs/PluginResult31"
             }
           },
           "required": [
@@ -10761,7 +11098,7 @@
           "type": "object",
           "properties": {
             "ArchiveExtract": {
-              "$ref": "#/$defs/PluginResult31"
+              "$ref": "#/$defs/PluginResult32"
             }
           },
           "required": [
@@ -10771,7 +11108,7 @@
         }
       ]
     },
-    "PluginResult21": {
+    "PluginResult22": {
       "oneOf": [
         {
           "type": "object",
@@ -10811,7 +11148,7 @@
         }
       }
     },
-    "PluginResult22": {
+    "PluginResult23": {
       "oneOf": [
         {
           "type": "object",
@@ -10857,7 +11194,7 @@
         }
       }
     },
-    "PluginResult23": {
+    "PluginResult24": {
       "oneOf": [
         {
           "type": "object",
@@ -10896,7 +11233,7 @@
         "changed"
       ]
     },
-    "PluginResult24": {
+    "PluginResult25": {
       "oneOf": [
         {
           "type": "object",
@@ -10955,7 +11292,7 @@
         "status"
       ]
     },
-    "PluginResult25": {
+    "PluginResult26": {
       "oneOf": [
         {
           "type": "object",
@@ -10996,7 +11333,7 @@
         "handle"
       ]
     },
-    "PluginResult26": {
+    "PluginResult27": {
       "oneOf": [
         {
           "type": "object",
@@ -11039,7 +11376,7 @@
         "eof"
       ]
     },
-    "PluginResult27": {
+    "PluginResult28": {
       "oneOf": [
         {
           "type": "object",
@@ -11080,7 +11417,7 @@
         "bytes_written"
       ]
     },
-    "PluginResult28": {
+    "PluginResult29": {
       "oneOf": [
         {
           "type": "object",
@@ -11121,7 +11458,7 @@
         "handle"
       ]
     },
-    "PluginResult29": {
+    "PluginResult30": {
       "oneOf": [
         {
           "type": "object",
@@ -11160,7 +11497,7 @@
         "closed"
       ]
     },
-    "PluginResult30": {
+    "PluginResult31": {
       "oneOf": [
         {
           "type": "object",
@@ -11220,7 +11557,7 @@
         "exit_code"
       ]
     },
-    "PluginResult31": {
+    "PluginResult32": {
       "oneOf": [
         {
           "type": "object",
@@ -11578,7 +11915,7 @@
         "format"
       ]
     },
-    "PluginResult32": {
+    "PluginResult33": {
       "oneOf": [
         {
           "type": "object",
@@ -11775,7 +12112,7 @@
         }
       ]
     },
-    "PluginResult33": {
+    "PluginResult34": {
       "oneOf": [
         {
           "type": "object",

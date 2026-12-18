@@ -40,7 +40,11 @@ use crate::wasmtime_host::{SubtitleComponentInvocation, process_subtitle_compone
 const GENERATOR_MAX_INPUT_SIZE_BYTES: i64 = 512 * 1024 * 1024;
 const GENERATOR_MAX_DURATION_SECONDS: i64 = 4 * 60 * 60;
 const GUEST_INPUT_ROOT: &str = "/input";
+const GUEST_RESOURCE_ROOT: &str = "/resources";
 const SUBTITLE_PLUGIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+/// A generate call reads a whole film or track, so it gets its own, far larger
+/// budget. The epoch deadline still interrupts a guest that runs past it.
+const SUBTITLE_GENERATE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 
 pub struct WasmSubtitleClient {
     /// The spec every catalog invocation is instantiated from. Components are
@@ -91,9 +95,10 @@ impl WasmSubtitleClient {
             &descriptor,
             &config.config_json,
             &host_bindings,
-            None,
+            &[],
             archive_provider.clone(),
             &settings,
+            SUBTITLE_PLUGIN_TIMEOUT,
         )?;
         // Classify from the artifact, not the descriptor: a subtitle descriptor
         // is identical whether the artifact is a stale pre-component build or a
@@ -365,15 +370,69 @@ impl SubtitleProviderClient for WasmSubtitleClient {
         }
 
         let guest_input_path = guest_input_path(&request.input_path)?;
+        let image = match &request.image {
+            Some(image) => {
+                let codec = sdk_image_codec(image.codec);
+                if !subtitle.capabilities.generates_from_image_codec(codec) {
+                    return Err(AppError::validation_refused(
+                        scryer_application::error_reasons::subtitles::GENERATE_GENERATOR_UNAVAILABLE,
+                        format!(
+                            "subtitle provider '{}' does not read {} subtitle streams",
+                            self.provider_name,
+                            image.codec.as_str()
+                        ),
+                    ));
+                }
+                Some((image, codec))
+            }
+            None => None,
+        };
+        let input_root = generator_input_root(request)?;
+        let staged_resources = self
+            .stage_resources(
+                &subtitle.capabilities.generator_resources,
+                &request.languages,
+            )
+            .await?;
+        let mut allowed_paths = vec![(input_root, GUEST_INPUT_ROOT)];
+        if let Some((dir, _)) = &staged_resources {
+            allowed_paths.push((dir.as_path(), GUEST_RESOURCE_ROOT));
+        }
         let spec = build_subtitle_spec(
             self.wasm_bytes.as_slice(),
             &self.descriptor,
             &self.config_json,
             &self.host_bindings,
-            Some((request.input_path.as_path(), GUEST_INPUT_ROOT)),
+            &allowed_paths,
             self.archive_provider.clone(),
             &self.settings,
+            SUBTITLE_GENERATE_TIMEOUT,
         )?;
+        let (kind, image_codec, track, codec_header_path, codec_header_size_bytes) = match image {
+            Some((image, codec)) => (
+                crate::types::SubtitleGeneratorInputKind::ImageSubtitleStream,
+                Some(codec),
+                Some(crate::types::SubtitleGeneratorTrack {
+                    language: image.track_language.clone(),
+                    title: image.track_title.clone(),
+                    forced: image.forced,
+                    hearing_impaired: image.hearing_impaired,
+                }),
+                image
+                    .header_path
+                    .as_deref()
+                    .map(self::guest_input_path)
+                    .transpose()?,
+                image.header_size_bytes,
+            ),
+            None => (
+                crate::types::SubtitleGeneratorInputKind::MediaFile,
+                None,
+                None,
+                None,
+                None,
+            ),
+        };
         let generate_request = SubtitlePluginGenerateRequest {
             media_kind: match request.media_kind.as_str() {
                 "episode" => SubtitleQueryMediaKind::Episode,
@@ -386,8 +445,16 @@ impl SubtitleProviderClient for WasmSubtitleClient {
                 duration_seconds: request.duration_seconds,
                 size_bytes: request.size_bytes,
                 checksum: request.checksum.clone(),
+                kind,
+                image_codec,
+                track,
+                codec_header_path,
+                codec_header_size_bytes,
             },
             languages: request.languages.clone(),
+            resources: staged_resources
+                .map(|(_, resources)| resources)
+                .unwrap_or_default(),
         };
 
         // A generator invocation is the one subtitle operation with filesystem
@@ -419,8 +486,126 @@ impl SubtitleProviderClient for WasmSubtitleClient {
         })
     }
 
+    async fn cleanup(
+        &self,
+        request: &scryer_application::SubtitleCleanupInput,
+    ) -> AppResult<scryer_application::SubtitleCleanupOutput> {
+        let supported = self
+            .descriptor
+            .subtitle()
+            .is_some_and(|subtitle| subtitle.capabilities.supports_text_cleanup);
+        if !supported {
+            return Err(AppError::Repository(format!(
+                "subtitle provider '{}' does not support subtitle cleanup",
+                self.provider_name
+            )));
+        }
+        let cleanup_request = crate::types::SubtitlePluginCleanupRequest {
+            content_base64: BASE64.encode(&request.content),
+            format: request.format.clone(),
+            language: request.language.clone(),
+            source: match request.source {
+                scryer_application::SubtitleCleanupOrigin::Ocr => {
+                    crate::types::SubtitleCleanupSource::Ocr
+                }
+                scryer_application::SubtitleCleanupOrigin::Download => {
+                    crate::types::SubtitleCleanupSource::Download
+                }
+            },
+        };
+        let result = self
+            .invoke_component(
+                &self.spec,
+                PluginSubtitleCommand::Cleanup(cleanup_request),
+                "Cleanup",
+            )
+            .await?;
+        let PluginSubtitleCommandResult::Cleanup(result) = result else {
+            return Err(wrong_operation_error(&self.descriptor.id, "cleanup"));
+        };
+        let response: crate::types::SubtitlePluginCleanupResponse =
+            decode_component_result(result, "cleanup")?;
+        Ok(scryer_application::SubtitleCleanupOutput {
+            content: BASE64.decode(response.content_base64).map_err(|error| {
+                AppError::Repository(format!(
+                    "subtitle plugin returned invalid base64 cleanup payload: {error}"
+                ))
+            })?,
+            format: response.format,
+            changes: response.changes,
+        })
+    }
+
     fn name(&self) -> &str {
         self.provider_name.as_str()
+    }
+}
+
+impl WasmSubtitleClient {
+    /// Fetches, or finds in the cache, the declared resources that serve one
+    /// of `languages`, and says where the plugin reads them. `None` when no
+    /// resource serves the call.
+    async fn stage_resources(
+        &self,
+        declared: &[crate::types::PluginResource],
+        languages: &[String],
+    ) -> AppResult<Option<(PathBuf, Vec<crate::types::StagedPluginResource>)>> {
+        let wanted: Vec<_> = declared
+            .iter()
+            .filter(|resource| {
+                languages.is_empty()
+                    || languages
+                        .iter()
+                        .any(|language| resource.serves_language(language))
+            })
+            .collect();
+        if wanted.is_empty() {
+            return Ok(None);
+        }
+        let unavailable = |message: String| {
+            AppError::validation_refused(
+                scryer_application::error_reasons::subtitles::GENERATE_RESOURCE_UNAVAILABLE,
+                message,
+            )
+        };
+        let cache = crate::resource_cache::shared()
+            .ok_or_else(|| unavailable("the plugin resource cache is not configured".into()))?;
+        let mut staged = Vec::with_capacity(wanted.len());
+        for resource in wanted {
+            cache
+                .ensure(
+                    &self.descriptor.id,
+                    resource,
+                    &crate::resource_cache::EgressTransport,
+                )
+                .await
+                .map_err(|error| {
+                    unavailable(format!(
+                        "plugin resource '{}' is not available: {error}",
+                        resource.id
+                    ))
+                })?;
+            staged.push(crate::types::StagedPluginResource {
+                id: resource.id.clone(),
+                path: PathBuf::from(crate::guest_path::guest_child_path(
+                    GUEST_RESOURCE_ROOT,
+                    &crate::resource_cache::ResourceCache::relative_path(resource),
+                )),
+                size_bytes: resource.size_bytes,
+                blake3: resource.blake3.clone(),
+            });
+        }
+        Ok(Some((cache.plugin_dir(&self.descriptor.id), staged)))
+    }
+}
+
+fn sdk_image_codec(
+    codec: scryer_application::subtitles::image_input::ImageSubtitleCodec,
+) -> crate::types::SubtitleImageCodec {
+    use scryer_application::subtitles::image_input::ImageSubtitleCodec;
+    match codec {
+        ImageSubtitleCodec::Pgs => crate::types::SubtitleImageCodec::Pgs,
+        ImageSubtitleCodec::Vobsub => crate::types::SubtitleImageCodec::Vobsub,
     }
 }
 
@@ -429,12 +614,12 @@ fn build_subtitle_spec(
     descriptor: &PluginDescriptor,
     config_json: &str,
     host_bindings: &HashMap<PluginHostBindingId, String>,
-    allowed_path: Option<(&Path, &str)>,
+    allowed_paths: &[(&Path, &str)],
     archive_provider: Option<Arc<dyn ArchiveExtractorPluginProvider>>,
     settings: &std::collections::BTreeMap<String, String>,
+    timeout: std::time::Duration,
 ) -> AppResult<PluginInstanceSpec> {
     let allowed_hosts = allowed_hosts_for_descriptor(descriptor, None, Some(config_json));
-    let timeout = SUBTITLE_PLUGIN_TIMEOUT;
 
     let mut config = std::collections::BTreeMap::new();
     match parse_config_json_entries(config_json) {
@@ -461,8 +646,8 @@ fn build_subtitle_spec(
 
     crate::loader::bind_plugin_settings(&mut config, settings);
     let mut preopens = Vec::new();
-    if let Some((host_path, guest_root)) = allowed_path {
-        preopens.push(PreopenSpec::read_only(host_path.to_path_buf(), guest_root));
+    for (host_path, guest_root) in allowed_paths {
+        preopens.push(PreopenSpec::read_only(host_path.to_path_buf(), *guest_root));
     }
 
     Ok(PluginInstanceSpec {
@@ -967,6 +1152,26 @@ fn audio_codec_matches(left: Option<&str>, parsed: &ParsedReleaseMetadata) -> bo
         .any(|codec| normalize_audio_codec(codec.as_str()) == wanted)
 }
 
+/// The directory a generator sees as its input root. Scryer stages an image
+/// subtitle stream alone in a private scratch directory and preopens that
+/// directory. A request without a staged image stream is refused: a media
+/// file cannot be preopened as a directory, and its own folder is the
+/// operator's library.
+fn generator_input_root(request: &SubtitleGenerationInput) -> AppResult<&Path> {
+    if request.image.is_none() {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::PLUGIN_SUBTITLE_INPUT_NOT_STAGED,
+            "subtitle generators read only image subtitle streams Scryer has staged".to_string(),
+        ));
+    }
+    request.input_path.parent().ok_or_else(|| {
+        AppError::validation_refused(
+            crate::error_reasons::PLUGIN_SUBTITLE_INPUT_FILENAME_REQUIRED,
+            "staged subtitle input has no directory".to_string(),
+        )
+    })
+}
+
 fn guest_input_path(input_path: &Path) -> AppResult<PathBuf> {
     // The SDK field is a `PathBuf`, but its contents are the guest's
     // `/`-separated spelling, never a host join.
@@ -988,6 +1193,51 @@ fn guest_input_path(input_path: &Path) -> AppResult<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn generation_input(input_path: PathBuf, staged: bool) -> SubtitleGenerationInput {
+        SubtitleGenerationInput {
+            media_kind: "movie".to_string(),
+            facet: None,
+            input_path,
+            mime_type: "application/octet-stream".to_string(),
+            duration_seconds: 0,
+            size_bytes: 0,
+            checksum: String::new(),
+            languages: vec!["eng".to_string()],
+            image: staged.then(|| scryer_application::SubtitleGenerationImage {
+                codec: scryer_application::subtitles::image_input::ImageSubtitleCodec::Pgs,
+                header_path: None,
+                header_size_bytes: None,
+                track_language: None,
+                track_title: None,
+                forced: false,
+                hearing_impaired: false,
+            }),
+        }
+    }
+
+    #[test]
+    fn a_staged_image_stream_preopens_only_its_scratch_directory() {
+        let scratch = std::env::temp_dir().join("synthetic-generate-scratch");
+        let request = generation_input(scratch.join("stream.sup"), true);
+        assert_eq!(
+            generator_input_root(&request).expect("input root"),
+            scratch.as_path()
+        );
+    }
+
+    #[test]
+    fn a_media_file_is_refused_rather_than_preopened() {
+        let video = std::env::temp_dir()
+            .join("Synthetic Library")
+            .join("synthetic-feature.mkv");
+        let error = generator_input_root(&generation_input(video, false))
+            .expect_err("unstaged input is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::PLUGIN_SUBTITLE_INPUT_NOT_STAGED)
+        );
+    }
 
     #[test]
     fn generator_input_guest_path_uses_forward_slashes_on_every_host() {

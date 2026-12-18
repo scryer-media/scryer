@@ -1,9 +1,10 @@
 import * as React from "react";
-import { Ban, FileText, Trash2, Upload } from "lucide-react";
+import { Ban, FileText, ScanText, Trash2, Upload } from "lucide-react";
 import { useClient } from "urql";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import {
+  SubtitleGenerateDialog,
   SubtitleToolsDialog,
   SubtitleUploadDialog,
 } from "@/components/common/subtitle-tools-dialog";
@@ -91,6 +92,7 @@ export function ExternalSubtitleSection({
   const [toolsSubtitle, setToolsSubtitle] =
     React.useState<ExternalSubtitleRecord | null>(null);
   const [uploadOpen, setUploadOpen] = React.useState(false);
+  const [generateOpen, setGenerateOpen] = React.useState(false);
 
   const deletePreviewVariables = React.useMemo(
     () =>
@@ -202,12 +204,20 @@ export function ExternalSubtitleSection({
             {t("subtitle.external")}
           </p>
           {canUpload ? (
-            <IconButton
-              label={t("subtitle.tools.upload")}
-              onClick={() => setUploadOpen(true)}
-            >
-              <Upload className="h-3.5 w-3.5" />
-            </IconButton>
+            <div className="flex items-center gap-1">
+              <IconButton
+                label={t("subtitle.generate.title")}
+                onClick={() => setGenerateOpen(true)}
+              >
+                <ScanText className="h-3.5 w-3.5" />
+              </IconButton>
+              <IconButton
+                label={t("subtitle.tools.upload")}
+                onClick={() => setUploadOpen(true)}
+              >
+                <Upload className="h-3.5 w-3.5" />
+              </IconButton>
+            </div>
           ) : null}
         </div>
         <div className="space-y-2">
@@ -241,6 +251,12 @@ export function ExternalSubtitleSection({
                     {download.sourceKind === "adjusted" ? (
                       <SubtitleFlag
                         label={t("subtitle.adjusted")}
+                        className="bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]"
+                      />
+                    ) : null}
+                    {download.sourceKind === "generated" ? (
+                      <SubtitleFlag
+                        label={t("subtitle.generated")}
                         className="bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]"
                       />
                     ) : null}
@@ -345,6 +361,12 @@ export function ExternalSubtitleSection({
           mediaFile={mediaFile}
           onClose={() => setToolsSubtitle(null)}
           onApplied={onChanged}
+        />
+      ) : null}
+      {generateOpen && mediaFile ? (
+        <SubtitleGenerateDialog
+          mediaFileId={mediaFile.id}
+          onClose={() => setGenerateOpen(false)}
         />
       ) : null}
       {uploadOpen && mediaFile ? (

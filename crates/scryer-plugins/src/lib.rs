@@ -14,6 +14,7 @@ pub mod newznab_profiles;
 mod notification_adapter;
 mod plugin_http_host;
 mod process_host;
+pub mod resource_cache;
 mod runtime_backing;
 mod runtime_features;
 mod seeding_trust;

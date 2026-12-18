@@ -886,6 +886,59 @@ pub struct SubtitleGenerationInput {
     pub size_bytes: i64,
     pub checksum: String,
     pub languages: Vec<String>,
+    /// Set when `input_path` is a staged image subtitle stream rather than a
+    /// media file. Its directory is a private scratch directory, which is
+    /// what the generator is given.
+    pub image: Option<SubtitleGenerationImage>,
+}
+
+/// A staged image subtitle stream handed to a generator.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SubtitleGenerationImage {
+    pub codec: crate::subtitles::image_input::ImageSubtitleCodec,
+    /// The codec's header file, in the same directory as the stream.
+    pub header_path: Option<PathBuf>,
+    pub header_size_bytes: Option<i64>,
+    pub track_language: Option<String>,
+    pub track_title: Option<String>,
+    pub forced: bool,
+    pub hearing_impaired: bool,
+}
+
+/// A text subtitle to repair with a plugin's cleanup rules.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SubtitleCleanupInput {
+    pub content: Vec<u8>,
+    /// The subtitle format, for example `srt`.
+    pub format: String,
+    /// A code as subtitle search uses it (`eng`, `fra`).
+    pub language: String,
+    pub source: SubtitleCleanupOrigin,
+}
+
+/// Where a subtitle handed to cleanup came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SubtitleCleanupOrigin {
+    Ocr,
+    Download,
+}
+
+/// A repaired subtitle and how many replacements were made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SubtitleCleanupOutput {
+    pub content: Vec<u8>,
+    pub format: String,
+    pub changes: u64,
+}
+
+/// An installed plugin that generates subtitles from image subtitle streams.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImageSubtitleGenerator {
+    pub provider_type: String,
+    pub codecs: Vec<crate::subtitles::image_input::ImageSubtitleCodec>,
+    /// Languages its resources serve, in subtitle search codes. Empty when
+    /// it declares no language-bound resources, so it takes any language.
+    pub languages: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

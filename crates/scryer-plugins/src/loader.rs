@@ -2095,6 +2095,15 @@ pub(crate) fn validate_descriptor_for_type(
         }
     }
 
+    if let Err(error) = scryer_plugin_sdk::validate_plugin_descriptor_resources(descriptor) {
+        warn!(
+            plugin = descriptor.name.as_str(),
+            error = error.as_str(),
+            "skipping plugin: invalid generator resources"
+        );
+        return false;
+    }
+
     let provider_matches_kind = matches!(
         (descriptor.kind(), &descriptor.provider),
         (PluginKind::Indexer, ProviderDescriptor::Indexer(_))
@@ -2714,6 +2723,103 @@ impl SubtitlePluginProvider for WasmSubtitlePluginProvider {
             .and_then(Self::subtitle_sync_client_from_loaded)
     }
 
+    fn image_subtitle_generators(&self) -> Vec<scryer_application::ImageSubtitleGenerator> {
+        use scryer_application::subtitles::image_input::ImageSubtitleCodec;
+        let mut generators: Vec<_> = self
+            .plugins
+            .iter()
+            .filter_map(|(provider_type, loaded)| {
+                let capabilities = &loaded.descriptor.subtitle()?.capabilities;
+                if capabilities.mode != SubtitleProviderMode::Generator {
+                    return None;
+                }
+                let codecs: Vec<_> = [
+                    (
+                        crate::types::SubtitleImageCodec::Pgs,
+                        ImageSubtitleCodec::Pgs,
+                    ),
+                    (
+                        crate::types::SubtitleImageCodec::Vobsub,
+                        ImageSubtitleCodec::Vobsub,
+                    ),
+                ]
+                .into_iter()
+                .filter(|(sdk, _)| capabilities.generates_from_image_codec(*sdk))
+                .map(|(_, codec)| codec)
+                .collect();
+                if codecs.is_empty() {
+                    return None;
+                }
+                let mut languages: Vec<String> = capabilities
+                    .generator_resources
+                    .iter()
+                    .flat_map(|resource| resource.languages.iter().cloned())
+                    .collect();
+                languages.sort();
+                languages.dedup();
+                Some(scryer_application::ImageSubtitleGenerator {
+                    provider_type: provider_type.clone(),
+                    codecs,
+                    languages,
+                })
+            })
+            .collect();
+        generators.sort_by(|left, right| left.provider_type.cmp(&right.provider_type));
+        generators
+    }
+
+    fn generator_client(&self, provider_type: &str) -> Option<Arc<dyn SubtitleProviderClient>> {
+        let provider = provider_type.trim().to_ascii_lowercase();
+        let loaded = self.get_loaded(&provider)?;
+        let capabilities = &loaded.descriptor.subtitle()?.capabilities;
+        if capabilities.mode != SubtitleProviderMode::Generator
+            && !capabilities.supports_text_cleanup
+        {
+            return None;
+        }
+        // Generators and cleanup take no provider configuration: they run on
+        // the operator's own files, not against a catalog account.
+        let now = chrono::Utc::now();
+        let config = SubtitleProviderConfig {
+            id: format!("generator:{provider}"),
+            name: loaded.descriptor.name.clone(),
+            provider_type: provider.clone(),
+            config_json: "{}".to_string(),
+            enabled_facets: Vec::new(),
+            is_enabled: true,
+            last_health_status: None,
+            last_error: None,
+            last_error_at: None,
+            disabled_until: None,
+            created_at: now,
+            updated_at: now,
+        };
+        self.client_for_config(&config, &HashMap::new())
+    }
+
+    fn text_cleanup_client(&self, language: &str) -> Option<Arc<dyn SubtitleProviderClient>> {
+        let mut candidates: Vec<_> = self
+            .plugins
+            .iter()
+            .filter(|(_, loaded)| {
+                loaded.descriptor.subtitle().is_some_and(|subtitle| {
+                    let capabilities = &subtitle.capabilities;
+                    capabilities.supports_text_cleanup
+                        && (capabilities.text_cleanup_languages.is_empty()
+                            || capabilities
+                                .text_cleanup_languages
+                                .iter()
+                                .any(|candidate| candidate.eq_ignore_ascii_case(language)))
+                })
+            })
+            .map(|(provider_type, _)| provider_type.clone())
+            .collect();
+        candidates.sort();
+        candidates
+            .into_iter()
+            .find_map(|provider_type| self.generator_client(&provider_type))
+    }
+
     fn available_provider_types(&self) -> Vec<String> {
         self.plugins.keys().cloned().collect()
     }
@@ -2892,6 +2998,27 @@ impl SubtitlePluginProvider for DynamicSubtitlePluginProvider {
             .read()
             .expect("DynamicSubtitlePluginProvider lock poisoned");
         guard.subtitle_sync_client()
+    }
+
+    fn image_subtitle_generators(&self) -> Vec<scryer_application::ImageSubtitleGenerator> {
+        self.inner
+            .read()
+            .expect("DynamicSubtitlePluginProvider lock poisoned")
+            .image_subtitle_generators()
+    }
+
+    fn generator_client(&self, provider_type: &str) -> Option<Arc<dyn SubtitleProviderClient>> {
+        self.inner
+            .read()
+            .expect("DynamicSubtitlePluginProvider lock poisoned")
+            .generator_client(provider_type)
+    }
+
+    fn text_cleanup_client(&self, language: &str) -> Option<Arc<dyn SubtitleProviderClient>> {
+        self.inner
+            .read()
+            .expect("DynamicSubtitlePluginProvider lock poisoned")
+            .text_cleanup_client(language)
     }
 
     fn available_provider_types(&self) -> Vec<String> {

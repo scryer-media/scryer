@@ -9676,6 +9676,58 @@ input IgnoreTrackedDownloadInput {
 }
 
 """
+An image subtitle codec.
+"""
+enum ImageSubtitleCodecValue {
+	PGS
+	VOBSUB
+}
+
+"""
+Where an image subtitle is stored.
+"""
+enum ImageSubtitleSourceKindValue {
+	"""
+	A track of the Matroska video.
+	"""
+	EMBEDDED
+	"""
+	A `.sup` file beside the video.
+	"""
+	SUP
+	"""
+	A stream of an `.idx` and `.sub` pair beside the video.
+	"""
+	IDX_SUB
+}
+
+"""
+An image subtitle of a media file that text subtitles can be made from.
+"""
+type ImageSubtitleSourcePayload {
+	"""
+	Names the source to `startSubtitleGeneration`.
+	"""
+	sourceId: String!
+	kind: ImageSubtitleSourceKindValue!
+	codec: ImageSubtitleCodecValue!
+	"""
+	The track title, or the file name of a sidecar.
+	"""
+	label: String
+	"""
+	The language the track or `.idx` names, if any.
+	"""
+	language: String
+	forced: Boolean!
+	hearingImpaired: Boolean!
+	"""
+	An installed plugin reads this codec.
+	"""
+	generatorAvailable: Boolean!
+}
+
+"""
 Outcome of an import decision.
 """
 enum ImportDecisionValue {
@@ -25346,6 +25398,18 @@ type MutationRoot {
 		input: EpisodeSubtitleSearchInput!
 	): JobRunPayload!
 	"""
+	Make a text subtitle from an image subtitle of a media file, in the
+	background, with an installed generator plugin. The result is saved
+	beside the video, never over a file, and recorded as generated. Needs
+	Manage Subtitles on the file's library.
+	"""
+	startSubtitleGeneration(
+		"""
+		The media file, the image subtitle and the language.
+		"""
+		input: StartSubtitleGenerationInput!
+	): JobRunPayload!
+	"""
 	Queue automatic subtitle search and download for files missing a
 	subtitle, the ones selected or the first 1000 of the list.
 	"""
@@ -31001,6 +31065,17 @@ type QueryRoot {
 		"""
 		externalSubtitleId: ID!
 	): DeletePreviewPayload!
+	"""
+	The image subtitles (PGS, VobSub) of a media file that text
+	subtitles can be made from: tracks of a Matroska video, `.sup` files,
+	and `.idx` and `.sub` pairs. Needs Manage Subtitles on its library.
+	"""
+	imageSubtitleSources(
+		"""
+		Media file to read.
+		"""
+		mediaFileId: ID!
+	): [ImageSubtitleSourcePayload!]!
 	"""
 	Read an external subtitle's text. Needs Manage Subtitles on its library.
 	"""
@@ -38234,6 +38309,23 @@ type StartLocationOperationPayload {
 }
 
 """
+Makes a text subtitle from an image subtitle of a media file, in the
+background. The result is saved beside the video and never replaces a
+file.
+"""
+input StartSubtitleGenerationInput {
+	mediaFileId: ID!
+	"""
+	A `sourceId` from `imageSubtitleSources`.
+	"""
+	sourceId: String!
+	"""
+	The subtitle's language code; defaults to the source's own.
+	"""
+	language: String
+}
+
+"""
 Stereoscopic video encoding claimed by a release name.
 """
 enum StereoEncodingValue {
@@ -39279,6 +39371,11 @@ type SubtitleSettingsPayload {
 	again, 1 to 30.
 	"""
 	upgradeWindowDays: Int!
+	"""
+	Whether downloaded text subtitles go through an installed plugin's
+	cleanup rules before they are written. Off by default.
+	"""
+	cleanDownloadedSubtitles: Boolean!
 }
 
 """
@@ -47785,6 +47882,11 @@ input UpdateSubtitleSettingsInput {
 	Omitted keeps the saved value.
 	"""
 	upgradeWindowDays: Int
+	"""
+	Whether downloaded text subtitles are cleaned before they are
+	written. Omitted keeps the saved value.
+	"""
+	cleanDownloadedSubtitles: Boolean
 }
 
 """

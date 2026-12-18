@@ -29,6 +29,81 @@ pub struct SubtitleTextPreviewPayload {
     pub content_hash: String,
 }
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where an image subtitle is stored.
+pub enum ImageSubtitleSourceKindValue {
+    /// A track of the Matroska video.
+    Embedded,
+    /// A `.sup` file beside the video.
+    Sup,
+    /// A stream of an `.idx` and `.sub` pair beside the video.
+    IdxSub,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// An image subtitle codec.
+pub enum ImageSubtitleCodecValue {
+    Pgs,
+    Vobsub,
+}
+
+#[derive(SimpleObject)]
+/// An image subtitle of a media file that text subtitles can be made from.
+pub struct ImageSubtitleSourcePayload {
+    /// Names the source to `startSubtitleGeneration`.
+    pub source_id: String,
+    pub kind: ImageSubtitleSourceKindValue,
+    pub codec: ImageSubtitleCodecValue,
+    /// The track title, or the file name of a sidecar.
+    pub label: Option<String>,
+    /// The language the track or `.idx` names, if any.
+    pub language: Option<String>,
+    pub forced: bool,
+    pub hearing_impaired: bool,
+    /// An installed plugin reads this codec.
+    pub generator_available: bool,
+}
+
+impl ImageSubtitleSourcePayload {
+    pub fn from_app(
+        option: scryer_application::subtitles::generation::ImageSubtitleSourceOption,
+    ) -> Self {
+        use scryer_application::subtitles::generation::ImageSubtitleSourceKind;
+        use scryer_application::subtitles::image_input::ImageSubtitleCodec;
+        Self {
+            source_id: option.source_id,
+            kind: match option.kind {
+                ImageSubtitleSourceKind::Embedded => ImageSubtitleSourceKindValue::Embedded,
+                ImageSubtitleSourceKind::Sup => ImageSubtitleSourceKindValue::Sup,
+                ImageSubtitleSourceKind::IdxSub => ImageSubtitleSourceKindValue::IdxSub,
+            },
+            codec: match option.codec {
+                ImageSubtitleCodec::Pgs => ImageSubtitleCodecValue::Pgs,
+                ImageSubtitleCodec::Vobsub => ImageSubtitleCodecValue::Vobsub,
+            },
+            label: option.label,
+            language: option.language,
+            forced: option.forced,
+            hearing_impaired: option.hearing_impaired,
+            generator_available: option.generator_available,
+        }
+    }
+}
+
+#[derive(InputObject)]
+/// Makes a text subtitle from an image subtitle of a media file, in the
+/// background. The result is saved beside the video and never replaces a
+/// file.
+pub struct StartSubtitleGenerationInput {
+    pub media_file_id: ID,
+    /// A `sourceId` from `imageSubtitleSources`.
+    pub source_id: String,
+    /// The subtitle's language code; defaults to the source's own.
+    pub language: Option<String>,
+}
+
 #[derive(InputObject)]
 /// What to re-sync an external subtitle against. With no audio stream and no
 /// reference, the default audio track is used. The sync engine tries the

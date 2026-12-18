@@ -18,8 +18,10 @@ import { LoadingMark } from "@/components/common/loading-mark";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
+import { startSubtitleGenerationMutation } from "@/lib/graphql/mutations";
 import {
   applySubtitleResyncMutation,
+  imageSubtitleSourcesQuery,
   applySubtitleShiftMutation,
   subtitlePreviewQuery,
   subtitleResyncPreviewQuery,
@@ -29,6 +31,7 @@ import {
 import { postGraphqlUpload } from "@/lib/graphql/upload-request";
 import type {
   ExternalSubtitleRecord,
+  ImageSubtitleSource,
   SubtitleResyncPreview,
   SubtitleTextPreview,
   SubtitleToolsMediaFile,
@@ -551,6 +554,176 @@ export function SubtitleUploadDialog({
           >
             {submitting ? <LoadingMark className="mr-1 h-4 w-4" /> : null}
             {t("subtitle.tools.upload")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const SOURCE_KIND_KEYS: Readonly<Record<ImageSubtitleSource["kind"], string>> =
+  {
+    EMBEDDED: "subtitle.generate.kindEmbedded",
+    SUP: "subtitle.generate.kindSup",
+    IDX_SUB: "subtitle.generate.kindIdxSub",
+  };
+
+/** Makes a text subtitle from one of the media file's image subtitles. */
+export function SubtitleGenerateDialog({
+  mediaFileId,
+  onClose,
+}: {
+  mediaFileId: string;
+  onClose: () => void;
+}) {
+  const t = useTranslate();
+  const client = useClient();
+  const setGlobalStatus = useGlobalStatus();
+  const [sources, setSources] = React.useState<ImageSubtitleSource[] | null>(
+    null,
+  );
+  const [sourceId, setSourceId] = React.useState(NO_CHOICE);
+  const [language, setLanguage] = React.useState("");
+  const [submitting, setSubmitting] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    void client
+      .query<{ imageSubtitleSources: ImageSubtitleSource[] }>(
+        imageSubtitleSourcesQuery,
+        { mediaFileId },
+        { requestPolicy: "network-only" },
+      )
+      .toPromise()
+      .then(({ data, error: queryError }) => {
+        if (!active) return;
+        if (queryError) {
+          setError(
+            userFacingGraphQlErrorMessage(queryError, t("status.apiError"), t),
+          );
+          setSources([]);
+          return;
+        }
+        const list = data?.imageSubtitleSources ?? [];
+        setSources(list);
+        const first = list.find((source) => source.generatorAvailable);
+        if (first) {
+          setSourceId(first.sourceId);
+          setLanguage(first.language ?? "");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [client, mediaFileId, t]);
+
+  const options = React.useMemo(
+    () =>
+      (sources ?? []).map((source) => ({
+        value: source.sourceId,
+        label: [
+          t(SOURCE_KIND_KEYS[source.kind]),
+          source.codec,
+          source.language,
+          source.label,
+          source.forced ? t("subtitle.forced") : null,
+          source.generatorAvailable ? null : t("subtitle.generate.noPlugin"),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        disabled: !source.generatorAvailable,
+      })),
+    [sources, t],
+  );
+
+  const submit = React.useCallback(async () => {
+    if (sourceId === NO_CHOICE) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const { error: mutationError } = await client
+        .mutation(startSubtitleGenerationMutation, {
+          input: {
+            mediaFileId,
+            sourceId,
+            language: language.trim() || null,
+          },
+        })
+        .toPromise();
+      if (mutationError) throw mutationError;
+      setGlobalStatus(t("subtitle.generate.started"), { level: "SUCCESS" });
+      onClose();
+    } catch (nextError) {
+      setError(
+        userFacingGraphQlErrorMessage(nextError, t("status.apiError"), t),
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }, [client, language, mediaFileId, onClose, setGlobalStatus, sourceId, t]);
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !submitting) onClose();
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("subtitle.generate.title")}</DialogTitle>
+          <DialogDescription>{t("subtitle.generate.hint")}</DialogDescription>
+        </DialogHeader>
+        {sources === null ? <LoadingMark className="h-4 w-4" /> : null}
+        {sources !== null && sources.length === 0 && !error ? (
+          <p className="text-sm text-muted-foreground">
+            {t("subtitle.generate.none")}
+          </p>
+        ) : null}
+        {sources !== null && sources.length > 0 ? (
+          <>
+            <SingleSelectField
+              id="subtitle-generate-source"
+              label={t("subtitle.generate.source")}
+              options={options}
+              value={sourceId}
+              onValueChange={(value) => {
+                setSourceId(value);
+                const chosen = sources.find(
+                  (source) => source.sourceId === value,
+                );
+                setLanguage(chosen?.language ?? "");
+              }}
+              size="sm"
+            />
+            <label className="flex flex-col gap-1.5 text-sm font-medium text-[var(--scry-ink2)]">
+              {t("subtitle.tools.language")}
+              <Input
+                id="subtitle-generate-language"
+                value={language}
+                maxLength={3}
+                placeholder="en"
+                onChange={(event) => setLanguage(event.target.value)}
+                className="w-32"
+              />
+            </label>
+          </>
+        ) : null}
+        {error ? (
+          <p className="text-sm text-[var(--scry-danger-text)]">{error}</p>
+        ) : null}
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose} disabled={submitting}>
+            {t("label.cancel")}
+          </Button>
+          <Button
+            id="subtitle-generate-submit"
+            onClick={() => void submit()}
+            disabled={submitting || sourceId === NO_CHOICE}
+          >
+            {submitting ? <LoadingMark className="mr-1 h-4 w-4" /> : null}
+            {t("subtitle.generate.start")}
           </Button>
         </DialogFooter>
       </DialogContent>

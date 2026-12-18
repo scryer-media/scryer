@@ -23,6 +23,9 @@ const SUBTITLES_COUNT_EMBEDDED_IMAGE_SUBTITLES_KEY: &str =
 const SUBTITLES_UPGRADE_ENABLED_KEY: &str = "subtitles.upgrade_enabled";
 /// For how many days after its download such a subtitle is searched again.
 const SUBTITLES_UPGRADE_WINDOW_DAYS_KEY: &str = "subtitles.upgrade_window_days";
+/// Whether a downloaded text subtitle goes through a plugin's cleanup rules
+/// before it is written. Off by default.
+const SUBTITLES_CLEAN_DOWNLOADED_KEY: &str = "subtitles.clean_downloaded_subtitles";
 pub(crate) const DEFAULT_SUBTITLE_UPGRADE_WINDOW_DAYS: i32 = 7;
 /// The longest upgrade window an operator can set.
 pub(crate) const MAX_SUBTITLE_UPGRADE_WINDOW_DAYS: i32 = 30;
@@ -45,6 +48,8 @@ pub struct SubtitleSettings {
     pub upgrade_enabled: bool,
     /// Days after a download during which it is searched again.
     pub upgrade_window_days: i32,
+    /// Whether downloaded text subtitles are cleaned before they are written.
+    pub clean_downloaded_subtitles: bool,
 }
 #[derive(Debug, Clone)]
 pub struct UpdateSubtitleSettings {
@@ -72,6 +77,8 @@ pub struct UpdateSubtitleSettings {
     pub upgrade_enabled: Option<bool>,
     /// `None` keeps the saved value; otherwise 1 to 30.
     pub upgrade_window_days: Option<i32>,
+    /// `None` keeps the saved value.
+    pub clean_downloaded_subtitles: Option<bool>,
 }
 pub(crate) fn normalize_subtitle_languages(
     languages: Vec<SubtitleLanguagePref>,
@@ -177,6 +184,7 @@ impl AppUseCase {
                 .and_then(|value| i32::try_from(value).ok())
                 .filter(|value| (1..=MAX_SUBTITLE_UPGRADE_WINDOW_DAYS).contains(value))
                 .unwrap_or(DEFAULT_SUBTITLE_UPGRADE_WINDOW_DAYS),
+            clean_downloaded_subtitles: self.clean_downloaded_subtitles().await?,
         })
     }
 }
@@ -271,6 +279,14 @@ impl AppUseCase {
 
     pub(crate) async fn subtitle_settings(&self) -> AppResult<SubtitleSettings> {
         self.load_subtitle_settings().await
+    }
+
+    /// Whether downloaded text subtitles are cleaned before they are written.
+    pub(crate) async fn clean_downloaded_subtitles(&self) -> AppResult<bool> {
+        Ok(self
+            .read_setting_bool_value(SUBTITLES_CLEAN_DOWNLOADED_KEY, None)
+            .await?
+            .unwrap_or(false))
     }
 
     /// The one setting the missing-subtitle list reads besides the profiles.
@@ -438,6 +454,14 @@ impl AppUseCase {
                     .await?;
             }
         }
+        if let Some(clean_downloaded_subtitles) = input.clean_downloaded_subtitles {
+            self.upsert_system_setting_json(
+                SUBTITLES_CLEAN_DOWNLOADED_KEY,
+                &clean_downloaded_subtitles,
+                Some(actor.id.clone()),
+            )
+            .await?;
+        }
         if let Some(upgrade_window_days) = input.upgrade_window_days {
             self.upsert_system_setting_json(
                 SUBTITLES_UPGRADE_WINDOW_DAYS_KEY,
@@ -462,6 +486,7 @@ impl AppUseCase {
             SUBTITLES_COUNT_EMBEDDED_IMAGE_SUBTITLES_KEY.to_string(),
             SUBTITLES_UPGRADE_ENABLED_KEY.to_string(),
             SUBTITLES_UPGRADE_WINDOW_DAYS_KEY.to_string(),
+            SUBTITLES_CLEAN_DOWNLOADED_KEY.to_string(),
         ];
 
         self.emit_configuration_changed_event(

@@ -21,6 +21,8 @@ pub mod extraction;
 #[cfg(not(feature = "runtime-archives"))]
 #[path = "extraction_stub.rs"]
 pub mod extraction;
+pub mod generation;
+pub mod image_input;
 pub mod language;
 pub mod manual;
 pub mod missing;
