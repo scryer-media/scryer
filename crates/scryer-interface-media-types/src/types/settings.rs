@@ -148,6 +148,12 @@ pub struct SubtitleSettingsPayload {
     /// Whether image-based embedded tracks (PGS, VobSub) satisfy a wanted
     /// language. Commentary tracks never do.
     pub count_embedded_image_subtitles: bool,
+    /// Whether a subtitle Scryer chose below a full match is searched again,
+    /// every 12 hours, and replaced by a clearly better one.
+    pub upgrade_enabled: bool,
+    /// Days after its download during which such a subtitle is searched
+    /// again, 1 to 30.
+    pub upgrade_window_days: i32,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -2113,6 +2119,12 @@ pub struct UpdateSubtitleSettingsInput {
     /// Whether image-based embedded tracks (PGS, VobSub) satisfy a wanted
     /// language. Omitted keeps the saved value.
     pub count_embedded_image_subtitles: Option<bool>,
+    /// Whether subtitles Scryer chose below a full match are searched again.
+    /// Omitted keeps the saved value.
+    pub upgrade_enabled: Option<bool>,
+    /// Days after a download during which it is searched again, 1 to 30.
+    /// Omitted keeps the saved value.
+    pub upgrade_window_days: Option<i32>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

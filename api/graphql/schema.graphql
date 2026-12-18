@@ -38312,6 +38312,16 @@ type SubtitleSettingsPayload {
 	language. Commentary tracks never do.
 	"""
 	countEmbeddedImageSubtitles: Boolean!
+	"""
+	Whether a subtitle Scryer chose below a full match is searched again,
+	every 12 hours, and replaced by a clearly better one.
+	"""
+	upgradeEnabled: Boolean!
+	"""
+	Days after its download during which such a subtitle is searched
+	again, 1 to 30.
+	"""
+	upgradeWindowDays: Int!
 }
 
 """
@@ -46720,6 +46730,16 @@ input UpdateSubtitleSettingsInput {
 	language. Omitted keeps the saved value.
 	"""
 	countEmbeddedImageSubtitles: Boolean
+	"""
+	Whether subtitles Scryer chose below a full match are searched again.
+	Omitted keeps the saved value.
+	"""
+	upgradeEnabled: Boolean
+	"""
+	Days after a download during which it is searched again, 1 to 30.
+	Omitted keeps the saved value.
+	"""
+	upgradeWindowDays: Int
 }
 
 """

@@ -84,6 +84,8 @@ fn from_subtitle_settings(
         sync_threshold_movie: settings.sync_threshold_movie,
         sync_max_offset_seconds: settings.sync_max_offset_seconds,
         count_embedded_image_subtitles: settings.count_embedded_image_subtitles,
+        upgrade_enabled: settings.upgrade_enabled,
+        upgrade_window_days: settings.upgrade_window_days,
     }
 }
 
@@ -1105,6 +1107,8 @@ impl SettingsMutations {
                     sync_threshold_movie: input.sync_threshold_movie,
                     sync_max_offset_seconds: input.sync_max_offset_seconds,
                     count_embedded_image_subtitles: input.count_embedded_image_subtitles,
+                    upgrade_enabled: input.upgrade_enabled,
+                    upgrade_window_days: input.upgrade_window_days,
                 },
             )
             .await

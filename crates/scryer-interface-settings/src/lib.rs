@@ -65,6 +65,8 @@ fn from_subtitle_settings(
         sync_threshold_movie: settings.sync_threshold_movie,
         sync_max_offset_seconds: settings.sync_max_offset_seconds,
         count_embedded_image_subtitles: settings.count_embedded_image_subtitles,
+        upgrade_enabled: settings.upgrade_enabled,
+        upgrade_window_days: settings.upgrade_window_days,
     }
 }
 
@@ -1872,8 +1874,7 @@ impl SettingsQueries {
         library_ids: Option<Vec<ID>>,
         #[graphql(desc = "The cursor of the page to read; null reads the first page.")]
         after: Option<String>,
-        #[graphql(default = 50, desc = "Files to return, 1 to 200; defaults to 50.")]
-        limit: i32,
+        #[graphql(default = 50, desc = "Files to return, 1 to 200; defaults to 50.")] limit: i32,
     ) -> GqlResult<SubtitleMissingFilesPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
