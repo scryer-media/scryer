@@ -387,18 +387,7 @@ impl SubtitleProviderClient for WasmSubtitleClient {
             }
             None => None,
         };
-        // An image stream is staged alone in a private scratch directory,
-        // which is what the generator sees. A media file keeps the original
-        // preopen of the input path.
-        let input_root = match image {
-            Some(_) => request.input_path.parent().ok_or_else(|| {
-                AppError::validation_refused(
-                    crate::error_reasons::PLUGIN_SUBTITLE_INPUT_FILENAME_REQUIRED,
-                    "staged subtitle input has no directory".to_string(),
-                )
-            })?,
-            None => request.input_path.as_path(),
-        };
+        let input_root = generator_input_root(request)?;
         let staged_resources = self
             .stage_resources(
                 &subtitle.capabilities.generator_resources,
@@ -1163,6 +1152,26 @@ fn audio_codec_matches(left: Option<&str>, parsed: &ParsedReleaseMetadata) -> bo
         .any(|codec| normalize_audio_codec(codec.as_str()) == wanted)
 }
 
+/// The directory a generator sees as its input root. Scryer stages an image
+/// subtitle stream alone in a private scratch directory and preopens that
+/// directory. A request without a staged image stream is refused: a media
+/// file cannot be preopened as a directory, and its own folder is the
+/// operator's library.
+fn generator_input_root(request: &SubtitleGenerationInput) -> AppResult<&Path> {
+    if request.image.is_none() {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::PLUGIN_SUBTITLE_INPUT_NOT_STAGED,
+            "subtitle generators read only image subtitle streams Scryer has staged".to_string(),
+        ));
+    }
+    request.input_path.parent().ok_or_else(|| {
+        AppError::validation_refused(
+            crate::error_reasons::PLUGIN_SUBTITLE_INPUT_FILENAME_REQUIRED,
+            "staged subtitle input has no directory".to_string(),
+        )
+    })
+}
+
 fn guest_input_path(input_path: &Path) -> AppResult<PathBuf> {
     // The SDK field is a `PathBuf`, but its contents are the guest's
     // `/`-separated spelling, never a host join.
@@ -1184,6 +1193,51 @@ fn guest_input_path(input_path: &Path) -> AppResult<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn generation_input(input_path: PathBuf, staged: bool) -> SubtitleGenerationInput {
+        SubtitleGenerationInput {
+            media_kind: "movie".to_string(),
+            facet: None,
+            input_path,
+            mime_type: "application/octet-stream".to_string(),
+            duration_seconds: 0,
+            size_bytes: 0,
+            checksum: String::new(),
+            languages: vec!["eng".to_string()],
+            image: staged.then(|| scryer_application::SubtitleGenerationImage {
+                codec: scryer_application::subtitles::image_input::ImageSubtitleCodec::Pgs,
+                header_path: None,
+                header_size_bytes: None,
+                track_language: None,
+                track_title: None,
+                forced: false,
+                hearing_impaired: false,
+            }),
+        }
+    }
+
+    #[test]
+    fn a_staged_image_stream_preopens_only_its_scratch_directory() {
+        let scratch = std::env::temp_dir().join("synthetic-generate-scratch");
+        let request = generation_input(scratch.join("stream.sup"), true);
+        assert_eq!(
+            generator_input_root(&request).expect("input root"),
+            scratch.as_path()
+        );
+    }
+
+    #[test]
+    fn a_media_file_is_refused_rather_than_preopened() {
+        let video = std::env::temp_dir()
+            .join("Synthetic Library")
+            .join("synthetic-feature.mkv");
+        let error = generator_input_root(&generation_input(video, false))
+            .expect_err("unstaged input is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::PLUGIN_SUBTITLE_INPUT_NOT_STAGED)
+        );
+    }
 
     #[test]
     fn generator_input_guest_path_uses_forward_slashes_on_every_host() {
