@@ -692,6 +692,17 @@ async fn an_added_profile_import_onto_mains_file_is_held_not_completed() {
         dest_root.path().to_str().unwrap(),
     )
     .await;
+    // A template that does not name the quality profile, saved before the
+    // profile was added, gives both profiles the same destination.
+    update_rename_settings(
+        &ctx,
+        &ctx.app,
+        MediaFacet::Movie,
+        None,
+        Some(UNNAMED_PROFILE_MOVIE_TEMPLATE),
+    )
+    .await
+    .expect("save the movie template while no profile is added");
     let (app, added) = app_with_added_profile(&ctx, &movie_library_id()).await;
 
     let main_source = tempfile::tempdir().expect("main source tempdir");
@@ -1114,7 +1125,18 @@ struct TwoProfileShow {
 }
 
 async fn two_profile_show(id: &str) -> TwoProfileShow {
+    two_profile_show_with_template(id, None).await
+}
+
+/// [`two_profile_show`], with the series file name template saved first
+/// when `rename_template` is given, before the added profile exists.
+async fn two_profile_show_with_template(id: &str, rename_template: Option<&str>) -> TwoProfileShow {
     let ctx = TestContext::new().await;
+    if let Some(template) = rename_template {
+        update_rename_settings(&ctx, &ctx.app, MediaFacet::Series, None, Some(template))
+            .await
+            .expect("save the series template while no profile is added");
+    }
     let user = ctx.app.find_or_create_default_user().await.unwrap();
     let dest_root = tempfile::tempdir().expect("dest tempdir");
     let title =
@@ -1579,7 +1601,13 @@ async fn a_multi_episode_upgrade_over_two_primaries_is_primary_for_both_episodes
 /// episode is held, and the added profile's episode stays grabbed.
 #[tokio::test]
 async fn an_added_profile_episode_onto_mains_file_is_held_not_completed() {
-    let show = two_profile_show("title-two-profile-episode-collision").await;
+    // A template that does not name the quality profile, saved before the
+    // profile was added, gives both profiles the same destination.
+    let show = two_profile_show_with_template(
+        "title-two-profile-episode-collision",
+        Some(UNNAMED_PROFILE_SERIES_TEMPLATE),
+    )
+    .await;
     let ctx = &show.ctx;
     let main_source = tempfile::tempdir().expect("main source tempdir");
     let main_video = copy_import_fixture(
@@ -2150,6 +2178,11 @@ async fn a_restored_added_profile_file_returns_under_its_quality_profile() {
 /// A movie file name template that names each quality profile's file apart.
 const PROFILE_MOVIE_TEMPLATE: &str =
     "{title} ({year}) - {quality}{?quality_profile: - {quality_profile}}.{ext}";
+
+/// Movie and series templates that do not name the quality profile, so a
+/// title's profiles share one destination.
+const UNNAMED_PROFILE_MOVIE_TEMPLATE: &str = "{title} ({year}) - {quality}.{ext}";
+const UNNAMED_PROFILE_SERIES_TEMPLATE: &str = "{title} - S{season:2}E{episode:2} - {quality}.{ext}";
 
 /// Import `release` as a completed download grabbed for `profile_slot`.
 #[allow(clippy::too_many_arguments)]
