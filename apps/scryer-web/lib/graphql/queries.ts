@@ -2928,6 +2928,8 @@ export const indexersQuery = `query Indexers($providerType: String) {
     maxQueriesPerMinute
     maxRequestsPerMonth
     maxGrabsPerMonth
+    maxRequestsPerDay
+    maxGrabsPerDay
     disabledUntil
     rateLimitedUntil
     isEnabled
@@ -3193,6 +3195,8 @@ const indexerFieldSelection = `
     maxQueriesPerMinute
     maxRequestsPerMonth
     maxGrabsPerMonth
+    maxRequestsPerDay
+    maxGrabsPerDay
     disabledUntil
     rateLimitedUntil
     isEnabled

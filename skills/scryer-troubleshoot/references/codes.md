@@ -301,11 +301,12 @@ Operator upgrades Weaver, or another torrent client takes the grab.
 INDEXER_ACTION, MANAGEMENT_SYNC, CAPS_REFRESH.
 
 Monthly limits (`maxRequestsPerMonth`, `maxGrabsPerMonth` in
-`IndexerStatus.graphql`) are refused by Scryer before anything is sent, so
-never appear as an indexer error, failed query or backoff. Indexer is
-skipped, not failing: searches and RSS use the other indexers, its releases
-stay eligible. Resumes on the 1st of the month (UTC) or when the limit
-changes. Refusal carries one of these reason codes, on a manual grab or
+`IndexerStatus.graphql`) and daily limits (`maxRequestsPerDay`,
+`maxGrabsPerDay`) are refused by Scryer before anything is sent, so never
+appear as an indexer error, failed query or backoff. Indexer is skipped, not
+failing: searches and RSS use the other indexers, its releases stay eligible.
+Resumes on the 1st of the month (monthly) or at 00:00 UTC (daily), or when the
+limit changes. Refusal carries one of these reason codes, on a manual grab or
 connection test, and as `failureReasonCode` beside `skipReason: MONTHLY_LIMIT`
 on an interactive search:
 
@@ -315,6 +316,11 @@ on an interactive search:
   still searched, its releases not grabbed
 - `INDEXER_MONTHLY_QUOTA_ACCOUNTING_UNAVAILABLE`: usage could not be checked,
   so request refused; retried on the next pass
+- `INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED`,
+  `INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED`: the same for `maxRequestsPerDay`
+  or `maxGrabsPerDay`, until 00:00 UTC
+- `INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE`: as above, for an indexer
+  with only daily limits
 
 An interactive search waits at most 30 s for an indexer's next
 `maxQueriesPerMinute` slot. Past that it stops asking that indexer, a

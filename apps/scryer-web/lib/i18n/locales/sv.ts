@@ -1817,6 +1817,14 @@ const sv: LocaleDictionary = {
     "Indexerarens månadsanvändning kunde inte kontrolleras beständigt; begäran nekades.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Månadsgränserna för förfrågningar och hämtningar måste vara positiva heltal, eller tomma för ingen gräns.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Den här indexerarens lokalt konfigurerade dagsgräns för anrop har nåtts.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Den här indexerarens lokalt konfigurerade dagsgräns för hämtningar har nåtts.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Indexerarens dagliga användning kunde inte kontrolleras tillförlitligt; anropet nekades.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Dagliga gränser för anrop och hämtningar måste vara positiva heltal, eller tomma för ingen gräns.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Lägsta antal distributörer får inte vara negativt.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -4021,7 +4029,8 @@ const sv: LocaleDictionary = {
     "Metadataspråket måste vara ett av eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces eller rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Bevaka specialavsnitt och OVA:er är bara tillgängligt för animebibliotek.",
-  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Bevakning av specialavsnitt är inte tillgänglig för filmer.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Bevakning av specialavsnitt är inte tillgänglig för filmer.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Inställningarna för filmtabellen kan inte innehålla avsnittskolumnen.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9132,6 +9141,14 @@ const sv: LocaleDictionary = {
     "Högst antal anrop per månad måste vara ett heltal på minst 1, eller tomt för ingen gräns.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Högst antal hämtningar per månad måste vara ett heltal på minst 1, eller tomt för ingen gräns.",
+  "form.indexerMaxRequestsPerDay": "Högst antal anrop per dag",
+  "form.indexerMaxGrabsPerDay": "Högst antal hämtningar per dag",
+  "form.indexerDailyLimitHelp":
+    "Dagliga gränser räknar UTC-kalenderdygnet och nollställs kl. 00:00 UTC varje dag.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Högst antal anrop per dag måste vara ett heltal på minst 1, eller tomt för ingen gräns.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Högst antal hämtningar per dag måste vara ett heltal på minst 1, eller tomt för ingen gräns.",
   "form.providerTypePlaceholder": "Leverantörstyp",
   "form.subtitleProviderValidation": "Namn och leverantörstyp krävs.",
   "form.subtitleProviderFacetsRequired":
@@ -9575,7 +9592,8 @@ const sv: LocaleDictionary = {
   "settings.monitorSpecialsDescription":
     "Bevaka specialavsnitt och OVA automatiskt när anime läggs till",
   "settings.monitorSpecialsSeriesLabel": "Bevaka specialavsnitt",
-  "settings.monitorSpecialsSeriesDescription": "Bevaka specialavsnitt automatiskt när serier läggs till",
+  "settings.monitorSpecialsSeriesDescription":
+    "Bevaka specialavsnitt automatiskt när serier läggs till",
   "settings.interSeasonMoviesLabel": "Filmer mellan säsonger",
   "settings.interSeasonMoviesDescription":
     "Skapa berättelseposter för kanoniska filmer mellan säsonger",

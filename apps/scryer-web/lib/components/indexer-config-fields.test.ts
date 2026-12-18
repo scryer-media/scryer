@@ -46,6 +46,8 @@ const draft: IndexerDraft = {
   maxQueriesPerMinute: "",
   maxRequestsPerMonth: "",
   maxGrabsPerMonth: "",
+  maxRequestsPerDay: "",
+  maxGrabsPerDay: "",
   isEnabled: true,
   enableInteractiveSearch: true,
   enableAutoSearch: true,

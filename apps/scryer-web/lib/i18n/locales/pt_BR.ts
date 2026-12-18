@@ -1299,6 +1299,14 @@ const pt_BR: LocaleDictionary = {
     "Não foi possível verificar de forma persistente o uso mensal do indexador; a solicitação foi recusada.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Os limites mensais de solicitações e de capturas devem ser números inteiros positivos, ou vazios para não ter limite.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "O limite diário de solicitações configurado localmente para este indexador foi atingido.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "O limite diário de capturas configurado localmente para este indexador foi atingido.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Não foi possível verificar de forma confiável o uso diário do indexador; a solicitação foi recusada.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Os limites diários de solicitações e capturas devem ser números inteiros positivos, ou vazios para nenhum limite.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "O mínimo de seeders não pode ser negativo.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -7066,7 +7074,8 @@ const pt_BR: LocaleDictionary = {
     "O idioma dos metadados deve ser um destes: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces ou rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "“Monitorar especiais e OVAs” só está disponível para bibliotecas de anime.",
-  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Monitorar especiais não está disponível para filmes.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Monitorar especiais não está disponível para filmes.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "As configurações da tabela de filmes não podem incluir a coluna de episódios.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9169,6 +9178,14 @@ const pt_BR: LocaleDictionary = {
     "O máximo de solicitações por mês deve ser um número inteiro de pelo menos 1, ou vazio para nenhum limite.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "O máximo de capturas por mês deve ser um número inteiro de pelo menos 1, ou vazio para nenhum limite.",
+  "form.indexerMaxRequestsPerDay": "Máximo de solicitações por dia",
+  "form.indexerMaxGrabsPerDay": "Máximo de capturas por dia",
+  "form.indexerDailyLimitHelp":
+    "Os limites diários contam o dia corrido em UTC e são zerados todos os dias às 00:00 UTC.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "O máximo de solicitações por dia deve ser um número inteiro de pelo menos 1, ou vazio para nenhum limite.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "O máximo de capturas por dia deve ser um número inteiro de pelo menos 1, ou vazio para nenhum limite.",
   "form.providerTypePlaceholder": "Tipo de provedor",
   "form.subtitleProviderValidation":
     "O nome e o tipo de provedor são obrigatórios.",
@@ -9612,7 +9629,8 @@ const pt_BR: LocaleDictionary = {
   "settings.monitorSpecialsDescription":
     "Monitorar automaticamente episódios especiais e OVAs ao adicionar anime",
   "settings.monitorSpecialsSeriesLabel": "Monitorar especiais",
-  "settings.monitorSpecialsSeriesDescription": "Monitorar automaticamente episódios especiais ao adicionar séries",
+  "settings.monitorSpecialsSeriesDescription":
+    "Monitorar automaticamente episódios especiais ao adicionar séries",
   "settings.interSeasonMoviesLabel": "Filmes entre temporadas",
   "settings.interSeasonMoviesDescription":
     "Criar entradas narrativas para filmes canônicos entre temporadas",

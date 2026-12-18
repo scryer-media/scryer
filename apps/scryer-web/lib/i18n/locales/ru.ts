@@ -3559,7 +3559,8 @@ const ru: LocaleDictionary = {
   "settings.monitorSpecialsDescription":
     "Автоматически отслеживать специальные эпизоды и OVA при добавлении аниме",
   "settings.monitorSpecialsSeriesLabel": "Отслеживать спецвыпуски",
-  "settings.monitorSpecialsSeriesDescription": "Автоматически отслеживать спецвыпуски при добавлении сериалов",
+  "settings.monitorSpecialsSeriesDescription":
+    "Автоматически отслеживать спецвыпуски при добавлении сериалов",
   "settings.interSeasonMoviesLabel": "Межсезонные фильмы",
   "settings.interSeasonMoviesDescription":
     "Создавать сюжетные записи для канонических фильмов между сезонами",
@@ -8923,6 +8924,14 @@ const ru: LocaleDictionary = {
     "Не удалось надёжно проверить месячный расход индексатора; запрос отклонён.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Месячные лимиты запросов и загрузок должны быть положительными целыми числами или пустыми.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Достигнут заданный для этого индексатора дневной лимит запросов.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Достигнут заданный для этого индексатора дневной лимит загрузок.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Не удалось надёжно проверить дневное использование индексатора; запрос отклонён.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Дневные лимиты запросов и загрузок должны быть положительными целыми числами или пустыми.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Нижний предел минимального числа сидов не может быть отрицательным.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -11127,7 +11136,8 @@ const ru: LocaleDictionary = {
     "Язык метаданных должен иметь одно из значений: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces или rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Параметр «Отслеживать спецвыпуски и OVA» доступен только для библиотек аниме.",
-  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Отслеживание спецвыпусков недоступно для фильмов.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Отслеживание спецвыпусков недоступно для фильмов.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Настройки таблицы фильмов не могут включать столбец эпизодов.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -12651,6 +12661,14 @@ const ru: LocaleDictionary = {
     "Максимум запросов в месяц должен быть целым числом не меньше 1 или пустым.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Максимум загрузок в месяц должен быть целым числом не меньше 1 или пустым.",
+  "form.indexerMaxRequestsPerDay": "Максимум запросов в день",
+  "form.indexerMaxGrabsPerDay": "Максимум загрузок в день",
+  "form.indexerDailyLimitHelp":
+    "Дневные лимиты считаются по календарным суткам UTC и сбрасываются каждый день в 00:00 UTC.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Максимум запросов в день должен быть целым числом не меньше 1 или пустым.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Максимум загрузок в день должен быть целым числом не меньше 1 или пустым.",
   "form.subtitleProviderFacetsRequired":
     "Выберите хотя бы один тип содержимого. Scryer никогда не выполняет поиск через провайдера, у которого не выбран ни один тип.",
   "qualityProfile.qualityPreference": "Приоритет качества",

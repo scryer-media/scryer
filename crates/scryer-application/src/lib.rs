@@ -1647,23 +1647,26 @@ impl AppError {
         )
     }
 
-    /// A local monthly indexer limit refused the request or grab, or its
-    /// usage could not be checked. Nothing was sent to the indexer, so this is
+    /// A local monthly or daily indexer limit refused the request or grab, or
+    /// its usage could not be checked. Nothing was sent to the indexer, so this is
     /// neither a verdict on a release nor a failure of the indexer or of a
     /// download client. Decided by reason code alone.
     pub fn is_indexer_monthly_limit_refusal(&self) -> bool {
         self.indexer_monthly_limit_refusal_reason().is_some()
     }
 
-    /// The stable code of a local monthly indexer limit refusal, when this
-    /// error is one. See [`Self::is_indexer_monthly_limit_refusal`].
+    /// The stable code of a local monthly or daily indexer limit refusal, when
+    /// this error is one. See [`Self::is_indexer_monthly_limit_refusal`].
     pub fn indexer_monthly_limit_refusal_reason(&self) -> Option<&'static str> {
-        use error_reasons::indexer_monthly_quota as quota;
+        use error_reasons::{indexer_daily_quota as daily, indexer_monthly_quota as quota};
         let reason = self.reason()?;
         [
             quota::REQUEST_LIMIT_REACHED,
             quota::GRAB_LIMIT_REACHED,
             quota::ACCOUNTING_UNAVAILABLE,
+            daily::REQUEST_LIMIT_REACHED,
+            daily::GRAB_LIMIT_REACHED,
+            daily::ACCOUNTING_UNAVAILABLE,
         ]
         .into_iter()
         .find(|code| *code == reason)

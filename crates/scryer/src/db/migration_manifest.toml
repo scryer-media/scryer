@@ -4764,3 +4764,20 @@ kind = "sql"
 file = "postgres/migrations/0383_subtitle_sync_threshold_default.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 385
+description = "indexer daily quotas"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0385_indexer_daily_quotas.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0385_indexer_daily_quotas.sql"
+engine = "postgres"
+scope = "all"

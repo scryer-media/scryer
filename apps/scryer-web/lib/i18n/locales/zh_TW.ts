@@ -3527,7 +3527,8 @@ const zh_TW: LocaleDictionary = {
     "中繼資料語言必須是 eng、spa、fra、deu、ita、por、kor、zho、jpn、nld、ces 或 rus 其中之一。",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "「監控特別篇和 OVA」僅適用於動畫媒體庫。",
-  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "電影不支援監控特別篇。",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "電影不支援監控特別篇。",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "電影表格設定不能包含集數欄。",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -5548,6 +5549,14 @@ const zh_TW: LocaleDictionary = {
     "每月最多請求次數必須是至少 1 的整數，留空表示無限制。",
   "form.indexerMaxGrabsPerMonthInvalid":
     "每月最多抓取次數必須是至少 1 的整數，留空表示無限制。",
+  "form.indexerMaxRequestsPerDay": "每天最多請求次數",
+  "form.indexerMaxGrabsPerDay": "每天最多抓取次數",
+  "form.indexerDailyLimitHelp":
+    "每日限制依 UTC 日曆日計算，每天 00:00 UTC 重設。",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "每天最多請求次數必須是至少 1 的整數，留空表示無限制。",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "每天最多抓取次數必須是至少 1 的整數，留空表示無限制。",
   "form.providerTypePlaceholder": "提供者型別",
   "form.subtitleProviderValidation": "名稱與提供者類型為必填。",
   "form.subtitleProviderFacetsRequired":
@@ -10980,6 +10989,14 @@ const zh_TW: LocaleDictionary = {
     "無法可靠地檢查每月索引器用量；已拒絕請求。",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "每月請求與抓取上限必須是正整數，或留空表示不限制。",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "此索引器在本機設定的每日請求上限已達到。",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "此索引器在本機設定的每日抓取上限已達到。",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "無法可靠地檢查每日索引器用量；已拒絕請求。",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "每日請求與抓取上限必須是正整數，或留空表示不限制。",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "最少做種者下限不能為負數。",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":

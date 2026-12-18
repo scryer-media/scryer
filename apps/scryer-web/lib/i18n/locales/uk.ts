@@ -1816,6 +1816,14 @@ const uk: LocaleDictionary = {
     "Не вдалося надійно перевірити місячне використання індексатора; запит відхилено.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Місячні обмеження запитів і отримань мають бути додатними цілими числами або порожніми, якщо без обмеження.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Досягнуто локально налаштованого денного обмеження запитів цього індексатора.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Досягнуто локально налаштованого денного обмеження отримань цього індексатора.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Не вдалося надійно перевірити денне використання індексатора; запит відхилено.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Денні обмеження запитів і отримань мають бути додатними цілими числами або порожніми для відсутності обмеження.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Мінімальна кількість сідів не може бути від'ємною.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -4018,7 +4026,8 @@ const uk: LocaleDictionary = {
     "Мова метаданих має бути однією з eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces або rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Відстеження спецвипусків і OVA доступне лише для бібліотек аніме.",
-  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Відстеження спецвипусків недоступне для фільмів.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Відстеження спецвипусків недоступне для фільмів.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Параметри таблиці фільмів не можуть містити стовпця епізодів.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9123,6 +9132,14 @@ const uk: LocaleDictionary = {
     "Макс. запитів на місяць має бути цілим числом від 1 або порожнім для відсутності обмеження.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Макс. отримань на місяць має бути цілим числом від 1 або порожнім для відсутності обмеження.",
+  "form.indexerMaxRequestsPerDay": "Макс. запитів на день",
+  "form.indexerMaxGrabsPerDay": "Макс. отримань на день",
+  "form.indexerDailyLimitHelp":
+    "Денні обмеження рахують календарну добу за UTC і скидаються щодня о 00:00 UTC.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Макс. запитів на день має бути цілим числом від 1 або порожнім для відсутності обмеження.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Макс. отримань на день має бути цілим числом від 1 або порожнім для відсутності обмеження.",
   "form.providerTypePlaceholder": "Тип постачальника",
   "form.subtitleProviderValidation": "Потрібні назва й тип постачальника.",
   "form.subtitleProviderFacetsRequired":
@@ -9570,7 +9587,8 @@ const uk: LocaleDictionary = {
   "settings.monitorSpecialsDescription":
     "Автоматично відстежувати спецвипуски й OVA під час додавання аніме",
   "settings.monitorSpecialsSeriesLabel": "Відстежувати спецвипуски",
-  "settings.monitorSpecialsSeriesDescription": "Автоматично відстежувати спецвипуски під час додавання серіалів",
+  "settings.monitorSpecialsSeriesDescription":
+    "Автоматично відстежувати спецвипуски під час додавання серіалів",
   "settings.interSeasonMoviesLabel": "Фільми між сезонами",
   "settings.interSeasonMoviesDescription":
     "Створювати сюжетні записи для канонічних фільмів між сезонами",

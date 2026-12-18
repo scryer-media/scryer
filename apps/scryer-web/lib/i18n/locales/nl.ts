@@ -1286,6 +1286,14 @@ const nl: LocaleDictionary = {
     "Het maandelijkse indexergebruik kon niet betrouwbaar worden gecontroleerd; het verzoek is geweigerd.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Maandelijkse verzoek- en ophaallimieten moeten positieve gehele getallen zijn, of leeg voor geen limiet.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "De lokaal ingestelde dagelijkse aanvraaglimiet van deze indexer is bereikt.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "De lokaal ingestelde dagelijkse ophaallimiet van deze indexer is bereikt.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Het dagelijkse gebruik van de indexer kon niet betrouwbaar worden gecontroleerd; de aanvraag is geweigerd.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Dagelijkse limieten voor aanvragen en ophaalacties moeten positieve gehele getallen zijn, of leeg voor geen limiet.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Het minimum aantal seeders mag niet negatief zijn.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -6950,7 +6958,8 @@ const nl: LocaleDictionary = {
     "De metadatataal moet een van eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces of rus zijn.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "‘Specials & OVA's monitoren’ is alleen beschikbaar voor animebibliotheken.",
-  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Specials monitoren is niet beschikbaar voor films.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Specials monitoren is niet beschikbaar voor films.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "De tabelinstellingen voor films kunnen geen afleveringenkolom bevatten.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9080,6 +9089,14 @@ const nl: LocaleDictionary = {
     "Het maximumaantal aanvragen per maand moet een geheel getal van minstens 1 zijn, of leeg voor geen limiet.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Het maximumaantal ophaalacties per maand moet een geheel getal van minstens 1 zijn, of leeg voor geen limiet.",
+  "form.indexerMaxRequestsPerDay": "Max. aanvragen per dag",
+  "form.indexerMaxGrabsPerDay": "Max. ophaalacties per dag",
+  "form.indexerDailyLimitHelp":
+    "Daglimieten tellen de UTC-kalenderdag en worden elke dag om 00:00 UTC opnieuw ingesteld.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Het maximumaantal aanvragen per dag moet een geheel getal van minstens 1 zijn, of leeg voor geen limiet.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Het maximumaantal ophaalacties per dag moet een geheel getal van minstens 1 zijn, of leeg voor geen limiet.",
   "form.providerTypePlaceholder": "Providertype",
   "form.subtitleProviderValidation": "Naam en providertype zijn verplicht.",
   "form.subtitleProviderFacetsRequired":
@@ -9527,7 +9544,8 @@ const nl: LocaleDictionary = {
   "settings.monitorSpecialsDescription":
     "Monitor automatisch speciale afleveringen en OVA's bij het toevoegen van anime",
   "settings.monitorSpecialsSeriesLabel": "Specials monitoren",
-  "settings.monitorSpecialsSeriesDescription": "Speciale afleveringen automatisch monitoren bij het toevoegen van series",
+  "settings.monitorSpecialsSeriesDescription":
+    "Speciale afleveringen automatisch monitoren bij het toevoegen van series",
   "settings.interSeasonMoviesLabel": "Tussenseizoensfilms",
   "settings.interSeasonMoviesDescription":
     "Maak narratieve entries voor canonische films tussen seizoenen",

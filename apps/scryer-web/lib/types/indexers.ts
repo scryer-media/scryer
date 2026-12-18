@@ -32,6 +32,10 @@ export type IndexerRecord = {
   maxRequestsPerMonth: number | null;
   /** Locally accepted grab cap per UTC calendar month, or unlimited. */
   maxGrabsPerMonth: number | null;
+  /** Locally observed request cap per UTC calendar day, or unlimited. */
+  maxRequestsPerDay: number | null;
+  /** Locally accepted grab cap per UTC calendar day, or unlimited. */
+  maxGrabsPerDay: number | null;
   disabledUntil: string | null;
   /**
    * When the indexer's rate-limit cooldown lifts, or null when it is not
@@ -80,6 +84,10 @@ export type IndexerDraft = {
   maxRequestsPerMonth: string;
   /** Monthly grab cap as typed; blank means unlimited. */
   maxGrabsPerMonth: string;
+  /** Daily request cap as typed; blank means unlimited. */
+  maxRequestsPerDay: string;
+  /** Daily grab cap as typed; blank means unlimited. */
+  maxGrabsPerDay: string;
   isEnabled: boolean;
   enableInteractiveSearch: boolean;
   enableAutoSearch: boolean;

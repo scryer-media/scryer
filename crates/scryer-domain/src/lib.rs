@@ -2632,6 +2632,13 @@ pub struct IndexerConfig {
     /// is uncertain.
     #[serde(default)]
     pub max_grabs_per_month: Option<i64>,
+    /// Maximum Scryer-observed HTTP requests in a UTC calendar day.
+    #[serde(default)]
+    pub max_requests_per_day: Option<i64>,
+    /// Maximum Scryer-initiated grabs in a UTC calendar day, reserved the same
+    /// way as the monthly grab slot.
+    #[serde(default)]
+    pub max_grabs_per_day: Option<i64>,
     pub disabled_until: Option<DateTime<Utc>>,
     pub is_enabled: bool,
     pub enable_interactive_search: bool,
@@ -2960,6 +2967,10 @@ pub struct NewIndexerConfig {
     pub max_requests_per_month: Option<i64>,
     #[serde(default)]
     pub max_grabs_per_month: Option<i64>,
+    #[serde(default)]
+    pub max_requests_per_day: Option<i64>,
+    #[serde(default)]
+    pub max_grabs_per_day: Option<i64>,
     pub is_enabled: bool,
     pub enable_interactive_search: bool,
     pub enable_auto_search: bool,

@@ -445,6 +445,22 @@ impl ProwlarrRequestError {
             {
                 ("monthly_request_limit_reached", None)
             }
+            Self::LocalQuota(error)
+                if error.reason()
+                    == Some(
+                        scryer_application::error_reasons::indexer_daily_quota::REQUEST_LIMIT_REACHED,
+                    ) =>
+            {
+                ("daily_request_limit_reached", None)
+            }
+            Self::LocalQuota(error)
+                if error.reason()
+                    == Some(
+                        scryer_application::error_reasons::indexer_daily_quota::ACCOUNTING_UNAVAILABLE,
+                    ) =>
+            {
+                ("daily_quota_unavailable", None)
+            }
             Self::LocalQuota(_) => ("monthly_quota_unavailable", None),
             Self::Unreachable(_) => ("unreachable", None),
             Self::Unsupported(_) | Self::VersionUnsupported { .. } => ("unsupported", None),
@@ -2074,6 +2090,46 @@ mod tests {
     use wiremock::matchers::{method, path, query_param};
     use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
 
+    #[test]
+    fn local_quota_refusals_report_their_own_window_status() {
+        use scryer_application::error_reasons::{indexer_daily_quota, indexer_monthly_quota};
+        let status = |error: AppError| {
+            ProwlarrRequestError::LocalQuota(error)
+                .to_validation_result()
+                .status
+        };
+        assert_eq!(
+            status(AppError::validation_refused(
+                indexer_monthly_quota::REQUEST_LIMIT_REACHED,
+                "monthly"
+            )),
+            "monthly_request_limit_reached"
+        );
+        assert_eq!(
+            status(AppError::validation_refused(
+                indexer_daily_quota::REQUEST_LIMIT_REACHED,
+                "daily"
+            )),
+            "daily_request_limit_reached"
+        );
+        assert_eq!(
+            status(AppError::temporary_unavailable_reason(
+                indexer_daily_quota::ACCOUNTING_UNAVAILABLE,
+                "daily",
+                None
+            )),
+            "daily_quota_unavailable"
+        );
+        assert_eq!(
+            status(AppError::temporary_unavailable_reason(
+                indexer_monthly_quota::ACCOUNTING_UNAVAILABLE,
+                "monthly",
+                None
+            )),
+            "monthly_quota_unavailable"
+        );
+    }
+
     const SYSTEM_STATUS_PATH: &str = ProwlarrApiGeneration::ApiV1.system_status_path();
     const INDEXER_PATH: &str = ProwlarrApiGeneration::ApiV1.indexer_path();
     const APP_PROFILE_PATH: &str = ProwlarrApiGeneration::ApiV1.app_profile_path();
@@ -2204,6 +2260,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: false,

@@ -2613,6 +2613,14 @@ input CreateIndexerConfigInput {
 	"""
 	maxGrabsPerMonth: Long
 	"""
+	Request limit per UTC calendar day; at least 1, or null for unlimited.
+	"""
+	maxRequestsPerDay: Long
+	"""
+	Grab limit per UTC calendar day; at least 1, or null for unlimited.
+	"""
+	maxGrabsPerDay: Long
+	"""
 	Whether the indexer is enabled.
 	"""
 	isEnabled: Boolean
@@ -10227,6 +10235,14 @@ type IndexerConfigPayload {
 	Maximum Scryer-initiated grabs reserved in a UTC calendar month; null means unlimited.
 	"""
 	maxGrabsPerMonth: Long
+	"""
+	Maximum Scryer-observed requests per UTC calendar day; null means unlimited.
+	"""
+	maxRequestsPerDay: Long
+	"""
+	Maximum Scryer-initiated grabs reserved in a UTC calendar day; null means unlimited.
+	"""
+	maxGrabsPerDay: Long
 	"""
 	UTC time until which the indexer is disabled, or null when not disabled.
 	"""
@@ -45212,6 +45228,14 @@ input UpdateIndexerConfigInput {
 	Grab limit per UTC calendar month: omission preserves it, null clears it.
 	"""
 	maxGrabsPerMonth: Long
+	"""
+	Request limit per UTC calendar day: omission preserves it, null clears it.
+	"""
+	maxRequestsPerDay: Long
+	"""
+	Grab limit per UTC calendar day: omission preserves it, null clears it.
+	"""
+	maxGrabsPerDay: Long
 	"""
 	Replacement enabled state; omission preserves it.
 	"""

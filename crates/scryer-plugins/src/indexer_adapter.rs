@@ -1229,7 +1229,9 @@ fn indexer_search_plugin_error(error: PluginError, context: &str) -> AppError {
 }
 
 fn local_monthly_quota_error(error: &PluginError) -> Option<AppError> {
-    use scryer_application::error_reasons::indexer_monthly_quota as reason;
+    use scryer_application::error_reasons::{
+        indexer_daily_quota as daily, indexer_monthly_quota as reason,
+    };
 
     match error.code.as_str() {
         reason::REQUEST_LIMIT_REACHED => Some(AppError::validation_refused(
@@ -1243,6 +1245,19 @@ fn local_monthly_quota_error(error: &PluginError) -> Option<AppError> {
         reason::ACCOUNTING_UNAVAILABLE => Some(AppError::temporary_unavailable_reason(
             reason::ACCOUNTING_UNAVAILABLE,
             "Monthly indexer usage could not be durably checked; the request was refused.",
+            None,
+        )),
+        daily::REQUEST_LIMIT_REACHED => Some(AppError::validation_refused(
+            daily::REQUEST_LIMIT_REACHED,
+            "This indexer's locally configured daily request limit has been reached.",
+        )),
+        daily::GRAB_LIMIT_REACHED => Some(AppError::validation_refused(
+            daily::GRAB_LIMIT_REACHED,
+            "This indexer's locally configured daily grab limit has been reached.",
+        )),
+        daily::ACCOUNTING_UNAVAILABLE => Some(AppError::temporary_unavailable_reason(
+            daily::ACCOUNTING_UNAVAILABLE,
+            "Daily indexer usage could not be durably checked; the request was refused.",
             None,
         )),
         _ => None,
@@ -3146,6 +3161,28 @@ mod tests {
     }
 
     #[test]
+    fn local_daily_quota_plugin_codes_remain_local_refusals() {
+        use scryer_application::error_reasons::indexer_daily_quota as daily;
+        for code in [
+            daily::REQUEST_LIMIT_REACHED,
+            daily::GRAB_LIMIT_REACHED,
+            daily::ACCOUNTING_UNAVAILABLE,
+        ] {
+            let error = PluginError {
+                code: PluginErrorCode::from(code),
+                public_message: "daily limit reached".to_string(),
+                debug_message: None,
+                retry_after_seconds: None,
+                details: None,
+            };
+            let mapped = local_monthly_quota_error(&error).expect("known local quota code");
+            assert_eq!(mapped.reason(), Some(code));
+            assert!(mapped.is_indexer_monthly_limit_refusal(), "{code}");
+            assert!(mapped.plugin_failure().is_none(), "{code}");
+        }
+    }
+
+    #[test]
     fn http_resolve_reply_decodes_a_release_and_treats_unsupported_as_none() {
         let release = scryer_plugin_sdk::PluginHttpRelease {
             provider: "mediathek".to_string(),
@@ -4714,6 +4751,8 @@ mod tests {
             max_queries_per_minute: None,
             max_requests_per_month: None,
             max_grabs_per_month: None,
+            max_requests_per_day: None,
+            max_grabs_per_day: None,
             disabled_until: None,
             is_enabled: true,
             enable_interactive_search: true,

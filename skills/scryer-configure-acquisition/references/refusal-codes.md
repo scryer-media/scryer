@@ -58,6 +58,14 @@ Refused write = GraphQL error. Branch on `extensions.reason` (and
   resets on the 1st, or operator can change the limit.
 - `INDEXER_MONTHLY_QUOTA_ACCOUNTING_UNAVAILABLE`: usage against a monthly
   limit could not be recorded, so the request was refused; retry later.
+- `INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID`: a daily limit below 1; send
+  at least 1, or `null` for no limit.
+- `INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED`,
+  `INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED`: indexer's `maxRequestsPerDay`
+  or `maxGrabsPerDay` used up for this UTC day; resets at 00:00 UTC, or
+  operator can change the limit.
+- `INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE`: usage against a daily limit
+  could not be recorded, so the request was refused; retry later.
 - `INDEXER_CATEGORY_MISMATCH`: categories do not fit the indexer's
   capabilities.
 - `INDEXER_CAPS_REFRESH_FAILED`, `INDEXER_CAPS_REFRESH_DEFERRED`:

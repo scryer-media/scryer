@@ -1809,6 +1809,14 @@ const sr: LocaleDictionary = {
     "Месечна употреба индексера није могла поуздано да се провери; захтев је одбијен.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Месечна ограничења захтева и узимања морају бити позитивни цели бројеви, или празно за неограничено.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Достигнуто је локално подешено дневно ограничење захтева за овај индексер.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Достигнуто је локално подешено дневно ограничење узимања за овај индексер.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Дневна употреба индексера није могла поуздано да се провери; захтев је одбијен.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Дневна ограничења захтева и узимања морају бити позитивни цели бројеви, или празна за рад без ограничења.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Минималан број донора не може бити негативан.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -4018,7 +4026,8 @@ const sr: LocaleDictionary = {
     "Језик метаподатака мора бити eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces или rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "„Прати специјале и OVA“ је доступно само за аниме библиотеке.",
-  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Праћење специјала није доступно за филмове.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Праћење специјала није доступно за филмове.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Подешавања табеле филмова не могу да садрже колону епизода.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9113,6 +9122,14 @@ const sr: LocaleDictionary = {
     "Највећи број захтева месечно мора бити цео број, најмање 1, или празно за рад без ограничења.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Највећи број узимања месечно мора бити цео број, најмање 1, или празно за рад без ограничења.",
+  "form.indexerMaxRequestsPerDay": "Највише захтева дневно",
+  "form.indexerMaxGrabsPerDay": "Највише узимања дневно",
+  "form.indexerDailyLimitHelp":
+    "Дневна ограничења рачунају календарски дан по UTC и поништавају се сваког дана у 00:00 UTC.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Највећи број захтева дневно мора бити цео број, најмање 1, или празно за рад без ограничења.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Највећи број узимања дневно мора бити цео број, најмање 1, или празно за рад без ограничења.",
   "form.providerTypePlaceholder": "Тип добављача",
   "form.subtitleProviderValidation": "Име и тип добављача су обавезни.",
   "form.subtitleProviderFacetsRequired":
@@ -9557,7 +9574,8 @@ const sr: LocaleDictionary = {
   "settings.monitorSpecialsDescription":
     "Аутоматски прати специјалне епизоде и OVA при додавању анимеа",
   "settings.monitorSpecialsSeriesLabel": "Прати специјале",
-  "settings.monitorSpecialsSeriesDescription": "Аутоматски прати специјалне епизоде при додавању серија",
+  "settings.monitorSpecialsSeriesDescription":
+    "Аутоматски прати специјалне епизоде при додавању серија",
   "settings.interSeasonMoviesLabel": "Филмови између сезона",
   "settings.interSeasonMoviesDescription":
     "Прави наративне ставке за канонске филмове између сезона",

@@ -1296,6 +1296,14 @@ const de: LocaleDictionary = {
     "Die monatliche Indexer-Nutzung konnte nicht zuverlässig geprüft werden; die Anfrage wurde abgelehnt.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Monatliche Anfrage- und Grab-Limits müssen positive ganze Zahlen sein oder leer, um keine Grenze festzulegen.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Das lokal konfigurierte tägliche Anfragelimit dieses Indexers ist erreicht.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Das lokal konfigurierte tägliche Grab-Limit dieses Indexers ist erreicht.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Die tägliche Indexer-Nutzung konnte nicht zuverlässig geprüft werden; die Anfrage wurde abgelehnt.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Tägliche Anfrage- und Grab-Limits müssen positive ganze Zahlen sein oder leer, um keine Grenze festzulegen.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Die Mindestzahl an Seedern darf nicht negativ sein.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -7051,7 +7059,8 @@ const de: LocaleDictionary = {
     "Die Metadatensprache muss eine von eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces oder rus sein.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "„Specials und OVAs überwachen“ ist nur für Anime-Bibliotheken verfügbar.",
-  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "Specials überwachen ist für Filme nicht verfügbar.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Specials überwachen ist für Filme nicht verfügbar.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Die Einstellungen der Filmtabelle dürfen keine Folgenspalte enthalten.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9164,6 +9173,14 @@ const de: LocaleDictionary = {
     "Max. Anfragen pro Monat muss eine ganze Zahl ab 1 sein oder leer für kein Limit.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Max. Grabs pro Monat muss eine ganze Zahl ab 1 sein oder leer für kein Limit.",
+  "form.indexerMaxRequestsPerDay": "Max. Anfragen pro Tag",
+  "form.indexerMaxGrabsPerDay": "Max. Grabs pro Tag",
+  "form.indexerDailyLimitHelp":
+    "Tägliche Limits zählen den UTC-Kalendertag und werden jeden Tag um 00:00 UTC zurückgesetzt.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Max. Anfragen pro Tag muss eine ganze Zahl ab 1 sein oder leer für kein Limit.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Max. Grabs pro Tag muss eine ganze Zahl ab 1 sein oder leer für kein Limit.",
   "form.providerTypePlaceholder": "Anbietertyp",
   "form.subtitleProviderValidation": "Name und Anbietertyp sind erforderlich.",
   "form.subtitleProviderFacetsRequired":
@@ -9607,7 +9624,8 @@ const de: LocaleDictionary = {
   "settings.monitorSpecialsDescription":
     "Spezial-Episoden und OVAs beim Hinzufügen von Anime automatisch überwachen",
   "settings.monitorSpecialsSeriesLabel": "Specials überwachen",
-  "settings.monitorSpecialsSeriesDescription": "Specials beim Hinzufügen von Serien automatisch überwachen",
+  "settings.monitorSpecialsSeriesDescription":
+    "Specials beim Hinzufügen von Serien automatisch überwachen",
   "settings.interSeasonMoviesLabel": "Inter-Saison-Filme",
   "settings.interSeasonMoviesDescription":
     "Narrative Einträge für kanonische Filme zwischen Staffeln erstellen",

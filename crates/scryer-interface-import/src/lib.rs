@@ -2877,6 +2877,8 @@ async fn source_import_selections(
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 is_enabled: true,
                 enable_interactive_search: false,
                 enable_auto_search: false,

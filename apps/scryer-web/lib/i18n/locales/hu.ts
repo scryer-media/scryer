@@ -1825,6 +1825,14 @@ const hu: LocaleDictionary = {
     "Az indexelő havi használatát nem sikerült tartósan ellenőrizni; a kérés elutasítva.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "A havi kérés- és letöltésindítási korlát pozitív egész szám legyen, vagy üres, ha nincs korlát.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Ez az indexelő elérte a helyben beállított napi kéréskorlátját.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Ez az indexelő elérte a helyben beállított napi letöltésindítási korlátját.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Az indexelő napi használatát nem sikerült megbízhatóan ellenőrizni; a kérés el lett utasítva.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "A napi kérés- és letöltésindítási korlátoknak pozitív egész számoknak kell lenniük; korlát nélküli működéshez hagyja üresen.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "A seederek minimális száma nem lehet negatív.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -4042,7 +4050,8 @@ const hu: LocaleDictionary = {
     "A metaadatok nyelve csak eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces vagy rus lehet.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "A különkiadások és OVA-k figyelése csak animekönyvtárakban érhető el.",
-  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "A különkiadások figyelése filmeknél nem érhető el.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "A különkiadások figyelése filmeknél nem érhető el.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "A filmtáblázat beállításai nem tartalmazhatják az epizódok oszlopot.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9150,6 +9159,14 @@ const hu: LocaleDictionary = {
     "A havi kérések maximumának 1 vagy annál nagyobb egész számnak kell lennie; korlát nélküli működéshez hagyja üresen.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "A havi letöltésindítások maximumának 1 vagy annál nagyobb egész számnak kell lennie; korlát nélküli működéshez hagyja üresen.",
+  "form.indexerMaxRequestsPerDay": "Kérések naponta legfeljebb",
+  "form.indexerMaxGrabsPerDay": "Letöltésindítások naponta legfeljebb",
+  "form.indexerDailyLimitHelp":
+    "A napi korlátok az UTC szerinti naptári napot számolják, és minden nap 00:00 UTC-kor nullázódnak.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "A napi kérések maximumának 1 vagy annál nagyobb egész számnak kell lennie; korlát nélküli működéshez hagyja üresen.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "A napi letöltésindítások maximumának 1 vagy annál nagyobb egész számnak kell lennie; korlát nélküli működéshez hagyja üresen.",
   "form.providerTypePlaceholder": "Szolgáltatótípus",
   "form.subtitleProviderValidation": "A név és a szolgáltatótípus kötelező.",
   "form.subtitleProviderFacetsRequired":
@@ -9596,7 +9613,8 @@ const hu: LocaleDictionary = {
   "settings.monitorSpecialsDescription":
     "Anime hozzáadásakor a különkiadások és az OVA-k automatikus figyelése",
   "settings.monitorSpecialsSeriesLabel": "Különkiadások figyelése",
-  "settings.monitorSpecialsSeriesDescription": "Különkiadások automatikus figyelése sorozatok hozzáadásakor",
+  "settings.monitorSpecialsSeriesDescription":
+    "Különkiadások automatikus figyelése sorozatok hozzáadásakor",
   "settings.interSeasonMoviesLabel": "Évadok közötti filmek",
   "settings.interSeasonMoviesDescription":
     "Történetbeli bejegyzések létrehozása az évadok közötti kanonikus filmekhez",

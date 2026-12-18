@@ -1296,6 +1296,14 @@ const fr: LocaleDictionary = {
     "L'utilisation mensuelle de l'indexeur n'a pas pu être vérifiée durablement ; la requête a été refusée.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Les limites mensuelles de requêtes et de récupérations doivent être des nombres entiers positifs, ou vides pour aucune limite.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "La limite quotidienne de requêtes configurée localement pour cet indexeur est atteinte.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "La limite quotidienne de récupérations configurée localement pour cet indexeur est atteinte.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "L'utilisation quotidienne de l'indexeur n'a pas pu être vérifiée durablement ; la requête a été refusée.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Les limites quotidiennes de requêtes et de récupérations doivent être des nombres entiers positifs, ou vides pour aucune limite.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Le plancher de seeders minimum ne peut pas être négatif.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -7103,7 +7111,8 @@ const fr: LocaleDictionary = {
     "La langue des métadonnées doit être l'une des suivantes : eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces ou rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "« Surveiller les spéciaux et OVA » n'est disponible que pour les bibliothèques d'anime.",
-  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "La surveillance des spéciaux n'est pas disponible pour les films.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "La surveillance des spéciaux n'est pas disponible pour les films.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Les paramètres du tableau des films ne peuvent pas inclure la colonne des épisodes.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9236,6 +9245,14 @@ const fr: LocaleDictionary = {
     "Le nombre maximal de requêtes par mois doit être un nombre entier d'au moins 1, ou vide pour aucune limite.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Le nombre maximal de récupérations par mois doit être un nombre entier d'au moins 1, ou vide pour aucune limite.",
+  "form.indexerMaxRequestsPerDay": "Requêtes maximales par jour",
+  "form.indexerMaxGrabsPerDay": "Récupérations maximales par jour",
+  "form.indexerDailyLimitHelp":
+    "Les limites quotidiennes comptent le jour calendaire UTC et sont réinitialisées chaque jour à 00:00 UTC.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Le nombre maximal de requêtes par jour doit être un nombre entier d'au moins 1, ou vide pour aucune limite.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Le nombre maximal de récupérations par jour doit être un nombre entier d'au moins 1, ou vide pour aucune limite.",
   "form.providerTypePlaceholder": "Type de fournisseur",
   "form.subtitleProviderValidation":
     "Le nom et le type de fournisseur sont obligatoires.",
@@ -9691,7 +9708,8 @@ const fr: LocaleDictionary = {
   "settings.monitorSpecialsDescription":
     "Surveiller automatiquement les épisodes spéciaux et les OVA lors de l'ajout d'anime",
   "settings.monitorSpecialsSeriesLabel": "Surveiller les spéciaux",
-  "settings.monitorSpecialsSeriesDescription": "Surveiller automatiquement les épisodes spéciaux lors de l'ajout de séries",
+  "settings.monitorSpecialsSeriesDescription":
+    "Surveiller automatiquement les épisodes spéciaux lors de l'ajout de séries",
   "settings.interSeasonMoviesLabel": "Films inter-saisons",
   "settings.interSeasonMoviesDescription":
     "Créer des entrées narratives pour les films canoniques entre les saisons",

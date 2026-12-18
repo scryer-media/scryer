@@ -1299,6 +1299,14 @@ const ja: LocaleDictionary = {
     "インデクサーの月間使用量を確実に確認できなかったため、リクエストは拒否されました。",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "月間のリクエスト数と取得数の上限は正の整数にするか、上限なしの場合は空にしてください。",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "このインデクサーにローカルで設定された 1 日あたりのリクエスト数の上限に達しました。",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "このインデクサーにローカルで設定された 1 日あたりの取得数の上限に達しました。",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "インデクサーの 1 日あたりの使用量を確実に確認できなかったため、リクエストは拒否されました。",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "1 日あたりのリクエスト数と取得数の上限は正の整数にするか、上限なしの場合は空にしてください。",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "最小シーダー数を負の値にすることはできません。",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -7004,7 +7012,8 @@ const ja: LocaleDictionary = {
     "メタデータの言語は eng、spa、fra、deu、ita、por、kor、zho、jpn、nld、ces、rus のいずれかである必要があります。",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "「特別編・OVAのモニタリング」はアニメライブラリでのみ使用できます。",
-  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "特別編のモニタリングは映画では使用できません。",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "特別編のモニタリングは映画では使用できません。",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "映画のテーブル設定にエピソード列を含めることはできません。",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -9086,6 +9095,14 @@ const ja: LocaleDictionary = {
     "1 か月あたりの最大リクエスト数は 1 以上の整数で指定するか、制限なしの場合は空にしてください。",
   "form.indexerMaxGrabsPerMonthInvalid":
     "1 か月あたりの最大取得数は 1 以上の整数で指定するか、制限なしの場合は空にしてください。",
+  "form.indexerMaxRequestsPerDay": "1 日あたりの最大リクエスト数",
+  "form.indexerMaxGrabsPerDay": "1 日あたりの最大取得数",
+  "form.indexerDailyLimitHelp":
+    "1 日あたりの制限は UTC の暦日で数え、毎日 00:00 UTC にリセットされます。",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "1 日あたりの最大リクエスト数は 1 以上の整数で指定するか、制限なしの場合は空にしてください。",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "1 日あたりの最大取得数は 1 以上の整数で指定するか、制限なしの場合は空にしてください。",
   "form.providerTypePlaceholder": "プロバイダータイプ",
   "form.subtitleProviderValidation": "名前とプロバイダーの種類は必須です。",
   "form.subtitleProviderFacetsRequired":
@@ -9525,7 +9542,8 @@ const ja: LocaleDictionary = {
   "settings.monitorSpecialsDescription":
     "アニメ追加時に特別編とOVAを自動モニタリングします",
   "settings.monitorSpecialsSeriesLabel": "特別編のモニタリング",
-  "settings.monitorSpecialsSeriesDescription": "シリーズの追加時に特別編を自動的にモニタリングする",
+  "settings.monitorSpecialsSeriesDescription":
+    "シリーズの追加時に特別編を自動的にモニタリングする",
   "settings.interSeasonMoviesLabel": "シーズン間劇場版",
   "settings.interSeasonMoviesDescription":
     "シーズン間の正典劇場版のナラティブエントリを作成します",

@@ -4656,6 +4656,50 @@ pub mod indexer_monthly_quota {
     }
 }
 
+/// Local per-indexer daily limits, counted over the UTC calendar day beside the
+/// monthly ones.
+pub mod indexer_daily_quota {
+    /// The configured local daily request limit has been reached.
+    pub const REQUEST_LIMIT_REACHED: &str = "INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED";
+    /// The configured local daily grab limit has been reached.
+    pub const GRAB_LIMIT_REACHED: &str = "INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED";
+    /// Durable daily usage could not be checked or recorded for an indexer that
+    /// has only daily limits.
+    pub const ACCOUNTING_UNAVAILABLE: &str = "INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE";
+    /// A configured daily request or grab limit is outside the supported range.
+    pub const CONFIGURATION_INVALID: &str = "INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID";
+    /// Every reason owned by local indexer daily quota admission.
+    pub const ALL: &[&str] = &[
+        REQUEST_LIMIT_REACHED,
+        GRAB_LIMIT_REACHED,
+        ACCOUNTING_UNAVAILABLE,
+        CONFIGURATION_INVALID,
+    ];
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
+            let mut unique = std::collections::HashSet::new();
+            for reason in super::ALL
+                .iter()
+                .chain(super::super::indexer_monthly_quota::ALL)
+            {
+                assert!(
+                    reason.starts_with("INDEXER_DAILY_QUOTA_")
+                        || reason.starts_with("INDEXER_MONTHLY_QUOTA_")
+                );
+                assert!(
+                    reason
+                        .bytes()
+                        .all(|byte| byte.is_ascii_uppercase() || byte == b'_')
+                );
+                assert!(unique.insert(reason));
+            }
+        }
+    }
+}
+
 /// Why a title search removed an indexer's releases before scoring them.
 pub mod release_search {
     /// No enabled download client accepts Usenet releases (NZB files or links).

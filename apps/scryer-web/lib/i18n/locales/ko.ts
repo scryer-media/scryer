@@ -1280,6 +1280,14 @@ const ko: LocaleDictionary = {
     "월간 인덱서 사용량을 안정적으로 확인할 수 없어 요청을 거부했습니다.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "월간 요청 및 받기 한도는 양의 정수여야 하며, 제한을 두지 않으려면 비워 두세요.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "이 인덱서에 로컬로 설정한 일간 요청 한도에 도달했습니다.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "이 인덱서에 로컬로 설정한 일간 받기 한도에 도달했습니다.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "인덱서의 일간 사용량을 확실하게 확인할 수 없어 요청이 거부되었습니다.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "일간 요청 및 받기 한도는 양의 정수여야 하며, 제한이 없으면 비워 두세요.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "최소 시더 하한은 음수일 수 없습니다.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -6866,7 +6874,8 @@ const ko: LocaleDictionary = {
     "메타데이터 언어는 eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces, rus 중 하나여야 합니다.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "‘특별편 및 OVA 모니터링’은 애니메이션 라이브러리에서만 사용할 수 있습니다.",
-  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES": "특별편 모니터링은 영화에서 사용할 수 없습니다.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "특별편 모니터링은 영화에서 사용할 수 없습니다.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "영화 표 설정에는 에피소드 열을 포함할 수 없습니다.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -8873,6 +8882,14 @@ const ko: LocaleDictionary = {
     "월별 최대 요청 수는 1 이상의 정수여야 하며, 제한이 없으면 비워 두세요.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "월별 최대 받기 수는 1 이상의 정수여야 하며, 제한이 없으면 비워 두세요.",
+  "form.indexerMaxRequestsPerDay": "일별 최대 요청 수",
+  "form.indexerMaxGrabsPerDay": "일별 최대 받기 수",
+  "form.indexerDailyLimitHelp":
+    "일별 한도는 UTC 기준 달력 날짜로 계산되며 매일 00:00 UTC에 초기화됩니다.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "일별 최대 요청 수는 1 이상의 정수여야 하며, 제한이 없으면 비워 두세요.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "일별 최대 받기 수는 1 이상의 정수여야 하며, 제한이 없으면 비워 두세요.",
   "form.providerTypePlaceholder": "제공자 유형",
   "form.subtitleProviderValidation": "이름과 제공자 유형은 필수입니다.",
   "form.subtitleProviderFacetsRequired":
@@ -9300,7 +9317,8 @@ const ko: LocaleDictionary = {
   "settings.monitorSpecialsDescription":
     "애니메이션 추가 시 특별편 및 OVA를 자동으로 모니터링합니다",
   "settings.monitorSpecialsSeriesLabel": "특별편 모니터링",
-  "settings.monitorSpecialsSeriesDescription": "시리즈를 추가할 때 특별편을 자동으로 모니터링합니다",
+  "settings.monitorSpecialsSeriesDescription":
+    "시리즈를 추가할 때 특별편을 자동으로 모니터링합니다",
   "settings.interSeasonMoviesLabel": "시즌 간 극장판",
   "settings.interSeasonMoviesDescription":
     "시즌 사이의 정식 극장판에 대한 서사 항목을 생성합니다",

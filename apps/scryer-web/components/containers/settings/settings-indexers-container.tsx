@@ -83,6 +83,8 @@ import { loginChallengeErrorMessage } from "@/lib/utils/login-challenge-error-me
 import { getDefaultIndexerRouting } from "@/lib/constants/indexers";
 import {
   buildIndexerSavePayload,
+  indexerDailyGrabLimitDraftValue,
+  indexerDailyRequestLimitDraftValue,
   indexerMonthlyGrabLimitDraftValue,
   indexerMonthlyRequestLimitDraftValue,
   indexerQueryBudgetDraftValue,
@@ -111,6 +113,8 @@ const INDEXER_INITIAL_DRAFT = {
   maxQueriesPerMinute: "",
   maxRequestsPerMonth: "",
   maxGrabsPerMonth: "",
+  maxRequestsPerDay: "",
+  maxGrabsPerDay: "",
   isEnabled: true,
   enableInteractiveSearch: true,
   enableAutoSearch: true,
@@ -1088,6 +1092,14 @@ export function SettingsIndexersContainer({
       setGlobalStatus(t("form.indexerMaxGrabsPerMonthInvalid"));
       return;
     }
+    if (!parseIndexerMonthlyLimit(indexerDraft.maxRequestsPerDay).valid) {
+      setGlobalStatus(t("form.indexerMaxRequestsPerDayInvalid"));
+      return;
+    }
+    if (!parseIndexerMonthlyLimit(indexerDraft.maxGrabsPerDay).valid) {
+      setGlobalStatus(t("form.indexerMaxGrabsPerDayInvalid"));
+      return;
+    }
 
     if (missingRequiredConfigField) {
       setGlobalStatus(
@@ -1132,6 +1144,8 @@ export function SettingsIndexersContainer({
               maxQueriesPerMinute: payload.maxQueriesPerMinute,
               maxRequestsPerMonth: payload.maxRequestsPerMonth,
               maxGrabsPerMonth: payload.maxGrabsPerMonth,
+              maxRequestsPerDay: payload.maxRequestsPerDay,
+              maxGrabsPerDay: payload.maxGrabsPerDay,
               isEnabled: payload.isEnabled,
               enableInteractiveSearch: payload.enableInteractiveSearch,
               enableAutoSearch: payload.enableAutoSearch,
@@ -1167,6 +1181,8 @@ export function SettingsIndexersContainer({
               maxQueriesPerMinute: payload.maxQueriesPerMinute,
               maxRequestsPerMonth: payload.maxRequestsPerMonth,
               maxGrabsPerMonth: payload.maxGrabsPerMonth,
+              maxRequestsPerDay: payload.maxRequestsPerDay,
+              maxGrabsPerDay: payload.maxGrabsPerDay,
               isEnabled: payload.isEnabled,
               enableInteractiveSearch: payload.enableInteractiveSearch,
               enableAutoSearch: payload.enableAutoSearch,
@@ -1236,6 +1252,8 @@ export function SettingsIndexersContainer({
         maxQueriesPerMinute: indexerQueryBudgetDraftValue(indexer),
         maxRequestsPerMonth: indexerMonthlyRequestLimitDraftValue(indexer),
         maxGrabsPerMonth: indexerMonthlyGrabLimitDraftValue(indexer),
+        maxRequestsPerDay: indexerDailyRequestLimitDraftValue(indexer),
+        maxGrabsPerDay: indexerDailyGrabLimitDraftValue(indexer),
         isEnabled: indexer.isEnabled,
         enableInteractiveSearch: indexer.enableInteractiveSearch,
         enableAutoSearch: indexer.enableAutoSearch,
@@ -1575,6 +1593,8 @@ export function SettingsIndexersContainer({
         maxQueriesPerMinute: string;
         maxRequestsPerMonth: string;
         maxGrabsPerMonth: string;
+        maxRequestsPerDay: string;
+        maxGrabsPerDay: string;
       },
     ): Promise<boolean> => {
       const interval = parseIndexerRateLimitSeconds(draft.rateLimitSeconds);
@@ -1597,6 +1617,18 @@ export function SettingsIndexersContainer({
         setGlobalStatus(t("form.indexerMaxGrabsPerMonthInvalid"));
         return false;
       }
+      const dailyRequestLimit = parseIndexerMonthlyLimit(
+        draft.maxRequestsPerDay,
+      );
+      if (!dailyRequestLimit.valid) {
+        setGlobalStatus(t("form.indexerMaxRequestsPerDayInvalid"));
+        return false;
+      }
+      const dailyGrabLimit = parseIndexerMonthlyLimit(draft.maxGrabsPerDay);
+      if (!dailyGrabLimit.valid) {
+        setGlobalStatus(t("form.indexerMaxGrabsPerDayInvalid"));
+        return false;
+      }
       setMutatingIndexerId(indexer.id);
       try {
         const { error } = await client
@@ -1607,6 +1639,8 @@ export function SettingsIndexersContainer({
               maxQueriesPerMinute: budget.value,
               maxRequestsPerMonth: requestLimit.value,
               maxGrabsPerMonth: grabLimit.value,
+              maxRequestsPerDay: dailyRequestLimit.value,
+              maxGrabsPerDay: dailyGrabLimit.value,
             },
           })
           .toPromise();
