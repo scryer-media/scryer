@@ -39,6 +39,7 @@ import {
 import {
   calendarAvailabilityPill,
   episodeProblemPill,
+  saysAboutFiles,
   type EpisodeMediaAvailability,
 } from "@/lib/utils/episode-media-availability";
 import { episodeTitleOrTba } from "@/lib/utils/episode-title";
@@ -451,11 +452,14 @@ export function CalendarEventHoverCard({
     ),
   );
   const badge = formatEpisodeBadge(episode, t);
-  const availabilityPill = calendarAvailabilityPill(
-    episode.mediaAvailability,
-    t,
-    { airDate: episode.airDate, today, isMovie },
-  );
+  // The history table builds its items without a file state: no badge for them.
+  const availabilityPill = saysAboutFiles(episode.mediaAvailability)
+    ? calendarAvailabilityPill(episode.mediaAvailability, t, {
+        airDate: episode.airDate,
+        today,
+        isMovie,
+      })
+    : null;
   const problemPill = episodeProblemPill(episode.mediaAvailability, t);
   const airDate = formatAirDateLabel(episode.airDate, t);
 
@@ -499,13 +503,15 @@ export function CalendarEventHoverCard({
           {badge ? (
             <span className="fc-scryer-hover-card-meta-badge">{badge}</span>
           ) : null}
-          <span
-            className={`fc-scryer-hover-card-meta-badge is-${availabilityPill.tone}${
-              availabilityPill.muted ? " is-muted" : ""
-            }`}
-          >
-            {availabilityPill.label}
-          </span>
+          {availabilityPill ? (
+            <span
+              className={`fc-scryer-hover-card-meta-badge is-${availabilityPill.tone}${
+                availabilityPill.muted ? " is-muted" : ""
+              }`}
+            >
+              {availabilityPill.label}
+            </span>
+          ) : null}
           {problemPill ? (
             <span
               className={`fc-scryer-hover-card-meta-badge is-${problemPill.tone}`}

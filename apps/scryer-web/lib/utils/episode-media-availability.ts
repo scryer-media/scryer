@@ -33,6 +33,19 @@ function hasUsablePrimary(availability: EpisodeMediaAvailability): boolean {
   );
 }
 
+/**
+ * Whether an item says anything about its files. The calendar read does; an
+ * item another screen builds (the history table) carries no file state.
+ */
+export function saysAboutFiles(
+  availability: EpisodeMediaAvailability,
+): boolean {
+  return (
+    availability.state !== "UNMONITORED" ||
+    availability.hasPrimaryFile !== undefined
+  );
+}
+
 /** The problem among the files: the server's, else the state of the one file. */
 function problemOf(
   availability: EpisodeMediaAvailability,

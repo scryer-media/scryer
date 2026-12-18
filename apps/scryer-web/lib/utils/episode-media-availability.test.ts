@@ -6,6 +6,7 @@ import {
   localDateKey,
   msUntilNextLocalDay,
   episodeAvailabilityPill,
+  saysAboutFiles,
   episodeProblemPill,
   episodeRowAvailabilityPill,
   type EpisodeMediaAvailability,
@@ -316,4 +317,21 @@ test("a title's badges are listed once each", () => {
     ),
     [{ label: "1080p" }, { label: "Missing" }, { label: "Scan failed" }],
   );
+});
+
+test("an item built without a file state (the history table) says nothing about files", () => {
+  assert.equal(saysAboutFiles(availability("UNMONITORED")), false);
+});
+
+test("a calendar item, also an unmonitored one, and a dashboard item say something about files", () => {
+  assert.equal(
+    saysAboutFiles({
+      ...availability("UNMONITORED"),
+      hasPrimaryFile: false,
+      additionalFileCount: 0,
+      problemState: null,
+    }),
+    true,
+  );
+  assert.equal(saysAboutFiles(availability("AVAILABLE", "1080p")), true);
 });
