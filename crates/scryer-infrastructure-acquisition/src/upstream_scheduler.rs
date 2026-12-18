@@ -759,7 +759,7 @@ impl SqlUpstreamSchedulerStore {
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             "SELECT destination_key, cooldown_until, retry_after_seconds, source,
-                    status_code, message, observed_at
+                    status_code, message, reason_code, observed_at
              FROM upstream_destination_cooldowns",
             &[],
         )
@@ -784,6 +784,7 @@ impl SqlUpstreamSchedulerStore {
                 source,
                 status_code,
                 message: row.opt_text("message")?,
+                reason_code: row.opt_text("reason_code")?,
                 observed_at: row.opt_timestamp("observed_at")?.unwrap_or_else(Utc::now),
             });
         }
@@ -1014,9 +1015,9 @@ impl SqlUpstreamSchedulerStore {
     fn destination_cooldown_upserts(cooldowns: Vec<PersistedDestinationCooldown>) -> UpsertBatch {
         const UPSERT_COOLDOWN_SQL: &str = "INSERT INTO upstream_destination_cooldowns (
                     destination_key, cooldown_until, retry_after_seconds, source,
-                    status_code, message, observed_at, updated_at
+                    status_code, message, reason_code, observed_at, updated_at
                  )
-                 VALUES ({}, {}, {}, {}, {}, {}, {}, {})
+                 VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {})
                  ON CONFLICT (destination_key)
                  DO UPDATE SET
                     cooldown_until = excluded.cooldown_until,
@@ -1024,6 +1025,7 @@ impl SqlUpstreamSchedulerStore {
                     source = excluded.source,
                     status_code = excluded.status_code,
                     message = excluded.message,
+                    reason_code = excluded.reason_code,
                     observed_at = excluded.observed_at,
                     updated_at = excluded.updated_at";
 
@@ -1041,6 +1043,7 @@ impl SqlUpstreamSchedulerStore {
                     SqlArg::Text(cooldown.source.as_persistent_str().to_string()),
                     SqlArg::OptI64(cooldown.status_code.map(i64::from)),
                     SqlArg::OptText(cooldown.message),
+                    SqlArg::OptText(cooldown.reason_code),
                     SqlArg::Timestamp(cooldown.observed_at),
                     SqlArg::Timestamp(updated_at),
                 ]
@@ -3477,6 +3480,12 @@ mod tests {
                 .await
                 .expect("scheduler schema should apply");
         }
+        sqlx::query(include_str!(
+            "../../scryer/src/db/migrations/0386_upstream_cooldown_reason_code.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("cooldown reason column should apply");
         if let Some(table) = fail_table {
             let trigger: &'static str = match table {
                 "upstream_scheduler_states" => {
@@ -3548,6 +3557,7 @@ mod tests {
             source: RetryAfterSource::Seconds,
             status_code: Some(429),
             message: None,
+            reason_code: None,
             observed_at: now,
         }
     }
@@ -3556,15 +3566,15 @@ mod tests {
     async fn a_lifted_cooldown_leaves_no_stored_row() {
         let store = flush_fixture(None).await;
         let mut refused = ashgrove_cooldown();
-        refused.message = Some("Indexer is disabled till later".into());
+        refused.reason_code = Some(scryer_outbound_http::INDEXER_PROWLARR_DISABLED.into());
         store
             .flush_destination_cooldowns(vec![refused])
             .await
             .expect("cooldown stores");
         let stored = store.load_destination_cooldowns().await.expect("loads");
         assert_eq!(
-            stored[0].message.as_deref(),
-            Some("Indexer is disabled till later")
+            stored[0].reason_code.as_deref(),
+            Some(scryer_outbound_http::INDEXER_PROWLARR_DISABLED)
         );
 
         store

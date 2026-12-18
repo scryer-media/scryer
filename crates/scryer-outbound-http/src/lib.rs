@@ -194,6 +194,9 @@ pub struct PersistedDestinationCooldown {
     pub source: RetryAfterSource,
     pub status_code: Option<u16>,
     pub message: Option<String>,
+    /// Why the destination refused, as a stable code such as
+    /// [`INDEXER_PROWLARR_DISABLED`]; `None` for a wait with no known reason.
+    pub reason_code: Option<String>,
     pub observed_at: DateTime<Utc>,
 }
 
@@ -956,7 +959,7 @@ impl RateLimitRegistry {
             return;
         };
         cooldown.status_code = Some(status_code);
-        cooldown.message = reason.map(str::to_string);
+        cooldown.reason_code = reason.map(str::to_string);
         // A later refusal can keep a longer deadline; it is still newer.
         cooldown.observed_at = Utc::now();
         self.state
@@ -978,7 +981,24 @@ impl RateLimitRegistry {
             .lock()
             .expect("destination cooldown metadata lock poisoned");
         let cooldown = metadata.get(destination)?;
-        Some((cooldown.message.clone()?, cooldown.observed_at))
+        Some((cooldown.reason_code.clone()?, cooldown.observed_at))
+    }
+
+    /// Every destination whose latest cooldown, running or not, was recorded
+    /// with `reason`, and when it was observed. Reads memory only, so a caller
+    /// can skip all other work while nothing waits for that reason.
+    pub fn destinations_with_cooldown_reason(
+        &self,
+        reason: &str,
+    ) -> Vec<(DestinationKey, DateTime<Utc>)> {
+        self.state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned")
+            .iter()
+            .filter(|(_, cooldown)| cooldown.reason_code.as_deref() == Some(reason))
+            .map(|(destination, cooldown)| (destination.clone(), cooldown.observed_at))
+            .collect()
     }
 
     /// Drops the reason once every wait it explains has run out, so it cannot
@@ -997,7 +1017,7 @@ impl RateLimitRegistry {
             .get_mut(destination)
             .filter(|cooldown| cooldown.observed_at == observed_at)
         {
-            cooldown.message = None;
+            cooldown.reason_code = None;
         }
     }
 
@@ -1241,15 +1261,21 @@ impl RateLimitRegistry {
                 .expect("destination cooldown metadata lock poisoned");
             // A caller reporting the same refusal again, without its words,
             // must not erase them while that cooldown is still running.
-            let (mut status_code, mut message) = existing_deadline
+            let (mut status_code, message, mut reason_code) = existing_deadline
                 .and(metadata.get(destination))
-                .map(|kept| (kept.status_code, kept.message.clone()))
+                .map(|kept| {
+                    (
+                        kept.status_code,
+                        kept.message.clone(),
+                        kept.reason_code.clone(),
+                    )
+                })
                 .unwrap_or_default();
             if let Some(reason) = refusal {
                 status_code = Some(StatusCode::TOO_MANY_REQUESTS.as_u16());
-                message = reason
+                reason_code = reason
                     .filter(|reason| {
-                        existing_deadline.is_none() || message.as_deref() == Some(*reason)
+                        existing_deadline.is_none() || reason_code.as_deref() == Some(*reason)
                     })
                     .map(str::to_string);
             }
@@ -1260,6 +1286,7 @@ impl RateLimitRegistry {
                 source,
                 status_code,
                 message,
+                reason_code,
                 observed_at,
             };
             record_destination_cooldown_until(destination, cooldown.cooldown_until);
@@ -5154,6 +5181,7 @@ mod tests {
             source: RetryAfterSource::FallbackBackoff,
             status_code: Some(429),
             message: None,
+            reason_code: None,
             observed_at: Utc::now(),
         }]);
         registry
@@ -5239,6 +5267,7 @@ mod tests {
             source: RetryAfterSource::ExistingCooldown,
             status_code: Some(429),
             message: Some("rate limited".to_string()),
+            reason_code: None,
             observed_at: Utc::now(),
         }]);
 
@@ -5312,6 +5341,7 @@ mod tests {
                 source: RetryAfterSource::ExistingCooldown,
                 status_code: Some(429),
                 message: Some("rate limited".to_string()),
+                reason_code: None,
                 observed_at: Utc::now(),
             }]);
         });
@@ -6415,7 +6445,7 @@ mod destination_cooldown_reason_tests {
         let persisted = registry.drain_dirty_destination_cooldowns();
         assert_eq!(persisted.len(), 1);
         assert_eq!(persisted[0].status_code, Some(429));
-        assert_eq!(persisted[0].message.as_deref(), reason);
+        assert_eq!(persisted[0].reason_code.as_deref(), reason);
 
         registry.clear_destination_cooldown(&destination);
         assert_eq!(registry.active_destination_cooldown(&destination), None);

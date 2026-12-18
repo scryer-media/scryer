@@ -290,7 +290,8 @@ impl WasmIndexerClient {
             inputs
                 .destination_cooldown_key
                 .filter(|_| config.is_prowlarr_nab_proxy()),
-        );
+        )
+        .map_err(AppError::Repository)?;
         // A sign-in session left by a login challenge for these same settings
         // starts this client, so the answer meets the session that showed it.
         if let Some(carried) = login_session

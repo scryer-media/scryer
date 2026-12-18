@@ -274,11 +274,16 @@ impl ComponentHost {
         })
     }
 
-    pub(crate) fn with_destination_cooldown_key(mut self, key: Option<String>) -> Self {
-        Arc::get_mut(&mut self.inner)
-            .expect("the cooldown key is set before the host is shared")
-            .destination_cooldown_key = key.map(scryer_outbound_http::DestinationKey::from);
-        self
+    /// Sets the cooldown key of a host that is not shared yet; a shared host
+    /// is refused rather than changed under its other users.
+    pub(crate) fn with_destination_cooldown_key(
+        mut self,
+        key: Option<String>,
+    ) -> Result<Self, String> {
+        let inner = Arc::get_mut(&mut self.inner)
+            .ok_or_else(|| "indexer host is already shared".to_string())?;
+        inner.destination_cooldown_key = key.map(scryer_outbound_http::DestinationKey::from);
+        Ok(self)
     }
 
     /// Prowlarr's refusal of an indexer it has disabled is kept as a cooldown
@@ -2040,7 +2045,9 @@ mod tests {
         let registry = scryer_outbound_http::RateLimitRegistry::indexers();
         for (route, kept) in [("/disabled", true), ("/limit", false)] {
             let key = format!("component-refusal{route}:{}", server.address().port());
-            let host = strategy_test_host(None).with_destination_cooldown_key(Some(key.clone()));
+            let host = strategy_test_host(None)
+                .with_destination_cooldown_key(Some(key.clone()))
+                .expect("a new host is not shared");
             let url = reqwest::Url::parse(&format!("{}{route}", server.uri())).unwrap();
             let request = HttpRequest {
                 method: "GET".into(),
@@ -2072,7 +2079,9 @@ mod tests {
 
         // A limit after the disabled refusal, on the same indexer.
         let key = format!("component-refusal/disabled:{}", server.address().port());
-        let host = strategy_test_host(None).with_destination_cooldown_key(Some(key.clone()));
+        let host = strategy_test_host(None)
+            .with_destination_cooldown_key(Some(key.clone()))
+            .expect("a new host is not shared");
         let url = reqwest::Url::parse(&format!("{}/limit", server.uri())).unwrap();
         let request = HttpRequest {
             method: "GET".into(),

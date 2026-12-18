@@ -92,6 +92,31 @@ impl ArtifactProxyRoute {
     }
 }
 
+/// The cooldown an artifact fetch records for its indexer, and whether that
+/// indexer is a Prowlarr child, whose refusals say why they were made.
+#[derive(Clone, Debug)]
+struct ArtifactCooldown {
+    key: DestinationKey,
+    prowlarr_child: bool,
+}
+
+impl ArtifactCooldown {
+    fn for_indexer(config: &IndexerConfig) -> Self {
+        Self {
+            key: DestinationKey::from(config.rate_limit_domain_key()),
+            prowlarr_child: config.is_prowlarr_nab_proxy(),
+        }
+    }
+
+    #[cfg(test)]
+    fn fixture() -> Self {
+        Self {
+            key: DestinationKey::from("fixture"),
+            prowlarr_child: false,
+        }
+    }
+}
+
 impl IndexerArtifactTransport {
     pub fn new(
         indexer_configs: Arc<dyn IndexerConfigRepository>,
@@ -350,7 +375,7 @@ impl IndexerArtifactTransport {
             }
         };
         let policy = PluginEgressPolicy::for_operator_configured_url(&config.base_url);
-        let destination_cooldown_key = DestinationKey::from(config.rate_limit_domain_key());
+        let destination_cooldown_key = ArtifactCooldown::for_indexer(&config);
         // Resolve the assigned proxy first: both the origin guard and the
         // indexer-owned grab below need it, and a misconfigured proxy must fail
         // the same way whichever path ends up resolving the artifact.
@@ -465,7 +490,7 @@ impl IndexerArtifactTransport {
             }
         };
         let policy = PluginEgressPolicy::for_operator_configured_url(&config.base_url);
-        let destination_cooldown_key = DestinationKey::from(config.rate_limit_domain_key());
+        let destination_cooldown_key = ArtifactCooldown::for_indexer(&config);
         let tally = self.tally(Some(&config));
         let route = self.proxy_route(&config).await?;
         if route.proxy().is_some() && !artifact_domain_matches(&config.base_url, download_url) {
@@ -536,7 +561,7 @@ impl IndexerArtifactTransport {
         hint: Option<String>,
         policy: &PluginEgressPolicy,
         indexer_base_url: &str,
-        destination_cooldown_key: DestinationKey,
+        destination_cooldown_key: ArtifactCooldown,
         tally: &IndexerRequestTally,
     ) -> AppResult<ResolvedDownloadArtifact> {
         let provider = proxy.provider_type;
@@ -736,7 +761,7 @@ impl IndexerArtifactTransport {
         request_timeout: Duration,
         policy: &PluginEgressPolicy,
         indexer_base_url: Option<&str>,
-        destination_cooldown_key: Option<DestinationKey>,
+        destination_cooldown_key: Option<ArtifactCooldown>,
         tally: &IndexerRequestTally,
         hint: Option<String>,
         egress: ArtifactEgress<'_>,
@@ -771,7 +796,7 @@ impl IndexerArtifactTransport {
         deadline: Instant,
         policy: &PluginEgressPolicy,
         indexer_base_url: Option<&str>,
-        destination_cooldown_key: Option<DestinationKey>,
+        destination_cooldown_key: Option<ArtifactCooldown>,
         tally: &IndexerRequestTally,
         egress: ArtifactEgress<'_>,
     ) -> AppResult<reqwest::Response> {
@@ -809,10 +834,9 @@ impl IndexerArtifactTransport {
                 builder = builder.header(key, value);
             }
             let refusal = Arc::new(ProwlarrRefusal::default());
-            // Only a Prowlarr child's key is `parent:child`.
             let prowlarr_child = destination_cooldown_key
                 .as_ref()
-                .is_some_and(|key| key.to_string().contains(':'));
+                .is_some_and(|cooldown| cooldown.prowlarr_child);
             let mut request_policy =
                 RequestPolicy::no_retry("indexer_artifact", "indexer_artifact_fetch")
                     .without_redirects();
@@ -820,7 +844,7 @@ impl IndexerArtifactTransport {
                 request_policy = request_policy.with_prowlarr_refusal(Arc::clone(&refusal));
             }
             let request_policy = match destination_cooldown_key.clone() {
-                Some(destination) => request_policy.with_destination_cooldown_key(destination),
+                Some(cooldown) => request_policy.with_destination_cooldown_key(cooldown.key),
                 None => request_policy,
             };
             // The probe's dispatch, held until its outcome says whether a
@@ -946,7 +970,7 @@ impl IndexerArtifactTransport {
         request_timeout: Duration,
         policy: &PluginEgressPolicy,
         indexer_base_url: Option<&str>,
-        destination_cooldown_key: Option<DestinationKey>,
+        destination_cooldown_key: Option<ArtifactCooldown>,
         tally: &IndexerRequestTally,
         egress: ArtifactEgress<'_>,
     ) -> AppResult<(Vec<u8>, Option<serde_json::Value>, Option<String>)> {
@@ -1089,7 +1113,7 @@ impl IndexerArtifactTransport {
         request_timeout: Duration,
         policy: &PluginEgressPolicy,
         indexer_base_url: Option<&str>,
-        destination_cooldown_key: Option<DestinationKey>,
+        destination_cooldown_key: Option<ArtifactCooldown>,
         tally: IndexerRequestTally,
         egress: ArtifactEgress<'_>,
     ) -> AppResult<ArtifactFetchResponse> {
@@ -3248,7 +3272,7 @@ mod tests {
                 None,
                 &policy,
                 &server.uri(),
-                DestinationKey::from("fixture"),
+                ArtifactCooldown::fixture(),
                 &tally,
             )
             .await;
@@ -3336,7 +3360,7 @@ mod tests {
                     None,
                     &policy,
                     &server.uri(),
-                    DestinationKey::from("fixture"),
+                    ArtifactCooldown::fixture(),
                     &tally,
                 )
                 .await;
@@ -3429,7 +3453,7 @@ mod tests {
                 None,
                 &policy,
                 &server.uri(),
-                DestinationKey::from("fixture"),
+                ArtifactCooldown::fixture(),
                 &tally,
             )
             .await
@@ -3509,7 +3533,7 @@ mod tests {
                 None,
                 &policy,
                 &server.uri(),
-                DestinationKey::from("fixture"),
+                ArtifactCooldown::fixture(),
                 &tally,
             )
             .await

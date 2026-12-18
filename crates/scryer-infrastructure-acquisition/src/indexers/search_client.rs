@@ -4891,10 +4891,24 @@ impl MultiIndexerSearchClient {
     /// no longer lists the indexer as disabled.
     ///
     /// Only refusals worded that way qualify: a query or grab limit is also a
-    /// 429 and is never listed. Nothing is asked of Prowlarr while no child
-    /// indexer is waiting. Returns how many indexers were lifted.
+    /// 429 and is never listed. The in-memory cooldowns are read first: while
+    /// no child indexer waits, no settings are read and Prowlarr is not asked.
+    /// Returns how many indexers were lifted.
     pub async fn lift_recovered_prowlarr_cooldowns(&self) -> AppResult<usize> {
         let registry = RateLimitRegistry::indexers();
+        let mut refused: HashMap<String, chrono::DateTime<chrono::Utc>> = HashMap::new();
+        for (destination, observed_at) in
+            registry.destinations_with_cooldown_reason(INDEXER_PROWLARR_DISABLED)
+        {
+            if registry.active_destination_cooldown(&destination).is_some() {
+                refused.insert(destination.to_string(), observed_at);
+            } else {
+                registry.forget_destination_cooldown_reason(&destination, observed_at);
+            }
+        }
+        if refused.is_empty() {
+            return Ok(0);
+        }
         let configs = self.indexer_configs.list(None).await?;
 
         let mut waiting: HashMap<&str, Vec<(&IndexerConfig, chrono::DateTime<chrono::Utc>)>> =
@@ -4903,22 +4917,13 @@ impl MultiIndexerSearchClient {
             let Some(parent_id) = config.managed_parent_config_id.as_deref() else {
                 continue;
             };
-            let destination = DestinationKey::from(config.rate_limit_domain_key());
-            let Some((reason, observed_at)) = registry.destination_cooldown_reason(&destination)
-            else {
+            let Some(observed_at) = refused.get(&config.rate_limit_domain_key()) else {
                 continue;
             };
-            if reason != INDEXER_PROWLARR_DISABLED {
-                continue;
-            }
-            if registry.active_destination_cooldown(&destination).is_some() {
-                waiting
-                    .entry(parent_id)
-                    .or_default()
-                    .push((config, observed_at));
-            } else {
-                registry.forget_destination_cooldown_reason(&destination, observed_at);
-            }
+            waiting
+                .entry(parent_id)
+                .or_default()
+                .push((config, *observed_at));
         }
 
         let mut lifted = 0;
@@ -26635,11 +26640,14 @@ mod prowlarr_recovery_tests {
     struct Configs {
         configs: Vec<IndexerConfig>,
         backoffs: StdMutex<HashMap<String, IndexerSystemBackoff>>,
+        /// How many times the settings were listed.
+        lists: std::sync::atomic::AtomicUsize,
     }
 
     #[async_trait]
     impl IndexerConfigRepository for Configs {
         async fn list(&self, _provider_type: Option<String>) -> AppResult<Vec<IndexerConfig>> {
+            self.lists.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             Ok(self.configs.clone())
         }
         async fn get_by_id(&self, _id: &str) -> AppResult<Option<IndexerConfig>> {
@@ -26723,6 +26731,7 @@ mod prowlarr_recovery_tests {
         );
 
         let configs = Arc::new(Configs {
+            lists: Default::default(),
             backoffs: StdMutex::new(HashMap::new()),
             configs: vec![parent, child],
         });
@@ -26845,7 +26854,7 @@ mod prowlarr_recovery_tests {
     #[tokio::test]
     async fn a_refusal_whose_wait_ran_out_is_forgotten_without_asking() {
         let server = prowlarr_listing(disabled(&[]), 0).await;
-        let (client, _, destination) = waiting_child("expired", server.uri(), REFUSED).await;
+        let (client, configs, destination) = waiting_child("expired", server.uri(), REFUSED).await;
         let registry = RateLimitRegistry::indexers();
         // The same refusal, its wait already over.
         registry.clear_destination_cooldown(&destination);
@@ -26863,6 +26872,17 @@ mod prowlarr_recovery_tests {
 
         assert_eq!(client.lift_recovered_prowlarr_cooldowns().await.unwrap(), 0);
         assert_eq!(registry.destination_cooldown_reason(&destination), None);
+        assert_eq!(configs.lists.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn nothing_waiting_reads_no_settings_and_asks_nothing() {
+        let server = prowlarr_listing(disabled(&[]), 0).await;
+        let (client, configs, destination) = waiting_child("idle", server.uri(), REFUSED).await;
+        RateLimitRegistry::indexers().clear_destination_cooldown(&destination);
+
+        assert_eq!(client.lift_recovered_prowlarr_cooldowns().await.unwrap(), 0);
+        assert_eq!(configs.lists.load(std::sync::atomic::Ordering::SeqCst), 0);
     }
 
     /// Counts the error rows a client would store.
@@ -27062,6 +27082,7 @@ mod prowlarr_recovery_tests {
         child.base_url = format!("https://{name}.example.test");
         let destination = DestinationKey::from(child.rate_limit_domain_key());
         let configs = Arc::new(Configs {
+            lists: Default::default(),
             backoffs: StdMutex::new(HashMap::new()),
             configs: vec![parent, child],
         });
