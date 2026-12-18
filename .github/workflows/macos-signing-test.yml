@@ -1,0 +1,141 @@
+name: macOS Signing Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Test depth
+        type: choice
+        options: [credentials, smoke, full]
+        default: credentials
+      arch:
+        description: Native runner
+        type: choice
+        options: [arm64, x86_64, both]
+        default: arm64
+
+permissions:
+  contents: read
+
+jobs:
+  builtins:
+    if: inputs.mode == 'full' && github.ref == 'refs/heads/release-0.24.0'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6
+        with:
+          cosign-release: v2.6.5
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends b3sum zstd
+      - run: python3 scripts/materialize-builtins.py --repo-root "$GITHUB_WORKSPACE"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: scryer-builtins-${{ github.run_id }}
+          path: crates/scryer-plugins/builtins
+          if-no-files-found: error
+          retention-days: 1
+
+  test:
+    needs: builtins
+    if: always() && !cancelled() && (inputs.mode != 'full' || needs.builtins.result == 'success') && (github.ref == 'refs/heads/release-0.24.0')
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(inputs.arch == 'both' && '["arm64","x86_64"]' || inputs.arch == 'x86_64' && '["x86_64"]' || '["arm64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'macos-15' || 'macos-15-intel' }}
+    timeout-minutes: 150
+    env:
+      MODE: ${{ inputs.mode || 'credentials' }}
+      ARCH: ${{ matrix.arch }}
+      TARGET: ${{ matrix.arch == 'arm64' && 'aarch64-apple-darwin' || 'x86_64-apple-darwin' }}
+      PROFILE: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          submodules: ${{ env.MODE == 'full' }}
+      - uses: ./.github/actions/download-builtins
+        if: env.MODE == 'full'
+        with:
+          run-id: ${{ github.run_id }}
+      - name: Check signing policy
+        run: python3 -B packaging/macos/test_sign_macos.py
+      - name: Build tiny native fixture
+        if: env.MODE == 'smoke'
+        run: |
+          mkdir -p dist/bin
+          printf 'int main(void) { return 0; }\n' | clang -x c - -o dist/bin/scryer
+          cp dist/bin/scryer dist/bin/scryer-tray
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        if: env.MODE == 'full'
+        with:
+          node-version: 25
+      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772
+        if: env.MODE == 'full'
+        with:
+          toolchain: "1.100.1"
+      - name: Build web assets
+        if: env.MODE == 'full'
+        working-directory: apps/scryer-web
+        run: |
+          npm ci
+          npm run build
+      - name: Build native application
+        if: env.MODE == 'full'
+        env:
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          AWS_LC_SYS_USE_SYSTEM: "0"
+          AWS_LC_SYS_STATIC: "1"
+          AWS_LC_SYS_SMALL: "0"
+          AWS_LC_SYS_CMAKE_BUILDER: "0"
+          SCRYER_BUILD_LANE: portable
+          SCRYER_EMBED_UI_DIR: ${{ github.workspace }}/apps/scryer-web/dist
+        run: |
+          if [ "$ARCH" = x86_64 ]; then brew install nasm; fi
+          export RUSTFLAGS="--remap-path-prefix=$GITHUB_WORKSPACE=. -A linker-messages"
+          cargo build --locked -p scryer --bins --profile "$PROFILE" --target "$TARGET"
+          mkdir -p dist/bin
+          cp "target/$TARGET/$PROFILE/scryer" "target/$TARGET/$PROFILE/scryer-tray" dist/bin/
+      - name: Assemble application
+        if: env.MODE != 'credentials'
+        run: |
+          packaging/macos/build-app.sh --version 0.0.1 --scryer dist/bin/scryer \
+            --tray dist/bin/scryer-tray --output dist/app
+      - name: Validate Apple credentials and sign test inputs
+        env:
+          APPLE_SIGNING_CERT_P12: ${{ secrets.APPLE_SIGNING_CERT_P12 }}
+          APPLE_SIGNING_CERT_PASSWORD: ${{ secrets.APPLE_SIGNING_CERT_PASSWORD }}
+          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
+        run: |
+          if [ "$MODE" = credentials ]; then
+            python3 packaging/macos/sign-macos.py credentials
+          else
+            python3 packaging/macos/sign-macos.py dist/bin/scryer "scryer-darwin-$ARCH.dmg"
+          fi
+      - name: Validate extracted archives and mounted image
+        if: env.MODE != 'credentials'
+        run: |
+          mkdir -p dist/check
+          COPYFILE_DISABLE=1 tar -czf dist/app.tar.gz -C dist/app Scryer.app
+          COPYFILE_DISABLE=1 tar -czf dist/portable.tar.gz -C dist/bin scryer
+          tar -xzf dist/app.tar.gz -C dist/check
+          tar -xzf dist/portable.tar.gz -C dist/check
+          codesign --verify --deep --strict dist/check/Scryer.app
+          xcrun stapler validate dist/check/Scryer.app
+          cmp dist/check/scryer dist/check/Scryer.app/Contents/MacOS/scryer
+          codesign --verify --strict dist/check/scryer
+          mount_point="$(mktemp -d)"
+          trap 'hdiutil detach "$mount_point"' EXIT
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount_point" "scryer-darwin-$ARCH.dmg"
+          codesign --verify --deep --strict "$mount_point/Scryer.app"
+          spctl --assess --type execute "$mount_point/Scryer.app"
+          "$mount_point/Scryer.app/Contents/MacOS/scryer-tray" --version
+      - name: Record result
+        if: always()
+        run: echo "$MODE / $ARCH / $GITHUB_SHA / ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"

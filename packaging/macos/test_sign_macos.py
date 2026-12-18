@@ -1,0 +1,75 @@
+"""Offline signing policy tests. No keychain, network or operator data."""
+
+import importlib.util
+import io
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location("sign_macos", Path(__file__).with_name("sign-macos.py"))
+sign = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(sign)
+
+
+class SigningPolicy(unittest.TestCase):
+    def test_organization_only(self):
+        subject = (f"subject=UID={sign.TEAM},CN=Developer ID Application: {sign.ORG} ({sign.TEAM}),"
+                   f"OU={sign.TEAM},O={sign.ORG},C=US")
+        sign.check_subject(subject)
+        for invalid in (subject.replace(sign.TEAM, "OTHERTEAM1"),
+                        subject.replace(sign.ORG, "Other"),
+                        subject + ",emailAddress=operator@example.invalid",
+                        subject + ",GN=operator"):
+            with self.assertRaises(SystemExit):
+                sign.check_subject(invalid)
+
+    def test_missing_credential_stops_before_import(self):
+        with patch.dict(sign.os.environ, {}, clear=True), patch.object(sign, "run") as run:
+            with self.assertRaises(SystemExit):
+                sign.main(None)
+            run.assert_not_called()
+
+    def test_credential_files_and_embedded_data(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = Path(directory)
+            (app / "server").write_bytes(b"safe binary")
+            sign.privacy(app)
+            for name, content in [
+                ("key.p8", b""),
+                ("key.p12", b""),
+                ("Info.plist", b"operator@example.invalid"),
+                ("binary", b"x" * (1024 * 1024 - 3) + b"/Users/example/src/app"),
+                ("material", b"-----BEGIN PRIVATE KEY-----\n" + b"x" * 64),
+            ]:
+                path = app / name
+                path.write_bytes(content)
+                with self.assertRaises(SystemExit) as error:
+                    sign.privacy(app)
+                self.assertNotIn("example", str(error.exception))
+                path.unlink()
+
+    def test_notarization_requires_explicit_acceptance(self):
+        submission = "00000000-0000-4000-8000-000000000001"
+        for status, exitcode in [("Accepted", 0), ("Invalid", 0), ("In Progress", 1), ("Accepted", 1)]:
+            response = json.dumps({"id": submission, "status": status}).encode()
+            result = subprocess.CompletedProcess([], exitcode, stdout=response, stderr=b"")
+            output = io.StringIO()
+            with patch.object(subprocess, "run", return_value=result), \
+                    patch.object(sign, "run", return_value=b'{"issues":[]}') as log, \
+                    redirect_stdout(output):
+                if status == "Accepted" and exitcode == 0:
+                    sign.notarize("fixture.dmg", [])
+                    log.assert_not_called()
+                else:
+                    with self.assertRaises(SystemExit):
+                        sign.notarize("fixture.dmg", [])
+                    log.assert_called_once_with("xcrun", "notarytool", "log", submission)
+                self.assertIn(submission, output.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
