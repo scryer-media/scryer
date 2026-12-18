@@ -1362,6 +1362,73 @@ async fn the_wanted_list_keeps_each_profile_view_and_row_apart() {
     );
 }
 
+async fn missing_view_keys(fixture: &MultiProfileFixture) -> Vec<String> {
+    let (views, _) = fixture
+        .app
+        .list_wanted_scope_views(
+            &fixture.user,
+            WantedKind::Missing,
+            None,
+            Vec::new(),
+            None,
+            crate::WantedViewFilter::default(),
+            50,
+            0,
+        )
+        .await
+        .expect("wanted list");
+    let mut keys = views
+        .into_iter()
+        .map(|view| view.scope_key)
+        .collect::<Vec<_>>();
+    keys.sort();
+    keys
+}
+
+/// Switching an added profile off or on for one title changes the Wanted
+/// list on its next read. The list is a cached projection, and nothing else
+/// has to happen in between for it to be rebuilt.
+#[tokio::test]
+async fn a_title_choice_for_an_added_profile_shows_on_the_wanted_list_at_once() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    let base = format!("title:{}", fixture.title.id);
+    let mut both = vec![base.clone(), added.scope_key(&base)];
+    both.sort();
+    let set_enabled = |enabled: bool| {
+        fixture.app.set_title_profile_slot_override(
+            &fixture.user,
+            &fixture.title.id,
+            crate::TitleProfileSlotOverrideInput {
+                profile_slot: added.as_str().to_string(),
+                enabled,
+                quality_profile_id: None,
+            },
+        )
+    };
+
+    // The first read builds and keeps the projection.
+    assert_eq!(missing_view_keys(&fixture).await, both);
+
+    set_enabled(false)
+        .await
+        .expect("switch the added profile off");
+    assert_eq!(
+        missing_view_keys(&fixture).await,
+        vec![base.clone()],
+        "the switched-off profile leaves the list"
+    );
+
+    set_enabled(true)
+        .await
+        .expect("switch the added profile on");
+    assert_eq!(
+        missing_view_keys(&fixture).await,
+        both,
+        "the switched-on profile is listed again"
+    );
+}
+
 /// An action on an added profile's wanted entry acts on that profile's row.
 #[tokio::test]
 async fn pausing_an_added_profile_scope_key_pauses_only_that_row() {
