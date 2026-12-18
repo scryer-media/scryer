@@ -16566,6 +16566,15 @@ const da: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Installer pluginnet til undertekstsynkronisering for at synkronisere undertekster igen.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Det indlejrede spor fortsætter ud over den del af videoen, som en ny synkronisering læser. Vælg i stedet et lydspor eller en ekstern undertekst.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Underteksten kunne ikke gemmes. Prøv igen.",
+  "subtitle.tools.apply": "Anvend",
+  "subtitle.tools.applyConfirm": "Den nuværende undertekstfil flyttes til papirkurven, og denne version træder i stedet under samme navn.",
+  "subtitle.tools.applied": "Undertekst ændret. Den gamle fil ligger i papirkurven.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Forskudt eller gensynkroniseret undertekst",
+  "error.reason.SUBTITLES_APPLY_BUSY": "En anden undertekstopgave arbejder på denne fil. Prøv igen om lidt.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Papirkurven er slået fra eller kan ikke modtage filer, så den gamle undertekst kan ikke beholdes. Intet blev ændret.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Undertekstfilen ændrede sig, mens ændringen blev anvendt. Intet blev erstattet; lav forhåndsvisningen igen.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Underteksten ville forblive præcis som den er.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Synkroniseringen fandt ingen ny timing, så der er intet at anvende.",
 };
 
 export default da;

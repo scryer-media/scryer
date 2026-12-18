@@ -16601,6 +16601,15 @@ const hu: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "A feliratok újraszinkronizálásához telepítsd a feliratszinkronizáló bővítményt.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "A beágyazott sáv túlnyúlik a videó azon részén, amelyet az újraszinkronizálás beolvas. Válassz helyette hangsávot vagy külső feliratot.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "A feliratot nem sikerült menteni. Próbáld újra.",
+  "subtitle.tools.apply": "Alkalmaz",
+  "subtitle.tools.applyConfirm": "A jelenlegi feliratfájl a lomtárba kerül, és ez a változat veszi át a helyét ugyanazon a néven.",
+  "subtitle.tools.applied": "A felirat megváltozott. A régi fájl a lomtárban van.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Felirat eltolása vagy újraszinkronizálása",
+  "error.reason.SUBTITLES_APPLY_BUSY": "Egy másik feliratfeladat dolgozik ezen a fájlon. Próbáld újra hamarosan.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "A lomtár ki van kapcsolva vagy nem fogad fájlokat, így a régi felirat nem őrizhető meg. Semmi sem változott.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "A feliratfájl megváltozott az alkalmazás közben. Semmit sem cseréltünk; készíts új előnézetet.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "A felirat pontosan ugyanaz maradna.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "A szinkronizáló nem talált új időzítést, így nincs mit alkalmazni.",
 };
 
 export default hu;

@@ -16852,6 +16852,15 @@ const es: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Instala el plugin de sincronización de subtítulos para resincronizar subtítulos.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "La pista incrustada va más allá de la parte del vídeo que lee una resincronización. Elige una pista de audio o un subtítulo externo.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "No se pudo guardar el subtítulo. Inténtalo de nuevo.",
+  "subtitle.tools.apply": "Aplicar",
+  "subtitle.tools.applyConfirm": "El archivo de subtítulos actual va a la papelera de reciclaje y esta versión ocupa su lugar con el mismo nombre.",
+  "subtitle.tools.applied": "Subtítulo cambiado. El archivo anterior está en la papelera de reciclaje.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Desplazamiento o resincronización de subtítulo",
+  "error.reason.SUBTITLES_APPLY_BUSY": "Otra tarea de subtítulos está trabajando en este archivo. Inténtalo de nuevo en un momento.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "La papelera de reciclaje está desactivada o no admite archivos, así que no se puede conservar el subtítulo anterior. No se cambió nada.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "El archivo de subtítulos cambió mientras se aplicaba el cambio. No se reemplazó nada; vuelve a generar la vista previa.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "El subtítulo quedaría exactamente igual.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "El motor de sincronización no encontró una nueva temporización, así que no hay nada que aplicar.",
 };
 
 export default es;

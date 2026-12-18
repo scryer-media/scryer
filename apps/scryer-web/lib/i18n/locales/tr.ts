@@ -16314,6 +16314,15 @@ const tr: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Altyazıları yeniden eşitlemek için altyazı eşitleme eklentisini yükleyin.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Gömülü parça, yeniden eşitlemenin okuduğu video bölümünün ötesine uzanıyor. Bunun yerine bir ses parçası veya harici bir altyazı seçin.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Altyazı kaydedilemedi. Yeniden deneyin.",
+  "subtitle.tools.apply": "Uygula",
+  "subtitle.tools.applyConfirm": "Mevcut altyazı dosyası geri dönüşüm kutusuna gider ve bu sürüm aynı adla onun yerini alır.",
+  "subtitle.tools.applied": "Altyazı değiştirildi. Eski dosya geri dönüşüm kutusunda.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Altyazı kaydırma veya yeniden eşitleme",
+  "error.reason.SUBTITLES_APPLY_BUSY": "Bu dosya üzerinde başka bir altyazı görevi çalışıyor. Birazdan yeniden deneyin.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Geri dönüşüm kutusu kapalı veya dosya alamıyor, bu yüzden eski altyazı saklanamaz. Hiçbir şey değiştirilmedi.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Değişiklik uygulanırken altyazı dosyası değişti. Hiçbir şey değiştirilmedi; önizlemeyi yeniden oluşturun.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Altyazı tam olarak olduğu gibi kalırdı.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Eşitleme motoru yeni bir zamanlama bulamadı, uygulanacak bir şey yok.",
 };
 
 export default tr;

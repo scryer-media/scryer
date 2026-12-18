@@ -1494,6 +1494,22 @@ export const uploadSubtitleMutation = `mutation UploadSubtitle($input: UploadSub
   }
 }`;
 
+export const applySubtitleShiftMutation = `mutation ApplySubtitleShift($input: ApplySubtitleShiftInput!) {
+  applySubtitleShift(input: $input) {
+    externalSubtitleId
+    filePath
+    synced
+  }
+}`;
+
+export const applySubtitleResyncMutation = `mutation ApplySubtitleResync($input: SubtitleResyncInput!) {
+  applySubtitleResync(input: $input) {
+    externalSubtitleId
+    filePath
+    synced
+  }
+}`;
+
 export const externalSubtitleBlocklistEntriesQuery = `query ExternalSubtitleBlocklistEntries($mediaFileId: ID!) {
   externalSubtitleBlocklistEntries(mediaFileId: $mediaFileId) {${EXTERNAL_SUBTITLE_BLOCKLIST_FIELDS}
   }

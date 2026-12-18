@@ -16643,6 +16643,15 @@ const nl: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Installeer de plugin voor ondertitelsynchronisatie om ondertitels opnieuw te synchroniseren.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Het ingebedde spoor loopt verder dan het deel van de video dat een hersynchronisatie leest. Kies in plaats daarvan een audiospoor of een externe ondertitel.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "De ondertitel kon niet worden opgeslagen. Probeer het opnieuw.",
+  "subtitle.tools.apply": "Toepassen",
+  "subtitle.tools.applyConfirm": "Het huidige ondertitelbestand gaat naar de prullenbak en deze versie neemt de plaats in onder dezelfde naam.",
+  "subtitle.tools.applied": "Ondertitel gewijzigd. Het oude bestand staat in de prullenbak.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Ondertitel verschoven of opnieuw gesynchroniseerd",
+  "error.reason.SUBTITLES_APPLY_BUSY": "Een andere ondertiteltaak werkt aan dit bestand. Probeer het zo opnieuw.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "De prullenbak staat uit of kan geen bestanden aannemen, dus de oude ondertitel kan niet bewaard worden. Er is niets gewijzigd.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Het ondertitelbestand veranderde terwijl de wijziging werd toegepast. Er is niets vervangen; maak opnieuw een voorbeeld.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "De ondertitel zou precies hetzelfde blijven.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "De synchronisatie vond geen nieuwe timing, dus er is niets toe te passen.",
 };
 
 export default nl;

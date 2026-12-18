@@ -16794,6 +16794,15 @@ const de: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Installiere das Plugin zur Untertitelsynchronisierung, um Untertitel neu zu synchronisieren.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Die eingebettete Spur reicht über den Teil des Videos hinaus, den eine Neusynchronisierung liest. Wähle stattdessen eine Tonspur oder einen externen Untertitel.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Der Untertitel konnte nicht gespeichert werden. Versuche es erneut.",
+  "subtitle.tools.apply": "Übernehmen",
+  "subtitle.tools.applyConfirm": "Die aktuelle Untertiteldatei kommt in den Papierkorb, und diese Fassung tritt unter demselben Namen an ihre Stelle.",
+  "subtitle.tools.applied": "Untertitel geändert. Die alte Datei liegt im Papierkorb.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Untertitel verschoben oder neu synchronisiert",
+  "error.reason.SUBTITLES_APPLY_BUSY": "Eine andere Untertitelaufgabe arbeitet an dieser Datei. Versuche es gleich noch einmal.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Der Papierkorb ist aus oder kann keine Dateien aufnehmen, daher kann der alte Untertitel nicht behalten werden. Es wurde nichts geändert.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Die Untertiteldatei hat sich während der Änderung geändert. Nichts wurde ersetzt; erstelle die Vorschau erneut.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Der Untertitel bliebe damit genau wie er ist.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Die Synchronisierung hat kein neues Timing gefunden, daher gibt es nichts zu übernehmen.",
 };
 
 export default de;

@@ -13,11 +13,14 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SingleSelectField } from "@/components/ui/select";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import {
+  applySubtitleResyncMutation,
+  applySubtitleShiftMutation,
   subtitlePreviewQuery,
   subtitleResyncPreviewQuery,
   subtitleShiftPreviewQuery,
@@ -65,20 +68,39 @@ function isEmbeddedTextReference(
 
 type ToolMode = "view" | "shift" | "resync";
 
+type ResyncInput = {
+  externalSubtitleId: string;
+  audioStream: number | null;
+  referenceSubtitleId: string | null;
+  embeddedSubtitleStream: number | null;
+};
+
+/** The inputs of the preview on screen: what Apply puts in place. */
+type PreviewedChange =
+  { kind: "shift"; offsetMs: number } | { kind: "resync"; input: ResyncInput };
+
 export function SubtitleToolsDialog({
   subtitle,
   siblings,
   mediaFile,
   onClose,
+  onApplied,
 }: {
   subtitle: ExternalSubtitleRecord;
   /** Other external subtitles of the same media file, offered as references. */
   siblings: ExternalSubtitleRecord[];
   mediaFile: SubtitleToolsMediaFile | null;
   onClose: () => void;
+  onApplied?: () => void | Promise<void>;
 }) {
   const t = useTranslate();
   const client = useClient();
+  const setGlobalStatus = useGlobalStatus();
+  const [previewed, setPreviewed] = React.useState<PreviewedChange | null>(
+    null,
+  );
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const [applying, setApplying] = React.useState(false);
   const [mode, setMode] = React.useState<ToolMode>("view");
   const [offsetMs, setOffsetMs] = React.useState("0");
   const [audioChoice, setAudioChoice] = React.useState(NO_CHOICE);
@@ -146,31 +168,34 @@ export function SubtitleToolsDialog({
       setError(null);
       setResync(null);
       setPreview(null);
+      setPreviewed(null);
       try {
         if (nextMode === "resync") {
           const [kind, value] = referenceChoice.split(":");
+          const input: ResyncInput = {
+            externalSubtitleId: subtitle.id,
+            audioStream: audioChoice === NO_CHOICE ? null : Number(audioChoice),
+            referenceSubtitleId: kind === "file" ? value : null,
+            embeddedSubtitleStream: kind === "embedded" ? Number(value) : null,
+          };
           const { data, error: queryError } = await client
             .query<{ subtitleResyncPreview: SubtitleResyncPreview }>(
               subtitleResyncPreviewQuery,
-              {
-                input: {
-                  externalSubtitleId: subtitle.id,
-                  audioStream:
-                    audioChoice === NO_CHOICE ? null : Number(audioChoice),
-                  referenceSubtitleId: kind === "file" ? value : null,
-                  embeddedSubtitleStream:
-                    kind === "embedded" ? Number(value) : null,
-                },
-              },
+              { input },
               { requestPolicy: "network-only" },
             )
             .toPromise();
           if (queryError) throw queryError;
-          setResync(data?.subtitleResyncPreview ?? null);
-          setPreview(data?.subtitleResyncPreview.preview ?? null);
+          const result = data?.subtitleResyncPreview ?? null;
+          setResync(result);
+          setPreview(result?.preview ?? null);
+          if (result?.aligned && result.preview) {
+            setPreviewed({ kind: "resync", input });
+          }
           return;
         }
         const shift = nextMode === "shift";
+        const shiftMs = Math.trunc(Number(offsetMs) || 0);
         const { data, error: queryError } = await client
           .query<{
             subtitlePreview?: SubtitleTextPreview;
@@ -178,18 +203,18 @@ export function SubtitleToolsDialog({
           }>(
             shift ? subtitleShiftPreviewQuery : subtitlePreviewQuery,
             shift
-              ? {
-                  externalSubtitleId: subtitle.id,
-                  offsetMs: Math.trunc(Number(offsetMs) || 0),
-                }
+              ? { externalSubtitleId: subtitle.id, offsetMs: shiftMs }
               : { externalSubtitleId: subtitle.id },
             { requestPolicy: "network-only" },
           )
           .toPromise();
         if (queryError) throw queryError;
-        setPreview(
-          (shift ? data?.subtitleShiftPreview : data?.subtitlePreview) ?? null,
-        );
+        const result =
+          (shift ? data?.subtitleShiftPreview : data?.subtitlePreview) ?? null;
+        setPreview(result);
+        if (shift && shiftMs !== 0 && (result?.shiftedCues ?? 0) > 0) {
+          setPreviewed({ kind: "shift", offsetMs: shiftMs });
+        }
       } catch (nextError) {
         setError(
           userFacingGraphQlErrorMessage(nextError, t("status.apiError"), t),
@@ -207,6 +232,39 @@ export function SubtitleToolsDialog({
     // for the operator to press Preview.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subtitle.id]);
+
+  const apply = React.useCallback(async () => {
+    if (!previewed) return;
+    setApplying(true);
+    setError(null);
+    try {
+      const { error: mutationError } =
+        previewed.kind === "shift"
+          ? await client
+              .mutation(applySubtitleShiftMutation, {
+                input: {
+                  externalSubtitleId: subtitle.id,
+                  offsetMs: previewed.offsetMs,
+                },
+              })
+              .toPromise()
+          : await client
+              .mutation(applySubtitleResyncMutation, { input: previewed.input })
+              .toPromise();
+      if (mutationError) throw mutationError;
+      setGlobalStatus(t("subtitle.tools.applied"), { level: "SUCCESS" });
+      setConfirmOpen(false);
+      await onApplied?.();
+      onClose();
+    } catch (nextError) {
+      setConfirmOpen(false);
+      setError(
+        userFacingGraphQlErrorMessage(nextError, t("status.apiError"), t),
+      );
+    } finally {
+      setApplying(false);
+    }
+  }, [client, onApplied, onClose, previewed, setGlobalStatus, subtitle.id, t]);
 
   const skipKey = resync?.skippedReason
     ? (SKIP_REASON_KEYS[resync.skippedReason] ?? "subtitle.tools.skip.noMatch")
@@ -298,6 +356,18 @@ export function SubtitleToolsDialog({
         <p className="text-xs text-muted-foreground">
           {t("subtitle.tools.previewOnly")}
         </p>
+        {previewed && previewed.kind === mode ? (
+          <div>
+            <Button
+              id="subtitle-tools-apply"
+              size="sm"
+              disabled={loading || applying}
+              onClick={() => setConfirmOpen(true)}
+            >
+              {t("subtitle.tools.apply")}
+            </Button>
+          </div>
+        ) : null}
         {loading ? <LoadingMark className="h-4 w-4" /> : null}
         {error ? (
           <p className="text-sm text-[var(--scry-danger-text)]">{error}</p>
@@ -329,6 +399,16 @@ export function SubtitleToolsDialog({
           </div>
         ) : null}
       </DialogContent>
+      <ConfirmDialog
+        open={confirmOpen}
+        title={t("subtitle.tools.apply")}
+        description={t("subtitle.tools.applyConfirm")}
+        confirmLabel={t("subtitle.tools.apply")}
+        cancelLabel={t("label.cancel")}
+        isBusy={applying}
+        onConfirm={() => void apply()}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </Dialog>
   );
 }

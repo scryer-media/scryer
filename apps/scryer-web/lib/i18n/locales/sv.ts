@@ -16619,6 +16619,15 @@ const sv: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Installera pluginet för undertextsynkronisering för att synkronisera om undertexter.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Det inbäddade spåret fortsätter förbi den del av videon som en omsynkronisering läser. Välj ett ljudspår eller en extern undertext i stället.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Undertexten kunde inte sparas. Försök igen.",
+  "subtitle.tools.apply": "Verkställ",
+  "subtitle.tools.applyConfirm": "Den nuvarande undertextfilen flyttas till papperskorgen och den här versionen tar dess plats under samma namn.",
+  "subtitle.tools.applied": "Undertexten har ändrats. Den gamla filen ligger i papperskorgen.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Förskjuten eller omsynkroniserad undertext",
+  "error.reason.SUBTITLES_APPLY_BUSY": "En annan undertextåtgärd arbetar med den här filen. Försök igen strax.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Papperskorgen är avstängd eller kan inte ta emot filer, så den gamla undertexten kan inte behållas. Inget ändrades.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Undertextfilen ändrades medan ändringen verkställdes. Inget ersattes; förhandsgranska igen.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Undertexten skulle bli exakt som den är.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Synkroniseringen hittade ingen ny tidsättning, så det finns inget att verkställa.",
 };
 
 export default sv;

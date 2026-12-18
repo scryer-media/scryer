@@ -16534,6 +16534,15 @@ const fi: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Asenna tekstitysten synkronointilaajennus synkronoidaksesi tekstityksiä uudelleen.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Upotettu raita jatkuu pidemmälle kuin videon osa, jonka uudelleensynkronointi lukee. Valitse sen sijaan ääniraita tai erillinen tekstitys.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Tekstitystä ei voitu tallentaa. Yritä uudelleen.",
+  "subtitle.tools.apply": "Käytä",
+  "subtitle.tools.applyConfirm": "Nykyinen tekstitystiedosto siirtyy roskakoriin ja tämä versio korvaa sen samalla nimellä.",
+  "subtitle.tools.applied": "Tekstitys muutettu. Vanha tiedosto on roskakorissa.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Siirretty tai uudelleensynkronoitu tekstitys",
+  "error.reason.SUBTITLES_APPLY_BUSY": "Toinen tekstitystehtävä käsittelee tätä tiedostoa. Yritä hetken päästä uudelleen.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Roskakori on pois päältä tai ei voi ottaa tiedostoja vastaan, joten vanhaa tekstitystä ei voi säilyttää. Mitään ei muutettu.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Tekstitystiedosto muuttui muutoksen aikana. Mitään ei korvattu; esikatsele uudelleen.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Tekstitys pysyisi täsmälleen ennallaan.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Synkronointi ei löytänyt uutta ajoitusta, joten käytettävää ei ole.",
 };
 
 export default fi;

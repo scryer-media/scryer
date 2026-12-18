@@ -16263,6 +16263,15 @@ const en: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Install the subtitle sync plugin to re-sync subtitles.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "The embedded track runs past the part of the video a re-sync reads. Choose an audio track or an external subtitle instead.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "The subtitle could not be saved. Try again.",
+  "subtitle.tools.apply": "Apply",
+  "subtitle.tools.applyConfirm": "The current subtitle file goes to the recycle bin and this version takes its place under the same name.",
+  "subtitle.tools.applied": "Subtitle changed. The old file is in the recycle bin.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Subtitle shift or re-sync",
+  "error.reason.SUBTITLES_APPLY_BUSY": "Another subtitle task is working on this file. Try again shortly.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "The recycle bin is off or cannot take files, so the old subtitle cannot be kept. Nothing was changed.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "The subtitle file changed while the change was applied. Nothing was replaced; preview again.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "This would leave the subtitle exactly as it is.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "The sync engine found no new timing, so there is nothing to apply.",
 };
 
 export default en;

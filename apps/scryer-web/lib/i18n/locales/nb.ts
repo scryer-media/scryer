@@ -16595,6 +16595,15 @@ const nb: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Installer programtillegget for undertekstsynkronisering for å synkronisere undertekster på nytt.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Det innebygde sporet går forbi den delen av videoen som en ny synkronisering leser. Velg et lydspor eller en ekstern undertekst i stedet.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Underteksten kunne ikke lagres. Prøv igjen.",
+  "subtitle.tools.apply": "Bruk",
+  "subtitle.tools.applyConfirm": "Den nåværende undertekstfilen flyttes til papirkurven, og denne versjonen tar dens plass under samme navn.",
+  "subtitle.tools.applied": "Underteksten er endret. Den gamle filen ligger i papirkurven.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Forskjøvet eller resynkronisert undertekst",
+  "error.reason.SUBTITLES_APPLY_BUSY": "En annen undertekstoppgave jobber med denne filen. Prøv igjen om litt.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Papirkurven er slått av eller kan ikke ta imot filer, så den gamle underteksten kan ikke beholdes. Ingenting ble endret.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Undertekstfilen endret seg mens endringen ble brukt. Ingenting ble erstattet; forhåndsvis på nytt.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Underteksten ville blitt nøyaktig som den er.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Synkroniseringen fant ingen ny timing, så det er ingenting å bruke.",
 };
 
 export default nb;

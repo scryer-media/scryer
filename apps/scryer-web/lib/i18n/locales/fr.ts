@@ -16915,6 +16915,15 @@ const fr: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Installez le plugin de synchronisation des sous-titres pour resynchroniser les sous-titres.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "La piste intégrée dépasse la partie de la vidéo lue pour une resynchronisation. Choisissez plutôt une piste audio ou un sous-titre externe.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Le sous-titre n'a pas pu être enregistré. Réessayez.",
+  "subtitle.tools.apply": "Appliquer",
+  "subtitle.tools.applyConfirm": "Le fichier de sous-titres actuel va dans la corbeille et cette version le remplace sous le même nom.",
+  "subtitle.tools.applied": "Sous-titre modifié. L'ancien fichier est dans la corbeille.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Décalage ou resynchronisation de sous-titre",
+  "error.reason.SUBTITLES_APPLY_BUSY": "Une autre tâche de sous-titres travaille sur ce fichier. Réessayez dans un instant.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "La corbeille est désactivée ou ne peut pas recevoir de fichiers, l'ancien sous-titre ne peut donc pas être conservé. Rien n'a été modifié.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Le fichier de sous-titres a changé pendant l'application. Rien n'a été remplacé ; relancez l'aperçu.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Le sous-titre resterait exactement tel quel.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Le moteur de synchronisation n'a trouvé aucun nouveau minutage, il n'y a donc rien à appliquer.",
 };
 
 export default fr;

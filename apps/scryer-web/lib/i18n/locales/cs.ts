@@ -16366,6 +16366,15 @@ const cs: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Pro opětovnou synchronizaci titulků nainstalujte plugin pro synchronizaci titulků.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Vložená stopa pokračuje za část videa, kterou opětovná synchronizace čte. Vyberte místo toho zvukovou stopu nebo externí titulky.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Titulky se nepodařilo uložit. Zkuste to znovu.",
+  "subtitle.tools.apply": "Použít",
+  "subtitle.tools.applyConfirm": "Současný soubor titulků se přesune do koše a tato verze zaujme jeho místo pod stejným názvem.",
+  "subtitle.tools.applied": "Titulky změněny. Starý soubor je v koši.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Posun nebo nová synchronizace titulků",
+  "error.reason.SUBTITLES_APPLY_BUSY": "Na tomto souboru pracuje jiná úloha s titulky. Zkuste to za chvíli znovu.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Koš je vypnutý nebo nemůže přijímat soubory, takže staré titulky nelze ponechat. Nic nebylo změněno.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Soubor titulků se během použití změny změnil. Nic nebylo nahrazeno; vytvořte náhled znovu.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Titulky by zůstaly přesně tak, jak jsou.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Synchronizace nenašla nové časování, takže není co použít.",
 };
 
 export default cs;

@@ -16753,6 +16753,15 @@ const pt_BR: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Instale o plugin de sincronização de legendas para ressincronizar legendas.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "A faixa embutida vai além da parte do vídeo que uma ressincronização lê. Escolha uma faixa de áudio ou uma legenda externa.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Não foi possível salvar a legenda. Tente novamente.",
+  "subtitle.tools.apply": "Aplicar",
+  "subtitle.tools.applyConfirm": "O arquivo de legenda atual vai para a lixeira e esta versão toma o lugar dele com o mesmo nome.",
+  "subtitle.tools.applied": "Legenda alterada. O arquivo antigo está na lixeira.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Deslocamento ou ressincronização de legenda",
+  "error.reason.SUBTITLES_APPLY_BUSY": "Outra tarefa de legendas está trabalhando neste arquivo. Tente novamente em instantes.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "A lixeira está desativada ou não aceita arquivos, então a legenda antiga não pode ser mantida. Nada foi alterado.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "O arquivo de legenda mudou enquanto a alteração era aplicada. Nada foi substituído; gere a prévia novamente.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "A legenda ficaria exatamente como está.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "O mecanismo de sincronização não encontrou um novo tempo, então não há nada a aplicar.",
 };
 
 export default pt_BR;

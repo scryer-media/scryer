@@ -16173,6 +16173,15 @@ const ko: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "자막을 다시 동기화하려면 자막 동기화 플러그인을 설치하세요.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "내장 트랙이 다시 동기화할 때 읽는 동영상 범위를 넘어갑니다. 대신 오디오 트랙이나 외부 자막을 선택하세요.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "자막을 저장할 수 없습니다. 다시 시도하세요.",
+  "subtitle.tools.apply": "적용",
+  "subtitle.tools.applyConfirm": "현재 자막 파일은 휴지통으로 이동하고 이 버전이 같은 이름으로 그 자리를 대신합니다.",
+  "subtitle.tools.applied": "자막이 변경되었습니다. 이전 파일은 휴지통에 있습니다.",
+  "settings.recycleBinReasonSubtitleAdjusted": "자막 이동 또는 재동기화",
+  "error.reason.SUBTITLES_APPLY_BUSY": "다른 자막 작업이 이 파일을 처리 중입니다. 잠시 후 다시 시도하세요.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "휴지통이 꺼져 있거나 파일을 받을 수 없어 이전 자막을 보관할 수 없습니다. 아무것도 변경되지 않았습니다.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "변경을 적용하는 동안 자막 파일이 바뀌었습니다. 아무것도 교체되지 않았습니다. 다시 미리 보세요.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "자막이 전혀 바뀌지 않습니다.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "동기화 엔진이 새 타이밍을 찾지 못해 적용할 것이 없습니다.",
 };
 
 export default ko;

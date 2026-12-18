@@ -16939,6 +16939,15 @@ const el: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Εγκαταστήστε το πρόσθετο συγχρονισμού υποτίτλων για να επανασυγχρονίσετε υπότιτλους.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Το ενσωματωμένο κομμάτι εκτείνεται πέρα από το τμήμα του βίντεο που διαβάζει ένας επανασυγχρονισμός. Επιλέξτε αντί γι' αυτό ένα κομμάτι ήχου ή εξωτερικούς υπότιτλους.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Δεν ήταν δυνατή η αποθήκευση των υποτίτλων. Δοκιμάστε ξανά.",
+  "subtitle.tools.apply": "Εφαρμογή",
+  "subtitle.tools.applyConfirm": "Το τρέχον αρχείο υποτίτλων πηγαίνει στον κάδο ανακύκλωσης και αυτή η έκδοση παίρνει τη θέση του με το ίδιο όνομα.",
+  "subtitle.tools.applied": "Οι υπότιτλοι άλλαξαν. Το παλιό αρχείο βρίσκεται στον κάδο ανακύκλωσης.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Μετατόπιση ή επανασυγχρονισμός υποτίτλων",
+  "error.reason.SUBTITLES_APPLY_BUSY": "Μια άλλη εργασία υποτίτλων επεξεργάζεται αυτό το αρχείο. Δοκιμάστε ξανά σε λίγο.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Ο κάδος ανακύκλωσης είναι απενεργοποιημένος ή δεν δέχεται αρχεία, οπότε οι παλιοί υπότιτλοι δεν μπορούν να διατηρηθούν. Δεν άλλαξε τίποτα.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Το αρχείο υποτίτλων άλλαξε κατά την εφαρμογή. Δεν αντικαταστάθηκε τίποτα· κάντε ξανά προεπισκόπηση.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Οι υπότιτλοι θα έμεναν ακριβώς ίδιοι.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Ο μηχανισμός συγχρονισμού δεν βρήκε νέο χρονισμό, οπότε δεν υπάρχει κάτι να εφαρμοστεί.",
 };
 
 export default el;

@@ -16570,6 +16570,15 @@ const ja: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "字幕を再同期するには、字幕同期プラグインをインストールしてください。",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "埋め込みトラックが、再同期で読み取る動画の範囲を超えています。代わりに音声トラックか外部字幕を選択してください。",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "字幕を保存できませんでした。もう一度お試しください。",
+  "subtitle.tools.apply": "適用",
+  "subtitle.tools.applyConfirm": "現在の字幕ファイルはごみ箱に移動し、このバージョンが同じ名前で置き換わります。",
+  "subtitle.tools.applied": "字幕を変更しました。古いファイルはごみ箱にあります。",
+  "settings.recycleBinReasonSubtitleAdjusted": "字幕のシフトまたは再同期",
+  "error.reason.SUBTITLES_APPLY_BUSY": "別の字幕タスクがこのファイルを処理中です。しばらくしてからもう一度お試しください。",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "ごみ箱がオフか、ファイルを受け入れられないため、古い字幕を保持できません。何も変更されていません。",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "変更の適用中に字幕ファイルが変わりました。何も置き換えていません。もう一度プレビューしてください。",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "字幕はまったく変わりません。",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "同期エンジンが新しいタイミングを見つけられなかったため、適用するものがありません。",
 };
 
 export default ja;

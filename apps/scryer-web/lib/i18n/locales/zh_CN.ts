@@ -14922,6 +14922,15 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "请安装字幕同步插件以重新同步字幕。",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "内嵌轨道超出了重新同步读取的视频范围。请改选音轨或外部字幕。",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "无法保存字幕。请重试。",
+  "subtitle.tools.apply": "应用",
+  "subtitle.tools.applyConfirm": "当前字幕文件将移入回收站，此版本以相同名称取而代之。",
+  "subtitle.tools.applied": "字幕已更改。旧文件在回收站中。",
+  "settings.recycleBinReasonSubtitleAdjusted": "字幕平移或重新同步",
+  "error.reason.SUBTITLES_APPLY_BUSY": "另一个字幕任务正在处理此文件。请稍后再试。",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "回收站已关闭或无法接收文件，因此无法保留旧字幕。未做任何更改。",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "应用更改时字幕文件发生了变化。未替换任何内容；请重新预览。",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "字幕将保持完全不变。",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "同步引擎未找到新的时间轴，因此没有可应用的内容。",
 };
 
 export default zh_CN;

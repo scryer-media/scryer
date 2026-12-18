@@ -338,6 +338,7 @@ export function ExternalSubtitleSection({
           siblings={downloads}
           mediaFile={mediaFile}
           onClose={() => setToolsSubtitle(null)}
+          onApplied={onChanged}
         />
       ) : null}
       {uploadOpen && mediaFile ? (

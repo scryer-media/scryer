@@ -14963,6 +14963,15 @@ const zh_TW: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "請安裝字幕同步外掛程式以重新同步字幕。",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "內嵌軌道超出了重新同步讀取的影片範圍。請改選音軌或外部字幕。",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "無法儲存字幕。請再試一次。",
+  "subtitle.tools.apply": "套用",
+  "subtitle.tools.applyConfirm": "目前的字幕檔將移至資源回收筒，此版本以相同名稱取而代之。",
+  "subtitle.tools.applied": "字幕已變更。舊檔案在資源回收筒中。",
+  "settings.recycleBinReasonSubtitleAdjusted": "字幕平移或重新同步",
+  "error.reason.SUBTITLES_APPLY_BUSY": "另一個字幕工作正在處理此檔案。請稍後再試。",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "資源回收筒已關閉或無法接收檔案，因此無法保留舊字幕。未做任何變更。",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "套用變更時字幕檔發生了變化。未取代任何內容；請重新預覽。",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "字幕將保持完全不變。",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "同步引擎找不到新的時間軸，因此沒有可套用的內容。",
 };
 
 export default zh_TW;

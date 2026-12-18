@@ -16605,6 +16605,15 @@ const uk: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Установіть плагін синхронізації субтитрів, щоб повторно синхронізувати субтитри.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Вбудована доріжка виходить за межі частини відео, яку читає повторна синхронізація. Виберіть натомість звукову доріжку або зовнішні субтитри.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Не вдалося зберегти субтитри. Спробуйте ще раз.",
+  "subtitle.tools.apply": "Застосувати",
+  "subtitle.tools.applyConfirm": "Поточний файл субтитрів буде переміщено до кошика, а ця версія займе його місце під тією самою назвою.",
+  "subtitle.tools.applied": "Субтитри змінено. Старий файл у кошику.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Зсув або повторна синхронізація субтитрів",
+  "error.reason.SUBTITLES_APPLY_BUSY": "З цим файлом працює інше завдання субтитрів. Спробуйте трохи згодом.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Кошик вимкнено або він не може приймати файли, тож старі субтитри зберегти неможливо. Нічого не змінено.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Файл субтитрів змінився під час застосування. Нічого не замінено; повторіть попередній перегляд.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Субтитри залишилися б точно такими самими.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Синхронізація не знайшла нового таймінгу, тож застосовувати нічого.",
 };
 
 export default uk;

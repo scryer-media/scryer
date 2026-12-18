@@ -16896,6 +16896,15 @@ const ro: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Instalează pluginul de sincronizare a subtitrărilor pentru a resincroniza subtitrările.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Pista încorporată depășește partea din videoclip citită la resincronizare. Alege în schimb o pistă audio sau o subtitrare externă.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Subtitrarea nu a putut fi salvată. Încearcă din nou.",
+  "subtitle.tools.apply": "Aplică",
+  "subtitle.tools.applyConfirm": "Fișierul de subtitrare actual merge în coșul de reciclare, iar această versiune îi ia locul sub același nume.",
+  "subtitle.tools.applied": "Subtitrare modificată. Fișierul vechi este în coșul de reciclare.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Decalare sau resincronizare a subtitrării",
+  "error.reason.SUBTITLES_APPLY_BUSY": "O altă activitate de subtitrare lucrează la acest fișier. Încearcă din nou în curând.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Coșul de reciclare este oprit sau nu poate primi fișiere, deci subtitrarea veche nu poate fi păstrată. Nu s-a schimbat nimic.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Fișierul de subtitrare s-a schimbat în timpul aplicării. Nu s-a înlocuit nimic; generează din nou previzualizarea.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Subtitrarea ar rămâne exact la fel.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Motorul de sincronizare nu a găsit o nouă temporizare, deci nu este nimic de aplicat.",
 };
 
 export default ro;

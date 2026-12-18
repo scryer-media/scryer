@@ -16795,6 +16795,15 @@ const it: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Installa il plugin di sincronizzazione dei sottotitoli per risincronizzare i sottotitoli.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "La traccia incorporata va oltre la parte del video letta per una risincronizzazione. Scegli invece una traccia audio o un sottotitolo esterno.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Non è stato possibile salvare il sottotitolo. Riprova.",
+  "subtitle.tools.apply": "Applica",
+  "subtitle.tools.applyConfirm": "Il file di sottotitoli attuale va nel cestino e questa versione ne prende il posto con lo stesso nome.",
+  "subtitle.tools.applied": "Sottotitolo modificato. Il vecchio file è nel cestino.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Spostamento o risincronizzazione del sottotitolo",
+  "error.reason.SUBTITLES_APPLY_BUSY": "Un'altra operazione sui sottotitoli sta lavorando su questo file. Riprova tra poco.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Il cestino è disattivato o non può ricevere file, quindi il vecchio sottotitolo non può essere conservato. Non è stato modificato nulla.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Il file di sottotitoli è cambiato durante l'applicazione. Non è stato sostituito nulla; rigenera l'anteprima.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Il sottotitolo resterebbe esattamente com'è.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Il motore di sincronizzazione non ha trovato una nuova temporizzazione, quindi non c'è nulla da applicare.",
 };
 
 export default it;

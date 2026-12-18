@@ -16736,6 +16736,15 @@ const ru: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Установите плагин синхронизации субтитров, чтобы повторно синхронизировать субтитры.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Встроенная дорожка выходит за пределы части видео, которую читает повторная синхронизация. Выберите вместо неё звуковую дорожку или внешние субтитры.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Не удалось сохранить субтитры. Попробуйте ещё раз.",
+  "subtitle.tools.apply": "Применить",
+  "subtitle.tools.applyConfirm": "Текущий файл субтитров отправится в корзину, а эта версия займёт его место под тем же именем.",
+  "subtitle.tools.applied": "Субтитры изменены. Старый файл находится в корзине.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Сдвиг или повторная синхронизация субтитров",
+  "error.reason.SUBTITLES_APPLY_BUSY": "С этим файлом работает другая задача субтитров. Повторите попытку чуть позже.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Корзина выключена или не может принимать файлы, поэтому старые субтитры сохранить нельзя. Ничего не изменено.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Файл субтитров изменился во время применения. Ничего не заменено; повторите предпросмотр.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Субтитры остались бы точно такими же.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Синхронизация не нашла нового тайминга, применять нечего.",
 };
 
 export default ru;

@@ -16582,6 +16582,15 @@ const sr: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Инсталирајте додатак за усклађивање титлова да бисте поново ускладили титлове.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Уграђени запис се протеже даље од дела видеа који поновно усклађивање чита. Уместо тога изаберите аудио запис или спољни титл.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Титл није могао да се сачува. Покушајте поново.",
+  "subtitle.tools.apply": "Примени",
+  "subtitle.tools.applyConfirm": "Тренутна датотека титла иде у корпу за отпатке, а ова верзија заузима њено место под истим именом.",
+  "subtitle.tools.applied": "Титл је промењен. Стара датотека је у корпи за отпатке.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Померање или поновно усклађивање титла",
+  "error.reason.SUBTITLES_APPLY_BUSY": "Други задатак за титлове ради на овој датотеци. Покушајте поново ускоро.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Корпа за отпатке је искључена или не може да прима датотеке, па стари титл не може да се сачува. Ништа није промењено.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Датотека титла се променила током примене. Ништа није замењено; поново направите преглед.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Титл би остао потпуно исти.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Усклађивање није пронашло ново време, па нема шта да се примени.",
 };
 
 export default sr;

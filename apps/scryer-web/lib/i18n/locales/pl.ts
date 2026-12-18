@@ -16705,6 +16705,15 @@ const pl: LocaleDictionary = {
   "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Zainstaluj wtyczkę synchronizacji napisów, aby ponownie synchronizować napisy.",
   "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Osadzona ścieżka sięga dalej niż część wideo odczytywana przy ponownej synchronizacji. Wybierz zamiast tego ścieżkę dźwiękową lub zewnętrzne napisy.",
   "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Nie udało się zapisać napisów. Spróbuj ponownie.",
+  "subtitle.tools.apply": "Zastosuj",
+  "subtitle.tools.applyConfirm": "Obecny plik napisów trafi do kosza, a ta wersja zajmie jego miejsce pod tą samą nazwą.",
+  "subtitle.tools.applied": "Napisy zmienione. Stary plik jest w koszu.",
+  "settings.recycleBinReasonSubtitleAdjusted": "Przesunięcie lub ponowna synchronizacja napisów",
+  "error.reason.SUBTITLES_APPLY_BUSY": "Inne zadanie dotyczące napisów pracuje nad tym plikiem. Spróbuj ponownie za chwilę.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Kosz jest wyłączony lub nie może przyjmować plików, więc starych napisów nie da się zachować. Nic nie zmieniono.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Plik napisów zmienił się podczas stosowania zmiany. Niczego nie zastąpiono; wygeneruj podgląd ponownie.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Napisy pozostałyby dokładnie takie same.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Silnik synchronizacji nie znalazł nowego taktowania, więc nie ma czego zastosować.",
 };
 
 export default pl;
