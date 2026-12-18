@@ -15530,6 +15530,8 @@ const pt_BR: LocaleDictionary = {
     "O disco deste download já colocou um arquivo de filme na biblioteca, então nenhum outro título é copiado dele. O arquivo da biblioteca é mantido.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Este download já colocou este filme na biblioteca, então o título copiado do disco não foi importado de novo. O arquivo da biblioteca foi mantido.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "O número do arquivo aponta para um episódio, mas o nome traz o título de outro episódio desta série. Atribua o episódio correto na importação manual.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "A pasta de destino mudou enquanto o arquivo era colocado, então ele não foi adicionado à biblioteca. A importação será tentada novamente.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":

@@ -15427,6 +15427,8 @@ const nl: LocaleDictionary = {
     "De schijf van deze download heeft al een filmbestand in de bibliotheek geplaatst, dus er wordt geen andere titel van gekopieerd. Het bestand in de bibliotheek blijft behouden.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Deze download heeft deze film al in de bibliotheek geplaatst, dus de titel die van de schijf is gekopieerd is niet opnieuw geïmporteerd. Het bestand in de bibliotheek is behouden.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Het nummer van het bestand wijst naar één aflevering, maar de naam bevat de titel van een andere aflevering van deze serie. Wijs de juiste aflevering toe in handmatig importeren.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "De doelmap veranderde terwijl het bestand werd geplaatst, dus het bestand is niet aan de bibliotheek toegevoegd. De import wordt opnieuw geprobeerd.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":

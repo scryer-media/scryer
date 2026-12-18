@@ -12043,6 +12043,169 @@ async fn automatic_import_parks_obfuscated_multi_file_episode_download_for_manua
     }
 }
 
+/// Imports one single-episode download of "Lantern Cove" S01E06, whose
+/// catalog title is "Sparks Fly" while S01E07 is `seventh_title`, and returns
+/// the files that reached the library, the file's import artifacts and the
+/// pass's result.
+async fn import_numbered_episode_with_titles(
+    item_id: &str,
+    release: &str,
+    seventh_title: &str,
+) -> (
+    Vec<String>,
+    Vec<crate::ImportArtifact>,
+    scryer_domain::ImportResult,
+    bool,
+) {
+    let (
+        FailClosedPackFixture {
+            app,
+            user,
+            title,
+            episode,
+            library_dir,
+            import_repo,
+            import_artifacts,
+        },
+        download_submissions,
+    ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        title_name: "Lantern Cove".to_string(),
+        ..FailClosedPackFixtureOptions::default()
+    })
+    .await;
+    let mut created = Vec::new();
+    for (number, name) in [("6", "Sparks Fly"), ("7", seventh_title)] {
+        created.push(
+            app.create_episode(
+                &user,
+                title.id.clone(),
+                episode.collection_id.clone(),
+                "standard".into(),
+                Some(number.into()),
+                Some("1".into()),
+                Some(format!("S01E0{number}")),
+                Some(name.into()),
+                None,
+                Some(1_500),
+                false,
+                false,
+            )
+            .await
+            .expect("create episode"),
+        );
+    }
+    record_pack_identity_submission(
+        &download_submissions,
+        &title.id,
+        item_id,
+        release,
+        SubmissionScope::Episode {
+            episode_id: created[0].id.clone(),
+        },
+    )
+    .await;
+    let source_dir = tempfile::tempdir().expect("source tempdir");
+    let file_name = format!("{release}.mkv");
+    let source_file = write_pack_video(source_dir.path(), &file_name);
+    let completed = series_pack_completed_download(item_id, &title.id, release, source_dir.path());
+
+    let mut client_item = queue_history_fixture_item(item_id, DownloadQueueState::Completed, 40);
+    client_item.title_id = Some(title.id.clone());
+    client_item.title_name = title.name.clone();
+    client_item.facet = Some("series".to_string());
+    let tracked_id = crate::tracked_downloads::tracked_download_id_for_item(&client_item);
+    let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+    tracker.track(&app, client_item).await;
+    let tracked = tracker
+        .find_mut(&tracked_id)
+        .expect("completed item is tracked");
+    tracked.state = TrackedDownloadState::ImportPending;
+    let lookup =
+        crate::import::completed_download::CompletedDownloadLookup::from_recent_downloads(vec![
+            completed,
+        ]);
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    crate::import::completed_download::import_with_lookup(&app, &user, tracked, &lookup).await;
+
+    let rows = import_artifacts
+        .artifacts_for_file(&file_name.to_ascii_lowercase())
+        .await;
+    let records = import_repo.records.lock().await.clone();
+    let result: scryer_domain::ImportResult = serde_json::from_str(
+        records
+            .last()
+            .and_then(|record| record.result_json.as_deref())
+            .expect("pass result"),
+    )
+    .expect("pass result json");
+    (
+        library_video_file_names(library_dir.path()),
+        rows,
+        result,
+        source_file.exists(),
+    )
+}
+
+#[tokio::test]
+async fn a_file_carrying_another_episodes_title_is_held_for_manual_import() {
+    let (library, rows, result, source_kept) = import_numbered_episode_with_titles(
+        "lantern-cove-title-conflict-1",
+        "Lantern.Cove.S01E06.Into.the.Final.Eight.1080p.WEB-DL",
+        "Into the Final Eight",
+    )
+    .await;
+
+    assert!(
+        library.is_empty(),
+        "nothing is filed by number: {library:?}"
+    );
+    assert!(source_kept, "the downloaded file stays for Manual Import");
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(rows[0].result, "rejected");
+    assert_eq!(
+        rows[0].reason_code.as_deref(),
+        Some(crate::error_reasons::import::EPISODE_TITLE_NAMES_ANOTHER_EPISODE)
+    );
+    assert_ne!(result.decision, scryer_domain::ImportDecision::Imported);
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(crate::error_reasons::import::EPISODE_TITLE_NAMES_ANOTHER_EPISODE)
+    );
+}
+
+#[tokio::test]
+async fn a_file_carrying_its_own_title_or_a_generic_one_imports_by_number() {
+    for (item_id, release, seventh_title) in [
+        // The numbered episode's own title.
+        (
+            "lantern-cove-own-title-1",
+            "Lantern.Cove.S01E06.Sparks.Fly.1080p.WEB-DL",
+            "Into the Final Eight",
+        ),
+        // A generic title names no episode.
+        (
+            "lantern-cove-generic-title-1",
+            "Lantern.Cove.S01E06.Part.2.1080p.WEB-DL",
+            "Part 2",
+        ),
+        // No episode title at all.
+        (
+            "lantern-cove-no-title-1",
+            "Lantern.Cove.S01E06.1080p.WEB-DL",
+            "Into the Final Eight",
+        ),
+    ] {
+        let (library, rows, result, _) =
+            import_numbered_episode_with_titles(item_id, release, seventh_title).await;
+        assert_eq!(library.len(), 1, "{release}: {library:?} {rows:?}");
+        assert_eq!(
+            result.decision,
+            scryer_domain::ImportDecision::Imported,
+            "{release}: {result:?}"
+        );
+    }
+}
+
 /// A single-episode download with an unparseable extra video beside the
 /// episode. The episode is imported and the extra is recorded as ignored, so
 /// the download settles as imported on its first pass instead of retrying and

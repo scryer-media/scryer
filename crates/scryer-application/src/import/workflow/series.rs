@@ -169,6 +169,10 @@ async fn import_series_download(
                 || file_episode_identity_for_title(video.parse_path().as_ref(), title).is_some()
         });
 
+    // The title's episodes, read at most once for the whole download and only
+    // when a member's episode title has to be compared with them.
+    let mut title_episodes: Option<Vec<scryer_domain::Episode>> = None;
+    let mut episode_title_hold = false;
     for source_video in video_files {
         match import_single_episode_file(
             app,
@@ -194,6 +198,7 @@ async fn import_series_download(
             &mut blocklist_ledger,
             &placed_files,
             &bad_files,
+            &mut title_episodes,
         )
         .await
         {
@@ -273,8 +278,11 @@ async fn import_series_download(
                 rejection,
                 disposition,
                 episode_ids,
+                reason_code,
                 ..
             }) => {
+                episode_title_hold |= reason_code.as_deref()
+                    == Some(crate::error_reasons::import::EPISODE_TITLE_NAMES_ANOTHER_EPISODE);
                 rejected_count += 1;
                 refused_count += usize::from(matches!(
                     disposition,
@@ -363,7 +371,12 @@ async fn import_series_download(
     // single file's; then a truncation hold, then the last failure's code.
     let reason_code = reconciliation_code
         .or(truncation_code)
-        .or(last_failure_code);
+        .or(last_failure_code)
+        .or_else(|| {
+            episode_title_hold.then(|| {
+                crate::error_reasons::import::EPISODE_TITLE_NAMES_ANOTHER_EPISODE.to_string()
+            })
+        });
     let result = ImportResult {
         import_id: import_id.to_string(),
         decision,
@@ -1579,6 +1592,319 @@ fn source_fuzzily_matches_catalog_episode_title(
     false
 }
 
+/// The words of the file's name that its series name and numbering do not
+/// account for, to compare with other episodes' titles. `None`, before any
+/// episode list is read, when there is nothing to compare: the name carries
+/// no such words, it is numbered by air date, or it carries `resolved`'s own
+/// title, in full, nearly, or by that title's first significant words.
+fn episode_title_words_to_check(
+    title: &scryer_domain::Title,
+    source_video: &Path,
+    resolved: &scryer_domain::Episode,
+) -> Option<Vec<String>> {
+    let resolved_name = resolved.title.as_deref()?.trim();
+    let resolved_title = crate::app_usecase_rss::normalize_for_matching(resolved_name);
+    if resolved_title.is_empty() {
+        return None;
+    }
+    let stem = source_video_stem(Some(source_video))?;
+    let context = crate::build_release_parse_context(title, Some(resolved), None, None);
+    let analysis = crate::analyze_release_for_target(&stem, &context);
+    let candidate = analysis.best_candidate()?;
+    if candidate.context_title_matches.iter().any(|context_match| {
+        context_match.kind == crate::release_parser::ContextTitleMatchKind::EpisodeTitle
+    }) {
+        return None;
+    }
+    // A daily show's name carries guests and topics, not another episode's
+    // number, and its date already names the episode.
+    if candidate
+        .projected
+        .episode
+        .as_ref()
+        .is_some_and(|episode| episode.air_date.is_some())
+    {
+        return None;
+    }
+    let leftover = words_after_episode_marker(&analysis, candidate).unwrap_or_else(|| {
+        candidate
+            .unconsumed_tokens
+            .iter()
+            .filter_map(|span| stem.get(span.start..span.end))
+            .filter(|token| token.chars().any(char::is_alphanumeric))
+            .map(str::to_string)
+            .collect()
+    });
+    if leftover.is_empty() {
+        return None;
+    }
+    // The resolved episode's own title, in full or nearly.
+    let resolved_words = resolved_name.split_whitespace().count().max(1);
+    for start in 0..leftover.len() {
+        let mut phrase = String::new();
+        for token in leftover.iter().skip(start).take(resolved_words + 2) {
+            if !phrase.is_empty() {
+                phrase.push(' ');
+            }
+            phrase.push_str(token);
+            let normalized = crate::app_usecase_rss::normalize_for_matching(&phrase);
+            if !normalized.is_empty()
+                && normalized_episode_title_matches_or_is_near_match(&normalized, &resolved_title)
+            {
+                return None;
+            }
+        }
+    }
+    // Or its first significant words, as a shortened or reworded title.
+    let lead = episode_title_lead(resolved_name);
+    if !lead.is_empty() {
+        let name = crate::app_usecase_rss::normalize_for_matching(&leftover.join(" "));
+        if name.contains(&lead) {
+            return None;
+        }
+    }
+    Some(leftover)
+}
+
+/// The words of the name between its episode marker and the first metadata
+/// after them (`Series - S02E06 - Into the Final Eight [WEBDL-1080p]` gives
+/// `Into the Final Eight`). Bracketed text and metadata tokens are left out;
+/// the release group is metadata. `None` when the name has no episode
+/// marker after the series title, and the parser's leftover words are used
+/// instead.
+fn words_after_episode_marker(
+    analysis: &crate::release_parser::ReleaseParseAnalysis,
+    candidate: &scryer_release_parser::ReleaseParseCandidate,
+) -> Option<Vec<String>> {
+    use scryer_release_parser::TokenRole;
+    let tokens = &analysis.tokens;
+    let annotations = &analysis.annotations;
+    let is_marker = |index: usize| {
+        tokens[index].bracket_depth == 0
+            && annotations.get(index).is_some_and(|annotation| {
+                matches!(
+                    annotation.primary_role,
+                    TokenRole::EpisodeMarker
+                        | TokenRole::AbsoluteEpisodeMarker
+                        | TokenRole::SeasonMarker
+                )
+            })
+    };
+    // The series title ends where its context match, or else the first
+    // observed title segment, ends.
+    let title_end = candidate
+        .context_title_matches
+        .iter()
+        .filter(|context_match| {
+            context_match.kind != crate::release_parser::ContextTitleMatchKind::EpisodeTitle
+        })
+        .map(|context_match| context_match.token_range.end_token)
+        .min()
+        .or_else(|| {
+            candidate
+                .title_segments
+                .first()
+                .map(|segment| segment.token_end)
+        })
+        .unwrap_or(0);
+    let marker = (title_end..tokens.len()).find(|&index| is_marker(index))?;
+    let after = (marker..tokens.len())
+        .find(|&index| !is_marker(index))
+        .unwrap_or(tokens.len());
+    let mut metadata: HashSet<usize> = candidate.metadata.token_indices.iter().copied().collect();
+    if let Some(group) = candidate.zones.release_group_span {
+        metadata.extend(group.start_token..group.end_token);
+    }
+    let mut words = Vec::new();
+    for index in after..tokens.len() {
+        let token = &tokens[index];
+        if token.bracket_depth > 0 {
+            continue;
+        }
+        let tagged = metadata.contains(&index)
+            || annotations.get(index).is_some_and(|annotation| {
+                !annotation.may_be_title_word
+                    && !matches!(
+                        annotation.primary_role,
+                        TokenRole::TitleWord | TokenRole::Noise
+                    )
+            });
+        if tagged {
+            if words.is_empty() {
+                continue;
+            }
+            break;
+        }
+        if token.raw.chars().any(char::is_alphanumeric) {
+            words.push(token.raw.clone());
+        }
+    }
+    Some(words)
+}
+
+/// The one other episode of the series whose title `words` carry, when they
+/// do not carry the title of `resolved`, the episode the file's number
+/// resolved to (see [`episode_title_words_to_check`]). Only a distinctive
+/// title counts: two words or more, or eight normalized characters, unique in
+/// the series, and not a generic one such as "Episode 7", "Pilot" or "Part
+/// 2". A title that shares its base with the resolved episode's, as the parts
+/// of a two-parter do, or that contains it or is contained in it, never
+/// counts. `None` when no other episode or more than one matches.
+fn episode_title_names_another_episode<'a>(
+    words: &[String],
+    resolved: &scryer_domain::Episode,
+    episodes: &'a [scryer_domain::Episode],
+) -> Option<&'a scryer_domain::Episode> {
+    let resolved_name = resolved.title.as_deref()?.trim();
+    let resolved_title = crate::app_usecase_rss::normalize_for_matching(resolved_name);
+    let resolved_base = episode_title_base(resolved_name);
+    let mut title_counts: HashMap<String, usize> = HashMap::new();
+    for episode in episodes {
+        if let Some(name) = episode.title.as_deref() {
+            let normalized = crate::app_usecase_rss::normalize_for_matching(name);
+            if !normalized.is_empty() {
+                *title_counts.entry(normalized).or_insert(0) += 1;
+            }
+        }
+    }
+    // Distinctive titles of the other episodes, by normalized length, so each
+    // phrase of the name is compared only with titles it could be near.
+    let mut by_length: HashMap<usize, Vec<(String, &scryer_domain::Episode)>> = HashMap::new();
+    let mut max_words = 1;
+    for episode in episodes {
+        if episode.id == resolved.id {
+            continue;
+        }
+        let Some(name) = episode.title.as_deref() else {
+            continue;
+        };
+        let normalized = crate::app_usecase_rss::normalize_for_matching(name);
+        let word_count = name.split_whitespace().count();
+        let base = episode_title_base(name);
+        if normalized.is_empty()
+            || normalized == resolved_title
+            || normalized.contains(&resolved_title)
+            || resolved_title.contains(&normalized)
+            || (!base.is_empty()
+                && !resolved_base.is_empty()
+                && (base.contains(&resolved_base) || resolved_base.contains(&base)))
+            || title_counts.get(&normalized).copied() != Some(1)
+            || (word_count < 2 && normalized.chars().count() < 8)
+            || episode_title_is_generic(name)
+        {
+            continue;
+        }
+        max_words = max_words.max(word_count);
+        by_length
+            .entry(normalized.chars().count())
+            .or_default()
+            .push((normalized, episode));
+    }
+    if by_length.is_empty() {
+        return None;
+    }
+
+    let max_window = max_words.saturating_add(2);
+    let mut named: Option<&scryer_domain::Episode> = None;
+    for start in 0..words.len() {
+        let mut phrase = String::new();
+        for token in words.iter().skip(start).take(max_window) {
+            if !phrase.is_empty() {
+                phrase.push(' ');
+            }
+            phrase.push_str(token);
+            let normalized = crate::app_usecase_rss::normalize_for_matching(&phrase);
+            let length = normalized.chars().count();
+            if length == 0 {
+                continue;
+            }
+            for nearby in length.saturating_sub(3)..=length + 3 {
+                for (expected, episode) in by_length.get(&nearby).into_iter().flatten() {
+                    if !normalized_episode_title_matches_or_is_near_match(&normalized, expected) {
+                        continue;
+                    }
+                    match named {
+                        None => named = Some(*episode),
+                        Some(other) if other.id == episode.id => {}
+                        Some(_) => return None,
+                    }
+                }
+            }
+        }
+    }
+    named
+}
+
+/// Words that carry no meaning of their own at the start of a title.
+const EPISODE_TITLE_STOP_WORDS: &[&str] = &["the", "a", "an", "of", "and", "in", "on", "to", "at"];
+
+fn episode_title_words(name: &str) -> impl Iterator<Item = &str> {
+    name.split(|character: char| !character.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+}
+
+/// The first two significant words of an episode title, normalized: what a
+/// shortened or reworded name of that episode keeps. Empty when the title has
+/// no significant word long enough to tell it apart.
+fn episode_title_lead(name: &str) -> String {
+    let significant: Vec<&str> = episode_title_words(name)
+        .filter(|word| {
+            !EPISODE_TITLE_STOP_WORDS
+                .iter()
+                .any(|stop| stop.eq_ignore_ascii_case(word))
+        })
+        .take(2)
+        .collect();
+    let lead = crate::app_usecase_rss::normalize_for_matching(&significant.join(" "));
+    if lead.chars().count() < 4 {
+        String::new()
+    } else {
+        lead
+    }
+}
+
+/// An episode title without its trailing part marker, normalized: "The Long
+/// Goodbye (2)", "The Long Goodbye, Part Two" and "The Long Goodbye Pt. II"
+/// all have the base "thelonggoodbye". Empty when nothing is left.
+fn episode_title_base(name: &str) -> String {
+    let words: Vec<&str> = episode_title_words(name).collect();
+    let mut end = words.len();
+    while end > 0 && episode_title_is_generic(words[end - 1]) {
+        end -= 1;
+    }
+    crate::app_usecase_rss::normalize_for_matching(&words[..end].join(" "))
+}
+
+/// Whether an episode title says nothing that tells one episode from another:
+/// only words such as "Episode", "Part" or "Pilot" and numbers.
+fn episode_title_is_generic(name: &str) -> bool {
+    const GENERIC_WORDS: &[&str] = &[
+        "episode", "ep", "part", "pt", "chapter", "ch", "pilot", "finale", "special",
+        "unaired", "untitled", "tba", "tbd", "volume", "vol", "act", "no", "number",
+        "the", "a", "of", "one", "two", "three", "four", "five", "six", "seven",
+        "eight", "nine", "ten", "eleven", "twelve", "first", "second", "third",
+        "final", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x",
+    ];
+    name.split(|character: char| !character.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .all(|word| {
+            word.chars().all(|character| character.is_ascii_digit())
+                || GENERIC_WORDS
+                    .iter()
+                    .any(|generic| generic.eq_ignore_ascii_case(word))
+        })
+}
+
+fn episode_label(episode: &scryer_domain::Episode) -> String {
+    match (
+        episode.season_number.as_deref().map(str::trim),
+        episode.episode_number.as_deref().map(str::trim),
+    ) {
+        (Some(season), Some(number)) => format!("S{season:0>2}E{number:0>2}"),
+        _ => episode.id.clone(),
+    }
+}
+
 fn normalized_episode_title_matches_or_is_near_match(candidate: &str, expected: &str) -> bool {
     if candidate == expected {
         return true;
@@ -1662,6 +1988,7 @@ async fn import_single_episode_file(
     blocklist_ledger: &mut DownloadBlocklistLedger,
     placed_files: &DownloadPlacedFiles,
     bad_files: &crate::post_download_gate::TitleBadFiles,
+    title_episodes: &mut Option<Vec<scryer_domain::Episode>>,
 ) -> AppResult<EpisodeImportOutcome> {
     // The physical path is what every transfer, artifact and cleanup call sees.
     // `parse_video` differs from it only when srrdb recovered the original
@@ -2032,6 +2359,69 @@ async fn import_single_episode_file(
             reason_code: Some("episode_outside_grabbed_release".to_string()),
             episode_ids: target_episode_ids.clone(),
         });
+    }
+    // A file whose number names one episode while its own episode-title text
+    // names another is a numbering conflict, never filed by number alone and
+    // never remapped: Manual Import decides.
+    if !planned_pack_import
+        && identity_episode.is_some_and(|(episode, _)| episode.air_date.is_none())
+        && let [resolved] = target_episodes.as_slice()
+        && let Some(words) = episode_title_words_to_check(title, parse_video, resolved)
+    {
+        if title_episodes.is_none() {
+            // A failed read is not kept: this file goes unchecked, and the
+            // next file of the download reads again.
+            match app
+                .services
+                .catalog
+                .shows
+                .list_episodes_for_title(&title.id)
+                .await
+            {
+                Ok(episodes) => *title_episodes = Some(episodes),
+                Err(error) => tracing::debug!(
+                    error = %error,
+                    title_id = title.id.as_str(),
+                    "import: episodes unavailable; episode-title check skipped for this file"
+                ),
+            }
+        }
+        if let Some(episodes) = title_episodes.as_deref()
+            && let Some(named) = episode_title_names_another_episode(&words, resolved, episodes)
+        {
+            let reason_code = crate::error_reasons::import::EPISODE_TITLE_NAMES_ANOTHER_EPISODE;
+            persist_file_import_artifact(
+                app,
+                import_id,
+                completed,
+                title.id.as_str(),
+                source_video,
+                "episode",
+                "rejected",
+                Some(reason_code),
+                None,
+                &target_episodes,
+            )
+            .await?;
+            return Ok(EpisodeImportOutcome::Rejected {
+                blocklist: None,
+                rejection: crate::post_download_gate::ImportedFileRejection {
+                    message: format!(
+                        "The file is numbered as {} but its name carries the title of {} (\"{}\"). Open Manual Import and assign the correct episode.",
+                        episode_label(resolved),
+                        episode_label(named),
+                        named.title.as_deref().unwrap_or_default().trim(),
+                    ),
+                    recycle_reason: reason_code,
+                    skip_reason: Some(ImportSkipReason::PolicyMismatch),
+                    blocking_rule_codes: vec![reason_code.to_string()],
+                    declared_extent: None,
+                },
+                disposition: crate::import_decide::RejectionDisposition::Hold,
+                reason_code: Some(reason_code.to_string()),
+                episode_ids: target_episode_ids.clone(),
+            });
+        }
     }
     // A grab that assigned its episodes names the catalog rows this file is
     // filed under, and the gate above proved the file resolved within them.
@@ -3519,4 +3909,334 @@ fn file_episode_identity_for_title(
     title: &scryer_domain::Title,
 ) -> Option<crate::ParsedEpisodeMetadata> {
     file_episode_evidence_for_title(source_video, title).and_then(|evidence| evidence.episode)
+}
+
+#[cfg(test)]
+mod episode_title_conflict_tests {
+    use super::*;
+
+    fn series(name: &str, facet: scryer_domain::MediaFacet) -> scryer_domain::Title {
+        scryer_domain::Title {
+            id: "title-1".into(),
+            library_id: scryer_domain::default_library_id_for_facet(&facet),
+            name: name.into(),
+            facet,
+            monitored: true,
+            tags: vec![],
+            external_ids: vec![],
+            root_folder_id: String::new(),
+            created_by: None,
+            created_at: chrono::Utc::now(),
+            year: None,
+            overview: None,
+            poster_url: None,
+            poster_source_url: None,
+            background_url: None,
+            background_source_url: None,
+            sort_title: None,
+            catalog_sort_key: String::new(),
+            slug: None,
+            imdb_id: None,
+            runtime_minutes: None,
+            popularity: None,
+            canonical_tags: vec![],
+            content_status: None,
+            language: None,
+            first_aired: None,
+            network: None,
+            studio: None,
+            country: None,
+            aliases: vec![],
+            tagged_aliases: vec![],
+            metadata_language: Some("eng".into()),
+            metadata_fetched_at: None,
+            min_availability: None,
+            digital_release_date: None,
+            movie_release_dates: None,
+            folder_path: None,
+        }
+    }
+
+    fn episode(
+        season: &str,
+        number: &str,
+        absolute: Option<&str>,
+        air_date: Option<&str>,
+        name: &str,
+    ) -> scryer_domain::Episode {
+        scryer_domain::Episode {
+            id: format!("ep-{season}-{number}"),
+            title_id: "title-1".into(),
+            collection_id: None,
+            episode_type: scryer_domain::EpisodeType::Standard,
+            episode_number: Some(number.into()),
+            season_number: Some(season.into()),
+            episode_label: None,
+            title: Some(name.into()),
+            air_date: air_date.map(str::to_string),
+            duration_seconds: None,
+            has_multi_audio: false,
+            has_subtitle: false,
+            is_filler: false,
+            is_recap: false,
+            absolute_number: absolute.map(str::to_string),
+            contiguous_absolute_number: None,
+            overview: None,
+            tvdb_id: None,
+            tmdb_id: None,
+            image_url: None,
+            monitored: true,
+            created_at: chrono::Utc::now(),
+            layout: None,
+        }
+    }
+
+    /// Both steps as the import runs them: the name first, the episodes only
+    /// when the name leaves something to compare.
+    fn named_by(
+        title: &scryer_domain::Title,
+        file: &str,
+        resolved: &scryer_domain::Episode,
+        episodes: &[scryer_domain::Episode],
+    ) -> Option<String> {
+        let words = episode_title_words_to_check(title, Path::new(file), resolved)?;
+        episode_title_names_another_episode(&words, resolved, episodes)
+            .map(|episode| episode.id.clone())
+    }
+
+    fn words(text: &str) -> Vec<String> {
+        text.split_whitespace().map(str::to_string).collect()
+    }
+
+    /// The renamed shape: `Series - S01E06 - Words [WEBDL-1080p].mkv`.
+    fn renamed(series: &str, marker: &str, words: &str) -> String {
+        format!("/downloads/{series} - {marker} - {words} [WEBDL-1080p][EAC3 5.1][h264]-Grouply.mkv")
+    }
+
+    #[test]
+    fn a_name_carrying_exactly_one_other_episodes_title_is_held() {
+        let title = series("Lantern Cove", scryer_domain::MediaFacet::Series);
+        let episodes = [
+            episode("1", "6", None, None, "Sparks Fly"),
+            episode("1", "7", None, None, "Into the Final Eight"),
+        ];
+        assert_eq!(
+            named_by(
+                &title,
+                "/downloads/Lantern.Cove.S01E06.Into.the.Final.Eight.1080p.WEB-DL.mkv",
+                &episodes[0],
+                &episodes,
+            )
+            .as_deref(),
+            Some("ep-1-7")
+        );
+        assert_eq!(
+            named_by(
+                &title,
+                &renamed("Lantern Cove", "S01E06", "Into the Final Eight"),
+                &episodes[0],
+                &episodes,
+            )
+            .as_deref(),
+            Some("ep-1-7")
+        );
+        // Its own title in the renamed shape is not held.
+        assert_eq!(
+            named_by(
+                &title,
+                &renamed("Lantern Cove", "S01E06", "Sparks Fly"),
+                &episodes[0],
+                &episodes,
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn the_parts_of_a_two_parter_never_name_each_other() {
+        let title = series("Lantern Cove", scryer_domain::MediaFacet::Series);
+        for (first, second) in [
+            ("The Long Goodbye (1)", "The Long Goodbye (2)"),
+            ("The Long Goodbye, Part One", "The Long Goodbye, Part Two"),
+            ("The Long Goodbye Pt. I", "The Long Goodbye Pt. II"),
+        ] {
+            let episodes = [
+                episode("1", "6", None, None, first),
+                episode("1", "7", None, None, second),
+            ];
+            assert_eq!(
+                named_by(
+                    &title,
+                    "/downloads/Lantern.Cove.S01E06.The.Long.Goodbye.Part.2.1080p.WEB-DL.mkv",
+                    &episodes[0],
+                    &episodes,
+                ),
+                None,
+                "{first} / {second}"
+            );
+            assert_eq!(
+                named_by(
+                    &title,
+                    &renamed("Lantern Cove", "S01E06", second),
+                    &episodes[0],
+                    &episodes,
+                ),
+                None,
+                "renamed: {first} / {second}"
+            );
+            // Nor by the episode list alone, whatever the name left over.
+            assert_eq!(
+                episode_title_names_another_episode(
+                    &words(second),
+                    &episodes[0],
+                    &episodes
+                ),
+                None,
+                "{first} / {second}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_title_that_extends_or_is_part_of_the_resolved_one_names_nothing() {
+        let title = series("Lantern Cove", scryer_domain::MediaFacet::Series);
+        // The other title extends the resolved one.
+        let longer = [
+            episode("1", "6", None, None, "Reunion"),
+            episode("1", "7", None, None, "Reunion at Blackwater Lake"),
+        ];
+        assert_eq!(
+            named_by(
+                &title,
+                "/downloads/Lantern.Cove.S01E06.Reunion.at.Blackwater.Lake.1080p.WEB-DL.mkv",
+                &longer[0],
+                &longer,
+            ),
+            None
+        );
+        assert_eq!(
+            named_by(
+                &title,
+                &renamed("Lantern Cove", "S01E06", "Reunion at Blackwater Lake"),
+                &longer[0],
+                &longer,
+            ),
+            None
+        );
+        assert_eq!(
+            episode_title_names_another_episode(
+                &words("Reunion at Blackwater Lake"),
+                &longer[0],
+                &longer
+            ),
+            None
+        );
+        // The other title is part of the resolved one.
+        let shorter = [
+            episode("1", "6", None, None, "Reunion at Blackwater Lake"),
+            episode("1", "7", None, None, "Blackwater Lake"),
+        ];
+        assert_eq!(
+            named_by(
+                &title,
+                "/downloads/Lantern.Cove.S01E06.Blackwater.Lake.1080p.WEB-DL.mkv",
+                &shorter[0],
+                &shorter,
+            ),
+            None
+        );
+        assert_eq!(
+            named_by(
+                &title,
+                &renamed("Lantern Cove", "S01E06", "Blackwater Lake"),
+                &shorter[0],
+                &shorter,
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn a_name_sharing_the_resolved_titles_first_words_is_not_checked() {
+        let title = series("Lantern Cove", scryer_domain::MediaFacet::Series);
+        let episodes = [
+            episode("1", "6", None, None, "Harbor Lights at Dawn"),
+            episode("1", "7", None, None, "Lights Revisited"),
+        ];
+        let resolved = &episodes[0];
+        let file = "/downloads/Lantern.Cove.S01E06.Harbor.Lights.Revisited.1080p.WEB-DL.mkv";
+        assert_eq!(
+            episode_title_words_to_check(&title, Path::new(file), resolved),
+            None
+        );
+        let file = renamed("Lantern Cove", "S01E06", "Harbor Lights Revisited");
+        assert_eq!(
+            episode_title_words_to_check(&title, Path::new(&file), resolved),
+            None
+        );
+    }
+
+    #[test]
+    fn a_daily_show_is_never_held_for_its_guest_list() {
+        let title = series("Evening Desk", scryer_domain::MediaFacet::Series);
+        let episodes = [
+            episode("2024", "45", None, Some("2024-03-05"), "Guest Night"),
+            episode("2024", "52", None, Some("2024-03-14"), "Jane Roe and John Doe"),
+        ];
+        let resolved = &episodes[0];
+        assert_eq!(
+            named_by(
+                &title,
+                "/downloads/Evening.Desk.2024.03.05.Jane.Roe.and.John.Doe.1080p.WEB.mkv",
+                resolved,
+                &episodes,
+            ),
+            None
+        );
+        assert_eq!(
+            named_by(
+                &title,
+                &renamed("Evening Desk", "2024-03-05", "Jane Roe and John Doe"),
+                resolved,
+                &episodes,
+            ),
+            None
+        );
+        // The guest list alone would read as the other episode's title.
+        assert_eq!(
+            episode_title_names_another_episode(
+                &words("Jane Roe and John Doe"),
+                resolved,
+                &episodes
+            )
+            .map(|episode| episode.id.clone())
+            .as_deref(),
+            Some("ep-2024-52")
+        );
+    }
+
+    #[test]
+    fn an_absolute_numbered_anime_file_is_held_only_for_another_episodes_title() {
+        let title = series("Sample Tides", scryer_domain::MediaFacet::Anime);
+        let file = "/downloads/[Fixture] Sample Tides - 07 - Moonlit Harbor [1080p].mkv";
+        let own = [
+            episode("1", "7", Some("7"), None, "Moonlit Harbor"),
+            episode("1", "8", Some("8"), None, "Paper Lanterns Drift"),
+        ];
+        assert_eq!(named_by(&title, file, &own[0], &own), None);
+        let other = [
+            episode("1", "7", Some("7"), None, "Paper Lanterns Drift"),
+            episode("1", "8", Some("8"), None, "Moonlit Harbor"),
+        ];
+        assert_eq!(
+            named_by(&title, file, &other[0], &other).as_deref(),
+            Some("ep-1-8")
+        );
+        let titled_after_tags = "/downloads/[Fixture] Sample Tides - 07 [1080p] Moonlit Harbor.mkv";
+        assert_eq!(named_by(&title, titled_after_tags, &own[0], &own), None);
+        assert_eq!(
+            named_by(&title, titled_after_tags, &other[0], &other).as_deref(),
+            Some("ep-1-8")
+        );
+    }
 }

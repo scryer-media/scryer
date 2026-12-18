@@ -15169,6 +15169,8 @@ const cs: LocaleDictionary = {
     "Disk tohoto stahování už do knihovny umístil soubor filmu, takže se z něj žádný další titul nekopíruje. Soubor v knihovně zůstává zachován.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Toto stahování už tento film do knihovny umístilo, takže titul zkopírovaný z jeho disku nebyl importován znovu. Soubor v knihovně zůstal zachován.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Číslo souboru ukazuje na jednu epizodu, ale jeho název obsahuje název jiné epizody tohoto seriálu. Přiřaďte správnou epizodu v ručním importu.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Cílová složka se během umísťování souboru změnila, proto soubor nebyl přidán do knihovny. Import se zopakuje.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":

@@ -128,6 +128,10 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
 - `IMPORT_DESTINATION_PARENT_CHANGED`: the destination folder stopped
   resolving to the folder the import approved while the file was placed, so
   the placed file was not catalogued and the import is retried.
+- `IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE`: a file's number resolved to
+  one episode, but its name carries the title of exactly one other episode of
+  the series and not that episode's own, so it was not imported by number.
+  Operator assigns the correct episode in the manual import.
 - `IMPORT_DISC_*`: a movie download that is a Blu-ray disc folder is not
   imported directly. `IMPORT_DISC_REMUX_QUEUED`: the film is clear and the
   title's quality profile names a transcode profile, so a transcode job is

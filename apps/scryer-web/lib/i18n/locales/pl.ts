@@ -15486,6 +15486,8 @@ const pl: LocaleDictionary = {
     "Film z tej płyty ma Dolby Vision, ale Scryer nie potrafi ustalić, który strumień je zawiera, więc płyta nie została skopiowana. Przejrzyj ją w Imporcie ręcznym.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Film na tej płycie ma Dolby Vision, a profil transkodowania tytułu by je utracił: konwertuje tylko dźwięk albo koduje wideo z ustawieniami, które nie przenoszą Dolby Vision. Wybierz profil transkodowania, który koduje 10-bitowe AV1 przez SVT-AV1 lub libaom albo 10-bitowe HEVC przez x265, albo taki, który tylko kopiuje, lub przejrzyj go w ręcznym imporcie.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Numer pliku wskazuje jeden odcinek, ale jego nazwa zawiera tytuł innego odcinka tego serialu. Przypisz właściwy odcinek w imporcie ręcznym.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Folder docelowy zmienił się podczas umieszczania pliku, więc plik nie został dodany do biblioteki. Import zostanie ponowiony.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":

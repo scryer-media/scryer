@@ -15666,6 +15666,8 @@ const ro: LocaleDictionary = {
     "Filmul acestui disc are Dolby Vision, dar Scryer nu poate stabili ce flux îl conține, așa că discul nu a fost copiat. Revizuiește-l în Import manual.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Filmul de pe acest disc are Dolby Vision, iar profilul de transcodare al titlului l-ar pierde: convertește doar sunetul sau codifică video-ul cu setări care nu pot păstra Dolby Vision. Alege un profil de transcodare care codifică AV1 pe 10 biți cu SVT-AV1 sau libaom ori HEVC pe 10 biți cu x265, ori unul care doar copiază, sau revizuiește-l în importul manual.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Numărul fișierului indică un episod, dar numele său conține titlul altui episod al acestui serial. Atribuie episodul corect în importul manual.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Folderul de destinație s-a schimbat în timp ce fișierul era plasat, așa că fișierul nu a fost adăugat în bibliotecă. Importul se reîncearcă.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":

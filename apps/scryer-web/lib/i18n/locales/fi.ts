@@ -15313,6 +15313,8 @@ const fi: LocaleDictionary = {
     "Tämän levyn elokuvassa on Dolby Vision, mutta Scryer ei pysty päättelemään, mikä virta sitä kantaa, joten levyä ei kopioitu. Tarkista se Manuaalisessa tuonnissa.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Tämän levyn elokuvassa on Dolby Vision, ja nimikkeen transkoodausprofiili menettäisi sen: se muuntaa vain äänen tai koodaa videon asetuksilla, jotka eivät voi säilyttää Dolby Visionia. Valitse transkoodausprofiili, joka koodaa 10-bittistä AV1:tä SVT-AV1:llä tai libaomilla tai 10-bittistä HEVC:tä x265:llä, tai sellainen, joka vain kopioi, tai tarkista se manuaalisessa tuonnissa.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Tiedoston numero viittaa yhteen jaksoon, mutta sen nimessä on tämän sarjan toisen jakson nimi. Määritä oikea jakso manuaalisessa tuonnissa.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Kohdekansio muuttui tiedoston sijoittamisen aikana, joten tiedostoa ei lisätty kirjastoon. Tuontia yritetään uudelleen.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":

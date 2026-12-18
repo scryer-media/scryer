@@ -15385,6 +15385,8 @@ const nb: LocaleDictionary = {
     "Filmen på denne disken har Dolby Vision, men Scryer kan ikke se hvilken strøm som bærer det, så disken ble ikke kopiert. Gå gjennom den i Manuell import.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Filmen på denne platen har Dolby Vision, og omkodingsprofilen til tittelen ville mistet det: den konverterer bare lyden, eller den koder videoen med innstillinger som ikke kan bære Dolby Vision. Velg en omkodingsprofil som koder 10-biters AV1 med SVT-AV1 eller libaom eller 10-biters HEVC med x265, eller en som bare kopierer, eller gå gjennom den i manuell import.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Filens nummer peker på én episode, men navnet inneholder tittelen på en annen episode i denne serien. Tildel riktig episode i manuell import.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Målmappen endret seg mens filen ble plassert, så filen ble ikke lagt til i biblioteket. Importen forsøkes på nytt.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":

@@ -15111,6 +15111,8 @@ const tr: LocaleDictionary = {
     "Bu diskin filminde Dolby Vision var, ancak Scryer hangi akışın onu taşıdığını belirleyemiyor, bu yüzden disk kopyalanmadı. Elle içe aktarmada inceleyin.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Bu diskteki filmde Dolby Vision var ve başlığın dönüştürme profili onu kaybeder: yalnızca sesi dönüştürür ya da videoyu Dolby Vision'ı taşıyamayan ayarlarla kodlar. SVT-AV1 veya libaom ile 10 bit AV1 ya da x265 ile 10 bit HEVC kodlayan bir dönüştürme profili, yalnızca kopyalayan bir profil seçin veya Elle içe aktarmada inceleyin.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Dosyanın numarası bir bölümü gösteriyor, ancak adı bu dizinin başka bir bölümünün başlığını taşıyor. Doğru bölümü manuel içe aktarmada atayın.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "Dosya yerleştirilirken hedef klasör değişti, bu yüzden dosya kitaplığa eklenmedi. İçe aktarma yeniden denenecek.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":

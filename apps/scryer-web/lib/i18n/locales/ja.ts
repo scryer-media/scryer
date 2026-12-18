@@ -15360,6 +15360,8 @@ const ja: LocaleDictionary = {
     "このダウンロードのディスクはすでに映画ファイルをライブラリに配置しているため、ほかのタイトルはコピーされません。ライブラリのファイルはそのまま残されます。",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "このダウンロードはすでにこの映画をライブラリに配置しているため、ディスクからコピーしたタイトルは再度インポートされませんでした。ライブラリのファイルはそのまま残されています。",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "ファイルの番号はあるエピソードを示していますが、ファイル名にはこのシリーズの別のエピソードのタイトルが含まれています。手動インポートで正しいエピソードを割り当ててください。",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "ファイルの配置中に保存先フォルダーが変わったため、ファイルはライブラリに追加されませんでした。インポートは再試行されます。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":

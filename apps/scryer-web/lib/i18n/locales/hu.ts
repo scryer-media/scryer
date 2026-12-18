@@ -15376,6 +15376,8 @@ const hu: LocaleDictionary = {
     "A lemez filmje Dolby Visiont tartalmaz, de a Scryer nem tudja megállapítani, melyik stream hordozza, ezért a lemez nem lett átmásolva. Ellenőrizze a Kézi importálásban.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "A lemez filmje Dolby Visiont tartalmaz, és a cím átkódolási profilja elveszítené: csak a hangot alakítja át, vagy olyan beállításokkal kódolja a videót, amelyek nem tudják megőrizni a Dolby Visiont. Válasszon olyan átkódolási profilt, amely 10 bites AV1-et kódol SVT-AV1-gyel vagy libaommal, vagy 10 bites HEVC-t x265-tel, vagy olyat, amely csak másol, vagy ellenőrizze a kézi importálásban.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "A fájl száma egy epizódra mutat, de a neve a sorozat egy másik epizódjának címét tartalmazza. Rendeld hozzá a helyes epizódot a kézi importálásban.",
   "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
     "A célmappa megváltozott a fájl elhelyezése közben, ezért a fájl nem került be a könyvtárba. Az importálás újra lefut.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
