@@ -259,6 +259,7 @@ mod ebml;
 mod edges;
 mod error;
 mod grid;
+mod image_track;
 mod job;
 mod join;
 mod pgs;
@@ -301,6 +302,9 @@ pub use error::{
     RecordFault, TrackMismatch, reasons,
 };
 pub use grid::{AudioGrid, GridFailure, GridLimits, audio_grid};
+pub use image_track::{
+    ImageCodec, ImageTrackError, ImageTrackRead, MAX_VOBSUB_HEADER_BYTES, image_track_stage,
+};
 pub use job::{
     AppendPlan, Boundary, ChapterMark, Connection, DolbyVisionLayers, InputSource, JoinJob,
     JoinLimits, MetadataInput, OutputTrack, PlayItem, SeamTolerance, SidePiece, Ticks45k,
