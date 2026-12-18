@@ -50,7 +50,10 @@ import { authenticateWithPlexPin } from "@/lib/utils/plex-oauth";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { cn } from "@/lib/utils";
 import { getRuntimeBackendUrl } from "@/lib/runtime-config";
-import { oidcRefusalKey } from "@/lib/utils/oidc-refusal-keys";
+import {
+  oidcRefusalKey,
+  oidcRefusalReason,
+} from "@/lib/utils/oidc-refusal-keys";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 type LoginMethod = "password" | "jellyfin" | "emby" | null;
@@ -104,18 +107,6 @@ function readSingleSignOnFragment(): URLSearchParams | null {
     `${window.location.pathname}${window.location.search}`,
   );
   return values;
-}
-
-function graphQlErrorReason(error: unknown): string | null {
-  const errors = (
-    error as {
-      graphQLErrors?: Array<{ extensions?: { reason?: unknown } }>;
-    } | null
-  )?.graphQLErrors;
-  const reason = errors?.find(
-    (entry) => typeof entry.extensions?.reason === "string",
-  )?.extensions?.reason;
-  return typeof reason === "string" ? reason : null;
 }
 
 function connectionOptionLabel(connection: { displayName: string }): string {
@@ -557,14 +548,14 @@ export default function LoginPage() {
         if (cancelled) return;
         if (error) {
           // The sign-in button stays hidden; a claim link says why.
-          setOidcClaimRefusal(graphQlErrorReason(error) ?? "UNKNOWN");
+          setOidcClaimRefusal(oidcRefusalReason(error) ?? "UNKNOWN");
           return;
         }
         setSingleSignOn(data?.singleSignOnSignIn ?? null);
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setOidcClaimRefusal(graphQlErrorReason(err) ?? "UNKNOWN");
+          setOidcClaimRefusal(oidcRefusalReason(err) ?? "UNKNOWN");
         }
       });
     return () => {
@@ -589,7 +580,7 @@ export default function LoginPage() {
         singleSignOnStartUrl({ ticket: data.startOidcClaim }),
       );
     } catch (err) {
-      setOidcClaimRefusal(graphQlErrorReason(err) ?? "UNKNOWN");
+      setOidcClaimRefusal(oidcRefusalReason(err) ?? "UNKNOWN");
       setSingleSignOnBusy(false);
     }
   }, []);
@@ -637,7 +628,7 @@ export default function LoginPage() {
         adoptCompletedLogin(result);
       } catch (err) {
         if (!beginLoginVerification(err)) {
-          showRefusal(graphQlErrorReason(err) ?? "UNKNOWN");
+          showRefusal(oidcRefusalReason(err) ?? "UNKNOWN");
         }
       } finally {
         setSingleSignOnBusy(false);

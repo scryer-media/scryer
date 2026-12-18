@@ -51,7 +51,10 @@ import {
 } from "@/lib/graphql/queries";
 import { hasGraphQlErrorReason } from "@/lib/graphql/error-message";
 import { getRuntimeBackendUrl } from "@/lib/runtime-config";
-import { oidcRefusalKey } from "@/lib/utils/oidc-refusal-keys";
+import {
+  oidcRefusalKey,
+  oidcRefusalReason,
+} from "@/lib/utils/oidc-refusal-keys";
 import { shouldLoadProfilePasskeys } from "@/lib/utils/profile-passkey-gate";
 import {
   VISIBLE_EXTERNAL_ACCOUNT_PROVIDERS,
@@ -277,6 +280,10 @@ export function SettingsProfileContainer({ userId, username }: Props) {
   });
   const [linkAccountBusy, setLinkAccountBusy] = useState(false);
   const [oidcLinkBusy, setOidcLinkBusy] = useState(false);
+  const [oidcLinkFailure, setOidcLinkFailure] = useState<{
+    reason: string;
+    message: string;
+  } | null>(null);
   const [singleSignOnName, setSingleSignOnName] = useState<string | null>(null);
   const [linkAccountError, setLinkAccountError] = useState<string | null>(null);
   // The selected connection's accounts, keyed by the connection they were
@@ -1308,6 +1315,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
 
   const handleStartOidcLink = useCallback(async () => {
     setOidcLinkBusy(true);
+    setOidcLinkFailure(null);
     try {
       const { data, error } = await client
         .mutation<{ startOidcLink?: string }>(startOidcLinkMutation, {})
@@ -1336,47 +1344,63 @@ export function SettingsProfileContainer({ userId, username }: Props) {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const fragment = new URLSearchParams(
-      window.location.hash.replace(/^#/, ""),
-    );
-    const query = new URLSearchParams(window.location.search);
-    const code = fragment.get("oidc_link");
-    const refusal = query.get("oidc_error");
-    if (!code && !refusal) return;
-    query.delete("oidc_error");
-    const search = query.toString();
-    // The code is a single-use secret; keep it out of the history entry.
-    window.history.replaceState(
-      window.history.state,
-      "",
-      `${window.location.pathname}${search ? `?${search}` : ""}`,
-    );
-    if (refusal) {
-      setGlobalStatus(t(oidcRefusalKey(refusal)), { level: "ERROR" });
-      return;
-    }
-    if (!code) return;
-    // The provider confirmed who this is; the link is written only now,
-    // for the person signed in here.
-    void client
-      .mutation<{ completeOidcLink?: boolean }>(completeOidcLinkMutation, {
-        code,
-      })
-      .toPromise()
-      .then(({ data, error }) => {
-        if (error || !data?.completeOidcLink) {
-          throw error ?? new Error("link could not complete");
-        }
-        setGlobalStatus(t("sso.linked"));
-        void loadLinkedAccounts();
-      })
-      .catch((error: unknown) => {
-        setGlobalStatus(
-          userFacingGraphQlErrorMessage(error, t("sso.linkFailed"), t),
-          { level: "ERROR" },
-        );
-      });
-    // Reading the fragment clears it, so a later run finds nothing to do.
+    // The provider can send the browser back to this page while it is already
+    // open, so the address is read on arrival and on every fragment change.
+    const readReturn = () => {
+      const fragment = new URLSearchParams(
+        window.location.hash.replace(/^#/, ""),
+      );
+      const query = new URLSearchParams(window.location.search);
+      const code = fragment.get("oidc_link");
+      const refusal = query.get("oidc_error");
+      if (!code && !refusal) return;
+      query.delete("oidc_error");
+      const search = query.toString();
+      // The code is a single-use secret; keep it out of the history entry.
+      // Clearing it here also means a later read finds nothing to do.
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${window.location.pathname}${search ? `?${search}` : ""}`,
+      );
+      if (refusal) {
+        const message = t(oidcRefusalKey(refusal));
+        setOidcLinkFailure({ reason: refusal, message });
+        setGlobalStatus(message, { level: "ERROR" });
+        return;
+      }
+      if (!code) return;
+      setOidcLinkFailure(null);
+      // The provider confirmed who this is; the link is written only now,
+      // for the person signed in here.
+      void client
+        .mutation<{ completeOidcLink?: boolean }>(completeOidcLinkMutation, {
+          code,
+        })
+        .toPromise()
+        .then(({ data, error }) => {
+          if (error || !data?.completeOidcLink) {
+            throw error ?? new Error("link could not complete");
+          }
+          setGlobalStatus(t("sso.linked"));
+          void loadLinkedAccounts();
+        })
+        .catch((error: unknown) => {
+          const message = userFacingGraphQlErrorMessage(
+            error,
+            t("sso.linkFailed"),
+            t,
+          );
+          setOidcLinkFailure({
+            reason: oidcRefusalReason(error) ?? "UNKNOWN",
+            message,
+          });
+          setGlobalStatus(message, { level: "ERROR" });
+        });
+    };
+    readReturn();
+    window.addEventListener("hashchange", readReturn);
+    return () => window.removeEventListener("hashchange", readReturn);
   }, [client, loadLinkedAccounts, setGlobalStatus, t]);
 
   useEffect(() => {
@@ -1927,6 +1951,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         onUnlinkExternalAccount={handleUnlinkExternalAccount}
         singleSignOnName={singleSignOnName}
         oidcLinkBusy={oidcLinkBusy}
+        oidcLinkFailure={oidcLinkFailure}
         onStartOidcLink={() => void handleStartOidcLink()}
       />
       {userId ? <ProfileListAccounts key={userId} /> : null}

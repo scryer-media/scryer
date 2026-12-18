@@ -153,6 +153,8 @@ type Props = {
   onUnlinkExternalAccount: (id: string) => void;
   singleSignOnName?: string | null;
   oidcLinkBusy?: boolean;
+  /** Why the last single sign-on link did not complete. */
+  oidcLinkFailure?: { reason: string; message: string } | null;
   onStartOidcLink?: () => void;
 };
 
@@ -323,6 +325,7 @@ export function SettingsProfileSection({
   onUnlinkExternalAccount,
   singleSignOnName = null,
   oidcLinkBusy = false,
+  oidcLinkFailure = null,
   onStartOidcLink,
 }: Props) {
   const t = useTranslate();
@@ -1069,6 +1072,16 @@ export function SettingsProfileSection({
               </Button>
             ) : null}
           </div>
+          {oidcLinkFailure ? (
+            <p
+              id="settings-profile-link-oidc-error"
+              role="alert"
+              data-reason={oidcLinkFailure.reason}
+              className="text-sm text-destructive"
+            >
+              {oidcLinkFailure.message}
+            </p>
+          ) : null}
         </div>
 
         {linkingProvider === "JELLYFIN" ? (

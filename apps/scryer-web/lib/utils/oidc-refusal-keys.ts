@@ -55,3 +55,16 @@ export const OIDC_REFUSAL_CODES: Readonly<Record<string, string>> = {
 export function oidcRefusalKey(reason: string): string {
   return OIDC_REFUSAL_KEYS[reason] ?? "sso.signInFailed";
 }
+
+/** The reason the server named for a failed request, when it named one. */
+export function oidcRefusalReason(error: unknown): string | null {
+  const errors = (
+    error as {
+      graphQLErrors?: Array<{ extensions?: { reason?: unknown } }>;
+    } | null
+  )?.graphQLErrors;
+  const reason = errors?.find(
+    (entry) => typeof entry.extensions?.reason === "string",
+  )?.extensions?.reason;
+  return typeof reason === "string" ? reason : null;
+}
