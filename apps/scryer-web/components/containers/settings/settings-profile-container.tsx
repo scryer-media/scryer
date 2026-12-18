@@ -903,8 +903,10 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         return;
       }
       setLinkedAccounts(
-        (result.data?.linkedAccounts ?? []).filter((account) =>
-          isVisibleExternalAccountProvider(account.provider),
+        (result.data?.linkedAccounts ?? []).filter(
+          (account) =>
+            account.provider === "OIDC" ||
+            isVisibleExternalAccountProvider(account.provider),
         ),
       );
     } catch (error) {
