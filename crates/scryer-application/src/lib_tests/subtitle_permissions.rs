@@ -4008,6 +4008,8 @@ async fn an_adjusted_subtitle_is_kept_from_downloads_and_discovery_but_stays_man
     assert_neighbours_kept(&neighbours);
 }
 
+// The sync engine runs only with media analysis built in.
+#[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
 async fn applying_a_resync_puts_the_engine_result_in_place_and_marks_it_synced() {
     const RESYNCED: &[u8] = b"1\n00:00:00,500 --> 00:00:01,500\nSynthetic line\n";
@@ -4201,6 +4203,8 @@ async fn applying_needs_manage_subtitles_on_the_library() {
 
 /// An apply writes only what was previewed: a result that differs from the
 /// preview is refused and nothing is touched.
+// The sync engine runs only with media analysis built in.
+#[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
 async fn an_apply_that_would_write_something_other_than_the_preview_is_refused() {
     const PREVIEWED: &[u8] = b"1\n00:00:00,500 --> 00:00:01,500\nSynthetic line\n";
