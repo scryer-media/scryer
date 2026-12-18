@@ -4776,6 +4776,7 @@ async fn execute_manual_import_with_release_evidence_inner(
             &bad_files,
             mapping_profile_slot,
             false,
+            false,
         )
         .await
         {

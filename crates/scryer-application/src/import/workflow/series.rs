@@ -138,7 +138,7 @@ async fn import_series_download(
     let mut imported_link_type: Option<scryer_domain::ImportStrategy> = None;
     let expected_episode_ids =
         expected_episode_ids_for_completed_download(app, title, release_evidence).await;
-    let pack_plan = build_episode_pack_import_plan(
+    let (pack_plan, season_episode_counts) = build_episode_pack_import_plan(
         app,
         title,
         release_evidence,
@@ -207,6 +207,7 @@ async fn import_series_download(
             video_file_count,
             a_video_names_an_episode,
             several_episode_videos,
+            &season_episode_counts,
             &mut blocklist_ledger,
             &placed_files,
             &bad_files,
@@ -1997,6 +1998,7 @@ async fn import_single_episode_file(
     video_file_count: usize,
     a_video_names_an_episode: bool,
     several_episode_videos: bool,
+    season_episode_counts: &RegularSeasonEpisodeCounts,
     blocklist_ledger: &mut DownloadBlocklistLedger,
     placed_files: &DownloadPlacedFiles,
     bad_files: &crate::post_download_gate::TitleBadFiles,
@@ -2499,6 +2501,16 @@ async fn import_single_episode_file(
     } else {
         crate::post_download_gate::RuntimeSampleValidationMode::EnforceAutomatic
     };
+    // A member of a pack plan, or one of several episode videos.
+    let pack_member = planned_pack_import || several_episode_videos;
+    // A pack with fewer videos than the season has episodes may carry two
+    // episodes per file under single-episode names; such a file is held when
+    // it runs well past one episode, never mapped to a second one.
+    let short_pack_single_episode = season_episode_counts.short_pack_single_episode(
+        pack_member,
+        &target_episodes,
+        video_file_count,
+    );
     let outcome = execute_resolved_episode_import(
         app,
         actor,
@@ -2530,8 +2542,8 @@ async fn import_single_episode_file(
         placed_files,
         bad_files,
         release_evidence.profile_slot(),
-        // A member of a pack plan, or one of several episode videos.
-        planned_pack_import || several_episode_videos,
+        pack_member,
+        short_pack_single_episode,
     )
     .await?;
 
