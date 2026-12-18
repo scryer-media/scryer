@@ -149,6 +149,10 @@ async fn execute_resolved_episode_import(
     // The quality profile of the title the file is imported for. Only files
     // kept for it are incumbents, replaced or completed.
     profile_slot: &scryer_domain::ProfileSlot,
+    // The file is one of several videos in an automatic download: a member
+    // the archival cap refuses leaves its episodes to the library copy
+    // instead of holding the whole download.
+    pack_member: bool,
 ) -> AppResult<EpisodeImportOutcome> {
     // One file for several episodes is named the way rename names a file
     // linked to all of them, so a rename right after the import changes
@@ -839,6 +843,7 @@ async fn execute_resolved_episode_import(
             rejection,
             disposition,
             better_library_copy,
+            capped_library_copy,
             blocklist,
         } => {
             // Losing to a file an earlier pass of this same download placed
@@ -903,6 +908,29 @@ async fn execute_resolved_episode_import(
                     message: rejection.message,
                     reason_code,
                     skip_reason: rejection.skip_reason,
+                    episode_ids: target_episode_ids.clone(),
+                    already_present_destination: None,
+                    declared_extent: None,
+                });
+            }
+            if pack_member
+                && let Some(copy) = capped_library_copy.as_ref()
+                && library_copy_holds_episodes(copy, &existing_incumbents, &target_episode_ids)
+                    .await
+            {
+                // A pack admitted for its missing members also carries the
+                // episodes the library holds. The archival cap keeps those
+                // library files, so the member settles as already present,
+                // like one that lost the comparison, with the cap's code as
+                // its reason. Nothing blocks the release and the member's
+                // source stays where it is. It is not counted as refused: a
+                // pack that imports nothing else is not failed for it.
+                return Ok(EpisodeImportOutcome::Skipped {
+                    refused: false,
+                    blocklist: None,
+                    message: rejection.message,
+                    reason_code,
+                    skip_reason: Some(ImportSkipReason::AlreadyImported),
                     episode_ids: target_episode_ids.clone(),
                     already_present_destination: None,
                     declared_extent: None,

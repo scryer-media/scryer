@@ -2894,6 +2894,8 @@ async fn import_movie_download(
             rejection,
             disposition,
             better_library_copy,
+            // A film is one file: the archival cap holds it for the operator.
+            capped_library_copy: _,
             blocklist,
         } => {
             let (rejection, disposition, blocklist) = refusal_against_own_placed_file(
@@ -3921,6 +3923,8 @@ async fn import_series_movie_download(
             rejection,
             disposition,
             better_library_copy,
+            // A film is one file: the archival cap holds it for the operator.
+            capped_library_copy: _,
             blocklist,
         } => {
             let (rejection, disposition, blocklist) = refusal_against_own_placed_file(
