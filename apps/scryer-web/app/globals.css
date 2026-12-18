@@ -1615,8 +1615,7 @@ body {
 .fc-scryer .fc-scryer-event-monitoring-icon.is-unmonitored {
   color: var(--scry-danger-text);
 }
-/* On the card's colours the thin icon washes out: a soft shadow behind it, a
-   heavier line and a stronger colour, on every screen size. */
+/* On the card's colours the thin icon washes out: a soft shadow behind it. */
 .fc-scryer .fc-scryer-event-monitoring-icon {
   background: radial-gradient(
     closest-side,
@@ -1627,15 +1626,6 @@ body {
   border-radius: 50%;
   margin: -3px -4px -4px;
   padding: 4px;
-}
-.fc-scryer .fc-scryer-event-monitoring-icon svg {
-  stroke-width: 2.75;
-}
-.fc-scryer .fc-scryer-event-monitoring-icon.is-monitored {
-  color: #3dff9a;
-}
-.fc-scryer .fc-scryer-event-monitoring-icon.is-unmonitored {
-  color: #ff5a5f;
 }
 .fc-scryer .fc-scryer-event-title {
   color: #fff;
