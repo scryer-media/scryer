@@ -2263,13 +2263,14 @@ impl AppUseCase {
             subtitle_paths.push(subtitle.file_path);
         }
         if !in_subs_folder.is_empty() {
-            // One read for the title: a `Subs` folder is inside the title's
-            // own folder, so only its rows can share a file there.
+            // One read of the rows recorded at those paths, for any media
+            // file of any title.
+            let paths = in_subs_folder.iter().cloned().collect::<Vec<_>>();
             let shared = self
                 .services
                 .workflow
                 .subtitle_downloads
-                .list_for_title(&media_file.title_id)
+                .list_for_file_paths(&media_file.title_id, &paths)
                 .await?
                 .into_iter()
                 .filter(|row| row.media_file_id != media_file.id)

@@ -16957,6 +16957,25 @@ pub trait SubtitleDownloadRepository: Send + Sync {
         }
         Ok(downloads)
     }
+    /// The subtitles recorded at these paths, for any media file. SQL stores
+    /// read them by path; the default reads `title_id`'s, where the paths of
+    /// a title's own folder are recorded.
+    async fn list_for_file_paths(
+        &self,
+        title_id: &str,
+        file_paths: &[String],
+    ) -> AppResult<Vec<scryer_domain::SubtitleDownload>> {
+        if file_paths.is_empty() {
+            return Ok(Vec::new());
+        }
+        let wanted = file_paths.iter().collect::<std::collections::HashSet<_>>();
+        Ok(self
+            .list_for_title(title_id)
+            .await?
+            .into_iter()
+            .filter(|download| wanted.contains(&download.file_path))
+            .collect())
+    }
 }
 
 /// Subtitle language profiles, which profile each library and title uses,

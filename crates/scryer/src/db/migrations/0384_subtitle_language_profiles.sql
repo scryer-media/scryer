@@ -108,3 +108,8 @@ CREATE TABLE subtitle_missing_rebuilds (
 
 INSERT INTO subtitle_missing_rebuilds (scope, library_id, after_title_id, version)
 VALUES ('all', NULL, NULL, 0);
+
+-- The subtitles recorded at a path, for any media file: deleting a video
+-- keeps a subtitle in its Subs folder that another file still records.
+CREATE INDEX idx_subtitle_downloads_file_path
+    ON subtitle_downloads(file_path);
