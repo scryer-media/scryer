@@ -1526,6 +1526,10 @@ pub struct SetPrimaryMovieFileInput {
     pub title_id: ID,
     /// Media-file identity to make primary.
     pub file_id: ID,
+    /// Episode the file becomes primary for. A file that holds several
+    /// episodes takes its role per episode; without it, the file's first
+    /// linked episode is used.
+    pub episode_id: Option<ID>,
 }
 
 #[derive(InputObject)]

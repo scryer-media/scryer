@@ -4928,7 +4928,7 @@ async fn movie_title_scan_preserves_user_selected_primary() {
         })
         .await
         .expect("seed selected file");
-    app.set_primary_movie_file(&user, &title.id, &selected_id)
+    app.set_primary_movie_file(&user, &title.id, &selected_id, None)
         .await
         .expect("select primary file");
 

@@ -192,6 +192,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "此媒体文件已有删除作业正在执行。",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "找不到媒体文件。",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "此文件不包含该集。",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "中继数据语言必须是 eng、spa、fra、deu、ita、por、kor、zho、jpn、nld、ces 或 rus 之一。",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

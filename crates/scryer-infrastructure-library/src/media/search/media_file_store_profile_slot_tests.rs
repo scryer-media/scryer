@@ -352,6 +352,125 @@ async fn a_multi_episode_upgrade_inherits_the_role_of_every_file_it_replaces() {
     );
 }
 
+/// A two-episode replacement for a single-episode primary is also primary
+/// for its other episode when that episode has no primary in its quality
+/// profile. Another quality profile's primary there keeps its role.
+#[tokio::test]
+async fn a_multi_episode_upgrade_is_primary_for_an_episode_it_fills() {
+    let (services, store) = services().await;
+    let main = ProfileSlot::main();
+    // A season, so the episodes are scopes acquisition can find missing.
+    sqlx::query(
+        "INSERT INTO collections (id, title_id, collection_type, collection_index, created_at)
+         VALUES ('collection-dual-1', ?, 'season', '1', '2026-01-01T00:00:00Z')",
+    )
+    .bind(SERIES)
+    .execute(services.pool())
+    .await
+    .expect("season should insert");
+    sqlx::query(
+        "UPDATE episodes SET collection_id = 'collection-dual-1', monitored = 1
+          WHERE title_id = ?",
+    )
+    .bind(SERIES)
+    .execute(services.pool())
+    .await
+    .expect("episodes should join the season");
+    // The reads acquisition derives its wanted episodes from: the main
+    // profile's search candidates (respecting title monitoring, as the
+    // background walk does) and the plain missing-scope sweep.
+    let missing_episodes = || async {
+        let mut by_read = Vec::new();
+        for candidates in [
+            store
+                .list_missing_scope_candidates_for_search(Some(SERIES), true, true)
+                .await
+                .expect("search candidates should load"),
+            store
+                .list_missing_scope_candidates_for_title(Some(SERIES))
+                .await
+                .expect("missing scopes should load"),
+        ] {
+            let mut ids = candidates
+                .episodes
+                .into_iter()
+                .map(|candidate| candidate.episode_id)
+                .collect::<Vec<_>>();
+            ids.sort();
+            by_read.push(ids);
+        }
+        assert_eq!(by_read[0], by_read[1], "both reads agree");
+        by_read.remove(0)
+    };
+    let main_a = add_episode_file(&store, "main-a", &main, &[1]).await;
+    let uhd_b = add_episode_file(&store, "uhd-b", &uhd(), &[2]).await;
+    for (number, primary) in [(1, &main_a), (2, &uhd_b)] {
+        store
+            .set_media_file_roles_for_episode(SERIES, &episode(number), primary, &[])
+            .await
+            .expect("each file is its episode's primary");
+    }
+
+    let replacement = add_episode_file(&store, "main-r-staged", &main, &[1, 2]).await;
+    // Only another quality profile holds episode 2: the main one misses it.
+    assert_eq!(missing_episodes().await, vec![episode(2)]);
+    store
+        .replace_media_file_for_upgrade(&main_a, &replacement, &path_of("main-r"), &[])
+        .await
+        .expect("the replacement takes over");
+    assert_eq!(
+        episode_roles(&services, 1).await,
+        vec![row(&replacement, "primary", &main)]
+    );
+    assert_eq!(
+        episode_roles(&services, 2).await,
+        sorted(vec![
+            row(&replacement, "primary", &main),
+            row(&uhd_b, "primary", &uhd()),
+        ])
+    );
+    assert!(
+        missing_episodes().await.is_empty(),
+        "an episode the upgrade filled is not missing"
+    );
+    // The replacement holds a primary link, so its title role is primary.
+    let title_role: String = sqlx::query_scalar("SELECT role FROM media_files WHERE id = ?")
+        .bind(&replacement)
+        .fetch_one(services.pool())
+        .await
+        .expect("replacement role");
+    assert_eq!(title_role, "primary");
+}
+
+/// An episode that already has a primary in the replacement's quality
+/// profile, from a file the upgrade does not replace, keeps it.
+#[tokio::test]
+async fn a_multi_episode_upgrade_leaves_a_primary_it_does_not_replace() {
+    let (services, store) = services().await;
+    let main = ProfileSlot::main();
+    let main_a = add_episode_file(&store, "main-a", &main, &[1]).await;
+    let main_b = add_episode_file(&store, "main-b", &main, &[2]).await;
+    for (number, primary) in [(1, &main_a), (2, &main_b)] {
+        store
+            .set_media_file_roles_for_episode(SERIES, &episode(number), primary, &[])
+            .await
+            .expect("each file is its episode's primary");
+    }
+
+    let replacement = add_episode_file(&store, "main-r-staged", &main, &[1, 2]).await;
+    store
+        .replace_media_file_for_upgrade(&main_a, &replacement, &path_of("main-r"), &[])
+        .await
+        .expect("the replacement takes over");
+    assert_eq!(
+        episode_roles(&services, 2).await,
+        sorted(vec![
+            row(&main_b, "primary", &main),
+            row(&replacement, "additional", &main),
+        ])
+    );
+}
+
 /// A replaced file keeps its role for an episode the replacement does not
 /// hold.
 #[tokio::test]

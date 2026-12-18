@@ -752,6 +752,8 @@ const fi: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "Tämän mediatiedoston poisto on jo käynnissä.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Mediatiedostoa ei löytynyt.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Tämä tiedosto ei sisällä kyseistä jaksoa.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Metatietojen kielen on oltava jokin seuraavista: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces tai rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

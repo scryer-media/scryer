@@ -756,8 +756,9 @@ impl TitleMutations {
         let actor = actor_from_ctx(ctx)?;
         let title_id = input.title_id.to_string();
         let file_id = input.file_id.to_string();
+        let episode_id = input.episode_id.map(|id| id.to_string());
         let title = app
-            .set_primary_movie_file(&actor, &title_id, &file_id)
+            .set_primary_movie_file(&actor, &title_id, &file_id, episode_id.as_deref())
             .await
             .map_err(to_gql_error)?;
         Ok(from_title(&app, title))

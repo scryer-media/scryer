@@ -228,7 +228,10 @@ type Props = {
   onRequestDeleteTitle?: () => void;
   deleteLoading?: boolean;
   onDeleteFile?: (fileId: string) => void;
-  onMakePrimaryFile?: (fileId: string) => Promise<void> | void;
+  onMakePrimaryFile?: (
+    fileId: string,
+    episodeId?: string,
+  ) => Promise<void> | void;
   onAssignFileToEpisode?: (fileId: string) => void;
   primaryMovieFileUpdatingId?: string | null;
   /**

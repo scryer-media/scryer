@@ -762,6 +762,8 @@ const hu: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "Ennél a médiafájlnál már fut egy törlés.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "A médiafájl nem található.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Ez a fájl nem tartalmazza azt az epizódot.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "A metaadatok nyelve a következők egyike lehet: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces vagy rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

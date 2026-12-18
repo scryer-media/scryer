@@ -229,6 +229,8 @@ const pt_BR: LocaleDictionary = {
     "Já há uma exclusão em andamento para este arquivo de mídia.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "O arquivo de mídia não foi encontrado.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Este arquivo não contém esse episódio.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "O idioma dos metadados deve ser eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces ou rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

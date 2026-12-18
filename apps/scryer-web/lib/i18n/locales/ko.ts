@@ -224,6 +224,8 @@ const ko: LocaleDictionary = {
     "이 미디어 파일의 삭제가 이미 진행 중입니다.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "미디어 파일을 찾을 수 없습니다.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "이 파일에는 해당 에피소드가 없습니다.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "메타데이터 언어는 eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces, rus 중 하나여야 합니다.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

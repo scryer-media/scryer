@@ -776,6 +776,8 @@ const el: LocaleDictionary = {
     "Εκτελείται ήδη διαγραφή για αυτό το αρχείο πολυμέσων.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "Δεν βρέθηκε το αρχείο πολυμέσων.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Αυτό το αρχείο δεν περιέχει αυτό το επεισόδιο.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Η γλώσσα μεταδεδομένων πρέπει να είναι μία από τις eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces ή rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

@@ -745,6 +745,8 @@ const tr: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "Bu medya dosyası için zaten bir silme çalışıyor.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Medya dosyası bulunamadı.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Bu dosya o bölümü içermiyor.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Üst veri dili şunlardan biri olmalıdır: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces veya rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

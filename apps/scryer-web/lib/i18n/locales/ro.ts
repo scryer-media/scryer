@@ -771,6 +771,8 @@ const ro: LocaleDictionary = {
     "O ștergere rulează deja pentru acest fișier media.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "Fișierul media nu a fost găsit.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Acest fișier nu conține acel episod.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Limba metadatelor trebuie să fie una dintre eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces sau rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

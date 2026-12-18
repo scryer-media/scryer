@@ -227,6 +227,8 @@ const it: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "È già in corso un'eliminazione per questo file multimediale.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "File multimediale non trovato.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Questo file non contiene quell'episodio.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "La lingua dei metadati deve essere una tra eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces o rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

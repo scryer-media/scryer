@@ -610,7 +610,7 @@ async fn set_primary_movie_file_promotes_selected_and_demotes_same_folder_files(
         .await
         .expect("insert polluted out-of-folder file");
 
-    app.set_primary_movie_file(&user, &title.id, &new_primary_id)
+    app.set_primary_movie_file(&user, &title.id, &new_primary_id, None)
         .await
         .expect("promote primary movie file");
 
@@ -705,7 +705,7 @@ async fn set_primary_movie_file_inside_an_added_profile_leaves_mains_roles_alone
     )
     .await;
 
-    app.set_primary_movie_file(&user, &title.id, &added_additional)
+    app.set_primary_movie_file(&user, &title.id, &added_additional, None)
         .await
         .expect("promote within the added profile");
 
@@ -821,7 +821,7 @@ async fn set_primary_movie_file_scopes_series_movie_promotion_to_linked_files() 
         .await
         .expect("insert unrelated primary");
 
-    app.set_primary_movie_file(&user, &title.id, &new_primary_id)
+    app.set_primary_movie_file(&user, &title.id, &new_primary_id, None)
         .await
         .expect("promote series movie primary file");
 
@@ -939,7 +939,7 @@ async fn set_primary_movie_file_scopes_episode_promotion_to_linked_files() {
         .await
         .expect("make the unrelated file its episode's primary");
 
-    app.set_primary_movie_file(&user, &title.id, &new_primary_id)
+    app.set_primary_movie_file(&user, &title.id, &new_primary_id, None)
         .await
         .expect("promote episode primary file");
 
@@ -960,6 +960,82 @@ async fn set_primary_movie_file_scopes_episode_promotion_to_linked_files() {
     assert_eq!(role_for(&new_primary_id), MediaFileRole::Primary);
     assert_eq!(role_for(&old_primary_id), MediaFileRole::Additional);
     assert_eq!(role_for(&unrelated_primary_id), MediaFileRole::Primary);
+}
+
+/// "Make primary" from an episode's panel applies to that episode, also for
+/// a file that holds several episodes and is listed first under another.
+#[tokio::test]
+async fn set_primary_movie_file_applies_to_the_named_episode_of_a_multi_episode_file() {
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    let (app, user, _) = bootstrap_with_cutoff_projection_state(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(StoredQualityProfileRepo::default()),
+        media_files,
+    );
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Double Episode Switch".into(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                tags: vec![],
+                external_ids: vec![],
+                min_availability: None,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create series title");
+    let store = &app.services.library.media_files;
+    let double_id = store
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: "/series/Double Episode Switch/Season 01/E01-E02.mkv".into(),
+            size_bytes: 2_000,
+            role: MediaFileRole::Additional,
+            ..Default::default()
+        })
+        .await
+        .expect("insert double-episode file");
+    for episode_id in ["episode-1", "episode-2"] {
+        store
+            .link_file_to_episode(&double_id, episode_id)
+            .await
+            .expect("link the double-episode file");
+    }
+    store
+        .set_media_file_roles_for_episode(&title.id, "episode-1", &double_id, &[])
+        .await
+        .expect("primary for the first episode");
+
+    app.set_primary_movie_file(&user, &title.id, &double_id, Some("episode-2"))
+        .await
+        .expect("make it primary for the second episode");
+    let role_for = |files: &[TitleMediaFile], episode_id: &str| {
+        files
+            .iter()
+            .find(|file| file.id == double_id && file.episode_id.as_deref() == Some(episode_id))
+            .map(|file| file.role)
+            .expect("episode role")
+    };
+    let files = store
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list files");
+    assert_eq!(role_for(&files, "episode-1"), MediaFileRole::Primary);
+    assert_eq!(role_for(&files, "episode-2"), MediaFileRole::Primary);
+
+    // An episode the file does not hold is refused.
+    let error = app
+        .set_primary_movie_file(&user, &title.id, &double_id, Some("episode-3"))
+        .await
+        .expect_err("the file does not hold that episode");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::catalog::MEDIA_FILE_NOT_LINKED_TO_EPISODE),
+        "{error:?}"
+    );
 }
 
 #[tokio::test]

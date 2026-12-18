@@ -227,6 +227,8 @@ const fr: LocaleDictionary = {
     "Une suppression est déjà en cours pour ce fichier multimédia.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "Le fichier multimédia est introuvable.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Ce fichier ne contient pas cet épisode.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "La langue des métadonnées doit être l'une des suivantes : eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces ou rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

@@ -756,6 +756,8 @@ const da: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "En sletning kører allerede for denne mediefil.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Mediefilen blev ikke fundet.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Denne fil indeholder ikke det afsnit.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Metadatasproget skal være et af eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces eller rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

@@ -761,6 +761,8 @@ const uk: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "Видалення цього медіафайлу вже триває.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Медіафайл не знайдено.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Цей файл не містить цього епізоду.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Мова метаданих має бути однією з: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces або rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

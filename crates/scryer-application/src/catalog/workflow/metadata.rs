@@ -1012,6 +1012,7 @@ impl AppUseCase {
         actor: &User,
         title_id: &str,
         file_id: &str,
+        episode_id: Option<&str>,
     ) -> AppResult<Title> {
         let title = self
             .services
@@ -1041,10 +1042,27 @@ impl AppUseCase {
             .media_files
             .list_media_files_for_title(&title.id)
             .await?;
+        // One row per episode a file holds: a file that holds several
+        // episodes takes its role for the episode the operator chose.
+        if !media_files.iter().any(|file| file.id == file_id) {
+            return Err(AppError::not_found_reason(
+                crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
+                format!("media file {file_id}"),
+            ));
+        }
         let selected_file = media_files
             .iter()
-            .find(|file| file.id == file_id)
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND, format!("media file {file_id}")))?;
+            .find(|file| {
+                file.id == file_id
+                    && episode_id
+                        .is_none_or(|episode_id| file.episode_id.as_deref() == Some(episode_id))
+            })
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    crate::error_reasons::catalog::MEDIA_FILE_NOT_LINKED_TO_EPISODE,
+                    "This file does not hold that episode.",
+                )
+            })?;
         if title.facet != MediaFacet::Movie {
             if let Some(episode_id) = selected_file.episode_id.as_deref() {
                 let additional_file_ids = media_files

@@ -229,6 +229,8 @@ const ja: LocaleDictionary = {
     "このメディアファイルの削除はすでに実行中です。",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "メディアファイルが見つかりませんでした。",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "このファイルにはそのエピソードが含まれていません。",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "メタデータの言語は eng、spa、fra、deu、ita、por、kor、zho、jpn、nld、ces、rus のいずれかである必要があります。",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

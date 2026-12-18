@@ -770,6 +770,8 @@ const pl: LocaleDictionary = {
     "Usuwanie tego pliku multimedialnego już trwa.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "Nie znaleziono pliku multimedialnego.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Ten plik nie zawiera tego odcinka.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Język metadanych musi być jednym z: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces lub rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

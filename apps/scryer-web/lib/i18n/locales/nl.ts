@@ -225,6 +225,8 @@ const nl: LocaleDictionary = {
     "Er loopt al een verwijdering voor dit mediabestand.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "Het mediabestand is niet gevonden.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Dit bestand bevat die aflevering niet.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "De metadatataal moet eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces of rus zijn.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

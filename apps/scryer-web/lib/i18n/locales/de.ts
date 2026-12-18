@@ -228,6 +228,8 @@ const de: LocaleDictionary = {
     "Für diese Mediendatei läuft bereits ein Löschvorgang.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "Die Mediendatei wurde nicht gefunden.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Diese Datei enthält diese Episode nicht.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Die Metadatensprache muss eine der folgenden sein: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces oder rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

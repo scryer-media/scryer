@@ -3692,6 +3692,28 @@ impl MediaFileRepository for MediaFileStore {
                     .iter()
                     .map(|row| row.text("episode_id"))
                     .collect::<AppResult<Vec<_>>>()?;
+                    // An episode the replacement also covers that has no
+                    // primary file in its quality profile is filled by this
+                    // import, so the replacement is primary there too, as a
+                    // fresh import would be.
+                    let empty_episode_ids = SqlRuntime::fetch_all(
+                        SqlExec::Tx(tx),
+                        "SELECT replacement_link.episode_id
+                           FROM file_episode_map replacement_link
+                          WHERE replacement_link.file_id = {}
+                            AND NOT EXISTS (
+                                SELECT 1 FROM file_episode_map primary_link
+                                 WHERE primary_link.episode_id = replacement_link.episode_id
+                                   AND primary_link.profile_slot = replacement_link.profile_slot
+                                   AND primary_link.role = 'primary'
+                            )",
+                        &[SqlArg::Text(replacement_file_id.clone())],
+                    )
+                    .await?
+                    .iter()
+                    .map(|row| row.text("episode_id"))
+                    .collect::<AppResult<Vec<_>>>()?;
+                    primary_episode_ids.extend(empty_episode_ids);
                     primary_episode_ids.sort();
                     primary_episode_ids.dedup();
 
@@ -3772,12 +3794,20 @@ impl MediaFileRepository for MediaFileStore {
                         }
                     }
 
+                    // A replacement that is primary for an episode carries the
+                    // primary title role too, as a fresh import into that
+                    // episode would.
+                    let replacement_role = if primary_episode_ids.is_empty() {
+                        old_role
+                    } else {
+                        MediaFileRole::Primary.as_str().to_string()
+                    };
                     let updated = SqlRuntime::execute(
                         SqlExec::Tx(tx),
                         "UPDATE media_files SET file_path = {}, role = {} WHERE id = {}",
                         &[
                             SqlArg::Text(replacement_file_path),
-                            SqlArg::Text(old_role),
+                            SqlArg::Text(replacement_role),
                             SqlArg::Text(replacement_file_id.clone()),
                         ],
                     )

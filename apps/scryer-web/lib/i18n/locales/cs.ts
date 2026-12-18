@@ -218,6 +218,8 @@ const cs: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "Pro tento soubor médií už probíhá mazání.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Soubor médií nebyl nalezen.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Tento soubor neobsahuje danou epizodu.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Jazyk metadat musí být jeden z eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces nebo rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":

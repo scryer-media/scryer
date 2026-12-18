@@ -764,6 +764,8 @@ const sv: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "En radering pågår redan för den här mediefilen.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Mediefilen hittades inte.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Den här filen innehåller inte det avsnittet.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Metadataspråket måste vara ett av eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces eller rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
