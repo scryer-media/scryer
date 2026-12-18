@@ -16458,6 +16458,62 @@ const ja: LocaleDictionary = {
     "画像ホストはこのアートワークを提供しなくなりました。別のものを選択してください。",
   "titleArtwork.refusal.fetchFailed":
     "現在このアートワークを取得できません。何も変更されていません。しばらくしてからもう一度お試しください。",
+  "settings.groups.title": "グループ",
+  "settings.groups.description":
+    "グループは、メンバー自身のアカウントの権限に加えて権限を与えます。グループはアクセスを追加するだけです。",
+  "settings.groups.create": "グループを作成",
+  "settings.groups.edit": "グループを編集",
+  "settings.groups.delete": "グループを削除",
+  "settings.groups.empty": "グループはまだありません。",
+  "settings.groups.descriptionLabel": "説明",
+  "settings.groups.allLibraries":
+    "すべてのライブラリ（新しいライブラリを含む）",
+  "settings.groups.members": "メンバー",
+  "settings.groups.memberCount": "メンバー: {{count}}",
+  "settings.groups.membersTitle": "{{name}} のメンバー",
+  "settings.groups.noMembers": "メンバーはいません。",
+  "settings.groups.membersMore":
+    "{{total}} 人中 {{shown}} 人のメンバーを表示しています。",
+  "settings.groups.groupsMore":
+    "{{total}} 件中 {{shown}} 件のグループを表示しています。",
+  "settings.groups.addMembers": "メンバーを追加",
+  "settings.groups.removeMember": "グループから削除",
+  "settings.groups.ssoBadge": "シングルサインオン",
+  "settings.groups.ssoManaged":
+    "シングルサインオンで設定されています。サインインプロバイダーで変更してください。",
+  "settings.groups.userGroups": "グループ",
+  "settings.groups.summaryApp": "アプリ: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "すべてのライブラリ: {{permissions}}",
+  "settings.groups.summaryLibraries": "選択したライブラリ: {{count}}",
+  "settings.groups.summaryNone": "権限なし",
+  "settings.groups.deleteConfirm":
+    "{{name}} を削除しますか？メンバー（{{count}} 人）はこのグループが与える権限を失います。各自のアカウントの権限はそのまま残ります。",
+  "settings.groups.created": "グループ {{name}} を作成しました。",
+  "settings.groups.updated": "グループ {{name}} を保存しました。",
+  "settings.groups.deleted": "グループ {{name}} を削除しました。",
+  "settings.groups.membersUpdated": "{{name}} のメンバーを更新しました。",
+  "settings.groups.userGroupsUpdated": "{{name}} のグループを更新しました。",
+  "settings.groups.sourcesTitle": "アクセスの付与元",
+  "settings.groups.sourceOwn": "自身のアカウント",
+  "settings.groups.sourcesEmpty": "権限はありません。",
+  "error.reason.GROUP_NAME_TAKEN": "同じ名前のグループがすでにあります。",
+  "error.reason.GROUP_NAME_INVALID":
+    "グループ名は 100 文字以内にしてください。",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "説明は 500 文字以内にしてください。",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "この変更を行うと、サインインできてすべてのアプリ権限を持つ管理者がいなくなります。何も変更されていません。",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "この変更を行うと、ユーザーまたは権限を管理するあなた自身の権限がなくなります。何も変更されていません。",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "このメンバーシップはシングルサインオンで管理されています。サインインプロバイダーで変更してください。",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "1 回の変更に含まれるユーザーまたはグループが多すぎます。小さく分けて変更してください。",
+  "error.reason.GROUP_NOT_FOUND": "このグループはもう存在しません。",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "いずれかのユーザーがもう存在しません。",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "いずれかのライブラリがもう存在しません。",
 };
 
 export default ja;

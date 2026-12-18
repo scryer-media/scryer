@@ -16472,6 +16472,59 @@ const sr: LocaleDictionary = {
     "Сервер слика више не нуди ову слику. Изаберите другу.",
   "titleArtwork.refusal.fetchFailed":
     "Слику тренутно није могуће преузети. Ништа није промењено; покушајте поново ускоро.",
+  "settings.groups.title": "Групе",
+  "settings.groups.description":
+    "Група својим члановима даје дозволе поред оних на њиховом сопственом налогу. Група само додаје приступ.",
+  "settings.groups.create": "Направи групу",
+  "settings.groups.edit": "Измени групу",
+  "settings.groups.delete": "Обриши групу",
+  "settings.groups.empty": "Још нема група.",
+  "settings.groups.descriptionLabel": "Опис",
+  "settings.groups.allLibraries": "Све библиотеке, укључујући нове",
+  "settings.groups.members": "Чланови",
+  "settings.groups.memberCount": "Чланови: {{count}}",
+  "settings.groups.membersTitle": "Чланови групе {{name}}",
+  "settings.groups.noMembers": "Нема чланова.",
+  "settings.groups.membersMore": "Приказано је {{shown}} од {{total}} чланова.",
+  "settings.groups.groupsMore": "Приказано је {{shown}} од {{total}} група.",
+  "settings.groups.addMembers": "Додај чланове",
+  "settings.groups.removeMember": "Уклони из групе",
+  "settings.groups.ssoBadge": "Јединствена пријава",
+  "settings.groups.ssoManaged":
+    "Подешено јединственом пријавом. Промените то код добављача пријаве.",
+  "settings.groups.userGroups": "Групе",
+  "settings.groups.summaryApp": "Апликација: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "Све библиотеке: {{permissions}}",
+  "settings.groups.summaryLibraries": "Изабране библиотеке: {{count}}",
+  "settings.groups.summaryNone": "Нема дозвола",
+  "settings.groups.deleteConfirm":
+    "Обрисати {{name}}? Њени чланови ({{count}}) губе дозволе које им она даје. Дозволе њихових сопствених налога остају.",
+  "settings.groups.created": "Група {{name}} је направљена.",
+  "settings.groups.updated": "Група {{name}} је сачувана.",
+  "settings.groups.deleted": "Група {{name}} је обрисана.",
+  "settings.groups.membersUpdated": "Чланови групе {{name}} су ажурирани.",
+  "settings.groups.userGroupsUpdated": "Групе корисника {{name}} су ажуриране.",
+  "settings.groups.sourcesTitle": "Одакле долази приступ",
+  "settings.groups.sourceOwn": "Сопствени налог",
+  "settings.groups.sourcesEmpty": "Нема дозвола.",
+  "error.reason.GROUP_NAME_TAKEN": "Друга група већ има тај назив.",
+  "error.reason.GROUP_NAME_INVALID":
+    "Дајте групи назив од највише 100 знакова.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "Опис може имати највише 500 знакова.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "Ова промена не би оставила ниједног администратора који може да се пријави и има све дозволе апликације. Ништа није промењено.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Ова промена би вам одузела дозволу за управљање корисницима или дозволама. Ништа није промењено.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Овим чланством управља јединствена пријава. Промените га код добављача пријаве.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "Превише корисника или група у једној промени. Унесите промену у мањим корацима.",
+  "error.reason.GROUP_NOT_FOUND": "Та група више не постоји.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "Један од тих корисника више не постоји.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "Једна од тих библиотека више не постоји.",
 };
 
 export default sr;

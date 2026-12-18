@@ -16625,6 +16625,59 @@ const ru: LocaleDictionary = {
     "Сервер изображений больше не отдаёт это изображение. Выберите другое.",
   "titleArtwork.refusal.fetchFailed":
     "Сейчас не удалось получить это изображение. Ничего не изменено; повторите попытку чуть позже.",
+  "settings.groups.title": "Группы",
+  "settings.groups.description":
+    "Группа даёт своим участникам права в дополнение к правам их собственной учётной записи. Группа только добавляет доступ.",
+  "settings.groups.create": "Создать группу",
+  "settings.groups.edit": "Изменить группу",
+  "settings.groups.delete": "Удалить группу",
+  "settings.groups.empty": "Групп пока нет.",
+  "settings.groups.descriptionLabel": "Описание",
+  "settings.groups.allLibraries": "Все библиотеки, включая новые",
+  "settings.groups.members": "Участники",
+  "settings.groups.memberCount": "Участников: {{count}}",
+  "settings.groups.membersTitle": "Участники группы {{name}}",
+  "settings.groups.noMembers": "Нет участников.",
+  "settings.groups.membersMore": "Показано участников: {{shown}} из {{total}}.",
+  "settings.groups.groupsMore": "Показано групп: {{shown}} из {{total}}.",
+  "settings.groups.addMembers": "Добавить участников",
+  "settings.groups.removeMember": "Убрать из группы",
+  "settings.groups.ssoBadge": "Единый вход",
+  "settings.groups.ssoManaged":
+    "Задано единым входом. Измените это у поставщика входа.",
+  "settings.groups.userGroups": "Группы",
+  "settings.groups.summaryApp": "Приложение: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "Все библиотеки: {{permissions}}",
+  "settings.groups.summaryLibraries": "Выбранные библиотеки: {{count}}",
+  "settings.groups.summaryNone": "Нет прав",
+  "settings.groups.deleteConfirm":
+    "Удалить {{name}}? Её участники ({{count}}) потеряют права, которые она даёт. Права их собственных учётных записей сохранятся.",
+  "settings.groups.created": "Группа {{name}} создана.",
+  "settings.groups.updated": "Группа {{name}} сохранена.",
+  "settings.groups.deleted": "Группа {{name}} удалена.",
+  "settings.groups.membersUpdated": "Участники группы {{name}} обновлены.",
+  "settings.groups.userGroupsUpdated":
+    "Группы пользователя {{name}} обновлены.",
+  "settings.groups.sourcesTitle": "Откуда доступ",
+  "settings.groups.sourceOwn": "Собственная учётная запись",
+  "settings.groups.sourcesEmpty": "Нет прав.",
+  "error.reason.GROUP_NAME_TAKEN": "Группа с таким названием уже есть.",
+  "error.reason.GROUP_NAME_INVALID":
+    "Дайте группе название не длиннее 100 символов.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "Описание может быть не длиннее 500 символов.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "После этого изменения не останется администратора, который может войти и имеет все права приложения. Ничего не изменено.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Это изменение лишит вас права управлять пользователями или правами. Ничего не изменено.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Этим членством управляет единый вход. Измените его у поставщика входа.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "Слишком много пользователей или групп в одном изменении. Внесите изменение меньшими шагами.",
+  "error.reason.GROUP_NOT_FOUND": "Этой группы больше нет.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "Одного из этих пользователей больше нет.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND": "Одной из этих библиотек больше нет.",
 };
 
 export default ru;

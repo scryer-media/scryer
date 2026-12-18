@@ -2910,6 +2910,78 @@ export const usersQuery = `query Users($includeLinkedMediaServers: Boolean! = fa
   }
 }`;
 
+/** The user editor: the permissions stored on each account, never what
+ *  groups add, so saving a user does not copy group permissions onto it. */
+export const settingsUsersQuery = `query SettingsUsers($includeLinkedMediaServers: Boolean! = false) {
+  users {
+    id
+    username
+    loginEnabled
+    isDefaultAdmin
+    hasPassword
+    passwordChangeRequired
+    hasMfa
+    hasPasskey
+    accountKind
+    linkedMediaServers @include(if: $includeLinkedMediaServers)
+    ownAppPermissions
+    ownLibraryPermissions {
+      libraryId
+      permissions
+    }
+    groups {
+      groupId
+      groupName
+      source {
+        kind
+      }
+      group {
+        id
+        name
+        appPermissions
+        allLibrariesPermissions
+        libraryPermissions {
+          libraryId
+          permissions
+        }
+      }
+    }
+  }
+}`;
+
+export const permissionGroupsQuery = `query PermissionGroups($limit: Int, $offset: Int) {
+  permissionGroups(limit: $limit, offset: $offset) {
+    total
+    groups {
+      memberCount
+      group {
+        id
+        name
+        description
+        appPermissions
+        allLibrariesPermissions
+        libraryPermissions {
+          libraryId
+          permissions
+        }
+      }
+    }
+  }
+}`;
+
+export const permissionGroupMembersQuery = `query PermissionGroupMembers($groupId: ID!, $limit: Int, $offset: Int) {
+  permissionGroupMembers(groupId: $groupId, limit: $limit, offset: $offset) {
+    total
+    members {
+      userId
+      username
+      sources {
+        kind
+      }
+    }
+  }
+}`;
+
 export const indexersQuery = `query Indexers($providerType: String) {
   indexers(providerType: $providerType) {
     id

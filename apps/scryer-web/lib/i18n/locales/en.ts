@@ -16153,6 +16153,58 @@ const en: LocaleDictionary = {
     "The image host no longer serves that artwork. Pick another one.",
   "titleArtwork.refusal.fetchFailed":
     "That artwork could not be fetched right now. Nothing was changed; try again shortly.",
+  "settings.groups.title": "Groups",
+  "settings.groups.description":
+    "A group gives its members permissions on top of the ones on their own account. A group only ever adds access.",
+  "settings.groups.create": "Create group",
+  "settings.groups.edit": "Edit group",
+  "settings.groups.delete": "Delete group",
+  "settings.groups.empty": "No groups yet.",
+  "settings.groups.descriptionLabel": "Description",
+  "settings.groups.allLibraries": "All libraries, including new ones",
+  "settings.groups.members": "Members",
+  "settings.groups.memberCount": "Members: {{count}}",
+  "settings.groups.membersTitle": "Members of {{name}}",
+  "settings.groups.noMembers": "No members.",
+  "settings.groups.membersMore": "Showing {{shown}} of {{total}} members.",
+  "settings.groups.groupsMore": "Showing {{shown}} of {{total}} groups.",
+  "settings.groups.addMembers": "Add members",
+  "settings.groups.removeMember": "Remove from group",
+  "settings.groups.ssoBadge": "Single sign-on",
+  "settings.groups.ssoManaged":
+    "Set by single sign-on. Change it at the sign-in provider.",
+  "settings.groups.userGroups": "Groups",
+  "settings.groups.summaryApp": "App: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "All libraries: {{permissions}}",
+  "settings.groups.summaryLibraries": "Chosen libraries: {{count}}",
+  "settings.groups.summaryNone": "No permissions",
+  "settings.groups.deleteConfirm":
+    "Delete {{name}}? Its members ({{count}}) lose the permissions it gives them. Permissions on their own accounts stay.",
+  "settings.groups.created": "Group {{name}} created.",
+  "settings.groups.updated": "Group {{name}} saved.",
+  "settings.groups.deleted": "Group {{name}} deleted.",
+  "settings.groups.membersUpdated": "Members of {{name}} updated.",
+  "settings.groups.userGroupsUpdated": "Groups for {{name}} updated.",
+  "settings.groups.sourcesTitle": "Where access comes from",
+  "settings.groups.sourceOwn": "Own account",
+  "settings.groups.sourcesEmpty": "No permissions.",
+  "error.reason.GROUP_NAME_TAKEN": "Another group already has that name.",
+  "error.reason.GROUP_NAME_INVALID":
+    "Give the group a name of at most 100 characters.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "The description can be at most 500 characters.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "This change would leave no administrator who can sign in and holds every app permission. Nothing was changed.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "This change would take away your own permission to manage users or permissions. Nothing was changed.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Single sign-on manages this membership. Change it at the sign-in provider.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "Too many users or groups in one change. Make the change in smaller steps.",
+  "error.reason.GROUP_NOT_FOUND": "That group no longer exists.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND": "One of those users no longer exists.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "One of those libraries no longer exists.",
 };
 
 export default en;

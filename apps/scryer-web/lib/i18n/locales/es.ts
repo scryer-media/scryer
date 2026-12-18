@@ -16740,6 +16740,59 @@ const es: LocaleDictionary = {
     "El servidor de imágenes ya no ofrece esa imagen. Elige otra.",
   "titleArtwork.refusal.fetchFailed":
     "No se pudo obtener esa imagen ahora mismo. No se ha cambiado nada; inténtalo de nuevo en un momento.",
+  "settings.groups.title": "Grupos",
+  "settings.groups.description":
+    "Un grupo da a sus miembros permisos además de los de su propia cuenta. Un grupo solo añade acceso.",
+  "settings.groups.create": "Crear grupo",
+  "settings.groups.edit": "Editar grupo",
+  "settings.groups.delete": "Eliminar grupo",
+  "settings.groups.empty": "Todavía no hay grupos.",
+  "settings.groups.descriptionLabel": "Descripción",
+  "settings.groups.allLibraries": "Todas las bibliotecas, incluidas las nuevas",
+  "settings.groups.members": "Miembros",
+  "settings.groups.memberCount": "Miembros: {{count}}",
+  "settings.groups.membersTitle": "Miembros de {{name}}",
+  "settings.groups.noMembers": "Sin miembros.",
+  "settings.groups.membersMore": "Se muestran {{shown}} de {{total}} miembros.",
+  "settings.groups.groupsMore": "Se muestran {{shown}} de {{total}} grupos.",
+  "settings.groups.addMembers": "Añadir miembros",
+  "settings.groups.removeMember": "Quitar del grupo",
+  "settings.groups.ssoBadge": "Inicio de sesión único",
+  "settings.groups.ssoManaged":
+    "Lo define el inicio de sesión único. Cámbialo en el proveedor de inicio de sesión.",
+  "settings.groups.userGroups": "Grupos",
+  "settings.groups.summaryApp": "Aplicación: {{permissions}}",
+  "settings.groups.summaryAllLibraries":
+    "Todas las bibliotecas: {{permissions}}",
+  "settings.groups.summaryLibraries": "Bibliotecas elegidas: {{count}}",
+  "settings.groups.summaryNone": "Sin permisos",
+  "settings.groups.deleteConfirm":
+    "¿Eliminar {{name}}? Sus miembros ({{count}}) pierden los permisos que les da. Los permisos de sus propias cuentas se mantienen.",
+  "settings.groups.created": "Grupo {{name}} creado.",
+  "settings.groups.updated": "Grupo {{name}} guardado.",
+  "settings.groups.deleted": "Grupo {{name}} eliminado.",
+  "settings.groups.membersUpdated": "Miembros de {{name}} actualizados.",
+  "settings.groups.userGroupsUpdated": "Grupos de {{name}} actualizados.",
+  "settings.groups.sourcesTitle": "De dónde viene el acceso",
+  "settings.groups.sourceOwn": "Cuenta propia",
+  "settings.groups.sourcesEmpty": "Sin permisos.",
+  "error.reason.GROUP_NAME_TAKEN": "Otro grupo ya tiene ese nombre.",
+  "error.reason.GROUP_NAME_INVALID":
+    "Dale al grupo un nombre de 100 caracteres como máximo.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "La descripción puede tener 500 caracteres como máximo.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "Este cambio dejaría sin ningún administrador que pueda iniciar sesión y tenga todos los permisos de la aplicación. No se ha cambiado nada.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Este cambio te quitaría tu propio permiso para gestionar usuarios o permisos. No se ha cambiado nada.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "El inicio de sesión único gestiona esta pertenencia. Cámbiala en el proveedor de inicio de sesión.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "Demasiados usuarios o grupos en un solo cambio. Haz el cambio en pasos más pequeños.",
+  "error.reason.GROUP_NOT_FOUND": "Ese grupo ya no existe.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND": "Uno de esos usuarios ya no existe.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "Una de esas bibliotecas ya no existe.",
 };
 
 export default es;

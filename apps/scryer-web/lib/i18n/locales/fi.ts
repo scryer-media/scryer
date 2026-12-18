@@ -16423,6 +16423,59 @@ const fi: LocaleDictionary = {
     "Kuvapalvelin ei enää tarjoa tätä kuvaa. Valitse toinen.",
   "titleArtwork.refusal.fetchFailed":
     "Kuvaa ei voitu hakea juuri nyt. Mitään ei muutettu; yritä hetken päästä uudelleen.",
+  "settings.groups.title": "Ryhmät",
+  "settings.groups.description":
+    "Ryhmä antaa jäsenilleen oikeuksia heidän oman tilinsä oikeuksien lisäksi. Ryhmä vain lisää käyttöoikeuksia.",
+  "settings.groups.create": "Luo ryhmä",
+  "settings.groups.edit": "Muokkaa ryhmää",
+  "settings.groups.delete": "Poista ryhmä",
+  "settings.groups.empty": "Ei vielä ryhmiä.",
+  "settings.groups.descriptionLabel": "Kuvaus",
+  "settings.groups.allLibraries": "Kaikki kirjastot, myös uudet",
+  "settings.groups.members": "Jäsenet",
+  "settings.groups.memberCount": "Jäseniä: {{count}}",
+  "settings.groups.membersTitle": "Ryhmän {{name}} jäsenet",
+  "settings.groups.noMembers": "Ei jäseniä.",
+  "settings.groups.membersMore": "Näytetään {{shown}}/{{total}} jäsentä.",
+  "settings.groups.groupsMore": "Näytetään {{shown}}/{{total}} ryhmää.",
+  "settings.groups.addMembers": "Lisää jäseniä",
+  "settings.groups.removeMember": "Poista ryhmästä",
+  "settings.groups.ssoBadge": "Kertakirjautuminen",
+  "settings.groups.ssoManaged":
+    "Kertakirjautumisen asettama. Muuta sitä kirjautumispalvelussa.",
+  "settings.groups.userGroups": "Ryhmät",
+  "settings.groups.summaryApp": "Sovellus: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "Kaikki kirjastot: {{permissions}}",
+  "settings.groups.summaryLibraries": "Valitut kirjastot: {{count}}",
+  "settings.groups.summaryNone": "Ei oikeuksia",
+  "settings.groups.deleteConfirm":
+    "Poistetaanko {{name}}? Sen jäsenet ({{count}}) menettävät ryhmän antamat oikeudet. Heidän omien tiliensä oikeudet säilyvät.",
+  "settings.groups.created": "Ryhmä {{name}} luotiin.",
+  "settings.groups.updated": "Ryhmä {{name}} tallennettiin.",
+  "settings.groups.deleted": "Ryhmä {{name}} poistettiin.",
+  "settings.groups.membersUpdated": "Ryhmän {{name}} jäsenet päivitettiin.",
+  "settings.groups.userGroupsUpdated":
+    "Käyttäjän {{name}} ryhmät päivitettiin.",
+  "settings.groups.sourcesTitle": "Mistä käyttöoikeus tulee",
+  "settings.groups.sourceOwn": "Oma tili",
+  "settings.groups.sourcesEmpty": "Ei oikeuksia.",
+  "error.reason.GROUP_NAME_TAKEN": "Toisella ryhmällä on jo tämä nimi.",
+  "error.reason.GROUP_NAME_INVALID": "Anna ryhmälle enintään 100 merkin nimi.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "Kuvauksessa voi olla enintään 500 merkkiä.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "Tämä muutos ei jättäisi yhtään ylläpitäjää, joka voi kirjautua ja jolla on kaikki sovelluksen oikeudet. Mitään ei muutettu.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Tämä muutos veisi oman oikeutesi hallita käyttäjiä tai oikeuksia. Mitään ei muutettu.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Kertakirjautuminen hallitsee tätä jäsenyyttä. Muuta sitä kirjautumispalvelussa.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "Liian monta käyttäjää tai ryhmää yhdessä muutoksessa. Tee muutos pienemmissä osissa.",
+  "error.reason.GROUP_NOT_FOUND": "Ryhmää ei enää ole.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "Jotakin näistä käyttäjistä ei enää ole.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "Jotakin näistä kirjastoista ei enää ole.",
 };
 
 export default fi;

@@ -14835,6 +14835,55 @@ const zh_HK: LocaleDictionary = {
     "圖片伺服器已不再提供此圖片。請選擇其他圖片。",
   "titleArtwork.refusal.fetchFailed":
     "暫時無法取得此圖片。未有作出任何更改，請稍後再試。",
+  "settings.groups.title": "用戶組",
+  "settings.groups.description":
+    "用戶組會在成員自己帳戶的權限以外再授予權限。用戶組只會增加存取權限。",
+  "settings.groups.create": "建立用戶組",
+  "settings.groups.edit": "編輯用戶組",
+  "settings.groups.delete": "刪除用戶組",
+  "settings.groups.empty": "尚未有用戶組。",
+  "settings.groups.descriptionLabel": "描述",
+  "settings.groups.allLibraries": "所有媒體庫，包括新建立的媒體庫",
+  "settings.groups.members": "成員",
+  "settings.groups.memberCount": "成員：{{count}}",
+  "settings.groups.membersTitle": "{{name}} 的成員",
+  "settings.groups.noMembers": "沒有成員。",
+  "settings.groups.membersMore": "正在顯示 {{total}} 名成員中的 {{shown}} 名。",
+  "settings.groups.groupsMore":
+    "正在顯示 {{total}} 個用戶組中的 {{shown}} 個。",
+  "settings.groups.addMembers": "加入成員",
+  "settings.groups.removeMember": "從用戶組移除",
+  "settings.groups.ssoBadge": "單一登入",
+  "settings.groups.ssoManaged": "由單一登入設定。請在登入提供者處更改。",
+  "settings.groups.userGroups": "用戶組",
+  "settings.groups.summaryApp": "應用程式：{{permissions}}",
+  "settings.groups.summaryAllLibraries": "所有媒體庫：{{permissions}}",
+  "settings.groups.summaryLibraries": "已選媒體庫：{{count}}",
+  "settings.groups.summaryNone": "沒有權限",
+  "settings.groups.deleteConfirm":
+    "要刪除 {{name}} 嗎？其成員（{{count}}）會失去此用戶組授予的權限。他們自己帳戶上的權限會保留。",
+  "settings.groups.created": "已建立用戶組 {{name}}。",
+  "settings.groups.updated": "已儲存用戶組 {{name}}。",
+  "settings.groups.deleted": "已刪除用戶組 {{name}}。",
+  "settings.groups.membersUpdated": "已更新 {{name}} 的成員。",
+  "settings.groups.userGroupsUpdated": "已更新 {{name}} 的用戶組。",
+  "settings.groups.sourcesTitle": "存取權限來源",
+  "settings.groups.sourceOwn": "自己的帳戶",
+  "settings.groups.sourcesEmpty": "沒有權限。",
+  "error.reason.GROUP_NAME_TAKEN": "已有其他用戶組使用這個名稱。",
+  "error.reason.GROUP_NAME_INVALID": "用戶組名稱最多 100 個字元。",
+  "error.reason.GROUP_DESCRIPTION_INVALID": "描述最多 500 個字元。",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "此更改會令系統沒有任何既可登入又擁有全部應用程式權限的管理員。沒有作出任何更改。",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "此更改會移除你自己管理用戶或權限的權限。沒有作出任何更改。",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "此成員資格由單一登入管理。請在登入提供者處更改。",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "一次更改中的用戶或用戶組太多。請分成較小的步驟進行。",
+  "error.reason.GROUP_NOT_FOUND": "此用戶組已不存在。",
+  "error.reason.GROUP_MEMBER_NOT_FOUND": "其中一位用戶已不存在。",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND": "其中一個媒體庫已不存在。",
 };
 
 export default zh_HK;

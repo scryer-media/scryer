@@ -16531,6 +16531,59 @@ const nl: LocaleDictionary = {
     "De afbeeldingshost levert dit artwork niet meer. Kies een ander.",
   "titleArtwork.refusal.fetchFailed":
     "Het artwork kon nu niet worden opgehaald. Er is niets gewijzigd; probeer het zo opnieuw.",
+  "settings.groups.title": "Groepen",
+  "settings.groups.description":
+    "Een groep geeft zijn leden rechten bovenop die van hun eigen account. Een groep voegt alleen toegang toe.",
+  "settings.groups.create": "Groep maken",
+  "settings.groups.edit": "Groep bewerken",
+  "settings.groups.delete": "Groep verwijderen",
+  "settings.groups.empty": "Nog geen groepen.",
+  "settings.groups.descriptionLabel": "Beschrijving",
+  "settings.groups.allLibraries": "Alle bibliotheken, ook nieuwe",
+  "settings.groups.members": "Leden",
+  "settings.groups.memberCount": "Leden: {{count}}",
+  "settings.groups.membersTitle": "Leden van {{name}}",
+  "settings.groups.noMembers": "Geen leden.",
+  "settings.groups.membersMore": "{{shown}} van {{total}} leden weergegeven.",
+  "settings.groups.groupsMore": "{{shown}} van {{total}} groepen weergegeven.",
+  "settings.groups.addMembers": "Leden toevoegen",
+  "settings.groups.removeMember": "Uit groep verwijderen",
+  "settings.groups.ssoBadge": "Single sign-on",
+  "settings.groups.ssoManaged":
+    "Ingesteld door single sign-on. Wijzig het bij de aanmeldprovider.",
+  "settings.groups.userGroups": "Groepen",
+  "settings.groups.summaryApp": "App: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "Alle bibliotheken: {{permissions}}",
+  "settings.groups.summaryLibraries": "Gekozen bibliotheken: {{count}}",
+  "settings.groups.summaryNone": "Geen rechten",
+  "settings.groups.deleteConfirm":
+    "{{name}} verwijderen? De leden ({{count}}) verliezen de rechten die deze groep hun geeft. Rechten op hun eigen accounts blijven.",
+  "settings.groups.created": "Groep {{name}} gemaakt.",
+  "settings.groups.updated": "Groep {{name}} opgeslagen.",
+  "settings.groups.deleted": "Groep {{name}} verwijderd.",
+  "settings.groups.membersUpdated": "Leden van {{name}} bijgewerkt.",
+  "settings.groups.userGroupsUpdated": "Groepen van {{name}} bijgewerkt.",
+  "settings.groups.sourcesTitle": "Waar de toegang vandaan komt",
+  "settings.groups.sourceOwn": "Eigen account",
+  "settings.groups.sourcesEmpty": "Geen rechten.",
+  "error.reason.GROUP_NAME_TAKEN": "Een andere groep heeft al die naam.",
+  "error.reason.GROUP_NAME_INVALID":
+    "Geef de groep een naam van maximaal 100 tekens.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "De beschrijving mag maximaal 500 tekens lang zijn.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "Deze wijziging zou geen beheerder overlaten die kan aanmelden en alle app-rechten heeft. Er is niets gewijzigd.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Deze wijziging zou je je eigen recht ontnemen om gebruikers of rechten te beheren. Er is niets gewijzigd.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Single sign-on beheert dit lidmaatschap. Wijzig het bij de aanmeldprovider.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "Te veel gebruikers of groepen in één wijziging. Voer de wijziging in kleinere stappen uit.",
+  "error.reason.GROUP_NOT_FOUND": "Die groep bestaat niet meer.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "Een van die gebruikers bestaat niet meer.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "Een van die bibliotheken bestaat niet meer.",
 };
 
 export default nl;

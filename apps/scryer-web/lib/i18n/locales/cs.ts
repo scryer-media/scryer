@@ -16256,6 +16256,59 @@ const cs: LocaleDictionary = {
     "Server s obrázky tuto grafiku už neposkytuje. Vyberte jinou.",
   "titleArtwork.refusal.fetchFailed":
     "Grafiku teď nelze stáhnout. Nic se nezměnilo; zkuste to za chvíli znovu.",
+  "settings.groups.title": "Skupiny",
+  "settings.groups.description":
+    "Skupina dává svým členům oprávnění navíc k těm na jejich vlastním účtu. Skupina přístup vždy jen přidává.",
+  "settings.groups.create": "Vytvořit skupinu",
+  "settings.groups.edit": "Upravit skupinu",
+  "settings.groups.delete": "Smazat skupinu",
+  "settings.groups.empty": "Zatím žádné skupiny.",
+  "settings.groups.descriptionLabel": "Popis",
+  "settings.groups.allLibraries": "Všechny knihovny, včetně nových",
+  "settings.groups.members": "Členové",
+  "settings.groups.memberCount": "Členové: {{count}}",
+  "settings.groups.membersTitle": "Členové skupiny {{name}}",
+  "settings.groups.noMembers": "Žádní členové.",
+  "settings.groups.membersMore": "Zobrazeno {{shown}} z {{total}} členů.",
+  "settings.groups.groupsMore": "Zobrazeno {{shown}} z {{total}} skupin.",
+  "settings.groups.addMembers": "Přidat členy",
+  "settings.groups.removeMember": "Odebrat ze skupiny",
+  "settings.groups.ssoBadge": "Jednotné přihlášení",
+  "settings.groups.ssoManaged":
+    "Nastaveno jednotným přihlášením. Změňte to u poskytovatele přihlášení.",
+  "settings.groups.userGroups": "Skupiny",
+  "settings.groups.summaryApp": "Aplikace: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "Všechny knihovny: {{permissions}}",
+  "settings.groups.summaryLibraries": "Vybrané knihovny: {{count}}",
+  "settings.groups.summaryNone": "Žádná oprávnění",
+  "settings.groups.deleteConfirm":
+    "Smazat {{name}}? Její členové ({{count}}) přijdou o oprávnění, která jim dává. Oprávnění na jejich vlastních účtech zůstanou.",
+  "settings.groups.created": "Skupina {{name}} vytvořena.",
+  "settings.groups.updated": "Skupina {{name}} uložena.",
+  "settings.groups.deleted": "Skupina {{name}} smazána.",
+  "settings.groups.membersUpdated": "Členové skupiny {{name}} aktualizováni.",
+  "settings.groups.userGroupsUpdated":
+    "Skupiny uživatele {{name}} aktualizovány.",
+  "settings.groups.sourcesTitle": "Odkud přístup pochází",
+  "settings.groups.sourceOwn": "Vlastní účet",
+  "settings.groups.sourcesEmpty": "Žádná oprávnění.",
+  "error.reason.GROUP_NAME_TAKEN": "Jiná skupina už tento název má.",
+  "error.reason.GROUP_NAME_INVALID":
+    "Zadejte název skupiny o nejvýše 100 znacích.",
+  "error.reason.GROUP_DESCRIPTION_INVALID": "Popis může mít nejvýše 500 znaků.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "Po této změně by nezůstal žádný správce, který se může přihlásit a má všechna oprávnění aplikace. Nic nebylo změněno.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Tato změna by vám odebrala vlastní oprávnění spravovat uživatele nebo oprávnění. Nic nebylo změněno.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Toto členství spravuje jednotné přihlášení. Změňte ho u poskytovatele přihlášení.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "Příliš mnoho uživatelů nebo skupin v jedné změně. Proveďte změnu v menších krocích.",
+  "error.reason.GROUP_NOT_FOUND": "Tato skupina už neexistuje.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "Jeden z těchto uživatelů už neexistuje.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "Jedna z těchto knihoven už neexistuje.",
 };
 
 export default cs;

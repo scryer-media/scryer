@@ -16826,6 +16826,60 @@ const el: LocaleDictionary = {
     "Ο διακομιστής εικόνων δεν διαθέτει πλέον αυτό το εικαστικό. Επιλέξτε άλλο.",
   "titleArtwork.refusal.fetchFailed":
     "Δεν ήταν δυνατή η λήψη του εικαστικού αυτή τη στιγμή. Δεν άλλαξε τίποτα· δοκιμάστε ξανά σε λίγο.",
+  "settings.groups.title": "Ομάδες",
+  "settings.groups.description":
+    "Μια ομάδα δίνει στα μέλη της δικαιώματα επιπλέον αυτών του δικού τους λογαριασμού. Μια ομάδα μόνο προσθέτει πρόσβαση.",
+  "settings.groups.create": "Δημιουργία ομάδας",
+  "settings.groups.edit": "Επεξεργασία ομάδας",
+  "settings.groups.delete": "Διαγραφή ομάδας",
+  "settings.groups.empty": "Δεν υπάρχουν ακόμη ομάδες.",
+  "settings.groups.descriptionLabel": "Περιγραφή",
+  "settings.groups.allLibraries": "Όλες οι βιβλιοθήκες, και οι νέες",
+  "settings.groups.members": "Μέλη",
+  "settings.groups.memberCount": "Μέλη: {{count}}",
+  "settings.groups.membersTitle": "Μέλη της ομάδας {{name}}",
+  "settings.groups.noMembers": "Κανένα μέλος.",
+  "settings.groups.membersMore": "Εμφανίζονται {{shown}} από {{total}} μέλη.",
+  "settings.groups.groupsMore": "Εμφανίζονται {{shown}} από {{total}} ομάδες.",
+  "settings.groups.addMembers": "Προσθήκη μελών",
+  "settings.groups.removeMember": "Αφαίρεση από την ομάδα",
+  "settings.groups.ssoBadge": "Ενιαία σύνδεση",
+  "settings.groups.ssoManaged":
+    "Ορίστηκε από την ενιαία σύνδεση. Αλλάξτε το στον πάροχο σύνδεσης.",
+  "settings.groups.userGroups": "Ομάδες",
+  "settings.groups.summaryApp": "Εφαρμογή: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "Όλες οι βιβλιοθήκες: {{permissions}}",
+  "settings.groups.summaryLibraries": "Επιλεγμένες βιβλιοθήκες: {{count}}",
+  "settings.groups.summaryNone": "Κανένα δικαίωμα",
+  "settings.groups.deleteConfirm":
+    "Διαγραφή της ομάδας {{name}}; Τα μέλη της ({{count}}) χάνουν τα δικαιώματα που τους δίνει. Τα δικαιώματα των δικών τους λογαριασμών παραμένουν.",
+  "settings.groups.created": "Η ομάδα {{name}} δημιουργήθηκε.",
+  "settings.groups.updated": "Η ομάδα {{name}} αποθηκεύτηκε.",
+  "settings.groups.deleted": "Η ομάδα {{name}} διαγράφηκε.",
+  "settings.groups.membersUpdated": "Τα μέλη της ομάδας {{name}} ενημερώθηκαν.",
+  "settings.groups.userGroupsUpdated":
+    "Οι ομάδες του χρήστη {{name}} ενημερώθηκαν.",
+  "settings.groups.sourcesTitle": "Από πού προέρχεται η πρόσβαση",
+  "settings.groups.sourceOwn": "Δικός του λογαριασμός",
+  "settings.groups.sourcesEmpty": "Κανένα δικαίωμα.",
+  "error.reason.GROUP_NAME_TAKEN": "Μια άλλη ομάδα έχει ήδη αυτό το όνομα.",
+  "error.reason.GROUP_NAME_INVALID":
+    "Δώστε στην ομάδα όνομα έως 100 χαρακτήρες.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "Η περιγραφή μπορεί να έχει έως 500 χαρακτήρες.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "Αυτή η αλλαγή δεν θα άφηνε κανέναν διαχειριστή που μπορεί να συνδεθεί και έχει όλα τα δικαιώματα της εφαρμογής. Δεν άλλαξε τίποτα.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Αυτή η αλλαγή θα σας αφαιρούσε το δικαίωμα διαχείρισης χρηστών ή δικαιωμάτων. Δεν άλλαξε τίποτα.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Η ενιαία σύνδεση διαχειρίζεται αυτή τη συμμετοχή. Αλλάξτε την στον πάροχο σύνδεσης.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "Πάρα πολλοί χρήστες ή ομάδες σε μία αλλαγή. Κάντε την αλλαγή σε μικρότερα βήματα.",
+  "error.reason.GROUP_NOT_FOUND": "Αυτή η ομάδα δεν υπάρχει πλέον.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "Ένας από αυτούς τους χρήστες δεν υπάρχει πλέον.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "Μία από αυτές τις βιβλιοθήκες δεν υπάρχει πλέον.",
 };
 
 export default el;

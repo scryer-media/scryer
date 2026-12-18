@@ -16063,6 +16063,58 @@ const ko: LocaleDictionary = {
     "이미지 호스트가 더 이상 이 아트워크를 제공하지 않습니다. 다른 것을 선택하세요.",
   "titleArtwork.refusal.fetchFailed":
     "지금은 이 아트워크를 가져올 수 없습니다. 변경된 내용은 없습니다. 잠시 후 다시 시도하세요.",
+  "settings.groups.title": "그룹",
+  "settings.groups.description":
+    "그룹은 구성원 자신의 계정 권한에 더해 권한을 부여합니다. 그룹은 접근 권한을 추가하기만 합니다.",
+  "settings.groups.create": "그룹 만들기",
+  "settings.groups.edit": "그룹 편집",
+  "settings.groups.delete": "그룹 삭제",
+  "settings.groups.empty": "아직 그룹이 없습니다.",
+  "settings.groups.descriptionLabel": "설명",
+  "settings.groups.allLibraries": "새 라이브러리를 포함한 모든 라이브러리",
+  "settings.groups.members": "구성원",
+  "settings.groups.memberCount": "구성원: {{count}}",
+  "settings.groups.membersTitle": "{{name}} 구성원",
+  "settings.groups.noMembers": "구성원이 없습니다.",
+  "settings.groups.membersMore":
+    "구성원 {{total}}명 중 {{shown}}명을 표시합니다.",
+  "settings.groups.groupsMore": "그룹 {{total}}개 중 {{shown}}개를 표시합니다.",
+  "settings.groups.addMembers": "구성원 추가",
+  "settings.groups.removeMember": "그룹에서 제거",
+  "settings.groups.ssoBadge": "통합 인증(SSO)",
+  "settings.groups.ssoManaged":
+    "통합 인증(SSO)으로 설정되었습니다. 로그인 제공자에서 변경하세요.",
+  "settings.groups.userGroups": "그룹",
+  "settings.groups.summaryApp": "앱: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "모든 라이브러리: {{permissions}}",
+  "settings.groups.summaryLibraries": "선택한 라이브러리: {{count}}",
+  "settings.groups.summaryNone": "권한 없음",
+  "settings.groups.deleteConfirm":
+    "{{name}} 그룹을 삭제할까요? 구성원({{count}}명)은 이 그룹이 부여한 권한을 잃습니다. 각자 계정의 권한은 유지됩니다.",
+  "settings.groups.created": "{{name}} 그룹을 만들었습니다.",
+  "settings.groups.updated": "{{name}} 그룹을 저장했습니다.",
+  "settings.groups.deleted": "{{name}} 그룹을 삭제했습니다.",
+  "settings.groups.membersUpdated": "{{name}} 구성원을 업데이트했습니다.",
+  "settings.groups.userGroupsUpdated": "{{name}}의 그룹을 업데이트했습니다.",
+  "settings.groups.sourcesTitle": "접근 권한의 출처",
+  "settings.groups.sourceOwn": "본인 계정",
+  "settings.groups.sourcesEmpty": "권한이 없습니다.",
+  "error.reason.GROUP_NAME_TAKEN": "같은 이름의 그룹이 이미 있습니다.",
+  "error.reason.GROUP_NAME_INVALID": "그룹 이름은 100자 이하로 지정하세요.",
+  "error.reason.GROUP_DESCRIPTION_INVALID": "설명은 500자 이하여야 합니다.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "이 변경으로 로그인할 수 있고 모든 앱 권한을 가진 관리자가 남지 않게 됩니다. 아무것도 변경되지 않았습니다.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "이 변경으로 사용자 또는 권한을 관리하는 본인의 권한이 사라집니다. 아무것도 변경되지 않았습니다.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "이 구성원 자격은 통합 인증(SSO)이 관리합니다. 로그인 제공자에서 변경하세요.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "한 번의 변경에 사용자나 그룹이 너무 많습니다. 더 작은 단계로 나누어 변경하세요.",
+  "error.reason.GROUP_NOT_FOUND": "이 그룹은 더 이상 존재하지 않습니다.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "해당 사용자 중 한 명이 더 이상 존재하지 않습니다.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "해당 라이브러리 중 하나가 더 이상 존재하지 않습니다.",
 };
 
 export default ko;

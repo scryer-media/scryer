@@ -16455,6 +16455,58 @@ const da: LocaleDictionary = {
     "Billedværten leverer ikke længere det billede. Vælg et andet.",
   "titleArtwork.refusal.fetchFailed":
     "Billedet kunne ikke hentes lige nu. Intet blev ændret; prøv igen om lidt.",
+  "settings.groups.title": "Grupper",
+  "settings.groups.description":
+    "En gruppe giver sine medlemmer tilladelser ud over dem på deres egen konto. En gruppe tilføjer kun adgang.",
+  "settings.groups.create": "Opret gruppe",
+  "settings.groups.edit": "Rediger gruppe",
+  "settings.groups.delete": "Slet gruppe",
+  "settings.groups.empty": "Ingen grupper endnu.",
+  "settings.groups.descriptionLabel": "Beskrivelse",
+  "settings.groups.allLibraries": "Alle biblioteker, også nye",
+  "settings.groups.members": "Medlemmer",
+  "settings.groups.memberCount": "Medlemmer: {{count}}",
+  "settings.groups.membersTitle": "Medlemmer af {{name}}",
+  "settings.groups.noMembers": "Ingen medlemmer.",
+  "settings.groups.membersMore": "Viser {{shown}} af {{total}} medlemmer.",
+  "settings.groups.groupsMore": "Viser {{shown}} af {{total}} grupper.",
+  "settings.groups.addMembers": "Tilføj medlemmer",
+  "settings.groups.removeMember": "Fjern fra gruppe",
+  "settings.groups.ssoBadge": "Single sign-on",
+  "settings.groups.ssoManaged":
+    "Angivet af single sign-on. Ændr det hos login-udbyderen.",
+  "settings.groups.userGroups": "Grupper",
+  "settings.groups.summaryApp": "App: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "Alle biblioteker: {{permissions}}",
+  "settings.groups.summaryLibraries": "Valgte biblioteker: {{count}}",
+  "settings.groups.summaryNone": "Ingen tilladelser",
+  "settings.groups.deleteConfirm":
+    "Slet {{name}}? Medlemmerne ({{count}}) mister de tilladelser, gruppen giver dem. Tilladelser på deres egne konti bevares.",
+  "settings.groups.created": "Gruppen {{name}} er oprettet.",
+  "settings.groups.updated": "Gruppen {{name}} er gemt.",
+  "settings.groups.deleted": "Gruppen {{name}} er slettet.",
+  "settings.groups.membersUpdated": "Medlemmer af {{name}} er opdateret.",
+  "settings.groups.userGroupsUpdated": "Grupper for {{name}} er opdateret.",
+  "settings.groups.sourcesTitle": "Hvor adgangen kommer fra",
+  "settings.groups.sourceOwn": "Egen konto",
+  "settings.groups.sourcesEmpty": "Ingen tilladelser.",
+  "error.reason.GROUP_NAME_TAKEN": "En anden gruppe har allerede det navn.",
+  "error.reason.GROUP_NAME_INVALID": "Giv gruppen et navn på højst 100 tegn.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "Beskrivelsen må højst være på 500 tegn.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "Denne ændring ville ikke efterlade nogen administrator, der kan logge ind og har alle app-tilladelser. Intet blev ændret.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Denne ændring ville fjerne din egen tilladelse til at administrere brugere eller tilladelser. Intet blev ændret.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Single sign-on styrer dette medlemskab. Ændr det hos login-udbyderen.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "For mange brugere eller grupper i én ændring. Foretag ændringen i mindre trin.",
+  "error.reason.GROUP_NOT_FOUND": "Den gruppe findes ikke længere.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "En af de brugere findes ikke længere.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "Et af de biblioteker findes ikke længere.",
 };
 
 export default da;

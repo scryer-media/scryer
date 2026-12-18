@@ -16491,6 +16491,58 @@ const hu: LocaleDictionary = {
     "A képkiszolgáló már nem szolgálja ki ezt a képet. Válasszon másikat.",
   "titleArtwork.refusal.fetchFailed":
     "A képet most nem sikerült letölteni. Semmi sem változott; próbálja újra kicsit később.",
+  "settings.groups.title": "Csoportok",
+  "settings.groups.description":
+    "A csoport a saját fiókjuk jogosultságain felül ad jogosultságokat a tagjainak. Egy csoport mindig csak bővíti a hozzáférést.",
+  "settings.groups.create": "Csoport létrehozása",
+  "settings.groups.edit": "Csoport szerkesztése",
+  "settings.groups.delete": "Csoport törlése",
+  "settings.groups.empty": "Még nincsenek csoportok.",
+  "settings.groups.descriptionLabel": "Leírás",
+  "settings.groups.allLibraries": "Minden könyvtár, az újakat is beleértve",
+  "settings.groups.members": "Tagok",
+  "settings.groups.memberCount": "Tagok: {{count}}",
+  "settings.groups.membersTitle": "{{name}} tagjai",
+  "settings.groups.noMembers": "Nincsenek tagok.",
+  "settings.groups.membersMore": "{{shown}} / {{total}} tag látható.",
+  "settings.groups.groupsMore": "{{shown}} / {{total}} csoport látható.",
+  "settings.groups.addMembers": "Tagok hozzáadása",
+  "settings.groups.removeMember": "Eltávolítás a csoportból",
+  "settings.groups.ssoBadge": "Egyszeri bejelentkezés",
+  "settings.groups.ssoManaged":
+    "Az egyszeri bejelentkezés állította be. A bejelentkezési szolgáltatónál módosítható.",
+  "settings.groups.userGroups": "Csoportok",
+  "settings.groups.summaryApp": "Alkalmazás: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "Minden könyvtár: {{permissions}}",
+  "settings.groups.summaryLibraries": "Kiválasztott könyvtárak: {{count}}",
+  "settings.groups.summaryNone": "Nincs jogosultság",
+  "settings.groups.deleteConfirm":
+    "Törlöd a(z) {{name}} csoportot? A tagjai ({{count}}) elveszítik az általa adott jogosultságokat. A saját fiókjuk jogosultságai megmaradnak.",
+  "settings.groups.created": "A(z) {{name}} csoport létrejött.",
+  "settings.groups.updated": "A(z) {{name}} csoport mentve.",
+  "settings.groups.deleted": "A(z) {{name}} csoport törölve.",
+  "settings.groups.membersUpdated": "A(z) {{name}} tagjai frissítve.",
+  "settings.groups.userGroupsUpdated": "{{name}} csoportjai frissítve.",
+  "settings.groups.sourcesTitle": "Honnan származik a hozzáférés",
+  "settings.groups.sourceOwn": "Saját fiók",
+  "settings.groups.sourcesEmpty": "Nincs jogosultság.",
+  "error.reason.GROUP_NAME_TAKEN": "Már van ilyen nevű csoport.",
+  "error.reason.GROUP_NAME_INVALID":
+    "Adj a csoportnak legfeljebb 100 karakteres nevet.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "A leírás legfeljebb 500 karakter lehet.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "Ez a módosítás nem hagyna olyan rendszergazdát, aki be tud jelentkezni és minden alkalmazásjogosultsággal rendelkezik. Semmi sem változott.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Ez a módosítás elvenné a saját jogosultságodat a felhasználók vagy jogosultságok kezelésére. Semmi sem változott.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Ezt a tagságot az egyszeri bejelentkezés kezeli. A bejelentkezési szolgáltatónál módosítható.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "Túl sok felhasználó vagy csoport egy módosításban. Végezd el kisebb lépésekben.",
+  "error.reason.GROUP_NOT_FOUND": "Ez a csoport már nem létezik.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "Az egyik felhasználó már nem létezik.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND": "Az egyik könyvtár már nem létezik.",
 };
 
 export default hu;

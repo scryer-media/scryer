@@ -321,6 +321,51 @@ export const setUserLibraryPermissionsMutation = `mutation SetUserLibraryPermiss
   }
 }`;
 
+const PERMISSION_GROUP_FIELDS = `
+    id
+    name
+    description
+    appPermissions
+    allLibrariesPermissions
+    libraryPermissions {
+      libraryId
+      permissions
+    }`;
+
+export const createPermissionGroupMutation = `mutation CreatePermissionGroup($input: PermissionGroupInput!) {
+  createPermissionGroup(input: $input) {${PERMISSION_GROUP_FIELDS}
+  }
+}`;
+
+export const updatePermissionGroupMutation = `mutation UpdatePermissionGroup($input: UpdatePermissionGroupInput!) {
+  updatePermissionGroup(input: $input) {${PERMISSION_GROUP_FIELDS}
+  }
+}`;
+
+export const deletePermissionGroupMutation = `mutation DeletePermissionGroup($id: ID!) {
+  deletePermissionGroup(id: $id) {
+    id
+  }
+}`;
+
+export const addPermissionGroupMembersMutation = `mutation AddPermissionGroupMembers($input: PermissionGroupMembersInput!) {
+  addPermissionGroupMembers(input: $input) {
+    groupId
+  }
+}`;
+
+export const removePermissionGroupMembersMutation = `mutation RemovePermissionGroupMembers($input: PermissionGroupMembersInput!) {
+  removePermissionGroupMembers(input: $input) {
+    groupId
+  }
+}`;
+
+export const setUserPermissionGroupsMutation = `mutation SetUserPermissionGroups($input: SetUserPermissionGroupsInput!) {
+  setUserPermissionGroups(input: $input) {
+    id
+  }
+}`;
+
 export const deleteUserMutation = `mutation DeleteUser($id: ID!) {
   deleteUser(id: $id) {
     id

@@ -16508,6 +16508,58 @@ const sv: LocaleDictionary = {
     "Bildvärden levererar inte längre den bilden. Välj en annan.",
   "titleArtwork.refusal.fetchFailed":
     "Det gick inte att hämta bilden just nu. Inget ändrades; försök igen om en stund.",
+  "settings.groups.title": "Grupper",
+  "settings.groups.description":
+    "En grupp ger sina medlemmar behörigheter utöver dem på deras eget konto. En grupp lägger bara till åtkomst.",
+  "settings.groups.create": "Skapa grupp",
+  "settings.groups.edit": "Redigera grupp",
+  "settings.groups.delete": "Ta bort grupp",
+  "settings.groups.empty": "Inga grupper än.",
+  "settings.groups.descriptionLabel": "Beskrivning",
+  "settings.groups.allLibraries": "Alla bibliotek, även nya",
+  "settings.groups.members": "Medlemmar",
+  "settings.groups.memberCount": "Medlemmar: {{count}}",
+  "settings.groups.membersTitle": "Medlemmar i {{name}}",
+  "settings.groups.noMembers": "Inga medlemmar.",
+  "settings.groups.membersMore": "Visar {{shown}} av {{total}} medlemmar.",
+  "settings.groups.groupsMore": "Visar {{shown}} av {{total}} grupper.",
+  "settings.groups.addMembers": "Lägg till medlemmar",
+  "settings.groups.removeMember": "Ta bort från gruppen",
+  "settings.groups.ssoBadge": "Enkel inloggning",
+  "settings.groups.ssoManaged":
+    "Angivet av enkel inloggning. Ändra det hos inloggningsleverantören.",
+  "settings.groups.userGroups": "Grupper",
+  "settings.groups.summaryApp": "App: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "Alla bibliotek: {{permissions}}",
+  "settings.groups.summaryLibraries": "Valda bibliotek: {{count}}",
+  "settings.groups.summaryNone": "Inga behörigheter",
+  "settings.groups.deleteConfirm":
+    "Ta bort {{name}}? Medlemmarna ({{count}}) förlorar de behörigheter gruppen ger dem. Behörigheter på deras egna konton finns kvar.",
+  "settings.groups.created": "Gruppen {{name}} skapades.",
+  "settings.groups.updated": "Gruppen {{name}} sparades.",
+  "settings.groups.deleted": "Gruppen {{name}} togs bort.",
+  "settings.groups.membersUpdated": "Medlemmar i {{name}} uppdaterades.",
+  "settings.groups.userGroupsUpdated": "Grupper för {{name}} uppdaterades.",
+  "settings.groups.sourcesTitle": "Var åtkomsten kommer ifrån",
+  "settings.groups.sourceOwn": "Eget konto",
+  "settings.groups.sourcesEmpty": "Inga behörigheter.",
+  "error.reason.GROUP_NAME_TAKEN": "En annan grupp har redan det namnet.",
+  "error.reason.GROUP_NAME_INVALID": "Ge gruppen ett namn på högst 100 tecken.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "Beskrivningen får vara högst 500 tecken.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "Den här ändringen skulle inte lämna kvar någon administratör som kan logga in och har alla appbehörigheter. Inget ändrades.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Den här ändringen skulle ta bort din egen behörighet att hantera användare eller behörigheter. Inget ändrades.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Enkel inloggning hanterar detta medlemskap. Ändra det hos inloggningsleverantören.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "För många användare eller grupper i en ändring. Gör ändringen i mindre steg.",
+  "error.reason.GROUP_NOT_FOUND": "Den gruppen finns inte längre.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "En av de användarna finns inte längre.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "Ett av de biblioteken finns inte längre.",
 };
 
 export default sv;

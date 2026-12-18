@@ -16204,6 +16204,60 @@ const tr: LocaleDictionary = {
     "Görsel sunucusu artık bu görseli sunmuyor. Başka birini seçin.",
   "titleArtwork.refusal.fetchFailed":
     "Bu görsel şu anda alınamadı. Hiçbir şey değişmedi; biraz sonra tekrar deneyin.",
+  "settings.groups.title": "Gruplar",
+  "settings.groups.description":
+    "Bir grup, üyelerine kendi hesaplarındaki izinlere ek olarak izinler verir. Bir grup erişimi yalnızca genişletir.",
+  "settings.groups.create": "Grup oluştur",
+  "settings.groups.edit": "Grubu düzenle",
+  "settings.groups.delete": "Grubu sil",
+  "settings.groups.empty": "Henüz grup yok.",
+  "settings.groups.descriptionLabel": "Açıklama",
+  "settings.groups.allLibraries": "Yeni olanlar dahil tüm kütüphaneler",
+  "settings.groups.members": "Üyeler",
+  "settings.groups.memberCount": "Üyeler: {{count}}",
+  "settings.groups.membersTitle": "{{name}} üyeleri",
+  "settings.groups.noMembers": "Üye yok.",
+  "settings.groups.membersMore":
+    "{{total}} üyeden {{shown}} tanesi gösteriliyor.",
+  "settings.groups.groupsMore":
+    "{{total}} gruptan {{shown}} tanesi gösteriliyor.",
+  "settings.groups.addMembers": "Üye ekle",
+  "settings.groups.removeMember": "Gruptan çıkar",
+  "settings.groups.ssoBadge": "Çoklu oturum açma",
+  "settings.groups.ssoManaged":
+    "Çoklu oturum açma tarafından ayarlandı. Oturum açma sağlayıcısında değiştirin.",
+  "settings.groups.userGroups": "Gruplar",
+  "settings.groups.summaryApp": "Uygulama: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "Tüm kütüphaneler: {{permissions}}",
+  "settings.groups.summaryLibraries": "Seçilen kütüphaneler: {{count}}",
+  "settings.groups.summaryNone": "İzin yok",
+  "settings.groups.deleteConfirm":
+    "{{name}} silinsin mi? Üyeleri ({{count}}) bu grubun verdiği izinleri kaybeder. Kendi hesaplarındaki izinler kalır.",
+  "settings.groups.created": "{{name}} grubu oluşturuldu.",
+  "settings.groups.updated": "{{name}} grubu kaydedildi.",
+  "settings.groups.deleted": "{{name}} grubu silindi.",
+  "settings.groups.membersUpdated": "{{name}} üyeleri güncellendi.",
+  "settings.groups.userGroupsUpdated":
+    "{{name}} kullanıcısının grupları güncellendi.",
+  "settings.groups.sourcesTitle": "Erişimin kaynağı",
+  "settings.groups.sourceOwn": "Kendi hesabı",
+  "settings.groups.sourcesEmpty": "İzin yok.",
+  "error.reason.GROUP_NAME_TAKEN": "Bu adda başka bir grup zaten var.",
+  "error.reason.GROUP_NAME_INVALID":
+    "Gruba en fazla 100 karakterlik bir ad verin.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "Açıklama en fazla 500 karakter olabilir.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "Bu değişiklik, oturum açabilen ve tüm uygulama izinlerine sahip hiçbir yönetici bırakmaz. Hiçbir şey değiştirilmedi.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Bu değişiklik, kullanıcıları veya izinleri yönetme izninizi elinizden alır. Hiçbir şey değiştirilmedi.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Bu üyeliği çoklu oturum açma yönetiyor. Oturum açma sağlayıcısında değiştirin.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "Tek bir değişiklikte çok fazla kullanıcı veya grup var. Değişikliği daha küçük adımlarla yapın.",
+  "error.reason.GROUP_NOT_FOUND": "Bu grup artık yok.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND": "Bu kullanıcılardan biri artık yok.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND": "Bu kütüphanelerden biri artık yok.",
 };
 
 export default tr;

@@ -16594,6 +16594,61 @@ const pl: LocaleDictionary = {
     "Serwer obrazów nie udostępnia już tej grafiki. Wybierz inną.",
   "titleArtwork.refusal.fetchFailed":
     "Nie udało się teraz pobrać tej grafiki. Nic nie zostało zmienione; spróbuj ponownie za chwilę.",
+  "settings.groups.title": "Grupy",
+  "settings.groups.description":
+    "Grupa daje swoim członkom uprawnienia oprócz tych z ich własnego konta. Grupa zawsze tylko dodaje dostęp.",
+  "settings.groups.create": "Utwórz grupę",
+  "settings.groups.edit": "Edytuj grupę",
+  "settings.groups.delete": "Usuń grupę",
+  "settings.groups.empty": "Nie ma jeszcze grup.",
+  "settings.groups.descriptionLabel": "Opis",
+  "settings.groups.allLibraries": "Wszystkie biblioteki, także nowe",
+  "settings.groups.members": "Członkowie",
+  "settings.groups.memberCount": "Członkowie: {{count}}",
+  "settings.groups.membersTitle": "Członkowie grupy {{name}}",
+  "settings.groups.noMembers": "Brak członków.",
+  "settings.groups.membersMore": "Wyświetlono {{shown}} z {{total}} członków.",
+  "settings.groups.groupsMore": "Wyświetlono {{shown}} z {{total}} grup.",
+  "settings.groups.addMembers": "Dodaj członków",
+  "settings.groups.removeMember": "Usuń z grupy",
+  "settings.groups.ssoBadge": "Logowanie jednokrotne",
+  "settings.groups.ssoManaged":
+    "Ustawione przez logowanie jednokrotne. Zmień to u dostawcy logowania.",
+  "settings.groups.userGroups": "Grupy",
+  "settings.groups.summaryApp": "Aplikacja: {{permissions}}",
+  "settings.groups.summaryAllLibraries":
+    "Wszystkie biblioteki: {{permissions}}",
+  "settings.groups.summaryLibraries": "Wybrane biblioteki: {{count}}",
+  "settings.groups.summaryNone": "Brak uprawnień",
+  "settings.groups.deleteConfirm":
+    "Usunąć {{name}}? Jej członkowie ({{count}}) stracą uprawnienia, które im daje. Uprawnienia na ich własnych kontach pozostaną.",
+  "settings.groups.created": "Utworzono grupę {{name}}.",
+  "settings.groups.updated": "Zapisano grupę {{name}}.",
+  "settings.groups.deleted": "Usunięto grupę {{name}}.",
+  "settings.groups.membersUpdated": "Zaktualizowano członków grupy {{name}}.",
+  "settings.groups.userGroupsUpdated":
+    "Zaktualizowano grupy użytkownika {{name}}.",
+  "settings.groups.sourcesTitle": "Skąd pochodzi dostęp",
+  "settings.groups.sourceOwn": "Własne konto",
+  "settings.groups.sourcesEmpty": "Brak uprawnień.",
+  "error.reason.GROUP_NAME_TAKEN": "Inna grupa ma już tę nazwę.",
+  "error.reason.GROUP_NAME_INVALID":
+    "Nadaj grupie nazwę o długości najwyżej 100 znaków.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "Opis może mieć najwyżej 500 znaków.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "Ta zmiana nie pozostawiłaby żadnego administratora, który może się zalogować i ma wszystkie uprawnienia aplikacji. Nic nie zostało zmienione.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Ta zmiana odebrałaby ci własne uprawnienie do zarządzania użytkownikami lub uprawnieniami. Nic nie zostało zmienione.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Tym członkostwem zarządza logowanie jednokrotne. Zmień je u dostawcy logowania.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "Zbyt wielu użytkowników lub grup w jednej zmianie. Wprowadź zmianę w mniejszych krokach.",
+  "error.reason.GROUP_NOT_FOUND": "Ta grupa już nie istnieje.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "Jeden z tych użytkowników już nie istnieje.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "Jedna z tych bibliotek już nie istnieje.",
 };
 
 export default pl;

@@ -16495,6 +16495,59 @@ const uk: LocaleDictionary = {
     "Сервер зображень більше не надає це зображення. Виберіть інше.",
   "titleArtwork.refusal.fetchFailed":
     "Зараз не вдалося отримати це зображення. Нічого не змінено; спробуйте ще раз трохи згодом.",
+  "settings.groups.title": "Групи",
+  "settings.groups.description":
+    "Група надає своїм учасникам дозволи на додачу до дозволів їхнього власного облікового запису. Група лише додає доступ.",
+  "settings.groups.create": "Створити групу",
+  "settings.groups.edit": "Редагувати групу",
+  "settings.groups.delete": "Видалити групу",
+  "settings.groups.empty": "Груп ще немає.",
+  "settings.groups.descriptionLabel": "Опис",
+  "settings.groups.allLibraries": "Усі бібліотеки, зокрема нові",
+  "settings.groups.members": "Учасники",
+  "settings.groups.memberCount": "Учасників: {{count}}",
+  "settings.groups.membersTitle": "Учасники групи {{name}}",
+  "settings.groups.noMembers": "Немає учасників.",
+  "settings.groups.membersMore": "Показано учасників: {{shown}} з {{total}}.",
+  "settings.groups.groupsMore": "Показано груп: {{shown}} з {{total}}.",
+  "settings.groups.addMembers": "Додати учасників",
+  "settings.groups.removeMember": "Вилучити з групи",
+  "settings.groups.ssoBadge": "Єдиний вхід",
+  "settings.groups.ssoManaged":
+    "Задано єдиним входом. Змініть це в постачальника входу.",
+  "settings.groups.userGroups": "Групи",
+  "settings.groups.summaryApp": "Застосунок: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "Усі бібліотеки: {{permissions}}",
+  "settings.groups.summaryLibraries": "Вибрані бібліотеки: {{count}}",
+  "settings.groups.summaryNone": "Немає дозволів",
+  "settings.groups.deleteConfirm":
+    "Видалити {{name}}? Її учасники ({{count}}) втратять дозволи, які вона надає. Дозволи їхніх власних облікових записів залишаться.",
+  "settings.groups.created": "Групу {{name}} створено.",
+  "settings.groups.updated": "Групу {{name}} збережено.",
+  "settings.groups.deleted": "Групу {{name}} видалено.",
+  "settings.groups.membersUpdated": "Учасників групи {{name}} оновлено.",
+  "settings.groups.userGroupsUpdated": "Групи користувача {{name}} оновлено.",
+  "settings.groups.sourcesTitle": "Звідки доступ",
+  "settings.groups.sourceOwn": "Власний обліковий запис",
+  "settings.groups.sourcesEmpty": "Немає дозволів.",
+  "error.reason.GROUP_NAME_TAKEN": "Група з такою назвою вже існує.",
+  "error.reason.GROUP_NAME_INVALID":
+    "Дайте групі назву не довшу за 100 символів.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "Опис може містити не більше 500 символів.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "Після цієї зміни не залишиться адміністратора, який може увійти й має всі дозволи застосунку. Нічого не змінено.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Ця зміна позбавить вас дозволу керувати користувачами або дозволами. Нічого не змінено.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Цим членством керує єдиний вхід. Змініть його в постачальника входу.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "Забагато користувачів або груп в одній зміні. Внесіть зміну меншими кроками.",
+  "error.reason.GROUP_NOT_FOUND": "Цієї групи більше немає.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "Одного з цих користувачів більше немає.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "Однієї з цих бібліотек більше немає.",
 };
 
 export default uk;

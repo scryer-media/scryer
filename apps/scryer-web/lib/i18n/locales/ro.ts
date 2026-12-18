@@ -16783,6 +16783,61 @@ const ro: LocaleDictionary = {
     "Serverul de imagini nu mai oferă această imagine. Alege alta.",
   "titleArtwork.refusal.fetchFailed":
     "Imaginea nu a putut fi descărcată acum. Nu s-a schimbat nimic; încearcă din nou în curând.",
+  "settings.groups.title": "Grupuri",
+  "settings.groups.description":
+    "Un grup le oferă membrilor săi permisiuni pe lângă cele ale propriului cont. Un grup doar adaugă acces.",
+  "settings.groups.create": "Creează grup",
+  "settings.groups.edit": "Editează grupul",
+  "settings.groups.delete": "Șterge grupul",
+  "settings.groups.empty": "Încă nu există grupuri.",
+  "settings.groups.descriptionLabel": "Descriere",
+  "settings.groups.allLibraries": "Toate bibliotecile, inclusiv cele noi",
+  "settings.groups.members": "Membri",
+  "settings.groups.memberCount": "Membri: {{count}}",
+  "settings.groups.membersTitle": "Membrii grupului {{name}}",
+  "settings.groups.noMembers": "Niciun membru.",
+  "settings.groups.membersMore": "Se afișează {{shown}} din {{total}} membri.",
+  "settings.groups.groupsMore": "Se afișează {{shown}} din {{total}} grupuri.",
+  "settings.groups.addMembers": "Adaugă membri",
+  "settings.groups.removeMember": "Elimină din grup",
+  "settings.groups.ssoBadge": "Autentificare unică",
+  "settings.groups.ssoManaged":
+    "Setat prin autentificarea unică. Modifică-l la furnizorul de autentificare.",
+  "settings.groups.userGroups": "Grupuri",
+  "settings.groups.summaryApp": "Aplicație: {{permissions}}",
+  "settings.groups.summaryAllLibraries": "Toate bibliotecile: {{permissions}}",
+  "settings.groups.summaryLibraries": "Biblioteci alese: {{count}}",
+  "settings.groups.summaryNone": "Nicio permisiune",
+  "settings.groups.deleteConfirm":
+    "Ștergi {{name}}? Membrii săi ({{count}}) pierd permisiunile pe care le oferă. Permisiunile propriilor conturi rămân.",
+  "settings.groups.created": "Grupul {{name}} a fost creat.",
+  "settings.groups.updated": "Grupul {{name}} a fost salvat.",
+  "settings.groups.deleted": "Grupul {{name}} a fost șters.",
+  "settings.groups.membersUpdated":
+    "Membrii grupului {{name}} au fost actualizați.",
+  "settings.groups.userGroupsUpdated":
+    "Grupurile pentru {{name}} au fost actualizate.",
+  "settings.groups.sourcesTitle": "De unde vine accesul",
+  "settings.groups.sourceOwn": "Contul propriu",
+  "settings.groups.sourcesEmpty": "Nicio permisiune.",
+  "error.reason.GROUP_NAME_TAKEN": "Alt grup are deja acest nume.",
+  "error.reason.GROUP_NAME_INVALID":
+    "Dă grupului un nume de cel mult 100 de caractere.",
+  "error.reason.GROUP_DESCRIPTION_INVALID":
+    "Descrierea poate avea cel mult 500 de caractere.",
+  "error.reason.GROUP_LAST_ADMINISTRATOR":
+    "Această modificare nu ar mai lăsa niciun administrator care se poate autentifica și are toate permisiunile aplicației. Nu s-a modificat nimic.",
+  "error.reason.GROUP_OWN_ACCESS_REQUIRED":
+    "Această modificare ți-ar lua propria permisiune de a gestiona utilizatori sau permisiuni. Nu s-a modificat nimic.",
+  "error.reason.GROUP_MEMBERSHIP_OWNED_BY_SSO":
+    "Autentificarea unică gestionează această apartenență. Modific-o la furnizorul de autentificare.",
+  "error.reason.GROUP_TOO_MANY_ITEMS":
+    "Prea mulți utilizatori sau grupuri într-o singură modificare. Fă modificarea în pași mai mici.",
+  "error.reason.GROUP_NOT_FOUND": "Acest grup nu mai există.",
+  "error.reason.GROUP_MEMBER_NOT_FOUND":
+    "Unul dintre acești utilizatori nu mai există.",
+  "error.reason.GROUP_LIBRARY_NOT_FOUND":
+    "Una dintre aceste biblioteci nu mai există.",
 };
 
 export default ro;
