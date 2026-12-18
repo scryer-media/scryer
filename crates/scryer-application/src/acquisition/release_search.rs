@@ -3431,6 +3431,21 @@ fn evaluate_auto_candidate_recording(
     // `NegativeScore` stays in the decision-code enum so historical rows still
     // decode.
 
+    // A release another quality profile of this title holds is that
+    // profile's download, not this one's. While it is in the client's queue
+    // it is also active, and the hold is the more precise reason: this
+    // profile stays wanted until a release of its own turns up.
+    if let Some(rejection) =
+        crate::admission::held_for_other_profile_rejection(context.admission, candidate_facts)
+    {
+        tracing::debug!(
+            release = candidate.title.as_str(),
+            reason = ?rejection.reason,
+            "release held for another quality profile of the title"
+        );
+        return ReleaseAutoDecisionCode::HeldForOtherProfile;
+    }
+
     if let Some(dl_snapshot) = context.dl_snapshot
         && dl_snapshot.is_active(&candidate.title)
     {

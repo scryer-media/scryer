@@ -858,7 +858,12 @@ fn queued_item_blocks_upgrade(queued: &QueuedRelease) -> AdmissionRejection {
     }
 }
 
-fn held_for_other_profile_rejection(
+/// The refusal for a release another quality profile of the title already
+/// holds, whether it is still downloading or has landed as that profile's
+/// file. Checked by [`evaluate_admission`] first, and by the grab classifier
+/// before its own "already in the queue" check, so the hold is what the
+/// decision names.
+pub(crate) fn held_for_other_profile_rejection(
     subject: &AdmissionSubject,
     candidate: CandidateFacts,
 ) -> Option<AdmissionRejection> {

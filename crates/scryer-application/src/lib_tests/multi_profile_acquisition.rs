@@ -445,6 +445,55 @@ async fn a_running_main_download_neither_blocks_nor_is_replaced_by_an_added_prof
     assert_eq!(main_after.id, main_before.id);
 }
 
+/// The release main is still downloading is held for main, not "already
+/// active" for the added profile, which stays wanted for a release of its own.
+#[tokio::test]
+async fn a_release_main_is_still_downloading_is_held_for_main() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    seed_running_download(&fixture, ProfileSlot::main(), "main-job", RELEASE).await;
+    fixture
+        .download_client
+        .queue_items
+        .lock()
+        .await
+        .iter_mut()
+        .find(|item| item.id == "main-job")
+        .expect("main's queue item")
+        .title_name = RELEASE.to_string();
+    {
+        let mut rows = fixture.wanted.store.lock().await;
+        let main = rows
+            .iter_mut()
+            .find(|row| row.profile_slot.is_main())
+            .expect("main row");
+        main.status = AcquisitionScopeStatus::Grabbed;
+    }
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert_eq!(
+        submissions.len(),
+        1,
+        "nothing is fetched again: {submissions:?}"
+    );
+    let rows = fixture.wanted.store.lock().await.clone();
+    let added_row = row_for(&rows, &added);
+    assert_eq!(added_row.status, AcquisitionScopeStatus::Wanted);
+    let decisions = fixture.wanted.release_decisions.lock().await.clone();
+    let added_codes = decisions
+        .iter()
+        .filter(|decision| decision.wanted_item_id == added_row.id)
+        .map(|decision| decision.decision_code.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        added_codes,
+        vec![held_for_other_profile()],
+        "the added profile's decision names the hold: {decisions:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_main_grab_that_replaces_early_leaves_an_added_profile_download_running() {
     let fixture = multi_profile_fixture(true).await;
@@ -1310,6 +1359,73 @@ async fn the_wanted_list_keeps_each_profile_view_and_row_apart() {
         views[0].state.as_ref().map(|state| state.id.as_str()),
         Some(main_id.as_str()),
         "main's view carries main's row"
+    );
+}
+
+async fn missing_view_keys(fixture: &MultiProfileFixture) -> Vec<String> {
+    let (views, _) = fixture
+        .app
+        .list_wanted_scope_views(
+            &fixture.user,
+            WantedKind::Missing,
+            None,
+            Vec::new(),
+            None,
+            crate::WantedViewFilter::default(),
+            50,
+            0,
+        )
+        .await
+        .expect("wanted list");
+    let mut keys = views
+        .into_iter()
+        .map(|view| view.scope_key)
+        .collect::<Vec<_>>();
+    keys.sort();
+    keys
+}
+
+/// Switching an added profile off or on for one title changes the Wanted
+/// list on its next read. The list is a cached projection, and nothing else
+/// has to happen in between for it to be rebuilt.
+#[tokio::test]
+async fn a_title_choice_for_an_added_profile_shows_on_the_wanted_list_at_once() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    let base = format!("title:{}", fixture.title.id);
+    let mut both = vec![base.clone(), added.scope_key(&base)];
+    both.sort();
+    let set_enabled = |enabled: bool| {
+        fixture.app.set_title_profile_slot_override(
+            &fixture.user,
+            &fixture.title.id,
+            crate::TitleProfileSlotOverrideInput {
+                profile_slot: added.as_str().to_string(),
+                enabled,
+                quality_profile_id: None,
+            },
+        )
+    };
+
+    // The first read builds and keeps the projection.
+    assert_eq!(missing_view_keys(&fixture).await, both);
+
+    set_enabled(false)
+        .await
+        .expect("switch the added profile off");
+    assert_eq!(
+        missing_view_keys(&fixture).await,
+        vec![base.clone()],
+        "the switched-off profile leaves the list"
+    );
+
+    set_enabled(true)
+        .await
+        .expect("switch the added profile on");
+    assert_eq!(
+        missing_view_keys(&fixture).await,
+        both,
+        "the switched-on profile is listed again"
     );
 }
 
