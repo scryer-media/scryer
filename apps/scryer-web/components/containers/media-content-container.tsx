@@ -1185,7 +1185,13 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
   const [libraryIndexers, setLibraryIndexers] = React.useState<
     RoutingIndexer[]
   >([]);
+  // Starts as loading so the routing section shows no load error before the
+  // first request has been made.
   const [libraryIndexersLoading, setLibraryIndexersLoading] =
+    React.useState(true);
+  // True only once the list has loaded; a library's routing is neither shown
+  // nor saved from a list that failed to load.
+  const [libraryIndexersLoaded, setLibraryIndexersLoaded] =
     React.useState(false);
   const [catalogBootstrapState, setCatalogBootstrapState] =
     React.useState<CatalogBootstrapState>({
@@ -4903,11 +4909,13 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     ) {
       setLibraryIndexers([]);
       setLibraryIndexersLoading(false);
+      setLibraryIndexersLoaded(false);
       return;
     }
 
     let cancelled = false;
     setLibraryIndexersLoading(true);
+    setLibraryIndexersLoaded(false);
     void client
       .query<{ indexers: RoutingIndexer[] }>(
         libraryIndexersQuery,
@@ -4923,6 +4931,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           throw error;
         }
         setLibraryIndexers(data?.indexers ?? []);
+        setLibraryIndexersLoaded(true);
       })
       .catch((error) => {
         if (cancelled) {
@@ -5849,6 +5858,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           libraryDownloadClientsLoading,
           libraryIndexers,
           libraryIndexersLoading,
+          libraryIndexersLoaded,
           rootValidationLibraries,
           rootValidationLibrariesLoading,
           rootValidationUnavailable,

@@ -239,3 +239,51 @@ export function serializeIndexerRoutingEntries(
   }
   return entries;
 }
+
+/**
+ * The `indexerRouting` a library save sends.
+ *
+ * `undefined` leaves the field out, so the library keeps its stored routing:
+ * when the user cannot manage it, and while the indexer list has not loaded,
+ * since a custom routing that cannot be shown must not be rewritten. `null`
+ * inherits the catalog's routing. A custom list keeps every saved entry whose
+ * indexer the loaded list does not show (deleted, or not visible here), after
+ * the listed ones, so saving the library does not drop it.
+ */
+export function libraryIndexerRoutingInput(input: {
+  canManage: boolean;
+  indexersLoaded: boolean;
+  mode: "inherit" | "custom";
+  indexerIds: string[];
+  routing: IndexerRoutingSettingsByIndexer;
+  order: string[];
+  scope: ViewCategoryId;
+  savedEntries: IndexerRoutingEntry[] | null;
+}): IndexerRoutingEntry[] | null | undefined {
+  if (!input.canManage || !input.indexersLoaded) {
+    return undefined;
+  }
+  if (input.mode !== "custom") {
+    return null;
+  }
+  const entries = serializeIndexerRoutingEntries(
+    input.indexerIds,
+    input.routing,
+    input.order,
+    input.scope,
+  );
+  const listed = new Set(entries.map((entry) => entry.indexerId));
+  const unlisted = [...(input.savedEntries ?? [])]
+    .filter((entry) => !listed.has(entry.indexerId))
+    .sort((left, right) => left.priority - right.priority);
+  for (const entry of unlisted) {
+    listed.add(entry.indexerId);
+    entries.push({
+      indexerId: entry.indexerId,
+      enabled: entry.enabled,
+      categories: entry.categories,
+      priority: entries.length + 1,
+    });
+  }
+  return entries;
+}

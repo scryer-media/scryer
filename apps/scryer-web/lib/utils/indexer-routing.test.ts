@@ -4,6 +4,7 @@ import test from "node:test";
 import { getDefaultIndexerRouting } from "../constants/indexers.ts";
 import {
   buildIndexerRoutingState,
+  libraryIndexerRoutingInput,
   serializeIndexerRoutingEntries,
 } from "./indexer-routing.ts";
 
@@ -86,4 +87,86 @@ test("a library's saved list reads back as the same entries", () => {
     ),
     saved,
   );
+});
+
+const savedLibraryRouting = [
+  { indexerId: "removed", enabled: true, categories: ["5030"], priority: 1 },
+  { indexerId: "general", enabled: false, categories: ["2000"], priority: 2 },
+];
+
+test("a library save leaves its indexer routing out until the indexer list has loaded", () => {
+  for (const mode of ["custom", "inherit"] as const) {
+    assert.equal(
+      libraryIndexerRoutingInput({
+        canManage: true,
+        indexersLoaded: false,
+        mode,
+        indexerIds: [],
+        routing: {},
+        order: [],
+        scope: "MOVIE",
+        savedEntries: savedLibraryRouting,
+      }),
+      undefined,
+    );
+  }
+  assert.equal(
+    libraryIndexerRoutingInput({
+      canManage: false,
+      indexersLoaded: true,
+      mode: "custom",
+      indexerIds: ["general"],
+      routing: {},
+      order: [],
+      scope: "MOVIE",
+      savedEntries: savedLibraryRouting,
+    }),
+    undefined,
+  );
+  assert.equal(
+    libraryIndexerRoutingInput({
+      canManage: true,
+      indexersLoaded: true,
+      mode: "inherit",
+      indexerIds: ["general"],
+      routing: {},
+      order: [],
+      scope: "MOVIE",
+      savedEntries: savedLibraryRouting,
+    }),
+    null,
+  );
+});
+
+test("a library save keeps saved routing for an indexer the loaded list does not show", () => {
+  const state = buildIndexerRoutingState(
+    ["general", "new"],
+    savedLibraryRouting,
+    "MOVIE",
+  );
+  const input = libraryIndexerRoutingInput({
+    canManage: true,
+    indexersLoaded: true,
+    mode: "custom",
+    indexerIds: ["general", "new"],
+    routing: {
+      ...state.routing,
+      general: { ...state.routing.general, enabled: true },
+    },
+    order: ["general", "new"],
+    scope: "MOVIE",
+    savedEntries: savedLibraryRouting,
+  });
+
+  const defaults = getDefaultIndexerRouting("MOVIE");
+  assert.deepEqual(input, [
+    { indexerId: "general", enabled: true, categories: ["2000"], priority: 1 },
+    {
+      indexerId: "new",
+      enabled: defaults.enabled,
+      categories: defaults.categories,
+      priority: 2,
+    },
+    { indexerId: "removed", enabled: true, categories: ["5030"], priority: 3 },
+  ]);
 });

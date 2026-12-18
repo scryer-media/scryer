@@ -106,7 +106,7 @@ import {
 import {
   areIndexerRoutingMapsEqual,
   buildIndexerRoutingState,
-  serializeIndexerRoutingEntries,
+  libraryIndexerRoutingInput,
   type RoutingIndexer,
 } from "@/lib/utils/indexer-routing";
 import { getDefaultIndexerRouting } from "@/lib/constants/indexers";
@@ -186,6 +186,8 @@ type MediaLibrarySettingsPanelProps = {
   /** Indexers a library's own routing can list. */
   indexers: RoutingIndexer[];
   indexersLoading: boolean;
+  /** False until the indexer list has loaded, and after a failed load. */
+  indexersLoaded: boolean;
   canManageIndexerRouting: boolean;
   loadLibrarySettings: (
     libraryId: string,
@@ -385,6 +387,7 @@ export const MediaLibrarySettingsPanel = React.memo(
     canManageDownloadClientRouting,
     indexers,
     indexersLoading,
+    indexersLoaded,
     canManageIndexerRouting,
     loadLibrarySettings,
     loadLibraryRoots,
@@ -918,22 +921,31 @@ export const MediaLibrarySettingsPanel = React.memo(
         draftDownloadClientRoutingOrder,
       ],
     );
+    // A library's routing is shown and saved only from a loaded indexer list;
+    // the load error shows only once a load has finished without it.
+    const indexerRoutingUnavailable = !indexersLoading && !indexersLoaded;
     const draftIndexerRoutingEntries = React.useMemo(
       () =>
-        draftIndexerRoutingMode === "custom"
-          ? serializeIndexerRoutingEntries(
-              indexerIds,
-              draftIndexerRouting,
-              draftIndexerRoutingOrder,
-              currentFacet,
-            )
-          : null,
+        libraryIndexerRoutingInput({
+          canManage: canManageIndexerRouting,
+          indexersLoaded,
+          mode: draftIndexerRoutingMode,
+          indexerIds,
+          routing: draftIndexerRouting,
+          order: draftIndexerRoutingOrder,
+          scope: currentFacet,
+          savedEntries: mode === "new" ? null : savedIndexerRoutingEntries,
+        }),
       [
+        canManageIndexerRouting,
         currentFacet,
         draftIndexerRouting,
         draftIndexerRoutingMode,
         draftIndexerRoutingOrder,
         indexerIds,
+        indexersLoaded,
+        mode,
+        savedIndexerRoutingEntries,
       ],
     );
     const settingsDraft = React.useMemo<LibrarySettingsDraft>(() => {
@@ -1029,13 +1041,13 @@ export const MediaLibrarySettingsPanel = React.memo(
       if (canManageDownloadClientRouting) {
         draft.downloadClientRouting = draftDownloadClientRoutingEntries;
       }
-      if (canManageIndexerRouting) {
+      // Left out too while the indexer list has not loaded.
+      if (draftIndexerRoutingEntries !== undefined) {
         draft.indexerRouting = draftIndexerRoutingEntries;
       }
       return draft;
     }, [
       canManageDownloadClientRouting,
-      canManageIndexerRouting,
       draftDownloadClientRoutingEntries,
       draftIndexerRoutingEntries,
       draftFillerPolicy,
@@ -1134,6 +1146,7 @@ export const MediaLibrarySettingsPanel = React.memo(
                     savedDownloadClientRoutingState.order,
                   ))))) ||
           (canManageIndexerRouting &&
+            indexersLoaded &&
             ((draftIndexerRoutingMode === "custom") !==
               Boolean(savedIndexerRoutingEntries) ||
               (draftIndexerRoutingMode === "custom" &&
@@ -2786,7 +2799,11 @@ export const MediaLibrarySettingsPanel = React.memo(
                             value as "inherit" | "custom",
                           );
                         }}
-                        disabled={settingsBusy || indexerRoutingBusy}
+                        disabled={
+                          settingsBusy ||
+                          indexerRoutingBusy ||
+                          indexerRoutingUnavailable
+                        }
                       >
                         <SelectTrigger
                           id="media-library-indexer-routing-trigger"
@@ -2821,7 +2838,13 @@ export const MediaLibrarySettingsPanel = React.memo(
                     moveDownloadClientInScope={moveDownloadClientRoutingDraft}
                   />
                 ) : null}
+                {canManageIndexerRouting && indexerRoutingUnavailable ? (
+                  <p role="alert" className="text-xs text-destructive">
+                    {t("status.failedToLoad")}
+                  </p>
+                ) : null}
                 {canManageIndexerRouting &&
+                !indexerRoutingUnavailable &&
                 draftIndexerRoutingMode === "custom" ? (
                   <IndexerRoutingPanel
                     scopeLabel={activeLibrary?.name ?? settingsTitle}

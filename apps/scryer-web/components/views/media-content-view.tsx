@@ -2295,6 +2295,7 @@ export function MediaContentView({
     libraryDownloadClientsLoading: boolean;
     libraryIndexers: RoutingIndexer[];
     libraryIndexersLoading: boolean;
+    libraryIndexersLoaded: boolean;
     loadLibrarySettings: (
       libraryId: string,
     ) => Promise<LibrarySettingsRecord | null>;
@@ -2545,6 +2546,7 @@ export function MediaContentView({
     libraryDownloadClientsLoading,
     libraryIndexers,
     libraryIndexersLoading,
+    libraryIndexersLoaded,
     rootValidationLibraries,
     rootValidationLibrariesLoading,
     rootValidationUnavailable,
@@ -4076,6 +4078,7 @@ export function MediaContentView({
                 downloadClientsLoading={libraryDownloadClientsLoading}
                 indexers={libraryIndexers}
                 indexersLoading={libraryIndexersLoading}
+                indexersLoaded={libraryIndexersLoaded}
                 canManageIndexerRouting={canManageCatalogSettings}
                 canCreateLibrary={canManageCatalogSettings}
                 canManageDownloadClientRouting={

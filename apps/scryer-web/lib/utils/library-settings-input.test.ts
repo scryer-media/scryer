@@ -220,3 +220,17 @@ test("a choice equal to a stored override stays an override", () => {
   assert.equal(input.qualityProfileId, "saved-profile");
   assert.equal(input.scoringPersona, null);
 });
+
+test("a library save that leaves indexer routing out does not send the field", () => {
+  const input = librarySettingsInput({
+    ...settings,
+    indexerRouting: undefined,
+  });
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(
+      JSON.parse(JSON.stringify(input)),
+      "indexerRouting",
+    ),
+    false,
+  );
+});
