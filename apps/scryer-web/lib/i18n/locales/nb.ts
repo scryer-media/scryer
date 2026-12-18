@@ -2516,7 +2516,7 @@ const nb: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Sletting av underelementer krever en episode eller sesong.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Denne regelen sporer titler nå, og å slette den ville fjerne dem sporløst. Sett den til «Deaktivert» i stedet.",
+    "Denne regelen utfører akkurat nå en handling på en tittel. Sett den til Deaktivert, og slett den når handlingen er ferdig.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles har en Unmonitor-forutsetning som ikke er kompatibel.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

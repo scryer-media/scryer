@@ -2530,7 +2530,7 @@ const hu: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Az alárendelt elem törléséhez epizód vagy évad szükséges.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Ez a szabály jelenleg címeket követ, és a törlése nyomtalanul elejtené őket. Helyette állítsa Letiltva állapotra.",
+    "Ez a szabály éppen műveletet végez egy címen. Állítsa Letiltva állapotra, majd törölje, amint a művelet befejeződött.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "A DeleteFiles lépésnek nem kompatibilis Unmonitor előfeltétele van.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

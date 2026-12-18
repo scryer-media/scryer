@@ -2015,7 +2015,7 @@ const pt_BR: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "A exclusão de filho exige um episódio ou uma temporada.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Esta regra está acompanhando títulos no momento, e excluí-la os descartaria sem deixar rastro. Defina-a como Desativada em vez disso.",
+    "Esta regra está agindo sobre um título agora. Defina-a como Desativada e exclua-a quando essa ação terminar.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles tem um pré-requisito Unmonitor incompatível.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

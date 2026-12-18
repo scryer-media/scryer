@@ -440,6 +440,35 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
                     &args,
                 )
                 .await?;
+                // An executing candidate is acting on the library right now:
+                // its action run may not be written yet, so the history read
+                // below cannot see it. On PostgreSQL, lock the rule's
+                // candidates first so a claim that is about to commit is
+                // either seen as executing here or waits for this delete;
+                // SQLite's single writer already orders the two.
+                if matches!(tx, SqlTx::Postgres(_)) {
+                    SqlRuntime::fetch_all(
+                        SqlExec::Tx(tx),
+                        "SELECT id FROM lifecycle_candidates WHERE rule_set_id = {} FOR UPDATE",
+                        &args,
+                    )
+                    .await?;
+                }
+                let executing = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "SELECT id FROM lifecycle_candidates
+                      WHERE rule_set_id = {} AND state = 'executing' LIMIT 1",
+                    &args,
+                )
+                .await?
+                .is_some();
+                if executing {
+                    return Err(scryer_application::AppError::validation_refused(
+                        scryer_application::error_reasons::lifecycle::RULE_DELETE_HAS_ACTIVE_CANDIDATES,
+                        "This lifecycle rule is acting on a title right now; disable it, \
+                         then delete it once that action finishes.",
+                    ));
+                }
                 let used = SqlRuntime::fetch_optional(
                     SqlExec::Tx(tx),
                     "SELECT id FROM lifecycle_action_runs WHERE rule_set_id = {} LIMIT 1",

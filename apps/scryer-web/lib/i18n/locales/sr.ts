@@ -2513,7 +2513,7 @@ const sr: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Брисање подређених ставки захтева епизоду или сезону.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Ово правило тренутно прати наслове, а његово брисање би их одбацило без трага. Уместо тога га поставите на „Искључено“.",
+    "Ово правило управо извршава радњу над насловом. Поставите га на „Искључено“, па га обришите када се радња заврши.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles има неусклађен предуслов Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

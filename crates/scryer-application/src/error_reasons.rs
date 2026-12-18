@@ -2045,8 +2045,8 @@ pub mod lifecycle {
     pub const SYSTEM_RULE_DELETE_REFUSED: &str = "LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED";
     /// This rule has already run actions on your library, and deleting it would erase the record of what it did. Set it to Disabled instead: the rule stops immediately and its history is kept.
     pub const RULE_DELETE_HAS_ACTION_HISTORY: &str = "LIFECYCLE_RULE_DELETE_HAS_ACTION_HISTORY";
-    /// This rule is currently tracking titles, and deleting it would drop them without a trace. Set it to Disabled instead.
-    /// No longer raised: deleting a rule that has never acted takes its candidates with it.
+    /// This rule is acting on a title right now. Set it to Disabled, then delete it once that action finishes.
+    /// Raised only while one of the rule's candidates is executing; otherwise a rule that never acted is deleted with its candidates.
     pub const RULE_DELETE_HAS_ACTIVE_CANDIDATES: &str =
         "LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES";
     /// Rule validation failed.

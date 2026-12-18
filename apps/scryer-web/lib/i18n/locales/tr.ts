@@ -2482,7 +2482,7 @@ const tr: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Alt öğe silme bir bölüm veya sezon gerektirir.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Bu kural şu anda yapımları izliyor ve silmek onları iz bırakmadan düşürür. Bunun yerine Devre dışı olarak ayarlayın.",
+    "Bu kural şu anda bir yapım üzerinde işlem yapıyor. Devre dışı olarak ayarlayın ve işlem bittikten sonra silin.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles adımının Unmonitor ön koşulu uyumsuz.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

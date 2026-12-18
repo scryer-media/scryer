@@ -2017,7 +2017,7 @@ const de: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Das Löschen untergeordneter Elemente erfordert eine Folge oder Staffel.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Diese Regel verfolgt gerade Titel, und durch das Löschen würden sie spurlos verworfen. Setze sie stattdessen auf „Deaktiviert“.",
+    "Diese Regel führt gerade eine Aktion an einem Titel aus. Setze sie auf „Deaktiviert“ und lösche sie, sobald die Aktion abgeschlossen ist.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles hat eine inkompatible Unmonitor-Voraussetzung.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

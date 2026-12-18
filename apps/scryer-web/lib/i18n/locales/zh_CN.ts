@@ -1802,7 +1802,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "删除子项目需要指定集或季。",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "此规则当前正在追踪作品，删除它会让这些作品不留痕迹地被舍弃。请改为设为禁用。",
+    "此规则正在对一个作品执行操作。请先将其设为停用，待该操作完成后再删除。",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles 的 Unmonitor 前置条件不相容。",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

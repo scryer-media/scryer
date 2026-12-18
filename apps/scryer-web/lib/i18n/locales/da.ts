@@ -2520,7 +2520,7 @@ const da: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Sletning af underordnede kræver et afsnit eller en sæson.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Denne regel sporer i øjeblikket titler, og hvis den slettes, forsvinder de sporløst. Sæt den til »Deaktiveret« i stedet.",
+    "Denne regel udfører lige nu en handling på en titel. Sæt den til Deaktiveret, og slet den, når handlingen er færdig.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles har en uforenelig Unmonitor-forudsætning.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

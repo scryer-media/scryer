@@ -2554,7 +2554,7 @@ const ro: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Ștergerea unui copil necesită un episod sau un sezon.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Această regulă urmărește în prezent titluri, iar ștergerea ei le-ar abandona fără urmă. Setați-o în schimb la Dezactivată.",
+    "Această regulă acționează chiar acum asupra unui titlu. Setați-o la Dezactivată, apoi ștergeți-o după ce acțiunea se încheie.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles are o condiție prealabilă Unmonitor incompatibilă.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

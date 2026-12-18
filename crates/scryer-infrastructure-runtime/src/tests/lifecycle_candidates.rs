@@ -2944,6 +2944,35 @@ async fn guarded_rule_deletion_leaves_no_candidate_behind_a_concurrent_create() 
 }
 
 #[tokio::test]
+async fn guarded_rule_deletion_refuses_while_a_candidate_is_executing() {
+    let (services, db) = temp_services("guarded_lifecycle_executing").await;
+    seed_rule_set(&services, "acting-rule").await;
+    let store = evaluation_store(&services);
+    let mut acting = candidate("acting-candidate", "acting-rule", "title-a", 1);
+    acting.state = LifecycleCandidateState::Executing;
+    store.create_candidate(&acting).await.unwrap();
+
+    let rules = crate::LifecycleRuleSetStore::new(services.datastore());
+    let refused = rules
+        .delete_rule_set_if_unused("acting-rule")
+        .await
+        .expect_err("a rule acting on a title right now is kept");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(scryer_application::error_reasons::lifecycle::RULE_DELETE_HAS_ACTIVE_CANDIDATES)
+    );
+    assert!(rules.get_rule_set("acting-rule").await.unwrap().is_some());
+    let remaining: Vec<String> =
+        sqlx::query_scalar("SELECT id FROM lifecycle_candidates ORDER BY id")
+            .fetch_all(services.pool())
+            .await
+            .unwrap();
+    assert_eq!(remaining, vec!["acting-candidate".to_string()]);
+    services.pool().close().await;
+    let _ = std::fs::remove_file(db);
+}
+
+#[tokio::test]
 async fn guarded_rule_deletion_takes_the_candidates_of_a_rule_that_never_acted() {
     let (services, db) = temp_services("guarded_lifecycle_candidates").await;
     seed_rule_set(&services, "matched-rule").await;

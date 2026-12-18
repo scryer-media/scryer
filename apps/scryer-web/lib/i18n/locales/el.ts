@@ -2560,7 +2560,7 @@ const el: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Η διαγραφή θυγατρικού στοιχείου απαιτεί επεισόδιο ή σεζόν.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Αυτός ο κανόνας παρακολουθεί αυτή τη στιγμή τίτλους, και η διαγραφή του θα τους αφαιρούσε χωρίς ίχνος. Ορίστε τον σε Απενεργοποιημένο.",
+    "Αυτός ο κανόνας εκτελεί αυτή τη στιγμή ενέργεια σε έναν τίτλο. Ορίστε τον σε Απενεργοποιημένο και διαγράψτε τον μόλις ολοκληρωθεί η ενέργεια.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "Το DeleteFiles έχει ασύμβατη προϋπόθεση Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

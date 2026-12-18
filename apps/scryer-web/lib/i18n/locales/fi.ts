@@ -2516,7 +2516,7 @@ const fi: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Alikohteen poisto vaatii jakson tai kauden.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Tämä sääntö seuraa parhaillaan nimikkeitä, ja sen poistaminen pudottaisi ne jäljettömiin. Aseta se sen sijaan tilaan Pois käytöstä.",
+    "Tämä sääntö suorittaa parhaillaan toimintoa nimikkeelle. Aseta se tilaan Pois käytöstä ja poista se, kun toiminto on valmis.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles-vaiheella on yhteensopimaton Unmonitor-edellytys.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

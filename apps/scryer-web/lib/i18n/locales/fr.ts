@@ -2013,7 +2013,7 @@ const fr: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "La suppression d'un élément enfant nécessite un épisode ou une saison.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Cette règle suit actuellement des titres, et la supprimer les abandonnerait sans laisser de trace. Réglez-la plutôt sur Désactivée.",
+    "Cette règle agit en ce moment sur un titre. Réglez-la sur Désactivée, puis supprimez-la une fois cette action terminée.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles a un prérequis Unmonitor incompatible.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

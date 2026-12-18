@@ -2546,7 +2546,7 @@ const pl: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Usuwanie elementu podrzędnego wymaga odcinka lub sezonu.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Ta reguła śledzi obecnie tytuły, a jej usunięcie porzuciłoby je bez śladu. Zamiast tego ją wyłącz.",
+    "Ta reguła właśnie wykonuje działanie na tytule. Wyłącz ją, a usuń ją po zakończeniu tego działania.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles ma niezgodny warunek wstępny Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

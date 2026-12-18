@@ -2495,7 +2495,7 @@ const en: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Child deletion requires an episode or season.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "This rule is currently tracking titles, and deleting it would drop them without a trace. Set it to Disabled instead.",
+    "This rule is acting on a title right now. Set it to Disabled, then delete it once that action finishes.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles has an incompatible Unmonitor prerequisite.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

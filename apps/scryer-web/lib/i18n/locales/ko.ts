@@ -1987,7 +1987,7 @@ const ko: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "하위 항목 삭제에는 에피소드나 시즌이 필요합니다.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "이 규칙은 현재 타이틀을 추적하고 있으며, 삭제하면 흔적 없이 사라집니다. 대신 비활성으로 설정하세요.",
+    "이 규칙은 지금 타이틀에 대해 작업을 실행 중입니다. 비활성화로 설정한 뒤 해당 작업이 끝나면 삭제하세요.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles의 Unmonitor 선행 단계가 호환되지 않습니다.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

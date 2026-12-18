@@ -2516,7 +2516,7 @@ const uk: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Видалення дочірнього елемента потребує епізоду або сезону.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Це правило зараз відстежує тайтли, і його видалення відкинуло б їх без сліду. Натомість встановіть для нього стан «Вимкнено».",
+    "Це правило саме зараз виконує дію над тайтлом. Переведіть його в стан «Вимкнено» й видаліть, коли дію буде завершено.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles має несумісну передумову Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

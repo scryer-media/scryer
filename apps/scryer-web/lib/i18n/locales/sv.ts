@@ -2519,7 +2519,7 @@ const sv: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Radering av en underordnad kräver ett avsnitt eller en säsong.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Den här regeln spårar just nu titlar, och att radera den skulle släppa dem spårlöst. Sätt den till Inaktiverad i stället.",
+    "Den här regeln utför just nu en åtgärd på en titel. Ställ in den på Inaktiverad och ta bort den när åtgärden är klar.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles har en inkompatibel Unmonitor-förutsättning.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

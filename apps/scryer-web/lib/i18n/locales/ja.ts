@@ -2017,7 +2017,7 @@ const ja: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "子項目の削除にはエピソードまたはシーズンが必要です。",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "このルールは現在タイトルを追跡しており、削除するとそれらが痕跡なく外れます。代わりに「無効」に設定してください。",
+    "このルールは現在タイトルに対して処理を実行中です。「無効」に設定し、その処理が終わってから削除してください。",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles に互換性のない Unmonitor の前提ステップがあります。",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":

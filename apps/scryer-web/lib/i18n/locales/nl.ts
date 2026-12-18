@@ -1999,7 +1999,7 @@ const nl: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Verwijderen van onderliggende items vereist een aflevering of seizoen.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Deze regel volgt momenteel titels, en als je hem verwijdert, verdwijnen die spoorloos. Zet hem in plaats daarvan op Uitgeschakeld.",
+    "Deze regel voert op dit moment een actie uit op een titel. Zet hem op Uitgeschakeld en verwijder hem zodra die actie klaar is.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles heeft een incompatibele Unmonitor-voorwaarde.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
