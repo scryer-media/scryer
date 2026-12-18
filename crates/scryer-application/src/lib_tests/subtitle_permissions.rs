@@ -1946,8 +1946,54 @@ async fn subtitle_batch_item_results_stay_the_same_with_reads_shared_by_the_batc
                 "missing_media".into(),
                 serde_json::Value::Null
             ),
-            (file_id, "missing_media".into(), serde_json::Value::Null),
+            (
+                file_id.clone(),
+                "missing_media".into(),
+                serde_json::Value::Null
+            ),
         ]
+    );
+
+    // With no languages wanted, the file still gone from disk reports
+    // `disabled`: the profile is checked before the file on disk. The
+    // missing-list batch checks the profile per file, not at its start.
+    let title = app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&title_id)
+        .await
+        .unwrap()
+        .unwrap();
+    app.services
+        .workflow
+        .subtitle_wanted
+        .apply_subtitle_missing_changes(
+            &[crate::subtitles::missing::SubtitleMissingRow {
+                media_file_id: file_id.clone(),
+                title_id: title_id.clone(),
+                library_id: title.library_id.clone(),
+                facet: title.facet.as_str().to_string(),
+                monitored: true,
+                sort_title: title.name.clone(),
+                missing: vec![wanted("swe")],
+                due_at: crate::subtitles::missing::due_now(),
+            }],
+            &[],
+        )
+        .await
+        .unwrap();
+    app.save_default_subtitle_languages(Vec::new(), &[])
+        .await
+        .unwrap();
+    let run = app
+        .start_subtitle_missing_search(&fixture.admin, vec![file_id.clone()], vec![], vec![])
+        .await
+        .unwrap();
+    let done = wait_subtitle_batch(&mut events, &run.id).await;
+    assert_eq!(
+        items(&done),
+        vec![(file_id, "disabled".into(), serde_json::Value::Null)]
     );
 }
 
