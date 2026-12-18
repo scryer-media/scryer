@@ -101,6 +101,23 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
         Ok(profiles)
     }
 
+    async fn get_subtitle_profile(
+        &self,
+        profile_id: &str,
+    ) -> AppResult<Option<SubtitleLanguageProfile>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT id, name, items_json, cutoff_kind, cutoff_position
+               FROM subtitle_language_profiles
+              WHERE id = {}",
+            &[SqlArg::Text(profile_id.to_string())],
+        )
+        .await?
+        .first()
+        .map(profile_from_row)
+        .transpose()
+    }
+
     async fn save_subtitle_profile(&self, profile: &SubtitleLanguageProfile) -> AppResult<()> {
         let items_json = serde_json::to_string(&profile.items).map_err(json_err)?;
         let profile = profile.clone();
@@ -432,7 +449,7 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                     .collect();
                 SqlRuntime::execute_batch_insert(
                     tx,
-                    "INSERT INTO subtitle_missing_marks (title_id, version) VALUES",
+                    "INSERT INTO subtitle_missing_marks (title_id, version)",
                     2,
                     rows,
                     "ON CONFLICT (title_id) DO UPDATE SET version = excluded.version",

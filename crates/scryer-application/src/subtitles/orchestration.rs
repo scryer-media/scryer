@@ -2468,12 +2468,10 @@ pub(crate) async fn run_subtitle_search_for_file(
                 "title not found",
             )
         })?;
-    if app
-        .subtitle_profile_for_title(&title)
-        .await?
-        .items
-        .is_empty()
-    {
+    let profiles =
+        crate::subtitles::missing::SubtitleProfileResolver::load(app, std::slice::from_ref(&title.id))
+            .await?;
+    if profiles.for_title(&title).items.is_empty() {
         return Ok(());
     }
     let monitored_only = trigger == SubtitleFileSearchTrigger::Import;
@@ -2499,7 +2497,11 @@ pub(crate) async fn run_subtitle_search_for_file(
     if monitored_only && carries_only_unmonitored_episodes(app, &mf).await? {
         return Ok(());
     }
-    let mut search = AutomaticSubtitleSearch::default();
+    let mut search = AutomaticSubtitleSearch {
+        settings: Some(settings),
+        profiles: Some(profiles),
+        ..Default::default()
+    };
     search_automatic_subtitles_for_file(app, &title, &mf, None, &mut search).await?;
     Ok(())
 }
@@ -2536,11 +2538,39 @@ mod batch;
 #[derive(Default)]
 struct AutomaticSubtitleSearch {
     providers: Option<Vec<PluginSubtitleProviderAdapter>>,
-    /// The profiles of the titles a cycle page covers, read once per page.
+    /// The subtitle settings, read once per cycle, batch or file.
+    settings: Option<AppSubtitleSettings>,
+    /// The profiles, read once per cycle or batch, with the assignments of
+    /// the titles the current page or batch covers.
     profiles: Option<crate::subtitles::missing::SubtitleProfileResolver>,
     circuit: SubtitleProviderCircuit,
     unusable_files: HashSet<(String, String)>,
     backoffs: SubtitleSearchBackoffCache,
+}
+
+impl AutomaticSubtitleSearch {
+    /// The settings this search reads, loaded on first use.
+    async fn settings(&mut self, app: &AppUseCase) -> AppResult<AppSubtitleSettings> {
+        if let Some(settings) = &self.settings {
+            return Ok(settings.clone());
+        }
+        let settings = app.subtitle_settings().await?;
+        self.settings = Some(settings.clone());
+        Ok(settings)
+    }
+
+    /// The profile `title` uses: from the resolver this search holds when it
+    /// covers the title, else read for that title alone.
+    async fn profile_for(
+        &self,
+        app: &AppUseCase,
+        title: &Title,
+    ) -> AppResult<crate::subtitles::profiles::SubtitleLanguageProfile> {
+        match &self.profiles {
+            Some(resolver) if resolver.covers(&title.id) => Ok(resolver.for_title(title).clone()),
+            _ => app.subtitle_profile_for_title(title).await,
+        }
+    }
 }
 
 /// The "nothing found" rows an automatic search consults, read once per title
@@ -2721,11 +2751,8 @@ async fn search_automatic_subtitles_for_file(
             "Media file no longer exists",
         ));
     }
-    let settings = app.subtitle_settings().await?;
-    let profile = match &search.profiles {
-        Some(resolver) if resolver.covers(&title.id) => resolver.for_title(title).clone(),
-        _ => app.subtitle_profile_for_title(title).await?,
-    };
+    let settings = search.settings(app).await?;
+    let profile = search.profile_for(app, title).await?;
     if !settings.enabled || profile.items.is_empty() {
         return Err(AppError::validation_refused(
             crate::error_reasons::subtitles::BATCH_DISABLED,
@@ -3312,9 +3339,11 @@ async fn walk_due_subtitle_rows(
             for file in &files {
                 files_by_id.entry(file.id.as_str()).or_insert(file);
             }
-            search.profiles = Some(
-                crate::subtitles::missing::SubtitleProfileResolver::load(app, &title_ids).await?,
-            );
+            if let Some(profiles) = search.profiles.as_mut() {
+                profiles
+                    .load_titles(repo.as_ref(), &title_ids)
+                    .await?;
+            }
             search
                 .backoffs
                 .start_title(rows.iter().map(|row| row.media_file_id.clone()).collect());
@@ -3343,7 +3372,6 @@ async fn walk_due_subtitle_rows(
                     warn!(%error, media_file_id = %mf.id, "automatic subtitle search failed");
                 }
             }
-            search.profiles = None;
             app.recompute_subtitle_missing(&title_ids).await?;
             if stopped {
                 return Ok(());

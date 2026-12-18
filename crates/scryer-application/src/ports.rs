@@ -16986,6 +16986,11 @@ pub trait SubtitleWantedRepository: Send + Sync {
     async fn list_subtitle_profiles(
         &self,
     ) -> AppResult<Vec<crate::subtitles::profiles::SubtitleLanguageProfile>>;
+    /// One profile, when it exists.
+    async fn get_subtitle_profile(
+        &self,
+        profile_id: &str,
+    ) -> AppResult<Option<crate::subtitles::profiles::SubtitleLanguageProfile>>;
     /// Insert or replace one profile.
     async fn save_subtitle_profile(
         &self,

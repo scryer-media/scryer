@@ -3017,3 +3017,87 @@ async fn the_repair_pass_removes_rows_of_a_title_that_is_gone() {
             .is_empty()
     );
 }
+
+/// A backoff written with sub-second precision moves its row to the next
+/// whole second, so the row a recompute works out equals the one stored and
+/// later recomputes and repairs write nothing.
+#[tokio::test]
+async fn a_backoff_with_nanoseconds_is_written_once() {
+    use chrono::TimeZone;
+    let (fixture, movie_title_id) = seed_missing_fixture().await;
+    let app = &fixture.app;
+    let title = app
+        .services
+        .catalog
+        .titles
+        .get_by_id(&movie_title_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let profile = app.subtitle_profile_for_title(&title).await.unwrap();
+    let file = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_titles(std::slice::from_ref(&movie_title_id))
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|file| file.id == fixture.movie_media_file_id)
+        .unwrap();
+    let pref = profile
+        .languages()
+        .into_iter()
+        .find(|language| language.code == "swe")
+        .unwrap();
+    let providers_key = app
+        .subtitle_providers_keys()
+        .await
+        .unwrap()
+        .remove("movie")
+        .unwrap_or_default();
+    let searched_at = chrono::Utc
+        .timestamp_opt(1_900_000_000, 123_456_789)
+        .unwrap();
+    let backoff = crate::subtitles::SubtitleSearchBackoff::after_empty_search(
+        None,
+        &file,
+        &pref,
+        &crate::subtitles::search_backoff::wanted_languages_key(&profile.languages()),
+        &providers_key,
+        searched_at,
+    );
+    assert!(backoff.retry_after.contains(".123456789"));
+    app.services
+        .workflow
+        .subtitle_downloads
+        .apply_search_backoffs(&file.id, &[backoff.clone()], &[])
+        .await
+        .unwrap();
+
+    let ids = vec![movie_title_id.clone()];
+    assert_eq!(app.recompute_subtitle_missing(&ids).await.unwrap(), 1);
+    assert_eq!(app.recompute_subtitle_missing(&ids).await.unwrap(), 0);
+    assert_eq!(
+        app.repair_subtitle_missing(&tokio_util::sync::CancellationToken::new())
+            .await
+            .unwrap(),
+        0
+    );
+    let row = app
+        .services
+        .workflow
+        .subtitle_wanted
+        .list_subtitle_missing_for_titles(&ids)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|row| row.media_file_id == file.id)
+        .unwrap();
+    let retry_after = chrono::DateTime::parse_from_rfc3339(&backoff.retry_after)
+        .unwrap()
+        .with_timezone(&chrono::Utc);
+    assert!(row.due_at >= retry_after, "never due before the backoff ends");
+    assert_eq!(row.due_at.timestamp_subsec_nanos(), 0);
+    assert!(row.due_at - retry_after < chrono::Duration::seconds(1));
+}

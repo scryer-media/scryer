@@ -210,6 +210,9 @@ impl AppUseCase {
             .events
             .domain_event_broadcast
             .send(stored.sequence);
+        if crate::subtitles::missing::subtitle_missing_follows(stored.payload.event_type()) {
+            self.runtime.plugins.subtitle_missing_wake.notify_one();
+        }
         if !matches!(stored.stream, scryer_domain::DomainEventStream::User { .. })
             && crate::notifications::dispatcher::notification_event_type(&stored.payload).is_some()
         {
@@ -279,6 +282,11 @@ impl AppUseCase {
                 .events
                 .domain_event_broadcast
                 .send(last.sequence);
+        }
+        if stored.iter().any(|event| {
+            crate::subtitles::missing::subtitle_missing_follows(event.payload.event_type())
+        }) {
+            self.runtime.plugins.subtitle_missing_wake.notify_one();
         }
         let notification_count = stored
             .iter()

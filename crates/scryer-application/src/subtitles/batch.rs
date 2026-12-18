@@ -369,13 +369,8 @@ impl AppUseCase {
         {
             return Ok(ItemResult::simple(id.to_owned(), ItemStatus::MissingMedia));
         }
-        let settings = self.subtitle_settings().await?;
-        if !settings.enabled
-            || self
-                .subtitle_profile_for_title(&title)
-                .await?
-                .items
-                .is_empty()
+        if !search.settings(self).await?.enabled
+            || search.profile_for(self, &title).await?.items.is_empty()
         {
             return Ok(ItemResult::simple(id.to_owned(), ItemStatus::Disabled));
         }

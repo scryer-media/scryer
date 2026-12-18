@@ -151,14 +151,16 @@ impl AppUseCase {
     pub(crate) async fn default_subtitle_profile(
         &self,
     ) -> AppResult<crate::subtitles::profiles::SubtitleLanguageProfile> {
-        Ok(
-            crate::subtitles::missing::SubtitleProfileResolver::without_titles(
-                self.services.workflow.subtitle_wanted.as_ref(),
-            )
+        use crate::subtitles::profiles::{
+            DEFAULT_SUBTITLE_PROFILE_ID, SubtitleLanguageProfile, normalize_profile,
+        };
+        Ok(self
+            .services
+            .workflow
+            .subtitle_wanted
+            .get_subtitle_profile(DEFAULT_SUBTITLE_PROFILE_ID)
             .await?
-            .default_profile()
-            .clone(),
-        )
+            .map_or_else(SubtitleLanguageProfile::empty_default, normalize_profile))
     }
 
     /// Save `languages` as the default profile's list. A language kept from
@@ -212,6 +214,14 @@ impl AppUseCase {
 
     pub(crate) async fn subtitle_settings(&self) -> AppResult<SubtitleSettings> {
         self.load_subtitle_settings().await
+    }
+
+    /// The one setting the missing-subtitle list reads besides the profiles.
+    pub(crate) async fn count_embedded_image_subtitles(&self) -> AppResult<bool> {
+        Ok(self
+            .read_setting_bool_value(SUBTITLES_COUNT_EMBEDDED_IMAGE_SUBTITLES_KEY, None)
+            .await?
+            .unwrap_or(true))
     }
 }
 impl AppUseCase {

@@ -20,7 +20,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Timelike, Utc};
 use scryer_domain::{
     DomainEvent, DomainEventFilter, DomainEventPayload, DomainEventType, SubtitleDownload, Title,
 };
@@ -65,16 +65,26 @@ const SUBTITLE_MISSING_EVENT_TYPES: &[DomainEventType] = &[
     DomainEventType::LibraryScanTitleDiscovered,
 ];
 
+/// Whether the list follows events of this kind: the worker is woken for
+/// those alone.
+pub(crate) fn subtitle_missing_follows(event_type: DomainEventType) -> bool {
+    SUBTITLE_MISSING_EVENT_TYPES.contains(&event_type)
+}
+
 /// One media file that misses at least one wanted subtitle.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SubtitleMissingRow {
     pub media_file_id: String,
     pub title_id: String,
+    /// The title's library.
+    pub library_id: String,
     /// The title's facet, as `MediaFacet::as_str` writes it.
     pub facet: String,
     /// Whether the title is monitored and the file carries a monitored
     /// episode, or none at all.
     pub monitored: bool,
+    /// The title's name in lower case: the order of the Wanted page.
+    pub sort_title: String,
     /// The wanted languages the file misses, in profile order.
     pub missing: Vec<SubtitleLanguagePref>,
     /// When an automatic search may next look for the file: the earliest
@@ -112,6 +122,21 @@ pub struct SubtitleMissingRebuild {
 /// The due time of a file one of whose missing languages has no backoff.
 pub fn due_now() -> DateTime<Utc> {
     DateTime::<Utc>::UNIX_EPOCH
+}
+
+/// `at` moved up to the next whole second, as the stores keep it. A backoff
+/// written with a finer time would otherwise never equal its stored row, and
+/// every recompute would write it again; rounding up keeps a row from coming
+/// due before its backoff ends.
+pub(crate) fn due_at_whole_second(at: DateTime<Utc>) -> DateTime<Utc> {
+    let whole = at
+        .with_nanosecond(0)
+        .expect("zero nanoseconds is always valid");
+    if whole == at {
+        at
+    } else {
+        whole + chrono::Duration::seconds(1)
+    }
 }
 
 /// Profiles, assignments and settings that one pass over titles reads once.
@@ -181,10 +206,6 @@ impl SubtitleProfileResolver {
         self.loaded_titles.contains(title_id)
     }
 
-    pub(crate) fn default_profile(&self) -> &SubtitleLanguageProfile {
-        &self.default
-    }
-
     /// The profile `title` uses.
     pub(crate) fn for_title(&self, title: &Title) -> &SubtitleLanguageProfile {
         let id = resolve_profile_id(
@@ -245,15 +266,17 @@ pub(crate) fn missing_rows_for_title(
                     .iter()
                     .find(|row| row.applies_to(file, pref, &wanted_key, providers_key))
                     .and_then(|row| DateTime::parse_from_rfc3339(&row.retry_after).ok())
-                    .map_or_else(due_now, |at| at.with_timezone(&Utc))
+                    .map_or_else(due_now, |at| due_at_whole_second(at.with_timezone(&Utc)))
             })
             .min()
             .unwrap_or_else(due_now);
         out.push(SubtitleMissingRow {
             media_file_id: file.id.clone(),
             title_id: title.id.clone(),
+            library_id: title.library_id.clone(),
             facet: title.facet.as_str().to_string(),
             monitored: title.monitored && carries_monitored_episode,
+            sort_title: subtitle_missing_sort_title(&title.name),
             missing,
             due_at,
         });
@@ -305,7 +328,7 @@ impl AppUseCase {
 
     /// The key of the providers asked for each facet, as the automatic
     /// search writes it into backoff rows.
-    async fn subtitle_providers_keys(&self) -> AppResult<HashMap<String, String>> {
+    pub(crate) async fn subtitle_providers_keys(&self) -> AppResult<HashMap<String, String>> {
         let mut keys = HashMap::new();
         let Some(plugin_provider) = self
             .services
@@ -358,7 +381,8 @@ impl AppUseCase {
 
     /// Work out the rows of these titles again and write those that
     /// changed. Returns how many rows were written or removed.
-    pub(crate) async fn recompute_subtitle_missing(
+    #[doc(hidden)]
+    pub async fn recompute_subtitle_missing(
         &self,
         title_ids: &[String],
     ) -> AppResult<usize> {
@@ -369,10 +393,7 @@ impl AppUseCase {
         let mut resolver = SubtitleProfileResolver::without_titles(repo.as_ref()).await?;
         let providers_keys = self.subtitle_providers_keys().await?;
         let policy = EmbeddedSubtitlePolicy {
-            count_image_streams: self
-                .subtitle_settings()
-                .await?
-                .count_embedded_image_subtitles,
+            count_image_streams: self.count_embedded_image_subtitles().await?,
         };
         let mut written = 0;
         let mut seen = HashSet::new();
@@ -581,7 +602,8 @@ impl AppUseCase {
     /// Work out every title again, a page at a time, writing only rows that
     /// are wrong, then remove rows whose title is gone. Returns how many rows
     /// it wrote or removed.
-    pub(crate) async fn repair_subtitle_missing(
+    #[doc(hidden)]
+    pub async fn repair_subtitle_missing(
         &self,
         token: &CancellationToken,
     ) -> AppResult<usize> {
@@ -676,9 +698,22 @@ fn titles_named_by(events: &[DomainEvent]) -> Vec<String> {
 }
 
 /// Read the events after `offset` and work out the titles they name. Returns
-/// the sequence read up to.
+/// the sequence read up to. Where sequences commit in order, that is past
+/// every event in the log when the drain started, followed or not, so the
+/// next drain does not read the others again; elsewhere a lower sequence may
+/// still commit, so it is the last followed event read. Only the last
+/// followed event's sequence is stored.
 async fn drain_subtitle_missing_events(app: &AppUseCase, mut offset: i64) -> AppResult<i64> {
     let events = app.services.events.domain_events.clone();
+    let head = if events.sequences_commit_in_order() {
+        let head = events.latest_sequence().await?;
+        if head <= offset {
+            return Ok(offset);
+        }
+        head
+    } else {
+        offset
+    };
     loop {
         let batch = events
             .list(&DomainEventFilter {
@@ -689,7 +724,7 @@ async fn drain_subtitle_missing_events(app: &AppUseCase, mut offset: i64) -> App
             })
             .await?;
         let Some(last) = batch.iter().map(|event| event.sequence).max() else {
-            return Ok(offset);
+            return Ok(offset.max(head));
         };
         app.recompute_subtitle_missing(&titles_named_by(&batch))
             .await?;
@@ -698,52 +733,75 @@ async fn drain_subtitle_missing_events(app: &AppUseCase, mut offset: i64) -> App
             .set_subscriber_offset(SUBTITLE_MISSING_SUBSCRIBER, offset)
             .await?;
         if batch.len() < SUBTITLE_MISSING_EVENT_PAGE {
-            return Ok(offset);
+            return Ok(offset.max(head));
         }
+    }
+}
+
+impl AppUseCase {
+    /// One pass of the worker from event `offset`: followed events, then
+    /// marks, then one page of each rebuild. Returns the offset read up to
+    /// and whether a rebuild has pages left. A pass with nothing to do
+    /// writes nothing.
+    #[doc(hidden)]
+    pub async fn run_subtitle_missing_pass(&self, offset: i64) -> AppResult<(i64, bool)> {
+        let offset = drain_subtitle_missing_events(self, offset).await?;
+        self.process_subtitle_missing_marks().await?;
+        let more = self.step_subtitle_missing_rebuilds().await?;
+        Ok((offset, more))
+    }
+}
+
+/// The stored offset of the worker, or the head of the log on a fresh
+/// install: the rebuild the migration asked for covers everything before it.
+async fn load_subtitle_missing_offset(app: &AppUseCase) -> AppResult<i64> {
+    let events = &app.services.events.domain_events;
+    match events
+        .get_subscriber_offset(SUBTITLE_MISSING_SUBSCRIBER)
+        .await?
+    {
+        0 => {
+            let latest = events.latest_sequence().await?;
+            events
+                .set_subscriber_offset(SUBTITLE_MISSING_SUBSCRIBER, latest)
+                .await?;
+            Ok(latest)
+        }
+        sequence => Ok(sequence),
     }
 }
 
 /// Keep the missing-subtitle list current: events, marks and rebuilds as
 /// they come, and a repair pass once a day.
 pub async fn start_subtitle_missing_worker(app: AppUseCase, token: CancellationToken) {
-    let events = app.services.events.domain_events.clone();
-    let mut event_rx = app.runtime.events.domain_event_broadcast.subscribe();
+    // Followed events, marks and rebuild requests ring this; nothing else
+    // wakes the worker.
     let wake = app.runtime.plugins.subtitle_missing_wake.clone();
-    // A fresh install starts at the head of the log: the rebuild the
-    // migration asked for covers everything before it.
-    let mut offset = match events
-        .get_subscriber_offset(SUBTITLE_MISSING_SUBSCRIBER)
-        .await
-    {
-        Ok(0) => match events.latest_sequence().await {
-            Ok(latest) => {
-                let _ = events
-                    .set_subscriber_offset(SUBTITLE_MISSING_SUBSCRIBER, latest)
-                    .await;
-                latest
+    // Nothing is drained until the offset is known: starting at 0 would
+    // replay the whole event log.
+    let mut offset = loop {
+        match load_subtitle_missing_offset(&app).await {
+            Ok(offset) => break offset,
+            Err(error) => {
+                tracing::warn!(%error, "failed to load the missing-subtitle event offset; will retry");
+                tokio::select! {
+                    _ = token.cancelled() => return,
+                    _ = tokio::time::sleep(SUBTITLE_MISSING_RETRY_DELAY) => {}
+                }
             }
-            Err(_) => 0,
-        },
-        Ok(sequence) => sequence,
-        Err(error) => {
-            tracing::warn!(%error, "failed to load the missing-subtitle event offset; starting at 0");
-            0
         }
     };
     let mut next_repair = tokio::time::Instant::now() + SUBTITLE_MISSING_REPAIR_EVERY;
     let mut work = true;
     loop {
         if work {
-            let result = async {
-                offset = drain_subtitle_missing_events(&app, offset).await?;
-                app.process_subtitle_missing_marks().await?;
-                app.step_subtitle_missing_rebuilds().await
-            }
-            .await;
-            match result {
+            match app.run_subtitle_missing_pass(offset).await {
                 // A rebuild with pages left goes on at once, after any
                 // events that came meanwhile.
-                Ok(more) => work = more,
+                Ok((read_to, more)) => {
+                    offset = read_to;
+                    work = more;
+                }
                 Err(error) => {
                     tracing::warn!(%error, "missing-subtitle list update failed; will retry");
                     tokio::select! {
@@ -762,11 +820,6 @@ pub async fn start_subtitle_missing_worker(app: AppUseCase, token: CancellationT
         tokio::select! {
             _ = token.cancelled() => return,
             _ = wake.notified() => work = true,
-            result = event_rx.recv() => match result {
-                Ok(high_water) => work = high_water > offset,
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => work = true,
-                Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
-            },
             _ = tokio::time::sleep_until(next_repair) => {
                 match app.repair_subtitle_missing(&token).await {
                     Ok(0) => {}
@@ -777,6 +830,13 @@ pub async fn start_subtitle_missing_worker(app: AppUseCase, token: CancellationT
             }
         }
     }
+}
+
+/// `at` kept to the microsecond, as SQLite text and Postgres timestamptz
+/// keep it.
+fn stored_precision(at: DateTime<Utc>) -> DateTime<Utc> {
+    at.with_nanosecond(at.nanosecond() / 1_000 * 1_000)
+        .unwrap_or(at)
 }
 
 /// Profiles, assignments and the missing list kept in memory, for tests and
@@ -835,6 +895,18 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
                 .then_with(|| a.name.cmp(&b.name))
         });
         Ok(profiles)
+    }
+
+    async fn get_subtitle_profile(
+        &self,
+        profile_id: &str,
+    ) -> AppResult<Option<SubtitleLanguageProfile>> {
+        Ok(self
+            .state()
+            .profiles
+            .iter()
+            .find(|profile| profile.id == profile_id)
+            .cloned())
     }
 
     async fn save_subtitle_profile(&self, profile: &SubtitleLanguageProfile) -> AppResult<()> {
@@ -973,7 +1045,10 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             state.missing.remove(id);
         }
         for row in upserts {
-            state.missing.insert(row.media_file_id.clone(), row.clone());
+            // Kept to the microsecond, as the stores keep it.
+            let mut row = row.clone();
+            row.due_at = stored_precision(row.due_at);
+            state.missing.insert(row.media_file_id.clone(), row);
         }
         state.writes += 1;
         Ok(())
@@ -1011,7 +1086,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
     ) -> AppResult<()> {
         let mut state = self.state();
         if let Some(row) = state.missing.get_mut(media_file_id) {
-            row.due_at = due_at;
+            row.due_at = stored_precision(due_at);
             state.writes += 1;
         }
         Ok(())
@@ -1130,6 +1205,20 @@ impl AppUseCase {
 mod tests {
     use super::*;
     use scryer_domain::{DomainEventStream, FilmFileLinkEventData};
+
+    /// A due time moves up to the next whole second unless it is one.
+    #[test]
+    fn due_times_round_up_to_whole_seconds() {
+        use chrono::TimeZone;
+        let whole = Utc.timestamp_opt(1_900_000_000, 0).unwrap();
+        assert_eq!(due_at_whole_second(whole), whole);
+        let finer = Utc.timestamp_opt(1_900_000_000, 1).unwrap();
+        assert_eq!(
+            due_at_whole_second(finer),
+            Utc.timestamp_opt(1_900_000_001, 0).unwrap()
+        );
+        assert_eq!(due_at_whole_second(due_now()), due_now());
+    }
 
     /// Every change the list follows through the event log names the title
     /// it works out again; a film link names both titles.
