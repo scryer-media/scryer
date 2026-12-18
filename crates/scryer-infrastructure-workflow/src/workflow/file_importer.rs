@@ -1434,13 +1434,19 @@ fn rename_archive_output(source: &Path, dest: &Path, _: &ImportFileOptions) -> i
 /// Whether a move takes the cross-device copy path: set per call by the
 /// crate's own tests, or process-wide by `test_support::force_copies`.
 fn force_cross_device_move(_options: &ImportFileOptions) -> bool {
-    #[cfg(feature = "test-support")]
-    if test_support::copies_forced() {
-        return true;
-    }
     #[cfg(test)]
-    return _options.force_cross_device_move;
+    return copies_forced_process_wide() || _options.force_cross_device_move;
     #[cfg(not(test))]
+    copies_forced_process_wide()
+}
+
+#[cfg(feature = "test-support")]
+fn copies_forced_process_wide() -> bool {
+    test_support::copies_forced()
+}
+
+#[cfg(not(feature = "test-support"))]
+fn copies_forced_process_wide() -> bool {
     false
 }
 
