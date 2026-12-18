@@ -3410,6 +3410,104 @@ fn suffix_group_ignores_parenthetical_alt_title_and_language_markers() {
     assert_eq!(candidate.projected.release_group.as_deref(), Some("VARYG"));
 }
 
+/// An episode title with a parenthesised part, in a name with no technical
+/// tag after the episode marker, carries no group.
+#[test]
+fn parenthesised_part_of_an_untagged_episode_title_is_not_a_group() {
+    for (name, title) in [
+        (
+            "Sample Show (2000) S01E04 Original Name (Translated Name).mkv",
+            "Sample Show",
+        ),
+        (
+            "Sample Show (2000) S01E04 Original Name (Translated Name).mkv",
+            "",
+        ),
+        ("Sample Show S01E04 Long Way Home (Part One)", "Sample Show"),
+        ("Sample Show S01E04 Long Way Home (Part-One)", "Sample Show"),
+        ("Sample Show S01E04 Long Way Home (Pt. 1)", "Sample Show"),
+        (
+            "Sample.Show.S01E04.Long.Way.Home.(Part-One).mkv",
+            "Sample Show",
+        ),
+        ("Sample Show - 1x04 - Original Name (Alt)", "Sample Show"),
+    ] {
+        let analysis = analyze_release_for_target(name, &context(ContextFacetHint::Series, title));
+        let candidate = analysis.best_candidate().expect("best candidate");
+        assert_eq!(candidate.projected.release_group, None, "{name}");
+    }
+    // A tag after the marker, or a parenthesis straight after it, keeps the
+    // parenthesis a group.
+    for (name, group) in [
+        (
+            "Sample Show S01E04 Original Name 1080p WEB-DL (Grouply)",
+            "Grouply",
+        ),
+        ("Sample Show - 01 (Grouply)", "Grouply"),
+        // A season pack is never read this way.
+        ("Sample Show S01 Complete (Grouply)", "Grouply"),
+        // A language or edition tag after the marker is a tag.
+        ("Sample Show S01E04 Title German (Grouply)", "Grouply"),
+        // Two episodes are not a single-episode name.
+        ("Sample Show S01E04E05 Title Words (Grouply)", "Grouply"),
+        // A title that already holds a bracketed part keeps the group.
+        (
+            "Sample Show S01E04 Long Way Home (Part 1) (Grouply)",
+            "Grouply",
+        ),
+        (
+            "Sample Show - S01E04 - Long Way Home (Part One) (Grouply).mkv",
+            "Grouply",
+        ),
+    ] {
+        let analysis =
+            analyze_release_for_target(name, &context(ContextFacetHint::Series, "Sample Show"));
+        let candidate = analysis.best_candidate().expect("best candidate");
+        assert_eq!(
+            candidate.projected.release_group.as_deref(),
+            Some(group),
+            "{name}"
+        );
+    }
+}
+
+/// A movie name is never read as an episode title: its closing parenthesis
+/// after an edition stays the group.
+#[test]
+fn parenthesised_group_after_a_movie_edition_stays_the_group() {
+    let analysis = analyze_release_for_target(
+        "Sample Movie (2019) Directors Cut (Grouply)",
+        &context(ContextFacetHint::Movie, "Sample Movie"),
+    );
+    let candidate = analysis.best_candidate().expect("best candidate");
+    assert_eq!(
+        candidate.projected.release_group.as_deref(),
+        Some("Grouply")
+    );
+}
+
+/// A known release group in the closing parenthesis of an untagged episode
+/// name stays the group. The list is process-wide, so the test puts back an
+/// empty one.
+#[test]
+fn a_known_group_closing_an_untagged_episode_name_stays_the_group() {
+    crate::set_known_release_groups([crate::KnownReleaseGroupEntry {
+        key: "Grouply",
+        place: crate::KnownReleaseGroupPlace::Tail,
+        word_risk: Some(0.0),
+    }]);
+    let analysis = analyze_release_for_target(
+        "Sample Show S01E04 Original Name (Grouply)",
+        &context(ContextFacetHint::Series, "Sample Show"),
+    );
+    crate::set_known_release_groups([]);
+    let candidate = analysis.best_candidate().expect("best candidate");
+    assert_eq!(
+        candidate.projected.release_group.as_deref(),
+        Some("Grouply")
+    );
+}
+
 #[test]
 fn suffix_group_does_not_capture_hyphenated_words_in_trailing_title() {
     let analysis = analyze_release_for_target(

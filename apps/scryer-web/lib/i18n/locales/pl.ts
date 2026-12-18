@@ -770,6 +770,8 @@ const pl: LocaleDictionary = {
     "Usuwanie tego pliku multimedialnego już trwa.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "Nie znaleziono pliku multimedialnego.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Ten plik nie zawiera tego odcinka.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Język metadanych musi być jednym z: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces lub rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -880,7 +882,7 @@ const pl: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Ponowiony krok akcji cyklu życia musi zwiększyć numer próby.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Ta reguła cyklu życia ma aktywnych kandydatów lub historię akcji; zamiast tego ją wyłącz.",
+    "Ta reguła cyklu życia ma historię akcji; zamiast tego ją wyłącz.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Krok akcji cyklu życia nie pasuje do zapisanej tożsamości sekwencji.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2544,7 +2546,7 @@ const pl: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Usuwanie elementu podrzędnego wymaga odcinka lub sezonu.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Ta reguła śledzi obecnie tytuły, a jej usunięcie porzuciłoby je bez śladu. Zamiast tego ją wyłącz albo najpierw wyczyść kandydatów.",
+    "Ta reguła właśnie wykonuje działanie na tytule. Wyłącz ją, a usuń ją po zakończeniu tego działania.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles ma niezgodny warunek wstępny Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15484,6 +15486,10 @@ const pl: LocaleDictionary = {
     "Film z tej płyty ma Dolby Vision, ale Scryer nie potrafi ustalić, który strumień je zawiera, więc płyta nie została skopiowana. Przejrzyj ją w Imporcie ręcznym.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Film na tej płycie ma Dolby Vision, a profil transkodowania tytułu by je utracił: konwertuje tylko dźwięk albo koduje wideo z ustawieniami, które nie przenoszą Dolby Vision. Wybierz profil transkodowania, który koduje 10-bitowe AV1 przez SVT-AV1 lub libaom albo 10-bitowe HEVC przez x265, albo taki, który tylko kopiuje, lub przejrzyj go w ręcznym imporcie.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Numer pliku wskazuje jeden odcinek, ale jego nazwa zawiera tytuł innego odcinka tego serialu. Przypisz właściwy odcinek w imporcie ręcznym.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Folder docelowy zmienił się podczas umieszczania pliku, więc plik nie został dodany do biblioteki. Import zostanie ponowiony.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Ten tytuł nie ma tego profilu jakości lub profil jest wyłączony dla tego tytułu.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

@@ -746,6 +746,8 @@ const en: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "A deletion is already running for this media file.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Media file was not found.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "This file does not hold that episode.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Metadata language must be one of eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces, or rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -850,7 +852,7 @@ const en: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "A retried lifecycle action step must advance its attempt.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "This lifecycle rule has live candidates or action history; disable it instead.",
+    "This lifecycle rule has action history; disable it instead.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Lifecycle action step does not match its persisted sequence identity.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2493,7 +2495,7 @@ const en: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Child deletion requires an episode or season.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "This rule is currently tracking titles, and deleting it would drop them without a trace. Set it to Disabled instead, or clear the candidates first.",
+    "This rule is acting on a title right now. Set it to Disabled, then delete it once that action finishes.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles has an incompatible Unmonitor prerequisite.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15065,6 +15067,10 @@ const en: LocaleDictionary = {
     "This download's disc already placed a movie file in the library, so no other title is copied from it. The library file is kept.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "This download already placed this movie in the library, so the title copied from its disc was not imported again. The library file was kept.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "The file's number points to one episode, but its name carries the title of another episode of this series. Assign the correct episode in Manual Import.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "The destination folder changed while the file was being placed, so the file was not added to the library. The import is retried.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "This title does not have that quality profile, or it is switched off for this title.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

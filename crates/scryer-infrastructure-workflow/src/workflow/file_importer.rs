@@ -1431,13 +1431,16 @@ fn rename_archive_output(source: &Path, dest: &Path, _: &ImportFileOptions) -> i
     rename_into_reservation(source, dest)
 }
 
-#[cfg(test)]
-fn force_cross_device_move(options: &ImportFileOptions) -> bool {
-    options.force_cross_device_move
-}
-
-#[cfg(not(test))]
-fn force_cross_device_move(_: &ImportFileOptions) -> bool {
+/// Whether a move takes the cross-device copy path: set per call by the
+/// crate's own tests, or process-wide by `test_support::force_copies`.
+fn force_cross_device_move(_options: &ImportFileOptions) -> bool {
+    #[cfg(feature = "test-support")]
+    if test_support::copies_forced() {
+        return true;
+    }
+    #[cfg(test)]
+    return _options.force_cross_device_move;
+    #[cfg(not(test))]
     false
 }
 
@@ -1997,20 +2000,26 @@ fn validate_import_destination_parent(
     match standing {
         disk::FolderStanding::Same => Ok(ParentIdentity::Same),
         disk::FolderStanding::Renumbered => Ok(ParentIdentity::Renumbered),
-        disk::FolderStanding::Elsewhere { resolved } => Err(AppError::Repository(format!(
-            "import destination parent changed during placement: {} resolved to {} before import and {} after import",
-            parent.display(),
-            guard.approved_parent.resolved().display(),
-            resolved.display()
-        ))),
+        disk::FolderStanding::Elsewhere { resolved } => Err(AppError::RepositoryFailed {
+            message: format!(
+                "import destination parent changed during placement: {} resolved to {} before import and {} after import",
+                parent.display(),
+                guard.approved_parent.resolved().display(),
+                resolved.display()
+            ),
+            reason: scryer_application::error_reasons::import::DESTINATION_PARENT_CHANGED,
+        }),
     }
 }
 
 fn destination_parent_changed(guard: &ImportDestinationGuard) -> AppError {
-    AppError::Repository(format!(
-        "import destination parent changed during placement: {}",
-        guard.approved_parent.path().display()
-    ))
+    AppError::RepositoryFailed {
+        message: format!(
+            "import destination parent changed during placement: {}",
+            guard.approved_parent.path().display()
+        ),
+        reason: scryer_application::error_reasons::import::DESTINATION_PARENT_CHANGED,
+    }
 }
 
 fn ensure_import_destination_absent(dest: &Path) -> AppResult<()> {
@@ -2134,6 +2143,8 @@ fn validate_import_destination_guard_after_placement(
     returned_dest: &Path,
     landed: Landed<'_>,
 ) -> AppResult<()> {
+    #[cfg(feature = "test-support")]
+    test_support::after_placement(returned_dest);
     if validate_import_destination_parent(guard, returned_dest)? == ParentIdentity::Renumbered {
         // Nothing is taken back here: when the name does not hold what was
         // placed, the placed file is wherever the folder went, and what the
@@ -2162,6 +2173,41 @@ fn validate_import_destination_guard_after_placement(
     }
     validate_import_destination_file(guard)
         .map_err(|error| took_back(error, source, returned_dest, landed))
+}
+
+/// Seams for other crates' tests.
+#[cfg(feature = "test-support")]
+#[doc(hidden)]
+pub mod test_support {
+    use std::path::Path;
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    type Hook = Box<dyn Fn(&Path) + Send + Sync>;
+    static AFTER_PLACEMENT: Mutex<Option<Hook>> = Mutex::new(None);
+    static FORCE_COPY: AtomicBool = AtomicBool::new(false);
+
+    /// Places every import by copy, as across volumes, instead of linking.
+    pub fn force_copies() {
+        FORCE_COPY.store(true, Ordering::Relaxed);
+    }
+
+    pub(super) fn copies_forced() -> bool {
+        FORCE_COPY.load(Ordering::Relaxed)
+    }
+
+    /// Runs `hook` with the destination of every placement, after the file
+    /// is placed and before the destination is checked, as a mount that
+    /// renumbers a folder while a copy runs into it would act.
+    pub fn on_placement(hook: impl Fn(&Path) + Send + Sync + 'static) {
+        *AFTER_PLACEMENT.lock().unwrap() = Some(Box::new(hook));
+    }
+
+    pub(super) fn after_placement(dest: &Path) {
+        if let Some(hook) = AFTER_PLACEMENT.lock().unwrap().as_ref() {
+            hook(dest);
+        }
+    }
 }
 
 // disk-guard: a failure's own error kind names the import reason, which the
@@ -7128,10 +7174,9 @@ mod tests {
 
         let error = validate_import_destination_guard(&guard, &dest)
             .expect_err("changed parent should be rejected");
-        assert!(
-            error
-                .to_string()
-                .contains("import destination parent changed during placement")
+        assert_eq!(
+            error.reason(),
+            Some(scryer_application::error_reasons::import::DESTINATION_PARENT_CHANGED)
         );
     }
 
@@ -7285,10 +7330,9 @@ mod tests {
             },
         )
         .expect_err("changed parent should be rejected");
-        assert!(
-            error
-                .to_string()
-                .contains("import destination parent changed during placement")
+        assert_eq!(
+            error.reason(),
+            Some(scryer_application::error_reasons::import::DESTINATION_PARENT_CHANGED)
         );
         assert_eq!(
             std::fs::read(old_parent.join("Imported.Movie.mkv")).expect("read placed destination"),

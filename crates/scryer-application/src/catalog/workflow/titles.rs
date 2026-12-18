@@ -1114,7 +1114,7 @@ impl AppUseCase {
             .await?;
         let total = page.total;
 
-        let scopes: Vec<(String, String)> = page
+        let scopes: Vec<crate::PageConvergenceScope> = page
             .items
             .iter()
             .filter_map(|item| {
@@ -1126,7 +1126,12 @@ impl AppUseCase {
                     None,
                 );
                 crate::acquisition::convergence::convergence_scope_key(&scope, &item.title_id)
-                    .map(|key| (item.title_id.clone(), key))
+                    .map(|key| crate::PageConvergenceScope {
+                        title_id: item.title_id.clone(),
+                        scope_key: item.profile_slot.scope_key(&key),
+                        profile_slot: item.profile_slot.clone(),
+                        episode_id: item.episode_id.clone(),
+                    })
             })
             .collect();
         let convergence = self.page_convergence_by_scope_key(&scopes).await;
@@ -1144,7 +1149,9 @@ impl AppUseCase {
                 );
                 let convergence =
                     crate::acquisition::convergence::convergence_scope_key(&scope, &item.title_id)
-                        .and_then(|key| convergence.get(&key).copied())
+                        .and_then(|key| {
+                            convergence.get(&item.profile_slot.scope_key(&key)).copied()
+                        })
                         .unwrap_or(crate::WantedViewConvergence {
                             state: crate::WantedConvergenceState::Converged,
                             indexers_covered: 0,

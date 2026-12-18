@@ -3692,6 +3692,28 @@ impl MediaFileRepository for MediaFileStore {
                     .iter()
                     .map(|row| row.text("episode_id"))
                     .collect::<AppResult<Vec<_>>>()?;
+                    // An episode the replacement also covers that has no
+                    // primary file in its quality profile is filled by this
+                    // import, so the replacement is primary there too, as a
+                    // fresh import would be.
+                    let empty_episode_ids = SqlRuntime::fetch_all(
+                        SqlExec::Tx(tx),
+                        "SELECT replacement_link.episode_id
+                           FROM file_episode_map replacement_link
+                          WHERE replacement_link.file_id = {}
+                            AND NOT EXISTS (
+                                SELECT 1 FROM file_episode_map primary_link
+                                 WHERE primary_link.episode_id = replacement_link.episode_id
+                                   AND primary_link.profile_slot = replacement_link.profile_slot
+                                   AND primary_link.role = 'primary'
+                            )",
+                        &[SqlArg::Text(replacement_file_id.clone())],
+                    )
+                    .await?
+                    .iter()
+                    .map(|row| row.text("episode_id"))
+                    .collect::<AppResult<Vec<_>>>()?;
+                    primary_episode_ids.extend(empty_episode_ids);
                     primary_episode_ids.sort();
                     primary_episode_ids.dedup();
 
@@ -3772,12 +3794,20 @@ impl MediaFileRepository for MediaFileStore {
                         }
                     }
 
+                    // A replacement that is primary for an episode carries the
+                    // primary title role too, as a fresh import into that
+                    // episode would.
+                    let replacement_role = if primary_episode_ids.is_empty() {
+                        old_role
+                    } else {
+                        MediaFileRole::Primary.as_str().to_string()
+                    };
                     let updated = SqlRuntime::execute(
                         SqlExec::Tx(tx),
                         "UPDATE media_files SET file_path = {}, role = {} WHERE id = {}",
                         &[
                             SqlArg::Text(replacement_file_path),
-                            SqlArg::Text(old_role),
+                            SqlArg::Text(replacement_role),
                             SqlArg::Text(replacement_file_id.clone()),
                         ],
                     )
@@ -4414,7 +4444,8 @@ fn primary_file_cutoffs_sql(dialect: SqlDialect, facts: QualityFacts<'_>) -> Str
 }
 
 /// The best primary file's quality tier per episode, or per movie title, and
-/// quality profile, for `title_count` titles bound in order.
+/// quality profile, for `title_count` titles bound in order. A file counts for
+/// an episode only where it is that episode's primary, whatever its own role.
 fn cutoff_unmet_quality_sql(
     dialect: SqlDialect,
     facts: QualityFacts<'_>,
@@ -4446,7 +4477,7 @@ fn cutoff_unmet_quality_sql(
               LEFT JOIN episodes e ON e.id = fem.episode_id{}
              WHERE media_files.title_id IN ({placeholders})
                AND {}
-               AND media_files.role = 'primary'
+               AND COALESCE(fem.role, media_files.role) = 'primary'
                AND {normalized_quality} IS NOT NULL
                AND (fem.episode_id IS NULL OR {})
          ) ranked
@@ -11482,6 +11513,12 @@ mod tests {
                 .await
                 .expect("season pack should link");
         }
+        // An imported pack is primary for each episode it fills.
+        sqlx::query("UPDATE file_episode_map SET role = 'primary' WHERE file_id = ?")
+            .bind(&pack_file_id)
+            .execute(services.pool())
+            .await
+            .expect("seed episode roles");
         media_files
             .update_media_file_analysis(
                 &pack_file_id,
@@ -11528,6 +11565,119 @@ mod tests {
         assert_eq!(summaries[1].quality_tier, "1080P");
         assert_eq!(summaries[1].season_number.as_deref(), Some("1"));
         assert_eq!(summaries[1].episode_number.as_deref(), Some("2"));
+
+        let _ = std::fs::remove_file(db);
+    }
+
+    /// A file primary for one episode and additional for another is primary
+    /// on its own record. Its quality never stands for the episode it is only
+    /// additional for: that episode's cutoff is judged by its own primary.
+    #[tokio::test]
+    async fn cutoff_unmet_quality_summaries_judge_an_episode_by_its_own_primary() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_cutoff_unmet_own_primary_{}.db",
+            chrono::Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("db should initialize");
+        let titles = title_store(&services);
+        let media_files = media_file_store(&services);
+        let shows = show_store(&services);
+
+        let title = make_test_series_title("title-cutoff-own-primary");
+        titles
+            .create(title.clone())
+            .await
+            .expect("title should insert");
+        let episode = |number: &str| Episode {
+            layout: None,
+            id: format!("episode-cutoff-own-primary-{number}"),
+            title_id: title.id.clone(),
+            collection_id: None,
+            episode_type: scryer_domain::EpisodeType::Standard,
+            episode_number: Some(number.to_string()),
+            season_number: Some("1".to_string()),
+            episode_label: None,
+            title: None,
+            air_date: None,
+            duration_seconds: None,
+            has_multi_audio: false,
+            has_subtitle: false,
+            is_filler: false,
+            is_recap: false,
+            absolute_number: None,
+            contiguous_absolute_number: None,
+            overview: None,
+            tvdb_id: None,
+            tmdb_id: None,
+            image_url: None,
+            monitored: true,
+            created_at: Utc::now(),
+        };
+        let (first, second) = (episode("1"), episode("2"));
+        for episode in [&first, &second] {
+            ShowRepository::create_episode(&shows, episode.clone())
+                .await
+                .expect("episode should insert");
+        }
+
+        let insert = |path: &str, quality: &str| InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: path.to_string(),
+            size_bytes: 1_000,
+            role: MediaFileRole::Primary,
+            quality_label: Some(quality.to_string()),
+            resolution: Some(quality.to_string()),
+            ..Default::default()
+        };
+        let own_primary = media_files
+            .insert_media_file(&insert("/synthetic/Show - S01E01.mkv", "720p"))
+            .await
+            .expect("first episode's primary should insert");
+        media_files
+            .link_file_to_episode(&own_primary, &first.id)
+            .await
+            .expect("first episode's primary should link");
+        let double = media_files
+            .insert_media_file(&insert("/synthetic/Show - S01E01-E02.mkv", "2160p"))
+            .await
+            .expect("double episode file should insert");
+        for episode in [&first, &second] {
+            media_files
+                .link_file_to_episode(&double, &episode.id)
+                .await
+                .expect("double episode file should link");
+        }
+        sqlx::query(
+            "UPDATE file_episode_map SET role = CASE WHEN episode_id = ? THEN 'primary' ELSE 'additional' END WHERE file_id = ?",
+        )
+        .bind(&second.id)
+        .bind(&double)
+        .execute(services.pool())
+        .await
+        .expect("seed episode roles");
+        sqlx::query("UPDATE file_episode_map SET role = 'primary' WHERE file_id = ?")
+            .bind(&own_primary)
+            .execute(services.pool())
+            .await
+            .expect("seed episode role");
+
+        let mut summaries = media_files
+            .list_cutoff_unmet_quality_summaries(std::slice::from_ref(&title.id))
+            .await
+            .expect("cutoff summaries should succeed")
+            .into_iter()
+            .map(|summary| (summary.episode_id, summary.quality_tier))
+            .collect::<Vec<_>>();
+        summaries.sort();
+        assert_eq!(
+            summaries,
+            vec![
+                (Some(first.id.clone()), "720P".to_string()),
+                (Some(second.id.clone()), "2160P".to_string()),
+            ]
+        );
 
         let _ = std::fs::remove_file(db);
     }

@@ -228,6 +228,8 @@ const de: LocaleDictionary = {
     "Für diese Mediendatei läuft bereits ein Löschvorgang.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "Die Mediendatei wurde nicht gefunden.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Diese Datei enthält diese Episode nicht.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Die Metadatensprache muss eine der folgenden sein: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces oder rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -338,7 +340,7 @@ const de: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Ein wiederholter Lebenszyklus-Aktionsschritt muss seinen Versuch weiterzählen.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Diese Lebenszyklusregel hat aktive Kandidaten oder einen Aktionsverlauf; deaktiviere sie stattdessen.",
+    "Diese Lebenszyklusregel hat einen Aktionsverlauf; deaktiviere sie stattdessen.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Der Lebenszyklus-Aktionsschritt passt nicht zur gespeicherten Sequenzidentität.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2015,7 +2017,7 @@ const de: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Das Löschen untergeordneter Elemente erfordert eine Folge oder Staffel.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Diese Regel verfolgt gerade Titel, und durch das Löschen würden sie spurlos verworfen. Setze sie stattdessen auf „Deaktiviert“ oder entferne zuerst die Kandidaten.",
+    "Diese Regel führt gerade eine Aktion an einem Titel aus. Setze sie auf „Deaktiviert“ und lösche sie, sobald die Aktion abgeschlossen ist.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles hat eine inkompatible Unmonitor-Voraussetzung.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15569,6 +15571,10 @@ const de: LocaleDictionary = {
     "Die Disc dieses Downloads hat bereits eine Filmdatei in die Bibliothek gelegt, daher wird kein weiterer Titel von ihr kopiert. Die Datei in der Bibliothek bleibt erhalten.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Dieser Download hat diesen Film bereits in die Bibliothek gelegt, daher wurde der von seiner Disc kopierte Titel nicht erneut importiert. Die Datei in der Bibliothek wurde behalten.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Die Nummer der Datei verweist auf eine Episode, ihr Name enthält aber den Titel einer anderen Episode dieser Serie. Weise im manuellen Import die richtige Episode zu.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Der Zielordner hat sich geändert, während die Datei abgelegt wurde, daher wurde sie nicht zur Bibliothek hinzugefügt. Der Import wird wiederholt.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Dieser Titel hat dieses Qualitätsprofil nicht, oder es ist für diesen Titel ausgeschaltet.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

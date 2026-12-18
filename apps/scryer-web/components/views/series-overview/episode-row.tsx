@@ -139,7 +139,10 @@ export type EpisodeRowProps = {
   onAutoSearchEpisode?: (episode: CollectionEpisode) => void;
   onClearReleaseBlocklistEntry?: (entryId: string) => Promise<void> | void;
   onDeleteFile?: (fileId: string) => void;
-  onMakePrimaryFile?: (fileId: string) => Promise<void> | void;
+  onMakePrimaryFile?: (
+    fileId: string,
+    episodeId?: string,
+  ) => Promise<void> | void;
   onAssignFileToEpisode?: (fileId: string) => void;
   onOpenHistory?: (episode: CollectionEpisode) => void;
   onQueueFromEpisodeSearch?: (

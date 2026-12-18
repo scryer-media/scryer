@@ -6127,6 +6127,8 @@ async fn graphql_introspection_title_acquisition_inputs_use_id_fields() {
         ("bindPendingImport", "collectionId"),
         ("manualImportCandidateMapping", "episodeId"),
         ("manualImportCandidateMapping", "seriesMovieLinkId"),
+        // Nullable: without it the file's first episode is used.
+        ("setPrimaryMovieFile", "episodeId"),
         ("mediaRenamePreview", "titleId"),
         ("queueDownloadScope", "episode"),
         ("queueDownloadScope", "seriesMovie"),

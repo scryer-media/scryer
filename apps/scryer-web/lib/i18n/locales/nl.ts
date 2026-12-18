@@ -225,6 +225,8 @@ const nl: LocaleDictionary = {
     "Er loopt al een verwijdering voor dit mediabestand.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "Het mediabestand is niet gevonden.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Dit bestand bevat die aflevering niet.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "De metadatataal moet eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces of rus zijn.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -333,7 +335,7 @@ const nl: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Een opnieuw geprobeerde actiestap in de levenscyclus moet zijn poging ophogen.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Deze levenscyclusregel heeft actieve kandidaten of actiegeschiedenis; schakel hem in plaats daarvan uit.",
+    "Deze levenscyclusregel heeft actiegeschiedenis; schakel hem in plaats daarvan uit.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "De actiestap in de levenscyclus komt niet overeen met de opgeslagen reeksidentiteit.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -1997,7 +1999,7 @@ const nl: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Verwijderen van onderliggende items vereist een aflevering of seizoen.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Deze regel volgt momenteel titels, en als je hem verwijdert, verdwijnen die spoorloos. Zet hem in plaats daarvan op Uitgeschakeld, of wis eerst de kandidaten.",
+    "Deze regel voert op dit moment een actie uit op een titel. Zet hem op Uitgeschakeld en verwijder hem zodra die actie klaar is.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles heeft een incompatibele Unmonitor-voorwaarde.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15425,6 +15427,10 @@ const nl: LocaleDictionary = {
     "De schijf van deze download heeft al een filmbestand in de bibliotheek geplaatst, dus er wordt geen andere titel van gekopieerd. Het bestand in de bibliotheek blijft behouden.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Deze download heeft deze film al in de bibliotheek geplaatst, dus de titel die van de schijf is gekopieerd is niet opnieuw geïmporteerd. Het bestand in de bibliotheek is behouden.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Het nummer van het bestand wijst naar één aflevering, maar de naam bevat de titel van een andere aflevering van deze serie. Wijs de juiste aflevering toe in handmatig importeren.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "De doelmap veranderde terwijl het bestand werd geplaatst, dus het bestand is niet aan de bibliotheek toegevoegd. De import wordt opnieuw geprobeerd.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Deze titel heeft dat kwaliteitsprofiel niet, of het staat uit voor deze titel.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

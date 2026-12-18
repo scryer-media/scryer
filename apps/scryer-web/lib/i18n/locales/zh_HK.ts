@@ -193,6 +193,8 @@ const zh_HK: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "此媒體檔案已有刪除作業正在執行。",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "找不到媒體檔案。",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "此檔案不包含該集。",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "中繼資料語言必須是 eng、spa、fra、deu、ita、por、kor、zho、jpn、nld、ces 或 rus 之一。",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -10074,7 +10076,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "重試的生命週期動作步驟必須推進其嘗試次數。",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "此生命週期規則有進行中的候選項目或動作紀錄；請改為停用。",
+    "此生命週期規則有動作紀錄；請改為停用。",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "生命週期動作步驟與其已儲存的序列身分不符。",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -11593,7 +11595,7 @@ const zh_HK: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "刪除子項目需要指定集或季。",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "此規則目前正在追蹤作品，刪除它會讓這些作品不留痕跡地被捨棄。請改為設為停用，或先清除候選項目。",
+    "此規則正在對一個作品執行操作。請先將其設為停用，待該操作完成後再刪除。",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles 的 Unmonitor 前置條件不相容。",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -13828,6 +13830,10 @@ const zh_HK: LocaleDictionary = {
     "此下載的光碟已將一個電影檔案放入媒體庫，因此不會再從中複製其他標題。媒體庫中的檔案會保留。",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "此下載已將這部電影放入媒體庫，因此沒有再次匯入從其光碟複製的標題。媒體庫中的檔案已保留。",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "檔案編號指向一集，但檔案名稱帶有本劇另一集的標題。請在手動匯入中指定正確的劇集。",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "放置檔案時目標資料夾發生了變化，因此該檔案未加入媒體庫。匯入將會重試。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "此作品沒有該質素設定檔，或該質素設定檔已對此作品關閉。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

@@ -752,6 +752,8 @@ const fi: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "Tämän mediatiedoston poisto on jo käynnissä.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Mediatiedostoa ei löytynyt.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Tämä tiedosto ei sisällä kyseistä jaksoa.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Metatietojen kielen on oltava jokin seuraavista: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces tai rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -858,7 +860,7 @@ const fi: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Uudelleen yritetyn elinkaaritoiminnon vaiheen on kasvatettava yrityslaskuria.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Tällä elinkaarisäännöllä on aktiivisia ehdokkaita tai toimintohistoriaa; poista se sen sijaan käytöstä.",
+    "Tällä elinkaarisäännöllä on toimintohistoriaa; poista se sen sijaan käytöstä.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Elinkaaritoiminnon vaihe ei vastaa tallennetun sarjan tunnistetta.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2514,7 +2516,7 @@ const fi: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Alikohteen poisto vaatii jakson tai kauden.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Tämä sääntö seuraa parhaillaan nimikkeitä, ja sen poistaminen pudottaisi ne jäljettömiin. Aseta se sen sijaan tilaan Pois käytöstä tai tyhjennä ensin ehdokkaat.",
+    "Tämä sääntö suorittaa parhaillaan toimintoa nimikkeelle. Aseta se tilaan Pois käytöstä ja poista se, kun toiminto on valmis.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles-vaiheella on yhteensopimaton Unmonitor-edellytys.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15311,6 +15313,10 @@ const fi: LocaleDictionary = {
     "Tämän levyn elokuvassa on Dolby Vision, mutta Scryer ei pysty päättelemään, mikä virta sitä kantaa, joten levyä ei kopioitu. Tarkista se Manuaalisessa tuonnissa.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Tämän levyn elokuvassa on Dolby Vision, ja nimikkeen transkoodausprofiili menettäisi sen: se muuntaa vain äänen tai koodaa videon asetuksilla, jotka eivät voi säilyttää Dolby Visionia. Valitse transkoodausprofiili, joka koodaa 10-bittistä AV1:tä SVT-AV1:llä tai libaomilla tai 10-bittistä HEVC:tä x265:llä, tai sellainen, joka vain kopioi, tai tarkista se manuaalisessa tuonnissa.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Tiedoston numero viittaa yhteen jaksoon, mutta sen nimessä on tämän sarjan toisen jakson nimi. Määritä oikea jakso manuaalisessa tuonnissa.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Kohdekansio muuttui tiedoston sijoittamisen aikana, joten tiedostoa ei lisätty kirjastoon. Tuontia yritetään uudelleen.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Tällä nimikkeellä ei ole kyseistä laatuprofiilia, tai se on kytketty pois tältä nimikkeeltä.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

@@ -756,6 +756,8 @@ const da: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "En sletning kører allerede for denne mediefil.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Mediefilen blev ikke fundet.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Denne fil indeholder ikke det afsnit.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Metadatasproget skal være et af eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces eller rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -863,7 +865,7 @@ const da: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Et handlingstrin i livscyklussen, der prøves igen, skal øge sit forsøg.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Denne livscyklusregel har aktive kandidater eller handlingshistorik; deaktiver den i stedet.",
+    "Denne livscyklusregel har handlingshistorik; deaktiver den i stedet.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Handlingstrinnet i livscyklussen passer ikke til sekvensens gemte identitet.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2518,7 +2520,7 @@ const da: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Sletning af underordnede kræver et afsnit eller en sæson.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Denne regel sporer i øjeblikket titler, og hvis den slettes, forsvinder de sporløst. Sæt den til »Deaktiveret« i stedet, eller ryd kandidaterne først.",
+    "Denne regel udfører lige nu en handling på en titel. Sæt den til Deaktiveret, og slet den, når handlingen er færdig.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles har en uforenelig Unmonitor-forudsætning.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15353,6 +15355,10 @@ const da: LocaleDictionary = {
     "Denne disks film har Dolby Vision, men Scryer kan ikke se, hvilken stream der bærer det, så disken blev ikke kopieret. Gennemgå den i Manuel import.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Filmen på denne disk har Dolby Vision, og titlens transkodningsprofil ville miste det: den konverterer kun lyden, eller den koder videoen med indstillinger, der ikke kan bære Dolby Vision. Vælg en transkodningsprofil, der koder 10-bit AV1 med SVT-AV1 eller libaom eller 10-bit HEVC med x265, eller en, der kun kopierer, eller gennemgå den i Manuel import.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Filens nummer peger på ét afsnit, men navnet indeholder titlen på et andet afsnit af denne serie. Tildel det rigtige afsnit i manuel import.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Destinationsmappen ændrede sig, mens filen blev placeret, så filen blev ikke føjet til biblioteket. Importen forsøges igen.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Denne titel har ikke den kvalitetsprofil, eller den er slået fra for denne titel.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

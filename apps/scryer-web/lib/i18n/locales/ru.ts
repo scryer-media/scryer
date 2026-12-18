@@ -7853,6 +7853,8 @@ const ru: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "Для этого медиафайла уже выполняется удаление.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Медиафайл не найден.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Этот файл не содержит этот эпизод.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Язык метаданных должен быть одним из следующих: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces или rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -7960,7 +7962,7 @@ const ru: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "При повторном выполнении шага действия жизненного цикла необходимо увеличить номер попытки.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "У этого правила жизненного цикла есть активные кандидаты или история действий; вместо удаления отключите его.",
+    "У этого правила жизненного цикла есть история действий; вместо удаления отключите его.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Шаг действия жизненного цикла не соответствует сохранённому идентификатору своей последовательности.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -9619,7 +9621,7 @@ const ru: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Для удаления дочернего элемента требуется серия или сезон.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Это правило сейчас отслеживает тайтлы, и его удаление бесследно их отбросит. Вместо этого отключите его или сначала очистите список кандидатов.",
+    "Это правило прямо сейчас выполняет действие над тайтлом. Отключите его и удалите его после завершения действия.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "У действия DeleteFiles несовместимое предварительное условие Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15524,6 +15526,10 @@ const ru: LocaleDictionary = {
     "Диск этой загрузки уже поместил файл фильма в библиотеку, поэтому другие фильмы с него не копируются. Файл в библиотеке сохраняется.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Эта загрузка уже поместила этот фильм в библиотеку, поэтому фильм, скопированный с её диска, повторно не импортирован. Файл в библиотеке сохранён.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Номер файла указывает на одну серию, но в его имени стоит название другой серии этого сериала. Назначьте правильную серию в ручном импорте.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Папка назначения изменилась во время размещения файла, поэтому файл не добавлен в библиотеку. Импорт будет повторён.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "У этого тайтла нет такого профиля качества, или он отключён для этого тайтла.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

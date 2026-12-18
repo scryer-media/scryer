@@ -691,7 +691,7 @@ impl AppUseCase {
 
     /// The indexer configs keyed by id, read once per walk. A failed read is
     /// not memoized.
-    async fn walk_indexer_configs(
+    pub(crate) async fn walk_indexer_configs(
         &self,
         memo: &ConvergenceInputMemo,
     ) -> Option<std::sync::Arc<std::collections::HashMap<String, IndexerConfig>>> {
@@ -718,8 +718,9 @@ impl AppUseCase {
 
     /// The routed indexers `coverage_rows` do not cover under `fingerprint`,
     /// counting a receipt older than `stale_before` as missing. An indexer
-    /// with no config is uncovered.
-    fn uncovered_among(
+    /// with no config is uncovered. The wanted views count coverage with this
+    /// same decision, so a page and the walk never disagree.
+    pub(crate) fn uncovered_among(
         &self,
         fingerprint: &str,
         routed_indexer_ids: &[String],

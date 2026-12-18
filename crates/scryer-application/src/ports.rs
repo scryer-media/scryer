@@ -8489,7 +8489,22 @@ pub struct ClientPresenceTransition {
     pub reason: Option<String>,
     pub detail: Option<String>,
     pub scopes: Vec<ClientPresenceScopeUpdate>,
+    /// An import-blocked job whose client and files have both let go of it
+    /// may go missing too; without this an import outcome is never replaced.
+    pub release_import_blocked: bool,
 }
+
+/// A submission whose stored state is import-blocked, with the folder its
+/// completed download was imported from, when an import request recorded one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportBlockedSubmission {
+    pub download_id: DownloadId,
+    pub source: ClientJobLocator,
+    pub output_dir: Option<String>,
+}
+
+/// The most import-blocked submissions one listing pass reads.
+pub const IMPORT_BLOCKED_SUBMISSIONS_PER_PASS: usize = 500;
 
 #[derive(Clone)]
 pub struct ClientPresenceScopeUpdate {
@@ -8941,6 +8956,17 @@ pub trait DownloadSubmissionRepository: Send + Sync {
         )
         .await?;
         Ok(previous)
+    }
+
+    /// Submissions whose stored state is import-blocked, in download id
+    /// order after `after`, at most `limit`, each with the folder its latest
+    /// import request named.
+    async fn list_import_blocked_submissions(
+        &self,
+        _after: Option<&DownloadId>,
+        _limit: usize,
+    ) -> AppResult<Vec<ImportBlockedSubmission>> {
+        Ok(Vec::new())
     }
 
     /// Atomically apply a missing/reappearance observation, including scope CAS
@@ -13442,8 +13468,14 @@ pub trait LifecycleRuleSetRepository: Send + Sync {
     async fn delete_rule_set(&self, id: &str) -> AppResult<()>;
 
     /// Atomically refuse deletion while any live candidate or action audit
-    /// exists, coordinating with concurrent candidate/run insertion.
-    async fn delete_rule_set_if_unused(&self, _id: &str) -> AppResult<()> {
+    /// exists, coordinating with concurrent candidate/run insertion. An
+    /// execution lease last touched before `_lease_stale_before` is abandoned
+    /// and does not count as live.
+    async fn delete_rule_set_if_unused(
+        &self,
+        _id: &str,
+        _lease_stale_before: DateTime<Utc>,
+    ) -> AppResult<()> {
         Err(AppError::Repository(
             "guarded lifecycle deletion is not configured".into(),
         ))

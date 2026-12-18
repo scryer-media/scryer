@@ -227,6 +227,8 @@ const fr: LocaleDictionary = {
     "Une suppression est déjà en cours pour ce fichier multimédia.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "Le fichier multimédia est introuvable.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Ce fichier ne contient pas cet épisode.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "La langue des métadonnées doit être l'une des suivantes : eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces ou rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -337,7 +339,7 @@ const fr: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Une étape d'action de cycle de vie réessayée doit faire avancer sa tentative.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Cette règle de cycle de vie a des candidats actifs ou un historique d'actions ; désactivez-la plutôt.",
+    "Cette règle de cycle de vie a un historique d'actions ; désactivez-la plutôt.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "L'étape d'action de cycle de vie ne correspond pas à l'identité de séquence enregistrée.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2011,7 +2013,7 @@ const fr: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "La suppression d'un élément enfant nécessite un épisode ou une saison.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Cette règle suit actuellement des titres, et la supprimer les abandonnerait sans laisser de trace. Réglez-la plutôt sur Désactivée, ou effacez d'abord les candidats.",
+    "Cette règle agit en ce moment sur un titre. Réglez-la sur Désactivée, puis supprimez-la une fois cette action terminée.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles a un prérequis Unmonitor incompatible.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15687,6 +15689,10 @@ const fr: LocaleDictionary = {
     "Le disque de ce téléchargement a déjà placé un fichier de film dans la bibliothèque, aucun autre titre n'en est donc copié. Le fichier de la bibliothèque est conservé.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Ce téléchargement a déjà placé ce film dans la bibliothèque, le titre copié depuis son disque n'a donc pas été importé à nouveau. Le fichier de la bibliothèque a été conservé.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Le numéro du fichier désigne un épisode, mais son nom porte le titre d'un autre épisode de cette série. Attribuez le bon épisode dans l'import manuel.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Le dossier de destination a changé pendant le placement du fichier, il n'a donc pas été ajouté à la bibliothèque. L'import sera relancé.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Ce titre n'a pas ce profil de qualité, ou il est désactivé pour ce titre.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

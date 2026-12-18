@@ -229,6 +229,8 @@ const pt_BR: LocaleDictionary = {
     "Já há uma exclusão em andamento para este arquivo de mídia.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "O arquivo de mídia não foi encontrado.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Este arquivo não contém esse episódio.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "O idioma dos metadados deve ser eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces ou rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -338,7 +340,7 @@ const pt_BR: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Uma etapa de ação do ciclo de vida repetida deve avançar sua tentativa.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Esta regra de ciclo de vida tem candidatos ativos ou histórico de ações; desative-a em vez disso.",
+    "Esta regra de ciclo de vida tem histórico de ações; desative-a em vez disso.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "A etapa de ação do ciclo de vida não corresponde à identidade persistida da sua sequência.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2013,7 +2015,7 @@ const pt_BR: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "A exclusão de filho exige um episódio ou uma temporada.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Esta regra está acompanhando títulos no momento, e excluí-la os descartaria sem deixar rastro. Defina-a como Desativada ou limpe os candidatos primeiro.",
+    "Esta regra está agindo sobre um título agora. Defina-a como Desativada e exclua-a quando essa ação terminar.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles tem um pré-requisito Unmonitor incompatível.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15528,6 +15530,10 @@ const pt_BR: LocaleDictionary = {
     "O disco deste download já colocou um arquivo de filme na biblioteca, então nenhum outro título é copiado dele. O arquivo da biblioteca é mantido.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Este download já colocou este filme na biblioteca, então o título copiado do disco não foi importado de novo. O arquivo da biblioteca foi mantido.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "O número do arquivo aponta para um episódio, mas o nome traz o título de outro episódio desta série. Atribua o episódio correto na importação manual.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "A pasta de destino mudou enquanto o arquivo era colocado, então ele não foi adicionado à biblioteca. A importação será tentada novamente.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Este título não tem esse perfil de qualidade, ou ele está desativado para este título.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

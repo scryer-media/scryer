@@ -218,6 +218,8 @@ const cs: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "Pro tento soubor médií už probíhá mazání.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Soubor médií nebyl nalezen.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Tento soubor neobsahuje danou epizodu.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Jazyk metadat musí být jeden z eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces nebo rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -11376,7 +11378,7 @@ const cs: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Opakovaný krok akce životního cyklu musí posunout svůj pokus.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Toto pravidlo životního cyklu má živé kandidáty nebo historii akcí; místo smazání ho vypněte.",
+    "Toto pravidlo životního cyklu má historii akcí; místo smazání ho vypněte.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Krok akce životního cyklu neodpovídá uložené identitě své sekvence.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -12736,7 +12738,7 @@ const cs: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Mazání podřízených položek vyžaduje epizodu nebo sérii.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Toto pravidlo právě sleduje tituly a jeho smazání by je beze stopy zahodilo. Místo toho ho nastavte na Vypnuto, nebo nejprve vymažte kandidáty.",
+    "Toto pravidlo právě provádí akci s titulem. Nastavte ho na Vypnuto a smažte ho, až akce skončí.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles má nekompatibilní předpoklad Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15167,6 +15169,10 @@ const cs: LocaleDictionary = {
     "Disk tohoto stahování už do knihovny umístil soubor filmu, takže se z něj žádný další titul nekopíruje. Soubor v knihovně zůstává zachován.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Toto stahování už tento film do knihovny umístilo, takže titul zkopírovaný z jeho disku nebyl importován znovu. Soubor v knihovně zůstal zachován.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Číslo souboru ukazuje na jednu epizodu, ale jeho název obsahuje název jiné epizody tohoto seriálu. Přiřaďte správnou epizodu v ručním importu.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Cílová složka se během umísťování souboru změnila, proto soubor nebyl přidán do knihovny. Import se zopakuje.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Tento titul tento profil kvality nemá, nebo je pro tento titul vypnutý.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

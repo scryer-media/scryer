@@ -229,6 +229,8 @@ const ja: LocaleDictionary = {
     "このメディアファイルの削除はすでに実行中です。",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "メディアファイルが見つかりませんでした。",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "このファイルにはそのエピソードが含まれていません。",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "メタデータの言語は eng、spa、fra、deu、ita、por、kor、zho、jpn、nld、ces、rus のいずれかである必要があります。",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -340,7 +342,7 @@ const ja: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "再試行するライフサイクルのアクションステップは、試行回数を進める必要があります。",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "このライフサイクルルールには有効な候補またはアクション履歴があります。代わりに無効化してください。",
+    "このライフサイクルルールにはアクション履歴があります。代わりに無効化してください。",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "ライフサイクルのアクションステップが、保存されたシーケンスの識別情報と一致しません。",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2015,7 +2017,7 @@ const ja: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "子項目の削除にはエピソードまたはシーズンが必要です。",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "このルールは現在タイトルを追跡しており、削除するとそれらが痕跡なく外れます。代わりに「無効」に設定するか、先に候補をクリアしてください。",
+    "このルールは現在タイトルに対して処理を実行中です。「無効」に設定し、その処理が終わってから削除してください。",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles に互換性のない Unmonitor の前提ステップがあります。",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15358,6 +15360,10 @@ const ja: LocaleDictionary = {
     "このダウンロードのディスクはすでに映画ファイルをライブラリに配置しているため、ほかのタイトルはコピーされません。ライブラリのファイルはそのまま残されます。",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "このダウンロードはすでにこの映画をライブラリに配置しているため、ディスクからコピーしたタイトルは再度インポートされませんでした。ライブラリのファイルはそのまま残されています。",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "ファイルの番号はあるエピソードを示していますが、ファイル名にはこのシリーズの別のエピソードのタイトルが含まれています。手動インポートで正しいエピソードを割り当ててください。",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "ファイルの配置中に保存先フォルダーが変わったため、ファイルはライブラリに追加されませんでした。インポートは再試行されます。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "このタイトルにはその品質プロファイルがないか、このタイトルではオフになっています。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

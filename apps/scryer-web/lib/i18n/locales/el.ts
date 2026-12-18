@@ -776,6 +776,8 @@ const el: LocaleDictionary = {
     "Εκτελείται ήδη διαγραφή για αυτό το αρχείο πολυμέσων.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "Δεν βρέθηκε το αρχείο πολυμέσων.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Αυτό το αρχείο δεν περιέχει αυτό το επεισόδιο.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Η γλώσσα μεταδεδομένων πρέπει να είναι μία από τις eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces ή rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -887,7 +889,7 @@ const el: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Ένα βήμα ενέργειας κύκλου ζωής που επαναλαμβάνεται πρέπει να αυξάνει την προσπάθειά του.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Αυτός ο κανόνας κύκλου ζωής έχει ενεργούς υποψηφίους ή ιστορικό ενεργειών· απενεργοποιήστε τον αντί γι' αυτό.",
+    "Αυτός ο κανόνας κύκλου ζωής έχει ιστορικό ενεργειών· απενεργοποιήστε τον αντί γι' αυτό.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Το βήμα ενέργειας κύκλου ζωής δεν ταιριάζει με την αποθηκευμένη ταυτότητα της ακολουθίας του.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2558,7 +2560,7 @@ const el: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Η διαγραφή θυγατρικού στοιχείου απαιτεί επεισόδιο ή σεζόν.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Αυτός ο κανόνας παρακολουθεί αυτή τη στιγμή τίτλους, και η διαγραφή του θα τους αφαιρούσε χωρίς ίχνος. Ορίστε τον σε Απενεργοποιημένο ή καθαρίστε πρώτα τους υποψηφίους.",
+    "Αυτός ο κανόνας εκτελεί αυτή τη στιγμή ενέργεια σε έναν τίτλο. Ορίστε τον σε Απενεργοποιημένο και διαγράψτε τον μόλις ολοκληρωθεί η ενέργεια.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "Το DeleteFiles έχει ασύμβατη προϋπόθεση Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15697,6 +15699,10 @@ const el: LocaleDictionary = {
     "Η ταινία αυτού του δίσκου έχει Dolby Vision, αλλά το Scryer δεν μπορεί να καταλάβει ποια ροή το μεταφέρει, οπότε ο δίσκος δεν αντιγράφηκε. Ελέγξτε τον στη Χειροκίνητη εισαγωγή.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Η ταινία αυτού του δίσκου έχει Dolby Vision, και το προφίλ διακωδικοποίησης του τίτλου θα το έχανε: μετατρέπει μόνο τον ήχο ή κωδικοποιεί το βίντεο με ρυθμίσεις που δεν μπορούν να μεταφέρουν Dolby Vision. Επιλέξτε προφίλ διακωδικοποίησης που κωδικοποιεί AV1 10 bit με SVT-AV1 ή libaom ή HEVC 10 bit με x265, ή ένα που μόνο αντιγράφει, ή ελέγξτε τον στη χειροκίνητη εισαγωγή.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Ο αριθμός του αρχείου δείχνει ένα επεισόδιο, αλλά το όνομά του περιέχει τον τίτλο άλλου επεισοδίου αυτής της σειράς. Αντιστοιχίστε το σωστό επεισόδιο στη χειροκίνητη εισαγωγή.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Ο φάκελος προορισμού άλλαξε ενώ τοποθετούνταν το αρχείο, οπότε το αρχείο δεν προστέθηκε στη βιβλιοθήκη. Η εισαγωγή θα επαναληφθεί.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Αυτός ο τίτλος δεν έχει αυτό το προφίλ ποιότητας ή είναι απενεργοποιημένο για αυτόν τον τίτλο.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

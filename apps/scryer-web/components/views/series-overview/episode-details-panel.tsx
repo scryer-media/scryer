@@ -34,11 +34,19 @@ export function EpisodeDetailsPanel({
   libraryId: string | null;
   onRefreshSubtitles?: () => Promise<void> | void;
   onDeleteFile?: (fileId: string) => void;
-  onMakePrimaryFile?: (fileId: string) => Promise<void> | void;
+  onMakePrimaryFile?: (
+    fileId: string,
+    episodeId?: string,
+  ) => Promise<void> | void;
   onAssignFileToEpisode?: (fileId: string) => void;
   primaryMovieFileUpdatingId?: string | null;
 }) {
   const t = useTranslate();
+  // A file holding several episodes takes its role per episode.
+  const makePrimaryForEpisode = React.useCallback(
+    (fileId: string) => onMakePrimaryFile?.(fileId, episode.id),
+    [episode.id, onMakePrimaryFile],
+  );
   const episodeImageUrl = selectMediaImageVariantUrl(episode.imageUrl, "w300");
   const episodeImageAlt = episodeDisplayTitle(episode, t);
   const [imageFailed, setImageFailed] = React.useState(false);
@@ -101,7 +109,9 @@ export function EpisodeDetailsPanel({
           libraryId={libraryId}
           onRefreshSubtitles={onRefreshSubtitles}
           onDeleteFile={onDeleteFile}
-          onMakePrimaryFile={onMakePrimaryFile}
+          onMakePrimaryFile={
+            onMakePrimaryFile ? makePrimaryForEpisode : undefined
+          }
           onAssignFileToEpisode={onAssignFileToEpisode}
           primaryFileUpdatingId={primaryMovieFileUpdatingId}
           showPrimaryRoleBadge

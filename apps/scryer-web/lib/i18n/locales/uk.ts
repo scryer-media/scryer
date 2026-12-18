@@ -761,6 +761,8 @@ const uk: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "Видалення цього медіафайлу вже триває.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Медіафайл не знайдено.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Цей файл не містить цього епізоду.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Мова метаданих має бути однією з: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces або rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -867,7 +869,7 @@ const uk: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Повторений крок дії життєвого циклу має збільшити номер спроби.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Це правило життєвого циклу має активних кандидатів або історію дій; натомість вимкніть його.",
+    "Це правило життєвого циклу має історію дій; натомість вимкніть його.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Крок дії життєвого циклу не відповідає збереженій ідентичності послідовності.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2514,7 +2516,7 @@ const uk: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Видалення дочірнього елемента потребує епізоду або сезону.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Це правило зараз відстежує тайтли, і його видалення відкинуло б їх без сліду. Натомість встановіть для нього стан «Вимкнено» або спершу очистьте кандидатів.",
+    "Це правило саме зараз виконує дію над тайтлом. Переведіть його в стан «Вимкнено» й видаліть, коли дію буде завершено.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles має несумісну передумову Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15396,6 +15398,10 @@ const uk: LocaleDictionary = {
     "Фільм цього диска має Dolby Vision, але Scryer не може визначити, який потік його несе, тому диск не скопійовано. Перегляньте його в Ручному імпорті.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Фільм на цьому диску має Dolby Vision, і профіль перекодування тайтла його втратить: він перетворює лише звук або кодує відео з налаштуваннями, які не переносять Dolby Vision. Виберіть профіль перекодування, який кодує 10-бітний AV1 через SVT-AV1 або libaom чи 10-бітний HEVC через x265, або такий, що лише копіює, або перегляньте його в ручному імпорті.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Номер файлу вказує на одну серію, але в його назві є назва іншої серії цього серіалу. Призначте правильну серію в ручному імпорті.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Папка призначення змінилася під час розміщення файлу, тому файл не додано до бібліотеки. Імпорт буде повторено.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Цей тайтл не має такого профілю якості, або його для цього тайтлу вимкнено.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

@@ -764,6 +764,8 @@ const sv: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "En radering pågår redan för den här mediefilen.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Mediefilen hittades inte.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Den här filen innehåller inte det avsnittet.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Metadataspråket måste vara ett av eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces eller rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -868,7 +870,7 @@ const sv: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Ett åtgärdssteg i livscykeln som försöks igen måste räkna upp sitt försök.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Den här livscykelregeln har aktiva kandidater eller åtgärdshistorik; inaktivera den i stället.",
+    "Den här livscykelregeln har åtgärdshistorik; inaktivera den i stället.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Åtgärdssteget i livscykeln stämmer inte med sin sparade sekvensidentitet.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2517,7 +2519,7 @@ const sv: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Radering av en underordnad kräver ett avsnitt eller en säsong.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Den här regeln spårar just nu titlar, och att radera den skulle släppa dem spårlöst. Sätt den till Inaktiverad i stället, eller rensa kandidaterna först.",
+    "Den här regeln utför just nu en åtgärd på en titel. Ställ in den på Inaktiverad och ta bort den när åtgärden är klar.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles har en inkompatibel Unmonitor-förutsättning.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15409,6 +15411,10 @@ const sv: LocaleDictionary = {
     "Filmen på den här skivan har Dolby Vision, men Scryer kan inte avgöra vilken ström som bär det, så skivan kopierades inte. Granska den i Manuell import.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Filmen på den här skivan har Dolby Vision, och titelns omkodningsprofil skulle förlora det: den konverterar bara ljudet, eller kodar videon med inställningar som inte kan bära Dolby Vision. Välj en omkodningsprofil som kodar 10-bitars AV1 med SVT-AV1 eller libaom eller 10-bitars HEVC med x265, eller en som bara kopierar, eller granska den i manuell import.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Filens nummer pekar på ett avsnitt, men namnet innehåller titeln på ett annat avsnitt i serien. Tilldela rätt avsnitt i manuell import.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Målmappen ändrades medan filen placerades, så filen lades inte till i biblioteket. Importen försöks igen.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Titeln har inte den kvalitetsprofilen, eller så är den avstängd för titeln.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

@@ -227,6 +227,8 @@ const it: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "È già in corso un'eliminazione per questo file multimediale.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "File multimediale non trovato.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Questo file non contiene quell'episodio.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "La lingua dei metadati deve essere una tra eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces o rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -337,7 +339,7 @@ const it: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Un passaggio di azione del ciclo di vita ritentato deve far avanzare il proprio tentativo.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Questa regola del ciclo di vita ha candidati attivi o una cronologia di azioni; disattivala invece di eliminarla.",
+    "Questa regola del ciclo di vita ha una cronologia di azioni; disattivala invece di eliminarla.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Il passaggio di azione del ciclo di vita non corrisponde all'identità della sequenza salvata.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2010,7 +2012,7 @@ const it: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "L'eliminazione di un elemento figlio richiede un episodio o una stagione.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Questa regola sta tracciando dei titoli, ed eliminarla li perderebbe senza lasciare traccia. Impostala invece su Disattivata o rimuovi prima i candidati.",
+    "Questa regola sta agendo su un titolo in questo momento. Impostala su Disattivata, poi eliminala al termine dell'azione.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles ha un prerequisito Unmonitor non compatibile.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15567,6 +15569,10 @@ const it: LocaleDictionary = {
     "Il disco di questo download ha già messo un file del film nella libreria, quindi non ne viene copiato nessun altro titolo. Il file della libreria viene mantenuto.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Questo download ha già messo questo film nella libreria, quindi il titolo copiato dal suo disco non è stato importato di nuovo. Il file della libreria è stato mantenuto.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Il numero del file indica un episodio, ma il nome riporta il titolo di un altro episodio di questa serie. Assegna l'episodio corretto nell'importazione manuale.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "La cartella di destinazione è cambiata mentre il file veniva collocato, quindi non è stato aggiunto alla libreria. L'importazione verrà ritentata.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Questo titolo non ha quel profilo qualità, oppure è disattivato per questo titolo.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

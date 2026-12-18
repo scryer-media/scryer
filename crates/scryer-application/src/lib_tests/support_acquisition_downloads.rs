@@ -479,6 +479,11 @@ pub(super) struct TrackingDownloadSubmissionRepo {
             )>,
         >,
     >,
+    /// Stored import-blocked submissions with their recorded folders;
+    /// `list_import_blocked_submissions` returns those still import-blocked.
+    pub(super) import_blocked_submissions: Arc<Mutex<Vec<crate::ImportBlockedSubmission>>>,
+    /// Calls to `list_import_blocked_submissions`.
+    pub(super) import_blocked_reads: Arc<std::sync::atomic::AtomicUsize>,
     pub(super) pending_cleanup: Arc<Mutex<HashSet<scryer_domain::download_identity::DownloadId>>>,
     pub(super) settled_cleanup:
         Arc<Mutex<HashMap<scryer_domain::download_identity::DownloadId, String>>>,
@@ -1253,6 +1258,28 @@ impl TrackingDownloadSubmissionRepo {
 
 #[async_trait]
 impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
+    async fn list_import_blocked_submissions(
+        &self,
+        after: Option<&scryer_domain::download_identity::DownloadId>,
+        limit: usize,
+    ) -> AppResult<Vec<crate::ImportBlockedSubmission>> {
+        self.import_blocked_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let mut rows = self.import_blocked_submissions.lock().await.clone();
+        rows.sort_by_key(|row| row.download_id.to_string());
+        let after = after.map(ToString::to_string).unwrap_or_default();
+        let mut listed = Vec::new();
+        for row in rows {
+            if row.download_id.to_string() <= after || listed.len() >= limit {
+                continue;
+            }
+            if self.get_tracked_state(&row.source).await?.as_deref() == Some("import_blocked") {
+                listed.push(row);
+            }
+        }
+        Ok(listed)
+    }
+
     async fn set_download_cleanup_attribution(
         &self,
         id: &scryer_domain::download_identity::DownloadId,
@@ -1313,14 +1340,21 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
                 .await?
                 .as_deref()
                 == Some(crate::STALLED_IMPORT_PASSES_TRACKED_STATE_REASON);
+        // Mirrors the store: an import-blocked job may go missing when asked.
+        let present_state = |state: &str| {
+            matches!(state, "missing" | "downloading")
+                || (change.release_import_blocked
+                    && change.state == scryer_domain::TrackedDownloadState::Missing
+                    && state == "import_blocked")
+        };
         if previous != change.expected_state
             || (previous
                 .as_deref()
-                .is_some_and(|state| !matches!(state, "missing" | "downloading"))
+                .is_some_and(|state| !present_state(state))
                 && !counts_stalled_passes)
             || submission_state
                 .as_deref()
-                .is_some_and(|state| !matches!(state, "missing" | "downloading"))
+                .is_some_and(|state| !present_state(state))
         {
             return Ok(false);
         }

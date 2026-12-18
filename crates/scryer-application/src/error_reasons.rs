@@ -683,6 +683,8 @@ pub mod catalog {
     pub const TITLES_NO_SERIES_METADATA: &str = "CATALOG_TITLES_NO_SERIES_METADATA";
     /// Media file was not found.
     pub const MEDIA_FILE_NOT_FOUND: &str = "CATALOG_MEDIA_FILE_NOT_FOUND";
+    /// The media file does not hold the episode it was chosen for.
+    pub const MEDIA_FILE_NOT_LINKED_TO_EPISODE: &str = "CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE";
     /// Additional-file title queueing supports only movie titles.
     pub const ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES: &str =
         "CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES";
@@ -858,6 +860,7 @@ pub mod catalog {
         SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE,
         TITLES_NO_SERIES_METADATA,
         MEDIA_FILE_NOT_FOUND,
+        MEDIA_FILE_NOT_LINKED_TO_EPISODE,
         ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES,
         ADDITIONAL_FILE_QUEUEING_SUPPORTS_ONLY_TITLE_SINGLE_EPISODE_SCOPES,
         ADDITIONAL_FILE_QUEUEING_DOES_NOT_SUPPORT_COLLECTION_SCOPES_YET,
@@ -2042,7 +2045,8 @@ pub mod lifecycle {
     pub const SYSTEM_RULE_DELETE_REFUSED: &str = "LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED";
     /// This rule has already run actions on your library, and deleting it would erase the record of what it did. Set it to Disabled instead: the rule stops immediately and its history is kept.
     pub const RULE_DELETE_HAS_ACTION_HISTORY: &str = "LIFECYCLE_RULE_DELETE_HAS_ACTION_HISTORY";
-    /// This rule is currently tracking titles, and deleting it would drop them without a trace. Set it to Disabled instead, or clear the candidates first.
+    /// This rule is acting on a title right now. Set it to Disabled, then delete it once that action finishes.
+    /// Raised only while one of the rule's candidates is executing; otherwise a rule that never acted is deleted with its candidates.
     pub const RULE_DELETE_HAS_ACTIVE_CANDIDATES: &str =
         "LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES";
     /// Rule validation failed.
@@ -6307,6 +6311,11 @@ pub mod import {
     pub const INCUMBENT_PLACED_BY_THIS_DOWNLOAD: &str = "IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD";
     /// An extra video beside the download's episode names no episode; it was left in the download and not imported.
     pub const UNPARSEABLE_EPISODE_MEMBER: &str = "IMPORT_UNPARSEABLE_EPISODE_MEMBER";
+    /// A file's number resolved to one episode, but its name carries the title of exactly one other episode of the series and not that episode's own, so it is held for manual import rather than filed by number or remapped.
+    pub const EPISODE_TITLE_NAMES_ANOTHER_EPISODE: &str =
+        "IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE";
+    /// The destination folder no longer resolved to the folder the import approved once the file was placed, so the placed file was not catalogued and the import is retried.
+    pub const DESTINATION_PARENT_CHANGED: &str = "IMPORT_DESTINATION_PARENT_CHANGED";
     /// Preparing to replace the library file failed, so the new file was not placed and the existing file was kept.
     pub const UPGRADE_PREPARATION_FAILED: &str = "IMPORT_UPGRADE_PREPARATION_FAILED";
     /// A manual-import verdict request named more files, or more episodes for one file, than one request may carry.
@@ -6382,6 +6391,8 @@ pub mod import {
         RETRY_LIMIT_REACHED,
         INCUMBENT_PLACED_BY_THIS_DOWNLOAD,
         UNPARSEABLE_EPISODE_MEMBER,
+        EPISODE_TITLE_NAMES_ANOTHER_EPISODE,
+        DESTINATION_PARENT_CHANGED,
         UPGRADE_PREPARATION_FAILED,
         MEDIA_ROOT_REQUIRED,
         PATH_OUTSIDE_LIBRARY_ROOT,

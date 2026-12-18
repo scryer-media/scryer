@@ -745,6 +745,8 @@ const tr: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "Bu medya dosyası için zaten bir silme çalışıyor.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Medya dosyası bulunamadı.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Bu dosya o bölümü içermiyor.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Üst veri dili şunlardan biri olmalıdır: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces veya rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -849,7 +851,7 @@ const tr: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Yeniden denenen bir yaşam döngüsü eylem adımı denemesini ilerletmelidir.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Bu yaşam döngüsü kuralının canlı adayları veya eylem geçmişi var; bunun yerine devre dışı bırakın.",
+    "Bu yaşam döngüsü kuralının eylem geçmişi var; bunun yerine devre dışı bırakın.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Yaşam döngüsü eylem adımı kayıtlı dizi kimliğiyle eşleşmiyor.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2480,7 +2482,7 @@ const tr: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Alt öğe silme bir bölüm veya sezon gerektirir.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Bu kural şu anda yapımları izliyor ve silmek onları iz bırakmadan düşürür. Bunun yerine Devre dışı olarak ayarlayın ya da önce adayları temizleyin.",
+    "Bu kural şu anda bir yapım üzerinde işlem yapıyor. Devre dışı olarak ayarlayın ve işlem bittikten sonra silin.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles adımının Unmonitor ön koşulu uyumsuz.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15109,6 +15111,10 @@ const tr: LocaleDictionary = {
     "Bu diskin filminde Dolby Vision var, ancak Scryer hangi akışın onu taşıdığını belirleyemiyor, bu yüzden disk kopyalanmadı. Elle içe aktarmada inceleyin.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Bu diskteki filmde Dolby Vision var ve başlığın dönüştürme profili onu kaybeder: yalnızca sesi dönüştürür ya da videoyu Dolby Vision'ı taşıyamayan ayarlarla kodlar. SVT-AV1 veya libaom ile 10 bit AV1 ya da x265 ile 10 bit HEVC kodlayan bir dönüştürme profili, yalnızca kopyalayan bir profil seçin veya Elle içe aktarmada inceleyin.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Dosyanın numarası bir bölümü gösteriyor, ancak adı bu dizinin başka bir bölümünün başlığını taşıyor. Doğru bölümü manuel içe aktarmada atayın.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Dosya yerleştirilirken hedef klasör değişti, bu yüzden dosya kitaplığa eklenmedi. İçe aktarma yeniden denenecek.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Bu yapımda o kalite profili yok veya bu yapım için kapalı.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

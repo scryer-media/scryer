@@ -157,7 +157,10 @@ pub use ports::{
     CatalogOwnedSeriesMovieRecord, CatalogOwnedTitleRecord, DiscoveryItemTargetRecord,
     IndexerSearchNumberingContext, TitleOptionsPatch,
 };
-pub use ports::{ClientPresenceScopeUpdate, ClientPresenceTransition};
+pub use ports::{
+    ClientPresenceScopeUpdate, ClientPresenceTransition, IMPORT_BLOCKED_SUBMISSIONS_PER_PASS,
+    ImportBlockedSubmission,
+};
 pub use ports::{
     DOWNLOAD_PASSWORD_AMBIGUOUS_REASON, DOWNLOAD_PASSWORD_REQUIRED_REASON,
     DOWNLOAD_PASSWORD_RETRY_DISPATCH_TIMEOUT, DOWNLOAD_PASSWORD_RETRY_REASON,
@@ -425,8 +428,8 @@ pub use acquisition::targets::AcquisitionDerivationProfile;
 pub use acquisition::walk_intensity::{AUTO_QUIET_TARGET_THRESHOLD, AcquisitionWalkIntensity};
 pub use acquisition::wanted_views::{
     AcquisitionSearchJobView, AcquisitionSearchProgress, AcquisitionSearchRequest,
-    WantedConvergenceState, WantedItemType, WantedScopeView, WantedViewConvergence,
-    WantedViewFilter,
+    PageConvergenceScope, WantedConvergenceState, WantedItemType, WantedScopeView,
+    WantedViewConvergence, WantedViewFilter,
 };
 pub use acquisition_workflow::start_background_acquisition_poller;
 pub use app_usecase_integration::derive_download_queue_display_state;

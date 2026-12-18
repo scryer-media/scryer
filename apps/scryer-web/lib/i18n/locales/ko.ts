@@ -224,6 +224,8 @@ const ko: LocaleDictionary = {
     "이 미디어 파일의 삭제가 이미 진행 중입니다.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "미디어 파일을 찾을 수 없습니다.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "이 파일에는 해당 에피소드가 없습니다.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "메타데이터 언어는 eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces, rus 중 하나여야 합니다.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -331,7 +333,7 @@ const ko: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "재시도한 수명 주기 작업 단계는 시도 횟수를 늘려야 합니다.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "이 수명 주기 규칙에는 활성 후보나 작업 기록이 있습니다. 대신 비활성화하세요.",
+    "이 수명 주기 규칙에는 작업 기록이 있습니다. 대신 비활성화하세요.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "수명 주기 작업 단계가 저장된 시퀀스 식별 정보와 일치하지 않습니다.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -1985,7 +1987,7 @@ const ko: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "하위 항목 삭제에는 에피소드나 시즌이 필요합니다.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "이 규칙은 현재 타이틀을 추적하고 있으며, 삭제하면 흔적 없이 사라집니다. 대신 비활성으로 설정하거나 먼저 후보를 지우세요.",
+    "이 규칙은 지금 타이틀에 대해 작업을 실행 중입니다. 비활성화로 설정한 뒤 해당 작업이 끝나면 삭제하세요.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles의 Unmonitor 선행 단계가 호환되지 않습니다.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -14975,6 +14977,10 @@ const ko: LocaleDictionary = {
     "이 다운로드의 디스크가 이미 영화 파일을 라이브러리에 넣었으므로, 다른 타이틀은 복사하지 않습니다. 라이브러리 파일은 그대로 유지됩니다.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "이 다운로드가 이미 이 영화를 라이브러리에 넣었으므로, 디스크에서 복사한 타이틀은 다시 가져오지 않았습니다. 라이브러리 파일은 그대로 유지되었습니다.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "파일 번호는 한 에피소드를 가리키지만, 이름에는 이 시리즈의 다른 에피소드 제목이 들어 있습니다. 수동 가져오기에서 올바른 에피소드를 지정하세요.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "파일을 배치하는 동안 대상 폴더가 바뀌어 파일이 라이브러리에 추가되지 않았습니다. 가져오기를 다시 시도합니다.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "이 타이틀에는 해당 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

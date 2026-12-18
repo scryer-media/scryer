@@ -36728,6 +36728,12 @@ input SetPrimaryMovieFileInput {
 	Media-file identity to make primary.
 	"""
 	fileId: ID!
+	"""
+	Episode the file becomes primary for. A file that holds several
+	episodes takes its role per episode; without it, the file's first
+	linked episode is used.
+	"""
+	episodeId: ID
 }
 
 """

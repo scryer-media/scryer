@@ -754,6 +754,8 @@ const sr: LocaleDictionary = {
     "Брисање ове медијске датотеке је већ у току.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "Медијска датотека није пронађена.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Ова датотека не садржи ту епизоду.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Језик метаподатака мора бити један од eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces или rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -860,7 +862,7 @@ const sr: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Поновљени корак радње животног циклуса мора да повећа број покушаја.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Ово правило животног циклуса има активне кандидате или историју радњи; уместо тога га искључите.",
+    "Ово правило животног циклуса има историју радњи; уместо тога га искључите.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Корак радње животног циклуса не одговара сачуваном идентитету низа.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2511,7 +2513,7 @@ const sr: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Брисање подређених ставки захтева епизоду или сезону.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Ово правило тренутно прати наслове, а његово брисање би их одбацило без трага. Уместо тога га поставите на „Искључено“ или прво уклоните кандидате.",
+    "Ово правило управо извршава радњу над насловом. Поставите га на „Искључено“, па га обришите када се радња заврши.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles има неусклађен предуслов Unmonitor.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15379,6 +15381,10 @@ const sr: LocaleDictionary = {
     "Филм са овог диска има Dolby Vision, али Scryer не може да утврди који ток га носи, па диск није копиран. Прегледајте га у Ручном увозу.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Филм на овом диску има Dolby Vision, а профил транскодирања наслова би га изгубио: претвара само звук или кодира видео подешавањима која не могу да пренесу Dolby Vision. Изаберите профил транскодирања који кодира 10-битни AV1 помоћу SVT-AV1 или libaom или 10-битни HEVC помоћу x265, или профил који само копира, или прегледајте га у ручном увозу.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Број датотеке указује на једну епизоду, али њено име садржи наслов друге епизоде ове серије. Доделите тачну епизоду у ручном увозу.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Одредишна фасцикла се променила док је датотека постављана, па датотека није додата у библиотеку. Увоз ће бити поновљен.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Овај наслов нема тај профил квалитета или је он искључен за овај наслов.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

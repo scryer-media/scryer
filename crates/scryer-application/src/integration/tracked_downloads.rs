@@ -615,6 +615,33 @@ pub struct TrackedDownloadService {
     /// since startup. Until a client has, a download of it missing from the
     /// cache may just not have been listed yet.
     listed_clients: HashSet<String>,
+    /// Import-blocked downloads Scryer submitted that an authoritative
+    /// listing no longer carries, waiting for the caller to check whether
+    /// their files are gone too. Drained by [`Self::take_absent_import_blocked`].
+    absent_import_blocked: Vec<DownloadId>,
+    /// Import-blocked downloads already handed out as absent, with when.
+    /// Each is checked again at most once per
+    /// [`Self::IMPORT_BLOCKED_RECHECK_INTERVAL`] while it stays absent; a
+    /// listing that carries it again clears the mark.
+    import_blocked_absence_checked: HashMap<DownloadId, DateTime<Utc>>,
+    /// Where the next page of stored import-blocked submissions starts.
+    pub(crate) import_blocked_sweep_after: Option<DownloadId>,
+    /// Stored import-blocked submissions this process checked the folder of,
+    /// with when. Each is checked again at most once per
+    /// [`Self::IMPORT_BLOCKED_RECHECK_INTERVAL`]. Bounded by
+    /// [`Self::UNTRACKED_IMPORT_BLOCKED_CHECKED_CAP`].
+    pub(crate) untracked_import_blocked_checked: HashMap<DownloadId, DateTime<Utc>>,
+    /// The sweep of stored import-blocked submissions in progress, and
+    /// whether it has met a row it may act on later. The tracker letting go
+    /// of a download also marks it, since that download's stored row may be
+    /// on a page the sweep already passed.
+    pub(crate) import_blocked_sweep_pending: Option<bool>,
+    /// Set when a whole sweep met no row left to check. A stored
+    /// import-blocked row the sweep skips belongs to a download this tracker
+    /// holds; it becomes the sweep's to check only when the tracker lets go
+    /// of it, which clears this. Until then the next sweep would find the
+    /// same, so it is not read. A new process starts with a sweep.
+    pub(crate) import_blocked_sweep_idle: bool,
 }
 
 impl TrackedDownloadService {
@@ -622,6 +649,12 @@ impl TrackedDownloadService {
     /// day (for example stalled data, missing files, or a disk error) is a
     /// failed download so the acquisition scope can move on.
     pub(crate) const WARNING_FAILURE_TIMEOUT: chrono::Duration = chrono::Duration::hours(24);
+
+    pub(crate) const UNTRACKED_IMPORT_BLOCKED_CHECKED_CAP: usize = 16_384;
+
+    /// How often the folder of an import-blocked download gone from its
+    /// client is checked again while it may still hold files.
+    pub(crate) const IMPORT_BLOCKED_RECHECK_INTERVAL: chrono::Duration = chrono::Duration::hours(6);
 
     pub fn new() -> Self {
         Self::default()
@@ -929,6 +962,7 @@ impl TrackedDownloadService {
                         reason: None,
                         detail: None,
                         scopes,
+                        release_import_blocked: false,
                     })
                     .await,
                 Ok(true)
@@ -1121,6 +1155,19 @@ impl TrackedDownloadService {
         let download_id = tracked.download_id;
         self.restore_cleanup_download(tracked);
         download_id
+    }
+
+    /// Moves every import-blocked folder check, tracked or stored, `by`
+    /// into the past.
+    #[cfg(test)]
+    pub(crate) fn age_import_blocked_checks_for_tests(&mut self, by: chrono::Duration) {
+        for checked_at in self
+            .import_blocked_absence_checked
+            .values_mut()
+            .chain(self.untracked_import_blocked_checked.values_mut())
+        {
+            *checked_at -= by;
+        }
     }
 
     /// Re-seat a tracked download the durable cleanup tick rebuilt. The caller
@@ -1459,6 +1506,7 @@ impl TrackedDownloadService {
             self.listed_clients
                 .extend(client_ids.iter().map(|id| id.trim().to_ascii_lowercase()));
         }
+        let now = Utc::now();
         let mut unavailable_sources = Vec::new();
         for td in self.cache.values_mut() {
             if tracked_client_type_is_excluded(&td.client_type, excluded_client_types) {
@@ -1472,6 +1520,14 @@ impl TrackedDownloadService {
             }
             if seen_ids.contains(&td.id) {
                 td.snapshot_missing_since = None;
+                self.import_blocked_absence_checked.remove(&td.download_id);
+                continue;
+            }
+            if import_blocked_absence_is_due(td, &self.import_blocked_absence_checked, now) {
+                td.snapshot_missing_since = None;
+                self.import_blocked_absence_checked
+                    .insert(td.download_id, now);
+                self.absent_import_blocked.push(td.download_id);
                 continue;
             }
             if Self::should_preserve_tracked_download(td) {
@@ -1538,6 +1594,16 @@ impl TrackedDownloadService {
             }
             if seen_ids.contains(&td.id) {
                 td.snapshot_missing_since = None;
+                self.import_blocked_absence_checked.remove(&td.download_id);
+                continue;
+            }
+            if import_blocked_absence_is_due(td, &self.import_blocked_absence_checked, now) {
+                if snapshot_absence_exceeds_grace(td, now) {
+                    td.snapshot_missing_since = None;
+                    self.import_blocked_absence_checked
+                        .insert(td.download_id, now);
+                    self.absent_import_blocked.push(td.download_id);
+                }
                 continue;
             }
             if Self::should_preserve_tracked_download(td) {
@@ -1592,9 +1658,26 @@ impl TrackedDownloadService {
         }
     }
 
+    /// The tracker let go of a download that is not settled. Its stored row
+    /// may still be import-blocked, and is now the stored-row sweep's to
+    /// check: the next listing sweeps, and a sweep already under way does not
+    /// end idle, since the row may sit on a page it already passed.
+    fn wake_import_blocked_sweep(&mut self) {
+        self.import_blocked_sweep_idle = false;
+        if let Some(pending) = self.import_blocked_sweep_pending.as_mut() {
+            *pending = true;
+        }
+    }
+
     /// Remove exactly the row cached under `download_id`.
     pub fn stop_tracking_download(&mut self, download_id: DownloadId) {
-        self.cache.remove(&download_id);
+        if self
+            .cache
+            .remove(&download_id)
+            .is_some_and(|tracked| !tracked.state.is_terminal())
+        {
+            self.wake_import_blocked_sweep();
+        }
         self.last_seen_at.remove(&download_id);
         self.warning_since.remove(&download_id);
         self.resolved_generation.remove(&download_id);
@@ -1668,6 +1751,21 @@ impl TrackedDownloadService {
                 .get(id)
                 .is_some_and(|tracked| tracked.is_trackable)
         });
+        self.import_blocked_absence_checked
+            .retain(|id, _| self.cache.contains_key(id));
+    }
+
+    /// The import-blocked downloads the last authoritative listings stopped
+    /// carrying, each handed out at most once per
+    /// [`Self::IMPORT_BLOCKED_RECHECK_INTERVAL`] while it stays absent. They stay tracked and
+    /// import-blocked; the caller decides whether their files are gone too.
+    pub(crate) fn take_absent_import_blocked(&mut self) -> Vec<DownloadId> {
+        std::mem::take(&mut self.absent_import_blocked)
+    }
+
+    /// Let the next listing that omits `download_id` hand it out again.
+    pub(crate) fn forget_import_blocked_absence(&mut self, download_id: DownloadId) {
+        self.import_blocked_absence_checked.remove(&download_id);
     }
 
     fn prune_cache(&mut self) {
@@ -1679,11 +1777,14 @@ impl TrackedDownloadService {
 
     fn prune_cache_with_limits(&mut self, stale_cutoff: DateTime<Utc>, max_entries: usize) {
         let last_seen_at = &self.last_seen_at;
+        let mut dropped_live = false;
         self.cache.retain(|id, tracked| {
-            tracked.is_trackable
+            let keep = tracked.is_trackable
                 || last_seen_at
                     .get(id)
-                    .is_none_or(|last_seen| *last_seen >= stale_cutoff)
+                    .is_none_or(|last_seen| *last_seen >= stale_cutoff);
+            dropped_live |= !keep && !tracked.state.is_terminal();
+            keep
         });
         if self.cache.len() > max_entries {
             let mut eviction_candidates = self
@@ -1700,8 +1801,14 @@ impl TrackedDownloadService {
             eviction_candidates.sort_by_key(|(last_seen, _)| *last_seen);
             let overage = self.cache.len().saturating_sub(max_entries);
             for (_, id) in eviction_candidates.into_iter().take(overage) {
-                self.cache.remove(&id);
+                dropped_live |= self
+                    .cache
+                    .remove(&id)
+                    .is_some_and(|tracked| !tracked.state.is_terminal());
             }
+        }
+        if dropped_live {
+            self.wake_import_blocked_sweep();
         }
 
         self.last_seen_at
@@ -2326,6 +2433,24 @@ pub(crate) fn tracked_download_import_is_under_way(td: &TrackedDownload) -> bool
     td.state == TrackedDownloadState::Importing
         || td.import_attempted
         || td.import_execution_retry.is_some()
+}
+
+/// Whether `td` is an import-blocked download Scryer submitted, still
+/// trackable, whose absence from a listing is due to be handed out: not yet
+/// handed out, or last handed out at least
+/// [`TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL`] ago. Such a
+/// download stays preserved; its absence is only a reason to check its files.
+fn import_blocked_absence_is_due(
+    td: &TrackedDownload,
+    checked: &HashMap<DownloadId, DateTime<Utc>>,
+    now: DateTime<Utc>,
+) -> bool {
+    td.state == TrackedDownloadState::ImportBlocked
+        && td.is_trackable
+        && !tracked_download_is_foreign(td)
+        && checked.get(&td.download_id).is_none_or(|checked_at| {
+            now - *checked_at >= TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL
+        })
 }
 
 /// Absence debounce for pruning: stamps the first tick an item goes missing

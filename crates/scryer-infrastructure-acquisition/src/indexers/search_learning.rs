@@ -1620,10 +1620,13 @@ impl IndexerSearchLearningRepository for IndexerSearchLearningStore {
     ) -> AppResult<IndexerFacetTransition> {
         for _ in 0..FACET_LEARNING_WRITE_ATTEMPTS {
             let current = self.facet_learning_state(indexer_id, facet).await?;
-            let (next, transition) = current
-                .clone()
-                .unwrap_or_default()
-                .apply_outcome(title_id, outcome, now, policy);
+            let state = current.clone().unwrap_or_default();
+            let (mut next, mut transition) = state.apply_outcome(title_id, outcome, now, policy);
+            if let IndexerFacetTransition::Suppressed { streak, .. } = transition
+                && facet_has_usable_result(self.datastore.read_exec(), indexer_id, facet).await?
+            {
+                (next, transition) = spare_carrying_indexer(&state, streak);
+            }
             let Some(next) = next else {
                 return Ok(transition);
             };
@@ -2267,9 +2270,29 @@ async fn apply_facet_outcomes_in_tx(
         let mut state = current.clone().unwrap_or_default();
         let mut changed = false;
         let mut transitions = Vec::with_capacity(batch.facet_outcomes.len());
+        // Read at most once per round, and only when a suppression is due.
+        let mut carries_facet = None;
         for outcome in &batch.facet_outcomes {
-            let (next, transition) =
+            let (mut next, mut transition) =
                 state.apply_outcome(&batch.title_id, *outcome, batch.now, batch.facet_policy);
+            if let IndexerFacetTransition::Suppressed { streak, .. } = transition {
+                let carries = match carries_facet {
+                    Some(carries) => carries,
+                    None => {
+                        let carries = facet_has_usable_result(
+                            SqlExec::Tx(tx),
+                            &batch.indexer_id,
+                            &batch.facet,
+                        )
+                        .await?;
+                        carries_facet = Some(carries);
+                        carries
+                    }
+                };
+                if carries {
+                    (next, transition) = spare_carrying_indexer(&state, streak);
+                }
+            }
             transitions.push(transition);
             if let Some(next) = next {
                 state = next;
@@ -2293,6 +2316,46 @@ async fn apply_facet_outcomes_in_tx(
     Err(AppError::Repository(
         "indexer facet learning kept changing under a concurrent writer".to_string(),
     ))
+}
+
+/// Whether any title's search of `indexer_id` for `facet` has recorded a
+/// usable result.
+async fn facet_has_usable_result(
+    exec: SqlExec<'_, '_>,
+    indexer_id: &str,
+    facet: &str,
+) -> AppResult<bool> {
+    Ok(SqlRuntime::fetch_optional(
+        exec,
+        "SELECT 1 AS usable FROM indexer_search_learning
+          WHERE indexer_id = {} AND facet = {} AND usable_successes > 0
+          LIMIT 1",
+        &[
+            SqlArg::Text(indexer_id.to_string()),
+            SqlArg::Text(facet.to_string()),
+        ],
+    )
+    .await?
+    .is_some())
+}
+
+/// What a suppression becomes for an indexer that has returned a usable
+/// result for the facet: a streak of empty titles says nothing about what
+/// it carries, so it is never left out, and its streak starts again.
+fn spare_carrying_indexer(
+    state: &IndexerFacetLearningState,
+    streak: usize,
+) -> (Option<IndexerFacetLearningState>, IndexerFacetTransition) {
+    (
+        Some(IndexerFacetLearningState {
+            revision: state.revision,
+            ..IndexerFacetLearningState::default()
+        }),
+        IndexerFacetTransition::Cleared {
+            streak,
+            was_suppressed: state.suppressed_until.is_some(),
+        },
+    )
 }
 
 const FACET_LEARNING_STATE_SQL: &str =
@@ -2433,6 +2496,115 @@ pub(crate) mod tests {
         suppression: chrono::Duration::hours(24),
         reprobe_claim: chrono::Duration::hours(1),
     };
+
+    #[tokio::test]
+    async fn sqlite_store_never_suppresses_an_indexer_that_has_carried_the_facet() {
+        let (store, _pool) = sqlite_store().await;
+        let now = DateTime::parse_from_rfc3339("2026-10-20T12:00:00Z")
+            .expect("fixed instant")
+            .with_timezone(&Utc);
+        let key = |indexer: &str, title: &str, facet: &str| IndexerSearchLearningKey {
+            indexer_id: indexer.into(),
+            title_id: title.into(),
+            facet: facet.into(),
+            strategy_key: "ids_abs".into(),
+        };
+        // `idx-carrier` once found something for an anime title; `idx-general`
+        // only for a series title, which says nothing about anime.
+        store
+            .record_outcome(&key("idx-carrier", "title-found", "anime"), 2)
+            .await
+            .expect("outcome should persist");
+        store
+            .record_outcome(&key("idx-general", "title-found", "series"), 2)
+            .await
+            .expect("outcome should persist");
+
+        let threshold = FACET_POLICY.empty_title_threshold;
+        let until = now + FACET_POLICY.suppression;
+        for index in 0..threshold {
+            let title = format!("title-{index}");
+            let record = async |indexer: &str| {
+                store
+                    .record_facet_search_outcome(
+                        indexer,
+                        "anime",
+                        &title,
+                        IndexerFacetSearchOutcome::Empty,
+                        now,
+                        FACET_POLICY,
+                    )
+                    .await
+                    .expect("facet outcome should persist")
+            };
+            let carrier = record("idx-carrier").await;
+            let general = record("idx-general").await;
+            if index + 1 < threshold {
+                assert_eq!(
+                    carrier,
+                    IndexerFacetTransition::StreakAdvanced { streak: index + 1 }
+                );
+                assert_eq!(carrier, general);
+            } else {
+                assert_eq!(
+                    carrier,
+                    IndexerFacetTransition::Cleared {
+                        streak: threshold,
+                        was_suppressed: false,
+                    },
+                    "an indexer that has carried the facet is never left out"
+                );
+                assert_eq!(
+                    general,
+                    IndexerFacetTransition::Suppressed {
+                        streak: threshold,
+                        until,
+                    }
+                );
+            }
+        }
+        let ids = vec!["idx-carrier".to_string(), "idx-general".to_string()];
+        let states = store
+            .facet_learning_states("anime", &ids)
+            .await
+            .expect("facet states should load");
+        assert_eq!(states["idx-carrier"].streak(), 0, "its streak starts again");
+        assert_eq!(states["idx-carrier"].held_until(now, FACET_POLICY), None);
+        assert_eq!(
+            states["idx-general"].held_until(now, FACET_POLICY),
+            Some(until)
+        );
+
+        // A search's batch lands under the same rule.
+        let mut last = Vec::new();
+        for index in 0..threshold {
+            last = store
+                .record_learning_batch(&IndexerSearchLearningBatch {
+                    indexer_id: "idx-carrier".into(),
+                    title_id: format!("batch-title-{index}"),
+                    facet: "anime".into(),
+                    strategy_outcomes: vec![("ids_abs".into(), 0)],
+                    suppress: Vec::new(),
+                    facet_outcomes: vec![IndexerFacetSearchOutcome::Empty],
+                    now,
+                    facet_policy: FACET_POLICY,
+                })
+                .await
+                .expect("batch should persist");
+        }
+        assert_eq!(
+            last,
+            vec![IndexerFacetTransition::Cleared {
+                streak: threshold,
+                was_suppressed: false,
+            }]
+        );
+        let carrier = &store
+            .facet_learning_states("anime", &ids)
+            .await
+            .expect("facet states should load")["idx-carrier"];
+        assert_eq!(carrier.held_until(now, FACET_POLICY), None);
+    }
 
     #[tokio::test]
     async fn sqlite_store_suppresses_a_facet_after_distinct_empty_titles_and_clears_on_a_hit() {

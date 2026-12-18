@@ -762,6 +762,8 @@ const hu: LocaleDictionary = {
   "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
     "Ennél a médiafájlnál már fut egy törlés.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "A médiafájl nem található.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Ez a fájl nem tartalmazza azt az epizódot.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "A metaadatok nyelve a következők egyike lehet: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces vagy rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -870,7 +872,7 @@ const hu: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Egy újrapróbált életciklus-műveleti lépésnek léptetnie kell a kísérletszámát.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Ennek az életciklus-szabálynak élő jelöltjei vagy műveleti előzményei vannak; tiltsa le helyette.",
+    "Ennek az életciklus-szabálynak műveleti előzményei vannak; tiltsa le helyette.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Az életciklus-műveleti lépés nem egyezik a tárolt sorozat-azonosságával.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2528,7 +2530,7 @@ const hu: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Az alárendelt elem törléséhez epizód vagy évad szükséges.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Ez a szabály jelenleg címeket követ, és a törlése nyomtalanul elejtené őket. Helyette állítsa Letiltva állapotra, vagy előbb ürítse a jelölteket.",
+    "Ez a szabály éppen műveletet végez egy címen. Állítsa Letiltva állapotra, majd törölje, amint a művelet befejeződött.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "A DeleteFiles lépésnek nem kompatibilis Unmonitor előfeltétele van.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15374,6 +15376,10 @@ const hu: LocaleDictionary = {
     "A lemez filmje Dolby Visiont tartalmaz, de a Scryer nem tudja megállapítani, melyik stream hordozza, ezért a lemez nem lett átmásolva. Ellenőrizze a Kézi importálásban.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "A lemez filmje Dolby Visiont tartalmaz, és a cím átkódolási profilja elveszítené: csak a hangot alakítja át, vagy olyan beállításokkal kódolja a videót, amelyek nem tudják megőrizni a Dolby Visiont. Válasszon olyan átkódolási profilt, amely 10 bites AV1-et kódol SVT-AV1-gyel vagy libaommal, vagy 10 bites HEVC-t x265-tel, vagy olyat, amely csak másol, vagy ellenőrizze a kézi importálásban.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "A fájl száma egy epizódra mutat, de a neve a sorozat egy másik epizódjának címét tartalmazza. Rendeld hozzá a helyes epizódot a kézi importálásban.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "A célmappa megváltozott a fájl elhelyezése közben, ezért a fájl nem került be a könyvtárba. Az importálás újra lefut.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Ennek a címnek nincs ilyen minőségi profilja, vagy ki van kapcsolva ennél a címnél.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

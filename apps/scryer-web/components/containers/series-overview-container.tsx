@@ -1924,8 +1924,10 @@ export const SeriesOverviewContainer = React.memo(
       trackJobRun,
     ]);
 
+    // From an episode's panel the role changes for that episode; a file
+    // that holds several episodes is primary or additional per episode.
     const handleMakePrimaryMovieFile = React.useCallback(
-      async (fileId: string) => {
+      async (fileId: string, episodeId?: string) => {
         if (!title) return;
         setPrimaryMovieFileUpdatingId(fileId);
         try {
@@ -1934,6 +1936,7 @@ export const SeriesOverviewContainer = React.memo(
               input: {
                 titleId: title.id,
                 fileId,
+                ...(episodeId ? { episodeId } : {}),
               },
             })
             .toPromise();
@@ -1942,6 +1945,9 @@ export const SeriesOverviewContainer = React.memo(
             level: "SUCCESS",
           });
           await refreshTitleDetail();
+          if (episodeId && episodeDetailsLoadedRef.current.has(episodeId)) {
+            await fetchEpisodeDetail(episodeId);
+          }
         } catch (error: unknown) {
           setGlobalStatus(
             userFacingGraphQlErrorMessage(error, t("status.apiError"), t),
@@ -1951,7 +1957,14 @@ export const SeriesOverviewContainer = React.memo(
           setPrimaryMovieFileUpdatingId(null);
         }
       },
-      [client, refreshTitleDetail, setGlobalStatus, t, title],
+      [
+        client,
+        fetchEpisodeDetail,
+        refreshTitleDetail,
+        setGlobalStatus,
+        t,
+        title,
+      ],
     );
 
     // A reassigned file leaves its old episodes and joins new ones, and a

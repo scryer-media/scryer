@@ -771,6 +771,8 @@ const ro: LocaleDictionary = {
     "O ștergere rulează deja pentru acest fișier media.",
   "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND":
     "Fișierul media nu a fost găsit.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_LINKED_TO_EPISODE":
+    "Acest fișier nu conține acel episod.",
   "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
     "Limba metadatelor trebuie să fie una dintre eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces sau rus.",
   "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
@@ -881,7 +883,7 @@ const ro: LocaleDictionary = {
   "error.reason.CONFIGURATION_LIFECYCLE_RETRY_ATTEMPT_NOT_ADVANCED":
     "Un pas de acțiune din ciclul de viață reîncercat trebuie să-și avanseze încercarea.",
   "error.reason.CONFIGURATION_LIFECYCLE_RULE_HAS_HISTORY":
-    "Această regulă de ciclu de viață are candidați activi sau istoric de acțiuni; dezactivați-o în schimb.",
+    "Această regulă de ciclu de viață are istoric de acțiuni; dezactivați-o în schimb.",
   "error.reason.CONFIGURATION_LIFECYCLE_SEQUENCE_IDENTITY_MISMATCH":
     "Pasul de acțiune din ciclul de viață nu corespunde identității secvenței salvate.",
   "error.reason.CONFIGURATION_LIFECYCLE_STEP_ATTEMPT_INVALID":
@@ -2552,7 +2554,7 @@ const ro: LocaleDictionary = {
   "error.reason.LIFECYCLE_CHILD_DELETION_SUBJECT_REQUIRED":
     "Ștergerea unui copil necesită un episod sau un sezon.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES":
-    "Această regulă urmărește în prezent titluri, iar ștergerea ei le-ar abandona fără urmă. Setați-o în schimb la Dezactivată sau eliminați mai întâi candidații.",
+    "Această regulă acționează chiar acum asupra unui titlu. Setați-o la Dezactivată, apoi ștergeți-o după ce acțiunea se încheie.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISMATCH":
     "DeleteFiles are o condiție prealabilă Unmonitor incompatibilă.",
   "error.reason.LIFECYCLE_DELETE_FILES_UNMONITOR_STEP_MISSING":
@@ -15664,6 +15666,10 @@ const ro: LocaleDictionary = {
     "Filmul acestui disc are Dolby Vision, dar Scryer nu poate stabili ce flux îl conține, așa că discul nu a fost copiat. Revizuiește-l în Import manual.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Filmul de pe acest disc are Dolby Vision, iar profilul de transcodare al titlului l-ar pierde: convertește doar sunetul sau codifică video-ul cu setări care nu pot păstra Dolby Vision. Alege un profil de transcodare care codifică AV1 pe 10 biți cu SVT-AV1 sau libaom ori HEVC pe 10 biți cu x265, ori unul care doar copiază, sau revizuiește-l în importul manual.",
+  "error.reason.IMPORT_EPISODE_TITLE_NAMES_ANOTHER_EPISODE":
+    "Numărul fișierului indică un episod, dar numele său conține titlul altui episod al acestui serial. Atribuie episodul corect în importul manual.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Folderul de destinație s-a schimbat în timp ce fișierul era plasat, așa că fișierul nu a fost adăugat în bibliotecă. Importul se reîncearcă.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Acest titlu nu are acel profil de calitate sau acesta este dezactivat pentru acest titlu.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

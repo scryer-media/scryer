@@ -783,9 +783,10 @@ impl AppUseCase {
     /// action's audit trail is the right answer to "I am done with this rule":
     /// disabling the rule stops it just as completely and keeps the history.
     ///
-    /// Non-terminal candidates are refused for the adjacent reason: they are
-    /// live membership the rule is still the authorization for, and cascading
-    /// them away silently drops subjects an operator can currently see.
+    /// A rule with no action history has never acted on anything, so its
+    /// candidates, whatever their state, only record what it matched. They
+    /// are removed with the rule in the delete's own transaction; a rule that
+    /// is Disabled or in dry run can be deleted however much it matched.
     pub async fn delete_lifecycle_rule_set(
         &self,
         actor: &User,
@@ -801,7 +802,7 @@ impl AppUseCase {
             ));
         }
 
-        // Bounded existence reads: one row is enough to answer both questions.
+        // A bounded existence read: one row answers it.
         let has_history = !self
             .services
             .customization
@@ -821,26 +822,24 @@ impl AppUseCase {
             ));
         }
 
-        let active_candidates = self.count_active_lifecycle_candidates(&rule_set.id).await?;
-        if active_candidates > 0 {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::lifecycle::RULE_DELETE_HAS_ACTIVE_CANDIDATES,
-                format!(
-                    "\"{}\" is currently tracking {active_candidates} title(s), and deleting it would \
-                 drop them without a trace. Set it to Disabled instead, or clear the \
-                 candidates first.",
-                    rule_set.name
-                ),
-            ));
-        }
-
         self.services
             .customization
             .lifecycle_rule_sets
-            .delete_rule_set_if_unused(rule_set_id)
+            .delete_rule_set_if_unused(
+                rule_set_id,
+                self.lifecycle_lease_stale_before(chrono::Utc::now()),
+            )
             .await?;
         if rule_set.evaluates() {
             self.reload_lifecycle_rule_schedule().await;
+        }
+        // An enabled rule with its deletion armed may have put dates on
+        // posters; its candidates are gone with it.
+        if rule_set.state == scryer_domain::LifecycleRuleState::Enabled
+            && rule_set.destructive_confirmed_revision.is_some()
+        {
+            self.announce_lifecycle_rule_deletion_dates_changed(actor)
+                .await;
         }
         Ok(())
     }
