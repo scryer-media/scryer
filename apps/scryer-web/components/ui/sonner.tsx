@@ -40,8 +40,6 @@ const MOBILE_TOAST_OFFSET = {
 // too but never lock the page.
 const OPEN_MODAL_SELECTOR =
   '[role="dialog"][data-state="open"]:not([data-slot="popover-content"]), [role="alertdialog"][data-state="open"]';
-const MODAL_FOOTER_SELECTOR =
-  '[data-slot="dialog-footer"], [data-slot="sheet-footer"]';
 
 /**
  * Where this toaster's toasts go while a modal is open. Toasts stay above
@@ -52,7 +50,6 @@ const MODAL_FOOTER_SELECTOR =
 function useModalToastPlacement(preferred: ToastSide): ToastPlacement {
   const [placement, setPlacement] = React.useState<ToastPlacement>({
     side: preferred,
-    bottomOffset: null,
   });
   React.useEffect(() => {
     if (typeof document === "undefined") {
@@ -66,11 +63,7 @@ function useModalToastPlacement(preferred: ToastSide): ToastPlacement {
         ? null
         : new ResizeObserver(() => schedule());
     const update = (next: ToastPlacement) =>
-      setPlacement((current) =>
-        current.side === next.side && current.bottomOffset === next.bottomOffset
-          ? current
-          : next,
-      );
+      setPlacement((current) => (current.side === next.side ? current : next));
     const measure = () => {
       frame = 0;
       const modals = body.hasAttribute("data-scroll-locked")
@@ -78,26 +71,28 @@ function useModalToastPlacement(preferred: ToastSide): ToastPlacement {
         : [];
       const modal = modals.length > 0 ? modals[modals.length - 1] : null;
       if (modal !== watched) {
-        if (watched) resize?.unobserve(watched);
-        if (modal) resize?.observe(modal);
+        if (watched) {
+          resize?.unobserve(watched);
+          watched.removeEventListener("animationend", schedule);
+        }
+        if (modal) {
+          resize?.observe(modal);
+          // The opening zoom scales the box, and a resize is not reported
+          // for it: measure again once it is over.
+          modal.addEventListener("animationend", schedule);
+        }
         watched = modal;
       }
-      if (!modal) {
-        update(
-          toastPlacementForModal(preferred, window.innerHeight, null, null),
-        );
+      // A box still animating in is scaled; its laid-out size comes once the
+      // animation ends.
+      if (modal && modal.getAnimations().some((a) => a.playState === "running")) {
         return;
       }
-      const footers = modal.querySelectorAll<HTMLElement>(
-        MODAL_FOOTER_SELECTOR,
-      );
-      const footer = footers.length > 0 ? footers[footers.length - 1] : null;
       update(
         toastPlacementForModal(
           preferred,
           window.innerHeight,
-          modal.getBoundingClientRect(),
-          footer ? footer.getBoundingClientRect().top : null,
+          modal ? modal.getBoundingClientRect() : null,
         ),
       );
     };
@@ -114,6 +109,7 @@ function useModalToastPlacement(preferred: ToastSide): ToastPlacement {
     return () => {
       lock.disconnect();
       resize?.disconnect();
+      watched?.removeEventListener("animationend", schedule);
       window.removeEventListener("resize", schedule);
       if (frame !== 0) window.cancelAnimationFrame(frame);
     };
@@ -139,8 +135,6 @@ const Toaster = ({
   const placedPosition = `${placement.side}-${horizontal}` as NonNullable<
     ToasterProps["position"]
   >;
-  const lifted =
-    placement.bottomOffset === null ? null : `${placement.bottomOffset}px`;
 
   const themeStyle = (
     isDark
@@ -192,12 +186,8 @@ const Toaster = ({
       richColors
       className="toaster group"
       position={placedPosition}
-      offset={lifted ? { bottom: lifted } : offset}
-      mobileOffset={
-        lifted
-          ? { ...MOBILE_TOAST_OFFSET, bottom: lifted }
-          : (mobileOffset ?? MOBILE_TOAST_OFFSET)
-      }
+      offset={offset}
+      mobileOffset={mobileOffset ?? MOBILE_TOAST_OFFSET}
       toastOptions={{
         className: "shadow-[0_18px_48px_rgba(0,0,0,0.34)]",
         classNames: {
