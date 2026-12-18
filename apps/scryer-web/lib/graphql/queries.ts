@@ -1456,6 +1456,44 @@ export const deleteExternalSubtitlePreviewQuery = `query DeleteExternalSubtitleP
   }
 }`;
 
+const SUBTITLE_TEXT_PREVIEW_FIELDS = `
+    externalSubtitleId
+    format
+    sizeBytes
+    text
+    truncated
+    shiftedCues`;
+
+export const subtitlePreviewQuery = `query SubtitlePreview($externalSubtitleId: ID!) {
+  subtitlePreview(externalSubtitleId: $externalSubtitleId) {${SUBTITLE_TEXT_PREVIEW_FIELDS}
+  }
+}`;
+
+export const subtitleShiftPreviewQuery = `query SubtitleShiftPreview($externalSubtitleId: ID!, $offsetMs: Int!) {
+  subtitleShiftPreview(externalSubtitleId: $externalSubtitleId, offsetMs: $offsetMs) {${SUBTITLE_TEXT_PREVIEW_FIELDS}
+  }
+}`;
+
+export const subtitleResyncPreviewQuery = `query SubtitleResyncPreview($input: SubtitleResyncInput!) {
+  subtitleResyncPreview(input: $input) {
+    externalSubtitleId
+    aligned
+    offsetMs
+    skippedReason
+    preview {${SUBTITLE_TEXT_PREVIEW_FIELDS}
+    }
+  }
+}`;
+
+export const uploadSubtitleMutation = `mutation UploadSubtitle($input: UploadSubtitleInput!, $file: Upload!) {
+  uploadSubtitle(input: $input, file: $file) {
+    externalSubtitleId
+    mediaFileId
+    language
+    filePath
+  }
+}`;
+
 export const externalSubtitleBlocklistEntriesQuery = `query ExternalSubtitleBlocklistEntries($mediaFileId: ID!) {
   externalSubtitleBlocklistEntries(mediaFileId: $mediaFileId) {${EXTERNAL_SUBTITLE_BLOCKLIST_FIELDS}
   }

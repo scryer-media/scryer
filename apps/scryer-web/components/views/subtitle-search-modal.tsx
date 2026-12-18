@@ -68,6 +68,10 @@ export function SubtitleSearchModal({
   onChanged,
 }: Props) {
   const t = useTranslate();
+  const toolsMediaFile = React.useMemo(
+    () => ({ id: mediaFileId }),
+    [mediaFileId],
+  );
   const dateTimeFormat = useUiDateTimeFormat();
   const setGlobalStatus = useGlobalStatus();
   const client = useClient();
@@ -391,6 +395,7 @@ export function SubtitleSearchModal({
                 downloads={downloads}
                 libraryId={libraryId}
                 allowBlocklist
+                mediaFile={toolsMediaFile}
                 onChanged={async () => {
                   await Promise.all([onChanged(), loadBlocklistEntries()]);
                 }}

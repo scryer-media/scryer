@@ -521,6 +521,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
               downloads={downloads}
               libraryId={libraryId}
               onChanged={onRefreshSubtitles}
+              mediaFile={file}
             />
           </div>
           <div
