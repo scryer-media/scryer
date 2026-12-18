@@ -17,8 +17,11 @@
 //! exactly as it does on the wasip1 command path.
 //!
 //! Instance-per-request, exactly as the command protocol is: one `process` call
-//! per plugin invocation, then the whole `Store` is dropped. This family grants
-//! no filesystem preopens on any operation, matching the command runtime.
+//! per plugin invocation, then the whole `Store` is dropped. The only folders
+//! this family is given are the ones a client's own settings name, for a
+//! plugin whose descriptor asks for them (see
+//! `download_client_adapter::client_folder_grants`); every other client gets
+//! none.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -335,7 +338,18 @@ async fn instrumented_download_client_component(
         stdout: _stdout,
         stderr,
         _scratch,
-    } = sandbox::build_component_sandbox(&spec.preopens)?;
+    } = {
+        // Creating the scratch folder and opening the client's folders are
+        // blocking filesystem calls.
+        let preopens = spec.preopens.clone();
+        tokio::task::spawn_blocking(move || sandbox::build_component_sandbox(&preopens))
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!(
+                    "download client plugin sandbox setup did not finish: {error}"
+                ))
+            })??
+    };
 
     let (mut store, plugin) = match runtime
         .instantiate(

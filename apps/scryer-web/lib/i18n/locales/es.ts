@@ -618,6 +618,8 @@ const es: LocaleDictionary = {
     "Falta la unidad o el volumen de la carpeta del título.",
   "error.missingDriveNamed":
     "No se puede llegar a la carpeta del título {{titleFolder}}: falta la unidad o el volumen {{missingDrive}}.",
+  "error.downloadClientFolderUnreachableNamed":
+    "No se puede usar la carpeta {{folder}} de la configuración del cliente de descarga. Comprueba que sea la ruta completa de una carpeta existente a la que Scryer pueda acceder.",
   "error.weaverVersionUnsupportedNamed":
     "Los torrents necesitan Weaver {{requiredVersion}} o posterior; este Weaver indica la versión {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1223,6 +1225,10 @@ const es: LocaleDictionary = {
     "Falló la prueba de conexión del indexador.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Falló la prueba de conexión del cliente de descarga.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "No se puede usar una carpeta de la configuración del cliente de descarga. Comprueba que sea la ruta completa de una carpeta existente a la que Scryer pueda acceder.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "Una carpeta de solo lectura de la configuración del cliente de descarga está dentro de una carpeta que el cliente puede modificar. Elige carpetas que no se solapen.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "No se pudo contactar con el indexador.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

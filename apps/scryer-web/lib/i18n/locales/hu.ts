@@ -1147,6 +1147,8 @@ const hu: LocaleDictionary = {
     "A címmappa meghajtója vagy kötete hiányzik.",
   "error.missingDriveNamed":
     "A(z) {{titleFolder}} címmappa nem érhető el: a(z) {{missingDrive}} meghajtó vagy kötet hiányzik.",
+  "error.downloadClientFolderUnreachableNamed":
+    "A letöltőkliens beállításaiban megadott {{folder}} mappa nem használható. Ellenőrizze, hogy egy létező mappa teljes elérési útja-e, és hogy a Scryer hozzáfér-e.",
   "error.weaverVersionUnsupportedNamed":
     "A torrentekhez Weaver {{requiredVersion}} vagy újabb kell; ez a Weaver a következő verziót jelzi: {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1749,6 +1751,10 @@ const hu: LocaleDictionary = {
     "Az indexelő kapcsolattesztje sikertelen.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "A letöltőkliens kapcsolattesztje sikertelen.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "A letöltőkliens beállításaiban megadott egyik mappa nem használható. Ellenőrizze, hogy egy létező mappa teljes elérési útja-e, és hogy a Scryer hozzáfér-e.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "A letöltőkliens beállításaiban egy csak olvasható mappa olyan mappán belül van, amelyet a kliens módosíthat. Válasszon egymással nem átfedő mappákat.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Az indexelő nem érhető el.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

@@ -4796,6 +4796,16 @@ pub mod integration {
     /// A built-in download client's connection test failed in a way the client did not classify.
     pub const DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED: &str =
         "INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED";
+    /// A folder named in a download client's settings, which its plugin needs
+    /// to reach, is not an absolute path to a folder Scryer can open. The
+    /// refusal names the setting and the folder as facts.
+    pub const DOWNLOAD_CLIENT_FOLDER_UNREACHABLE: &str =
+        "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE";
+    /// A folder a download client's plugin may only read lies inside a folder
+    /// of the same client it may write, so it would be writable after all.
+    /// The refusal names the read-only setting and its folder as facts.
+    pub const DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE: &str =
+        "INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE";
     /// Base URL must use http or https.
     pub const BASE_URL_INVALID: &str = "INTEGRATION_BASE_URL_INVALID";
     /// Base URL must include a host.
@@ -5172,6 +5182,8 @@ pub mod integration {
         PROVIDER_TYPE_DOES_NOT_SUPPORT_MANAGED_CHILD_SYNC,
         INDEXER_CONNECTION_TEST_FAILED,
         DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED,
+        DOWNLOAD_CLIENT_FOLDER_UNREACHABLE,
+        DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE,
         BASE_URL_INVALID,
         BASE_URL_HOST_REQUIRED,
         BASE_URL_CREDENTIALS_FORBIDDEN,
@@ -5307,6 +5319,41 @@ pub mod integration {
         WIREGUARD_KEYS_INVALID,
         WIREGUARD_ADDRESS_INVALID,
     ];
+
+    /// The key of the download-client setting whose folder is refused.
+    pub const DOWNLOAD_CLIENT_FOLDER_FIELD_FACT: &str = "fieldKey";
+    /// The folder that setting names, as saved.
+    pub const DOWNLOAD_CLIENT_FOLDER_FACT: &str = "folder";
+
+    /// Every refusal fact key this area publishes.
+    pub const ALL_FACTS: &[&str] = &[
+        DOWNLOAD_CLIENT_FOLDER_FIELD_FACT,
+        DOWNLOAD_CLIENT_FOLDER_FACT,
+    ];
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use std::collections::BTreeSet;
+
+        #[test]
+        fn every_fact_key_is_a_distinct_camel_case_extension_name() {
+            let distinct = ALL_FACTS.iter().collect::<BTreeSet<_>>();
+            assert_eq!(
+                distinct.len(),
+                ALL_FACTS.len(),
+                "a fact key is listed twice"
+            );
+            for key in ALL_FACTS {
+                assert!(key.chars().all(|c| c.is_ascii_alphanumeric()), "{key}");
+                assert!(
+                    key.chars().next().is_some_and(|c| c.is_ascii_lowercase()),
+                    "{key}"
+                );
+                assert!(!matches!(*key, "code" | "reason"), "{key}");
+            }
+        }
+    }
 }
 
 pub mod discovery {

@@ -1132,6 +1132,8 @@ const sr: LocaleDictionary = {
     "Диск или волумен фасцикле наслова недостаје.",
   "error.missingDriveNamed":
     "Фасцикла наслова {{titleFolder}} није доступна: недостаје диск или волумен {{missingDrive}}.",
+  "error.downloadClientFolderUnreachableNamed":
+    "Фасцикла {{folder}} из подешавања клијента за преузимање не може да се користи. Проверите да ли је то пуна путања постојеће фасцикле којој Scryer може да приступи.",
   "error.weaverVersionUnsupportedNamed":
     "Торентима је потребан Weaver {{requiredVersion}} или новији; овај Weaver пријављује верзију {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1734,6 +1736,10 @@ const sr: LocaleDictionary = {
     "Тест везе индексера није успео.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Тест везе клијента за преузимање није успео.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "Фасцикла из подешавања клијента за преузимање не може да се користи. Проверите да ли је то пуна путања постојеће фасцикле којој Scryer може да приступи.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "Фасцикла само за читање из подешавања клијента за преузимање налази се унутар фасцикле коју клијент сме да мења. Изаберите фасцикле које се не преклапају.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Индексер није доступан.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

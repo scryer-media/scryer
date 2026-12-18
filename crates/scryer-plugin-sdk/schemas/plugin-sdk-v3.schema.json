@@ -368,6 +368,17 @@
           "type": "boolean",
           "default": false
         },
+        "folder_access": {
+          "description": "Asks the host to open the folder this field names to the plugin. Read\nonly on a [`ConfigFieldType::Path`] field of a download-client plugin;\nanywhere else the host grants nothing. `None` grants nothing.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConfigFolderAccess"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "sensitive": {
           "type": "boolean",
           "default": false
@@ -496,6 +507,21 @@
           "description": "Holds when the referenced field has a non-blank value. Ignores `values`.",
           "type": "string",
           "const": "non_empty"
+        }
+      ]
+    },
+    "ConfigFolderAccess": {
+      "description": "What a download-client plugin may do inside the folder a\n[`ConfigFieldType::Path`] field names.\n\nThe host opens the folder saved in that field, and only that folder, to the\nplugin at the same path, so the plugin reaches it with ordinary file calls.\nNothing above or beside it becomes reachable. Added in SDK 3.22.0; a host on\nan older SDK ignores it and the plugin reaches no folder, as before.",
+      "oneOf": [
+        {
+          "description": "The plugin may list and read the folder.",
+          "type": "string",
+          "const": "read"
+        },
+        {
+          "description": "The plugin may also create, change and delete entries in the folder.",
+          "type": "string",
+          "const": "read_write"
         }
       ]
     },
@@ -1405,6 +1431,17 @@
           "description": "Placed behind the form's advanced disclosure rather than shown up front.",
           "type": "boolean",
           "default": false
+        },
+        "folder_access": {
+          "description": "Asks the host to open the folder this field names to the plugin. Read\nonly on a [`ConfigFieldType::Path`] field of a download-client plugin;\nanywhere else the host grants nothing. `None` grants nothing.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConfigFolderAccess"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [

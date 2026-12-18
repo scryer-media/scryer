@@ -44,6 +44,7 @@ pub(crate) use notification_component_host::{
     NotificationComponentInvocation, notification_component_describe,
     process_notification_component, validate_notification_component,
 };
+pub(crate) use sandbox::{SCRATCH_GUEST_PATH, client_folder_unreachable};
 pub(crate) use subtitle_component_host::{
     SubtitleComponentInvocation, process_subtitle_component, subtitle_component_describe,
     validate_subtitle_component,

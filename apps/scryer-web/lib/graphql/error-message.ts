@@ -616,6 +616,15 @@ export function refusalReasonMessage(
     }
     return translate(key);
   }
+  if (reason === "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE") {
+    const { folder } = facts;
+    if (typeof folder === "string" && folder !== "") {
+      return translate("error.downloadClientFolderUnreachableNamed", {
+        folder,
+      });
+    }
+    return translate(key);
+  }
   if (reason === "ACQUISITION_WEAVER_VERSION_UNSUPPORTED") {
     const { requiredVersion, reportedVersion } = facts;
     if (

@@ -1123,6 +1123,8 @@ const en: LocaleDictionary = {
     "The drive or volume of the title folder is missing.",
   "error.missingDriveNamed":
     "Title folder {{titleFolder}} cannot be reached: drive or volume {{missingDrive}} is missing.",
+  "error.downloadClientFolderUnreachableNamed":
+    "The folder {{folder}} in the download client's settings cannot be used. Check that it is the full path of an existing folder that Scryer can access.",
   "error.weaverVersionUnsupportedNamed":
     "Torrents need Weaver {{requiredVersion}} or newer; this Weaver reports version {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1718,6 +1720,10 @@ const en: LocaleDictionary = {
     "Indexer connection test failed.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Download client connection test failed.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "A folder in the download client's settings cannot be used. Check that it is the full path of an existing folder that Scryer can access.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE":
+    "A read-only folder in the download client's settings lies inside a folder the client may change. Choose folders that do not overlap.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "The indexer could not be reached.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":
