@@ -11,18 +11,19 @@ CREATE TABLE permission_groups (
     updated_at TEXT NOT NULL
 );
 
--- The permissions one user or one group holds. Exactly one owner column is
--- set; deleting the owner deletes its set. An owner with no set holds
--- nothing. `all_libraries_permission_mask` applies to every library,
+-- The permissions one user, one group or one limited API key holds.
+-- Exactly one owner column is set; deleting the owner deletes its set. An
+-- owner with no set holds nothing. `all_libraries_permission_mask` applies to every library,
 -- including libraries created later.
 CREATE TABLE permission_sets (
     id TEXT PRIMARY KEY NOT NULL,
     user_id TEXT UNIQUE REFERENCES users(id) ON DELETE CASCADE,
     group_id TEXT UNIQUE REFERENCES permission_groups(id) ON DELETE CASCADE,
+    api_key_id TEXT UNIQUE REFERENCES api_keys(id) ON DELETE CASCADE,
     app_permission_mask INTEGER NOT NULL DEFAULT 0,
     all_libraries_permission_mask INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL,
-    CHECK ((user_id IS NOT NULL) + (group_id IS NOT NULL) = 1)
+    CHECK ((user_id IS NOT NULL) + (group_id IS NOT NULL) + (api_key_id IS NOT NULL) = 1)
 );
 
 -- What a set holds on one chosen library.
