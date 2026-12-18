@@ -5501,6 +5501,20 @@ pub mod subtitles {
     /// An uploaded subtitle could not be recorded; the file it wrote was
     /// taken back out when nothing else had changed it.
     pub const UPLOAD_NOT_RECORDED: &str = "SUBTITLES_UPLOAD_NOT_RECORDED";
+    /// Another subtitle operation is working on this media file; applying a
+    /// shift or re-sync waits for nothing and is refused.
+    pub const APPLY_BUSY: &str = "SUBTITLES_APPLY_BUSY";
+    /// Applying a shift or re-sync needs the recycle bin for the old file,
+    /// and it is off or cannot take files. Nothing was touched.
+    pub const APPLY_RECYCLE_BIN_UNAVAILABLE: &str = "SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE";
+    /// The subtitle file changed or went away while a shift or re-sync was
+    /// applied. Nothing was replaced.
+    pub const APPLY_FILE_CHANGED: &str = "SUBTITLES_APPLY_FILE_CHANGED";
+    /// The shift or re-sync would leave the subtitle exactly as it is.
+    pub const APPLY_UNCHANGED: &str = "SUBTITLES_APPLY_UNCHANGED";
+    /// The sync engine did not find a new timing, so there is nothing to
+    /// apply.
+    pub const APPLY_RESYNC_NOT_ALIGNED: &str = "SUBTITLES_APPLY_RESYNC_NOT_ALIGNED";
     /// An uploaded subtitle is larger than an upload may be.
     pub const UPLOAD_TOO_LARGE: &str = "SUBTITLES_UPLOAD_TOO_LARGE";
     /// An uploaded file is not a text subtitle Scryer reads (SRT, ASS, SSA
@@ -5578,6 +5592,11 @@ pub mod subtitles {
         RESYNC_AUDIO_TRACK_INVALID,
         RESYNC_EMBEDDED_READ_LIMIT,
         SYNC_PLUGIN_UNAVAILABLE,
+        APPLY_BUSY,
+        APPLY_RECYCLE_BIN_UNAVAILABLE,
+        APPLY_FILE_CHANGED,
+        APPLY_UNCHANGED,
+        APPLY_RESYNC_NOT_ALIGNED,
     ];
 }
 

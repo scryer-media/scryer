@@ -16941,6 +16941,16 @@ pub trait SubtitleDownloadRepository: Send + Sync {
         entry: &crate::subtitles::ExternalSubtitleProbeCacheEntry,
     ) -> AppResult<()>;
     async fn set_synced(&self, id: &str, synced: bool) -> AppResult<()>;
+    /// Record that an operator re-timed subtitle `id` in place: set its
+    /// synced flag when `synced` is given, and stop watching it for upgrades,
+    /// since the file no longer holds what Scryer downloaded. SQL stores do
+    /// this in one transaction; the default sets the flag only.
+    async fn record_adjusted(&self, id: &str, synced: Option<bool>) -> AppResult<()> {
+        if let Some(synced) = synced {
+            self.set_synced(id, synced).await?;
+        }
+        Ok(())
+    }
     async fn delete(&self, id: &str) -> AppResult<Option<scryer_domain::SubtitleDownload>>;
     async fn delete_probe_cache_entry(&self, media_file_id: &str, file_path: &str)
     -> AppResult<()>;

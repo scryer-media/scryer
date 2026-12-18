@@ -31,6 +31,8 @@ pub(super) struct StubSubtitleDownloadRepo {
     pub(super) fail_upgrade_record: std::sync::atomic::AtomicBool,
     /// Makes `insert` fail, as a record write after an upload can.
     pub(super) fail_insert: std::sync::atomic::AtomicBool,
+    /// Every `record_adjusted` call, in order.
+    pub(super) adjusted: Mutex<Vec<(String, Option<bool>)>>,
 }
 
 impl StubSubtitleDownloadRepo {
@@ -127,6 +129,16 @@ impl crate::SubtitleDownloadRepository for StubSubtitleDownloadRepo {
     }
 
     async fn set_synced(&self, _id: &str, _synced: bool) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn record_adjusted(&self, id: &str, synced: Option<bool>) -> AppResult<()> {
+        self.adjusted.lock().await.push((id.to_string(), synced));
+        if let Some(synced) = synced
+            && let Some(row) = self.rows.lock().await.iter_mut().find(|row| row.id == id)
+        {
+            row.synced = synced;
+        }
         Ok(())
     }
 
@@ -310,6 +322,9 @@ struct StubSearchControl {
     downloads: Arc<std::sync::atomic::AtomicUsize>,
     /// The format the provider serves; `srt` when unset.
     download_format: Arc<std::sync::Mutex<Option<&'static str>>>,
+    /// When set, a sync plugin is installed and re-times every subtitle to
+    /// these bytes, 1.5 s earlier.
+    sync_rewrite: Arc<std::sync::Mutex<Option<Vec<u8>>>>,
 }
 
 impl StubSearchControl {
@@ -413,6 +428,38 @@ struct StubSubtitlePluginProvider {
     control: StubSearchControl,
 }
 
+/// A sync plugin that re-times every subtitle to fixed bytes.
+struct StubSyncClient {
+    rewrite: Vec<u8>,
+}
+
+#[async_trait]
+impl crate::ports::SubtitleSyncClient for StubSyncClient {
+    async fn align_subtitle(
+        &self,
+        job: crate::ports::SubtitleSyncJob,
+    ) -> AppResult<scryer_plugin_sdk::SubtitleSyncAlignResponse> {
+        use base64::Engine as _;
+        Ok(scryer_plugin_sdk::SubtitleSyncAlignResponse {
+            applied: true,
+            offset_ms: -1500,
+            rewritten_subtitle: Some(scryer_plugin_sdk::SubtitleSyncRewrittenSubtitle {
+                content_base64: base64::engine::general_purpose::STANDARD.encode(&self.rewrite),
+                format: job.subtitle_format,
+            }),
+            score: Some(42.0),
+            selected_framerate_ratio: Some(1.0),
+            consistency_ratio: Some(1.0),
+            nosplit_score: Some(42.0),
+            split_score: None,
+            skipped_reason: None,
+            backend: "synthetic-sync".to_string(),
+            warnings: Vec::new(),
+            message: None,
+        })
+    }
+}
+
 impl crate::SubtitlePluginProvider for StubSubtitlePluginProvider {
     fn client_for_config(
         &self,
@@ -424,6 +471,11 @@ impl crate::SubtitlePluginProvider for StubSubtitlePluginProvider {
                 control: self.control.clone(),
             }) as Arc<dyn crate::SubtitleProviderClient>
         })
+    }
+
+    fn subtitle_sync_client(&self) -> Option<Arc<dyn crate::ports::SubtitleSyncClient>> {
+        let rewrite = self.control.sync_rewrite.lock().unwrap().clone()?;
+        Some(Arc::new(StubSyncClient { rewrite }))
     }
 
     fn available_provider_types(&self) -> Vec<String> {
@@ -3501,4 +3553,291 @@ async fn an_unrecorded_upload_keeps_a_file_that_changed_since() {
     assert!(!removed);
     assert_eq!(std::fs::read(&path).unwrap(), b"someone else's subtitle");
     assert_eq!(std::fs::read(&neighbour).unwrap(), SYNTHETIC_SRT);
+}
+
+/// The movie fixture's subtitle folder with SRT content in the subtitle and
+/// neighbours beside it: the video, another language and the next part.
+async fn adjustable_movie(
+    fixture: &SubtitleFixture,
+) -> (std::path::PathBuf, Vec<(std::path::PathBuf, Vec<u8>)>) {
+    let record = fixture
+        .subtitle_downloads
+        .get(&fixture.movie_subtitle_id)
+        .await
+        .unwrap()
+        .expect("seeded subtitle");
+    let path = std::path::PathBuf::from(&record.file_path);
+    std::fs::write(&path, SYNTHETIC_SRT).unwrap();
+    let folder = path.parent().unwrap().to_path_buf();
+    let neighbours = vec![
+        (folder.join("Lumen Drift.mkv"), b"video".to_vec()),
+        (
+            folder.join("Lumen Drift.swe.srt"),
+            b"swedish neighbour".to_vec(),
+        ),
+        (
+            folder.join("Lumen Drift Part 2.eng.srt"),
+            b"next part".to_vec(),
+        ),
+    ];
+    for (neighbour, bytes) in &neighbours {
+        std::fs::write(neighbour, bytes).unwrap();
+    }
+    (path, neighbours)
+}
+
+fn assert_neighbours_kept(neighbours: &[(std::path::PathBuf, Vec<u8>)]) {
+    for (path, bytes) in neighbours {
+        assert_eq!(
+            &std::fs::read(path).expect("neighbour kept"),
+            bytes,
+            "{}",
+            path.display()
+        );
+    }
+}
+
+/// Every file under a `.scryer-recycle` folder below `root`.
+fn recycled_files(root: &std::path::Path) -> Vec<std::path::PathBuf> {
+    fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, out);
+            } else if path
+                .components()
+                .any(|part| part.as_os_str() == ".scryer-recycle")
+            {
+                out.push(path);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(root, &mut out);
+    out
+}
+
+fn recycled_with(root: &std::path::Path, bytes: &[u8]) -> usize {
+    recycled_files(root)
+        .iter()
+        .filter(|path| std::fs::read(path).is_ok_and(|content| content == bytes))
+        .count()
+}
+
+#[tokio::test]
+async fn applying_a_shift_puts_what_was_previewed_in_place_and_the_old_file_in_the_bin() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let library = fixture.movie_library_id.as_str();
+    let (path, neighbours) = adjustable_movie(&fixture).await;
+    let manager = subtitle_manager_for(library);
+
+    let preview = fixture
+        .app
+        .preview_subtitle_shift(&manager, &fixture.movie_subtitle_id, 1500)
+        .await
+        .expect("preview");
+    let applied = fixture
+        .app
+        .apply_subtitle_shift(&manager, &fixture.movie_subtitle_id, 1500)
+        .await
+        .expect("apply");
+
+    assert_eq!(applied.id, fixture.movie_subtitle_id, "same record");
+    assert_eq!(
+        std::path::PathBuf::from(&applied.file_path),
+        path,
+        "same name"
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), preview.text);
+    let root = fixture._tempdir.path();
+    assert_eq!(
+        recycled_with(root, SYNTHETIC_SRT),
+        1,
+        "the old file is in the bin"
+    );
+    assert!(
+        recycled_files(root)
+            .iter()
+            .any(|file| std::fs::read_to_string(file)
+                .is_ok_and(|text| text
+                    .contains(crate::subtitles::upgrade::SUBTITLE_ADJUSTED_RECYCLE_REASON))),
+        "kept under its own reason"
+    );
+    assert_eq!(
+        *fixture.subtitle_downloads.adjusted.lock().await,
+        vec![(fixture.movie_subtitle_id.clone(), None)],
+        "recorded once, which also ends its upgrades"
+    );
+    assert_neighbours_kept(&neighbours);
+}
+
+#[tokio::test]
+async fn applying_a_resync_puts_the_engine_result_in_place_and_marks_it_synced() {
+    const RESYNCED: &[u8] = b"1\n00:00:00,500 --> 00:00:01,500\nSynthetic line\n";
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    *fixture.search_control.sync_rewrite.lock().unwrap() = Some(RESYNCED.to_vec());
+    let library = fixture.movie_library_id.as_str();
+    let (path, neighbours) = adjustable_movie(&fixture).await;
+    let request = crate::subtitles::manual::SubtitleResyncRequest {
+        subtitle_id: fixture.movie_subtitle_id.clone(),
+        ..Default::default()
+    };
+
+    let applied = fixture
+        .app
+        .apply_subtitle_resync(&subtitle_manager_for(library), request)
+        .await
+        .expect("apply");
+
+    assert_eq!(applied.id, fixture.movie_subtitle_id);
+    assert!(applied.synced);
+    assert_eq!(std::fs::read(&path).unwrap(), RESYNCED);
+    assert_eq!(recycled_with(fixture._tempdir.path(), SYNTHETIC_SRT), 1);
+    assert_eq!(
+        *fixture.subtitle_downloads.adjusted.lock().await,
+        vec![(fixture.movie_subtitle_id.clone(), Some(true))]
+    );
+    assert_neighbours_kept(&neighbours);
+}
+
+#[tokio::test]
+async fn with_the_recycle_bin_off_an_apply_is_refused_and_nothing_is_touched() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let library = fixture.movie_library_id.as_str();
+    let (path, neighbours) = adjustable_movie(&fixture).await;
+    fixture
+        .app
+        .services
+        .config
+        .settings
+        .upsert_setting_json(
+            crate::SETTINGS_SCOPE_MEDIA,
+            crate::RECYCLE_BIN_ENABLED_KEY,
+            None,
+            "false".to_string(),
+            crate::SETTINGS_SOURCE_TYPED_GRAPHQL,
+            None,
+        )
+        .await
+        .expect("switch the recycle bin off");
+
+    let error = fixture
+        .app
+        .apply_subtitle_shift(
+            &subtitle_manager_for(library),
+            &fixture.movie_subtitle_id,
+            1500,
+        )
+        .await
+        .expect_err("refused");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::subtitles::APPLY_RECYCLE_BIN_UNAVAILABLE)
+    );
+    assert_eq!(std::fs::read(&path).unwrap(), SYNTHETIC_SRT);
+    assert!(recycled_files(fixture._tempdir.path()).is_empty());
+    assert!(fixture.subtitle_downloads.adjusted.lock().await.is_empty());
+    assert_neighbours_kept(&neighbours);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_linked_subtitle_is_refused_and_its_target_is_never_touched() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let library = fixture.movie_library_id.as_str();
+    let (path, neighbours) = adjustable_movie(&fixture).await;
+    let target = fixture._tempdir.path().join("elsewhere.eng.srt");
+    std::fs::write(&target, SYNTHETIC_SRT).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    std::os::unix::fs::symlink(&target, &path).unwrap();
+
+    let error = fixture
+        .app
+        .apply_subtitle_shift(
+            &subtitle_manager_for(library),
+            &fixture.movie_subtitle_id,
+            1500,
+        )
+        .await
+        .expect_err("refused");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::subtitles::SIDECAR_SYMLINK_FORBIDDEN)
+    );
+    assert_eq!(
+        std::fs::read_link(&path).unwrap(),
+        target,
+        "the link is kept"
+    );
+    assert_eq!(std::fs::read(&target).unwrap(), SYNTHETIC_SRT);
+    assert!(recycled_files(fixture._tempdir.path()).is_empty());
+    assert_neighbours_kept(&neighbours);
+}
+
+#[tokio::test]
+async fn a_failed_placement_puts_the_old_subtitle_back() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let library = fixture.movie_library_id.as_str();
+    let (path, neighbours) = adjustable_movie(&fixture).await;
+    let folder = path.parent().unwrap().to_path_buf();
+    crate::subtitles::upgrade::set_before_placement_hook_for_tests(move || {
+        crate::subtitles::upgrade::remove_staged_partials_for_tests(&folder)
+    });
+
+    fixture
+        .app
+        .apply_subtitle_shift(
+            &subtitle_manager_for(library),
+            &fixture.movie_subtitle_id,
+            1500,
+        )
+        .await
+        .expect_err("placement fails");
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        SYNTHETIC_SRT,
+        "the old file is back"
+    );
+    assert_eq!(recycled_with(fixture._tempdir.path(), SYNTHETIC_SRT), 0);
+    assert!(fixture.subtitle_downloads.adjusted.lock().await.is_empty());
+    assert_neighbours_kept(&neighbours);
+}
+
+#[tokio::test]
+async fn applying_needs_manage_subtitles_on_the_library() {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let library = fixture.movie_library_id.as_str();
+    let (path, neighbours) = adjustable_movie(&fixture).await;
+    let viewer = viewer_for(library);
+    let other_library = subtitle_manager_for(&fixture.series_library_id);
+    for actor in [&viewer, &other_library] {
+        assert_unauthorized(
+            fixture
+                .app
+                .apply_subtitle_shift(actor, &fixture.movie_subtitle_id, 1500)
+                .await
+                .map(|record| record.id),
+            "apply shift",
+        );
+        assert_unauthorized(
+            fixture
+                .app
+                .apply_subtitle_resync(
+                    actor,
+                    crate::subtitles::manual::SubtitleResyncRequest {
+                        subtitle_id: fixture.movie_subtitle_id.clone(),
+                        ..Default::default()
+                    },
+                )
+                .await
+                .map(|record| record.id),
+            "apply re-sync",
+        );
+    }
+    assert_eq!(std::fs::read(&path).unwrap(), SYNTHETIC_SRT);
+    assert!(recycled_files(fixture._tempdir.path()).is_empty());
+    assert_neighbours_kept(&neighbours);
 }

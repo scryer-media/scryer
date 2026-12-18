@@ -27,6 +27,10 @@ pub(crate) const SUBTITLE_UPGRADE_PASS_LIMIT: usize = 100;
 /// The recycle bin reason of a subtitle an upgrade replaced.
 pub const SUBTITLE_UPGRADE_RECYCLE_REASON: &str = "subtitle_upgrade_replaced";
 
+/// The recycle bin reason of a subtitle an operator's shift or re-sync
+/// replaced.
+pub const SUBTITLE_ADJUSTED_RECYCLE_REASON: &str = "subtitle_adjusted_replaced";
+
 /// A subtitle Scryer downloaded below a full match, searched again for a
 /// better one until `expires_at`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -112,6 +116,10 @@ pub(crate) struct SubtitleSwapRequest<'a> {
     pub title_id: &'a str,
     pub media_root: Option<String>,
     pub depth: VerificationDepth,
+    /// The recycle bin reason the old file is kept under.
+    pub reason: &'a str,
+    /// The permissions the new file is written with.
+    pub access: Access,
 }
 
 /// Replace the subtitle at `old_path` with `new_content` at `new_path`.
@@ -156,7 +164,7 @@ async fn swap_checked_subtitle_file(request: SubtitleSwapRequest<'_>) -> AppResu
 
     let content = request.new_content.to_vec();
     let staged = Disk::process()
-        .stage(request.new_path, Parents::Create, Access::Default)
+        .stage(request.new_path, Parents::Create, request.access)
         .await
         .map_err(|error| AppError::Repository(format!("cannot stage the new subtitle: {error}")))?;
     let staged = tokio::task::spawn_blocking(move || {
@@ -186,7 +194,7 @@ async fn swap_checked_subtitle_file(request: SubtitleSwapRequest<'_>) -> AppResu
         request.media_root,
     );
     manifest.original_file_id = None;
-    manifest.reason = SUBTITLE_UPGRADE_RECYCLE_REASON.to_string();
+    manifest.reason = request.reason.to_string();
     let recycled =
         crate::recycle_bin::recycle_file_pending(config, request.old_path, manifest, request.depth)
             .await?;
@@ -195,6 +203,8 @@ async fn swap_checked_subtitle_file(request: SubtitleSwapRequest<'_>) -> AppResu
         return Ok(SubtitleSwap::Edited);
     };
 
+    #[cfg(test)]
+    run_before_placement_hook();
     if let Err(error) = staged.commit(Replace::Never).await {
         let restored = crate::recycle_bin::restore_recycled_file_exact(
             &recycled.recycled_path,
@@ -240,6 +250,39 @@ async fn swap_checked_subtitle_file(request: SubtitleSwapRequest<'_>) -> AppResu
         );
     }
     Ok(SubtitleSwap::Replaced)
+}
+
+#[cfg(test)]
+thread_local! {
+    static BEFORE_PLACEMENT: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Runs `hook` on this thread right before the next swap renames its staged
+/// file into place, so a test can make that rename fail.
+#[cfg(test)]
+pub(crate) fn set_before_placement_hook_for_tests(hook: impl FnOnce() + 'static) {
+    BEFORE_PLACEMENT.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
+}
+
+#[cfg(test)]
+fn run_before_placement_hook() {
+    if let Some(hook) = BEFORE_PLACEMENT.with(|slot| slot.borrow_mut().take()) {
+        hook();
+    }
+}
+
+/// Removes the staged `.scryer-*.partial` files in `folder`, for a test that
+/// makes a placement fail.
+#[cfg(test)]
+pub(crate) fn remove_staged_partials_for_tests(folder: &Path) {
+    for entry in std::fs::read_dir(folder).expect("read folder").flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(".scryer-") && name.ends_with(".partial") {
+            std::fs::remove_file(entry.path()).expect("remove staged file");
+        }
+    }
 }
 
 /// The version and size of the file at `path` when it holds exactly the
@@ -355,6 +398,8 @@ mod tests {
                 title_id: "synthetic-title",
                 media_root: Some(crate::stored_paths::path_to_stored_string(&self.root)),
                 depth: VerificationDepth::Full,
+                reason: SUBTITLE_UPGRADE_RECYCLE_REASON,
+                access: Access::Default,
             }
         }
     }
@@ -507,6 +552,24 @@ mod tests {
             })
             .collect::<Vec<_>>();
         assert!(hidden.is_empty(), "{hidden:?}");
+        fixture.assert_neighbours_kept();
+    }
+
+    #[tokio::test]
+    async fn a_failed_placement_under_the_same_name_puts_the_old_subtitle_back() {
+        let fixture = fixture();
+        let config = bin(&fixture.root, true);
+        let hash = subtitle_content_hash(OLD);
+        let folder = fixture.old.parent().expect("folder").to_path_buf();
+        set_before_placement_hook_for_tests(move || remove_staged_partials_for_tests(&folder));
+        let mut request = fixture.request(&config, &fixture.old, &hash);
+        request.reason = SUBTITLE_ADJUSTED_RECYCLE_REASON;
+        let error = swap_subtitle_file(request)
+            .await
+            .expect_err("placement fails");
+        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_eq!(std::fs::read(&fixture.old).expect("old restored"), OLD);
+        assert!(fixture.recycled_payloads().is_empty());
         fixture.assert_neighbours_kept();
     }
 

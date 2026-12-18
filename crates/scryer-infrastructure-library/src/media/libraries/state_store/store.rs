@@ -4137,25 +4137,25 @@ fn subtitle_download_insert_args(
     download: &SubtitleDownload,
 ) -> AppResult<Vec<SqlArg>> {
     Ok(vec![
-                SqlArg::Text(download.id.clone()),
-                SqlArg::Text(download.media_file_id.clone()),
-                SqlArg::Text(download.title_id.clone()),
-                SqlArg::OptText(download.episode_id.clone()),
-                SqlArg::Text(download.source_kind.as_str().to_string()),
-                SqlArg::Text(download.language.clone()),
-                SqlArg::Text(download.provider.clone().unwrap_or_default()),
-                SqlArg::OptText(download.provider_file_id.clone()),
-                SqlArg::Text(download.file_path.clone()),
-                SqlArg::OptI32(download.score),
-                SqlArg::Bool(download.hearing_impaired),
-                SqlArg::Bool(download.forced),
-                SqlArg::Bool(download.ai_translated),
-                SqlArg::Bool(download.machine_translated),
-                SqlArg::OptText(download.uploader.clone()),
-                SqlArg::OptText(download.release_info.clone()),
-                SqlArg::Bool(download.synced),
-                datastore.timestamp_text_arg(&download.downloaded_at)?,
-            ])
+        SqlArg::Text(download.id.clone()),
+        SqlArg::Text(download.media_file_id.clone()),
+        SqlArg::Text(download.title_id.clone()),
+        SqlArg::OptText(download.episode_id.clone()),
+        SqlArg::Text(download.source_kind.as_str().to_string()),
+        SqlArg::Text(download.language.clone()),
+        SqlArg::Text(download.provider.clone().unwrap_or_default()),
+        SqlArg::OptText(download.provider_file_id.clone()),
+        SqlArg::Text(download.file_path.clone()),
+        SqlArg::OptI32(download.score),
+        SqlArg::Bool(download.hearing_impaired),
+        SqlArg::Bool(download.forced),
+        SqlArg::Bool(download.ai_translated),
+        SqlArg::Bool(download.machine_translated),
+        SqlArg::OptText(download.uploader.clone()),
+        SqlArg::OptText(download.release_info.clone()),
+        SqlArg::Bool(download.synced),
+        datastore.timestamp_text_arg(&download.downloaded_at)?,
+    ])
 }
 
 #[async_trait]
@@ -4257,30 +4257,42 @@ impl SubtitleDownloadRepository for SubtitleDownloadStore {
         Ok(())
     }
 
-    async fn replace_upgraded(&self, download: &SubtitleDownload, replaced_id: &str) -> AppResult<()> {
+    async fn replace_upgraded(
+        &self,
+        download: &SubtitleDownload,
+        replaced_id: &str,
+    ) -> AppResult<()> {
         let insert_args = subtitle_download_insert_args(&self.datastore, download)?;
         let replaced_id = replaced_id.to_string();
-        SqlRuntime::run_in_transaction(&self.datastore, "replace_upgraded_subtitle_download", move |tx| {
-            let insert_args = insert_args.clone();
-            let replaced_id = replaced_id.clone();
-            Box::pin(async move {
-                SqlRuntime::execute(SqlExec::Tx(tx), INSERT_SUBTITLE_DOWNLOAD_SQL, &insert_args)
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "replace_upgraded_subtitle_download",
+            move |tx| {
+                let insert_args = insert_args.clone();
+                let replaced_id = replaced_id.clone();
+                Box::pin(async move {
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        INSERT_SUBTITLE_DOWNLOAD_SQL,
+                        &insert_args,
+                    )
                     .await?;
-                SqlRuntime::execute(
-                    SqlExec::Tx(tx),
-                    "DELETE FROM subtitle_upgrades WHERE subtitle_download_id = {}",
-                    &[SqlArg::Text(replaced_id.clone())],
-                )
-                .await?;
-                SqlRuntime::execute(
-                    SqlExec::Tx(tx),
-                    "DELETE FROM subtitle_downloads WHERE id = {}",
-                    &[SqlArg::Text(replaced_id)],
-                )
-                .await?;
-                Ok(())
-            })
-        })
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "DELETE FROM subtitle_upgrades WHERE subtitle_download_id = {}",
+                        &[SqlArg::Text(replaced_id.clone())],
+                    )
+                    .await?;
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "DELETE FROM subtitle_downloads WHERE id = {}",
+                        &[SqlArg::Text(replaced_id)],
+                    )
+                    .await?;
+                    Ok(())
+                })
+            },
+        )
         .await
     }
 
@@ -4330,6 +4342,35 @@ impl SubtitleDownloadRepository for SubtitleDownloadStore {
         )
         .await?;
         Ok(())
+    }
+
+    async fn record_adjusted(&self, id: &str, synced: Option<bool>) -> AppResult<()> {
+        let id = id.to_string();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "record_adjusted_subtitle_download",
+            move |tx| {
+                let id = id.clone();
+                Box::pin(async move {
+                    if let Some(synced) = synced {
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            "UPDATE subtitle_downloads SET synced = {} WHERE id = {}",
+                            &[SqlArg::Bool(synced), SqlArg::Text(id.clone())],
+                        )
+                        .await?;
+                    }
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "DELETE FROM subtitle_upgrades WHERE subtitle_download_id = {}",
+                        &[SqlArg::Text(id)],
+                    )
+                    .await?;
+                    Ok(())
+                })
+            },
+        )
+        .await
     }
 
     async fn delete(&self, id: &str) -> AppResult<Option<SubtitleDownload>> {

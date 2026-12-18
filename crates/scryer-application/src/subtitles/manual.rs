@@ -79,6 +79,7 @@ pub struct SubtitleResyncPreview {
 struct ManualSubtitle {
     record: SubtitleDownload,
     media_file: TitleMediaFile,
+    title: Title,
     path: PathBuf,
 }
 
@@ -232,22 +233,10 @@ impl AppUseCase {
         subtitle_id: &str,
         offset_ms: i64,
     ) -> AppResult<SubtitleTextPreview> {
-        if offset_ms.abs() > MAX_SUBTITLE_SHIFT_MS {
-            return Err(AppError::validation_refused(
-                reasons::SHIFT_OUT_OF_RANGE,
-                format!("a shift may be at most {MAX_SUBTITLE_SHIFT_MS} ms either way"),
-            ));
-        }
+        check_shift(offset_ms)?;
         let subtitle = self.manual_subtitle(actor, subtitle_id).await?;
         let content = read_subtitle(&subtitle.path).await?;
-        let extension = extension_of(&subtitle.path);
-        let timing = CueTiming::detect(extension.as_deref(), &content).ok_or_else(|| {
-            AppError::validation_refused(
-                reasons::TIMING_FORMAT_UNSUPPORTED,
-                "this subtitle's timing format cannot be shifted",
-            )
-        })?;
-        let shifted = shift_subtitle(&content, timing, offset_ms);
+        let shifted = shifted_content(&subtitle.path, &content, offset_ms)?;
         Ok(text_preview(
             &subtitle,
             &shifted.content,
@@ -264,7 +253,29 @@ impl AppUseCase {
         request: SubtitleResyncRequest,
     ) -> AppResult<SubtitleResyncPreview> {
         let subtitle = self.manual_subtitle(actor, &request.subtitle_id).await?;
-        let targets = self.resync_targets(&subtitle, &request).await?;
+        let preview = self.run_resync(&subtitle, &request).await?;
+        Ok(SubtitleResyncPreview {
+            subtitle_id: subtitle.record.id.clone(),
+            aligned: preview.result.applied,
+            offset_ms: preview.result.offset_ms,
+            skipped_reason: preview
+                .result
+                .skipped_reason
+                .map(|reason| reason.label().to_string()),
+            preview: preview
+                .rewritten
+                .map(|bytes| text_preview(&subtitle, &bytes, None)),
+        })
+    }
+
+    /// Runs the sync engine on a recorded subtitle as `request` says and
+    /// returns what it found; nothing is written.
+    async fn run_resync(
+        &self,
+        subtitle: &ManualSubtitle,
+        request: &SubtitleResyncRequest,
+    ) -> AppResult<sync::SyncPreview> {
+        let targets = self.resync_targets(subtitle, request).await?;
 
         let plugin_provider = self
             .services
@@ -280,7 +291,7 @@ impl AppUseCase {
         };
         let settings = self.subtitle_settings().await?;
         let video_path = stored_path_to_path_buf(&subtitle.media_file.file_path);
-        let preview = sync::preview_subtitle_sync(
+        sync::preview_subtitle_sync(
             &video_path,
             &subtitle.path,
             settings.sync_max_offset_seconds as i64,
@@ -291,19 +302,178 @@ impl AppUseCase {
                 &subtitle.media_file,
             )),
         )
-        .await?;
-        Ok(SubtitleResyncPreview {
-            subtitle_id: subtitle.record.id.clone(),
-            aligned: preview.result.applied,
-            offset_ms: preview.result.offset_ms,
-            skipped_reason: preview
-                .result
-                .skipped_reason
-                .map(|reason| reason.label().to_string()),
-            preview: preview
-                .rewritten
-                .map(|bytes| text_preview(&subtitle, &bytes, None)),
+        .await
+    }
+
+    /// Moves every cue of a recorded subtitle by `offset_ms` and puts the
+    /// result in place of the file, which goes to the recycle bin. The shift
+    /// is worked out again from the file as it is now, as the preview was.
+    pub async fn apply_subtitle_shift(
+        &self,
+        actor: &User,
+        subtitle_id: &str,
+        offset_ms: i64,
+    ) -> AppResult<SubtitleDownload> {
+        check_shift(offset_ms)?;
+        let subtitle = self.manual_subtitle(actor, subtitle_id).await?;
+        let adjustment = self.begin_adjustment(&subtitle).await?;
+        let shifted = shifted_content(&subtitle.path, &adjustment.content, offset_ms)?;
+        self.finish_adjustment(actor, &subtitle, adjustment, shifted.content, None, None)
+            .await
+    }
+
+    /// Re-syncs a recorded subtitle as `request` says and puts the result in
+    /// place of the file, which goes to the recycle bin. The engine runs
+    /// again on the file as it is now, with the inputs the preview took.
+    pub async fn apply_subtitle_resync(
+        &self,
+        actor: &User,
+        request: SubtitleResyncRequest,
+    ) -> AppResult<SubtitleDownload> {
+        let subtitle = self.manual_subtitle(actor, &request.subtitle_id).await?;
+        let adjustment = self.begin_adjustment(&subtitle).await?;
+        let resynced = self.run_resync(&subtitle, &request).await?;
+        let Some(content) = resynced.rewritten.filter(|_| resynced.result.applied) else {
+            return Err(AppError::validation_refused(
+                reasons::APPLY_RESYNC_NOT_ALIGNED,
+                format!(
+                    "the sync engine found no new timing ({})",
+                    resynced
+                        .result
+                        .skipped_reason
+                        .map_or("not aligned", |reason| reason.label())
+                ),
+            ));
+        };
+        let offset_ms = resynced.result.offset_ms;
+        self.finish_adjustment(
+            actor,
+            &subtitle,
+            adjustment,
+            content,
+            Some(true),
+            Some(offset_ms),
+        )
+        .await
+    }
+
+    /// Takes the media file's subtitle lock, finds the recycle bin the old
+    /// file will go to, and reads the file. Refused, with nothing touched,
+    /// when another subtitle operation holds the file, the bin is off or
+    /// cannot take files, or the subtitle is a link or not a regular file.
+    async fn begin_adjustment(&self, subtitle: &ManualSubtitle) -> AppResult<Adjustment> {
+        let guard = self
+            .runtime
+            .jobs
+            .interactive_operation_guards
+            .try_acquire(&format!("subtitle-file:{}", subtitle.media_file.id))
+            .await
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    reasons::APPLY_BUSY,
+                    "another subtitle operation is working on this media file",
+                )
+            })?;
+        let depth = self.resolve_verification_depth().await;
+        let mut pass = super::orchestration::SubtitleUpgradePass::new(depth);
+        let Some((root, config)) = pass
+            .usable_bin(self, &subtitle.title, &subtitle.path)
+            .await?
+        else {
+            return Err(bin_unavailable());
+        };
+        let (content, access) = read_subtitle_with_access(&subtitle.path).await?;
+        Ok(Adjustment {
+            _guard: guard,
+            root,
+            config,
+            depth,
+            content,
+            access,
         })
+    }
+
+    /// Puts `new_content` in place of the subtitle read by `adjustment`,
+    /// records the change on the same record, and raises the subtitle event
+    /// that refreshes media servers.
+    async fn finish_adjustment(
+        &self,
+        actor: &User,
+        subtitle: &ManualSubtitle,
+        adjustment: Adjustment,
+        new_content: Vec<u8>,
+        synced: Option<bool>,
+        sync_offset_ms: Option<i64>,
+    ) -> AppResult<SubtitleDownload> {
+        use super::upgrade::{
+            SUBTITLE_ADJUSTED_RECYCLE_REASON, SubtitleSwap, SubtitleSwapRequest,
+            subtitle_content_hash, swap_subtitle_file,
+        };
+        if new_content == adjustment.content {
+            return Err(AppError::validation_refused(
+                reasons::APPLY_UNCHANGED,
+                "the subtitle would stay exactly as it is",
+            ));
+        }
+        // The swap places the new file only while the old one still holds
+        // the bytes read here, with the same version before and after.
+        let read_hash = subtitle_content_hash(&adjustment.content);
+        let swap = swap_subtitle_file(SubtitleSwapRequest {
+            config: &adjustment.config,
+            old_path: &subtitle.path,
+            recorded_hash: &read_hash,
+            new_path: &subtitle.path,
+            new_content: &new_content,
+            title_id: &subtitle.title.id,
+            media_root: Some(path_to_stored_string(&adjustment.root)),
+            depth: adjustment.depth,
+            reason: SUBTITLE_ADJUSTED_RECYCLE_REASON,
+            access: adjustment.access,
+        })
+        .await?;
+        match swap {
+            SubtitleSwap::Replaced => {}
+            SubtitleSwap::BinUnavailable => return Err(bin_unavailable()),
+            SubtitleSwap::Edited | SubtitleSwap::DestinationTaken => {
+                return Err(AppError::validation_refused(
+                    reasons::APPLY_FILE_CHANGED,
+                    "the subtitle file changed while the change was applied; nothing was replaced",
+                ));
+            }
+        }
+        // The file no longer holds what Scryer downloaded: never upgrade it.
+        self.services
+            .workflow
+            .subtitle_downloads
+            .record_adjusted(&subtitle.record.id, synced)
+            .await?;
+        let mut record = subtitle.record.clone();
+        if let Some(synced) = synced {
+            record.synced = synced;
+        }
+        tracing::info!(
+            media_file_id = %subtitle.media_file.id,
+            subtitle_id = %record.id,
+            path = %subtitle.path.display(),
+            "subtitle re-timed in place; the old file is in the recycle bin"
+        );
+        self.emit_subtitle_downloaded_event(
+            Some(actor),
+            &subtitle.title,
+            scryer_domain::SubtitleDownloadedEventData {
+                title: crate::domain_events::title_context_snapshot(&subtitle.title),
+                subtitle_path: Some(subtitle.path.display().to_string()),
+                language: Some(record.language.clone()),
+                provider: record.provider.clone(),
+                media_file_id: Some(subtitle.media_file.id.clone()),
+                episode_ids: subtitle.media_file.episode_id.clone().into_iter().collect(),
+                sync_applied: synced,
+                sync_offset_ms,
+            },
+        )
+        .await;
+        drop(adjustment);
+        Ok(record)
     }
 
     async fn resync_targets(
@@ -418,14 +588,58 @@ impl AppUseCase {
             .ok_or_else(|| {
                 AppError::not_found_reason(reasons::SUBTITLE_NOT_FOUND, "subtitle not found")
             })?;
-        let (media_file, _) = self.manual_media_file(actor, &record.media_file_id).await?;
+        let (media_file, title) = self.manual_media_file(actor, &record.media_file_id).await?;
         let path = stored_path_to_path_buf(&record.file_path);
         Ok(ManualSubtitle {
             record,
             media_file,
+            title,
             path,
         })
     }
+}
+
+/// What an apply holds between reading the subtitle and replacing it.
+struct Adjustment {
+    /// The media file's subtitle lock, held until the apply ends.
+    _guard: tokio::sync::OwnedMutexGuard<()>,
+    root: PathBuf,
+    config: crate::recycle_bin::RecycleBinConfig,
+    depth: crate::VerificationDepth,
+    content: Vec<u8>,
+    access: Access,
+}
+
+fn bin_unavailable() -> AppError {
+    AppError::validation_refused(
+        reasons::APPLY_RECYCLE_BIN_UNAVAILABLE,
+        "the recycle bin is off or cannot take files, so the old subtitle cannot be kept; nothing was changed",
+    )
+}
+
+fn check_shift(offset_ms: i64) -> AppResult<()> {
+    if offset_ms.abs() > MAX_SUBTITLE_SHIFT_MS {
+        return Err(AppError::validation_refused(
+            reasons::SHIFT_OUT_OF_RANGE,
+            format!("a shift may be at most {MAX_SUBTITLE_SHIFT_MS} ms either way"),
+        ));
+    }
+    Ok(())
+}
+
+fn shifted_content(
+    path: &Path,
+    content: &[u8],
+    offset_ms: i64,
+) -> AppResult<super::timing::ShiftedSubtitle> {
+    let extension = extension_of(path);
+    let timing = CueTiming::detect(extension.as_deref(), content).ok_or_else(|| {
+        AppError::validation_refused(
+            reasons::TIMING_FORMAT_UNSUPPORTED,
+            "this subtitle's timing format cannot be shifted",
+        )
+    })?;
+    Ok(shift_subtitle(content, timing, offset_ms))
 }
 
 fn extension_of(path: &Path) -> Option<String> {
@@ -523,6 +737,14 @@ fn utf16_text(content: &[u8]) -> Option<String> {
 /// Reads a recorded subtitle, refusing a link, anything but a regular file,
 /// and a file over [`MAX_MANUAL_SUBTITLE_BYTES`].
 async fn read_subtitle(path: &Path) -> AppResult<Vec<u8>> {
+    read_subtitle_with_access(path)
+        .await
+        .map(|(content, _)| content)
+}
+
+/// [`read_subtitle`], with the permissions of the file it read, taken from
+/// the open file.
+async fn read_subtitle_with_access(path: &Path) -> AppResult<(Vec<u8>, Access)> {
     let path = path.to_path_buf();
     tokio::task::spawn_blocking(move || {
         let file = Disk::process()
@@ -542,6 +764,9 @@ async fn read_subtitle(path: &Path) -> AppResult<Vec<u8>> {
                 ),
                 _ => AppError::Repository(format!("cannot read subtitle file: {error}")),
             })?;
+        let access = file.metadata().map_or(Access::Default, |metadata| {
+            Access::like(&metadata.permissions())
+        });
         let mut content = Vec::new();
         file.take(MAX_MANUAL_SUBTITLE_BYTES as u64 + 1)
             .read_to_end(&mut content)
@@ -552,7 +777,7 @@ async fn read_subtitle(path: &Path) -> AppResult<Vec<u8>> {
                 "the subtitle is too large to read",
             ));
         }
-        Ok(content)
+        Ok((content, access))
     })
     .await
     .map_err(|error| AppError::Repository(format!("subtitle read task failed: {error}")))?

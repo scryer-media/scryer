@@ -434,6 +434,52 @@ async fn an_upgrade_record_replaces_the_old_row_and_its_watch_in_one_write() {
     assert!(upgrade_rows(&ctx).await.is_empty());
 }
 
+/// A subtitle the operator adjusted keeps its row and id, takes the synced
+/// flag, and is never upgraded again; other subtitles keep their watch.
+#[tokio::test]
+async fn an_adjusted_subtitle_keeps_its_row_and_stops_upgrading() {
+    let ctx = TestContext::new().await;
+    let (title, file_id) = seed_missing_movie(&ctx).await;
+    let downloads = SubtitleDownloadStore::new(ctx.db.datastore());
+    let wanted = SubtitleWantedStore::new(ctx.db.datastore());
+    let adjusted = synthetic_download("adjusted-sub", &title.id, &file_id, "/synthetic/a.eng.srt");
+    let other = synthetic_download("kept-sub", &title.id, &file_id, "/synthetic/a.fre.srt");
+    downloads.insert(&adjusted).await.unwrap();
+    downloads.insert(&other).await.unwrap();
+    let now = chrono::DateTime::from_timestamp(Utc::now().timestamp(), 0).unwrap();
+    for id in ["adjusted-sub", "kept-sub"] {
+        wanted
+            .save_subtitle_upgrade(
+                &scryer_application::subtitles::upgrade::SubtitleUpgradeRow {
+                    subtitle_download_id: id.to_string(),
+                    media_file_id: file_id.clone(),
+                    title_id: title.id.clone(),
+                    score: 90,
+                    content_hash: "synthetic".to_string(),
+                    attempts: 0,
+                    due_at: now,
+                    expires_at: now + Duration::days(7),
+                },
+            )
+            .await
+            .unwrap();
+    }
+
+    downloads
+        .record_adjusted("adjusted-sub", Some(true))
+        .await
+        .unwrap();
+    let rows = downloads.list_for_media_file(&file_id).await.unwrap();
+    let row = rows.iter().find(|row| row.id == "adjusted-sub").unwrap();
+    assert!(row.synced);
+    assert_eq!(row.file_path, "/synthetic/a.eng.srt");
+    assert_eq!(rows.len(), 2);
+    assert_eq!(upgrade_rows(&ctx).await, vec!["kept-sub".to_string()]);
+
+    downloads.record_adjusted("kept-sub", None).await.unwrap();
+    assert!(upgrade_rows(&ctx).await.is_empty());
+}
+
 /// Adds a title with one file to the list's fixtures.
 async fn add_missing_title(
     ctx: &TestContext,
@@ -703,6 +749,26 @@ async fn subtitle_tools_upload_and_preview_through_the_schema() {
     assert_eq!(
         resync["errors"][0]["extensions"]["reason"], "SUBTITLES_RESYNC_REFERENCE_INVALID",
         "{resync}"
+    );
+
+    // A file outside the library roots has no recycle bin, so nothing moves.
+    let apply = subtitle_tool_exec(
+        &ctx,
+        &admin,
+        "mutation($input: ApplySubtitleShiftInput!) {
+            applySubtitleShift(input: $input) { externalSubtitleId filePath synced } }",
+        json!({"input": {"externalSubtitleId": subtitle_id, "offsetMs": 1500}}),
+        None,
+    )
+    .await;
+    assert_eq!(
+        apply["errors"][0]["extensions"]["reason"], "DELETE_PATH_OUTSIDE_ROOTS",
+        "{apply}"
+    );
+    assert_eq!(
+        std::fs::read(&saved_path).unwrap(),
+        srt,
+        "a refused apply writes nothing"
     );
 
     let mut names: Vec<String> = std::fs::read_dir(&folder)

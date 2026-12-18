@@ -3512,16 +3512,24 @@ enum SubtitleUpgradeStep {
 /// What every subtitle of one upgrade pass shares, read once per pass: the
 /// verification depth, and each library's roots and each root's recycle bin
 /// as the pass first needs them.
-struct SubtitleUpgradePass {
+pub(crate) struct SubtitleUpgradePass {
     depth: crate::VerificationDepth,
     roots: HashMap<(String, scryer_domain::MediaFacet), Vec<PathBuf>>,
     bins: HashMap<PathBuf, crate::recycle_bin::RecycleBinConfig>,
 }
 
 impl SubtitleUpgradePass {
+    pub(crate) fn new(depth: crate::VerificationDepth) -> Self {
+        Self {
+            depth,
+            roots: HashMap::new(),
+            bins: HashMap::new(),
+        }
+    }
+
     /// The root that holds `path` and its recycle bin, when that bin takes
     /// files. `None` when it does not: nothing may be replaced then.
-    async fn usable_bin(
+    pub(crate) async fn usable_bin(
         &mut self,
         app: &AppUseCase,
         title: &Title,
@@ -3854,6 +3862,8 @@ async fn upgrade_subtitle_download(
         title_id: &title.id,
         media_root: Some(path_to_stored_string(&root)),
         depth: pass.depth,
+        reason: upgrade::SUBTITLE_UPGRADE_RECYCLE_REASON,
+        access: crate::disk::Access::Default,
     })
     .await?;
     match swap {
