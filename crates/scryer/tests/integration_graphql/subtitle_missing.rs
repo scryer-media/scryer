@@ -214,3 +214,97 @@ async fn a_marked_title_is_worked_out_and_its_mark_cleared() {
     assert_eq!(stored_rows(&ctx, &title.id).await.len(), 1);
     assert_eq!(worker_state(&ctx).await.0, 0, "the mark is cleared");
 }
+
+/// Adds a title with one file to the list's fixtures.
+async fn add_missing_title(ctx: &TestContext, name: &str, facet: MediaFacet, monitored: bool) -> String {
+    let title = create_catalog_title(ctx, name, facet, vec![], vec![], monitored).await;
+    ctx.media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: format!("/synthetic/{name}/{name}.mkv"),
+            size_bytes: 1_024,
+            quality_label: Some("1080p".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    title.id
+}
+
+/// The Wanted page pages monitored files in SQL, one library after another,
+/// by title and file; counts only them; keeps to the facets asked for; and
+/// holds nothing for a viewer who manages no library's subtitles.
+#[tokio::test]
+async fn the_wanted_page_pages_monitored_files_by_library_and_title() {
+    let ctx = TestContext::new().await;
+    let (movie, _) = seed_missing_movie(&ctx).await;
+    let mut ids = vec![movie.id.clone()];
+    ids.push(add_missing_title(&ctx, "Zulu", MediaFacet::Movie, true).await);
+    ids.push(add_missing_title(&ctx, "alpha", MediaFacet::Movie, true).await);
+    ids.push(add_missing_title(&ctx, "Unwatched", MediaFacet::Movie, false).await);
+    ids.push(add_missing_title(&ctx, "Series Fixture", MediaFacet::Series, true).await);
+    ctx.app.recompute_subtitle_missing(&ids).await.unwrap();
+
+    let admin = User::new_admin("subtitle-wanted-admin");
+    let mut names = Vec::new();
+    let mut cursor: Option<String> = None;
+    loop {
+        let page = ctx
+            .app
+            .list_subtitle_missing_page(&admin, &[], &[], cursor.as_deref(), 2)
+            .await
+            .unwrap();
+        assert!(page.rows.len() <= 2);
+        names.extend(page.rows.iter().map(|row| row.title_name.clone()));
+        match page.next_cursor {
+            Some(next) => cursor = Some(next),
+            None => break,
+        }
+    }
+    let movie_library = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let series_library = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let movies = vec!["alpha", "Missing Fixture", "Zulu"];
+    let expected: Vec<&str> = if movie_library < series_library {
+        movies.into_iter().chain(["Series Fixture"]).collect()
+    } else {
+        std::iter::once("Series Fixture").chain(movies).collect()
+    };
+    assert_eq!(names, expected, "unmonitored files stay off the page");
+    assert_eq!(ctx.app.count_subtitle_missing(&admin, &[], &[]).await.unwrap(), 4);
+
+    let series = ctx
+        .app
+        .list_subtitle_missing_page(&admin, &[MediaFacet::Series], &[], None, 50)
+        .await
+        .unwrap();
+    assert_eq!(series.rows.len(), 1);
+    assert_eq!(series.rows[0].title_name, "Series Fixture");
+    assert!(series.rows[0].file_path.ends_with("Series Fixture.mkv"));
+    assert_eq!(
+        ctx.app
+            .count_subtitle_missing(&admin, &[MediaFacet::Movie], &[])
+            .await
+            .unwrap(),
+        3
+    );
+
+    let error = ctx
+        .app
+        .list_subtitle_missing_page(&admin, &[], &[], Some("not-a-cursor"), 2)
+        .await
+        .unwrap_err();
+    assert_eq!(error.validation_reason(), Some("SUBTITLES_MISSING_CURSOR_INVALID"));
+
+    let mut viewer = User::new_admin("subtitle-wanted-viewer");
+    viewer.authorization = scryer_domain::UserAuthorization {
+        loaded: true,
+        ..Default::default()
+    };
+    let none = ctx
+        .app
+        .list_subtitle_missing_page(&viewer, &[], &[], None, 50)
+        .await
+        .unwrap();
+    assert!(none.rows.is_empty());
+    assert_eq!(ctx.app.count_subtitle_missing(&viewer, &[], &[]).await.unwrap(), 0);
+}

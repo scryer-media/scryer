@@ -5,11 +5,42 @@ use scryer_domain::LibraryPermission;
 
 const MAX_EPISODES: usize = 1000;
 
+/// What a subtitle batch searches.
+enum SubtitleBatchPlan {
+    /// The files of these episodes of one series.
+    Episodes {
+        title_id: String,
+        episode_ids: Vec<String>,
+    },
+    /// These files of the Wanted list.
+    Missing { files: Vec<BatchFile> },
+    /// The first files of the Wanted list in these libraries.
+    MissingAll { library_ids: Vec<String> },
+}
+
+/// One file a batch searches, and its title.
+struct BatchFile {
+    title_id: String,
+    media_file_id: String,
+}
+
 fn normalize_episode_selection(mut ids: Vec<String>) -> AppResult<Vec<String>> {
     if ids.is_empty() || ids.len() > MAX_EPISODES || ids.iter().any(|id| id.trim().is_empty()) {
         return Err(AppError::validation_refused(
             reasons::BATCH_SELECTION_INVALID,
             "Select between one and 1000 episodes from the same series",
+        ));
+    }
+    ids.sort();
+    ids.dedup();
+    Ok(ids)
+}
+
+fn normalize_file_selection(mut ids: Vec<String>) -> AppResult<Vec<String>> {
+    if ids.is_empty() || ids.len() > MAX_EPISODES || ids.iter().any(|id| id.trim().is_empty()) {
+        return Err(AppError::validation_refused(
+            reasons::BATCH_SELECTION_INVALID,
+            "Select between one and 1000 files missing a subtitle in libraries you manage",
         ));
     }
     ids.sort();
@@ -190,13 +221,133 @@ impl AppUseCase {
             )
             .await?;
         let accepted = self.registered_run_payload(&handle).await;
+        self.spawn_subtitle_batch(
+            handle,
+            guard,
+            actor,
+            "episode_subtitle_search",
+            SubtitleBatchPlan::Episodes {
+                title_id: title.id.clone(),
+                episode_ids,
+            },
+        );
+        Ok(accepted)
+    }
+
+    /// Queue a subtitle search for files of the Wanted list: the files given,
+    /// or, with none given, the first files of the list in the libraries
+    /// and facets given. One batch covers at most 1000 files.
+    pub async fn start_subtitle_missing_search(
+        &self,
+        actor: &User,
+        media_file_ids: Vec<String>,
+        facets: Vec<scryer_domain::MediaFacet>,
+        library_ids: Vec<String>,
+    ) -> AppResult<JobRun> {
+        let libraries = self
+            .subtitle_managed_library_ids(actor, &facets, &library_ids)
+            .await?;
+        if libraries.is_empty() {
+            return Err(AppError::unauthorized_reason(
+                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                "You cannot manage subtitles in these libraries",
+            ));
+        }
+        let plan = if media_file_ids.is_empty() {
+            SubtitleBatchPlan::MissingAll {
+                library_ids: libraries,
+            }
+        } else {
+            let ids = normalize_file_selection(media_file_ids)?;
+            let rows = self
+                .services
+                .workflow
+                .subtitle_wanted
+                .list_subtitle_missing_for_files(&ids)
+                .await?;
+            // A selected file must be on the list, in a library the actor
+            // manages subtitles in.
+            let allowed = libraries.iter().collect::<HashSet<_>>();
+            if rows.len() != ids.len() || rows.iter().any(|row| !allowed.contains(&row.library_id)) {
+                return Err(AppError::validation_refused(
+                    reasons::BATCH_SELECTION_INVALID,
+                    "Select between one and 1000 files missing a subtitle in libraries you manage",
+                ));
+            }
+            SubtitleBatchPlan::Missing {
+                files: rows
+                    .into_iter()
+                    .map(|row| BatchFile {
+                        title_id: row.title_id,
+                        media_file_id: row.media_file_id,
+                    })
+                    .collect(),
+            }
+        };
+        if !self.subtitle_settings().await?.enabled {
+            return Err(AppError::validation_refused(
+                reasons::BATCH_DISABLED,
+                "Subtitle handling is disabled",
+            ));
+        }
+        let guard = self
+            .runtime
+            .jobs
+            .interactive_operation_guards
+            .try_acquire("episode-subtitle-batch")
+            .await
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    reasons::BATCH_ALREADY_RUNNING,
+                    "A subtitle batch is already running",
+                )
+            })?;
+        let event_actor = DomainEventActor::from(actor);
+        let handle = self
+            .register_job_run(
+                JobRunRegistration::new(
+                    JobKey::SubtitleSearch,
+                    JobTriggerSource::Manual,
+                    event_actor,
+                )
+                .operation_type("subtitle_missing_search".to_string())
+                .owner(Some(actor.id.clone()))
+                .progress_json(Some(
+                    serde_json::json!({
+                        "kind": "subtitle_missing_search", "status": "running", "phase": "queued",
+                        "completed": 0,
+                    })
+                    .to_string(),
+                ))
+                .summary_json(Some(
+                    serde_json::json!({"kind": "subtitle_missing_search"}).to_string(),
+                ))
+                .cancellable()
+                .cancellation(self.restore_coordinator().shutdown_workers.child_token()),
+            )
+            .await?;
+        let accepted = self.registered_run_payload(&handle).await;
+        self.spawn_subtitle_batch(handle, guard, actor, "subtitle_missing_search", plan);
+        Ok(accepted)
+    }
+
+    /// Run a registered subtitle batch in the background and write its end.
+    fn spawn_subtitle_batch(
+        &self,
+        handle: crate::JobRunHandle,
+        guard: tokio::sync::OwnedMutexGuard<()>,
+        actor: &User,
+        kind: &'static str,
+        plan: SubtitleBatchPlan,
+    ) {
+        let event_actor = DomainEventActor::from(actor);
         let app = self.clone();
         let actor = actor.clone();
         self.restore_coordinator().spawn_task(async move {
             let mut run = handle.record().clone();
             let cancel = handle.cancellation();
             let result = app
-                .run_episode_subtitle_batch(&actor, &title.id, &episode_ids, &mut run, &cancel)
+                .run_subtitle_batch(&actor, plan, kind, &mut run, &cancel)
                 .await;
             drop(guard);
             let cancelled = handle.is_cancel_requested();
@@ -217,7 +368,7 @@ impl AppUseCase {
                     }
                     let downloaded: u32 = items.iter().map(|item| item.outcome.downloaded).sum();
                     let summary = serde_json::json!({
-                        "kind": "episode_subtitle_search", "total": items.len(), "completed": items.len(),
+                        "kind": kind, "total": items.len(), "completed": items.len(),
                         "downloaded": downloaded, "warnings": warnings, "failed": failed, "items": items,
                     });
                     let text = if cancelled {
@@ -235,23 +386,44 @@ impl AppUseCase {
                     run.summary_json = run.progress_json.clone();
                     warn!(%error, run_id = %run.id, "subtitle batch failed");
                     if let Err(error) = app.fail_job_run(run, event_actor,
-                        "Subtitle batch could not finish. Retry the selected episodes.".to_string()).await {
+                        "Subtitle batch could not finish. Retry the selected files.".to_string()).await {
                         warn!(%error, "failed to record subtitle batch failure");
                     }
                 }
             }
         });
-        Ok(accepted)
     }
 
-    async fn run_episode_subtitle_batch(
+    /// Work out a batch's files, then search them one at a time.
+    async fn run_subtitle_batch(
         &self,
         actor: &User,
-        title_id: &str,
-        episode_ids: &[String],
+        plan: SubtitleBatchPlan,
+        kind: &'static str,
         run: &mut JobRunRecord,
         cancel: &tokio_util::sync::CancellationToken,
     ) -> AppResult<Vec<ItemResult>> {
+        let (results, files) = match plan {
+            SubtitleBatchPlan::Episodes {
+                title_id,
+                episode_ids,
+            } => self.episode_batch_files(&title_id, &episode_ids).await?,
+            SubtitleBatchPlan::Missing { files } => (Vec::new(), files),
+            SubtitleBatchPlan::MissingAll { library_ids } => {
+                (Vec::new(), self.missing_batch_files(&library_ids).await?)
+            }
+        };
+        self.search_batch_files(actor, kind, results, files, run, cancel)
+            .await
+    }
+
+    /// The files of the selected episodes, and a result for each episode
+    /// with none.
+    async fn episode_batch_files(
+        &self,
+        title_id: &str,
+        episode_ids: &[String],
+    ) -> AppResult<(Vec<ItemResult>, Vec<BatchFile>)> {
         let files = self
             .services
             .library
@@ -262,23 +434,104 @@ impl AppUseCase {
             .iter()
             .flat_map(|file| file.episode_ids.iter().cloned())
             .collect();
-        let mut results: Vec<_> = episode_ids
+        let results: Vec<_> = episode_ids
             .iter()
             .filter(|id| !covered.contains(*id))
             .map(|id| ItemResult::simple(id.clone(), ItemStatus::MissingMedia))
             .collect();
         let ids: std::collections::BTreeSet<_> =
             files.into_iter().map(|file| file.media_file.id).collect();
-        let total = results.len() + ids.len();
         // Keep both the persisted progress and work bounded even with many editions per episode.
-        if total > MAX_EPISODES {
+        if results.len() + ids.len() > MAX_EPISODES {
             return Err(AppError::validation_refused(
                 reasons::BATCH_SELECTION_INVALID,
                 "The selection contains more than 1000 media files",
             ));
         }
-        let mut search = AutomaticSubtitleSearch::default();
-        for id in ids {
+        Ok((
+            results,
+            ids.into_iter()
+                .map(|media_file_id| BatchFile {
+                    title_id: title_id.to_string(),
+                    media_file_id,
+                })
+                .collect(),
+        ))
+    }
+
+    /// The first files of the Wanted list in these libraries, in list order,
+    /// at most one batch's worth. A facet turned off for the instance is
+    /// left out.
+    async fn missing_batch_files(&self, library_ids: &[String]) -> AppResult<Vec<BatchFile>> {
+        let disabled = self.disabled_facets().await?;
+        let repo = self.services.workflow.subtitle_wanted.clone();
+        let mut files = Vec::new();
+        let mut after = None;
+        while files.len() < MAX_EPISODES {
+            let page = repo
+                .list_subtitle_missing_page(
+                    library_ids,
+                    after.as_ref(),
+                    crate::subtitles::missing::SUBTITLE_MISSING_PAGE_MAX,
+                )
+                .await?;
+            let Some(last) = page.last() else {
+                break;
+            };
+            after = Some(crate::subtitles::missing::SubtitleMissingPageCursor::from(
+                &last.row,
+            ));
+            let full = page.len() == crate::subtitles::missing::SUBTITLE_MISSING_PAGE_MAX;
+            files.extend(
+                page.into_iter()
+                    .filter(|entry| {
+                        scryer_domain::MediaFacet::parse(&entry.row.facet)
+                            .is_none_or(|facet| !disabled.contains(&facet))
+                    })
+                    .map(|entry| BatchFile {
+                        title_id: entry.row.title_id,
+                        media_file_id: entry.row.media_file_id,
+                    }),
+            );
+            if !full {
+                break;
+            }
+        }
+        files.truncate(MAX_EPISODES);
+        Ok(files)
+    }
+
+    /// Search each file of a batch in turn, after `results` already known.
+    async fn search_batch_files(
+        &self,
+        actor: &User,
+        kind: &'static str,
+        mut results: Vec<ItemResult>,
+        files: Vec<BatchFile>,
+        run: &mut JobRunRecord,
+        cancel: &tokio_util::sync::CancellationToken,
+    ) -> AppResult<Vec<ItemResult>> {
+        let total = results.len() + files.len();
+        let mut title_ids = files
+            .iter()
+            .map(|file| file.title_id.clone())
+            .collect::<Vec<_>>();
+        title_ids.sort();
+        title_ids.dedup();
+        // Settings and profiles are read once for the batch.
+        let mut search = AutomaticSubtitleSearch {
+            settings: Some(self.subtitle_settings().await?),
+            profiles: Some(
+                crate::subtitles::missing::SubtitleProfileResolver::load(self, &title_ids)
+                    .await?,
+            ),
+            ..Default::default()
+        };
+        for file in files {
+            let BatchFile {
+                title_id,
+                media_file_id: id,
+            } = file;
             let shutdown = self.restore_coordinator().shutdown_workers.clone();
             if shutdown.is_cancelled() {
                 return Err(AppError::temporary_unavailable(
@@ -294,13 +547,13 @@ impl AppUseCase {
             // Do not cancel a file write halfway through. Existing provider deadlines bound each file;
             // shutdown stops the next file and the provider pacing wait below is cancellation-aware.
             let item = self
-                .search_selected_episode_file(actor, title_id, &id, &mut search)
+                .search_selected_file(actor, &title_id, &id, &mut search)
                 .await;
             results.push(match item {
                 Ok(item) => item,
                 Err(error) => ItemResult::failed(id, error),
             });
-            run.progress_json = Some(serde_json::json!({"kind": "episode_subtitle_search", "status": "running", "phase": "running",
+            run.progress_json = Some(serde_json::json!({"kind": kind, "status": "running", "phase": "running",
                 "completed": results.len(), "total": total, "items": results}).to_string());
             run.updated_at = Utc::now();
             // A cancel or pause in effect holds over the work's own write.
@@ -326,7 +579,7 @@ impl AppUseCase {
         Ok(results)
     }
 
-    async fn search_selected_episode_file(
+    async fn search_selected_file(
         &self,
         actor: &User,
         title_id: &str,

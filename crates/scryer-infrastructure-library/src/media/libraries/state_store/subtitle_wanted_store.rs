@@ -31,6 +31,19 @@ impl SubtitleWantedStore {
     }
 }
 
+/// One missing row as the upsert binds it.
+#[derive(Clone)]
+struct MissingWrite {
+    media_file_id: String,
+    title_id: String,
+    library_id: String,
+    facet: String,
+    monitored: bool,
+    sort_title: String,
+    missing: String,
+    due_at: String,
+}
+
 fn placeholders(count: usize) -> String {
     std::iter::repeat_n("{}", count)
         .collect::<Vec<_>>()
@@ -71,14 +84,21 @@ fn missing_from_row(row: &SqlRow) -> AppResult<SubtitleMissingRow> {
     Ok(SubtitleMissingRow {
         media_file_id: row.text("media_file_id")?,
         title_id: row.text("title_id")?,
+        library_id: row.text("library_id")?,
         facet: row.text("facet")?,
         monitored: row.bool("monitored")?,
+        sort_title: row.text("sort_title")?,
         missing,
         due_at: row.timestamp("due_at")?,
     })
 }
 
-const MISSING_COLUMNS: &str = "media_file_id, title_id, facet, monitored, missing_json, due_at";
+const MISSING_COLUMNS: &str =
+    "media_file_id, title_id, library_id, facet, monitored, sort_title, missing_json, due_at";
+
+/// [`MISSING_COLUMNS`] qualified by the `m` alias, for joined reads.
+const MISSING_COLUMNS_M: &str = "m.media_file_id, m.title_id, m.library_id, m.facet, m.monitored,
+     m.sort_title, m.missing_json, m.due_at";
 
 #[async_trait]
 impl SubtitleWantedRepository for SubtitleWantedStore {
@@ -308,14 +328,16 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
         let now = now_text();
         let mut rows = Vec::with_capacity(upserts.len());
         for row in upserts {
-            rows.push((
-                row.media_file_id.clone(),
-                row.title_id.clone(),
-                row.facet.clone(),
-                row.monitored,
-                serde_json::to_string(&row.missing).map_err(json_err)?,
-                due_text(row.due_at),
-            ));
+            rows.push(MissingWrite {
+                media_file_id: row.media_file_id.clone(),
+                title_id: row.title_id.clone(),
+                library_id: row.library_id.clone(),
+                facet: row.facet.clone(),
+                monitored: row.monitored,
+                sort_title: row.sort_title.clone(),
+                missing: serde_json::to_string(&row.missing).map_err(json_err)?,
+                due_at: due_text(row.due_at),
+            });
         }
         let removed = removed.to_vec();
         SqlRuntime::run_in_transaction(
@@ -341,29 +363,32 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                         tx.execute(&sql, &args).await?;
                     }
                     let mut values = Vec::with_capacity(rows.len());
-                    for (media_file_id, title_id, facet, monitored, missing, due_at) in rows {
+                    for row in rows {
                         values.push(vec![
-                            SqlArg::Text(media_file_id),
-                            SqlArg::Text(title_id),
-                            SqlArg::Text(facet),
-                            SqlArg::Bool(monitored),
-                            SqlArg::Text(missing),
-                            tx.timestamp_text_arg(&due_at)?,
+                            SqlArg::Text(row.media_file_id),
+                            SqlArg::Text(row.title_id),
+                            SqlArg::Text(row.library_id),
+                            SqlArg::Text(row.facet),
+                            SqlArg::Bool(row.monitored),
+                            SqlArg::Text(row.sort_title),
+                            SqlArg::Text(row.missing),
+                            tx.timestamp_text_arg(&row.due_at)?,
                             tx.timestamp_text_arg(&now)?,
                         ]);
                     }
                     SqlRuntime::execute_batch_insert(
                         tx,
                         "INSERT INTO subtitle_missing
-                             (media_file_id, title_id, facet, monitored, missing_json, due_at,
-                              updated_at)
-                         VALUES",
-                        7,
+                             (media_file_id, title_id, library_id, facet, monitored, sort_title,
+                              missing_json, due_at, updated_at)",
+                        9,
                         values,
                         "ON CONFLICT (media_file_id) DO UPDATE SET
                              title_id = excluded.title_id,
+                             library_id = excluded.library_id,
                              facet = excluded.facet,
                              monitored = excluded.monitored,
+                             sort_title = excluded.sort_title,
                              missing_json = excluded.missing_json,
                              due_at = excluded.due_at,
                              updated_at = excluded.updated_at",
@@ -411,6 +436,95 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
             .iter()
             .map(missing_from_row)
             .collect()
+    }
+
+    async fn list_subtitle_missing_page(
+        &self,
+        library_ids: &[String],
+        after: Option<&SubtitleMissingPageCursor>,
+        limit: usize,
+    ) -> AppResult<Vec<SubtitleMissingPageRow>> {
+        let mut libraries = library_ids.to_vec();
+        libraries.sort();
+        libraries.dedup();
+        // One library at a time, in id order, so each read walks the page
+        // index in its own order on both stores; a page that ends a library
+        // goes on with the next. Libraries before the cursor's are done.
+        let mut out = Vec::new();
+        for library_id in libraries {
+            if out.len() >= limit {
+                break;
+            }
+            let resume = match after {
+                Some(after) if library_id < after.library_id => continue,
+                Some(after) if library_id == after.library_id => Some(after),
+                _ => None,
+            };
+            let mut args = vec![SqlArg::Text(library_id), SqlArg::Bool(true)];
+            let keyset = match resume {
+                Some(after) => {
+                    args.push(SqlArg::Text(after.sort_title.clone()));
+                    args.push(SqlArg::Text(after.media_file_id.clone()));
+                    "AND (m.sort_title, m.media_file_id) > ({}, {})"
+                }
+                None => "",
+            };
+            let remaining = limit - out.len();
+            args.push(SqlArg::I64(i64::try_from(remaining).unwrap_or(i64::MAX)));
+            // The title and the file are read by key for the page's rows.
+            let sql = format!(
+                "SELECT {MISSING_COLUMNS_M},
+                        COALESCE(t.name, '') AS title_name,
+                        COALESCE(f.file_path, '') AS file_path
+                   FROM subtitle_missing m
+                   LEFT JOIN titles t ON t.id = m.title_id
+                   LEFT JOIN media_files f ON f.id = m.media_file_id
+                  WHERE m.library_id = {{}} AND m.monitored = {{}} {keyset}
+                  ORDER BY m.sort_title, m.media_file_id
+                  LIMIT {{}}"
+            );
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                out.push(SubtitleMissingPageRow {
+                    row: missing_from_row(&row)?,
+                    title_name: row.text("title_name")?,
+                    file_path: row.text("file_path")?,
+                });
+            }
+        }
+        Ok(out)
+    }
+
+    async fn list_subtitle_missing_for_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<SubtitleMissingRow>> {
+        fetch_in(&self.datastore, media_file_ids, |list| {
+            format!("SELECT {MISSING_COLUMNS} FROM subtitle_missing WHERE media_file_id IN ({list})")
+        })
+        .await?
+        .iter()
+        .map(missing_from_row)
+        .collect()
+    }
+
+    async fn count_subtitle_missing(&self, library_ids: &[String]) -> AppResult<i64> {
+        if library_ids.is_empty() {
+            return Ok(0);
+        }
+        let mut args = library_ids
+            .iter()
+            .cloned()
+            .map(SqlArg::Text)
+            .collect::<Vec<_>>();
+        args.push(SqlArg::Bool(true));
+        let sql = format!(
+            "SELECT COUNT(*) AS total FROM subtitle_missing
+              WHERE library_id IN ({}) AND monitored = {{}}",
+            placeholders(library_ids.len())
+        );
+        SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .map_or(Ok(0), |row| row.i64("total"))
     }
 
     async fn set_subtitle_missing_due_at(

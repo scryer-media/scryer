@@ -67,14 +67,17 @@ CREATE INDEX idx_title_subtitle_profiles_profile
     ON title_subtitle_profiles(profile_id);
 
 -- One row per media file that misses a language its title's profile wants.
--- `due_at` is when an automatic search may next look for the file. A row
+-- `sort_title` is the title's name in lower case, for page order. `due_at`
+-- is when an automatic search may next look for the file. A row
 -- whose file or title is gone is removed the next time its title is worked
 -- out.
 CREATE TABLE subtitle_missing (
     media_file_id text PRIMARY KEY NOT NULL,
     title_id text NOT NULL,
+    library_id text NOT NULL,
     facet text NOT NULL,
     monitored boolean NOT NULL,
+    sort_title text NOT NULL,
     missing_json text NOT NULL,
     due_at timestamptz NOT NULL,
     updated_at timestamptz NOT NULL
@@ -84,6 +87,11 @@ CREATE TABLE subtitle_missing (
 -- order, a page at a time.
 CREATE INDEX idx_subtitle_missing_due
     ON subtitle_missing(monitored, facet, due_at, media_file_id);
+
+-- The Wanted page: monitored rows of the libraries a user may manage
+-- subtitles in, by library and then title, a page at a time.
+CREATE INDEX idx_subtitle_missing_page
+    ON subtitle_missing(library_id, monitored, sort_title, media_file_id);
 
 -- Working out one title's rows again.
 CREATE INDEX idx_subtitle_missing_title

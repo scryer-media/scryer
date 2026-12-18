@@ -109,6 +109,40 @@ impl From<&SubtitleMissingRow> for SubtitleMissingCursor {
     }
 }
 
+/// Where a page of the Wanted list continues: after this row, in library,
+/// title and file order.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SubtitleMissingPageCursor {
+    pub library_id: String,
+    pub sort_title: String,
+    pub media_file_id: String,
+}
+
+impl From<&SubtitleMissingRow> for SubtitleMissingPageCursor {
+    fn from(row: &SubtitleMissingRow) -> Self {
+        Self {
+            library_id: row.library_id.clone(),
+            sort_title: row.sort_title.clone(),
+            media_file_id: row.media_file_id.clone(),
+        }
+    }
+}
+
+/// One row of the Wanted list with what the page shows beside it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SubtitleMissingPageRow {
+    pub row: SubtitleMissingRow,
+    /// The title's name as the catalog holds it.
+    pub title_name: String,
+    /// The media file's stored path.
+    pub file_path: String,
+}
+
+/// The order key of a title on the Wanted page.
+pub(crate) fn subtitle_missing_sort_title(name: &str) -> String {
+    name.trim().to_lowercase()
+}
+
 /// A rebuild asked for and not finished: every title, or one library's.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SubtitleMissingRebuild {
@@ -877,6 +911,129 @@ impl InMemorySubtitleWantedRepository {
     }
 }
 
+/// Most rows one page of the Wanted list returns.
+pub const SUBTITLE_MISSING_PAGE_MAX: usize = 200;
+
+/// A page of the Wanted list and where the next one starts.
+#[derive(Clone, Debug, Default)]
+pub struct SubtitleMissingPage {
+    pub rows: Vec<SubtitleMissingPageRow>,
+    /// The cursor of the next page, when this one was full.
+    pub next_cursor: Option<String>,
+}
+
+/// The cursor a client sends back for the page after `row`.
+pub(crate) fn encode_missing_cursor(row: &SubtitleMissingRow) -> String {
+    use base64::Engine as _;
+    let cursor = SubtitleMissingPageCursor::from(row);
+    base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .encode(serde_json::to_vec(&cursor).unwrap_or_default())
+}
+
+/// A cursor a client sent back, refused when the server did not make it.
+pub(crate) fn decode_missing_cursor(text: &str) -> AppResult<SubtitleMissingPageCursor> {
+    use base64::Engine as _;
+    base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(text.trim())
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .ok_or_else(|| {
+            AppError::validation_refused(
+                crate::error_reasons::subtitles::MISSING_CURSOR_INVALID,
+                "The page cursor is not valid",
+            )
+        })
+}
+
+impl AppUseCase {
+    /// The libraries `actor` may manage subtitles in, of `facets` (every
+    /// facet when empty), narrowed to `library_ids` when any are given. Read
+    /// once per request: the libraries and the actor's grants.
+    pub(crate) async fn subtitle_managed_library_ids(
+        &self,
+        actor: &scryer_domain::User,
+        facets: &[scryer_domain::MediaFacet],
+        library_ids: &[String],
+    ) -> AppResult<Vec<String>> {
+        let libraries = self.services.catalog.libraries.list(None).await?;
+        let authorization = self.authorization_for_actor(actor).await?;
+        let requested = library_ids
+            .iter()
+            .map(|id| id.trim())
+            .filter(|id| !id.is_empty())
+            .collect::<HashSet<_>>();
+        let mut ids = libraries
+            .into_iter()
+            .filter(|library| facets.is_empty() || facets.contains(&library.facet))
+            .filter(|library| requested.is_empty() || requested.contains(library.id.as_str()))
+            .filter(|library| {
+                crate::authorization::effective_library_permission(
+                    &authorization,
+                    &library.id,
+                    scryer_domain::LibraryPermission::ManageSubtitles,
+                )
+            })
+            .map(|library| library.id)
+            .collect::<Vec<_>>();
+        ids.sort();
+        Ok(ids)
+    }
+
+    /// A page of the files missing a subtitle in the libraries `actor` may
+    /// manage subtitles in: monitored files, by library, title and file.
+    pub async fn list_subtitle_missing_page(
+        &self,
+        actor: &scryer_domain::User,
+        facets: &[scryer_domain::MediaFacet],
+        library_ids: &[String],
+        after: Option<&str>,
+        limit: usize,
+    ) -> AppResult<SubtitleMissingPage> {
+        let after = after
+            .filter(|text| !text.trim().is_empty())
+            .map(decode_missing_cursor)
+            .transpose()?;
+        let libraries = self
+            .subtitle_managed_library_ids(actor, facets, library_ids)
+            .await?;
+        let limit = limit.clamp(1, SUBTITLE_MISSING_PAGE_MAX);
+        if libraries.is_empty() {
+            return Ok(SubtitleMissingPage::default());
+        }
+        // One row past the page says whether another page follows.
+        let mut rows = self
+            .services
+            .workflow
+            .subtitle_wanted
+            .list_subtitle_missing_page(&libraries, after.as_ref(), limit + 1)
+            .await?;
+        let more = rows.len() > limit;
+        rows.truncate(limit);
+        let next_cursor = more
+            .then(|| rows.last().map(|last| encode_missing_cursor(&last.row)))
+            .flatten();
+        Ok(SubtitleMissingPage { rows, next_cursor })
+    }
+
+    /// How many monitored files miss a subtitle in the libraries `actor` may
+    /// manage subtitles in.
+    pub async fn count_subtitle_missing(
+        &self,
+        actor: &scryer_domain::User,
+        facets: &[scryer_domain::MediaFacet],
+        library_ids: &[String],
+    ) -> AppResult<i64> {
+        let libraries = self
+            .subtitle_managed_library_ids(actor, facets, library_ids)
+            .await?;
+        self.services
+            .workflow
+            .subtitle_wanted
+            .count_subtitle_missing(&libraries)
+            .await
+    }
+}
+
 /// The key a rebuild is stored under: every title, or one library's.
 pub fn rebuild_scope(library_id: Option<&str>) -> String {
     library_id.map_or_else(|| "all".to_string(), |id| format!("library:{id}"))
@@ -1077,6 +1234,70 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
         rows.sort_by(|a, b| (a.due_at, &a.media_file_id).cmp(&(b.due_at, &b.media_file_id)));
         rows.truncate(limit);
         Ok(rows)
+    }
+
+    async fn list_subtitle_missing_page(
+        &self,
+        library_ids: &[String],
+        after: Option<&SubtitleMissingPageCursor>,
+        limit: usize,
+    ) -> AppResult<Vec<SubtitleMissingPageRow>> {
+        let key = |row: &SubtitleMissingRow| {
+            (
+                row.library_id.clone(),
+                row.sort_title.clone(),
+                row.media_file_id.clone(),
+            )
+        };
+        let mut rows = self
+            .state()
+            .missing
+            .values()
+            .filter(|row| row.monitored && library_ids.contains(&row.library_id))
+            .filter(|row| {
+                after.is_none_or(|after| {
+                    key(row)
+                        > (
+                            after.library_id.clone(),
+                            after.sort_title.clone(),
+                            after.media_file_id.clone(),
+                        )
+                })
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        rows.sort_by_key(key);
+        rows.truncate(limit);
+        // The test double holds no catalog: the sort key stands in for the
+        // name, and the file id for its path.
+        Ok(rows
+            .into_iter()
+            .map(|row| SubtitleMissingPageRow {
+                title_name: row.sort_title.clone(),
+                file_path: row.media_file_id.clone(),
+                row,
+            })
+            .collect())
+    }
+
+    async fn list_subtitle_missing_for_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<SubtitleMissingRow>> {
+        let state = self.state();
+        Ok(media_file_ids
+            .iter()
+            .filter_map(|id| state.missing.get(id).cloned())
+            .collect())
+    }
+
+    async fn count_subtitle_missing(&self, library_ids: &[String]) -> AppResult<i64> {
+        Ok(self
+            .state()
+            .missing
+            .values()
+            .filter(|row| row.monitored && library_ids.contains(&row.library_id))
+            .count() as i64)
     }
 
     async fn set_subtitle_missing_due_at(

@@ -17047,6 +17047,22 @@ pub trait SubtitleWantedRepository: Send + Sync {
         after: Option<&crate::subtitles::missing::SubtitleMissingCursor>,
         limit: usize,
     ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingRow>>;
+    /// Monitored rows of `library_ids` in library, title and file order,
+    /// after `after`, at most `limit`, each with its title's name and its
+    /// file's path.
+    async fn list_subtitle_missing_page(
+        &self,
+        library_ids: &[String],
+        after: Option<&crate::subtitles::missing::SubtitleMissingPageCursor>,
+        limit: usize,
+    ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingPageRow>>;
+    /// The stored rows of these media files.
+    async fn list_subtitle_missing_for_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingRow>>;
+    /// How many monitored rows `library_ids` hold.
+    async fn count_subtitle_missing(&self, library_ids: &[String]) -> AppResult<i64>;
     /// Move one row's due time, when the row exists.
     async fn set_subtitle_missing_due_at(
         &self,

@@ -5485,6 +5485,9 @@ pub mod subtitles {
     pub const PROFILE_NAME_TAKEN: &str = "SUBTITLES_PROFILE_NAME_TAKEN";
     /// The profile's cutoff names a language the profile does not list.
     pub const PROFILE_CUTOFF_NOT_IN_PROFILE: &str = "SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE";
+    /// The cursor of a page of files missing a subtitle is not one the
+    /// server handed out.
+    pub const MISSING_CURSOR_INVALID: &str = "SUBTITLES_MISSING_CURSOR_INVALID";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BATCH_SELECTION_INVALID,
@@ -5524,6 +5527,7 @@ pub mod subtitles {
         PROFILE_NAME_REQUIRED,
         PROFILE_NAME_TAKEN,
         PROFILE_CUTOFF_NOT_IN_PROFILE,
+        MISSING_CURSOR_INVALID,
     ];
 }
 

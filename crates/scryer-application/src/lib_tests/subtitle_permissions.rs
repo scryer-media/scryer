@@ -2995,8 +2995,10 @@ async fn the_repair_pass_removes_rows_of_a_title_that_is_gone() {
     let orphan = crate::subtitles::missing::SubtitleMissingRow {
         media_file_id: "file-gone".to_string(),
         title_id: "title-gone".to_string(),
+        library_id: "library-gone".to_string(),
         facet: "movie".to_string(),
         monitored: true,
+        sort_title: "gone".to_string(),
         missing: vec![wanted("swe")],
         due_at: crate::subtitles::missing::due_now(),
     };
