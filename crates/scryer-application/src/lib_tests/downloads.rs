@@ -23570,19 +23570,203 @@ async fn a_stored_import_blocked_download_is_released_after_a_restart() {
         true,
     )
     .await;
-    list_client_without_the_job(&fixture, tracker, true).await;
+    let tracker = list_client_without_the_job(&fixture, tracker, true).await;
     assert!(
         !fixture.went_missing().await,
         "no recorded folder: left alone"
     );
-    assert_eq!(
+    let reads = || {
         fixture
             .download_submissions
             .import_blocked_reads
-            .load(std::sync::atomic::Ordering::SeqCst),
-        2,
-        "one read per full listing"
+            .load(std::sync::atomic::Ordering::SeqCst)
+    };
+    assert_eq!(
+        reads(),
+        1,
+        "a sweep that found nothing left to check is not read again"
     );
+
+    // The tracker letting go of a download that is not settled wakes the
+    // sweep: the next full listing reads the rows again.
+    let mut tracker = tracker;
+    let (_job_root, job) = downloads_folder_with_the_job();
+    tracker.insert_for_tests(import_blocked_tracked_download(&fixture, &job));
+    tracker.stop_tracking_download(fixture.download_id);
+    let tracker = list_client_without_the_job(&fixture, tracker, true).await;
+    assert_eq!(reads(), 2);
+    list_client_without_the_job(&fixture, tracker, true).await;
+    assert_eq!(reads(), 2, "and stops again once it found nothing");
+}
+
+/// A job folder beside another, so its parent still lists an entry once the
+/// job folder is removed.
+fn downloads_folder_with_the_job() -> (tempfile::TempDir, std::path::PathBuf) {
+    let root = tempfile::tempdir().expect("tempdir");
+    std::fs::create_dir(root.path().join("Fixture.Other.Job")).expect("create neighbour");
+    let job = root.path().join("Fixture.Blocked.Job");
+    std::fs::create_dir(&job).expect("create job folder");
+    (root, job)
+}
+
+/// A stored import-blocked download whose folder was still there is checked
+/// again, but not before the recheck interval has passed since the last
+/// check. Its folder then gone, it is released.
+#[tokio::test]
+async fn a_stored_import_blocked_download_is_checked_again_after_the_recheck_interval() {
+    let (_root, job) = downloads_folder_with_the_job();
+    let fixture = seed_grabbed_movie_download(TrackedDownloadState::ImportBlocked, None).await;
+    store_import_blocked_submission(&fixture, Some(&job)).await;
+
+    let tracker = list_client_without_the_job(
+        &fixture,
+        crate::tracked_downloads::TrackedDownloadService::new(),
+        true,
+    )
+    .await;
+    assert!(!fixture.went_missing().await, "its files are still there");
+
+    std::fs::remove_dir(&job).expect("remove the job folder");
+    let mut tracker = list_client_without_the_job(&fixture, tracker, true).await;
+    assert!(
+        !fixture.went_missing().await,
+        "not checked again within the interval"
+    );
+
+    tracker.age_import_blocked_checks_for_tests(
+        crate::tracked_downloads::TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL,
+    );
+    list_client_without_the_job(&fixture, tracker, true).await;
+    assert!(fixture.went_missing().await, "checked again and released");
+}
+
+/// The same for an import-blocked download the tracker holds: its folder is
+/// checked again once the interval has passed, and its scope then released.
+#[tokio::test]
+async fn a_tracked_import_blocked_download_is_checked_again_after_the_recheck_interval() {
+    let (_root, job) = downloads_folder_with_the_job();
+    let fixture = seed_grabbed_movie_download(TrackedDownloadState::ImportBlocked, None).await;
+    let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+    tracker.insert_for_tests(import_blocked_tracked_download(&fixture, &job));
+
+    let tracker = list_client_without_the_job(&fixture, tracker, true).await;
+    assert!(!fixture.went_missing().await, "its files are still there");
+
+    std::fs::remove_dir(&job).expect("remove the job folder");
+    let mut tracker = list_client_without_the_job(&fixture, tracker, true).await;
+    assert!(
+        !fixture.went_missing().await,
+        "not checked again within the interval"
+    );
+    assert_eq!(
+        tracker
+            .get_by_download_id(fixture.download_id)
+            .expect("the row stays cached")
+            .state,
+        TrackedDownloadState::ImportBlocked
+    );
+
+    tracker.age_import_blocked_checks_for_tests(
+        crate::tracked_downloads::TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL,
+    );
+    let tracker = list_client_without_the_job(&fixture, tracker, true).await;
+    assert!(fixture.went_missing().await, "checked again and released");
+    assert_eq!(
+        tracker
+            .get_by_download_id(fixture.download_id)
+            .expect("the row stays cached")
+            .state,
+        TrackedDownloadState::Missing
+    );
+}
+
+/// The tracker letting go of a download that is not settled, in any state,
+/// wakes an idle stored-row sweep: its stored row may still be
+/// import-blocked. Letting go of a settled one does not.
+#[tokio::test]
+async fn letting_go_of_an_unsettled_download_wakes_the_stored_row_sweep() {
+    let (_root, job) = downloads_folder_with_the_job();
+    let fixture = seed_grabbed_movie_download(TrackedDownloadState::ImportBlocked, None).await;
+    for (state, wakes) in [
+        (TrackedDownloadState::ImportBlocked, true),
+        (TrackedDownloadState::ImportPending, true),
+        (TrackedDownloadState::Downloading, true),
+        (TrackedDownloadState::Imported, false),
+        (TrackedDownloadState::Failed, false),
+    ] {
+        let mut tracked = import_blocked_tracked_download(&fixture, &job);
+        tracked.state = state;
+        let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+        tracker.insert_for_tests(tracked);
+        tracker.import_blocked_sweep_idle = true;
+        tracker.stop_tracking_download(fixture.download_id);
+        assert_eq!(tracker.import_blocked_sweep_idle, !wakes, "{state:?}");
+    }
+}
+
+/// A download the tracker lets go of while a sweep is part-way through its
+/// pages, whose stored row sits on a page already passed, is not lost: that
+/// sweep does not end idle, and the next one releases it.
+#[tokio::test]
+async fn a_download_let_go_during_a_paged_sweep_is_swept_next_time() {
+    let (_root, job) = downloads_folder_with_the_job();
+    let fixture = seed_grabbed_movie_download(TrackedDownloadState::ImportBlocked, None).await;
+    assert!(
+        !fixture.download_id.to_string().starts_with("ffffffff"),
+        "the fixture row sorts before the filler rows"
+    );
+    store_import_blocked_submission(&fixture, Some(&job)).await;
+    // Filler rows after it, with no recorded folder: never acted on. Together
+    // they fill the first page and spill one row onto a second.
+    for index in 0..crate::IMPORT_BLOCKED_SUBMISSIONS_PER_PASS {
+        let download_id = scryer_domain::download_identity::DownloadId::parse(&format!(
+            "ffffffff-0000-4000-8000-{index:012}"
+        ))
+        .expect("filler download id");
+        let source = ClientJobLocator::new(
+            Some(fixture.client_id.as_str()),
+            "nzbget",
+            &format!("fixture-filler-{index}"),
+        );
+        fixture
+            .download_submissions
+            .update_tracked_state(&source, "import_blocked")
+            .await
+            .expect("store the filler state");
+        fixture
+            .download_submissions
+            .import_blocked_submissions
+            .lock()
+            .await
+            .push(crate::ImportBlockedSubmission {
+                download_id,
+                source,
+                output_dir: None,
+            });
+    }
+    let mut tracker = crate::tracked_downloads::TrackedDownloadService::new();
+    tracker.insert_for_tests(import_blocked_tracked_download(&fixture, &job));
+
+    // First page: the fixture row is the tracker's, so the sweep skips it.
+    let mut tracker = list_client_without_the_job(&fixture, tracker, true).await;
+    assert!(
+        tracker.import_blocked_sweep_after.is_some(),
+        "a second page follows"
+    );
+
+    // The tracker lets go of it, and its folder goes.
+    tracker.stop_tracking_download(fixture.download_id);
+    std::fs::remove_dir(&job).expect("remove the job folder");
+
+    // Second page ends the sweep; it must not end idle.
+    let tracker = list_client_without_the_job(&fixture, tracker, true).await;
+    assert!(tracker.import_blocked_sweep_after.is_none());
+    assert!(!tracker.import_blocked_sweep_idle);
+    assert!(!fixture.went_missing().await);
+
+    // The next sweep reaches the row and releases it.
+    list_client_without_the_job(&fixture, tracker, true).await;
+    assert!(fixture.went_missing().await, "released by the next sweep");
 }
 
 /// A folder is gone only when it is known to be gone: its parent must list

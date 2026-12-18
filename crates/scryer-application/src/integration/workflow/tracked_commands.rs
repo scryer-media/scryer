@@ -2000,9 +2000,16 @@ async fn release_absent_import_blocked_downloads(
 ///
 /// One bounded read per full listing, paged by download id so every row is
 /// reached in turn. A row whose client answered this listing in full without
-/// it, and whose import request recorded a folder, has that folder checked
-/// once per process: at most two filesystem reads. A gone folder takes the
+/// it, and whose import request recorded a folder, has that folder checked at
+/// most once per [`TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL`]:
+/// at most two filesystem reads each time. A gone folder takes the
 /// vanished-download exit. A row with no recorded folder is left alone.
+///
+/// When a whole sweep meets no row it may act on later, the next listing does
+/// not read the rows again until the tracker lets go of a download that is not
+/// settled.
+///
+/// [`TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL`]: crate::tracked_downloads::TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL
 async fn release_untracked_import_blocked_submissions(
     app: &AppUseCase,
     runtime: &mut TrackedDownloadRuntimeState,
@@ -2015,6 +2022,12 @@ async fn release_untracked_import_blocked_submissions(
     }
     let limit = crate::IMPORT_BLOCKED_SUBMISSIONS_PER_PASS;
     let after = runtime.tracker.import_blocked_sweep_after;
+    if after.is_none() {
+        if runtime.tracker.import_blocked_sweep_idle {
+            return;
+        }
+        runtime.tracker.import_blocked_sweep_pending = Some(false);
+    }
     let submissions = match app
         .services
         .workflow
@@ -2028,38 +2041,37 @@ async fn release_untracked_import_blocked_submissions(
             return;
         }
     };
-    runtime.tracker.import_blocked_sweep_after = if submissions.len() < limit {
+    let sweep_complete = submissions.len() < limit;
+    runtime.tracker.import_blocked_sweep_after = if sweep_complete {
         None
     } else {
         submissions.last().map(|submission| submission.download_id)
     };
-    if submissions.is_empty() {
-        return;
-    }
     let listed_jobs = items
         .iter()
         .map(|item| listed_job_key(&item.client_id, &item.download_client_item_id))
         .collect::<HashSet<_>>();
+    let now = Utc::now();
+    let recheck = crate::tracked_downloads::TrackedDownloadService::IMPORT_BLOCKED_RECHECK_INTERVAL;
     let mut left_client = Vec::new();
     let mut without_folder = 0usize;
+    // Whether this page holds a row a later sweep may act on.
+    let mut left_to_check = false;
     for submission in submissions {
+        // Never acted on: no client to answer for it, a client type left
+        // out, or a download the tracker holds (it rings the sweep if it
+        // lets go of one still import-blocked).
         let Some(client_id) = submission.source.client_id.as_deref() else {
             continue;
         };
-        if !authoritative_client_ids.contains(client_id)
-            || crate::tracked_downloads::tracked_client_type_is_excluded(
-                &submission.source.client_type,
-                excluded_client_types,
-            )
-            || listed_jobs.contains(&listed_job_key(client_id, &submission.source.item_id))
+        if crate::tracked_downloads::tracked_client_type_is_excluded(
+            &submission.source.client_type,
+            excluded_client_types,
+        ) || listed_jobs.contains(&listed_job_key(client_id, &submission.source.item_id))
             || runtime
                 .tracker
                 .get_by_download_id(submission.download_id)
                 .is_some()
-            || runtime
-                .tracker
-                .untracked_import_blocked_checked
-                .contains(&submission.download_id)
         {
             continue;
         }
@@ -2067,22 +2079,46 @@ async fn release_untracked_import_blocked_submissions(
             without_folder += 1;
             continue;
         };
+        if !authoritative_client_ids.contains(client_id)
+            || runtime
+                .tracker
+                .untracked_import_blocked_checked
+                .get(&submission.download_id)
+                .is_some_and(|checked_at| now - *checked_at < recheck)
+        {
+            left_to_check = true;
+            continue;
+        }
         let checked = &mut runtime.tracker.untracked_import_blocked_checked;
         if checked.len()
             >= crate::tracked_downloads::TrackedDownloadService::UNTRACKED_IMPORT_BLOCKED_CHECKED_CAP
         {
-            checked.clear();
+            checked.retain(|_, checked_at| now - *checked_at < recheck);
+            if checked.len()
+                >= crate::tracked_downloads::TrackedDownloadService::UNTRACKED_IMPORT_BLOCKED_CHECKED_CAP
+            {
+                checked.clear();
+            }
         }
-        checked.insert(submission.download_id);
-        if output_dir_is_gone(dir).await
-            && release_vanished_import_blocked(app, &submission.source).await
-            && let Some(key) =
-                crate::import::archive_extraction::DownloadExtractionKey::for_source(
-                    &submission.source,
-                )
+        checked.insert(submission.download_id, now);
+        if !(output_dir_is_gone(dir).await
+            && release_vanished_import_blocked(app, &submission.source).await)
+        {
+            left_to_check = true;
+            continue;
+        }
+        if let Some(key) =
+            crate::import::archive_extraction::DownloadExtractionKey::for_source(&submission.source)
         {
             left_client.push(key);
         }
+    }
+    if let Some(pending) = runtime.tracker.import_blocked_sweep_pending.as_mut() {
+        *pending |= left_to_check;
+    }
+    if sweep_complete {
+        runtime.tracker.import_blocked_sweep_idle =
+            runtime.tracker.import_blocked_sweep_pending.take() == Some(false);
     }
     if without_folder > 0 {
         tracing::debug!(
