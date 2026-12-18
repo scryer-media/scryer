@@ -95,6 +95,8 @@ export function SettingsSubtitleProfilesSection({
     profiles.find((profile) => profile.libraryIds.includes(libraryId))?.id ??
     defaultProfile?.id ??
     "default";
+  // A library is a choice offered here: those of a facet the user hides or
+  // the instance turns off are left out, as `useFacets()` merges both.
   const visibleLibraries = filter(libraries, (library) => library.facet);
 
   return (
