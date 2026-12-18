@@ -564,19 +564,16 @@ export function ManualImportDialog({
 
   const skipSelectedRows = React.useCallback(() => {
     const rows = rowsForBulkAction(files, selectedRows);
-    setMappings(
-      (previous) => afterSkippingRows(previous, rows, UNASSIGNED).mappings,
-    );
+    const skipped = afterSkippingRows(mappings, rows, UNASSIGNED);
+    setMappings(skipped.mappings);
     setDiscSelections((previous) => {
       if (!rows.some((row) => previous[row.candidateId])) return previous;
       const next = { ...previous };
       for (const row of rows) delete next[row.candidateId];
       return next;
     });
-    // The skipped rows have nothing left to queue; keeping them selected
-    // would leave the Queue button at zero.
-    setSelectedRows(new Set<string>());
-  }, [files, selectedRows]);
+    setSelectedRows(skipped.selected);
+  }, [files, mappings, selectedRows]);
 
   // A disc's target comes from its own disc selection, so the shared target
   // leaves disc rows as they are.
