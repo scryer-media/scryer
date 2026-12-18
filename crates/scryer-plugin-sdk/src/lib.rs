@@ -1057,7 +1057,8 @@ pub struct SubtitleCapabilities {
     /// repairs recognition errors in a text subtitle. Added in SDK 3.23.0.
     #[serde(default)]
     pub supports_text_cleanup: bool,
-    /// The languages cleanup has rules for, as ISO 639-2/B codes. Empty with
+    /// The languages cleanup has rules for, in the codes subtitle search uses
+    /// (see [`SubtitlePluginSearchRequest::languages`]). Empty with
     /// `supports_text_cleanup` means the plugin takes any language.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub text_cleanup_languages: Vec<String>,
@@ -1130,8 +1131,9 @@ pub struct PluginResource {
     pub blake3: String,
     /// The file's exact size in bytes.
     pub size_bytes: u64,
-    /// The languages this resource serves, as ISO 639-2/B codes (`eng`,
-    /// `fre`). Empty means every request needs it.
+    /// The languages this resource serves, in the codes subtitle search uses:
+    /// three-letter ISO 639-2/T where one exists (`eng`, `fra`, `deu`), plus
+    /// Scryer's own `pob`, `zht` and `ea`. Empty means every request needs it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub languages: Vec<String>,
 }
@@ -1197,7 +1199,8 @@ impl PluginResource {
         Ok(())
     }
 
-    /// Whether this resource serves a request in `language` (ISO 639-2/B).
+    /// Whether this resource serves a request in `language`, a code as
+    /// subtitle search uses it.
     pub fn serves_language(&self, language: &str) -> bool {
         self.languages.is_empty()
             || self
@@ -2211,7 +2214,8 @@ pub struct SubtitlePluginCleanupRequest {
     pub content_base64: String,
     /// The subtitle format, for example `srt`.
     pub format: String,
-    /// The subtitle's language, ISO 639-2/B.
+    /// The subtitle's language, a code as subtitle search uses it (`eng`,
+    /// `fra`, `pob`).
     pub language: String,
     #[serde(default)]
     pub source: SubtitleCleanupSource,
@@ -6641,7 +6645,7 @@ mod generator_contract_tests {
     #[test]
     fn a_vobsub_input_names_its_header_file() {
         let request: SubtitlePluginGenerateRequest = serde_json::from_str(
-            r#"{"media_kind":"movie","input":{"path":"/input/track.spu","mime_type":"application/octet-stream","duration_seconds":60,"size_bytes":10,"checksum":"x","kind":"image_subtitle_stream","image_codec":"vobsub","codec_header_path":"/input/track.idx","codec_header_size_bytes":400,"track":{"language":"fre","forced":true}},"languages":["fre"],"resources":[{"id":"fra.traineddata","path":"/resources/fra.traineddata","size_bytes":5,"blake3":"aa"}]}"#,
+            r#"{"media_kind":"movie","input":{"path":"/input/track.spu","mime_type":"application/octet-stream","duration_seconds":60,"size_bytes":10,"checksum":"x","kind":"image_subtitle_stream","image_codec":"vobsub","codec_header_path":"/input/track.idx","codec_header_size_bytes":400,"track":{"language":"fra","forced":true}},"languages":["fra"],"resources":[{"id":"fra.traineddata","path":"/resources/fra.traineddata","size_bytes":5,"blake3":"aa"}]}"#,
         )
         .unwrap();
         assert_eq!(request.input.image_codec, Some(SubtitleImageCodec::Vobsub));
@@ -6671,8 +6675,8 @@ mod generator_contract_tests {
     fn a_resource_without_languages_serves_every_request() {
         let mut shared = model("m");
         shared.languages.clear();
-        assert!(shared.serves_language("fre"));
+        assert!(shared.serves_language("fra"));
         assert!(model("m").serves_language("ENG"));
-        assert!(!model("m").serves_language("fre"));
+        assert!(!model("m").serves_language("fra"));
     }
 }

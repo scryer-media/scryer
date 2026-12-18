@@ -2139,7 +2139,7 @@
           "default": false
         },
         "text_cleanup_languages": {
-          "description": "The languages cleanup has rules for, as ISO 639-2/B codes. Empty with\n`supports_text_cleanup` means the plugin takes any language.",
+          "description": "The languages cleanup has rules for, in the codes subtitle search uses\n(see [`SubtitlePluginSearchRequest::languages`]). Empty with\n`supports_text_cleanup` means the plugin takes any language.",
           "type": "array",
           "items": {
             "type": "string"
@@ -2303,7 +2303,7 @@
           "minimum": 0
         },
         "languages": {
-          "description": "The languages this resource serves, as ISO 639-2/B codes (`eng`,\n`fre`). Empty means every request needs it.",
+          "description": "The languages this resource serves, in the codes subtitle search uses:\nthree-letter ISO 639-2/T where one exists (`eng`, `fra`, `deu`), plus\nScryer's own `pob`, `zht` and `ea`. Empty means every request needs it.",
           "type": "array",
           "items": {
             "type": "string"
@@ -7260,7 +7260,7 @@
           "type": "string"
         },
         "language": {
-          "description": "The subtitle's language, ISO 639-2/B.",
+          "description": "The subtitle's language, a code as subtitle search uses it (`eng`,\n`fra`, `pob`).",
           "type": "string"
         },
         "source": {
