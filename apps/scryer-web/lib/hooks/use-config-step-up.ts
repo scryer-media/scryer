@@ -9,7 +9,6 @@ import {
   oidcStepUpOfferQuery,
 } from "@/lib/graphql/queries";
 import {
-  completeOidcStepUpMutation,
   mfaVerifyStepUpMutation,
   startOidcStepUpMutation,
 } from "@/lib/graphql/mutations";
@@ -32,26 +31,22 @@ import type {
 
 const CONFIG_STEP_UP_EXPIRY_LEEWAY_MS = 1_000;
 
-/** The confirmation code or refusal the single sign-on callback left in the
- *  address, removed from it once read. */
-function takeSingleSignOnStepUpResult(): {
-  code: string | null;
-  refusal: string | null;
-} {
-  if (typeof window === "undefined") return { code: null, refusal: null };
-  const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+/** The refusal the single sign-on callback left in the address, removed
+ *  from it once read. A confirmation that went through comes back through
+ *  the sign-in page as a new session, which carries it. */
+function takeSingleSignOnStepUpRefusal(): string | null {
+  if (typeof window === "undefined") return null;
   const query = new URLSearchParams(window.location.search);
-  const code = fragment.get("oidc_step_up");
   const refusal = query.get("oidc_error");
-  if (!code && !refusal) return { code: null, refusal: null };
+  if (!refusal) return null;
   query.delete("oidc_error");
   const search = query.toString();
   window.history.replaceState(
     window.history.state,
     "",
-    `${window.location.pathname}${search ? `?${search}` : ""}`,
+    `${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`,
   );
-  return { code, refusal };
+  return refusal;
 }
 
 function configStepUpExpiresAt(token: string | null): number | null {
@@ -360,40 +355,11 @@ export function useConfigStepUp({
       return;
     }
     singleSignOnResultRead.current = true;
-    const { code, refusal } = takeSingleSignOnStepUpResult();
+    const refusal = takeSingleSignOnStepUpRefusal();
     if (refusal) {
       setGlobalStatus(t(oidcRefusalKey(refusal)), { level: "ERROR" });
-      return;
     }
-    if (!code) {
-      return;
-    }
-    void (async () => {
-      const result = await backendClient
-        .mutation<{
-          completeOidcStepUp?: { token: string; user: AuthUser | null } | null;
-        }>(completeOidcStepUpMutation, { code })
-        .toPromise();
-      if (result.error || !result.data?.completeOidcStepUp) {
-        setGlobalStatus(
-          userFacingGraphQlErrorMessage(
-            result.error,
-            t("settings.mfaStepUpFailed"),
-            t,
-          ),
-          { level: "ERROR" },
-        );
-        return;
-      }
-      adoptSession(
-        result.data.completeOidcStepUp.token,
-        result.data.completeOidcStepUp.user,
-      );
-      setSettingsStepUpForced(false);
-      setConfigStepUpNow(Date.now());
-      setGlobalStatus(t("settings.mfaStepUpVerified"));
-    })();
-  }, [adoptSession, authToken, setGlobalStatus, t]);
+  }, [authToken, setGlobalStatus, t]);
 
   useEffect(() => {
     if (!configStepUpFresh) {

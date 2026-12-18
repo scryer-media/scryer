@@ -4042,9 +4042,3 @@ export const startOidcClaimMutation = `mutation StartOidcClaim($token: String!) 
 export const startOidcStepUpMutation = `mutation StartOidcStepUp($returnTo: String) {
   startOidcStepUp(returnTo: $returnTo)
 }`;
-
-export const completeOidcStepUpMutation = `mutation CompleteOidcStepUp($code: String!) {
-  completeOidcStepUp(code: $code) {
-${LOGIN_PAYLOAD_FIELDS}
-  }
-}`;

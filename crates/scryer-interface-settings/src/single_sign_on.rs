@@ -7,8 +7,8 @@ use scryer_application::{LoginVerificationMethod, LoginVerificationRequirement};
 use scryer_interface_core::{
     account_security_actor_from_ctx, actor_from_ctx, app_from_ctx, auth_runtime_from_ctx,
     default_persist_session_from_ctx, interactive_session_actor_from_ctx,
-    login_verification_required_gql_error, mfa_verification_from_ctx, oidc_code_binding_from_ctx,
-    persist_session_or_default, require_config_app_permission, to_gql_error,
+    login_verification_required_gql_error, oidc_code_binding_from_ctx, persist_session_or_default,
+    require_config_app_permission, to_gql_error,
 };
 use scryer_interface_media::types::*;
 
@@ -202,7 +202,7 @@ impl SingleSignOnMutations {
         Ok(OidcClaimLinkPayload { url, expires_at })
     }
 
-    /// Trades the one-time code from the single sign-on callback for a session, asking for Scryer's second factor when the provider settings require it. Works only in the browser that finished signing in at the provider, which holds its binding cookie.
+    /// Trades the one-time code from the single sign-on callback for a session, asking for Scryer's second factor when the provider settings require it. Works only in the browser that finished signing in at the provider, which holds its binding cookie. A code from a confirmation started with `startOidcStepUp` gives a session with a fresh step-up window.
     async fn complete_oidc_sign_in(
         &self,
         ctx: &Context<'_>,
@@ -222,6 +222,7 @@ impl SingleSignOnMutations {
             .map_err(to_gql_error)?;
         let user = signed_in.user;
         let auth_session_version = signed_in.auth_session_version;
+        let confirmed_until = signed_in.confirmed_until;
         match app
             .login_verification_requirement(
                 &user,
@@ -239,7 +240,7 @@ impl SingleSignOnMutations {
                     &app,
                     user,
                     satisfied.mfa_verified_until,
-                    None,
+                    confirmed_until,
                     persist_session,
                     Some(&auth_session_version),
                     SessionIssue::SignIn,
@@ -298,7 +299,7 @@ impl SingleSignOnMutations {
         app.start_oidc_link(&actor).await.map_err(to_gql_error)
     }
 
-    /// Returns a ticket for `/auth/oidc/start?ticket=` that confirms a protected change by signing in again at the provider, then returns to `returnTo`.
+    /// Returns a ticket for `/auth/oidc/start?ticket=` that confirms a protected change by signing in again at the provider. The callback opens the sign-in page with a one-time code for `completeOidcSignIn` and `returnTo` as its `return_to`.
     async fn start_oidc_step_up(
         &self,
         ctx: &Context<'_>,
@@ -310,31 +311,6 @@ impl SingleSignOnMutations {
         app.start_oidc_step_up(&actor, return_to.as_deref())
             .await
             .map_err(to_gql_error)
-    }
-
-    /// Trades a confirmation code from the provider for a session with a fresh step-up window.
-    async fn complete_oidc_step_up(
-        &self,
-        ctx: &Context<'_>,
-        #[graphql(desc = "The callback's one-time confirmation code.")] code: String,
-    ) -> GqlResult<LoginPayload> {
-        let app = app_from_ctx(ctx)?;
-        let mfa = mfa_verification_from_ctx(ctx);
-        let actor = interactive_session_actor_from_ctx(ctx)?;
-        let step_up_until = app
-            .complete_oidc_step_up(&actor, &code)
-            .await
-            .map_err(to_gql_error)?;
-        login_payload_from_user(
-            &app,
-            actor,
-            None,
-            Some(step_up_until),
-            mfa.persist_session,
-            Some(&mfa.auth_session_version),
-            SessionIssue::Reissue,
-        )
-        .await
     }
 }
 

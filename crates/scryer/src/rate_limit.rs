@@ -875,7 +875,6 @@ fn is_login_mutation_field(name: &str) -> bool {
             | "loginWithEmby"
             | "loginWithPlex"
             | "completeOidcSignIn"
-            | "completeOidcStepUp"
             | "completeOidcLink"
             | "startOidcClaim"
             | "completeLoginMfaEnrollment"

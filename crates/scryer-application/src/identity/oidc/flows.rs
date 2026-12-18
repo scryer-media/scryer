@@ -61,9 +61,10 @@ pub(crate) enum CodeOutcome {
     SignIn {
         user_id: String,
         browser_binding: scryer_oauth::Secret,
+        /// The person signed in again at the provider just now to confirm
+        /// a protected change, so the session starts with it confirmed.
+        confirms_protected_change: bool,
     },
-    /// A confirmed protected change for this user.
-    StepUp { user_id: String },
     /// Join this identity at the provider to this user's account, once that
     /// user, signed in, asks for it.
     Link {
@@ -262,13 +263,16 @@ mod tests {
     #[test]
     fn a_code_is_traded_once_and_not_after_it_expires() {
         let runtime = OidcRuntime::default();
-        let outcome = CodeOutcome::StepUp {
+        let outcome = CodeOutcome::SignIn {
             user_id: "u".into(),
+            browser_binding: scryer_oauth::Secret::new("b".to_string()),
+            confirms_protected_change: true,
         };
         runtime.keep_code("a".into(), outcome.clone(), 100).unwrap();
         assert!(matches!(
             runtime.take_code("a", 101),
-            Some(CodeOutcome::StepUp { user_id }) if user_id == "u"
+            Some(CodeOutcome::SignIn { user_id, confirms_protected_change: true, .. })
+                if user_id == "u"
         ));
         assert!(runtime.take_code("a", 101).is_none());
 

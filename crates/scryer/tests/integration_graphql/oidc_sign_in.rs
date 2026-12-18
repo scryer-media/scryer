@@ -995,7 +995,26 @@ async fn confirming_with_the_provider_never_replaces_a_second_factor() {
     let other = signed_in_user(&ctx, &idp, "subject-0007", None).await;
     let return_to = "/settings/security?tab=keys";
 
-    // Success: the code goes back to the page that asked, for this user.
+    // An ordinary sign-in confirms nothing.
+    let back = callback(
+        &ctx,
+        &idp,
+        OidcStartRequest::SignIn { return_to: None },
+        SUBJECT,
+        None,
+    )
+    .await;
+    let ordinary = ctx
+        .app
+        .complete_oidc_sign_in(&back.code(), back.binding.as_deref())
+        .await
+        .unwrap();
+    assert_eq!(ordinary.confirmed_until, None);
+
+    // Success: a confirmation is a sign-in of its own, so it still works
+    // when the provider's logout for its old session ends this user's
+    // sessions before the browser is back. The session it starts carries
+    // the confirmation and opens the page that asked.
     assert!(ctx.app.oidc_step_up_offered(&person).await.unwrap());
     let ticket = ctx
         .app
@@ -1010,11 +1029,22 @@ async fn confirming_with_the_provider_never_replaces_a_second_factor() {
         None,
     )
     .await;
-    assert_eq!(back.path, return_to);
-    let code = back.get("oidc_step_up").expect("step-up code").to_string();
-    ctx.app.complete_oidc_step_up(&person, &code).await.unwrap();
+    assert_eq!(back.path, "/login");
+    assert_eq!(back.get("return_to"), Some(return_to));
+    assert_eq!(back.get("oidc_step_up"), None);
+    ctx.app
+        .oidc_back_channel_logout(&idp.logout_token("step-up-logout"))
+        .await
+        .unwrap();
+    let confirmed = ctx
+        .app
+        .complete_oidc_sign_in(&back.code(), back.binding.as_deref())
+        .await
+        .unwrap();
+    assert_eq!(confirmed.user.id, person.id);
+    assert!(confirmed.confirmed_until.is_some());
 
-    // Another Scryer user cannot use the code.
+    // Another browser cannot use the code, and the refusal uses it up.
     let ticket = ctx
         .app
         .start_oidc_step_up(&person, Some(return_to))
@@ -1028,13 +1058,18 @@ async fn confirming_with_the_provider_never_replaces_a_second_factor() {
         None,
     )
     .await;
-    let code = back.get("oidc_step_up").expect("step-up code").to_string();
     let refused = ctx
         .app
-        .complete_oidc_step_up(&other, &code)
+        .complete_oidc_sign_in(&back.code(), Some("another-browser"))
         .await
         .unwrap_err();
-    assert_eq!(refused.reason(), Some(refusal::CODE_INVALID));
+    assert_eq!(refused.reason(), Some(refusal::SIGN_IN_OTHER_BROWSER));
+    let used = ctx
+        .app
+        .complete_oidc_sign_in(&back.code(), back.binding.as_deref())
+        .await
+        .unwrap_err();
+    assert_eq!(used.reason(), Some(refusal::CODE_INVALID));
 
     // Confirming as someone else at the provider is refused, and the
     // refusal joins the page's own query.

@@ -25820,7 +25820,7 @@ type MutationRoot {
 		userId: ID!
 	): OidcClaimLinkPayload!
 	"""
-	Trades the one-time code from the single sign-on callback for a session, asking for Scryer's second factor when the provider settings require it. Works only in the browser that finished signing in at the provider, which holds its binding cookie.
+	Trades the one-time code from the single sign-on callback for a session, asking for Scryer's second factor when the provider settings require it. Works only in the browser that finished signing in at the provider, which holds its binding cookie. A code from a confirmation started with `startOidcStepUp` gives a session with a fresh step-up window.
 	"""
 	completeOidcSignIn(
 		"""
@@ -25851,7 +25851,7 @@ type MutationRoot {
 	"""
 	startOidcLink: String!
 	"""
-	Returns a ticket for `/auth/oidc/start?ticket=` that confirms a protected change by signing in again at the provider, then returns to `returnTo`.
+	Returns a ticket for `/auth/oidc/start?ticket=` that confirms a protected change by signing in again at the provider. The callback opens the sign-in page with a one-time code for `completeOidcSignIn` and `returnTo` as its `return_to`.
 	"""
 	startOidcStepUp(
 		"""
@@ -25859,15 +25859,6 @@ type MutationRoot {
 		"""
 		returnTo: String
 	): String!
-	"""
-	Trades a confirmation code from the provider for a session with a fresh step-up window.
-	"""
-	completeOidcStepUp(
-		"""
-		The callback's one-time confirmation code.
-		"""
-		code: String!
-	): LoginPayload!
 	"""
 	Start linking a provider account to the current member from an approved instance origin.
 	"""

@@ -96,6 +96,9 @@ pub struct OidcSignedIn {
     pub auth_session_version: Option<String>,
     /// Whether the provider's settings also ask for Scryer's second factor.
     pub require_second_factor: bool,
+    /// Set when this sign-in confirmed a protected change at the provider:
+    /// when that confirmation stops counting as fresh.
+    pub confirmed_until: Option<chrono::DateTime<Utc>>,
 }
 
 fn random_token() -> AppResult<String> {
@@ -312,14 +315,14 @@ impl AppUseCase {
             OidcFlowPurpose::SignIn { return_to } => {
                 check_groups_claim(&provider, &identity)?;
                 let user_id = self.oidc_account_for_sign_in(&provider, &identity).await?;
-                self.sign_in_code_outcome(user_id, return_to, now)
+                self.sign_in_code_outcome(user_id, return_to, false, now)
             }
             OidcFlowPurpose::Claim { token_hash } => {
                 check_groups_claim(&provider, &identity)?;
                 let user_id = self
                     .oidc_account_for_claim(&provider, &identity, &token_hash)
                     .await?;
-                self.sign_in_code_outcome(user_id, "/".to_string(), now)
+                self.sign_in_code_outcome(user_id, "/".to_string(), false, now)
             }
             OidcFlowPurpose::Link { user_id } => {
                 // The link is written only when this user, signed in,
@@ -351,18 +354,25 @@ impl AppUseCase {
                 }
                 let linked = self
                     .oidc_account_by_subject(&provider, &identity.subject)
+                    .await?
+                    .filter(|account| account.user_id == user_id)
+                    .ok_or_else(|| {
+                        AppError::unauthorized_reason(
+                            refusal::STEP_UP_SUBJECT_MISMATCH,
+                            "you confirmed as someone other than the person linked to this account",
+                        )
+                    })?;
+                // Signing in again at the provider can end the session that
+                // asked for the confirmation: a provider may replace its own
+                // session and send a logout for the old one before the
+                // browser is back. So a confirmation is a sign-in of its
+                // own, in the browser that made it, and the session it
+                // starts carries the confirmation.
+                check_groups_claim(&provider, &identity)?;
+                let user_id = self
+                    .sign_in_linked_oidc_account(&provider, &identity, linked, false)
                     .await?;
-                if linked.as_ref().map(|account| account.user_id.as_str()) != Some(&user_id) {
-                    return Err(AppError::unauthorized_reason(
-                        refusal::STEP_UP_SUBJECT_MISMATCH,
-                        "you confirmed as someone other than the person linked to this account",
-                    ));
-                }
-                let code = self.oidc_code(CodeOutcome::StepUp { user_id }, now)?;
-                Ok(OidcCallbackOutcome::reached(
-                    return_to,
-                    vec![("oidc_step_up", code)],
-                ))
+                self.sign_in_code_outcome(user_id, return_to, true, now)
             }
         }
     }
@@ -373,6 +383,7 @@ impl AppUseCase {
         &self,
         user_id: String,
         return_to: String,
+        confirms_protected_change: bool,
         now: i64,
     ) -> AppResult<OidcCallbackOutcome> {
         let browser_binding = random_token()?;
@@ -380,6 +391,7 @@ impl AppUseCase {
             CodeOutcome::SignIn {
                 user_id,
                 browser_binding: Secret::new(browser_binding.clone()),
+                confirms_protected_change,
             },
             now,
         )?;
@@ -836,21 +848,23 @@ impl AppUseCase {
         code: &str,
         browser_binding: Option<&str>,
     ) -> AppResult<OidcSignedIn> {
-        let user_id = match self.runtime.security.oidc.take_code(code, unix_now()) {
-            Some(CodeOutcome::SignIn {
-                user_id,
-                browser_binding: expected,
-            }) => {
-                if !browser_binding.is_some_and(|binding| expected.matches(binding)) {
-                    return Err(AppError::unauthorized_reason(
-                        refusal::SIGN_IN_OTHER_BROWSER,
-                        "finish signing in in the browser that started it",
-                    ));
+        let (user_id, confirms_protected_change) =
+            match self.runtime.security.oidc.take_code(code, unix_now()) {
+                Some(CodeOutcome::SignIn {
+                    user_id,
+                    browser_binding: expected,
+                    confirms_protected_change,
+                }) => {
+                    if !browser_binding.is_some_and(|binding| expected.matches(binding)) {
+                        return Err(AppError::unauthorized_reason(
+                            refusal::SIGN_IN_OTHER_BROWSER,
+                            "finish signing in in the browser that started it",
+                        ));
+                    }
+                    (user_id, confirms_protected_change)
                 }
-                user_id
-            }
-            _ => return Err(code_invalid()),
-        };
+                _ => return Err(code_invalid()),
+            };
         let (provider, _) = self.oidc_client().await?;
         let mut user = self
             .services
@@ -873,10 +887,23 @@ impl AppUseCase {
             .auth_session_version(&user.id)
             .await?;
         self.cache_jwt_signing_key(&user).await?;
+        // A factor enrolled since the confirmation started takes over from
+        // the provider: the person is signed in, and confirms with it.
+        let confirmed_until = if confirms_protected_change
+            && self
+                .oidc_step_up_refusal(&provider, &user.id)
+                .await?
+                .is_none()
+        {
+            Some(self.mfa_freshness_verified_until())
+        } else {
+            None
+        };
         Ok(OidcSignedIn {
             user,
             auth_session_version,
             require_second_factor: provider.require_second_factor,
+            confirmed_until,
         })
     }
 
@@ -966,26 +993,6 @@ impl AppUseCase {
             .keep_ticket(ticket.clone(), purpose, unix_now())
             .map_err(keep_refused)?;
         Ok(ticket)
-    }
-
-    /// Trade a confirmation code; succeeds only for the user who started it.
-    /// Returns when the confirmation stops counting as fresh.
-    pub async fn complete_oidc_step_up(
-        &self,
-        actor: &User,
-        code: &str,
-    ) -> AppResult<chrono::DateTime<Utc>> {
-        match self.runtime.security.oidc.take_code(code, unix_now()) {
-            Some(CodeOutcome::StepUp { user_id }) if user_id == actor.id => {
-                // A factor enrolled since the confirmation started takes
-                // over from the provider.
-                let (provider, _) = self.oidc_client().await?;
-                self.require_oidc_step_up_allowed(&provider, &actor.id)
-                    .await?;
-                Ok(self.mfa_freshness_verified_until())
-            }
-            _ => Err(code_invalid()),
-        }
     }
 
     /// A single-use link that joins a user's provider identity to their

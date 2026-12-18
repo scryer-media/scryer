@@ -309,7 +309,9 @@ const permissionRefusalExchange: Exchange = mapExchange({
   onResult(result) {
     const refused = result.error?.graphQLErrors.some((error) => {
       const reason = error.extensions?.reason;
-      return typeof reason === "string" && PERMISSION_REFUSAL_REASONS.has(reason);
+      return (
+        typeof reason === "string" && PERMISSION_REFUSAL_REASONS.has(reason)
+      );
     });
     if (refused) {
       void refreshSessionUser();
@@ -356,6 +358,20 @@ export const backendClient = new Client({
     return { headers };
   },
 });
+
+/**
+ * Request options that send no session token. A single sign-on code starts
+ * a session of its own, and the session this browser holds may already have
+ * been ended by the provider; sending it would be answered with a 401
+ * before the code is read.
+ */
+export function withoutSessionToken(): {
+  fetchOptions: { headers: Record<string, string> };
+} {
+  return {
+    fetchOptions: { headers: { "x-scryer-language": currentLanguage } },
+  };
+}
 
 export const mfaEnrollmentClient = new Client({
   url: getRuntimeGraphqlUrl(),

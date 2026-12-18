@@ -17,6 +17,7 @@ import { BackendRestartOverlay } from "@/components/common/backend-restart-overl
 import { isVisibleExternalAccountProvider } from "@/lib/constants/integration-providers";
 import {
   backendClient,
+  withoutSessionToken,
   mfaEnrollmentClient,
   passwordChangeRequiredClient,
 } from "@/lib/graphql/urql-client";
@@ -311,6 +312,8 @@ export default function LoginPage() {
     displayName: string;
   } | null>(null);
   const [singleSignOnBusy, setSingleSignOnBusy] = useState(false);
+  // Set as soon as a code is read, before the busy state has rendered.
+  const singleSignOnTrade = useRef(false);
   const [oidcClaimToken, setOidcClaimToken] = useState<string | null>(null);
   // Why the claim page cannot go on: the single sign-on settings did not
   // load, or the claim link was refused. A reason code.
@@ -603,6 +606,7 @@ export default function LoginPage() {
     const code = values.get("oidc_code");
     if (!code) return;
     setOidcReturnTo(resolveRedirectTarget(values.get("return_to")));
+    singleSignOnTrade.current = true;
     setSingleSignOnBusy(true);
     void (async () => {
       try {
@@ -610,6 +614,7 @@ export default function LoginPage() {
           .mutation<{ completeOidcSignIn?: LoginPayload }>(
             completeOidcSignInMutation,
             { input: { code, totpCode: null, persistSession: null } },
+            withoutSessionToken(),
           )
           .toPromise();
         if (error || !data?.completeOidcSignIn) {
@@ -631,6 +636,7 @@ export default function LoginPage() {
           showRefusal(oidcRefusalReason(err) ?? "UNKNOWN");
         }
       } finally {
+        singleSignOnTrade.current = false;
         setSingleSignOnBusy(false);
       }
     })();
@@ -644,13 +650,18 @@ export default function LoginPage() {
     };
   }, [handleSingleSignOnFragment]);
 
-  // Redirect to home if already authenticated
+  // Redirect to home if already authenticated. A single sign-on code is
+  // traded first: someone confirming a protected change arrives signed in,
+  // and the session that code starts is the one that carries the
+  // confirmation and knows where to return to.
   useEffect(() => {
+    if (singleSignOnTrade.current || singleSignOnBusy) return;
     if (!serviceRestarting && !authLoading && user && !jellyfinMfaSetupActive) {
       navigate(redirectTarget, { replace: true });
     }
   }, [
     authLoading,
+    singleSignOnBusy,
     jellyfinMfaSetupActive,
     user,
     navigate,
