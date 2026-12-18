@@ -843,6 +843,20 @@ impl AppUseCase {
                     .await?,
             ),
         };
+        // What the title already monitors, so the seasons this approval adds
+        // can be monitored once it lands. Read under the title guard.
+        let previous_title_selection = if title_exists
+            && !request.is_list_series_movie()
+            && approved_monitor_selection.is_some()
+        {
+            self.services
+                .catalog
+                .titles
+                .get_title_monitor_selection(&title.id)
+                .await?
+        } else {
+            None
+        };
         let provenance = RequestDecisionProvenance {
             decision_id: request.decision_id.clone(),
             decided_by_rule_set_ids: request.decided_by_rule_set_ids.clone(),
@@ -875,7 +889,7 @@ impl AppUseCase {
                 &request,
                 title.clone(),
                 TitleOptionsPatch {
-                    monitor_selection: Some(approved_monitor_selection),
+                    monitor_selection: Some(approved_monitor_selection.clone()),
                     ..TitleOptionsPatch::default()
                 },
                 profile_choices,
@@ -916,6 +930,12 @@ impl AppUseCase {
         }
         let outcome = self.finish_add_title_with_outcome(created).await?;
         let title_id = outcome.title.id.clone();
+        self.monitor_seasons_approval_added(
+            &outcome,
+            approved_monitor_selection.as_ref(),
+            previous_title_selection.as_ref(),
+        )
+        .await;
         if request.is_list_series_movie() {
             self.services
                 .catalog
@@ -958,6 +978,35 @@ impl AppUseCase {
             search_error: None,
             claim_error,
         })
+    }
+
+    /// Monitor what an approval added to the selection of an `advanced` title
+    /// already in the library, the way a fresh approval monitors its picks.
+    /// The approval has committed by now, so a failure here is logged rather
+    /// than undoing it.
+    async fn monitor_seasons_approval_added(
+        &self,
+        outcome: &AddTitleOutcome,
+        approved: Option<&MonitorSelection>,
+        previous: Option<&MonitorSelection>,
+    ) {
+        let Some(approved) = approved.filter(|_| outcome.reused_existing_title) else {
+            return;
+        };
+        let added = approved.added_since(previous);
+        if added.is_empty() {
+            return;
+        }
+        if let Err(error) = self
+            .monitor_selection_added_to_existing_title(&outcome.title, &added)
+            .await
+        {
+            tracing::warn!(
+                title_id = %outcome.title.id,
+                error = %error,
+                "approved request seasons were added to the title's selection but not monitored"
+            );
+        }
     }
 
     /// Store the audio languages an approval grants on the title it created,
@@ -1404,10 +1453,22 @@ impl AppUseCase {
         let PreparedApprovalTitle {
             title,
             guard: _title_guard,
-            ..
+            exists: title_exists,
         } = self
             .prepare_request_approval_title(actor, new_title, request.library_id.clone())
             .await?;
+        let previous_title_selection = if title_exists
+            && !request.is_list_series_movie()
+            && approved_monitor_selection.is_some()
+        {
+            self.services
+                .catalog
+                .titles
+                .get_title_monitor_selection(&title.id)
+                .await?
+        } else {
+            None
+        };
         let mut event_data = media_request_resolved_event_data(
             &request,
             Some(title.id.clone()),
@@ -1432,7 +1493,7 @@ impl AppUseCase {
                 &request,
                 title.clone(),
                 TitleOptionsPatch {
-                    monitor_selection: Some(approved_monitor_selection),
+                    monitor_selection: Some(approved_monitor_selection.clone()),
                     ..TitleOptionsPatch::default()
                 },
                 crate::ports::ApprovalProfileChoices::SwitchedOff(
@@ -1474,6 +1535,12 @@ impl AppUseCase {
             self.publish_stored_domain_event(event).await;
         }
         let outcome = self.finish_add_title_with_outcome(created).await?;
+        self.monitor_seasons_approval_added(
+            &outcome,
+            approved_monitor_selection.as_ref(),
+            previous_title_selection.as_ref(),
+        )
+        .await;
         if let Some(event) = &resolution.event {
             self.publish_stored_domain_event(event).await;
         }

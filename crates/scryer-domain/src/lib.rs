@@ -360,6 +360,39 @@ impl MonitorSelection {
         self.seasons.contains(&season_number)
     }
 
+    /// Everything either selection monitors, in normalized form.
+    pub fn union(&self, other: &Self) -> Self {
+        let mut merged = self.clone();
+        merged.seasons.extend_from_slice(&other.seasons);
+        merged
+            .series_movies
+            .extend(other.series_movies.iter().cloned());
+        merged.normalized()
+    }
+
+    /// What this selection monitors that `previous` did not: its seasons
+    /// missing from `previous`, and its movies sharing no id with one there.
+    pub fn added_since(&self, previous: Option<&Self>) -> Self {
+        let Some(previous) = previous else {
+            return self.normalized();
+        };
+        Self {
+            seasons: self
+                .seasons
+                .iter()
+                .copied()
+                .filter(|season| !previous.monitors_season(*season))
+                .collect(),
+            series_movies: self
+                .series_movies
+                .iter()
+                .filter(|movie| !previous.monitors_series_movie(&movie.external_ids))
+                .cloned()
+                .collect(),
+        }
+        .normalized()
+    }
+
     /// True when any selected movie shares an external id with the candidate.
     pub fn monitors_series_movie(&self, external_ids: &[ExternalId]) -> bool {
         self.series_movies
