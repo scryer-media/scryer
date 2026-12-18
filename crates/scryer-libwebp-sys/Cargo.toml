@@ -11,4 +11,4 @@ links = "scryer_webp"
 build = "build.rs"
 
 [build-dependencies]
-cc = "1.2"
+cc = "1.15"
