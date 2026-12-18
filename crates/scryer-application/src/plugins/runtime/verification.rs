@@ -279,6 +279,7 @@ fn validate_downloaded_plugin_descriptor(
     validate_plugin_descriptor_sdk_contract(descriptor, SDK_VERSION)
         .map_err(|message| AppError::validation_refused(crate::error_reasons::plugins::DESCRIPTOR_SDK_INCOMPATIBLE, message))?;
     validate_plugin_descriptor_host_permissions(descriptor).map_err(|message| AppError::validation_refused(crate::error_reasons::plugins::DESCRIPTOR_HOST_PERMISSIONS_INVALID, message))?;
+    scryer_plugin_sdk::validate_plugin_descriptor_resources(descriptor).map_err(|message| AppError::validation_refused(crate::error_reasons::plugins::DESCRIPTOR_RESOURCES_INVALID, message))?;
     ensure_host_process_capability_allowed(descriptor, support_tier)?;
 
     if descriptor.id != plugin_id {

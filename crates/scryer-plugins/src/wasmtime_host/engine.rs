@@ -106,6 +106,13 @@ fn restrict_cache_directory(cache_dir: &Path) -> Result<(), String> {
         .map_err(|error| format!("failed to restrict Wasmtime cache directory: {error}"))
 }
 
+/// Where plugin resources are cached: beside the Wasmtime cache, in the
+/// same Scryer-owned cache directory. `None` before the runtime is set up.
+pub(crate) fn plugin_resource_root() -> Option<PathBuf> {
+    let cache_dir = &WASM_RUNTIME_CONFIG.get()?.cache_dir;
+    Some(cache_dir.parent()?.join("plugin-resources"))
+}
+
 fn configured_cache_dir() -> &'static Path {
     &WASM_RUNTIME_CONFIG
         .get()

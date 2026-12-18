@@ -15719,6 +15719,15 @@ pub trait SubtitleProviderClient: Send + Sync {
             "subtitle generation is not supported for this provider".to_string(),
         ))
     }
+    /// Repairs recognition errors in a text subtitle (SDK 3.23.0 cleanup).
+    async fn cleanup(
+        &self,
+        _request: &crate::SubtitleCleanupInput,
+    ) -> AppResult<crate::SubtitleCleanupOutput> {
+        Err(AppError::Repository(
+            "subtitle cleanup is not supported for this provider".to_string(),
+        ))
+    }
     fn name(&self) -> &str;
 }
 
@@ -15822,6 +15831,20 @@ pub trait SubtitlePluginProvider: Send + Sync {
         host_bindings: &std::collections::HashMap<scryer_domain::PluginHostBindingId, String>,
     ) -> Option<Arc<dyn SubtitleProviderClient>>;
     fn subtitle_sync_client(&self) -> Option<Arc<dyn SubtitleSyncClient>> {
+        None
+    }
+    /// Installed plugins that generate subtitles from image subtitle streams.
+    fn image_subtitle_generators(&self) -> Vec<crate::ImageSubtitleGenerator> {
+        vec![]
+    }
+    /// A client for the generator or cleanup plugin `provider_type`, which
+    /// needs no provider configuration.
+    fn generator_client(&self, _provider_type: &str) -> Option<Arc<dyn SubtitleProviderClient>> {
+        None
+    }
+    /// A client for an installed plugin with cleanup rules for `language`
+    /// (a subtitle search code).
+    fn text_cleanup_client(&self, _language: &str) -> Option<Arc<dyn SubtitleProviderClient>> {
         None
     }
     fn available_provider_types(&self) -> Vec<String>;

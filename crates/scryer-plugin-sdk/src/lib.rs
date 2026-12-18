@@ -249,6 +249,23 @@ pub fn validate_plugin_descriptor_host_permissions(
     Ok(())
 }
 
+/// Checks the resources a subtitle generator declares
+/// ([`SubtitleCapabilities::generator_resources`]) with
+/// [`validate_plugin_resources`]. Added in SDK 3.23.0.
+pub fn validate_plugin_descriptor_resources(descriptor: &PluginDescriptor) -> Result<(), String> {
+    let Some(subtitle) = descriptor.subtitle() else {
+        return Ok(());
+    };
+    validate_plugin_resources(&subtitle.capabilities.generator_resources).map_err(
+        |(index, issue)| {
+            format!(
+                "{}: generator resource {index} is not acceptable: {issue:?}",
+                descriptor.id
+            )
+        },
+    )
+}
+
 fn legacy_sdk_constraint(version: &str) -> String {
     let parsed = Version::parse(version.trim()).ok();
     let Some(version) = parsed else {
