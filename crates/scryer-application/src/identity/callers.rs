@@ -6,7 +6,9 @@
 use scryer_domain::{ActorCapabilityMask, CallerAuthentication, CallerIdentity, CallerKind, User};
 
 use crate::api_keys::API_KEY_PREFIX;
-use crate::types::{AuthenticatedTokenClaims, JwtSessionScope, OAuthAuthorizationSource};
+use crate::types::{
+    AuthenticatedTokenClaims, JwtSessionScope, OAuthAuthorizationSource, SessionSignIn,
+};
 use crate::{AppError, AppResult, AppUseCase};
 
 /// The display name a caller acting without a login is shown under.
@@ -310,7 +312,13 @@ impl AppUseCase {
         token_claims: AuthenticatedTokenClaims,
     ) -> AppResult<IdentifiedCaller> {
         let caller = if !token_claims.is_oauth_access_token() {
-            CallerIdentity::new(CallerKind::Person, CallerAuthentication::SessionToken)
+            CallerIdentity::new(
+                CallerKind::Person,
+                match token_claims.sign_in {
+                    SessionSignIn::Scryer => CallerAuthentication::SessionToken,
+                    SessionSignIn::SingleSignOn => CallerAuthentication::SingleSignOnSession,
+                },
+            )
         } else if token_claims.oauth_authorization_source == OAuthAuthorizationSource::Authless {
             CallerIdentity::new(
                 CallerKind::OAuthClient,
@@ -380,6 +388,43 @@ impl AppUseCase {
             api_key_id: api_key.map(|key| key.id),
             mcp_access,
         })
+    }
+}
+
+/// Marks an account that just signed in at the single sign-on provider, so
+/// the session issued for it records where the sign-in happened.
+pub(crate) fn single_sign_on_person(user: &mut User) {
+    user.set_caller(CallerIdentity::new(
+        CallerKind::Person,
+        CallerAuthentication::SingleSignOnSession,
+    ));
+}
+
+/// Where the person behind this caller signed in, for a session issued to
+/// them. A re-issued session keeps it.
+pub(crate) fn session_sign_in_of(user: &User) -> SessionSignIn {
+    if user.caller().authentication == CallerAuthentication::SingleSignOnSession {
+        SessionSignIn::SingleSignOn
+    } else {
+        SessionSignIn::Scryer
+    }
+}
+
+/// After a second factor, the person is the one who signed in with
+/// `method`: a single sign-on sign-in stays one.
+pub(crate) fn mark_signed_in_with(user: &mut User, method: crate::types::LoginVerificationMethod) {
+    if method == crate::types::LoginVerificationMethod::Oidc {
+        single_sign_on_person(user);
+    }
+}
+
+/// A session re-issued from a reloaded copy of the user keeps having signed
+/// in at the single sign-on provider. Nothing else carries over.
+pub(crate) fn keep_sign_in_place(from: &User, loaded: &mut User) {
+    if from.id == loaded.id
+        && from.caller().authentication == CallerAuthentication::SingleSignOnSession
+    {
+        single_sign_on_person(loaded);
     }
 }
 

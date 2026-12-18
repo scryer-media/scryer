@@ -838,6 +838,9 @@ pub enum CallerAuthentication {
     StoredAccount,
     /// A Scryer session token.
     SessionToken,
+    /// A Scryer session token from a sign-in at the single sign-on
+    /// provider.
+    SingleSignOnSession,
     /// An API key.
     ApiKey,
     /// An OAuth access token granted by a signed-in person.
@@ -8817,6 +8820,8 @@ pub enum ExternalAccountProvider {
     Plex,
     Jellyfin,
     Emby,
+    /// The single sign-on provider (OpenID Connect).
+    Oidc,
 }
 
 impl ExternalAccountProvider {
@@ -8825,6 +8830,7 @@ impl ExternalAccountProvider {
             Self::Plex => "plex",
             Self::Jellyfin => "jellyfin",
             Self::Emby => "emby",
+            Self::Oidc => "oidc",
         }
     }
 
@@ -8833,6 +8839,7 @@ impl ExternalAccountProvider {
             "plex" => Some(Self::Plex),
             "jellyfin" => Some(Self::Jellyfin),
             "emby" => Some(Self::Emby),
+            "oidc" => Some(Self::Oidc),
             _ => None,
         }
     }
@@ -8870,6 +8877,8 @@ pub struct UserExternalAccount {
     pub id: String,
     pub user_id: String,
     pub provider: ExternalAccountProvider,
+    /// Where the account lives: the media server connection, or for
+    /// [`ExternalAccountProvider::Oidc`] the single sign-on provider.
     pub connection_id: String,
     pub external_user_id: Option<String>,
     pub username: String,

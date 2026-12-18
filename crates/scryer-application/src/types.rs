@@ -4517,6 +4517,8 @@ pub enum LoginVerificationMethod {
     LocalPassword,
     Jellyfin,
     Emby,
+    /// The single sign-on provider.
+    Oidc,
 }
 
 impl LoginVerificationMethod {
@@ -4525,6 +4527,7 @@ impl LoginVerificationMethod {
             Self::LocalPassword => "local_password",
             Self::Jellyfin => "jellyfin",
             Self::Emby => "emby",
+            Self::Oidc => "oidc",
         }
     }
 
@@ -4533,6 +4536,7 @@ impl LoginVerificationMethod {
             "local_password" => Some(Self::LocalPassword),
             "jellyfin" => Some(Self::Jellyfin),
             "emby" => Some(Self::Emby),
+            "oidc" => Some(Self::Oidc),
             _ => None,
         }
     }
@@ -4738,6 +4742,7 @@ pub struct AuthenticatedTokenClaims {
     pub oauth_grant_id: Option<String>,
     pub oauth_authorization_source: OAuthAuthorizationSource,
     pub actor_capabilities: scryer_domain::ActorCapabilityMask,
+    pub sign_in: SessionSignIn,
 }
 
 impl AuthenticatedTokenClaims {
@@ -5010,6 +5015,29 @@ pub(crate) struct JwtClaims {
     pub oauth_authorization_source: OAuthAuthorizationSource,
     #[serde(default, rename = "actorCapabilities")]
     pub actor_capabilities: Vec<String>,
+    #[serde(
+        default,
+        rename = "signIn",
+        skip_serializing_if = "SessionSignIn::is_scryer"
+    )]
+    pub sign_in: SessionSignIn,
+}
+
+/// Where the person behind a session signed in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionSignIn {
+    /// At Scryer: a password, a passkey or a media server.
+    #[default]
+    Scryer,
+    /// At the single sign-on provider.
+    SingleSignOn,
+}
+
+impl SessionSignIn {
+    pub fn is_scryer(&self) -> bool {
+        *self == Self::Scryer
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]

@@ -452,6 +452,225 @@ async fn insert_manual_memberships_tx(
     tx: &mut SqlTx<'_>,
     pairs: impl Iterator<Item = (String, String)>,
 ) -> AppResult<()> {
+    insert_manual_memberships_counted_tx(tx, pairs).await?;
+    Ok(())
+}
+
+/// The users holding a membership from this provider, or with `outside`,
+/// only those holding one in a group outside that set.
+async fn oidc_member_ids_tx(
+    tx: &mut SqlTx<'_>,
+    provider_id: &str,
+    outside: Option<&BTreeSet<String>>,
+) -> AppResult<Vec<String>> {
+    let rows = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        "SELECT user_id, group_id FROM permission_group_members
+          WHERE source_kind = {} AND source_id = {}",
+        &[
+            SqlArg::Text(GroupMembershipSource::OIDC_KIND.to_string()),
+            SqlArg::Text(provider_id.to_string()),
+        ],
+    )
+    .await?;
+    let mut users = BTreeSet::new();
+    for row in &rows {
+        let group_id = row.text("group_id")?;
+        if outside.is_none_or(|kept| !kept.contains(&group_id)) {
+            users.insert(row.text("user_id")?);
+        }
+    }
+    Ok(users.into_iter().collect())
+}
+
+async fn sync_oidc_memberships_tx(
+    tx: &mut SqlTx<'_>,
+    user_id: &str,
+    provider_id: &str,
+    group_ids: Option<&[String]>,
+    add_manual_group_ids: &[String],
+) -> AppResult<AccessChangeOutcome> {
+    require_users_tx(tx, &[user_id.to_string()]).await?;
+    let mut changed = false;
+    if let Some(group_ids) = group_ids {
+        // A group deleted since the mappings were read is skipped.
+        let wanted = distinct_ids(group_ids);
+        let missing: BTreeSet<String> = missing_ids_tx(tx, "permission_groups", &wanted)
+            .await?
+            .into_iter()
+            .collect();
+        let wanted: BTreeSet<String> = wanted
+            .into_iter()
+            .filter(|id| !missing.contains(id))
+            .collect();
+        let held: BTreeSet<String> = SqlRuntime::fetch_all(
+            SqlExec::Tx(tx),
+            "SELECT group_id FROM permission_group_members
+              WHERE user_id = {} AND source_kind = {} AND source_id = {}",
+            &[
+                SqlArg::Text(user_id.to_string()),
+                SqlArg::Text(GroupMembershipSource::OIDC_KIND.to_string()),
+                SqlArg::Text(provider_id.to_string()),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| row.text("group_id"))
+        .collect::<AppResult<_>>()?;
+        if held != wanted {
+            changed = true;
+            tx.execute(
+                "DELETE FROM permission_group_members
+                  WHERE user_id = {} AND source_kind = {} AND source_id = {}",
+                &[
+                    SqlArg::Text(user_id.to_string()),
+                    SqlArg::Text(GroupMembershipSource::OIDC_KIND.to_string()),
+                    SqlArg::Text(provider_id.to_string()),
+                ],
+            )
+            .await?;
+            let now = Utc::now();
+            let rows = wanted
+                .into_iter()
+                .map(|group_id| {
+                    vec![
+                        SqlArg::Text(group_id),
+                        SqlArg::Text(user_id.to_string()),
+                        SqlArg::Text(GroupMembershipSource::OIDC_KIND.to_string()),
+                        SqlArg::Text(provider_id.to_string()),
+                        SqlArg::Timestamp(now),
+                    ]
+                })
+                .collect();
+            SqlRuntime::execute_batch_insert(
+                tx,
+                "INSERT INTO permission_group_members
+                    (group_id, user_id, source_kind, source_id, created_at)",
+                5,
+                rows,
+                "ON CONFLICT DO NOTHING",
+            )
+            .await?;
+        }
+    }
+    if !add_manual_group_ids.is_empty() {
+        let wanted = distinct_ids(add_manual_group_ids);
+        let missing: BTreeSet<String> = missing_ids_tx(tx, "permission_groups", &wanted)
+            .await?
+            .into_iter()
+            .collect();
+        let inserted = insert_manual_memberships_counted_tx(
+            tx,
+            wanted
+                .into_iter()
+                .filter(|id| !missing.contains(id))
+                .map(|group_id| (group_id, user_id.to_string())),
+        )
+        .await?;
+        changed |= inserted > 0;
+    }
+    Ok(user_set_outcome(user_id, changed))
+}
+
+async fn set_oidc_group_mappings_tx(
+    tx: &mut SqlTx<'_>,
+    provider_id: &str,
+    mappings: &[scryer_application::identity::oidc::OidcGroupMapping],
+) -> AppResult<AccessChangeOutcome> {
+    let wanted: BTreeSet<(String, String)> = mappings
+        .iter()
+        .map(|mapping| (mapping.provider_group.clone(), mapping.group_id.clone()))
+        .collect();
+    let group_ids: Vec<String> = wanted.iter().map(|(_, group)| group.clone()).collect();
+    let group_ids = distinct_ids(&group_ids);
+    let missing = missing_ids_tx(tx, "permission_groups", &group_ids).await?;
+    if let Some(group_id) = missing.first() {
+        return Err(AppError::not_found_reason(
+            refusal::NOT_FOUND,
+            format!("group {group_id}"),
+        ));
+    }
+    let current: BTreeSet<(String, String)> = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        "SELECT provider_group, group_id FROM oidc_group_mappings WHERE provider_id = {}",
+        &[SqlArg::Text(provider_id.to_string())],
+    )
+    .await?
+    .iter()
+    .map(|row| Ok((row.text("provider_group")?, row.text("group_id")?)))
+    .collect::<AppResult<_>>()?;
+    if current == wanted {
+        return Ok(AccessChangeOutcome::default());
+    }
+    tx.execute(
+        "DELETE FROM oidc_group_mappings WHERE provider_id = {}",
+        &[SqlArg::Text(provider_id.to_string())],
+    )
+    .await?;
+    let now = Utc::now();
+    let rows = wanted
+        .iter()
+        .map(|(provider_group, group_id)| {
+            vec![
+                SqlArg::Text(provider_id.to_string()),
+                SqlArg::Text(provider_group.clone()),
+                SqlArg::Text(group_id.clone()),
+                SqlArg::Timestamp(now),
+            ]
+        })
+        .collect();
+    SqlRuntime::execute_batch_insert(
+        tx,
+        "INSERT INTO oidc_group_mappings (provider_id, provider_group, group_id, created_at)",
+        4,
+        rows,
+        "ON CONFLICT DO NOTHING",
+    )
+    .await?;
+    let kept: BTreeSet<String> = group_ids.into_iter().collect();
+    let affected_user_ids = oidc_member_ids_tx(tx, provider_id, Some(&kept)).await?;
+    if !affected_user_ids.is_empty() {
+        let held = SqlRuntime::fetch_all(
+            SqlExec::Tx(tx),
+            "SELECT DISTINCT group_id FROM permission_group_members
+              WHERE source_kind = {} AND source_id = {}",
+            &[
+                SqlArg::Text(GroupMembershipSource::OIDC_KIND.to_string()),
+                SqlArg::Text(provider_id.to_string()),
+            ],
+        )
+        .await?;
+        let dropped: Vec<String> = held
+            .iter()
+            .map(|row| row.text("group_id"))
+            .collect::<AppResult<Vec<_>>>()?
+            .into_iter()
+            .filter(|group_id| !kept.contains(group_id))
+            .collect();
+        for chunk in dropped.chunks(USER_ID_BATCH) {
+            let sql = format!(
+                "DELETE FROM permission_group_members
+                  WHERE source_kind = {{}} AND source_id = {{}} AND group_id IN ({})",
+                placeholders(chunk.len())
+            );
+            let mut args = vec![
+                SqlArg::Text(GroupMembershipSource::OIDC_KIND.to_string()),
+                SqlArg::Text(provider_id.to_string()),
+            ];
+            args.extend(text_args(chunk));
+            tx.execute(&sql, &args).await?;
+        }
+    }
+    Ok(AccessChangeOutcome {
+        affected_user_ids,
+        user: None,
+    })
+}
+
+async fn insert_manual_memberships_counted_tx(
+    tx: &mut SqlTx<'_>,
+    pairs: impl Iterator<Item = (String, String)>,
+) -> AppResult<u64> {
     let now = Utc::now();
     let rows = pairs
         .map(|(group_id, user_id)| {
@@ -472,8 +691,7 @@ async fn insert_manual_memberships_tx(
         rows,
         "ON CONFLICT DO NOTHING",
     )
-    .await?;
-    Ok(())
+    .await
 }
 
 /// The outcome of writing one user's own set: they are affected only when
@@ -741,6 +959,44 @@ async fn apply_change_tx(
             delete_user_tx(tx, user_id).await?;
             Ok(AccessChangeOutcome {
                 affected_user_ids: vec![user_id.clone()],
+                user: None,
+            })
+        }
+        AccessChange::SyncOidcMemberships {
+            user_id,
+            provider_id,
+            group_ids,
+            add_manual_group_ids,
+        } => {
+            sync_oidc_memberships_tx(tx, user_id, provider_id, group_ids.as_deref(), add_manual_group_ids)
+                .await
+        }
+        AccessChange::SetOidcGroupMappings {
+            provider_id,
+            mappings,
+        } => set_oidc_group_mappings_tx(tx, provider_id, mappings).await,
+        AccessChange::DeleteOidcProvider { provider_id } => {
+            let affected_user_ids = oidc_member_ids_tx(tx, provider_id, None).await?;
+            tx.execute(
+                "DELETE FROM permission_group_members WHERE source_kind = {} AND source_id = {}",
+                &[
+                    SqlArg::Text(GroupMembershipSource::OIDC_KIND.to_string()),
+                    SqlArg::Text(provider_id.clone()),
+                ],
+            )
+            .await?;
+            for statement in [
+                "DELETE FROM user_external_accounts WHERE oidc_provider_id = {}",
+                "DELETE FROM oidc_claim_links WHERE provider_id = {}",
+                "DELETE FROM oidc_group_mappings WHERE provider_id = {}",
+                "DELETE FROM oidc_provider_starting_groups WHERE provider_id = {}",
+                "DELETE FROM oidc_providers WHERE id = {}",
+            ] {
+                tx.execute(statement, &[SqlArg::Text(provider_id.clone())])
+                    .await?;
+            }
+            Ok(AccessChangeOutcome {
+                affected_user_ids,
                 user: None,
             })
         }

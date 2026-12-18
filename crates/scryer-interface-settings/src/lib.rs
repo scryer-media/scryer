@@ -1,5 +1,6 @@
 mod indexer_clients;
 mod mutation;
+mod single_sign_on;
 mod transcode_executors;
 mod transcode_jobs;
 mod transcode_profiles;
@@ -26,6 +27,7 @@ use scryer_interface_media::types::*;
 
 pub use indexer_clients::{IndexerClientMutations, IndexerClientQueries};
 pub use mutation::SettingsMutations;
+pub use single_sign_on::{SingleSignOnMutations, SingleSignOnQueries};
 pub use transcode_executors::{TranscodeExecutorMutations, TranscodeExecutorQueries};
 pub use transcode_jobs::{TranscodeJobMutations, TranscodeJobQueries};
 pub use transcode_profiles::{TranscodeProfileMutations, TranscodeProfileQueries};

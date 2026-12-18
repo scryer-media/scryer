@@ -4798,3 +4798,20 @@ kind = "sql"
 file = "postgres/migrations/0385_api_key_permissions.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 386
+description = "OIDC sign-in"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0386_oidc_sign_in.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0386_oidc_sign_in.sql"
+engine = "postgres"
+scope = "all"

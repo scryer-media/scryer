@@ -118,6 +118,13 @@ impl AppUseCase {
             scryer_domain::ExternalAccountProvider::Emby => {
                 scryer_domain::MediaServerProvider::Emby
             }
+            // The single sign-on provider is not a media server connection.
+            scryer_domain::ExternalAccountProvider::Oidc => {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::security::CONNECTION_NOT_CONFIGURED,
+                    "single sign-on accounts are not linked through a media server connection",
+                ));
+            }
         };
         if connection.provider != expected_provider {
             return Err(AppError::validation_refused(
@@ -537,6 +544,13 @@ impl AppUseCase {
                     user.display_name,
                     user.avatar_url,
                 )
+            }
+            // Refused above: single sign-on uses claim links, not invites.
+            scryer_domain::ExternalAccountProvider::Oidc => {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::security::CONNECTION_NOT_CONFIGURED,
+                    "single sign-on accounts are not invited through a media server connection",
+                ));
             }
         };
 
@@ -1362,7 +1376,7 @@ impl AppUseCase {
             .await
     }
 
-    async fn unique_auto_added_username(&self, provider_username: &str) -> AppResult<String> {
+    pub(crate) async fn unique_auto_added_username(&self, provider_username: &str) -> AppResult<String> {
         let base = provider_username.trim();
         let base = if base.is_empty() { "media-user" } else { base };
         if !Self::is_reserved_recovery_username(base)

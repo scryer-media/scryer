@@ -58,6 +58,8 @@ mod media_rename;
 mod metadata_search;
 #[path = "integration_graphql/misc_smoke.rs"]
 mod misc_smoke;
+#[path = "integration_graphql/oidc_sign_in.rs"]
+mod oidc_sign_in;
 #[path = "integration_graphql/permission_groups.rs"]
 mod permission_groups;
 #[path = "integration_graphql/private_list_accounts.rs"]

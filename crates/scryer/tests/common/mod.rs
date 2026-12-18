@@ -56,7 +56,10 @@ use scryer_infrastructure_identity::{
     external_identity::HttpExternalIdentityVerifier,
     media_server_signals::HttpMediaServerSignalSource,
     oauth::store::OAuthStore,
-    users::{store::UserStore, totp_store::TotpStore, webauthn_store::WebauthnStore},
+    users::{
+        oidc_store::OidcStore, store::UserStore, totp_store::TotpStore,
+        webauthn_store::WebauthnStore,
+    },
 };
 use scryer_infrastructure_library::media::{
     images::{image_proxy_store::ImageProxyStore, title_image_store::TitleImageStore},
@@ -1273,6 +1276,7 @@ impl TestContext {
         let library_store = LibraryStore::new(datastore.clone());
         let user_store = UserStore::new(datastore.clone());
         let totp_store = TotpStore::new(datastore.clone(), db.encryption_key_state());
+        let oidc_store = OidcStore::new(datastore.clone(), db.encryption_key_state());
         let titles: Arc<dyn scryer_application::TitleRepository> = Arc::new(title_store.clone());
         let shows: Arc<dyn scryer_application::ShowRepository> = Arc::new(show_store.clone());
         let users: Arc<dyn scryer_application::UserRepository> = Arc::new(user_store.clone());
@@ -1413,6 +1417,7 @@ impl TestContext {
         .with_transcode_scratch_floor(0)
         .with_external_account_store(Arc::new(user_store.clone()))
         .with_access_store(Arc::new(user_store.clone()))
+        .with_oidc_store(Arc::new(oidc_store))
         .with_user_ui_settings_store(ui_settings)
         .with_external_identity_verifier(external_identity_verifier)
         .with_media_server_connection_store(Arc::new(MediaServerConnectionStore::new(

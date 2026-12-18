@@ -97,6 +97,20 @@ pub(crate) struct GuardRefusals {
 }
 
 impl GuardRefusals {
+    /// A sign-in whose groups from the provider would leave no
+    /// administrator is refused as a whole.
+    pub(crate) fn single_sign_on() -> Self {
+        let refused = (
+            super::oidc::refusal::GROUP_SYNC_REFUSED,
+            "signing in would apply group changes from the provider that leave no administrator",
+        );
+        Self {
+            last_admin: refused,
+            last_usable_admin: refused,
+            own_access: refused,
+        }
+    }
+
     pub(crate) fn groups() -> Self {
         use super::refusal;
         Self {

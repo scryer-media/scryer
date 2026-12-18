@@ -848,6 +848,8 @@ fn is_login_mutation_field(name: &str) -> bool {
             | "loginWithJellyfin"
             | "loginWithEmby"
             | "loginWithPlex"
+            | "completeOidcSignIn"
+            | "completeOidcStepUp"
             | "completeLoginMfaEnrollment"
             | "webauthnAuthenticateComplete"
             | "loginVerificationPasskeyComplete"

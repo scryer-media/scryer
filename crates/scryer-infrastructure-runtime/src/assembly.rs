@@ -32,7 +32,7 @@ use crate::postgres::{
 };
 use crate::queries::sql_runtime::StoreDatastore;
 use crate::{
-    AcquisitionStore, ArchiveExtractionStore, BlocklistStore, DomainEventStore,
+    AcquisitionStore, ArchiveExtractionStore, OidcStore, BlocklistStore, DomainEventStore,
     DownloadClientConfigStore, DownloadClientStatusStore, DownloadQueueCommandStore,
     DownloadRegistryStore, DownloadSubmissionStore, ExternalImportMonitorStore,
     ExternalImportSetupSecretDraftStore, FileSystemStagedNzbStore, HousekeepingStore, ImportStore,
@@ -805,6 +805,7 @@ enum DatastoreStores {
         user_store: Arc<UserStore>,
         webauthn_store: Arc<WebauthnStore>,
         totp_store: Arc<TotpStore>,
+        oidc_store: Arc<OidcStore>,
         oauth_store: Arc<OAuthStore>,
         indexer_config_store: Arc<IndexerConfigStore>,
         indexer_error_store: Arc<IndexerErrorStore>,
@@ -852,6 +853,7 @@ enum DatastoreStores {
         user_store: Arc<UserStore>,
         webauthn_store: Arc<WebauthnStore>,
         totp_store: Arc<TotpStore>,
+        oidc_store: Arc<OidcStore>,
         oauth_store: Arc<OAuthStore>,
         indexer_config_store: Arc<IndexerConfigStore>,
         indexer_error_store: Arc<IndexerErrorStore>,
@@ -935,6 +937,7 @@ impl DatastoreAssembly {
         let user_store = Arc::new(UserStore::new(datastore.clone()));
         let webauthn_store = Arc::new(WebauthnStore::new(datastore.clone()));
         let totp_store = Arc::new(TotpStore::new(datastore.clone(), db.encryption_key_state()));
+        let oidc_store = Arc::new(OidcStore::new(datastore.clone(), db.encryption_key_state()));
         let oauth_store = Arc::new(OAuthStore::new(datastore.clone()));
         let indexer_config_store = Arc::new(IndexerConfigStore::new(
             datastore.clone(),
@@ -1021,6 +1024,7 @@ impl DatastoreAssembly {
             user_store,
             webauthn_store,
             totp_store,
+            oidc_store,
             oauth_store,
             indexer_config_store,
             indexer_error_store,
@@ -1098,6 +1102,7 @@ impl DatastoreAssembly {
         let user_store = Arc::new(UserStore::new(datastore.clone()));
         let webauthn_store = Arc::new(WebauthnStore::new(datastore.clone()));
         let totp_store = Arc::new(TotpStore::new(datastore.clone(), db.encryption_key_state()));
+        let oidc_store = Arc::new(OidcStore::new(datastore.clone(), db.encryption_key_state()));
         let oauth_store = Arc::new(OAuthStore::new(datastore.clone()));
         let indexer_config_store = Arc::new(IndexerConfigStore::new(
             datastore.clone(),
@@ -1182,6 +1187,7 @@ impl DatastoreAssembly {
             user_store,
             webauthn_store,
             totp_store,
+            oidc_store,
             oauth_store,
             indexer_config_store,
             indexer_error_store,
@@ -1773,6 +1779,7 @@ impl DatastoreAssembly {
                 user_store,
                 webauthn_store,
                 totp_store,
+                oidc_store,
                 oauth_store,
                 release_store,
                 library_probe_store,
@@ -1858,6 +1865,7 @@ impl DatastoreAssembly {
                 )))
                 .with_webauthn_store(webauthn)
                 .with_totp_store(totp)
+                .with_oidc_store(oidc_store.clone())
                 .with_media_files(media_file_store.clone())
                 .with_acquisition_scope_states(wanted_store.clone())
                 .with_scope_indexer_coverage_store(self.scope_indexer_coverage_repository())
@@ -1918,6 +1926,7 @@ impl DatastoreAssembly {
                 user_store,
                 webauthn_store,
                 totp_store,
+                oidc_store,
                 oauth_store,
                 rule_set_store,
                 post_processing_script_store,
@@ -2003,6 +2012,7 @@ impl DatastoreAssembly {
                 )))
                 .with_webauthn_store(webauthn)
                 .with_totp_store(totp)
+                .with_oidc_store(oidc_store.clone())
                 .with_media_files(media_file_store.clone())
                 .with_acquisition_scope_states(wanted_store.clone())
                 .with_scope_indexer_coverage_store(self.scope_indexer_coverage_repository())

@@ -461,7 +461,7 @@ fn from_totp_enrollment_complete(
 /// (MFA enrollment, required password change) waits for the step that
 /// completes the sign-in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SessionIssue {
+pub(crate) enum SessionIssue {
     /// A sign-in: a first factor, the second factor or enrollment that
     /// finishes one, or the required password change after one.
     SignIn,
@@ -469,7 +469,7 @@ enum SessionIssue {
     Reissue,
 }
 
-async fn login_payload_from_user(
+pub(crate) async fn login_payload_from_user(
     app: &scryer_application::AppUseCase,
     user: scryer_domain::User,
     mfa_verified_until: Option<chrono::DateTime<Utc>>,
@@ -541,7 +541,7 @@ async fn login_payload_from_user(
     })
 }
 
-async fn login_mfa_enrollment_payload_from_user(
+pub(crate) async fn login_mfa_enrollment_payload_from_user(
     app: &scryer_application::AppUseCase,
     user: scryer_domain::User,
     persist_session: bool,

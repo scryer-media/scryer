@@ -1255,6 +1255,23 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "oauth_refresh_tokens",
         classification: BackupTableClassification::Export,
     },
+    // Single-use links are short-lived credentials; a restore drops them.
+    BackupTableCatalogEntry {
+        table: "oidc_claim_links",
+        classification: BackupTableClassification::Ignore,
+    },
+    BackupTableCatalogEntry {
+        table: "oidc_group_mappings",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "oidc_provider_starting_groups",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "oidc_providers",
+        classification: BackupTableClassification::Export,
+    },
     BackupTableCatalogEntry {
         table: "pending_releases",
         classification: BackupTableClassification::Export,
@@ -1787,6 +1804,9 @@ pub fn validate_restore_manifest_table_set(
                     | "permission_group_members"
                     | "permission_sets"
                     | "permission_set_libraries" => number < 384,
+                    "oidc_providers"
+                    | "oidc_provider_starting_groups"
+                    | "oidc_group_mappings" => number < 386,
                     _ => false,
                 })
             })

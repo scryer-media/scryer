@@ -69,6 +69,22 @@ const RULES: &[(&str, &str)] = &[
     ("sets an API key's limit", r"\bset_key_limit\("),
     ("sets an API key's limit", r"\bapply_key_limit\("),
     ("reads an API key's limit", r"\bcaller\s*\.limit\b"),
+    (
+        "marks a single sign-on caller",
+        r"\bsingle_sign_on_person\(",
+    ),
+    (
+        "marks a single sign-on caller",
+        r"\bCallerAuthentication::SingleSignOnSession\b",
+    ),
+    (
+        "changes access without the guard",
+        r"\bAccessChange::(SyncOidcMemberships|SetOidcGroupMappings|DeleteOidcProvider)\b",
+    ),
+    (
+        "handles a single sign-on flow",
+        r"\.oidc\s*\.(keep_flow|take_flow|keep_ticket|take_ticket|keep_code|take_code|remember_logout_token)\(",
+    ),
 ];
 
 /// Files outside the module that may do one thing on the list, and why.

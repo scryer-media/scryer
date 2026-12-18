@@ -1,0 +1,274 @@
+//! What single sign-on keeps between requests, in memory: the provider
+//! client, sign-ins waiting for the provider, one-time codes the browser
+//! trades for a session, and logout tokens already accepted. Nothing here
+//! outlives the process; a restart asks people waiting on the provider to
+//! start again.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use scryer_oauth::oidc::{OidcProvider, PendingSignIn};
+
+/// How long a started sign-in waits for the provider, in seconds.
+pub const FLOW_TTL_SECS: i64 = 10 * 60;
+/// The most sign-ins waiting for the provider at once.
+pub const MAX_PENDING_FLOWS: usize = 1_024;
+/// How long a ticket from GraphQL waits for the browser to open the start
+/// address, in seconds.
+pub const TICKET_TTL_SECS: i64 = 2 * 60;
+/// How long a one-time code waits to be traded, in seconds.
+pub const CODE_TTL_SECS: i64 = 2 * 60;
+/// The most tickets, or one-time codes, held at once.
+pub const MAX_PENDING_CODES: usize = 1_024;
+/// The most accepted logout token ids remembered at once.
+pub const MAX_SEEN_LOGOUT_TOKENS: usize = 4_096;
+
+/// What a sign-in at the provider is for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OidcFlowPurpose {
+    /// Sign in, then open this in-app path.
+    SignIn { return_to: String },
+    /// Join the identity to the account an administrator's claim link names.
+    Claim { token_hash: String },
+    /// Join the identity to this signed-in user's account.
+    Link { user_id: String },
+    /// Confirm a protected change as this user, then open this in-app path.
+    StepUp { user_id: String, return_to: String },
+}
+
+/// A sign-in waiting for the provider's callback.
+pub(crate) struct PendingFlow {
+    pub purpose: OidcFlowPurpose,
+    pub pending: PendingSignIn,
+    /// The value of the browser's flow cookie; the callback must bring it.
+    pub browser_binding: scryer_oauth::Secret,
+    /// The provider settings the flow was started under.
+    pub provider_version: String,
+    pub created_at: i64,
+}
+
+/// What a one-time code leads to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum CodeOutcome {
+    /// A session for this user.
+    SignIn { user_id: String },
+    /// A confirmed protected change for this user.
+    StepUp { user_id: String },
+}
+
+struct Expiring<T> {
+    value: T,
+    expires_at: i64,
+}
+
+#[derive(Default)]
+struct State {
+    flows: HashMap<String, PendingFlow>,
+    tickets: HashMap<String, Expiring<OidcFlowPurpose>>,
+    codes: HashMap<String, Expiring<CodeOutcome>>,
+    seen_logout_tokens: HashMap<(String, String), i64>,
+}
+
+/// The provider client and its settings version, rebuilt when settings
+/// change.
+pub(crate) struct CachedProvider {
+    pub version: String,
+    pub provider: Arc<OidcProvider>,
+}
+
+/// Single sign-on state for one process.
+#[derive(Clone, Default)]
+pub struct OidcRuntime {
+    state: Arc<Mutex<State>>,
+    provider: Arc<Mutex<Option<Arc<CachedProvider>>>>,
+}
+
+/// Why something could not be kept.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum KeepRefusal {
+    Full,
+}
+
+impl OidcRuntime {
+    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub(crate) fn cached_provider(&self, version: &str) -> Option<Arc<CachedProvider>> {
+        self.provider
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .as_ref()
+            .filter(|cached| cached.version == version)
+            .cloned()
+    }
+
+    pub(crate) fn cache_provider(&self, cached: Arc<CachedProvider>) {
+        *self
+            .provider
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(cached);
+    }
+
+    /// Forget the provider client and every sign-in started under other
+    /// settings.
+    pub(crate) fn forget_provider(&self) {
+        *self
+            .provider
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+    }
+
+    pub(crate) fn keep_flow(
+        &self,
+        state_value: String,
+        flow: PendingFlow,
+        now: i64,
+    ) -> Result<(), KeepRefusal> {
+        let mut state = self.state();
+        state
+            .flows
+            .retain(|_, flow| now - flow.created_at < FLOW_TTL_SECS && flow.created_at <= now);
+        if state.flows.len() >= MAX_PENDING_FLOWS {
+            return Err(KeepRefusal::Full);
+        }
+        state.flows.insert(state_value, flow);
+        Ok(())
+    }
+
+    /// Takes the flow named by `state_value`, once. An expired flow is
+    /// dropped and not returned.
+    pub(crate) fn take_flow(&self, state_value: &str, now: i64) -> Option<PendingFlow> {
+        let flow = self.state().flows.remove(state_value)?;
+        (now - flow.created_at < FLOW_TTL_SECS && flow.created_at <= now).then_some(flow)
+    }
+
+    pub(crate) fn keep_ticket(
+        &self,
+        ticket: String,
+        purpose: OidcFlowPurpose,
+        now: i64,
+    ) -> Result<(), KeepRefusal> {
+        let mut state = self.state();
+        state.tickets.retain(|_, entry| entry.expires_at > now);
+        if state.tickets.len() >= MAX_PENDING_CODES {
+            return Err(KeepRefusal::Full);
+        }
+        state.tickets.insert(
+            ticket,
+            Expiring {
+                value: purpose,
+                expires_at: now + TICKET_TTL_SECS,
+            },
+        );
+        Ok(())
+    }
+
+    pub(crate) fn take_ticket(&self, ticket: &str, now: i64) -> Option<OidcFlowPurpose> {
+        let entry = self.state().tickets.remove(ticket)?;
+        (entry.expires_at > now).then_some(entry.value)
+    }
+
+    pub(crate) fn keep_code(
+        &self,
+        code: String,
+        outcome: CodeOutcome,
+        now: i64,
+    ) -> Result<(), KeepRefusal> {
+        let mut state = self.state();
+        state.codes.retain(|_, entry| entry.expires_at > now);
+        if state.codes.len() >= MAX_PENDING_CODES {
+            return Err(KeepRefusal::Full);
+        }
+        state.codes.insert(
+            code,
+            Expiring {
+                value: outcome,
+                expires_at: now + CODE_TTL_SECS,
+            },
+        );
+        Ok(())
+    }
+
+    pub(crate) fn take_code(&self, code: &str, now: i64) -> Option<CodeOutcome> {
+        let entry = self.state().codes.remove(code)?;
+        (entry.expires_at > now).then_some(entry.value)
+    }
+
+    /// Records a logout token id until `remember_until`. Refuses one already
+    /// recorded, and refuses when the store is full of ids still in force.
+    pub(crate) fn remember_logout_token(
+        &self,
+        issuer: &str,
+        token_id: &str,
+        remember_until: i64,
+        now: i64,
+    ) -> Result<bool, KeepRefusal> {
+        let mut state = self.state();
+        let key = (issuer.to_string(), token_id.to_string());
+        if state
+            .seen_logout_tokens
+            .get(&key)
+            .is_some_and(|until| *until >= now)
+        {
+            return Ok(false);
+        }
+        state.seen_logout_tokens.retain(|_, until| *until >= now);
+        if state.seen_logout_tokens.len() >= MAX_SEEN_LOGOUT_TOKENS {
+            return Err(KeepRefusal::Full);
+        }
+        state.seen_logout_tokens.insert(key, remember_until);
+        Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_code_is_traded_once_and_not_after_it_expires() {
+        let runtime = OidcRuntime::default();
+        let outcome = CodeOutcome::SignIn {
+            user_id: "u".into(),
+        };
+        runtime.keep_code("a".into(), outcome.clone(), 100).unwrap();
+        assert_eq!(runtime.take_code("a", 101), Some(outcome.clone()));
+        assert_eq!(runtime.take_code("a", 101), None);
+
+        runtime.keep_code("b".into(), outcome, 100).unwrap();
+        assert_eq!(runtime.take_code("b", 100 + CODE_TTL_SECS), None);
+    }
+
+    #[test]
+    fn a_logout_token_id_is_accepted_once_while_remembered() {
+        let runtime = OidcRuntime::default();
+        assert_eq!(runtime.remember_logout_token("i", "j", 200, 100), Ok(true));
+        assert_eq!(runtime.remember_logout_token("i", "j", 200, 150), Ok(false));
+        assert_eq!(runtime.remember_logout_token("other", "j", 200, 150), Ok(true));
+        assert_eq!(runtime.remember_logout_token("i", "j", 400, 201), Ok(true));
+    }
+
+    #[test]
+    fn tickets_stop_at_the_limit_until_old_ones_expire() {
+        let runtime = OidcRuntime::default();
+        let purpose = OidcFlowPurpose::Link {
+            user_id: "u".into(),
+        };
+        for index in 0..MAX_PENDING_CODES {
+            runtime
+                .keep_ticket(format!("t{index}"), purpose.clone(), 100)
+                .unwrap();
+        }
+        assert_eq!(
+            runtime.keep_ticket("over".into(), purpose.clone(), 100),
+            Err(KeepRefusal::Full)
+        );
+        assert_eq!(
+            runtime.keep_ticket("later".into(), purpose, 100 + TICKET_TTL_SECS),
+            Ok(())
+        );
+    }
+}

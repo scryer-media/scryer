@@ -249,7 +249,12 @@ fn local_trust_host_check_exempt(request: &Request<Body>) -> bool {
     }
     matches!(
         request.uri().path(),
-        "/health" | "/health/ready" | "/oauth/token" | "/oauth/revoke" | "/graphql/ws"
+        "/health"
+            | "/health/ready"
+            | "/oauth/token"
+            | "/oauth/revoke"
+            | "/graphql/ws"
+            | crate::oidc_routes::OIDC_BACKCHANNEL_LOGOUT_PATH
     )
 }
 
@@ -4069,7 +4074,10 @@ fn classify_http_rate_limit(_method: &Method, path: &str) -> Option<HttpRateLimi
     if path == "/authless-client" {
         return Some(HttpRateLimitClass::AuthlessClient);
     }
-    if path == "/oauth/token" || path == "/oauth/authorize/decision" {
+    if path == "/oauth/token"
+        || path == "/oauth/authorize/decision"
+        || crate::oidc_routes::is_endpoint(path)
+    {
         return Some(HttpRateLimitClass::OAuth);
     }
     if path.starts_with("/backups/")
@@ -7512,6 +7520,22 @@ mod tests {
             Some(HttpRateLimitClass::OAuth)
         );
         assert!(skip_http_rate_limit(&Method::GET, "/oauth/authorize"));
+    }
+
+    #[test]
+    fn single_sign_on_routes_use_oauth_quota() {
+        for (method, path) in [
+            (Method::GET, "/auth/oidc/start"),
+            (Method::GET, "/auth/oidc/callback"),
+            (Method::POST, "/auth/oidc/backchannel-logout"),
+        ] {
+            assert_eq!(
+                classify_http_rate_limit(&method, path),
+                Some(HttpRateLimitClass::OAuth),
+                "{path}"
+            );
+        }
+        assert!(skip_http_rate_limit(&Method::GET, "/auth/oidc/elsewhere"));
     }
 
     #[test]

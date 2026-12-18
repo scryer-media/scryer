@@ -13,6 +13,7 @@ mod credentials;
 mod groups;
 mod guard;
 mod key_limits;
+pub mod oidc;
 pub mod refusal;
 #[cfg(test)]
 mod source_check_tests;
@@ -35,6 +36,9 @@ pub use callers::{
     restrict_to_api_key_access, restrict_to_oauth_access, same_permissions,
 };
 pub use guard::{AccessGuard, AdminCensus, AdminCensusEntry};
+pub(crate) use callers::{
+    keep_sign_in_place, mark_signed_in_with, session_sign_in_of, single_sign_on_person,
+};
 pub(crate) use guard::{GuardRefusals, admin_guard};
 pub(crate) use key_limits::set_key_limit;
 pub use key_limits::{everything_held_by, never_on_a_key};
@@ -115,6 +119,26 @@ pub enum AccessChange {
     },
     DeleteUser {
         user_id: String,
+    },
+    /// Make the user's memberships from this single sign-on provider
+    /// exactly `group_ids`, when given, and add these manual memberships.
+    /// Nothing is written when both already hold.
+    SyncOidcMemberships {
+        user_id: String,
+        provider_id: String,
+        group_ids: Option<Vec<String>>,
+        add_manual_group_ids: Vec<String>,
+    },
+    /// Replace the provider's group mappings, and remove the memberships it
+    /// set in groups no mapping leads to any more.
+    SetOidcGroupMappings {
+        provider_id: String,
+        mappings: Vec<oidc::OidcGroupMapping>,
+    },
+    /// Remove the provider with its links, mappings, claim links and the
+    /// memberships it set.
+    DeleteOidcProvider {
+        provider_id: String,
     },
 }
 

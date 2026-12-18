@@ -477,7 +477,7 @@ impl AppUseCase {
     }
 
     pub async fn load_user_for_auth_payload(&self, user: &User) -> AppResult<User> {
-        let user = self
+        let loaded = self
             .services
             .identity
             .users
@@ -489,7 +489,9 @@ impl AppUseCase {
                     "token subject no longer exists",
                 )
             })?;
-        self.attach_user_authorization(user).await
+        let mut loaded = self.attach_user_authorization(loaded).await?;
+        crate::identity::keep_sign_in_place(user, &mut loaded);
+        Ok(loaded)
     }
 
     /// Reads the actor's current session version for a transaction that cannot
@@ -537,7 +539,7 @@ impl AppUseCase {
         Ok(())
     }
 
-    pub(super) async fn cache_jwt_signing_key(&self, user: &User) -> AppResult<()> {
+    pub(crate) async fn cache_jwt_signing_key(&self, user: &User) -> AppResult<()> {
         self.write_cached_jwt_signing_key(user, false).await
     }
 
@@ -848,6 +850,7 @@ impl AppUseCase {
             password_change_required_after_enrollment,
             oauth,
         } = options;
+        let sign_in = crate::identity::session_sign_in_of(actor);
         let actor = self.load_user_for_auth_payload(actor).await?;
         let is_authless_oauth = matches!(
             oauth.as_ref().map(|(_, _, source)| source),
@@ -919,6 +922,11 @@ impl AppUseCase {
             oauth_grant_id,
             oauth_authorization_source,
             actor_capabilities,
+            sign_in: if is_oauth {
+                crate::types::SessionSignIn::Scryer
+            } else {
+                sign_in
+            },
         };
 
         let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);

@@ -136,6 +136,7 @@ impl AppUseCase {
             oauth_grant_id: claims.oauth_grant_id,
             oauth_authorization_source: claims.oauth_authorization_source,
             actor_capabilities,
+            sign_in: claims.sign_in,
         };
         let mut user = self
             .services

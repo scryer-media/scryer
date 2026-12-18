@@ -1298,7 +1298,7 @@ impl UserExternalAccountRepository for UserStore {
     async fn list_by_user_id(&self, user_id: &str) -> AppResult<Vec<UserExternalAccount>> {
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
-            "SELECT id, user_id, provider, connection_id, external_user_id, username,
+            "SELECT id, user_id, provider, COALESCE(connection_id, oidc_provider_id) AS connection_id, external_user_id, username,
                     display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
                FROM user_external_accounts
               WHERE user_id = {}
@@ -1321,7 +1321,7 @@ impl UserExternalAccountRepository for UserStore {
         for chunk in distinct_ids.chunks(crate::users::USER_ID_BATCH) {
             let placeholders = vec!["{}"; chunk.len()].join(", ");
             let sql = format!(
-                "SELECT id, user_id, provider, connection_id, external_user_id, username,
+                "SELECT id, user_id, provider, COALESCE(connection_id, oidc_provider_id) AS connection_id, external_user_id, username,
                         display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
                    FROM user_external_accounts
                   WHERE user_id IN ({placeholders})
@@ -1364,10 +1364,13 @@ impl UserExternalAccountRepository for UserStore {
     ) -> AppResult<Option<UserExternalAccount>> {
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
-            "SELECT id, user_id, provider, connection_id, external_user_id, username,
-                    display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
-               FROM user_external_accounts
-              WHERE provider = {} AND connection_id = {} AND external_user_id = {}",
+            &format!(
+                "SELECT id, user_id, provider, COALESCE(connection_id, oidc_provider_id) AS connection_id, external_user_id, username,
+                        display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
+                   FROM user_external_accounts
+                  WHERE provider = {{}} AND {} = {{}} AND external_user_id = {{}}",
+                owner_column(&provider)
+            ),
             &[
                 SqlArg::Text(provider.as_str().to_string()),
                 SqlArg::Text(connection_id.to_string()),
@@ -1386,7 +1389,7 @@ impl UserExternalAccountRepository for UserStore {
     ) -> AppResult<Option<UserExternalAccount>> {
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
-            "SELECT id, user_id, provider, connection_id, external_user_id, username,
+            "SELECT id, user_id, provider, COALESCE(connection_id, oidc_provider_id) AS connection_id, external_user_id, username,
                     display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
                FROM user_external_accounts
               WHERE provider = {}
@@ -1416,7 +1419,7 @@ impl UserExternalAccountRepository for UserStore {
         // repaired by hand can hold a blank string rather than NULL.
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
-            "SELECT id, user_id, provider, connection_id, external_user_id, username,
+            "SELECT id, user_id, provider, COALESCE(connection_id, oidc_provider_id) AS connection_id, external_user_id, username,
                     display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
                FROM user_external_accounts
               WHERE provider = {}
@@ -1445,6 +1448,7 @@ impl UserExternalAccountRepository for UserStore {
                             SET user_id = {},
                                 provider = {},
                                 connection_id = {},
+                                oidc_provider_id = {},
                                 external_user_id = {},
                                 username = {},
                                 display_name = {},
@@ -1457,7 +1461,8 @@ impl UserExternalAccountRepository for UserStore {
                         &[
                             SqlArg::Text(account.user_id.clone()),
                             SqlArg::Text(account.provider.as_str().to_string()),
-                            SqlArg::Text(account.connection_id.clone()),
+                            connection_arg(&account),
+                            oidc_provider_arg(&account),
                             SqlArg::OptText(account.external_user_id.clone()),
                             SqlArg::Text(account.username.clone()),
                             SqlArg::OptText(account.display_name.clone()),
@@ -2181,7 +2186,7 @@ async fn load_external_account_by_id(
 ) -> AppResult<Option<UserExternalAccount>> {
     let row = SqlRuntime::fetch_optional(
         exec,
-        "SELECT id, user_id, provider, connection_id, external_user_id, username,
+        "SELECT id, user_id, provider, COALESCE(connection_id, oidc_provider_id) AS connection_id, external_user_id, username,
                 display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
            FROM user_external_accounts
           WHERE id = {}",
@@ -2206,10 +2211,13 @@ async fn load_external_account_by_provider_identity_tx(
 ) -> AppResult<Option<UserExternalAccount>> {
     let row = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
-        "SELECT id, user_id, provider, connection_id, external_user_id, username,
-                display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
-           FROM user_external_accounts
-          WHERE provider = {} AND connection_id = {} AND external_user_id = {}",
+        &format!(
+            "SELECT id, user_id, provider, COALESCE(connection_id, oidc_provider_id) AS connection_id, external_user_id, username,
+                    display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
+               FROM user_external_accounts
+              WHERE provider = {{}} AND {} = {{}} AND external_user_id = {{}}",
+            owner_column(provider)
+        ),
         &[
             SqlArg::Text(provider.as_str().to_string()),
             SqlArg::Text(connection_id.to_string()),
@@ -2228,10 +2236,13 @@ async fn load_external_account_by_user_binding_tx(
 ) -> AppResult<Option<UserExternalAccount>> {
     let row = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
-        "SELECT id, user_id, provider, connection_id, external_user_id, username,
-                display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
-           FROM user_external_accounts
-          WHERE user_id = {} AND provider = {} AND connection_id = {}",
+        &format!(
+            "SELECT id, user_id, provider, COALESCE(connection_id, oidc_provider_id) AS connection_id, external_user_id, username,
+                    display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
+               FROM user_external_accounts
+              WHERE user_id = {{}} AND provider = {{}} AND {} = {{}}",
+            owner_column(provider)
+        ),
         &[
             SqlArg::Text(user_id.to_string()),
             SqlArg::Text(provider.as_str().to_string()),
@@ -2248,15 +2259,16 @@ async fn insert_external_account_tx(
 ) -> AppResult<()> {
     tx.execute(
         "INSERT INTO user_external_accounts (
-             id, user_id, provider, connection_id, external_user_id, username,
+             id, user_id, provider, connection_id, oidc_provider_id, external_user_id, username,
              display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
           )
-          VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
+          VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
         &[
             SqlArg::Text(account.id.clone()),
             SqlArg::Text(account.user_id.clone()),
             SqlArg::Text(account.provider.as_str().to_string()),
-            SqlArg::Text(account.connection_id.clone()),
+            connection_arg(account),
+            oidc_provider_arg(account),
             SqlArg::OptText(account.external_user_id.clone()),
             SqlArg::Text(account.username.clone()),
             SqlArg::OptText(account.display_name.clone()),
@@ -2279,16 +2291,17 @@ async fn insert_external_account_if_provider_identity_absent_tx(
     let rows = tx
         .execute(
             "INSERT INTO user_external_accounts (
-                 id, user_id, provider, connection_id, external_user_id, username,
+                 id, user_id, provider, connection_id, oidc_provider_id, external_user_id, username,
                  display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
               )
-              VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+              VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
               ON CONFLICT DO NOTHING",
             &[
                 SqlArg::Text(account.id.clone()),
                 SqlArg::Text(account.user_id.clone()),
                 SqlArg::Text(account.provider.as_str().to_string()),
-                SqlArg::Text(account.connection_id.clone()),
+                connection_arg(account),
+                oidc_provider_arg(account),
                 SqlArg::OptText(account.external_user_id.clone()),
                 SqlArg::Text(account.username.clone()),
                 SqlArg::OptText(account.display_name.clone()),
@@ -2302,6 +2315,29 @@ async fn insert_external_account_if_provider_identity_absent_tx(
         )
         .await?;
     Ok(rows == 1)
+}
+
+/// The column that names where an account lives: the media server
+/// connection, or the single sign-on provider.
+fn owner_column(provider: &ExternalAccountProvider) -> &'static str {
+    match provider {
+        ExternalAccountProvider::Oidc => "oidc_provider_id",
+        ExternalAccountProvider::Plex
+        | ExternalAccountProvider::Jellyfin
+        | ExternalAccountProvider::Emby => "connection_id",
+    }
+}
+
+fn connection_arg(account: &UserExternalAccount) -> SqlArg {
+    SqlArg::OptText(
+        (account.provider != ExternalAccountProvider::Oidc).then(|| account.connection_id.clone()),
+    )
+}
+
+fn oidc_provider_arg(account: &UserExternalAccount) -> SqlArg {
+    SqlArg::OptText(
+        (account.provider == ExternalAccountProvider::Oidc).then(|| account.connection_id.clone()),
+    )
 }
 
 fn row_to_external_account(row: &SqlRow) -> AppResult<UserExternalAccount> {
@@ -2594,7 +2630,8 @@ mod tests {
                 id TEXT PRIMARY KEY NOT NULL,
                 user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                 provider TEXT NOT NULL,
-                connection_id TEXT NOT NULL,
+                connection_id TEXT,
+                oidc_provider_id TEXT,
                 external_user_id TEXT,
                 username TEXT NOT NULL,
                 display_name TEXT,
