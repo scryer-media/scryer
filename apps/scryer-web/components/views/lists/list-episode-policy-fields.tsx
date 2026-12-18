@@ -35,7 +35,10 @@ export function ListEpisodePolicyFields({
   }> = [
     {
       kind: "MONITOR_SPECIALS",
-      label: "settings.monitorSpecialsLabel",
+      label:
+        facet === "ANIME"
+          ? "settings.monitorSpecialsLabel"
+          : "settings.monitorSpecialsSeriesLabel",
       options: [
         { value: "true", label: "search.seasonFolder.enabled" },
         { value: "false", label: "search.seasonFolder.disabled" },

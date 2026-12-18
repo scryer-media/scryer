@@ -405,8 +405,14 @@ export function BulkTitleEditDialog({
             </EditableField>
           ) : null}
 
-          {isAnimeView ? (
-            <EditableField label={t("settings.monitorSpecialsLabel")}>
+          {!isMovieView ? (
+            <EditableField
+              label={t(
+                isAnimeView
+                  ? "settings.monitorSpecialsLabel"
+                  : "settings.monitorSpecialsSeriesLabel",
+              )}
+            >
               <Select
                 value={draft.monitorSpecials}
                 onValueChange={(value) =>

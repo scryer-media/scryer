@@ -1822,6 +1822,20 @@ impl AppUseCase {
         .unwrap_or(false)
     }
 
+    /// [`Self::resolve_title_monitor_specials`], read at most once into `cache`.
+    pub(crate) async fn monitor_specials_once(
+        &self,
+        cache: &mut Option<bool>,
+        title: &Title,
+    ) -> bool {
+        if let Some(resolved) = *cache {
+            return resolved;
+        }
+        let resolved = self.resolve_title_monitor_specials(title).await;
+        *cache = Some(resolved);
+        resolved
+    }
+
     /// Applies a series or anime title's monitor type to the seasons, episodes
     /// and series movies it already has, the way a new title is monitored when
     /// it is added: the same season and episode rules, the advanced selection,
