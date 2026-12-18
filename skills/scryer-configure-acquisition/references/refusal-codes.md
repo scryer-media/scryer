@@ -100,6 +100,10 @@ Refused write = GraphQL error. Branch on `extensions.reason` (and
   folder-based client (facts `fieldKey`, `folder`) is not an absolute path, or
   does not exist or cannot be opened from the Scryer host or container; fix
   the path or its permissions.
+- `INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE`: a folder
+  setting the client may only read (facts `fieldKey`, `folder`) lies inside
+  another of its folder settings that it may change; pick folders that do not
+  overlap.
 - `INTEGRATION_ACTION_PERMISSION_DENIED`: user lacks the permission.
 
 Remote path mappings (`remote_path_mappings`), all prefixed
