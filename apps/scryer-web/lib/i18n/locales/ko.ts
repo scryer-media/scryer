@@ -1282,6 +1282,14 @@ const ko: LocaleDictionary = {
     "월간 인덱서 사용량을 안정적으로 확인할 수 없어 요청을 거부했습니다.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "월간 요청 및 받기 한도는 양의 정수여야 하며, 제한을 두지 않으려면 비워 두세요.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "이 인덱서에 로컬로 설정한 일간 요청 한도에 도달했습니다.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "이 인덱서에 로컬로 설정한 일간 받기 한도에 도달했습니다.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "인덱서의 일간 사용량을 확실하게 확인할 수 없어 요청이 거부되었습니다.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "일간 요청 및 받기 한도는 양의 정수여야 하며, 제한이 없으면 비워 두세요.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "최소 시더 하한은 음수일 수 없습니다.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -5265,6 +5273,7 @@ const ko: LocaleDictionary = {
   "settings.downloadClients": "다운로드 클라이언트",
   "settings.mediaServers": "미디어 서버",
   "settings.downloadClientRouting": "다운로드 클라이언트 라우팅",
+  "settings.indexerRouting": "인덱서 라우팅",
   "settings.moviesSettings": "영화 설정",
   "settings.seriesSettings": "시리즈 설정",
   "settings.animeSettings": "애니메이션 설정",
@@ -6868,6 +6877,8 @@ const ko: LocaleDictionary = {
     "메타데이터 언어는 eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces, rus 중 하나여야 합니다.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "‘특별편 및 OVA 모니터링’은 애니메이션 라이브러리에서만 사용할 수 있습니다.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "특별편 모니터링은 영화에서 사용할 수 없습니다.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "영화 표 설정에는 에피소드 열을 포함할 수 없습니다.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -7891,6 +7902,13 @@ const ko: LocaleDictionary = {
   "queue.manualImportSelectMatching": "일치 항목 선택",
   "queue.manualImportSelectMatchingLabel": "파일 이름에 포함…",
   "queue.manualImportSelectedCount": "{{count}}개 선택됨",
+  "queue.manualImportQueueFiles": "파일 {{count}}개를 대기열에 추가",
+  "queue.manualImportQueueSelectedFiles":
+    "선택한 파일 {{count}}개를 대기열에 추가",
+  "queue.manualImportQueueFiles.one": "파일 {{count}}개를 대기열에 추가",
+  "queue.manualImportQueueSelectedFiles.one":
+    "선택한 파일 {{count}}개를 대기열에 추가",
+  "queue.manualImportSelectedOnlyHint": "선택한 행만 대기열에 추가됩니다",
   "queue.manualImportSkipSelected": "선택 항목 건너뛰기",
   "queue.manualImportAssignSelected": "선택 항목에 대상 지정…",
   "queue.manualImportVerdict.UPGRADE": "업그레이드",
@@ -8867,6 +8885,14 @@ const ko: LocaleDictionary = {
     "월별 최대 요청 수는 1 이상의 정수여야 하며, 제한이 없으면 비워 두세요.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "월별 최대 받기 수는 1 이상의 정수여야 하며, 제한이 없으면 비워 두세요.",
+  "form.indexerMaxRequestsPerDay": "일별 최대 요청 수",
+  "form.indexerMaxGrabsPerDay": "일별 최대 받기 수",
+  "form.indexerDailyLimitHelp":
+    "일별 한도는 UTC 기준 달력 날짜로 계산되며 매일 00:00 UTC에 초기화됩니다.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "일별 최대 요청 수는 1 이상의 정수여야 하며, 제한이 없으면 비워 두세요.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "일별 최대 받기 수는 1 이상의 정수여야 하며, 제한이 없으면 비워 두세요.",
   "form.providerTypePlaceholder": "제공자 유형",
   "form.subtitleProviderValidation": "이름과 제공자 유형은 필수입니다.",
   "form.subtitleProviderFacetsRequired":
@@ -8893,8 +8919,7 @@ const ko: LocaleDictionary = {
   "qualityProfile.availableQualityTiers": "사용 가능한 품질 티어",
   "qualityProfile.allQualityTiersSelected": "모든 품질 티어가 선택되었습니다.",
   "qualityProfile.archivalQuality": "보관 품질",
-  "qualityProfile.archivalQualityInfo":
-    "장기 보존을 위한 품질 수준입니다. Scryer는 아직 보관 품질이 없으면 먼저 더 높은 품질을 다운로드한 다음, 보관 품질 릴리스가 발견되면 나중에 교체할 수 있습니다.",
+  "qualityProfile.archivalQualityInfo": "장기 보존을 위한 품질 수준입니다.",
   "qualityProfile.qualityTiers": "품질 티어",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR 허용",
@@ -8986,6 +9011,8 @@ const ko: LocaleDictionary = {
   "episode.numberLabel": "에피소드",
   "episode.quality": "품질",
   "episode.missing": "누락됨",
+  "episode.airingToday": "오늘 방영",
+  "episode.notAired": "미방영",
   "episode.noBlockedReleases": "이 에피소드에 기록된 차단된 릴리스가 없습니다.",
   "episode.untitledRelease": "제목 없는 릴리스",
   "episode.filler": "필러",
@@ -9293,6 +9320,9 @@ const ko: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "특별편 및 OVA 모니터링",
   "settings.monitorSpecialsDescription":
     "애니메이션 추가 시 특별편 및 OVA를 자동으로 모니터링합니다",
+  "settings.monitorSpecialsSeriesLabel": "특별편 모니터링",
+  "settings.monitorSpecialsSeriesDescription":
+    "시리즈를 추가할 때 특별편을 자동으로 모니터링합니다",
   "settings.interSeasonMoviesLabel": "시즌 간 극장판",
   "settings.interSeasonMoviesDescription":
     "시즌 사이의 정식 극장판에 대한 서사 항목을 생성합니다",
@@ -13779,6 +13809,7 @@ const ko: LocaleDictionary = {
   "calendar.type.anime": "애니메이션",
   "calendar.type.movie": "영화",
   "calendar.type.series": "시리즈",
+  "calendar.notReleased": "미공개",
   "calendar.seasonEpisode": "시즌 {{season}}, 에피소드 {{episode}}",
   "calendar.episode": "에피소드 {{episode}}",
   "calendar.library": "라이브러리: {{library}}",

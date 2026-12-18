@@ -2613,6 +2613,14 @@ input CreateIndexerConfigInput {
 	"""
 	maxGrabsPerMonth: Long
 	"""
+	Request limit per UTC calendar day; at least 1, or null for unlimited.
+	"""
+	maxRequestsPerDay: Long
+	"""
+	Grab limit per UTC calendar day; at least 1, or null for unlimited.
+	"""
+	maxGrabsPerDay: Long
+	"""
 	Whether the indexer is enabled.
 	"""
 	isEnabled: Boolean
@@ -10228,6 +10236,14 @@ type IndexerConfigPayload {
 	"""
 	maxGrabsPerMonth: Long
 	"""
+	Maximum Scryer-observed requests per UTC calendar day; null means unlimited.
+	"""
+	maxRequestsPerDay: Long
+	"""
+	Maximum Scryer-initiated grabs reserved in a UTC calendar day; null means unlimited.
+	"""
+	maxGrabsPerDay: Long
+	"""
 	UTC time until which the indexer is disabled, or null when not disabled.
 	"""
 	disabledUntil: DateTime
@@ -12696,11 +12712,15 @@ input LibrarySettingsInput {
 	"""
 	chownGroup: String
 	"""
-	Indexer routing rules for this library.
+	Indexer routing rules for this library; omission keeps the stored
+	rules, and null or an empty list clears them so the library inherits
+	its catalog's.
 	"""
 	indexerRouting: [IndexerRoutingEntryInput!]
 	"""
-	Download-client routing rules for this library.
+	Download-client routing rules for this library; omission keeps the
+	stored rules, and null clears them so the library inherits its
+	catalog's.
 	"""
 	downloadClientRouting: [DownloadClientRoutingEntryInput!]
 	"""
@@ -28901,6 +28921,12 @@ type ProviderTypePayload {
 	fields.
 	"""
 	dynamicConfigTriggerKeys: [String!]!
+	"""
+	Download clients only: the client works through folders on Scryer's
+	host rather than a server, so it takes no address. False for every
+	other provider type.
+	"""
+	hostFsRequired: Boolean!
 }
 
 """
@@ -45236,6 +45262,14 @@ input UpdateIndexerConfigInput {
 	Grab limit per UTC calendar month: omission preserves it, null clears it.
 	"""
 	maxGrabsPerMonth: Long
+	"""
+	Request limit per UTC calendar day: omission preserves it, null clears it.
+	"""
+	maxRequestsPerDay: Long
+	"""
+	Grab limit per UTC calendar day: omission preserves it, null clears it.
+	"""
+	maxGrabsPerDay: Long
 	"""
 	Replacement enabled state; omission preserves it.
 	"""

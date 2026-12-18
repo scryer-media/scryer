@@ -26,6 +26,7 @@ export const QUALITY_PROFILE_INHERIT_VALUE = "__inherit__";
 export const ANIME_FILLER_POLICY_KEY = "anime.filler_policy";
 export const ANIME_RECAP_POLICY_KEY = "anime.recap_policy";
 export const ANIME_MONITOR_SPECIALS_KEY = "anime.monitor_specials";
+export const SERIES_MONITOR_SPECIALS_KEY = "series.monitor_specials";
 export const ANIME_INTER_SEASON_MOVIES_KEY = "anime.inter_season_movies";
 export const ANIME_MONITOR_FILLER_MOVIES_KEY = "anime.monitor_filler_movies";
 

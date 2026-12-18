@@ -4548,3 +4548,99 @@ async fn viewable_facets_follow_the_member_s_library_grants() {
         "an administrator keeps every catalog: {viewable:?}"
     );
 }
+
+#[tokio::test]
+async fn series_monitor_specials_resolve_from_the_facet_then_the_library() {
+    let (app, user) = bootstrap();
+    let series_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let mut title = make_due_hydration_title("series-specials", MediaFacet::Series, 1);
+
+    let baseline = app
+        .get_library_settings(&user, &series_library_id)
+        .await
+        .expect("series library settings should load");
+    assert_eq!(baseline.monitor_specials_override, None);
+    assert_eq!(baseline.monitor_specials, Some(false));
+    assert!(!app.resolve_title_monitor_specials(&title).await);
+
+    app.update_media_settings(
+        &user,
+        MediaFacet::Series,
+        UpdateMediaSettings {
+            monitor_specials: Some(true),
+            ..empty_update_media_settings()
+        },
+    )
+    .await
+    .expect("series facet specials should save");
+    let facet = app
+        .get_media_settings(&user, MediaFacet::Series)
+        .await
+        .expect("series media settings should load");
+    assert_eq!(facet.monitor_specials, Some(true));
+    assert!(app.resolve_title_monitor_specials(&title).await);
+
+    app.update_library_settings(
+        &user,
+        &series_library_id,
+        LibrarySettingsOverrideDraft {
+            monitor_specials: Some(false),
+            ..empty_library_settings_override()
+        },
+    )
+    .await
+    .expect("series library specials override should save");
+    let overridden = app
+        .get_library_settings(&user, &series_library_id)
+        .await
+        .expect("series library settings should reload");
+    assert_eq!(overridden.monitor_specials_override, Some(false));
+    assert_eq!(overridden.monitor_specials, Some(false));
+    assert!(!app.resolve_title_monitor_specials(&title).await);
+
+    // The title's own choice wins over both settings.
+    title.tags = vec!["scryer:monitor-specials:true".to_string()];
+    assert!(app.resolve_title_monitor_specials(&title).await);
+
+    // The anime setting stays separate from the series one.
+    let anime_title = make_due_hydration_title("anime-specials", MediaFacet::Anime, 2);
+    assert!(!app.resolve_title_monitor_specials(&anime_title).await);
+}
+
+#[tokio::test]
+async fn movie_monitor_specials_are_refused_with_the_movie_reason() {
+    let (app, user) = bootstrap();
+    let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+
+    let facet_error = app
+        .update_media_settings(
+            &user,
+            MediaFacet::Movie,
+            UpdateMediaSettings {
+                monitor_specials: Some(true),
+                ..empty_update_media_settings()
+            },
+        )
+        .await
+        .expect_err("movies have no specials setting");
+    assert_eq!(
+        facet_error.validation_reason(),
+        Some(crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES)
+    );
+
+    let library_error = app
+        .update_library_settings(
+            &user,
+            &movie_library_id,
+            LibrarySettingsOverrideDraft {
+                monitor_specials: Some(true),
+                ..empty_library_settings_override()
+            },
+        )
+        .await
+        .expect_err("movie libraries have no specials setting");
+    assert_eq!(
+        library_error.validation_reason(),
+        Some(crate::error_reasons::settings::MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES)
+    );
+}

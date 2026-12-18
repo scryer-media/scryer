@@ -163,11 +163,22 @@ async fn import_series_download(
     // Whether some video of a multi-video download names its own episode. An
     // unparseable video is an extra beside such a video; when none names one,
     // every video is unidentified and the download waits for manual import.
-    let a_video_names_an_episode = video_file_count > 1
-        && video_files.iter().any(|video| {
-            file_episode_identity_for_title(video.path(), title).is_some()
-                || file_episode_identity_for_title(video.parse_path().as_ref(), title).is_some()
-        });
+    let episode_named_videos = if video_file_count > 1 {
+        video_files
+            .iter()
+            .filter(|video| {
+                file_episode_identity_for_title(video.path(), title).is_some()
+                    || file_episode_identity_for_title(video.parse_path().as_ref(), title)
+                        .is_some()
+            })
+            .count()
+    } else {
+        0
+    };
+    let a_video_names_an_episode = episode_named_videos > 0;
+    // A pack carries more than one episode video; an extra beside a single
+    // episode does not make that episode a pack member.
+    let several_episode_videos = episode_named_videos > 1;
 
     // The title's episodes, read at most once for the whole download and only
     // when a member's episode title has to be compared with them.
@@ -195,6 +206,7 @@ async fn import_series_download(
                 .and_then(|plan| plan.disposition_for(source_video.path())),
             video_file_count,
             a_video_names_an_episode,
+            several_episode_videos,
             &mut blocklist_ledger,
             &placed_files,
             &bad_files,
@@ -1985,6 +1997,7 @@ async fn import_single_episode_file(
     planned_disposition: Option<&PlannedEpisodeMemberDisposition>,
     video_file_count: usize,
     a_video_names_an_episode: bool,
+    several_episode_videos: bool,
     blocklist_ledger: &mut DownloadBlocklistLedger,
     placed_files: &DownloadPlacedFiles,
     bad_files: &crate::post_download_gate::TitleBadFiles,
@@ -2518,6 +2531,8 @@ async fn import_single_episode_file(
         placed_files,
         bad_files,
         release_evidence.profile_slot(),
+        // A member of a pack plan, or one of several episode videos.
+        planned_pack_import || several_episode_videos,
     )
     .await?;
 

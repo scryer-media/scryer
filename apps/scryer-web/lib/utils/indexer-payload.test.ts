@@ -5,6 +5,8 @@ import type { IndexerDraft } from "@/lib/types/indexers";
 
 import {
   buildIndexerSavePayload,
+  indexerDailyGrabLimitDraftValue,
+  indexerDailyRequestLimitDraftValue,
   indexerMonthlyGrabLimitDraftValue,
   indexerMonthlyRequestLimitDraftValue,
   indexerQueryBudgetDraftValue,
@@ -26,6 +28,8 @@ function draft(overrides: Partial<IndexerDraft> = {}): IndexerDraft {
     maxQueriesPerMinute: "",
     maxRequestsPerMonth: "",
     maxGrabsPerMonth: "",
+    maxRequestsPerDay: "",
+    maxGrabsPerDay: "",
     isEnabled: true,
     enableInteractiveSearch: true,
     enableAutoSearch: true,
@@ -138,4 +142,27 @@ test("a saved interval seeds the editor and zero or none leaves it blank", () =>
     indexerRateLimitSecondsDraftValue({ rateLimitSeconds: null }),
     "",
   );
+});
+
+test("daily request and grab limits are saved and seed their editor fields", () => {
+  const payload = buildIndexerSavePayload(
+    draft({ maxRequestsPerDay: "90", maxGrabsPerDay: "3" }),
+    "newznab",
+    undefined,
+  );
+  assert.equal(payload.maxRequestsPerDay, 90);
+  assert.equal(payload.maxGrabsPerDay, 3);
+  const blank = buildIndexerSavePayload(draft(), "newznab", undefined);
+  assert.equal(blank.maxRequestsPerDay, null);
+  assert.equal(blank.maxGrabsPerDay, null);
+  assert.equal(
+    indexerDailyRequestLimitDraftValue({ maxRequestsPerDay: 90 }),
+    "90",
+  );
+  assert.equal(
+    indexerDailyRequestLimitDraftValue({ maxRequestsPerDay: null }),
+    "",
+  );
+  assert.equal(indexerDailyGrabLimitDraftValue({ maxGrabsPerDay: 3 }), "3");
+  assert.equal(indexerDailyGrabLimitDraftValue({ maxGrabsPerDay: null }), "");
 });

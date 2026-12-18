@@ -4029,9 +4029,14 @@ pub mod settings {
     pub const LIBRARY_NOT_FOUND: &str = "SETTINGS_LIBRARY_NOT_FOUND";
     /// You do not have access to this library.
     pub const LIBRARY_ACCESS_DENIED: &str = "SETTINGS_LIBRARY_ACCESS_DENIED";
-    /// Monitor_specials is only valid for anime libraries.
+    /// Monitor_specials is only valid for anime libraries. No longer raised:
+    /// series libraries take it too, and movies get
+    /// [`MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES`].
     pub const MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES: &str =
         "SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES";
+    /// Monitor specials applies to series and anime; movies have no specials.
+    pub const MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES: &str =
+        "SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES";
     /// Plexmatch_write_on_import is only valid for series and anime libraries.
     pub const PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES: &str =
         "SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES";
@@ -4195,6 +4200,7 @@ pub mod settings {
         LIBRARY_NOT_FOUND,
         LIBRARY_ACCESS_DENIED,
         MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES,
+        MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES,
         PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES,
         METADATA_LANGUAGE_INVALID,
         ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY,
@@ -4643,6 +4649,50 @@ pub mod indexer_monthly_quota {
             let mut unique = std::collections::HashSet::new();
             for reason in super::ALL {
                 assert!(reason.starts_with("INDEXER_MONTHLY_QUOTA_"));
+                assert!(
+                    reason
+                        .bytes()
+                        .all(|byte| byte.is_ascii_uppercase() || byte == b'_')
+                );
+                assert!(unique.insert(reason));
+            }
+        }
+    }
+}
+
+/// Local per-indexer daily limits, counted over the UTC calendar day beside the
+/// monthly ones.
+pub mod indexer_daily_quota {
+    /// The configured local daily request limit has been reached.
+    pub const REQUEST_LIMIT_REACHED: &str = "INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED";
+    /// The configured local daily grab limit has been reached.
+    pub const GRAB_LIMIT_REACHED: &str = "INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED";
+    /// Durable daily usage could not be checked or recorded for an indexer that
+    /// has only daily limits.
+    pub const ACCOUNTING_UNAVAILABLE: &str = "INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE";
+    /// A configured daily request or grab limit is outside the supported range.
+    pub const CONFIGURATION_INVALID: &str = "INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID";
+    /// Every reason owned by local indexer daily quota admission.
+    pub const ALL: &[&str] = &[
+        REQUEST_LIMIT_REACHED,
+        GRAB_LIMIT_REACHED,
+        ACCOUNTING_UNAVAILABLE,
+        CONFIGURATION_INVALID,
+    ];
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
+            let mut unique = std::collections::HashSet::new();
+            for reason in super::ALL
+                .iter()
+                .chain(super::super::indexer_monthly_quota::ALL)
+            {
+                assert!(
+                    reason.starts_with("INDEXER_DAILY_QUOTA_")
+                        || reason.starts_with("INDEXER_MONTHLY_QUOTA_")
+                );
                 assert!(
                     reason
                         .bytes()
@@ -5804,7 +5854,16 @@ pub mod admission {
     /// or keeps waiting for another of its quality profiles, so it is not
     /// fetched a second time.
     pub const HELD_FOR_OTHER_PROFILE: &str = "ADMISSION_HELD_FOR_OTHER_PROFILE";
-    pub const ALL: &[&str] = &[QUEUED_ITEM_BLOCKS_UPGRADE, HELD_FOR_OTHER_PROFILE];
+    /// The candidate sits in a better tier than the quality profile's
+    /// archival quality, and the scope already holds a file, so the
+    /// replacement is refused: replacements never go above the archival
+    /// quality.
+    pub const ABOVE_ARCHIVAL_QUALITY: &str = "ADMISSION_ABOVE_ARCHIVAL_QUALITY";
+    pub const ALL: &[&str] = &[
+        QUEUED_ITEM_BLOCKS_UPGRADE,
+        HELD_FOR_OTHER_PROFILE,
+        ABOVE_ARCHIVAL_QUALITY,
+    ];
 }
 
 /// What the archive workspace health check reports. Each result carries its

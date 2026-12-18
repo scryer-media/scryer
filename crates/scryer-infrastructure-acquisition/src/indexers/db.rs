@@ -23,7 +23,8 @@ pub struct DailyRequestCount {
     pub count: u32,
 }
 
-/// Which monthly counter an admission consumes.
+/// Which counter an admission consumes, in both the monthly and the daily
+/// window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MonthlyUsageKind {
     Request,
@@ -53,12 +54,63 @@ impl MonthlyUsageKind {
     }
 }
 
-/// The monthly limits configured on one indexer. `None` means no limit.
+/// Which window a local usage limit counts over: the UTC calendar month or
+/// the UTC calendar day.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum UsageWindow {
+    Month,
+    Day,
+}
+
+impl UsageWindow {
+    /// The day that keys the window `at` falls in: the first of the month for
+    /// a monthly window, the day itself for a daily one.
+    pub fn start(self, at: DateTime<Utc>) -> NaiveDate {
+        match self {
+            Self::Month => monthly_usage_window_start(at),
+            Self::Day => at.date_naive(),
+        }
+    }
+}
+
+/// The limits one admission is checked against. `None` means no limit in
+/// that window.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct UsageLimits {
+    pub monthly: Option<i64>,
+    pub daily: Option<i64>,
+}
+
+impl UsageLimits {
+    pub fn is_unlimited(self) -> bool {
+        self.monthly.is_none() && self.daily.is_none()
+    }
+
+    pub fn for_window(self, window: UsageWindow) -> Option<i64> {
+        match window {
+            UsageWindow::Month => self.monthly,
+            UsageWindow::Day => self.daily,
+        }
+    }
+}
+
+/// The outcome of one durable admission.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UsageAdmission {
+    Admitted,
+    /// Refused because the limit of this window has been reached.
+    Refused(UsageWindow),
+}
+
+/// The monthly and daily limits configured on one indexer. `None` means no
+/// limit.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IndexerMonthlyLimitRow {
     pub indexer_id: String,
     pub max_requests_per_month: Option<i64>,
     pub max_grabs_per_month: Option<i64>,
+    pub max_requests_per_day: Option<i64>,
+    pub max_grabs_per_day: Option<i64>,
 }
 
 /// First day of the UTC calendar month `at` falls in. Monthly usage is keyed
@@ -69,7 +121,7 @@ pub fn monthly_usage_window_start(at: DateTime<Utc>) -> NaiveDate {
         .expect("every calendar month has a first day")
 }
 
-/// Read the monthly limits of every indexer that has one configured.
+/// Read the monthly and daily limits of every indexer that has one configured.
 ///
 /// One read at boot seeds the tracker, so admission knows without a query
 /// whether an indexer is limited at all.
@@ -78,10 +130,13 @@ pub async fn load_indexer_monthly_limits(
 ) -> AppResult<Vec<IndexerMonthlyLimitRow>> {
     let rows = SqlRuntime::fetch_all(
         datastore.read_exec(),
-        "SELECT id, max_requests_per_month, max_grabs_per_month
+        "SELECT id, max_requests_per_month, max_grabs_per_month,
+                max_requests_per_day, max_grabs_per_day
          FROM indexers
          WHERE max_requests_per_month IS NOT NULL
-            OR max_grabs_per_month IS NOT NULL",
+            OR max_grabs_per_month IS NOT NULL
+            OR max_requests_per_day IS NOT NULL
+            OR max_grabs_per_day IS NOT NULL",
         &[],
     )
     .await?;
@@ -91,41 +146,85 @@ pub async fn load_indexer_monthly_limits(
                 indexer_id: row.text("id")?,
                 max_requests_per_month: row.opt_i64("max_requests_per_month")?,
                 max_grabs_per_month: row.opt_i64("max_grabs_per_month")?,
+                max_requests_per_day: row.opt_i64("max_requests_per_day")?,
+                max_grabs_per_day: row.opt_i64("max_grabs_per_day")?,
             })
         })
         .collect()
 }
 
-/// Atomically consume one unit of this Scryer instance's monthly usage of an
-/// indexer unless `limit` has already been reached, and report whether it was
-/// admitted.
+/// Atomically consume one unit of this Scryer instance's usage of an indexer
+/// unless a configured monthly or daily limit has already been reached, and
+/// report the outcome.
 ///
-/// Only called for an indexer that has `limit` configured: an indexer without
-/// a limit is admitted by the tracker without any statement, so usage is
-/// counted only while a limit exists. A new UTC month resets both counters.
-/// Nothing is written for an indexer that no longer exists.
+/// Only called for an indexer that has at least one of `limits` configured: an
+/// indexer without a limit is admitted by the tracker without any statement,
+/// so usage is counted only while a limit exists. Both windows are counted in
+/// the indexer's one usage row, in one statement, so a refusal by either limit
+/// consumes nothing. A new UTC month resets the monthly counters and a new UTC
+/// day resets the daily ones, in place. A window start only moves forward: an
+/// admission stamped before the stored window, as when two race across UTC
+/// midnight, never moves it back. Nothing is written for an indexer that no
+/// longer exists.
 pub async fn admit_monthly_indexer_usage(
     datastore: &StoreDatastore,
     indexer_id: &str,
     at: DateTime<Utc>,
     kind: MonthlyUsageKind,
-    limit: i64,
-) -> AppResult<bool> {
-    let month_start = monthly_usage_window_start(at)
-        .format("%Y-%m-%d")
-        .to_string();
+    limits: UsageLimits,
+) -> AppResult<UsageAdmission> {
+    let month_start = UsageWindow::Month.start(at).format("%Y-%m-%d").to_string();
+    let day_start = UsageWindow::Day.start(at).format("%Y-%m-%d").to_string();
     let (request_count, grab_count) = kind.initial_counts();
     let count_column = kind.count_column();
     let other_count_column = kind.other_count_column();
+    let mut args = vec![
+        SqlArg::Text(month_start),
+        SqlArg::Text(day_start),
+        SqlArg::Text(indexer_id.to_string()),
+    ];
+    let monthly_open = match limits.monthly {
+        Some(limit) => {
+            args.push(SqlArg::I64(limit));
+            format!(
+                "(indexer_monthly_usage.month_start < excluded.month_start
+                  OR (
+                    indexer_monthly_usage.month_start = excluded.month_start
+                    AND indexer_monthly_usage.{count_column} < {{}}
+                  ))"
+            )
+        }
+        None => "1 = 1".to_string(),
+    };
+    let daily_open = match limits.daily {
+        Some(limit) => {
+            args.push(SqlArg::I64(limit));
+            format!(
+                "(indexer_monthly_usage.day_start IS NULL
+                  OR indexer_monthly_usage.day_start < excluded.day_start
+                  OR (
+                    indexer_monthly_usage.day_start = excluded.day_start
+                    AND indexer_monthly_usage.day_{count_column} < {{}}
+                  ))"
+            )
+        }
+        None => "1 = 1".to_string(),
+    };
     let sql = format!(
         "INSERT INTO indexer_monthly_usage (
-            indexer_id, month_start, request_count, grab_count, updated_at
+            indexer_id, month_start, request_count, grab_count,
+            day_start, day_request_count, day_grab_count, updated_at
          )
-         SELECT id, {{}}, {request_count}, {grab_count}, CURRENT_TIMESTAMP
+         SELECT id, {{}}, {request_count}, {grab_count},
+                {{}}, {request_count}, {grab_count}, CURRENT_TIMESTAMP
          FROM indexers
          WHERE id = {{}}
          ON CONFLICT(indexer_id) DO UPDATE SET
-           month_start = excluded.month_start,
+           month_start = CASE
+             WHEN indexer_monthly_usage.month_start > excluded.month_start
+             THEN indexer_monthly_usage.month_start
+             ELSE excluded.month_start
+           END,
            {count_column} = CASE
              WHEN indexer_monthly_usage.month_start < excluded.month_start
              THEN excluded.{count_column}
@@ -136,25 +235,72 @@ pub async fn admit_monthly_indexer_usage(
              THEN excluded.{other_count_column}
              ELSE indexer_monthly_usage.{other_count_column}
            END,
+           day_start = CASE
+             WHEN indexer_monthly_usage.day_start > excluded.day_start
+             THEN indexer_monthly_usage.day_start
+             ELSE excluded.day_start
+           END,
+           day_{count_column} = CASE
+             WHEN indexer_monthly_usage.day_start IS NULL
+               OR indexer_monthly_usage.day_start < excluded.day_start
+             THEN excluded.day_{count_column}
+             ELSE indexer_monthly_usage.day_{count_column} + 1
+           END,
+           day_{other_count_column} = CASE
+             WHEN indexer_monthly_usage.day_start IS NULL
+               OR indexer_monthly_usage.day_start < excluded.day_start
+             THEN excluded.day_{other_count_column}
+             ELSE indexer_monthly_usage.day_{other_count_column}
+           END,
            updated_at = CURRENT_TIMESTAMP
-         WHERE indexer_monthly_usage.month_start < excluded.month_start
-            OR (
-              indexer_monthly_usage.month_start = excluded.month_start
-              AND indexer_monthly_usage.{count_column} < {{}}
-            )"
+         WHERE {monthly_open}
+           AND {daily_open}"
     );
-    let affected = SqlRuntime::execute_write(
-        datastore,
-        "admit_indexer_monthly_usage",
-        &sql,
-        vec![
-            SqlArg::Text(month_start),
-            SqlArg::Text(indexer_id.to_string()),
-            SqlArg::I64(limit),
-        ],
+    let affected =
+        SqlRuntime::execute_write(datastore, "admit_indexer_monthly_usage", &sql, args).await?;
+    if affected == 1 {
+        return Ok(UsageAdmission::Admitted);
+    }
+    Ok(UsageAdmission::Refused(
+        refused_usage_window(datastore, indexer_id, at, kind, limits).await?,
+    ))
+}
+
+/// Which limit refused an admission. Read only after a refusal, which the
+/// tracker then remembers, so it costs one read per window and limit.
+async fn refused_usage_window(
+    datastore: &StoreDatastore,
+    indexer_id: &str,
+    at: DateTime<Utc>,
+    kind: MonthlyUsageKind,
+    limits: UsageLimits,
+) -> AppResult<UsageWindow> {
+    let fallback = if limits.monthly.is_some() {
+        UsageWindow::Month
+    } else {
+        UsageWindow::Day
+    };
+    let (Some(daily_limit), Some(_)) = (limits.daily, limits.monthly) else {
+        return Ok(fallback);
+    };
+    let count_column = kind.count_column();
+    let row = SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        &format!(
+            "SELECT day_start, day_{count_column} AS day_count
+             FROM indexer_monthly_usage
+             WHERE indexer_id = {{}}"
+        ),
+        &[SqlArg::Text(indexer_id.to_string())],
     )
     .await?;
-    Ok(affected == 1)
+    let Some(row) = row else {
+        return Ok(fallback);
+    };
+    let today = UsageWindow::Day.start(at).format("%Y-%m-%d").to_string();
+    let day_full = row.opt_text("day_start")?.as_deref() == Some(today.as_str())
+        && row.i64("day_count")? >= daily_limit;
+    Ok(if day_full { UsageWindow::Day } else { fallback })
 }
 
 /// Bind the start of a UTC day in the shape the datastore stores
@@ -363,6 +509,9 @@ mod tests {
                 month_start TEXT NOT NULL,
                 request_count INTEGER NOT NULL DEFAULT 0,
                 grab_count INTEGER NOT NULL DEFAULT 0,
+                day_start TEXT,
+                day_request_count INTEGER NOT NULL DEFAULT 0,
+                day_grab_count INTEGER NOT NULL DEFAULT 0,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )",
         )
@@ -381,7 +530,9 @@ mod tests {
             "CREATE TEMP TABLE indexers (
                 id TEXT PRIMARY KEY NOT NULL,
                 max_requests_per_month BIGINT,
-                max_grabs_per_month BIGINT
+                max_grabs_per_month BIGINT,
+                max_requests_per_day BIGINT,
+                max_grabs_per_day BIGINT
             )",
             vec![],
         )
@@ -397,16 +548,159 @@ mod tests {
         .unwrap();
     }
 
+    fn monthly(limit: i64) -> UsageLimits {
+        UsageLimits {
+            monthly: Some(limit),
+            daily: None,
+        }
+    }
+
     async fn admit_request(datastore: &StoreDatastore, at: DateTime<Utc>, limit: i64) -> bool {
-        admit_monthly_indexer_usage(datastore, "idx-1", at, MonthlyUsageKind::Request, limit)
+        admit_monthly_indexer_usage(
+            datastore,
+            "idx-1",
+            at,
+            MonthlyUsageKind::Request,
+            monthly(limit),
+        )
+        .await
+        .unwrap()
+            == UsageAdmission::Admitted
+    }
+
+    async fn admit_grab(datastore: &StoreDatastore, at: DateTime<Utc>, limit: i64) -> bool {
+        admit_monthly_indexer_usage(
+            datastore,
+            "idx-1",
+            at,
+            MonthlyUsageKind::Grab,
+            monthly(limit),
+        )
+        .await
+        .unwrap()
+            == UsageAdmission::Admitted
+    }
+
+    async fn admit_with(
+        datastore: &StoreDatastore,
+        at: DateTime<Utc>,
+        kind: MonthlyUsageKind,
+        limits: UsageLimits,
+    ) -> UsageAdmission {
+        admit_monthly_indexer_usage(datastore, "idx-1", at, kind, limits)
             .await
             .unwrap()
     }
 
-    async fn admit_grab(datastore: &StoreDatastore, at: DateTime<Utc>, limit: i64) -> bool {
-        admit_monthly_indexer_usage(datastore, "idx-1", at, MonthlyUsageKind::Grab, limit)
-            .await
-            .unwrap()
+    async fn usage_counts(datastore: &StoreDatastore) -> (i64, i64, i64, i64) {
+        let row = SqlRuntime::fetch_optional(
+            datastore.read_exec(),
+            "SELECT request_count, grab_count, day_request_count, day_grab_count
+             FROM indexer_monthly_usage WHERE indexer_id = {}",
+            &[SqlArg::Text("idx-1".to_string())],
+        )
+        .await
+        .unwrap()
+        .expect("usage row");
+        (
+            row.i64("request_count").unwrap(),
+            row.i64("grab_count").unwrap(),
+            row.i64("day_request_count").unwrap(),
+            row.i64("day_grab_count").unwrap(),
+        )
+    }
+
+    /// Daily limits count the UTC calendar day in the same row and the same
+    /// statement as the monthly ones: a refusal by either consumes nothing,
+    /// the refusing window is reported, and a new UTC day resets only the
+    /// daily counters.
+    async fn assert_daily_admission_shares_the_row_and_resets_at_utc_midnight(
+        datastore: &StoreDatastore,
+    ) {
+        use MonthlyUsageKind::{Grab, Request};
+        let both = UsageLimits {
+            monthly: Some(5),
+            daily: Some(2),
+        };
+        let daily_only = UsageLimits {
+            monthly: None,
+            daily: Some(2),
+        };
+        let morning = utc_time(2025, 3, 10, 0, 0, 0);
+        let evening = utc_time(2025, 3, 10, 23, 59, 59);
+        assert_eq!(
+            admit_with(datastore, morning, Request, both).await,
+            UsageAdmission::Admitted
+        );
+        assert_eq!(
+            admit_with(datastore, evening, Request, both).await,
+            UsageAdmission::Admitted
+        );
+        assert_eq!(
+            admit_with(datastore, evening, Request, both).await,
+            UsageAdmission::Refused(UsageWindow::Day)
+        );
+        assert_eq!(
+            admit_with(datastore, evening, Request, daily_only).await,
+            UsageAdmission::Refused(UsageWindow::Day)
+        );
+        // Grabs keep their own daily counter.
+        assert_eq!(
+            admit_with(datastore, evening, Grab, daily_only).await,
+            UsageAdmission::Admitted
+        );
+        assert_eq!(usage_counts(datastore).await, (2, 1, 2, 1));
+
+        // The next UTC day resets the daily counters and keeps the month's.
+        let next_day = utc_time(2025, 3, 11, 0, 0, 0);
+        for _ in 0..2 {
+            assert_eq!(
+                admit_with(datastore, next_day, Request, both).await,
+                UsageAdmission::Admitted
+            );
+        }
+        assert_eq!(usage_counts(datastore).await, (4, 1, 2, 0));
+
+        // The monthly limit still refuses on a fresh day, reported as monthly.
+        let third_day = utc_time(2025, 3, 12, 9, 0, 0);
+        assert_eq!(
+            admit_with(datastore, third_day, Request, both).await,
+            UsageAdmission::Admitted
+        );
+        assert_eq!(
+            admit_with(datastore, third_day, Request, both).await,
+            UsageAdmission::Refused(UsageWindow::Month)
+        );
+        assert_eq!(usage_counts(datastore).await, (5, 1, 1, 0));
+
+        // A day that has already closed is refused rather than counted.
+        assert_eq!(
+            admit_with(datastore, next_day, Request, daily_only).await,
+            UsageAdmission::Refused(UsageWindow::Day)
+        );
+        assert_eq!(usage_counts(datastore).await, (5, 1, 1, 0));
+
+        // An admission stamped on an earlier day that no daily limit refuses,
+        // as when two race across UTC midnight, never moves the window back.
+        let monthly_only = UsageLimits {
+            monthly: Some(10),
+            daily: None,
+        };
+        assert_eq!(
+            admit_with(datastore, evening, Request, monthly_only).await,
+            UsageAdmission::Admitted
+        );
+        let row = SqlRuntime::fetch_optional(
+            datastore.read_exec(),
+            "SELECT month_start, day_start FROM indexer_monthly_usage WHERE indexer_id = {}",
+            &[SqlArg::Text("idx-1".to_string())],
+        )
+        .await
+        .unwrap()
+        .expect("usage row");
+        assert_eq!(row.text("month_start").unwrap(), "2025-03-01");
+        assert_eq!(row.text("day_start").unwrap(), "2025-03-12");
+        assert_eq!(usage_counts(datastore).await, (6, 1, 2, 0));
     }
 
     async fn monthly_usage_counts(datastore: &StoreDatastore, indexer_id: &str) -> (i64, i64) {
@@ -485,16 +779,17 @@ mod tests {
 
     async fn assert_monthly_usage_is_not_written_for_a_missing_indexer(datastore: &StoreDatastore) {
         let at = utc_time(2025, 2, 15, 8, 0, 0);
-        assert!(
-            !admit_monthly_indexer_usage(
+        assert_eq!(
+            admit_monthly_indexer_usage(
                 datastore,
                 "idx-never-configured",
                 at,
                 MonthlyUsageKind::Request,
-                5
+                monthly(5)
             )
             .await
-            .unwrap()
+            .unwrap(),
+            UsageAdmission::Refused(UsageWindow::Month)
         );
         let row = SqlRuntime::fetch_optional(
             datastore.read_exec(),
@@ -527,6 +822,27 @@ mod tests {
                 indexer_id: "idx-1".to_string(),
                 max_requests_per_month: None,
                 max_grabs_per_month: Some(40),
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
+            }]
+        );
+        SqlRuntime::execute_write(
+            datastore,
+            "set_test_daily_indexer_limits",
+            "UPDATE indexers SET max_grabs_per_month = NULL, max_requests_per_day = 7
+             WHERE id = {}",
+            vec![SqlArg::Text("idx-1".to_string())],
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            load_indexer_monthly_limits(datastore).await.unwrap(),
+            vec![IndexerMonthlyLimitRow {
+                indexer_id: "idx-1".to_string(),
+                max_requests_per_month: None,
+                max_grabs_per_month: None,
+                max_requests_per_day: Some(7),
+                max_grabs_per_day: None,
             }]
         );
     }
@@ -560,6 +876,9 @@ mod tests {
                 month_start TEXT NOT NULL,
                 request_count BIGINT NOT NULL DEFAULT 0,
                 grab_count BIGINT NOT NULL DEFAULT 0,
+                day_start TEXT,
+                day_request_count BIGINT NOT NULL DEFAULT 0,
+                day_grab_count BIGINT NOT NULL DEFAULT 0,
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
             ) ON COMMIT PRESERVE ROWS",
         )
@@ -572,6 +891,21 @@ mod tests {
             .await;
         assert_monthly_usage_is_not_written_for_a_missing_indexer(&datastore).await;
         assert_only_limited_indexers_are_loaded(&datastore).await;
+        SqlRuntime::execute_write(
+            &datastore,
+            "reset_test_indexer_usage",
+            "DELETE FROM indexer_monthly_usage",
+            vec![],
+        )
+        .await
+        .unwrap();
+        assert_daily_admission_shares_the_row_and_resets_at_utc_midnight(&datastore).await;
+    }
+
+    #[tokio::test]
+    async fn sqlite_daily_admission_shares_the_row_and_resets_at_utc_midnight() {
+        let (_pool, datastore) = sqlite_datastore().await;
+        assert_daily_admission_shares_the_row_and_resets_at_utc_midnight(&datastore).await;
     }
 
     #[tokio::test]

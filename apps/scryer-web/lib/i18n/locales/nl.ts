@@ -1288,6 +1288,14 @@ const nl: LocaleDictionary = {
     "Het maandelijkse indexergebruik kon niet betrouwbaar worden gecontroleerd; het verzoek is geweigerd.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Maandelijkse verzoek- en ophaallimieten moeten positieve gehele getallen zijn, of leeg voor geen limiet.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "De lokaal ingestelde dagelijkse aanvraaglimiet van deze indexer is bereikt.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "De lokaal ingestelde dagelijkse ophaallimiet van deze indexer is bereikt.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Het dagelijkse gebruik van de indexer kon niet betrouwbaar worden gecontroleerd; de aanvraag is geweigerd.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Dagelijkse limieten voor aanvragen en ophaalacties moeten positieve gehele getallen zijn, of leeg voor geen limiet.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Het minimum aantal seeders mag niet negatief zijn.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -5317,6 +5325,7 @@ const nl: LocaleDictionary = {
   "settings.downloadClients": "Downloadclients",
   "settings.mediaServers": "Mediaservers",
   "settings.downloadClientRouting": "Downloadclient-routing",
+  "settings.indexerRouting": "Indexer-routing",
   "settings.moviesSettings": "Filminstellingen",
   "settings.seriesSettings": "Seriesinstellingen",
   "settings.animeSettings": "Anime-instellingen",
@@ -6952,6 +6961,8 @@ const nl: LocaleDictionary = {
     "De metadatataal moet een van eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces of rus zijn.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "‘Specials & OVA's monitoren’ is alleen beschikbaar voor animebibliotheken.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Specials monitoren is niet beschikbaar voor films.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "De tabelinstellingen voor films kunnen geen afleveringenkolom bevatten.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -7989,6 +8000,14 @@ const nl: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Overeenkomende selecteren",
   "queue.manualImportSelectMatchingLabel": "Bestandsnaam bevat…",
   "queue.manualImportSelectedCount": "{{count}} geselecteerd",
+  "queue.manualImportQueueFiles": "{{count}} bestanden in wachtrij zetten",
+  "queue.manualImportQueueFiles.one": "{{count}} bestand in wachtrij zetten",
+  "queue.manualImportQueueSelectedFiles":
+    "{{count}} geselecteerde bestanden in wachtrij zetten",
+  "queue.manualImportQueueSelectedFiles.one":
+    "{{count}} geselecteerd bestand in wachtrij zetten",
+  "queue.manualImportSelectedOnlyHint":
+    "Alleen geselecteerde rijen worden in de wachtrij gezet",
   "queue.manualImportSkipSelected": "Selectie overslaan",
   "queue.manualImportAssignSelected": "Doel toewijzen aan selectie…",
   "queue.manualImportVerdict.UPGRADE": "Upgrade",
@@ -9073,6 +9092,14 @@ const nl: LocaleDictionary = {
     "Het maximumaantal aanvragen per maand moet een geheel getal van minstens 1 zijn, of leeg voor geen limiet.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Het maximumaantal ophaalacties per maand moet een geheel getal van minstens 1 zijn, of leeg voor geen limiet.",
+  "form.indexerMaxRequestsPerDay": "Max. aanvragen per dag",
+  "form.indexerMaxGrabsPerDay": "Max. ophaalacties per dag",
+  "form.indexerDailyLimitHelp":
+    "Daglimieten tellen de UTC-kalenderdag en worden elke dag om 00:00 UTC opnieuw ingesteld.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Het maximumaantal aanvragen per dag moet een geheel getal van minstens 1 zijn, of leeg voor geen limiet.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Het maximumaantal ophaalacties per dag moet een geheel getal van minstens 1 zijn, of leeg voor geen limiet.",
   "form.providerTypePlaceholder": "Providertype",
   "form.subtitleProviderValidation": "Naam en providertype zijn verplicht.",
   "form.subtitleProviderFacetsRequired":
@@ -9102,7 +9129,7 @@ const nl: LocaleDictionary = {
     "Alle bekende kwaliteitslagen geselecteerd.",
   "qualityProfile.archivalQuality": "Archiefkwaliteit",
   "qualityProfile.archivalQualityInfo":
-    "Het kwaliteitsniveau om langdurig te bewaren. Scryer kan eerst een hogere kwaliteit downloaden als er nog geen archiefkwaliteit is, en die later vervangen wanneer de release in archiefkwaliteit wordt gevonden.",
+    "Het kwaliteitsniveau om langdurig te bewaren.",
   "qualityProfile.qualityTiers": "Kwaliteitslagen",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR toegestaan",
@@ -9195,6 +9222,8 @@ const nl: LocaleDictionary = {
   "episode.numberLabel": "Aflevering",
   "episode.quality": "Kwaliteit",
   "episode.missing": "Ontbreekt",
+  "episode.airingToday": "Vandaag op tv",
+  "episode.notAired": "Nog niet uitgezonden",
   "episode.noBlockedReleases":
     "Geen geblokkeerde releases geregistreerd voor deze aflevering.",
   "episode.untitledRelease": "Naamloze release",
@@ -9519,6 +9548,9 @@ const nl: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Specials & OVA's monitoren",
   "settings.monitorSpecialsDescription":
     "Monitor automatisch speciale afleveringen en OVA's bij het toevoegen van anime",
+  "settings.monitorSpecialsSeriesLabel": "Specials monitoren",
+  "settings.monitorSpecialsSeriesDescription":
+    "Speciale afleveringen automatisch monitoren bij het toevoegen van series",
   "settings.interSeasonMoviesLabel": "Tussenseizoensfilms",
   "settings.interSeasonMoviesDescription":
     "Maak narratieve entries voor canonische films tussen seizoenen",
@@ -14152,6 +14184,7 @@ const nl: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Serie",
+  "calendar.notReleased": "Nog niet uit",
   "calendar.seasonEpisode": "Seizoen {{season}}, aflevering {{episode}}",
   "calendar.episode": "Aflevering {{episode}}",
   "calendar.library": "Bibliotheek: {{library}}",

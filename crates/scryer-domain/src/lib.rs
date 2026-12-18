@@ -7,6 +7,7 @@ use uuid::Uuid;
 pub mod download_identity;
 pub mod import_space;
 pub mod lists;
+pub mod newznab_categories;
 pub mod publish_time;
 pub mod title_naming;
 pub mod title_normalization;
@@ -357,6 +358,39 @@ impl MonitorSelection {
 
     pub fn monitors_season(&self, season_number: i32) -> bool {
         self.seasons.contains(&season_number)
+    }
+
+    /// Everything either selection monitors, in normalized form.
+    pub fn union(&self, other: &Self) -> Self {
+        let mut merged = self.clone();
+        merged.seasons.extend_from_slice(&other.seasons);
+        merged
+            .series_movies
+            .extend(other.series_movies.iter().cloned());
+        merged.normalized()
+    }
+
+    /// What this selection monitors that `previous` did not: its seasons
+    /// missing from `previous`, and its movies sharing no id with one there.
+    pub fn added_since(&self, previous: Option<&Self>) -> Self {
+        let Some(previous) = previous else {
+            return self.normalized();
+        };
+        Self {
+            seasons: self
+                .seasons
+                .iter()
+                .copied()
+                .filter(|season| !previous.monitors_season(*season))
+                .collect(),
+            series_movies: self
+                .series_movies
+                .iter()
+                .filter(|movie| !previous.monitors_series_movie(&movie.external_ids))
+                .cloned()
+                .collect(),
+        }
+        .normalized()
     }
 
     /// True when any selected movie shares an external id with the candidate.
@@ -2631,6 +2665,13 @@ pub struct IndexerConfig {
     /// is uncertain.
     #[serde(default)]
     pub max_grabs_per_month: Option<i64>,
+    /// Maximum Scryer-observed HTTP requests in a UTC calendar day.
+    #[serde(default)]
+    pub max_requests_per_day: Option<i64>,
+    /// Maximum Scryer-initiated grabs in a UTC calendar day, reserved the same
+    /// way as the monthly grab slot.
+    #[serde(default)]
+    pub max_grabs_per_day: Option<i64>,
     pub disabled_until: Option<DateTime<Utc>>,
     pub is_enabled: bool,
     pub enable_interactive_search: bool,
@@ -2959,6 +3000,10 @@ pub struct NewIndexerConfig {
     pub max_requests_per_month: Option<i64>,
     #[serde(default)]
     pub max_grabs_per_month: Option<i64>,
+    #[serde(default)]
+    pub max_requests_per_day: Option<i64>,
+    #[serde(default)]
+    pub max_grabs_per_day: Option<i64>,
     pub is_enabled: bool,
     pub enable_interactive_search: bool,
     pub enable_auto_search: bool,

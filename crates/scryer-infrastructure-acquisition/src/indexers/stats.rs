@@ -10,7 +10,9 @@ use std::time::Duration;
 use chrono::{DateTime, NaiveDate, Utc};
 use scryer_application::{IndexerDispatchGate, IndexerQueryStats, IndexerStatsTracker};
 
-use crate::indexers::db::{IndexerMonthlyLimitRow, MonthlyUsageKind, monthly_usage_window_start};
+use crate::indexers::db::{
+    IndexerMonthlyLimitRow, MonthlyUsageKind, UsageAdmission, UsageLimits, UsageWindow,
+};
 use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
 const INDEXER_REQUEST_ACCOUNTING_V2_STARTED_AT_KEY: &str =
@@ -126,15 +128,16 @@ impl PendingQuotaUpdate {
     }
 }
 
-/// The monthly limits configured on one indexer. `None` means no limit.
+/// The monthly and daily limits configured on one indexer, per counter.
+/// `None` means no limit in that window.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct MonthlyLimitValues {
-    requests: Option<i64>,
-    grabs: Option<i64>,
+pub struct IndexerLimitValues {
+    pub requests: UsageLimits,
+    pub grabs: UsageLimits,
 }
 
-impl MonthlyLimitValues {
-    fn for_kind(self, kind: MonthlyUsageKind) -> Option<i64> {
+impl IndexerLimitValues {
+    fn for_kind(self, kind: MonthlyUsageKind) -> UsageLimits {
         match kind {
             MonthlyUsageKind::Request => self.requests,
             MonthlyUsageKind::Grab => self.grabs,
@@ -142,9 +145,13 @@ impl MonthlyLimitValues {
     }
 
     fn is_unlimited(self) -> bool {
-        self.requests.is_none() && self.grabs.is_none()
+        self.requests.is_unlimited() && self.grabs.is_unlimited()
     }
 }
+
+const USAGE_KINDS: [MonthlyUsageKind; 2] = [MonthlyUsageKind::Request, MonthlyUsageKind::Grab];
+/// Monthly first, so a refusal by both limits reports the longer wait.
+const USAGE_WINDOWS: [UsageWindow; 2] = [UsageWindow::Month, UsageWindow::Day];
 
 #[derive(Default)]
 struct MonthlyLimitState {
@@ -154,28 +161,30 @@ struct MonthlyLimitState {
     /// Advanced by every configuration change, so a load that raced one is
     /// discarded instead of overwriting the newer value.
     generation: u64,
-    /// Indexers with at least one monthly limit. Absent means unlimited.
-    limits: HashMap<String, MonthlyLimitValues>,
-    /// The month and limit an admission was last refused for. While both
-    /// still hold, further attempts are refused without another statement.
-    refused: HashMap<(String, MonthlyUsageKind), (NaiveDate, i64)>,
+    /// Indexers with at least one monthly or daily limit. Absent means
+    /// unlimited.
+    limits: HashMap<String, IndexerLimitValues>,
+    /// The window and limit an admission was last refused for, per counter
+    /// and window. While both still hold, further attempts are refused
+    /// without another statement.
+    refused: HashMap<(String, MonthlyUsageKind, UsageWindow), (NaiveDate, i64)>,
 }
 
-/// What admission knows about one indexer's monthly limit.
+/// What admission knows about one indexer's limits for one counter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum MonthlyLimitLookup {
     /// The stored configuration has not been read yet.
     NotLoaded,
     Unlimited,
-    Limited(i64),
+    Limited(UsageLimits),
 }
 
-/// In-memory copy of every indexer's monthly limits, shared between the
-/// indexer configuration store, which keeps it current on create, update and
-/// delete, and the stats tracker, which consults it on every admission.
+/// In-memory copy of every indexer's monthly and daily limits, shared between
+/// the indexer configuration store, which keeps it current on create, update
+/// and delete, and the stats tracker, which consults it on every admission.
 ///
-/// It exists so an indexer without a monthly limit costs no database work per
-/// request: the tracker reads the limit here and only issues a statement for
+/// It exists so an indexer without a limit costs no database work per
+/// request: the tracker reads the limits here and only issues a statement for
 /// an indexer that has one.
 #[derive(Clone, Default)]
 pub struct IndexerMonthlyLimits {
@@ -190,8 +199,7 @@ impl IndexerMonthlyLimits {
     }
 
     /// Record the limits now stored for `indexer_id`.
-    pub fn set(&self, indexer_id: &str, requests: Option<i64>, grabs: Option<i64>) {
-        let values = MonthlyLimitValues { requests, grabs };
+    pub fn set(&self, indexer_id: &str, values: IndexerLimitValues) {
         let mut state = self.state();
         state.generation = state.generation.wrapping_add(1);
         if values.is_unlimited() {
@@ -199,14 +207,16 @@ impl IndexerMonthlyLimits {
         } else {
             state.limits.insert(indexer_id.to_string(), values);
         }
-        for kind in [MonthlyUsageKind::Request, MonthlyUsageKind::Grab] {
-            let key = (indexer_id.to_string(), kind);
-            let still_refused = matches!(
-                (state.refused.get(&key), values.for_kind(kind)),
-                (Some((_, refused_limit)), Some(limit)) if *refused_limit == limit
-            );
-            if !still_refused {
-                state.refused.remove(&key);
+        for kind in USAGE_KINDS {
+            for window in USAGE_WINDOWS {
+                let key = (indexer_id.to_string(), kind, window);
+                let still_refused = matches!(
+                    (state.refused.get(&key), values.for_kind(kind).for_window(window)),
+                    (Some((_, refused_limit)), Some(limit)) if *refused_limit == limit
+                );
+                if !still_refused {
+                    state.refused.remove(&key);
+                }
             }
         }
     }
@@ -216,8 +226,12 @@ impl IndexerMonthlyLimits {
         let mut state = self.state();
         state.generation = state.generation.wrapping_add(1);
         state.limits.remove(indexer_id);
-        for kind in [MonthlyUsageKind::Request, MonthlyUsageKind::Grab] {
-            state.refused.remove(&(indexer_id.to_string(), kind));
+        for kind in USAGE_KINDS {
+            for window in USAGE_WINDOWS {
+                state
+                    .refused
+                    .remove(&(indexer_id.to_string(), kind, window));
+            }
         }
     }
 
@@ -229,10 +243,10 @@ impl IndexerMonthlyLimits {
         match state
             .limits
             .get(indexer_id)
-            .and_then(|values| values.for_kind(kind))
+            .map(|values| values.for_kind(kind))
         {
-            Some(limit) => MonthlyLimitLookup::Limited(limit),
-            None => MonthlyLimitLookup::Unlimited,
+            Some(limits) if !limits.is_unlimited() => MonthlyLimitLookup::Limited(limits),
+            _ => MonthlyLimitLookup::Unlimited,
         }
     }
 
@@ -252,9 +266,15 @@ impl IndexerMonthlyLimits {
             .map(|row| {
                 (
                     row.indexer_id,
-                    MonthlyLimitValues {
-                        requests: row.max_requests_per_month,
-                        grabs: row.max_grabs_per_month,
+                    IndexerLimitValues {
+                        requests: UsageLimits {
+                            monthly: row.max_requests_per_month,
+                            daily: row.max_requests_per_day,
+                        },
+                        grabs: UsageLimits {
+                            monthly: row.max_grabs_per_month,
+                            daily: row.max_grabs_per_day,
+                        },
                     },
                 )
             })
@@ -267,22 +287,28 @@ impl IndexerMonthlyLimits {
         &self,
         indexer_id: &str,
         kind: MonthlyUsageKind,
-        month: NaiveDate,
+        window: UsageWindow,
+        window_start: NaiveDate,
         limit: i64,
     ) -> bool {
-        self.state().refused.get(&(indexer_id.to_string(), kind)) == Some(&(month, limit))
+        self.state()
+            .refused
+            .get(&(indexer_id.to_string(), kind, window))
+            == Some(&(window_start, limit))
     }
 
     fn remember_refusal(
         &self,
         indexer_id: &str,
         kind: MonthlyUsageKind,
-        month: NaiveDate,
+        window: UsageWindow,
+        window_start: NaiveDate,
         limit: i64,
     ) {
-        self.state()
-            .refused
-            .insert((indexer_id.to_string(), kind), (month, limit));
+        self.state().refused.insert(
+            (indexer_id.to_string(), kind, window),
+            (window_start, limit),
+        );
     }
 }
 
@@ -633,14 +659,17 @@ impl IndexerStatsTracker for InMemoryIndexerStatsTracker {
             return Ok(());
         }
         // Decided from memory, so neither needs a runtime to wait on.
+        let mut known_limits = None;
         match self.monthly_limits.lookup(indexer_id, kind) {
             MonthlyLimitLookup::Unlimited => return Ok(()),
-            MonthlyLimitLookup::Limited(limit)
-                if self.is_refused_from_memory(indexer_id, kind, at, limit) =>
-            {
-                return Err(monthly_limit_reached(kind));
+            MonthlyLimitLookup::Limited(limits) => {
+                if let Some(window) = self.refused_window_from_memory(indexer_id, kind, at, limits)
+                {
+                    return Err(usage_limit_reached(kind, window));
+                }
+                known_limits = Some(limits);
             }
-            MonthlyLimitLookup::Limited(_) | MonthlyLimitLookup::NotLoaded => {}
+            MonthlyLimitLookup::NotLoaded => {}
         }
         if tokio::runtime::Handle::try_current().is_ok() {
             // Blocking here would panic the runtime worker. Refuse instead:
@@ -649,26 +678,26 @@ impl IndexerStatsTracker for InMemoryIndexerStatsTracker {
                 indexer_id,
                 "blocking monthly indexer admission was called on an async runtime thread"
             );
-            return Err(monthly_accounting_unavailable(kind));
+            return Err(usage_accounting_unavailable(kind, known_limits));
         }
         let runtime = self
             .quota_runtime_handle()
-            .ok_or_else(|| monthly_accounting_unavailable(kind))?;
+            .ok_or_else(|| usage_accounting_unavailable(kind, known_limits))?;
         runtime.block_on(self.admit_monthly_usage(indexer_id, at, kind))
     }
 
-    /// Admit one grab against the indexer's monthly grab limit.
+    /// Admit one grab against the indexer's monthly and daily grab limits.
     ///
     /// A grab is followed by a fetch of the release from the indexer, which
-    /// passes request admission. While the indexer's request limit is
-    /// remembered as reached for this month and the current limit, that fetch
-    /// is already known to be refused, so the grab is refused here with the
+    /// passes request admission. While one of the indexer's request limits is
+    /// remembered as reached for its current window and limit, that fetch is
+    /// already known to be refused, so the grab is refused here with the
     /// request reason before anything is counted: from memory, with no
     /// statement, and without spending a grab.
     ///
     /// This also refuses a grab that would not have contacted the indexer,
-    /// such as a magnet link. That is accepted: an indexer at its request
-    /// limit is treated as out of use for the rest of the month.
+    /// such as a magnet link. That is accepted: an indexer at a request limit
+    /// is treated as out of use until that window ends.
     fn admit_monthly_grab<'a>(
         &'a self,
         indexer_id: &'a str,
@@ -676,17 +705,17 @@ impl IndexerStatsTracker for InMemoryIndexerStatsTracker {
     ) -> Pin<Box<dyn Future<Output = scryer_application::AppResult<()>> + Send + 'a>> {
         Box::pin(async move {
             if self.datastore.is_some()
-                && let MonthlyLimitLookup::Limited(request_limit) = self
+                && let MonthlyLimitLookup::Limited(request_limits) = self
                     .monthly_limits
                     .lookup(indexer_id, MonthlyUsageKind::Request)
-                && self.is_refused_from_memory(
+                && let Some(window) = self.refused_window_from_memory(
                     indexer_id,
                     MonthlyUsageKind::Request,
                     at,
-                    request_limit,
+                    request_limits,
                 )
             {
-                return Err(monthly_limit_reached(MonthlyUsageKind::Request));
+                return Err(usage_limit_reached(MonthlyUsageKind::Request, window));
             }
             self.admit_monthly_usage(indexer_id, at, MonthlyUsageKind::Grab)
                 .await
@@ -700,9 +729,9 @@ impl IndexerStatsTracker for InMemoryIndexerStatsTracker {
         [MonthlyUsageKind::Grab, MonthlyUsageKind::Request]
             .into_iter()
             .any(|kind| match self.monthly_limits.lookup(indexer_id, kind) {
-                MonthlyLimitLookup::Limited(limit) => {
-                    self.is_refused_from_memory(indexer_id, kind, at, limit)
-                }
+                MonthlyLimitLookup::Limited(limits) => self
+                    .refused_window_from_memory(indexer_id, kind, at, limits)
+                    .is_some(),
                 MonthlyLimitLookup::Unlimited | MonthlyLimitLookup::NotLoaded => false,
             })
     }
@@ -732,28 +761,38 @@ impl InMemoryIndexerStatsTracker {
         ))
     }
 
-    fn is_refused_from_memory(
+    /// The window whose limit is already known to refuse this admission: a
+    /// limit below one, or a refusal remembered for the current window under
+    /// the same limit.
+    fn refused_window_from_memory(
         &self,
         indexer_id: &str,
         kind: MonthlyUsageKind,
         at: DateTime<Utc>,
-        limit: i64,
-    ) -> bool {
-        limit <= 0
-            || self.monthly_limits.is_refused(
-                indexer_id,
-                kind,
-                monthly_usage_window_start(at),
-                limit,
-            )
+        limits: UsageLimits,
+    ) -> Option<UsageWindow> {
+        USAGE_WINDOWS.into_iter().find(|window| {
+            limits.for_window(*window).is_some_and(|limit| {
+                limit <= 0
+                    || self.monthly_limits.is_refused(
+                        indexer_id,
+                        kind,
+                        *window,
+                        window.start(at),
+                        limit,
+                    )
+            })
+        })
     }
 
-    /// Admit one request or grab against the indexer's monthly limit.
+    /// Admit one request or grab against the indexer's monthly and daily
+    /// limits.
     ///
-    /// An indexer without that limit is admitted from memory: no read, no
+    /// An indexer without either limit is admitted from memory: no read, no
     /// write, and its usage is not counted. A limited indexer costs one
-    /// statement per admission until the limit is reached; after that, further
-    /// attempts in the same month under the same limit are refused from memory.
+    /// statement per admission until a limit is reached; after that, further
+    /// attempts in the same window under the same limit are refused from
+    /// memory.
     async fn admit_monthly_usage(
         &self,
         indexer_id: &str,
@@ -773,41 +812,46 @@ impl InMemoryIndexerStatsTracker {
                     error = %error,
                     "failed to load monthly indexer limits"
                 );
-                return Err(monthly_accounting_unavailable(kind));
+                return Err(usage_accounting_unavailable(kind, None));
             }
             lookup = self.monthly_limits.lookup(indexer_id, kind);
         }
-        let limit = match lookup {
+        let limits = match lookup {
             MonthlyLimitLookup::Unlimited => return Ok(()),
-            MonthlyLimitLookup::Limited(limit) => limit,
-            MonthlyLimitLookup::NotLoaded => return Err(monthly_accounting_unavailable(kind)),
+            MonthlyLimitLookup::Limited(limits) => limits,
+            MonthlyLimitLookup::NotLoaded => {
+                return Err(usage_accounting_unavailable(kind, None));
+            }
         };
-        if self.is_refused_from_memory(indexer_id, kind, at, limit) {
-            return Err(monthly_limit_reached(kind));
+        if let Some(window) = self.refused_window_from_memory(indexer_id, kind, at, limits) {
+            return Err(usage_limit_reached(kind, window));
         }
         match crate::queries::indexer::admit_monthly_indexer_usage(
-            datastore, indexer_id, at, kind, limit,
+            datastore, indexer_id, at, kind, limits,
         )
         .await
         {
-            Ok(true) => Ok(()),
-            Ok(false) => {
-                self.monthly_limits.remember_refusal(
-                    indexer_id,
-                    kind,
-                    monthly_usage_window_start(at),
-                    limit,
-                );
-                Err(monthly_limit_reached(kind))
+            Ok(UsageAdmission::Admitted) => Ok(()),
+            Ok(UsageAdmission::Refused(window)) => {
+                if let Some(limit) = limits.for_window(window) {
+                    self.monthly_limits.remember_refusal(
+                        indexer_id,
+                        kind,
+                        window,
+                        window.start(at),
+                        limit,
+                    );
+                }
+                Err(usage_limit_reached(kind, window))
             }
             Err(error) => {
                 tracing::warn!(
                     indexer_id,
                     ?kind,
                     error = %error,
-                    "failed to durably admit monthly indexer usage"
+                    "failed to durably admit indexer usage"
                 );
-                Err(monthly_accounting_unavailable(kind))
+                Err(usage_accounting_unavailable(kind, Some(limits)))
             }
         }
     }
@@ -876,33 +920,59 @@ impl InMemoryIndexerStatsTracker {
     }
 }
 
-fn monthly_limit_reached(kind: MonthlyUsageKind) -> scryer_application::AppError {
-    use scryer_application::error_reasons::indexer_monthly_quota as reason;
-    match kind {
-        MonthlyUsageKind::Request => scryer_application::AppError::validation_refused(
-            reason::REQUEST_LIMIT_REACHED,
+fn usage_limit_reached(
+    kind: MonthlyUsageKind,
+    window: UsageWindow,
+) -> scryer_application::AppError {
+    use scryer_application::error_reasons::{indexer_daily_quota, indexer_monthly_quota};
+    let (reason, message) = match (window, kind) {
+        (UsageWindow::Month, MonthlyUsageKind::Request) => (
+            indexer_monthly_quota::REQUEST_LIMIT_REACHED,
             "This indexer's locally configured monthly request limit has been reached.",
         ),
-        MonthlyUsageKind::Grab => scryer_application::AppError::validation_refused(
-            reason::GRAB_LIMIT_REACHED,
+        (UsageWindow::Month, MonthlyUsageKind::Grab) => (
+            indexer_monthly_quota::GRAB_LIMIT_REACHED,
             "This indexer's locally configured monthly grab limit has been reached.",
         ),
-    }
+        (UsageWindow::Day, MonthlyUsageKind::Request) => (
+            indexer_daily_quota::REQUEST_LIMIT_REACHED,
+            "This indexer's locally configured daily request limit has been reached.",
+        ),
+        (UsageWindow::Day, MonthlyUsageKind::Grab) => (
+            indexer_daily_quota::GRAB_LIMIT_REACHED,
+            "This indexer's locally configured daily grab limit has been reached.",
+        ),
+    };
+    scryer_application::AppError::validation_refused(reason, message)
 }
 
-fn monthly_accounting_unavailable(kind: MonthlyUsageKind) -> scryer_application::AppError {
-    scryer_application::AppError::temporary_unavailable_reason(
-        scryer_application::error_reasons::indexer_monthly_quota::ACCOUNTING_UNAVAILABLE,
-        match kind {
-            MonthlyUsageKind::Request => {
-                "Monthly indexer request usage could not be durably checked; request was refused."
-            }
-            MonthlyUsageKind::Grab => {
-                "Monthly indexer grab usage could not be durably checked; grab was refused."
-            }
-        },
-        None,
-    )
+/// Usage could not be durably checked. The daily code is used only when the
+/// indexer is known to have a daily limit and no monthly one.
+fn usage_accounting_unavailable(
+    kind: MonthlyUsageKind,
+    limits: Option<UsageLimits>,
+) -> scryer_application::AppError {
+    use scryer_application::error_reasons::{indexer_daily_quota, indexer_monthly_quota};
+    let daily_only = limits.is_some_and(|limits| limits.monthly.is_none());
+    let (reason, message) = match (daily_only, kind) {
+        (false, MonthlyUsageKind::Request) => (
+            indexer_monthly_quota::ACCOUNTING_UNAVAILABLE,
+            "Monthly indexer request usage could not be durably checked; request was refused.",
+        ),
+        (false, MonthlyUsageKind::Grab) => (
+            indexer_monthly_quota::ACCOUNTING_UNAVAILABLE,
+            "Monthly indexer grab usage could not be durably checked; grab was refused.",
+        ),
+        (true, MonthlyUsageKind::Request) => (
+            indexer_daily_quota::ACCOUNTING_UNAVAILABLE,
+            "Daily indexer request usage could not be durably checked; request was refused.",
+        ),
+        (true, MonthlyUsageKind::Grab) => (
+            indexer_daily_quota::ACCOUNTING_UNAVAILABLE,
+            "Daily indexer grab usage could not be durably checked; grab was refused.",
+        ),
+    };
+    scryer_application::AppError::temporary_unavailable_reason(reason, message, None)
 }
 
 #[cfg(test)]
@@ -910,6 +980,19 @@ mod tests {
     use super::*;
     use sqlx::{Row, SqlitePool, sqlite::SqlitePoolOptions};
     use tokio::time::{Duration, timeout};
+
+    fn monthly_limit_values(requests: Option<i64>, grabs: Option<i64>) -> IndexerLimitValues {
+        IndexerLimitValues {
+            requests: UsageLimits {
+                monthly: requests,
+                daily: None,
+            },
+            grabs: UsageLimits {
+                monthly: grabs,
+                daily: None,
+            },
+        }
+    }
 
     fn tracker_with_gate(
         pool: &SqlitePool,
@@ -1064,13 +1147,18 @@ mod tests {
             "CREATE TABLE indexers (
                 id TEXT PRIMARY KEY NOT NULL,
                 max_requests_per_month INTEGER,
-                max_grabs_per_month INTEGER
+                max_grabs_per_month INTEGER,
+                max_requests_per_day INTEGER,
+                max_grabs_per_day INTEGER
             )",
             "CREATE TABLE indexer_monthly_usage (
                 indexer_id TEXT PRIMARY KEY NOT NULL,
                 month_start TEXT NOT NULL,
                 request_count INTEGER NOT NULL DEFAULT 0,
                 grab_count INTEGER NOT NULL DEFAULT 0,
+                day_start TEXT,
+                day_request_count INTEGER NOT NULL DEFAULT 0,
+                day_grab_count INTEGER NOT NULL DEFAULT 0,
                 updated_at TEXT NOT NULL DEFAULT (datetime('now'))
             )",
             "INSERT INTO indexers (id, max_requests_per_month) VALUES
@@ -1151,6 +1239,73 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_reached_daily_limit_carries_the_daily_code_and_resets_at_utc_midnight() {
+        use scryer_application::error_reasons::{
+            indexer_daily_quota as daily, indexer_monthly_quota as monthly,
+        };
+
+        let pool = monthly_quota_pool().await;
+        sqlx::query(
+            "INSERT INTO indexers (id, max_requests_per_month, max_requests_per_day, max_grabs_per_day)
+             VALUES ('idx-daily', 3, 1, 1)",
+        )
+        .execute(&pool)
+        .await
+        .expect("daily fixture indexer should insert");
+        let tracker = monthly_tracker(&pool);
+        let day_one = utc("2026-03-10T23:59:59Z");
+
+        assert_eq!(
+            refusal(tracker.admit_monthly_grab("idx-daily", day_one).await),
+            None
+        );
+        assert_eq!(
+            refusal(tracker.admit_monthly_grab("idx-daily", day_one).await),
+            Some(daily::GRAB_LIMIT_REACHED)
+        );
+        assert!(tracker.monthly_grab_refusal_remembered("idx-daily", day_one));
+        assert_eq!(
+            refusal(tracker.admit_monthly_request("idx-daily", day_one).await),
+            None
+        );
+        assert_eq!(
+            refusal(tracker.admit_monthly_request("idx-daily", day_one).await),
+            Some(daily::REQUEST_LIMIT_REACHED)
+        );
+        // Remembered refusals keep the daily code without asking again.
+        assert_eq!(
+            refusal(tracker.admit_monthly_request_blocking("idx-daily", day_one)),
+            Some(daily::REQUEST_LIMIT_REACHED)
+        );
+
+        // The next UTC day admits again; the monthly limit still applies.
+        let day_two = utc("2026-03-11T00:00:00Z");
+        assert!(!tracker.monthly_grab_refusal_remembered("idx-daily", day_two));
+        assert_eq!(
+            refusal(tracker.admit_monthly_request("idx-daily", day_two).await),
+            None
+        );
+        let day_three = utc("2026-03-12T08:00:00Z");
+        assert_eq!(
+            refusal(tracker.admit_monthly_request("idx-daily", day_three).await),
+            None
+        );
+        let day_four = utc("2026-03-13T08:00:00Z");
+        assert_eq!(
+            refusal(tracker.admit_monthly_request("idx-daily", day_four).await),
+            Some(monthly::REQUEST_LIMIT_REACHED)
+        );
+        let (requests, day_requests): (i64, i64) = sqlx::query_as(
+            "SELECT request_count, day_request_count FROM indexer_monthly_usage
+             WHERE indexer_id = 'idx-daily'",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("usage row should exist");
+        assert_eq!((requests, day_requests), (3, 1), "refusals count nothing");
+    }
+
+    #[tokio::test]
     async fn a_reached_monthly_limit_is_refused_from_memory_until_the_month_or_limit_changes() {
         use scryer_application::error_reasons::indexer_monthly_quota as reason;
 
@@ -1209,7 +1364,9 @@ mod tests {
         );
 
         // So is a changed limit.
-        tracker.monthly_limits.set("idx-capped", Some(3), None);
+        tracker
+            .monthly_limits
+            .set("idx-capped", monthly_limit_values(Some(3), None));
         assert_eq!(
             refusal(tracker.admit_monthly_request("idx-capped", april).await),
             None
@@ -1335,7 +1492,9 @@ mod tests {
             !tracker.monthly_grab_refusal_remembered("idx-capped", april),
             "a new UTC month is not remembered as refused"
         );
-        tracker.monthly_limits.set("idx-capped", Some(2), Some(5));
+        tracker
+            .monthly_limits
+            .set("idx-capped", monthly_limit_values(Some(2), Some(5)));
         assert!(
             !tracker.monthly_grab_refusal_remembered("idx-capped", march),
             "a raised limit is not remembered as refused"

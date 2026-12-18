@@ -1818,6 +1818,14 @@ const uk: LocaleDictionary = {
     "Не вдалося надійно перевірити місячне використання індексатора; запит відхилено.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Місячні обмеження запитів і отримань мають бути додатними цілими числами або порожніми, якщо без обмеження.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Досягнуто локально налаштованого денного обмеження запитів цього індексатора.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Досягнуто локально налаштованого денного обмеження отримань цього індексатора.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Не вдалося надійно перевірити денне використання індексатора; запит відхилено.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Денні обмеження запитів і отримань мають бути додатними цілими числами або порожніми для відсутності обмеження.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Мінімальна кількість сідів не може бути від'ємною.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -4020,6 +4028,8 @@ const uk: LocaleDictionary = {
     "Мова метаданих має бути однією з eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces або rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Відстеження спецвипусків і OVA доступне лише для бібліотек аніме.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Відстеження спецвипусків недоступне для фільмів.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Параметри таблиці фільмів не можуть містити стовпця епізодів.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -5594,6 +5604,7 @@ const uk: LocaleDictionary = {
   "settings.downloadClients": "Клієнти завантаження",
   "settings.mediaServers": "Медіасервери",
   "settings.downloadClientRouting": "Маршрутизація клієнтів завантаження",
+  "settings.indexerRouting": "Маршрутизація індексаторів",
   "settings.moviesSettings": "Параметри фільмів",
   "settings.seriesSettings": "Параметри серіалів",
   "settings.animeSettings": "Параметри аніме",
@@ -7782,6 +7793,13 @@ const uk: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Вибрати відповідні",
   "queue.manualImportSelectMatchingLabel": "Назва файлу містить…",
   "queue.manualImportSelectedCount": "Вибрано: {{count}}",
+  "queue.manualImportQueueFiles": "Поставити в чергу файли: {{count}}",
+  "queue.manualImportQueueSelectedFiles":
+    "Поставити в чергу вибрані файли: {{count}}",
+  "queue.manualImportQueueFiles.one": "Поставити в чергу файли: {{count}}",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Поставити в чергу вибрані файли: {{count}}",
+  "queue.manualImportSelectedOnlyHint": "У чергу ставляться лише вибрані рядки",
   "queue.manualImportSkipSelected": "Пропустити вибрані",
   "queue.manualImportAssignSelected": "Призначити ціль вибраним…",
   "queue.removeFailed": "Вилучити невдалі",
@@ -9117,6 +9135,14 @@ const uk: LocaleDictionary = {
     "Макс. запитів на місяць має бути цілим числом від 1 або порожнім для відсутності обмеження.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Макс. отримань на місяць має бути цілим числом від 1 або порожнім для відсутності обмеження.",
+  "form.indexerMaxRequestsPerDay": "Макс. запитів на день",
+  "form.indexerMaxGrabsPerDay": "Макс. отримань на день",
+  "form.indexerDailyLimitHelp":
+    "Денні обмеження рахують календарну добу за UTC і скидаються щодня о 00:00 UTC.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Макс. запитів на день має бути цілим числом від 1 або порожнім для відсутності обмеження.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Макс. отримань на день має бути цілим числом від 1 або порожнім для відсутності обмеження.",
   "form.providerTypePlaceholder": "Тип постачальника",
   "form.subtitleProviderValidation": "Потрібні назва й тип постачальника.",
   "form.subtitleProviderFacetsRequired":
@@ -9151,7 +9177,7 @@ const uk: LocaleDictionary = {
   "qualityProfile.allQualityTiersSelected": "Вибрано всі відомі рівні якості.",
   "qualityProfile.archivalQuality": "Архівна якість",
   "qualityProfile.archivalQualityInfo":
-    "Рівень якості для довгострокового зберігання. Scryer може спершу завантажити вищу якість, якщо архівної ще немає, а потім замінити її, коли знайдеться реліз архівної якості.",
+    "Рівень якості для довгострокового зберігання.",
   "qualityProfile.qualityTiers": "Рівні якості",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR дозволено",
@@ -9244,6 +9270,8 @@ const uk: LocaleDictionary = {
   "episode.numberLabel": "Епізод",
   "episode.quality": "Якість",
   "episode.missing": "Відсутній",
+  "episode.airingToday": "Виходить сьогодні",
+  "episode.notAired": "Ще не вийшло",
   "episode.noBlockedReleases":
     "Для цього епізоду не записано заблокованих релізів.",
   "episode.untitledRelease": "Реліз без назви",
@@ -9563,6 +9591,9 @@ const uk: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Відстежувати спецвипуски й OVA",
   "settings.monitorSpecialsDescription":
     "Автоматично відстежувати спецвипуски й OVA під час додавання аніме",
+  "settings.monitorSpecialsSeriesLabel": "Відстежувати спецвипуски",
+  "settings.monitorSpecialsSeriesDescription":
+    "Автоматично відстежувати спецвипуски під час додавання серіалів",
   "settings.interSeasonMoviesLabel": "Фільми між сезонами",
   "settings.interSeasonMoviesDescription":
     "Створювати сюжетні записи для канонічних фільмів між сезонами",
@@ -14538,6 +14569,7 @@ const uk: LocaleDictionary = {
   "calendar.type.anime": "Аніме",
   "calendar.type.movie": "Фільм",
   "calendar.type.series": "Серіал",
+  "calendar.notReleased": "Ще не вийшов",
   "calendar.seasonEpisode": "Сезон {{season}}, епізод {{episode}}",
   "calendar.episode": "Епізод {{episode}}",
   "calendar.library": "Бібліотека: {{library}}",

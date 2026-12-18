@@ -1803,25 +1803,37 @@ fn should_monitor_episode(
 }
 
 impl AppUseCase {
-    /// Whether `title` monitors its specials: its own setting, else the
-    /// anime library setting. Series specials stay unmonitored by default.
+    /// Whether `title` monitors its specials: its own setting, else its
+    /// library's, else its facet's. Off unless set; movies have none.
     pub(crate) async fn resolve_title_monitor_specials(&self, title: &Title) -> bool {
-        if title.facet != MediaFacet::Movie
-            && let Some(per_title) = extract_tag_bool(&title.tags, "scryer:monitor-specials:")
-        {
-            per_title
-        } else if title.facet == MediaFacet::Anime {
-            self.resolve_library_bool_setting(
-                "anime.monitor_specials",
-                Some(&title.library_id),
-                Some(title.facet.as_str()),
-                false,
-            )
-            .await
-            .unwrap_or(false)
-        } else {
-            false
+        let Some(key_name) = crate::settings::keys::monitor_specials_key(&title.facet) else {
+            return false;
+        };
+        if let Some(per_title) = extract_tag_bool(&title.tags, "scryer:monitor-specials:") {
+            return per_title;
         }
+        self.resolve_library_bool_setting(
+            key_name,
+            Some(&title.library_id),
+            Some(title.facet.as_str()),
+            false,
+        )
+        .await
+        .unwrap_or(false)
+    }
+
+    /// [`Self::resolve_title_monitor_specials`], read at most once into `cache`.
+    pub(crate) async fn monitor_specials_once(
+        &self,
+        cache: &mut Option<bool>,
+        title: &Title,
+    ) -> bool {
+        if let Some(resolved) = *cache {
+            return resolved;
+        }
+        let resolved = self.resolve_title_monitor_specials(title).await;
+        *cache = Some(resolved);
+        resolved
     }
 
     /// Applies a series or anime title's monitor type to the seasons, episodes
@@ -2033,6 +2045,101 @@ impl AppUseCase {
             self.emit_title_updated_activity(actor, &title).await;
         }
         Ok(title)
+    }
+
+    /// Monitor the picks a request approval added to an `advanced` title that
+    /// was already in the library: each added season's collection and every
+    /// episode of it the skip policy keeps, plus the added series movies. This
+    /// is what a fresh approval monitors for those picks. Nothing the title
+    /// already monitored, or left unmonitored, changes, and the title's own
+    /// monitored flag is never touched: on an unmonitored title the added
+    /// seasons and episodes are monitored and the title stays unmonitored.
+    pub(crate) async fn monitor_selection_added_to_existing_title(
+        &self,
+        title: &Title,
+        added: &MonitorSelection,
+    ) -> AppResult<()> {
+        if title.facet == MediaFacet::Movie
+            || extract_monitor_type(&title.tags) != MONITOR_TYPE_ADVANCED
+            || added.is_empty()
+        {
+            return Ok(());
+        }
+        let _location_guard = self
+            .acquire_location_title_mutation(
+                &crate::location::ownership_guard::TITLE_MONITOR_SELECTION_ENTRY,
+                &title.id,
+            )
+            .await?;
+        let shows = &self.services.catalog.shows;
+        let mut episodes_to_enable = Vec::new();
+        let mut collections_to_enable = Vec::new();
+        if !added.seasons.is_empty() {
+            let skips = self.episode_skip_policy(title).await?;
+            let collections = shows.list_collections_for_title(&title.id).await?;
+            let episodes = shows.list_episodes_for_title(&title.id).await?;
+            let mut seasons_with_episodes = HashSet::new();
+            for episode in &episodes {
+                let Some(season_number) = episode
+                    .season_number
+                    .as_deref()
+                    .and_then(|value| value.trim().parse::<i32>().ok())
+                else {
+                    continue;
+                };
+                seasons_with_episodes.insert(season_number);
+                if added.monitors_season(season_number)
+                    && !episode.monitored
+                    && !skips.skips(episode)
+                {
+                    episodes_to_enable.push(episode.clone());
+                }
+            }
+            for collection in &collections {
+                let season_number = match collection.collection_type {
+                    CollectionType::Specials => 0,
+                    CollectionType::Season => {
+                        match collection.collection_index.trim().parse::<i32>() {
+                            Ok(number) => number,
+                            Err(_) => continue,
+                        }
+                    }
+                    _ => continue,
+                };
+                // As at add time, an empty specials season is never monitored.
+                if added.monitors_season(season_number)
+                    && !collection.monitored
+                    && (season_number != 0 || seasons_with_episodes.contains(&0))
+                {
+                    collections_to_enable.push(collection.id.clone());
+                }
+            }
+        }
+
+        if !collections_to_enable.is_empty() {
+            shows
+                .set_collections_monitored(&collections_to_enable, true)
+                .await?;
+        }
+        if !episodes_to_enable.is_empty() {
+            let ids = episodes_to_enable
+                .iter()
+                .map(|episode| episode.id.clone())
+                .collect::<Vec<_>>();
+            shows.set_episodes_monitored(&ids, true).await?;
+            let enabled = episodes_to_enable.iter().collect::<Vec<_>>();
+            self.after_episodes_monitoring_persisted(&enabled, true)
+                .await;
+        }
+        let enabled_any = !collections_to_enable.is_empty() || !episodes_to_enable.is_empty();
+        self.reconcile_series_movie_link_monitoring_for_title(title)
+            .await?;
+        if enabled_any {
+            self.runtime.acquisition.target_cache.mark_title(&title.id);
+            // Wakes acquisition only for a monitored title.
+            self.sync_title_for_immediate_acquisition(title).await;
+        }
+        Ok(())
     }
 
     /// The stored season/series-movie picks, but only when the title actually

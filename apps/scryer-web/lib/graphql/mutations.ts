@@ -431,6 +431,8 @@ export const createIndexerMutation = `mutation CreateIndexer($input: CreateIndex
     maxQueriesPerMinute
     maxRequestsPerMonth
     maxGrabsPerMonth
+    maxRequestsPerDay
+    maxGrabsPerDay
     disabledUntil
     isEnabled
     isManaged
@@ -463,6 +465,8 @@ export const updateIndexerMutation = `mutation UpdateIndexer($input: UpdateIndex
     maxQueriesPerMinute
     maxRequestsPerMonth
     maxGrabsPerMonth
+    maxRequestsPerDay
+    maxGrabsPerDay
     disabledUntil
     isEnabled
     isManaged

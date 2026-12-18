@@ -942,9 +942,9 @@ pub use settings::keys::{
     RENAME_TEMPLATE_KEY, RENAME_TEMPLATE_MOVIE_GLOBAL_KEY, RENAME_TEMPLATE_SERIES_GLOBAL_KEY,
     REQUIRED_AUDIO_LANGUAGES_KEY, SCORING_PERSONA_KEY, SCRIPT_INTERPRETER_BATCH_KEY,
     SCRIPT_INTERPRETER_GO_KEY, SCRIPT_INTERPRETER_POWERSHELL_KEY, SCRIPT_INTERPRETER_PYTHON_KEY,
-    SEARCH_LANGUAGES_KEY, SEASON_FOLDER_TEMPLATE_KEY, SERIES_PATH_KEY, SERIES_ROOT_FOLDERS_KEY,
-    SESSION_DURATION_DAYS_KEY, SET_PERMISSIONS_LINUX_KEY, SETTINGS_SCOPE_MEDIA,
-    SETTINGS_SCOPE_SYSTEM, SETTINGS_SOURCE_TYPED_GRAPHQL, SETUP_COMPLETE_KEY,
+    SEARCH_LANGUAGES_KEY, SEASON_FOLDER_TEMPLATE_KEY, SERIES_MONITOR_SPECIALS_KEY, SERIES_PATH_KEY,
+    SERIES_ROOT_FOLDERS_KEY, SESSION_DURATION_DAYS_KEY, SET_PERMISSIONS_LINUX_KEY,
+    SETTINGS_SCOPE_MEDIA, SETTINGS_SCOPE_SYSTEM, SETTINGS_SOURCE_TYPED_GRAPHQL, SETUP_COMPLETE_KEY,
     SKIP_LOGIN_FOR_LOCAL_IPS_KEY, SPECIALS_FOLDER_TEMPLATE_KEY,
     SRRDB_FILENAME_RECOVERY_ENABLED_KEY, THEDISCDB_LOOKUP_ENABLED_KEY,
     TITLE_METADATA_LANGUAGE_OVERRIDE_KEY, TITLE_PREFERRED_AUDIO_OVERRIDE_KEY,
@@ -1650,23 +1650,26 @@ impl AppError {
         )
     }
 
-    /// A local monthly indexer limit refused the request or grab, or its
-    /// usage could not be checked. Nothing was sent to the indexer, so this is
+    /// A local monthly or daily indexer limit refused the request or grab, or
+    /// its usage could not be checked. Nothing was sent to the indexer, so this is
     /// neither a verdict on a release nor a failure of the indexer or of a
     /// download client. Decided by reason code alone.
     pub fn is_indexer_monthly_limit_refusal(&self) -> bool {
         self.indexer_monthly_limit_refusal_reason().is_some()
     }
 
-    /// The stable code of a local monthly indexer limit refusal, when this
-    /// error is one. See [`Self::is_indexer_monthly_limit_refusal`].
+    /// The stable code of a local monthly or daily indexer limit refusal, when
+    /// this error is one. See [`Self::is_indexer_monthly_limit_refusal`].
     pub fn indexer_monthly_limit_refusal_reason(&self) -> Option<&'static str> {
-        use error_reasons::indexer_monthly_quota as quota;
+        use error_reasons::{indexer_daily_quota as daily, indexer_monthly_quota as quota};
         let reason = self.reason()?;
         [
             quota::REQUEST_LIMIT_REACHED,
             quota::GRAB_LIMIT_REACHED,
             quota::ACCOUNTING_UNAVAILABLE,
+            daily::REQUEST_LIMIT_REACHED,
+            daily::GRAB_LIMIT_REACHED,
+            daily::ACCOUNTING_UNAVAILABLE,
         ]
         .into_iter()
         .find(|code| *code == reason)

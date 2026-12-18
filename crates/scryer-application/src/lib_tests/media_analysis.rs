@@ -283,6 +283,7 @@ async fn grab_compares_an_incoming_release_against_a_file_awaiting_review() {
         cutoff_score: None,
         manual_override: false,
         applies_to_queue: false,
+        archival_tier_index: None,
     };
 
     let better = crate::admission::evaluate_admission(

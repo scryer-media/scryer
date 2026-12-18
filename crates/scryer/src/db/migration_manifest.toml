@@ -4781,3 +4781,37 @@ kind = "sql"
 file = "postgres/migrations/0384_import_blocked_submissions_index.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 385
+description = "indexer daily quotas"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0385_indexer_daily_quotas.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0385_indexer_daily_quotas.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 386
+description = "upstream cooldown reason code"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0386_upstream_cooldown_reason_code.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0386_upstream_cooldown_reason_code.sql"
+engine = "postgres"
+scope = "all"

@@ -33,6 +33,7 @@ import {
 import { stepStops } from "@/lib/tours/selection";
 import { tourArrow, type TourArrow } from "@/lib/tours/arrow";
 import type { TourIcon, TourPath, TourStep } from "@/lib/tours/types";
+import { ignoringToasts } from "@/lib/utils/modal-toast-clicks";
 import { useTourTarget } from "./use-tour-target";
 
 const TOUR_ICONS: Record<TourIcon, LucideIcon> = {
@@ -171,11 +172,13 @@ export default function TourOverlay({
           data-slot="tour-card"
           data-testid="guided-tour-dialog"
           data-tour-step={step.id}
-          onPointerDownOutside={(event) => event.preventDefault()}
+          onPointerDownOutside={ignoringToasts((event) =>
+            event.preventDefault(),
+          )}
           onCloseAutoFocus={(event) => {
             if (leadsOn && index === steps.length - 1) event.preventDefault();
           }}
-          onInteractOutside={(event) => event.preventDefault()}
+          onInteractOutside={ignoringToasts((event) => event.preventDefault())}
           onKeyDown={(event) => {
             if (event.key === "ArrowRight") {
               event.preventDefault();

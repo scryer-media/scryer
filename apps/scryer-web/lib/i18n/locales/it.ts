@@ -1298,6 +1298,14 @@ const it: LocaleDictionary = {
     "Impossibile verificare in modo affidabile l'uso mensile dell'indexer; la richiesta è stata rifiutata.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "I limiti mensili di richieste e acquisizioni devono essere numeri interi positivi, oppure vuoti per nessun limite.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "È stato raggiunto il limite giornaliero di richieste configurato localmente per questo indexer.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "È stato raggiunto il limite giornaliero di acquisizioni configurato localmente per questo indexer.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Non è stato possibile verificare in modo affidabile l'utilizzo giornaliero dell'indexer; la richiesta è stata rifiutata.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "I limiti giornalieri di richieste e acquisizioni devono essere numeri interi positivi, oppure vuoti per nessun limite.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "La soglia minima di seeder non può essere negativa.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -5359,6 +5367,7 @@ const it: LocaleDictionary = {
   "settings.downloadClients": "Client di download",
   "settings.mediaServers": "Media server",
   "settings.downloadClientRouting": "Routing client di download",
+  "settings.indexerRouting": "Routing indexer",
   "settings.moviesSettings": "Impostazioni film",
   "settings.seriesSettings": "Impostazioni serie",
   "settings.animeSettings": "Impostazioni anime",
@@ -7053,6 +7062,8 @@ const it: LocaleDictionary = {
     "La lingua dei metadati deve essere una tra eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces o rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "«Monitora speciali e OVA» è disponibile solo per le librerie anime.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Il monitoraggio degli speciali non è disponibile per i film.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Le impostazioni della tabella dei film non possono includere la colonna degli episodi.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -8122,6 +8133,13 @@ const it: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Seleziona corrispondenti",
   "queue.manualImportSelectMatchingLabel": "Il nome del file contiene…",
   "queue.manualImportSelectedCount": "{{count}} selezionati",
+  "queue.manualImportQueueFiles": "Accoda {{count}} file",
+  "queue.manualImportQueueSelectedFiles": "Accoda {{count}} file selezionati",
+  "queue.manualImportQueueFiles.one": "Accoda {{count}} file",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Accoda {{count}} file selezionato",
+  "queue.manualImportSelectedOnlyHint":
+    "Vengono accodate solo le righe selezionate",
   "queue.manualImportSkipSelected": "Salta selezionati",
   "queue.manualImportAssignSelected": "Assegna destinazione ai selezionati…",
   "queue.manualImportVerdict.UPGRADE": "Miglioramento",
@@ -9164,6 +9182,14 @@ const it: LocaleDictionary = {
     "Le richieste massime al mese devono essere un numero intero pari almeno a 1, oppure vuote per nessun limite.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Le acquisizioni massime al mese devono essere un numero intero pari almeno a 1, oppure vuote per nessun limite.",
+  "form.indexerMaxRequestsPerDay": "Richieste massime al giorno",
+  "form.indexerMaxGrabsPerDay": "Acquisizioni massime al giorno",
+  "form.indexerDailyLimitHelp":
+    "I limiti giornalieri contano il giorno di calendario UTC e si azzerano ogni giorno alle 00:00 UTC.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Le richieste massime al giorno devono essere un numero intero pari almeno a 1, oppure vuote per nessun limite.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Le acquisizioni massime al giorno devono essere un numero intero pari almeno a 1, oppure vuote per nessun limite.",
   "form.providerTypePlaceholder": "Tipo provider",
   "form.subtitleProviderValidation":
     "Nome e tipo di provider sono obbligatori.",
@@ -9195,7 +9221,7 @@ const it: LocaleDictionary = {
     "Tutti i livelli di qualità noti selezionati.",
   "qualityProfile.archivalQuality": "Qualità archivistica",
   "qualityProfile.archivalQualityInfo":
-    "Il livello di qualità da conservare a lungo termine. Scryer potrebbe scaricare prima una qualità superiore se non esiste ancora una versione archivistica, per poi sostituirla quando viene trovata la release con qualità archivistica.",
+    "Il livello di qualità da conservare a lungo termine.",
   "qualityProfile.qualityTiers": "Livelli di qualità",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR consentito",
@@ -9288,6 +9314,8 @@ const it: LocaleDictionary = {
   "episode.numberLabel": "Episodio",
   "episode.quality": "Qualità",
   "episode.missing": "Mancante",
+  "episode.airingToday": "In onda oggi",
+  "episode.notAired": "Non ancora trasmesso",
   "episode.noBlockedReleases":
     "Nessun rilascio bloccato registrato per questo episodio.",
   "episode.untitledRelease": "Rilascio senza titolo",
@@ -9611,6 +9639,9 @@ const it: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Monitora speciali e OVA",
   "settings.monitorSpecialsDescription":
     "Monitora automaticamente episodi speciali e OVA quando si aggiunge un anime",
+  "settings.monitorSpecialsSeriesLabel": "Monitora speciali",
+  "settings.monitorSpecialsSeriesDescription":
+    "Monitora automaticamente gli episodi speciali quando aggiungi serie",
   "settings.interSeasonMoviesLabel": "Film tra le stagioni",
   "settings.interSeasonMoviesDescription":
     "Crea voci narrative per i film canonici tra le stagioni",
@@ -14318,6 +14349,7 @@ const it: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Serie",
+  "calendar.notReleased": "Non ancora uscito",
   "calendar.seasonEpisode": "Stagione {{season}}, episodio {{episode}}",
   "calendar.episode": "Episodio {{episode}}",
   "calendar.library": "Libreria: {{library}}",

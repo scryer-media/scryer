@@ -2352,10 +2352,11 @@ async fn a_series_into_an_anime_library_converts_its_facet_and_enumerates_the_co
     assert_eq!(seasons[0].id, season.id, "the season row is the same row");
 }
 
-/// The reverse crossing: anime → series. The same four anime-gated settings that
+/// The reverse crossing: anime → series. The same anime-gated settings that
 /// start applying in one direction stop applying in the other, and the preview
 /// says "invalid", not "resets" — the values stay on the title so a transfer
-/// back restores the behaviour (FR-057).
+/// back restores the behaviour (FR-057). Specials monitoring is read for
+/// series titles too, so it is not listed and keeps working after the move.
 #[tokio::test]
 async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_reads() {
     let fixture = TransferFixture::with_facets(MediaFacet::Anime, MediaFacet::Series).await;
@@ -2383,7 +2384,6 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
     for label in [
         "filler handling",
         "recap handling",
-        "specials monitoring",
         "inter-season movie inclusion",
     ] {
         assert!(
@@ -2391,6 +2391,12 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
             "{label} is named individually: {invalid:?}"
         );
     }
+    assert!(
+        !invalid
+            .iter()
+            .any(|detail| detail.contains("specials monitoring")),
+        "a series title reads specials monitoring: {invalid:?}"
+    );
 
     let operation = fixture.start_and_settle(&[&title.id]).await;
     assert_eq!(operation.state, LocationOperationState::Completed);
@@ -2404,6 +2410,22 @@ async fn an_anime_into_a_series_library_invalidates_the_settings_only_anime_read
             .contains(&"scryer:filler-policy:skip_filler".to_string()),
         "an invalidated setting is kept, not deleted: {:?}",
         transferred.tags
+    );
+    // The title's own specials choice survives and the series library honours
+    // it, whatever the series facet's default says.
+    assert!(
+        transferred
+            .tags
+            .contains(&"scryer:monitor-specials:true".to_string()),
+        "{:?}",
+        transferred.tags
+    );
+    assert!(
+        fixture
+            .app
+            .resolve_title_monitor_specials(&transferred)
+            .await,
+        "the series library honours the title's specials monitoring"
     );
     assert!(
         !transferred

@@ -1815,6 +1815,14 @@ const da: LocaleDictionary = {
     "Det månedlige forbrug af indekseren kunne ikke kontrolleres pålideligt; forespørgslen blev afvist.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Månedlige grænser for forespørgsler og hentninger skal være positive hele tal eller tomme for ingen grænse.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Den lokalt konfigurerede daglige grænse for anmodninger til denne indekser er nået.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Den lokalt konfigurerede daglige grænse for hentninger fra denne indekser er nået.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Indekserens daglige forbrug kunne ikke kontrolleres pålideligt; anmodningen blev afvist.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Daglige grænser for anmodninger og hentninger skal være positive hele tal eller tomme for ingen grænse.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Minimumsantallet af seedere kan ikke være negativt.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -4029,6 +4037,8 @@ const da: LocaleDictionary = {
     "Metadatasproget skal være et af eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces eller rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "»Overvåg specialafsnit og OVA'er« er kun tilgængelig for animebiblioteker.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Overvågning af specialafsnit er ikke tilgængelig for film.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Indstillingerne for filmtabellen kan ikke indeholde kolonnen for afsnit.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -5568,6 +5578,7 @@ const da: LocaleDictionary = {
   "settings.downloadClients": "Downloadklienter",
   "settings.mediaServers": "Medieservere",
   "settings.downloadClientRouting": "Ruter for downloadklienter",
+  "settings.indexerRouting": "Ruter for indeksere",
   "settings.moviesSettings": "Filmindstillinger",
   "settings.seriesSettings": "Serieindstillinger",
   "settings.animeSettings": "Animeindstillinger",
@@ -7768,6 +7779,11 @@ const da: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Vælg matchende",
   "queue.manualImportSelectMatchingLabel": "Filnavnet indeholder…",
   "queue.manualImportSelectedCount": "{{count}} valgt",
+  "queue.manualImportQueueFiles": "Sæt {{count}} filer i kø",
+  "queue.manualImportQueueFiles.one": "Sæt {{count}} fil i kø",
+  "queue.manualImportQueueSelectedFiles": "Sæt {{count}} valgte filer i kø",
+  "queue.manualImportQueueSelectedFiles.one": "Sæt {{count}} valgt fil i kø",
+  "queue.manualImportSelectedOnlyHint": "Kun valgte rækker sættes i kø",
   "queue.manualImportSkipSelected": "Spring valgte over",
   "queue.manualImportAssignSelected": "Tildel mål til valgte…",
   "queue.removeFailed": "Fjern mislykkede",
@@ -9115,6 +9131,14 @@ const da: LocaleDictionary = {
     "Maks. anmodninger pr. måned skal være et helt tal på mindst 1 eller tomt for ingen grænse.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Maks. hentninger pr. måned skal være et helt tal på mindst 1 eller tomt for ingen grænse.",
+  "form.indexerMaxRequestsPerDay": "Maks. anmodninger pr. dag",
+  "form.indexerMaxGrabsPerDay": "Maks. hentninger pr. dag",
+  "form.indexerDailyLimitHelp":
+    "Daglige grænser tæller UTC-kalenderdøgnet og nulstilles kl. 00:00 UTC hver dag.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Maks. anmodninger pr. dag skal være et helt tal på mindst 1 eller tomt for ingen grænse.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Maks. hentninger pr. dag skal være et helt tal på mindst 1 eller tomt for ingen grænse.",
   "form.providerTypePlaceholder": "Udbydertype",
   "form.subtitleProviderValidation": "Navn og udbydertype er påkrævet.",
   "form.subtitleProviderFacetsRequired":
@@ -9149,7 +9173,7 @@ const da: LocaleDictionary = {
     "Alle kendte kvalitetsniveauer er valgt.",
   "qualityProfile.archivalQuality": "Arkivkvalitet",
   "qualityProfile.archivalQualityInfo":
-    "Det kvalitetsniveau, der skal beholdes til langtidsopbevaring. Scryer kan hente en højere kvalitet først, hvis der endnu ikke findes en i arkivkvalitet, og erstatte den senere, når en udgivelse i arkivkvalitet findes.",
+    "Det kvalitetsniveau, der skal beholdes til langtidsopbevaring.",
   "qualityProfile.qualityTiers": "Kvalitetsniveauer",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR tilladt",
@@ -9242,6 +9266,8 @@ const da: LocaleDictionary = {
   "episode.numberLabel": "Afsnit",
   "episode.quality": "Kvalitet",
   "episode.missing": "Mangler",
+  "episode.airingToday": "Sendes i dag",
+  "episode.notAired": "Ikke sendt",
   "episode.noBlockedReleases":
     "Der er ikke registreret nogen blokerede udgivelser for dette afsnit.",
   "episode.untitledRelease": "Unavngivet udgivelse",
@@ -9562,6 +9588,9 @@ const da: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Overvåg specialafsnit og OVA'er",
   "settings.monitorSpecialsDescription":
     "Overvåg automatisk specialafsnit og OVA'er, når der tilføjes anime",
+  "settings.monitorSpecialsSeriesLabel": "Overvåg specialafsnit",
+  "settings.monitorSpecialsSeriesDescription":
+    "Overvåg automatisk specialafsnit, når serier tilføjes",
   "settings.interSeasonMoviesLabel": "Film mellem sæsoner",
   "settings.interSeasonMoviesDescription":
     "Opret handlingsposter for kanoniske film mellem sæsoner",
@@ -14500,6 +14529,7 @@ const da: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Serier",
+  "calendar.notReleased": "Ikke udgivet",
   "calendar.seasonEpisode": "Sæson {{season}}, afsnit {{episode}}",
   "calendar.episode": "Afsnit {{episode}}",
   "calendar.library": "Bibliotek: {{library}}",

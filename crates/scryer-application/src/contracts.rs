@@ -566,6 +566,10 @@ pub struct IndexerConfigUpdate {
     pub max_requests_per_month: Option<Option<i64>>,
     /// Omission keeps the stored monthly grab limit; `Some(None)` clears it.
     pub max_grabs_per_month: Option<Option<i64>>,
+    /// Omission keeps the stored daily request limit; `Some(None)` clears it.
+    pub max_requests_per_day: Option<Option<i64>>,
+    /// Omission keeps the stored daily grab limit; `Some(None)` clears it.
+    pub max_grabs_per_day: Option<Option<i64>>,
     pub is_enabled: Option<bool>,
     pub enable_interactive_search: Option<bool>,
     pub enable_auto_search: Option<bool>,
@@ -704,6 +708,8 @@ impl IndexerConfigUpdate {
             || self.max_queries_per_minute.is_some()
             || self.max_requests_per_month.is_some()
             || self.max_grabs_per_month.is_some()
+            || self.max_requests_per_day.is_some()
+            || self.max_grabs_per_day.is_some()
             || self.is_enabled.is_some()
             || self.enable_interactive_search.is_some()
             || self.enable_auto_search.is_some()

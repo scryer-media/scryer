@@ -312,6 +312,14 @@ const cs: LocaleDictionary = {
     "Měsíční využití indexeru se nepodařilo spolehlivě ověřit; požadavek byl odmítnut.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Měsíční limity požadavků a stažení musí být kladná celá čísla, nebo prázdné pro žádný limit.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Místně nastavený denní limit požadavků tohoto indexeru byl vyčerpán.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Místně nastavený denní limit stažení tohoto indexeru byl vyčerpán.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Denní využití indexeru nebylo možné spolehlivě ověřit; požadavek byl odmítnut.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Denní limity požadavků a stažení musí být kladná celá čísla, nebo prázdné pro žádný limit.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Minimální počet seederů nesmí být záporný.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -2477,6 +2485,7 @@ const cs: LocaleDictionary = {
   "settings.downloadClients": "Klienti pro stahování",
   "settings.mediaServers": "Mediální servery",
   "settings.downloadClientRouting": "Směrování klientů pro stahování",
+  "settings.indexerRouting": "Směrování indexerů",
   "settings.moviesSettings": "Nastavení filmů",
   "settings.seriesSettings": "Nastavení seriálů",
   "settings.animeSettings": "Nastavení anime",
@@ -4047,6 +4056,8 @@ const cs: LocaleDictionary = {
     "Jazyk metadat musí být jeden z: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces nebo rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Volba Sledovat speciály a OVA je dostupná jen pro knihovny anime.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Sledování speciálů není pro filmy k dispozici.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Nastavení tabulky filmů nemůže obsahovat sloupec epizod.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -4884,6 +4895,13 @@ const cs: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Vybrat odpovídající",
   "queue.manualImportSelectMatchingLabel": "Název souboru obsahuje…",
   "queue.manualImportSelectedCount": "Vybráno: {{count}}",
+  "queue.manualImportQueueFiles": "Zařadit do fronty soubory: {{count}}",
+  "queue.manualImportQueueSelectedFiles":
+    "Zařadit do fronty vybrané soubory: {{count}}",
+  "queue.manualImportQueueFiles.one": "Zařadit do fronty soubory: {{count}}",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Zařadit do fronty vybrané soubory: {{count}}",
+  "queue.manualImportSelectedOnlyHint": "Do fronty se zařadí jen vybrané řádky",
   "queue.manualImportSkipSelected": "Přeskočit vybrané",
   "queue.manualImportAssignSelected": "Přiřadit cíl vybraným…",
   "queue.manualImportVerdict.UPGRADE": "Vylepšení",
@@ -5954,6 +5972,14 @@ const cs: LocaleDictionary = {
     "Měsíční limit požadavků musí být celé číslo alespoň 1, nebo prázdné pro žádný limit.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Měsíční limit stažení musí být celé číslo alespoň 1, nebo prázdné pro žádný limit.",
+  "form.indexerMaxRequestsPerDay": "Max. požadavků za den",
+  "form.indexerMaxGrabsPerDay": "Max. stažení za den",
+  "form.indexerDailyLimitHelp":
+    "Denní limity se počítají podle kalendářního dne v UTC a obnovují se každý den v 00:00 UTC.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Max. požadavků za den musí být celé číslo alespoň 1, nebo prázdné pro žádný limit.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Max. stažení za den musí být celé číslo alespoň 1, nebo prázdné pro žádný limit.",
   "form.providerTypePlaceholder": "Typ poskytovatele",
   "form.subtitleProviderValidation": "Název a typ poskytovatele jsou povinné.",
   "form.subtitleProviderFacetsRequired":
@@ -5990,7 +6016,7 @@ const cs: LocaleDictionary = {
     "Vybrány všechny známé úrovně kvality.",
   "qualityProfile.archivalQuality": "Archivační kvalita",
   "qualityProfile.archivalQualityInfo":
-    "Úroveň kvality, která se uchovává pro dlouhodobé uložení. Scryer může nejprve stáhnout vyšší kvalitu, pokud archivační kvalita zatím neexistuje, a později ji nahradit, jakmile je vydání s archivační kvalitou nalezeno.",
+    "Úroveň kvality, která se uchovává pro dlouhodobé uložení.",
   "qualityProfile.qualityTiers": "Úrovně kvality",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR povoleno",
@@ -6082,6 +6108,8 @@ const cs: LocaleDictionary = {
   "episode.numberLabel": "Epizoda",
   "episode.quality": "Kvalita",
   "episode.missing": "Chybí",
+  "episode.airingToday": "Dnes se vysílá",
+  "episode.notAired": "Neodvysíláno",
   "episode.noBlockedReleases":
     "Pro tuto epizodu nejsou zaznamenána žádná blokovaná vydání.",
   "episode.untitledRelease": "Vydání bez názvu",
@@ -6396,6 +6424,9 @@ const cs: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Sledovat speciály a OVA",
   "settings.monitorSpecialsDescription":
     "Při přidání anime automaticky sledovat speciální epizody a OVA",
+  "settings.monitorSpecialsSeriesLabel": "Sledovat speciály",
+  "settings.monitorSpecialsSeriesDescription":
+    "Při přidání seriálu automaticky sledovat speciální epizody",
   "settings.interSeasonMoviesLabel": "Filmy mezi řadami",
   "settings.interSeasonMoviesDescription":
     "Vytvářet narativní položky pro kanonické filmy mezi řadami",
@@ -6828,6 +6859,7 @@ const cs: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Seriál",
+  "calendar.notReleased": "Zatím nevydáno",
   "calendar.seasonEpisode": "Řada {{season}}, epizoda {{episode}}",
   "calendar.episode": "Epizoda {{episode}}",
   "calendar.library": "Knihovna: {{library}}",

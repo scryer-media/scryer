@@ -99,6 +99,8 @@ import {
   indexerRateLimitSecondsDraftValue,
   indexerMonthlyRequestLimitDraftValue,
   indexerMonthlyGrabLimitDraftValue,
+  indexerDailyRequestLimitDraftValue,
+  indexerDailyGrabLimitDraftValue,
 } from "@/lib/utils/indexer-payload";
 import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
@@ -162,6 +164,8 @@ type SettingsIndexersSectionProps = {
       maxQueriesPerMinute: string;
       maxRequestsPerMonth: string;
       maxGrabsPerMonth: string;
+      maxRequestsPerDay: string;
+      maxGrabsPerDay: string;
     },
   ) => Promise<boolean>;
   deleteIndexer: (indexer: IndexerRecord) => Promise<void> | void;
@@ -268,6 +272,8 @@ function ManagedIndexerRateLimitsPopover({
     maxQueriesPerMinute: string;
     maxRequestsPerMonth: string;
     maxGrabsPerMonth: string;
+    maxRequestsPerDay: string;
+    maxGrabsPerDay: string;
   }) => Promise<boolean>;
 }) {
   const t = useTranslate();
@@ -276,6 +282,8 @@ function ManagedIndexerRateLimitsPopover({
   const [maxQueriesPerMinute, setMaxQueriesPerMinute] = React.useState("");
   const [maxRequestsPerMonth, setMaxRequestsPerMonth] = React.useState("");
   const [maxGrabsPerMonth, setMaxGrabsPerMonth] = React.useState("");
+  const [maxRequestsPerDay, setMaxRequestsPerDay] = React.useState("");
+  const [maxGrabsPerDay, setMaxGrabsPerDay] = React.useState("");
   const intervalId = selectorId(
     "settings-indexer-rate-limit-seconds",
     indexer.name,
@@ -292,6 +300,14 @@ function ManagedIndexerRateLimitsPopover({
     "settings-indexer-max-grabs-per-month",
     indexer.name,
   );
+  const dailyRequestsId = selectorId(
+    "settings-indexer-max-requests-per-day",
+    indexer.name,
+  );
+  const dailyGrabsId = selectorId(
+    "settings-indexer-max-grabs-per-day",
+    indexer.name,
+  );
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (nextOpen) {
@@ -299,6 +315,8 @@ function ManagedIndexerRateLimitsPopover({
       setMaxQueriesPerMinute(indexerQueryBudgetDraftValue(indexer));
       setMaxRequestsPerMonth(indexerMonthlyRequestLimitDraftValue(indexer));
       setMaxGrabsPerMonth(indexerMonthlyGrabLimitDraftValue(indexer));
+      setMaxRequestsPerDay(indexerDailyRequestLimitDraftValue(indexer));
+      setMaxGrabsPerDay(indexerDailyGrabLimitDraftValue(indexer));
     }
     setOpen(nextOpen);
   };
@@ -325,6 +343,8 @@ function ManagedIndexerRateLimitsPopover({
               maxQueriesPerMinute,
               maxRequestsPerMonth,
               maxGrabsPerMonth,
+              maxRequestsPerDay,
+              maxGrabsPerDay,
             }).then((saved) => {
               if (saved) {
                 setOpen(false);
@@ -380,6 +400,39 @@ function ManagedIndexerRateLimitsPopover({
               step={1}
               value={maxGrabsPerMonth}
               onChange={(event) => setMaxGrabsPerMonth(event.target.value)}
+              placeholder={t("form.indexerMonthlyLimitPlaceholder")}
+            />
+          </label>
+          <p className="text-xs text-muted-foreground">
+            {t("form.indexerDailyLimitHelp")}
+          </p>
+          <label className="block">
+            <Label className="mb-2 block" htmlFor={dailyRequestsId}>
+              {t("form.indexerMaxRequestsPerDay")}
+            </Label>
+            <Input
+              id={dailyRequestsId}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              step={1}
+              value={maxRequestsPerDay}
+              onChange={(event) => setMaxRequestsPerDay(event.target.value)}
+              placeholder={t("form.indexerMonthlyLimitPlaceholder")}
+            />
+          </label>
+          <label className="block">
+            <Label className="mb-2 block" htmlFor={dailyGrabsId}>
+              {t("form.indexerMaxGrabsPerDay")}
+            </Label>
+            <Input
+              id={dailyGrabsId}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              step={1}
+              value={maxGrabsPerDay}
+              onChange={(event) => setMaxGrabsPerDay(event.target.value)}
               placeholder={t("form.indexerMonthlyLimitPlaceholder")}
             />
           </label>
@@ -2149,6 +2202,65 @@ export function SettingsIndexersSection({
                                 setIndexerDraft((prev: IndexerDraft) => ({
                                   ...prev,
                                   maxGrabsPerMonth: event.target.value,
+                                }))
+                              }
+                              placeholder={t(
+                                "form.indexerMonthlyLimitPlaceholder",
+                              )}
+                            />
+                          </label>
+                        ) : null}
+                        {!isManagedSyncProvider ? (
+                          <p className="text-xs text-muted-foreground md:col-span-2">
+                            {t("form.indexerDailyLimitHelp")}
+                          </p>
+                        ) : null}
+                        {!isManagedSyncProvider ? (
+                          <label>
+                            <Label
+                              className="mb-2 block"
+                              htmlFor="settings-indexer-max-requests-per-day"
+                            >
+                              {t("form.indexerMaxRequestsPerDay")}
+                            </Label>
+                            <Input
+                              id="settings-indexer-max-requests-per-day"
+                              type="number"
+                              inputMode="numeric"
+                              min={1}
+                              step={1}
+                              value={indexerDraft.maxRequestsPerDay}
+                              onChange={(event) =>
+                                setIndexerDraft((prev: IndexerDraft) => ({
+                                  ...prev,
+                                  maxRequestsPerDay: event.target.value,
+                                }))
+                              }
+                              placeholder={t(
+                                "form.indexerMonthlyLimitPlaceholder",
+                              )}
+                            />
+                          </label>
+                        ) : null}
+                        {!isManagedSyncProvider ? (
+                          <label>
+                            <Label
+                              className="mb-2 block"
+                              htmlFor="settings-indexer-max-grabs-per-day"
+                            >
+                              {t("form.indexerMaxGrabsPerDay")}
+                            </Label>
+                            <Input
+                              id="settings-indexer-max-grabs-per-day"
+                              type="number"
+                              inputMode="numeric"
+                              min={1}
+                              step={1}
+                              value={indexerDraft.maxGrabsPerDay}
+                              onChange={(event) =>
+                                setIndexerDraft((prev: IndexerDraft) => ({
+                                  ...prev,
+                                  maxGrabsPerDay: event.target.value,
                                 }))
                               }
                               placeholder={t(

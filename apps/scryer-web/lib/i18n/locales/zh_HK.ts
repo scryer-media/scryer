@@ -2098,6 +2098,7 @@ const zh_HK: LocaleDictionary = {
   "settings.downloadClients": "下載客戶端",
   "settings.mediaServers": "媒體伺服器",
   "settings.downloadClientRouting": "下載客戶端路由",
+  "settings.indexerRouting": "索引器路由",
   "settings.moviesSettings": "電影設定",
   "settings.seriesSettings": "分集設定",
   "settings.animeSettings": "動漫設定",
@@ -3528,6 +3529,8 @@ const zh_HK: LocaleDictionary = {
     "中繼資料語言必須是 eng、spa、fra、deu、ita、por、kor、zho、jpn、nld、ces 或 rus 其中之一。",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "「監控特別篇和 OVA」僅適用於動畫媒體庫。",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "電影不支援監控特別篇。",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "電影表格設定不能包含集數欄。",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -4588,6 +4591,12 @@ const zh_HK: LocaleDictionary = {
   "queue.manualImportSelectMatching": "選取相符項目",
   "queue.manualImportSelectMatchingLabel": "檔名包含…",
   "queue.manualImportSelectedCount": "已選取 {{count}} 項",
+  "queue.manualImportQueueFiles": "將 {{count}} 個檔案加入隊列",
+  "queue.manualImportQueueSelectedFiles": "將所選的 {{count}} 個檔案加入隊列",
+  "queue.manualImportQueueFiles.one": "將 {{count}} 個檔案加入隊列",
+  "queue.manualImportQueueSelectedFiles.one":
+    "將所選的 {{count}} 個檔案加入隊列",
+  "queue.manualImportSelectedOnlyHint": "只有所選的行會加入隊列",
   "queue.manualImportSkipSelected": "略過所選項目",
   "queue.manualImportAssignSelected": "為所選項目指定目標…",
   "queue.manualImportVerdict.UPGRADE": "升級",
@@ -5539,6 +5548,14 @@ const zh_HK: LocaleDictionary = {
     "每月最多請求次數必須是至少 1 的整數，留空表示無限制。",
   "form.indexerMaxGrabsPerMonthInvalid":
     "每月最多抓取次數必須是至少 1 的整數，留空表示無限制。",
+  "form.indexerMaxRequestsPerDay": "每日最多請求次數",
+  "form.indexerMaxGrabsPerDay": "每日最多抓取次數",
+  "form.indexerDailyLimitHelp":
+    "每日限制按 UTC 曆日計算，每日 00:00 UTC 重設。",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "每日最多請求次數必須是至少 1 的整數，留空表示無限制。",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "每日最多抓取次數必須是至少 1 的整數，留空表示無限制。",
   "form.providerTypePlaceholder": "提供者類型",
   "form.subtitleProviderValidation": "名稱與提供者類型為必填。",
   "form.subtitleProviderFacetsRequired":
@@ -5569,8 +5586,7 @@ const zh_HK: LocaleDictionary = {
   "qualityProfile.availableQualityTiers": "可用質素級別",
   "qualityProfile.allQualityTiersSelected": "已選擇所有已知質素級別。",
   "qualityProfile.archivalQuality": "存檔質素",
-  "qualityProfile.archivalQualityInfo":
-    "用於長期儲存的質素級別。Scryer 可能會在沒有存檔質素時先下載更高質素，然後在找到存檔質素版本時替換。",
+  "qualityProfile.archivalQualityInfo": "用於長期儲存的質素級別。",
   "qualityProfile.qualityTiers": "質素級別",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "允許 HDR",
@@ -5658,6 +5674,8 @@ const zh_HK: LocaleDictionary = {
   "episode.numberLabel": "集數",
   "episode.quality": "質素",
   "episode.missing": "缺失",
+  "episode.airingToday": "今日播出",
+  "episode.notAired": "未播出",
   "episode.noBlockedReleases": "此劇集沒有記錄任何已阻止的發佈資源。",
   "episode.untitledRelease": "未命名發佈",
   "episode.filler": "填充集",
@@ -5944,6 +5962,8 @@ const zh_HK: LocaleDictionary = {
   "settings.libraryNumberingSwitched": "媒體庫編號已變更",
   "settings.monitorSpecialsLabel": "監控特別篇和 OVA",
   "settings.monitorSpecialsDescription": "添加動漫時自動監控特別篇和 OVA",
+  "settings.monitorSpecialsSeriesLabel": "監控特別篇",
+  "settings.monitorSpecialsSeriesDescription": "添加劇集時自動監控特別篇",
   "settings.interSeasonMoviesLabel": "季間劇場版",
   "settings.interSeasonMoviesDescription": "為季間的正典劇場版創建敍事條目",
   "settings.monitorFillerMoviesLabel": "監控填充電影",
@@ -6331,6 +6351,7 @@ const zh_HK: LocaleDictionary = {
   "calendar.type.anime": "動漫",
   "calendar.type.movie": "電影",
   "calendar.type.series": "劇集",
+  "calendar.notReleased": "未上映",
   "calendar.seasonEpisode": "第 {{season}} 季，第 {{episode}} 集",
   "calendar.episode": "第 {{episode}} 集",
   "calendar.library": "媒體庫：{{library}}",
@@ -10960,6 +10981,14 @@ const zh_HK: LocaleDictionary = {
     "無法可靠地檢查每月索引器用量；已拒絕請求。",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "每月請求與抓取上限必須是正整數，或留空表示不限制。",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "此索引器在本機設定的每日請求上限已達到。",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "此索引器在本機設定的每日抓取上限已達到。",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "無法可靠地檢查每日索引器用量；已拒絕請求。",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "每日請求與抓取上限必須是正整數，或留空表示不限制。",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "最少做種者下限不能為負數。",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":

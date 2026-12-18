@@ -1819,6 +1819,14 @@ const sv: LocaleDictionary = {
     "Indexerarens månadsanvändning kunde inte kontrolleras beständigt; begäran nekades.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Månadsgränserna för förfrågningar och hämtningar måste vara positiva heltal, eller tomma för ingen gräns.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Den här indexerarens lokalt konfigurerade dagsgräns för anrop har nåtts.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Den här indexerarens lokalt konfigurerade dagsgräns för hämtningar har nåtts.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Indexerarens dagliga användning kunde inte kontrolleras tillförlitligt; anropet nekades.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Dagliga gränser för anrop och hämtningar måste vara positiva heltal, eller tomma för ingen gräns.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Lägsta antal distributörer får inte vara negativt.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -4023,6 +4031,8 @@ const sv: LocaleDictionary = {
     "Metadataspråket måste vara ett av eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces eller rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Bevaka specialavsnitt och OVA:er är bara tillgängligt för animebibliotek.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Bevakning av specialavsnitt är inte tillgänglig för filmer.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Inställningarna för filmtabellen kan inte innehålla avsnittskolumnen.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -5574,6 +5584,7 @@ const sv: LocaleDictionary = {
   "settings.downloadClients": "Nedladdningsklienter",
   "settings.mediaServers": "Medieservrar",
   "settings.downloadClientRouting": "Routning av nedladdningsklienter",
+  "settings.indexerRouting": "Routning av indexerare",
   "settings.moviesSettings": "Filminställningar",
   "settings.seriesSettings": "Serieinställningar",
   "settings.animeSettings": "Animeinställningar",
@@ -7772,6 +7783,11 @@ const sv: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Markera matchande",
   "queue.manualImportSelectMatchingLabel": "Filnamnet innehåller…",
   "queue.manualImportSelectedCount": "{{count}} valda",
+  "queue.manualImportQueueFiles": "Köa {{count}} filer",
+  "queue.manualImportQueueFiles.one": "Köa {{count}} fil",
+  "queue.manualImportQueueSelectedFiles": "Köa {{count}} valda filer",
+  "queue.manualImportQueueSelectedFiles.one": "Köa {{count}} vald fil",
+  "queue.manualImportSelectedOnlyHint": "Endast valda rader köas",
   "queue.manualImportSelectedCount.one": "{{count}} vald",
   "queue.manualImportSkipSelected": "Hoppa över valda",
   "queue.manualImportAssignSelected": "Tilldela mål till valda…",
@@ -9128,6 +9144,14 @@ const sv: LocaleDictionary = {
     "Högst antal anrop per månad måste vara ett heltal på minst 1, eller tomt för ingen gräns.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Högst antal hämtningar per månad måste vara ett heltal på minst 1, eller tomt för ingen gräns.",
+  "form.indexerMaxRequestsPerDay": "Högst antal anrop per dag",
+  "form.indexerMaxGrabsPerDay": "Högst antal hämtningar per dag",
+  "form.indexerDailyLimitHelp":
+    "Dagliga gränser räknar UTC-kalenderdygnet och nollställs kl. 00:00 UTC varje dag.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Högst antal anrop per dag måste vara ett heltal på minst 1, eller tomt för ingen gräns.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Högst antal hämtningar per dag måste vara ett heltal på minst 1, eller tomt för ingen gräns.",
   "form.providerTypePlaceholder": "Leverantörstyp",
   "form.subtitleProviderValidation": "Namn och leverantörstyp krävs.",
   "form.subtitleProviderFacetsRequired":
@@ -9161,7 +9185,7 @@ const sv: LocaleDictionary = {
     "Alla kända kvalitetsnivåer är valda.",
   "qualityProfile.archivalQuality": "Arkivkvalitet",
   "qualityProfile.archivalQualityInfo":
-    "Den kvalitetsnivå som ska behållas långsiktigt. Scryer kan först ladda ner en högre kvalitet om ingen arkivkvalitet finns än, och ersätta den senare när en utgåva i arkivkvalitet hittas.",
+    "Den kvalitetsnivå som ska behållas långsiktigt.",
   "qualityProfile.qualityTiers": "Kvalitetsnivåer",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR tillåtet",
@@ -9254,6 +9278,8 @@ const sv: LocaleDictionary = {
   "episode.numberLabel": "Avsnitt",
   "episode.quality": "Kvalitet",
   "episode.missing": "Saknas",
+  "episode.airingToday": "Sänds i dag",
+  "episode.notAired": "Inte sänd",
   "episode.noBlockedReleases":
     "Inga spärrade utgåvor registrerade för det här avsnittet.",
   "episode.untitledRelease": "Namnlös utgåva",
@@ -9570,6 +9596,9 @@ const sv: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Bevaka specialavsnitt och OVA",
   "settings.monitorSpecialsDescription":
     "Bevaka specialavsnitt och OVA automatiskt när anime läggs till",
+  "settings.monitorSpecialsSeriesLabel": "Bevaka specialavsnitt",
+  "settings.monitorSpecialsSeriesDescription":
+    "Bevaka specialavsnitt automatiskt när serier läggs till",
   "settings.interSeasonMoviesLabel": "Filmer mellan säsonger",
   "settings.interSeasonMoviesDescription":
     "Skapa berättelseposter för kanoniska filmer mellan säsonger",
@@ -14556,6 +14585,7 @@ const sv: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Serie",
+  "calendar.notReleased": "Inte släppt",
   "calendar.seasonEpisode": "Säsong {{season}}, avsnitt {{episode}}",
   "calendar.episode": "Avsnitt {{episode}}",
   "calendar.library": "Bibliotek: {{library}}",

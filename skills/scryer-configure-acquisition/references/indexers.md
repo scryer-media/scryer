@@ -25,14 +25,17 @@ jq -r '.data.indexers[] | "\(.id)\t\(.name)\t\(.providerType)\tenabled=\(.isEnab
 - `maxQueriesPerMinute` (int ≥ 1): cap per minute.
 - `maxRequestsPerMonth`, `maxGrabsPerMonth` (int ≥ 1): caps on what this
   instance sends per UTC calendar month; unset = no limit.
+- `maxRequestsPerDay`, `maxGrabsPerDay` (int ≥ 1): the same per UTC
+  calendar day, reset at 00:00 UTC; unset = no limit.
 - `config` ([ProviderConfigValueInput]): provider fields; base URL is the
   field whose `role` is CONNECTION_URL.
 - `seedingProfileId` (id): read here; set with `setIndexerSeedingProfile`
   (no operation file shipped; use the UI).
 
 On update, `proxyConfigId`, `downloadClientId`, `maxQueriesPerMinute`,
-`maxRequestsPerMonth` and `maxGrabsPerMonth` are tri-state: omit to keep,
-`null` to clear, value to replace.
+`maxRequestsPerMonth`, `maxGrabsPerMonth`, `maxRequestsPerDay` and
+`maxGrabsPerDay` are tri-state: omit to keep, `null` to clear, value to
+replace.
 
 **`config` on update replaces every non-secret key.** Start from stored
 config, change only what was asked, send the whole array:

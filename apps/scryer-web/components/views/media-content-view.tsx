@@ -30,6 +30,10 @@ import {
   X,
 } from "lucide-react";
 import { GraphStar } from "@/components/common/graph-star";
+import {
+  ANIME_MONITOR_SPECIALS_KEY,
+  SERIES_MONITOR_SPECIALS_KEY,
+} from "@/lib/constants/settings";
 import { deriveInteractiveSearchPresentation } from "@/lib/utils/interactive-search-presentation";
 import {
   AnidbExternalLink,
@@ -106,6 +110,7 @@ import type {
   DownloadClientRoutingEntry,
   IndexerCategoryRoutingSettings,
   IndexerRecord,
+  IndexerRoutingEntry,
   JobRun,
   LibraryScanSummary,
   LibraryRecord,
@@ -132,6 +137,7 @@ import type { ExternalSubtitleRecord } from "@/lib/types/subtitles";
 import type { ViewCategoryId } from "./media-content/indexer-category-picker";
 import { MediaLibrarySettingsPanel } from "./media-content/media-library-settings-panel";
 import { IndexerRoutingPanel } from "./media-content/indexer-routing-panel";
+import type { RoutingIndexer } from "@/lib/utils/indexer-routing";
 import { DownloadClientRoutingPanel } from "./media-content/download-client-routing-panel";
 import { GeneralSettingsPanel } from "./media-content/general-settings-panel";
 import { QualitySettingsPanel } from "./media-content/quality-settings-panel";
@@ -2287,6 +2293,9 @@ export function MediaContentView({
     setSelectedLibraryIds: (value: string[]) => void;
     libraryDownloadClients: DownloadClientRecord[];
     libraryDownloadClientsLoading: boolean;
+    libraryIndexers: RoutingIndexer[];
+    libraryIndexersLoading: boolean;
+    libraryIndexersLoaded: boolean;
     loadLibrarySettings: (
       libraryId: string,
     ) => Promise<LibrarySettingsRecord | null>;
@@ -2296,6 +2305,7 @@ export function MediaContentView({
     loadFacetDownloadClientRouting: (
       scopeId: Facet,
     ) => Promise<DownloadClientRoutingEntry[]>;
+    loadFacetIndexerRouting: (scopeId: Facet) => Promise<IndexerRoutingEntry[]>;
     createLibrary: (input: {
       name: string;
       roots: import("@/lib/types/titles").RootFolderOption[];
@@ -2534,6 +2544,9 @@ export function MediaContentView({
     librariesLoading,
     libraryDownloadClients,
     libraryDownloadClientsLoading,
+    libraryIndexers,
+    libraryIndexersLoading,
+    libraryIndexersLoaded,
     rootValidationLibraries,
     rootValidationLibrariesLoading,
     rootValidationUnavailable,
@@ -3251,7 +3264,9 @@ export function MediaContentView({
       saveSetting(
         "system",
         activeQualityScopeId,
-        "anime.monitor_specials",
+        activeQualityScopeId === "SERIES"
+          ? SERIES_MONITOR_SPECIALS_KEY
+          : ANIME_MONITOR_SPECIALS_KEY,
         value,
       );
     },
@@ -4061,6 +4076,10 @@ export function MediaContentView({
                 qualityProfiles={qualityProfiles}
                 downloadClients={libraryDownloadClients}
                 downloadClientsLoading={libraryDownloadClientsLoading}
+                indexers={libraryIndexers}
+                indexersLoading={libraryIndexersLoading}
+                indexersLoaded={libraryIndexersLoaded}
+                canManageIndexerRouting={canManageCatalogSettings}
                 canCreateLibrary={canManageCatalogSettings}
                 canManageDownloadClientRouting={
                   canManageSystemSettings || canManageCatalogSettings
@@ -4070,6 +4089,7 @@ export function MediaContentView({
                 loadFacetDownloadClientRouting={
                   state.loadFacetDownloadClientRouting
                 }
+                loadFacetIndexerRouting={state.loadFacetIndexerRouting}
                 onCreateLibrary={state.createLibrary}
                 onUpdateLibrary={state.updateLibrary}
                 onDeleteLibrary={state.deleteLibrary}

@@ -1797,6 +1797,12 @@ impl DownloadClientPluginProvider for WasmDownloadClientPluginProvider {
             })
     }
 
+    fn host_fs_required_for_provider(&self, provider_type: &str) -> bool {
+        self.get_loaded(provider_type)
+            .and_then(|loaded| loaded.descriptor.download_client())
+            .is_some_and(|download_client| download_client.capabilities.host_fs_required)
+    }
+
     fn http_capabilities_for_provider(
         &self,
         provider_type: &str,
@@ -1976,6 +1982,14 @@ impl DownloadClientPluginProvider for DynamicDownloadClientPluginProvider {
             .read()
             .expect("DynamicDownloadClientPluginProvider lock poisoned");
         guard.accepted_inputs_for_provider(provider_type)
+    }
+
+    fn host_fs_required_for_provider(&self, provider_type: &str) -> bool {
+        let guard = self
+            .inner
+            .read()
+            .expect("DynamicDownloadClientPluginProvider lock poisoned");
+        guard.host_fs_required_for_provider(provider_type)
     }
 
     fn http_capabilities_for_provider(

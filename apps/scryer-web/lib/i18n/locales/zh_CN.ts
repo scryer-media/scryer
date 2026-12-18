@@ -1171,6 +1171,14 @@ const zh_CN: LocaleDictionary = {
     "无法可靠地检查每月索引器用量；已拒绝请求。",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "每月请求与抓取上限必须是正整数，或留空表示不限制。",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "此索引器在本地设置的每日请求上限已达到。",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "此索引器在本地设置的每日抓取上限已达到。",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "无法可靠地检查每日索引器用量；已拒绝请求。",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "每日请求与抓取上限必须是正整数，或留空表示不限制。",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "最少做种者下限不能为负数。",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -5078,6 +5086,7 @@ const zh_CN: LocaleDictionary = {
   "settings.downloadClients": "下载客户端",
   "settings.mediaServers": "媒体服务器",
   "settings.downloadClientRouting": "下载客户端路由",
+  "settings.indexerRouting": "索引器路由",
   "settings.moviesSettings": "电影设置",
   "settings.seriesSettings": "剧集设置",
   "settings.animeSettings": "动漫设置",
@@ -6579,6 +6588,8 @@ const zh_CN: LocaleDictionary = {
     "中继数据语言必须是 eng、spa、fra、deu、ita、por、kor、zho、jpn、nld、ces 或 rus 其中之一。",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "“监控特别篇和 OVA”仅适用于动画媒体库。",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "电影不支持监控特别篇。",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "电影表格设置不能包含集数栏。",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -7528,6 +7539,12 @@ const zh_CN: LocaleDictionary = {
   "queue.manualImportSelectMatching": "选择匹配项",
   "queue.manualImportSelectMatchingLabel": "文件名包含…",
   "queue.manualImportSelectedCount": "已选择 {{count}} 项",
+  "queue.manualImportQueueFiles": "将 {{count}} 个文件加入队列",
+  "queue.manualImportQueueSelectedFiles": "将所选的 {{count}} 个文件加入队列",
+  "queue.manualImportQueueFiles.one": "将 {{count}} 个文件加入队列",
+  "queue.manualImportQueueSelectedFiles.one":
+    "将所选的 {{count}} 个文件加入队列",
+  "queue.manualImportSelectedOnlyHint": "只有所选的行会加入队列",
   "queue.manualImportSkipSelected": "跳过所选项",
   "queue.manualImportAssignSelected": "为所选项指定目标…",
   "queue.manualImportVerdict.UPGRADE": "升级",
@@ -8073,6 +8090,14 @@ const zh_CN: LocaleDictionary = {
     "每月最多请求次数必须是至少 1 的整数，留空表示无限制。",
   "form.indexerMaxGrabsPerMonthInvalid":
     "每月最多抓取次数必须是至少 1 的整数，留空表示无限制。",
+  "form.indexerMaxRequestsPerDay": "每天最多请求次数",
+  "form.indexerMaxGrabsPerDay": "每天最多抓取次数",
+  "form.indexerDailyLimitHelp":
+    "每日限制按 UTC 日历日计算，每天 00:00 UTC 重置。",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "每天最多请求次数必须是至少 1 的整数，留空表示无限制。",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "每天最多抓取次数必须是至少 1 的整数，留空表示无限制。",
   "form.providerTypePlaceholder": "提供者类型",
   "form.subtitleProviderValidation": "名称与提供方类型为必填。",
   "form.subtitleProviderFacetsRequired":
@@ -8098,8 +8123,7 @@ const zh_CN: LocaleDictionary = {
   "qualityProfile.availableQualityTiers": "可用质量级别",
   "qualityProfile.allQualityTiersSelected": "已选择所有已知质量级别。",
   "qualityProfile.archivalQuality": "存档质量",
-  "qualityProfile.archivalQualityInfo":
-    "用于长期保存的质量级别。Scryer 可能会在没有存档质量时先下载更高质量，然后在找到存档质量版本时替换。",
+  "qualityProfile.archivalQualityInfo": "用于长期保存的质量级别。",
   "qualityProfile.qualityTiers": "质量级别",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "允许 HDR",
@@ -8187,6 +8211,8 @@ const zh_CN: LocaleDictionary = {
   "episode.numberLabel": "集数",
   "episode.quality": "质量",
   "episode.missing": "缺失",
+  "episode.airingToday": "今日播出",
+  "episode.notAired": "未播出",
   "episode.noBlockedReleases": "此剧集没有记录任何已阻止的发布资源。",
   "episode.untitledRelease": "未命名发布",
   "episode.filler": "填充集",
@@ -8472,6 +8498,8 @@ const zh_CN: LocaleDictionary = {
   "settings.libraryNumberingSwitched": "媒体库编号已变更",
   "settings.monitorSpecialsLabel": "监控特别篇和 OVA",
   "settings.monitorSpecialsDescription": "添加动漫时自动监控特别篇和 OVA",
+  "settings.monitorSpecialsSeriesLabel": "监控特别篇",
+  "settings.monitorSpecialsSeriesDescription": "添加剧集时自动监控特别篇",
   "settings.interSeasonMoviesLabel": "季间剧场版",
   "settings.interSeasonMoviesDescription": "为季间的正典剧场版创建叙事条目",
   "settings.monitorFillerMoviesLabel": "监控填充电影",
@@ -12689,6 +12717,7 @@ const zh_CN: LocaleDictionary = {
   "calendar.type.anime": "动漫",
   "calendar.type.movie": "电影",
   "calendar.type.series": "剧集",
+  "calendar.notReleased": "未上映",
   "calendar.seasonEpisode": "第 {{season}} 季，第 {{episode}} 集",
   "calendar.episode": "第 {{episode}} 集",
   "calendar.library": "媒体库：{{library}}",

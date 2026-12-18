@@ -133,9 +133,29 @@ fn validate_max_queries_per_minute(
 }
 
 fn validate_monthly_indexer_limit(value: Option<i64>, name: &str) -> AppResult<Option<i64>> {
+    validate_indexer_usage_limit(
+        value,
+        name,
+        crate::error_reasons::indexer_monthly_quota::CONFIGURATION_INVALID,
+    )
+}
+
+fn validate_daily_indexer_limit(value: Option<i64>, name: &str) -> AppResult<Option<i64>> {
+    validate_indexer_usage_limit(
+        value,
+        name,
+        crate::error_reasons::indexer_daily_quota::CONFIGURATION_INVALID,
+    )
+}
+
+fn validate_indexer_usage_limit(
+    value: Option<i64>,
+    name: &str,
+    reason: &'static str,
+) -> AppResult<Option<i64>> {
     match value {
         Some(limit) if limit < 1 => Err(AppError::validation_refused(
-            crate::error_reasons::indexer_monthly_quota::CONFIGURATION_INVALID,
+            reason,
             format!("{name} must be at least 1, or empty for no limit"),
         )),
         other => Ok(other),
@@ -845,6 +865,10 @@ impl AppUseCase {
             validate_monthly_indexer_limit(input.max_requests_per_month, "monthly request limit")?;
         let max_grabs_per_month =
             validate_monthly_indexer_limit(input.max_grabs_per_month, "monthly grab limit")?;
+        let max_requests_per_day =
+            validate_daily_indexer_limit(input.max_requests_per_day, "daily request limit")?;
+        let max_grabs_per_day =
+            validate_daily_indexer_limit(input.max_grabs_per_day, "daily grab limit")?;
         let normalized_config_json =
             normalize_indexer_config_json(&fields, input.config_json.as_deref(), None)?;
         let base_url =
@@ -891,6 +915,8 @@ impl AppUseCase {
             max_queries_per_minute,
             max_requests_per_month,
             max_grabs_per_month,
+            max_requests_per_day,
+            max_grabs_per_day,
             disabled_until: None,
             is_enabled: input.is_enabled,
             enable_interactive_search: if management_capabilities.supports_managed_children_sync {
@@ -1024,6 +1050,8 @@ impl AppUseCase {
         changes_beyond_local.max_queries_per_minute = None;
         changes_beyond_local.max_requests_per_month = None;
         changes_beyond_local.max_grabs_per_month = None;
+        changes_beyond_local.max_requests_per_day = None;
+        changes_beyond_local.max_grabs_per_day = None;
         let managed_local_only = !changes_beyond_local.has_changes();
         let managed_local_update = IndexerConfigUpdate {
             id: update.id.clone(),
@@ -1042,6 +1070,14 @@ impl AppUseCase {
             max_grabs_per_month: update
                 .max_grabs_per_month
                 .map(|limit| validate_monthly_indexer_limit(limit, "monthly grab limit"))
+                .transpose()?,
+            max_requests_per_day: update
+                .max_requests_per_day
+                .map(|limit| validate_daily_indexer_limit(limit, "daily request limit"))
+                .transpose()?,
+            max_grabs_per_day: update
+                .max_grabs_per_day
+                .map(|limit| validate_daily_indexer_limit(limit, "daily grab limit"))
                 .transpose()?,
             ..Default::default()
         };
@@ -1162,6 +1198,16 @@ impl AppUseCase {
                 .unwrap_or(existing.max_grabs_per_month),
             "monthly grab limit",
         )?;
+        let max_requests_per_day = validate_daily_indexer_limit(
+            update
+                .max_requests_per_day
+                .unwrap_or(existing.max_requests_per_day),
+            "daily request limit",
+        )?;
+        let max_grabs_per_day = validate_daily_indexer_limit(
+            update.max_grabs_per_day.unwrap_or(existing.max_grabs_per_day),
+            "daily grab limit",
+        )?;
         // A provider switch to Prowlarr sheds a lingering challenge-solver
         // assignment; transport and tunnel proxies only carry bytes and stay.
         let existing_prowlarr_solver_assignment =
@@ -1220,6 +1266,8 @@ impl AppUseCase {
             max_queries_per_minute,
             max_requests_per_month,
             max_grabs_per_month,
+            max_requests_per_day,
+            max_grabs_per_day,
             disabled_until: existing.disabled_until,
             is_enabled: update.is_enabled.unwrap_or(existing.is_enabled),
             enable_interactive_search: if management_capabilities.supports_managed_children_sync {
@@ -1371,6 +1419,8 @@ impl AppUseCase {
                     max_queries_per_minute: update.max_queries_per_minute,
                     max_requests_per_month: update.max_requests_per_month,
                     max_grabs_per_month: update.max_grabs_per_month,
+                    max_requests_per_day: update.max_requests_per_day,
+                    max_grabs_per_day: update.max_grabs_per_day,
                     is_enabled: update.is_enabled,
                     enable_interactive_search: if management_capabilities
                         .supports_managed_children_sync
@@ -1763,6 +1813,8 @@ impl AppUseCase {
                             max_queries_per_minute: None,
                             max_requests_per_month: None,
                             max_grabs_per_month: None,
+                            max_requests_per_day: None,
+                            max_grabs_per_day: None,
                             is_enabled: Some(desired.is_enabled && !locally_disabled),
                             // The parent's sync profile seeds a child's search
                             // flags at creation; afterwards the operator owns
@@ -1844,6 +1896,8 @@ impl AppUseCase {
                             max_queries_per_minute: None,
                             max_requests_per_month: None,
                             max_grabs_per_month: None,
+                            max_requests_per_day: None,
+                            max_grabs_per_day: None,
                             disabled_until: None,
                             is_enabled: desired.is_enabled
                                 && !managed_child_is_locally_disabled(

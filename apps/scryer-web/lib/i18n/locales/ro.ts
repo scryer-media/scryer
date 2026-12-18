@@ -1842,6 +1842,14 @@ const ro: LocaleDictionary = {
     "Utilizarea lunară a indexatorului nu a putut fi verificată în mod durabil; cererea a fost refuzată.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Limitele lunare de cereri și de preluări trebuie să fie numere întregi pozitive sau goale pentru nicio limită.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Limita zilnică de cereri configurată local pentru acest indexator a fost atinsă.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Limita zilnică de preluări configurată local pentru acest indexator a fost atinsă.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Utilizarea zilnică a indexatorului nu a putut fi verificată în mod sigur; cererea a fost refuzată.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Limitele zilnice de cereri și preluări trebuie să fie numere întregi pozitive sau goale pentru nicio limită.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Pragul minim de seederi nu poate fi negativ.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -4080,6 +4088,8 @@ const ro: LocaleDictionary = {
     "Limba metadatelor trebuie să fie una dintre eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces sau rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Monitorizarea episoadelor speciale și OVA este disponibilă doar pentru bibliotecile anime.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Monitorizarea episoadelor speciale nu este disponibilă pentru filme.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Setările tabelului de filme nu pot include coloana de episoade.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -5675,6 +5685,7 @@ const ro: LocaleDictionary = {
   "settings.downloadClients": "Clienți de descărcare",
   "settings.mediaServers": "Servere media",
   "settings.downloadClientRouting": "Rutarea clienților de descărcare",
+  "settings.indexerRouting": "Rutarea indexatorilor",
   "settings.moviesSettings": "Setări filme",
   "settings.seriesSettings": "Setări seriale",
   "settings.animeSettings": "Setări anime",
@@ -7918,6 +7929,14 @@ const ro: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Selectează potrivirile",
   "queue.manualImportSelectMatchingLabel": "Numele fișierului conține…",
   "queue.manualImportSelectedCount": "Selectate: {{count}}",
+  "queue.manualImportQueueFiles": "Pune în coadă fișiere: {{count}}",
+  "queue.manualImportQueueSelectedFiles":
+    "Pune în coadă fișierele selectate: {{count}}",
+  "queue.manualImportQueueFiles.one": "Pune în coadă fișiere: {{count}}",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Pune în coadă fișierele selectate: {{count}}",
+  "queue.manualImportSelectedOnlyHint":
+    "Doar rândurile selectate sunt puse în coadă",
   "queue.manualImportSkipSelected": "Omite selectatele",
   "queue.manualImportAssignSelected": "Atribuie ținta celor selectate…",
   "queue.removeFailed": "Elimină eșuatele",
@@ -9283,6 +9302,14 @@ const ro: LocaleDictionary = {
     "Cererile maxime pe lună trebuie să fie un număr întreg de cel puțin 1 sau gol pentru nicio limită.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Preluările maxime pe lună trebuie să fie un număr întreg de cel puțin 1 sau gol pentru nicio limită.",
+  "form.indexerMaxRequestsPerDay": "Cereri maxime pe zi",
+  "form.indexerMaxGrabsPerDay": "Preluări maxime pe zi",
+  "form.indexerDailyLimitHelp":
+    "Limitele zilnice numără ziua calendaristică UTC și se resetează în fiecare zi la 00:00 UTC.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Cererile maxime pe zi trebuie să fie un număr întreg de cel puțin 1 sau gol pentru nicio limită.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Preluările maxime pe zi trebuie să fie un număr întreg de cel puțin 1 sau gol pentru nicio limită.",
   "form.providerTypePlaceholder": "Tipul furnizorului",
   "form.subtitleProviderValidation":
     "Numele și tipul furnizorului sunt obligatorii.",
@@ -9319,7 +9346,7 @@ const ro: LocaleDictionary = {
     "Toate nivelurile de calitate cunoscute sunt selectate.",
   "qualityProfile.archivalQuality": "Calitate de arhivă",
   "qualityProfile.archivalQualityInfo":
-    "Nivelul de calitate de păstrat pe termen lung. Scryer poate descărca mai întâi o calitate mai mare dacă nu există încă una de arhivă, apoi o înlocuiește mai târziu când găsește lansarea de calitate de arhivă.",
+    "Nivelul de calitate de păstrat pe termen lung.",
   "qualityProfile.qualityTiers": "Niveluri de calitate",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR permis",
@@ -9413,6 +9440,8 @@ const ro: LocaleDictionary = {
   "episode.numberLabel": "Episod",
   "episode.quality": "Calitate",
   "episode.missing": "Lipsă",
+  "episode.airingToday": "Se difuzează azi",
+  "episode.notAired": "Nedifuzat",
   "episode.noBlockedReleases":
     "Nu sunt înregistrate lansări blocate pentru acest episod.",
   "episode.untitledRelease": "Lansare fără titlu",
@@ -9740,6 +9769,9 @@ const ro: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Monitorizează episoadele speciale și OVA",
   "settings.monitorSpecialsDescription":
     "Monitorizează automat episoadele speciale și OVA la adăugarea anime-urilor",
+  "settings.monitorSpecialsSeriesLabel": "Monitorizează episoadele speciale",
+  "settings.monitorSpecialsSeriesDescription":
+    "Monitorizează automat episoadele speciale la adăugarea serialelor",
   "settings.interSeasonMoviesLabel": "Filme între sezoane",
   "settings.interSeasonMoviesDescription":
     "Creează intrări narative pentru filmele canonice dintre sezoane",
@@ -14791,6 +14823,7 @@ const ro: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Serial",
+  "calendar.notReleased": "Nelansat",
   "calendar.seasonEpisode": "Sezonul {{season}}, episodul {{episode}}",
   "calendar.episode": "Episodul {{episode}}",
   "calendar.library": "Bibliotecă: {{library}}",

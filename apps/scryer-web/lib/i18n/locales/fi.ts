@@ -1811,6 +1811,14 @@ const fi: LocaleDictionary = {
     "Hakupalvelun kuukausikäyttöä ei voitu tarkistaa luotettavasti; pyyntö hylättiin.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Kuukausittaisten pyyntö- ja kaappausrajojen on oltava positiivisia kokonaislukuja, tai tyhjiä, jos rajaa ei ole.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Tämän hakupalvelun paikallisesti määritetty päivittäinen pyyntöraja on saavutettu.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Tämän hakupalvelun paikallisesti määritetty päivittäinen kaappausraja on saavutettu.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Hakupalvelun päivittäistä käyttöä ei voitu tarkistaa luotettavasti; pyyntö hylättiin.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Päivittäisten pyyntö- ja kaappausrajojen on oltava positiivisia kokonaislukuja, tai jätä ne tyhjiksi, jos rajaa ei haluta.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Jakajien vähimmäismäärä ei voi olla negatiivinen.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -4027,6 +4035,8 @@ const fi: LocaleDictionary = {
     "Metatietojen kielen on oltava eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces tai rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Asetus ”Valvo erikoisjaksoja ja OVA-jaksoja” on käytettävissä vain animekirjastoissa.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Erikoisjaksojen valvonta ei ole käytettävissä elokuville.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Elokuvataulukon asetuksissa ei voi olla jaksosaraketta.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -5577,6 +5587,7 @@ const fi: LocaleDictionary = {
   "settings.downloadClients": "Latauspalvelut",
   "settings.mediaServers": "Mediapalvelimet",
   "settings.downloadClientRouting": "Latauspalvelujen reititys",
+  "settings.indexerRouting": "Hakupalvelujen reititys",
   "settings.moviesSettings": "Elokuva-asetukset",
   "settings.seriesSettings": "Sarja-asetukset",
   "settings.animeSettings": "Anime-asetukset",
@@ -7749,6 +7760,13 @@ const fi: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Valitse vastaavat",
   "queue.manualImportSelectMatchingLabel": "Tiedostonimi sisältää…",
   "queue.manualImportSelectedCount": "{{count}} valittu",
+  "queue.manualImportQueueFiles": "Lisää jonoon {{count}} tiedostoa",
+  "queue.manualImportQueueFiles.one": "Lisää jonoon {{count}} tiedosto",
+  "queue.manualImportQueueSelectedFiles":
+    "Lisää jonoon {{count}} valittua tiedostoa",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Lisää jonoon {{count}} valittu tiedosto",
+  "queue.manualImportSelectedOnlyHint": "Vain valitut rivit lisätään jonoon",
   "queue.manualImportSkipSelected": "Ohita valitut",
   "queue.manualImportAssignSelected": "Määritä kohde valituille…",
   "queue.removeFailed": "Poista epäonnistuneet",
@@ -9089,6 +9107,14 @@ const fi: LocaleDictionary = {
     "Kuukausikohtaisen pyyntörajan on oltava vähintään 1 oleva kokonaisluku, tai jätä tyhjäksi, jos rajaa ei haluta.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Kuukausikohtaisen kaappausrajan on oltava vähintään 1 oleva kokonaisluku, tai jätä tyhjäksi, jos rajaa ei haluta.",
+  "form.indexerMaxRequestsPerDay": "Pyyntöjä enintään päivässä",
+  "form.indexerMaxGrabsPerDay": "Kaappauksia enintään päivässä",
+  "form.indexerDailyLimitHelp":
+    "Päivärajat lasketaan UTC-kalenteripäivän mukaan, ja ne nollautuvat joka päivä klo 00.00 UTC.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Päiväkohtaisen pyyntörajan on oltava vähintään 1 oleva kokonaisluku, tai jätä tyhjäksi, jos rajaa ei haluta.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Päiväkohtaisen kaappausrajan on oltava vähintään 1 oleva kokonaisluku, tai jätä tyhjäksi, jos rajaa ei haluta.",
   "form.providerTypePlaceholder": "Palveluntarjoajan tyyppi",
   "form.subtitleProviderValidation":
     "Nimi ja palveluntarjoajan tyyppi vaaditaan.",
@@ -9123,7 +9149,7 @@ const fi: LocaleDictionary = {
     "Kaikki tunnetut laatutasot on valittu.",
   "qualityProfile.archivalQuality": "Arkistolaatu",
   "qualityProfile.archivalQualityInfo":
-    "Laatutaso, joka säilytetään pitkäaikaisesti. Scryer voi ladata ensin paremman laadun, jos arkistolaatua ei vielä ole, ja korvata sen myöhemmin, kun arkistolaatuinen julkaisu löytyy.",
+    "Laatutaso, joka säilytetään pitkäaikaisesti.",
   "qualityProfile.qualityTiers": "Laatutasot",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR sallittu",
@@ -9214,6 +9240,8 @@ const fi: LocaleDictionary = {
   "episode.numberLabel": "Jakso",
   "episode.quality": "Laatu",
   "episode.missing": "Puuttuu",
+  "episode.airingToday": "Tänään lähetyksessä",
+  "episode.notAired": "Ei vielä esitetty",
   "episode.noBlockedReleases":
     "Tälle jaksolle ei ole kirjattu estettyjä julkaisuja.",
   "episode.untitledRelease": "Nimetön julkaisu",
@@ -9532,6 +9560,9 @@ const fi: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Valvo erikoisjaksoja ja OVA-jaksoja",
   "settings.monitorSpecialsDescription":
     "Valvo erikoisjaksoja ja OVA-jaksoja automaattisesti animea lisättäessä",
+  "settings.monitorSpecialsSeriesLabel": "Valvo erikoisjaksoja",
+  "settings.monitorSpecialsSeriesDescription":
+    "Valvo erikoisjaksoja automaattisesti, kun sarjoja lisätään",
   "settings.interSeasonMoviesLabel": "Kausien väliset elokuvat",
   "settings.interSeasonMoviesDescription":
     "Luo kerronnalliset merkinnät kausien välissä oleville kaanonelokuville",
@@ -14455,6 +14486,7 @@ const fi: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Elokuva",
   "calendar.type.series": "Sarja",
+  "calendar.notReleased": "Ei vielä julkaistu",
   "calendar.seasonEpisode": "Kausi {{season}}, jakso {{episode}}",
   "calendar.episode": "Jakso {{episode}}",
   "calendar.library": "Kirjasto: {{library}}",

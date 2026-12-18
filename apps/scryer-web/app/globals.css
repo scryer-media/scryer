@@ -138,6 +138,8 @@
   --scry-warning-solid: #d97706;
   --scry-warning-solid-hover: #b45309;
   --scry-warning-on-solid: #451a03;
+  --scry-yellow-solid: #facc15;
+  --scry-yellow-on-solid: #422006;
   --scry-success: #059669;
   --scry-success-rgb: 5, 150, 105;
   --scry-success-bg: rgba(var(--scry-success-rgb), 0.11);
@@ -312,6 +314,8 @@
   --scry-warning-solid: #f59e0b;
   --scry-warning-solid-hover: #d97706;
   --scry-warning-on-solid: #451a03;
+  --scry-yellow-solid: #fde047;
+  --scry-yellow-on-solid: #422006;
   --scry-success: #34d399;
   --scry-success-rgb: 52, 211, 153;
   --scry-success-bg: rgba(var(--scry-success-rgb), 0.12);
@@ -1754,6 +1758,25 @@ body {
   font-weight: 700;
   letter-spacing: 0.02em;
   padding: 1px 6px;
+}
+/* An entry with no file: red once aired, blue before, yellow on the day. */
+.fc-scryer .fc-scryer-event-badge.is-missing,
+.fc-scryer-hover-card-meta-badge.is-missing {
+  background: var(--scry-danger-solid);
+  border-color: transparent;
+  color: var(--scry-danger-on-solid);
+}
+.fc-scryer .fc-scryer-event-badge.is-not-aired,
+.fc-scryer-hover-card-meta-badge.is-not-aired {
+  background: var(--scry-info-solid);
+  border-color: transparent;
+  color: var(--scry-info-on-solid);
+}
+.fc-scryer .fc-scryer-event-badge.is-airing-today,
+.fc-scryer-hover-card-meta-badge.is-airing-today {
+  background: var(--scry-yellow-solid);
+  border-color: transparent;
+  color: var(--scry-yellow-on-solid);
 }
 .fc-scryer .fc-scryer-event-time {
   color: rgb(255 255 255 / 0.78);

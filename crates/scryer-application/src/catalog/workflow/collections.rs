@@ -413,7 +413,10 @@ impl AppUseCase {
             }
         }
 
-        let monitor_specials = self.resolve_title_monitor_specials(title).await;
+        // Read only when a specials season or episode is about to be created,
+        // once per pass: a refresh that creates neither costs no settings read.
+        let mut monitor_specials: Option<bool> = None;
+        let resolves_specials = monitor_type != MONITOR_TYPE_ADVANCED;
 
         let inter_season_movies = if title.facet == MediaFacet::Anime {
             if let Some(per_title) = extract_tag_bool(&title.tags, "scryer:inter-season-movies:") {
@@ -455,17 +458,6 @@ impl AppUseCase {
             std::collections::HashMap::new();
 
         for season in best_season_by_number.values() {
-            let season_should_monitor = should_monitor_season(
-                &monitor_type,
-                season.number,
-                monitor_specials,
-                monitor_selection,
-            );
-            let season_monitored = if season.number == 0 {
-                seasons_with_episodes.contains(&season.number) && season_should_monitor
-            } else {
-                season_should_monitor
-            };
             let collection_type = if season.number == 0 {
                 CollectionType::Specials
             } else {
@@ -499,6 +491,24 @@ impl AppUseCase {
                 season_number_to_collection.insert(season.number, existing_id.clone());
                 continue;
             }
+
+            let season_monitor_specials = if season.number == 0 && resolves_specials {
+                self.monitor_specials_once(&mut monitor_specials, title)
+                    .await
+            } else {
+                false
+            };
+            let season_should_monitor = should_monitor_season(
+                &monitor_type,
+                season.number,
+                season_monitor_specials,
+                monitor_selection,
+            );
+            let season_monitored = if season.number == 0 {
+                seasons_with_episodes.contains(&season.number) && season_should_monitor
+            } else {
+                season_should_monitor
+            };
 
             let collection = Collection {
                 id: Id::new().0,
@@ -662,13 +672,22 @@ impl AppUseCase {
             {
                 false
             } else {
+                // Only a special about to be created reads the setting; an
+                // existing episode keeps its own monitored state.
+                let episode_monitor_specials = ep.season_number == 0
+                    && resolves_specials
+                    && !existing_episode_lookup
+                        .contains_key(&(season_number_key.clone(), episode_number_key.clone()))
+                    && self
+                        .monitor_specials_once(&mut monitor_specials, title)
+                        .await;
                 should_monitor_episode(
                     &monitor_type,
                     ep.season_number,
                     ep.episode_number,
                     air_date.as_deref(),
                     &today,
-                    monitor_specials,
+                    episode_monitor_specials,
                     monitor_selection,
                 ) || (ep.season_number > 0 && opened_pilot_seasons.contains(&season_number_key))
             };

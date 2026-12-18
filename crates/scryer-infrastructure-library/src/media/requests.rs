@@ -323,15 +323,35 @@ impl MediaRequestRepository for MediaRequestStore {
                         .iter()
                         .any(|tag| tag == "scryer:monitor-type:advanced");
                     if !movie_only && (!advanced || options.monitor_selection.is_some()) {
+                        let requested = if advanced {
+                            options.monitor_selection.clone().flatten()
+                        } else {
+                            None
+                        };
+                        // A title already in the library keeps what it
+                        // monitors: the approval adds its picks to the stored
+                        // ones instead of replacing them.
+                        let selection = if advanced && created.reused_existing {
+                            let stored = load_monitor_selection(
+                                SqlExec::Tx(tx),
+                                crate::media::monitor_selections::OWNER_KIND_TITLE,
+                                &title.id,
+                            )
+                            .await?;
+                            match (stored, requested) {
+                                (Some(stored), Some(requested)) => {
+                                    Some(stored.union(&requested))
+                                }
+                                (stored, requested) => stored.or(requested),
+                            }
+                        } else {
+                            requested
+                        };
                         replace_monitor_selection_tx(
                             tx,
                             crate::media::monitor_selections::OWNER_KIND_TITLE,
                             &title.id,
-                            if advanced {
-                                options.monitor_selection.as_ref().and_then(Option::as_ref)
-                            } else {
-                                None
-                            },
+                            selection.as_ref(),
                         )
                         .await?;
                     }
@@ -1347,7 +1367,10 @@ async fn resolve_pending_overlapping_tx(
         args.push(SqlArg::Text(request.library_id.clone()));
         args.push(SqlArg::Text(request.identity_fingerprint.clone()));
         "status = 'pending' AND library_id = {} AND identity_fingerprint = {}".to_string()
-    } else if request.external_ids.is_empty() {
+    } else if request.external_ids.is_empty()
+        || (resolution.status == MediaRequestStatus::Rejected
+            && request.requested_monitor_type.as_deref() == Some("advanced"))
+    {
         args.push(SqlArg::Text(request.id.clone()));
         args.push(SqlArg::Text(
             MediaRequestStatus::Pending.as_str().to_string(),
@@ -1359,6 +1382,17 @@ async fn resolve_pending_overlapping_tx(
         ));
         args.push(SqlArg::Text(request.library_id.clone()));
         args.push(SqlArg::Text(request.facet.as_str().to_string()));
+        // An advanced request asks for its own seasons: approving one leaves
+        // other advanced requests pending, and rejecting a whole-title
+        // request does not reject them.
+        let selection_filter = if request.requested_monitor_type.as_deref() == Some("advanced") {
+            args.push(SqlArg::Text(request.id.clone()));
+            "AND (id = {} OR COALESCE(requested_monitor_type, '') <> 'advanced')"
+        } else if resolution.status == MediaRequestStatus::Rejected {
+            "AND COALESCE(requested_monitor_type, '') <> 'advanced'"
+        } else {
+            ""
+        };
         args.push(SqlArg::Text(request.library_id.clone()));
         let overlap_clauses = std::iter::repeat_n(
             "(source = {} AND external_id = {})",
@@ -1375,6 +1409,7 @@ async fn resolve_pending_overlapping_tx(
              AND library_id = {{}}
              AND facet = {{}}
              AND identity_fingerprint NOT LIKE 'list-movie:%'
+             {selection_filter}
              AND id IN (
                  SELECT DISTINCT request_id
                    FROM media_request_external_ids

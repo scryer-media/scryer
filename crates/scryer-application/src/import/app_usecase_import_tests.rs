@@ -2249,6 +2249,7 @@ fn episode_import_admission(
         &test_admission_subject(incumbents, target_episode_ids),
         candidate,
         operator_intent,
+        None,
         &crate::import_decide::IncumbentRows::Episodes(incumbents),
         "this episode",
     )
@@ -2459,6 +2460,95 @@ fn decide_import_allows_a_pack_to_replace_singles_when_it_beats_all_of_them() {
     assert_eq!(superseded.len(), 2);
 }
 
+/// One file of a season pack, imported on its own over its episode. The
+/// episode holds `held_tier` (revision 0) when given and is missing
+/// otherwise; the profile's archival tier is 1.
+fn archival_pack_file_admission(
+    held_tier: Option<usize>,
+    candidate: crate::admission::CandidateFacts,
+    operator_intent: bool,
+) -> Result<Vec<String>, crate::import_decide::RejectionDisposition> {
+    let incumbents = held_tier
+        .map(|_| {
+            scoped_media_file(
+                "held-file",
+                "/data/TV/Quiet Orbit/Season 01/Quiet Orbit - S01E01.mkv",
+                400,
+                &["ep-1"],
+            )
+        })
+        .into_iter()
+        .collect::<Vec<_>>();
+    let subject = crate::admission::AdmissionSubject::new(
+        crate::admission::AdmissionScope::Episodes(vec!["ep-1".to_string()]),
+        incumbents.iter().map(|incumbent| {
+            (
+                crate::admission::Incumbent {
+                    tier_index: held_tier,
+                    revision: 0,
+                    file_id: incumbent.media_file.id.clone(),
+                    file_path: incumbent.media_file.file_path.clone(),
+                    release_group: None,
+                    score: 400,
+                    language: Default::default(),
+                    covers: incumbent.episode_ids.clone(),
+                    created_at: incumbent.media_file.created_at.clone(),
+                },
+                true,
+            )
+        }),
+    );
+    let admitted = crate::import_decide::evaluate_import_admission(
+        &subject,
+        candidate,
+        operator_intent,
+        Some(1),
+        &crate::import_decide::IncumbentRows::Episodes(&incumbents),
+        "this episode",
+    )
+    .map_err(|refusal| refusal.disposition)?;
+    let crate::import_decide::SupersededIncumbents::Episodes(rows) = admitted.superseded else {
+        panic!("episode rows in, episode rows out");
+    };
+    Ok(rows.into_iter().map(|row| row.media_file.id).collect())
+}
+
+/// A season pack grabbed for its missing members lands one file per
+/// episode. On an automatic import the archival cap still holds: a missing
+/// member takes its file, a held member at or above the cap is not replaced
+/// from above it, a same-tier PROPER still repairs it, and an operator's
+/// import is not capped.
+#[test]
+fn an_automatic_pack_import_keeps_held_members_under_the_archival_cap() {
+    use crate::import_decide::RejectionDisposition;
+    let above_cap = crate::admission::CandidateFacts::new(Some(0), 0, 900);
+    assert_eq!(
+        archival_pack_file_admission(None, above_cap, false),
+        Ok(Vec::new())
+    );
+    for held_tier in [0, 1] {
+        assert_eq!(
+            archival_pack_file_admission(Some(held_tier), above_cap, false),
+            Err(RejectionDisposition::Hold),
+            "held tier {held_tier}"
+        );
+    }
+    let proper_at_cap = crate::admission::CandidateFacts::new(Some(1), 1, 400);
+    assert_eq!(
+        archival_pack_file_admission(Some(1), proper_at_cap, false),
+        Ok(vec!["held-file".to_string()])
+    );
+    let better_at_cap = crate::admission::CandidateFacts::new(Some(1), 0, 900);
+    assert_eq!(
+        archival_pack_file_admission(Some(2), better_at_cap, false),
+        Ok(vec!["held-file".to_string()])
+    );
+    assert_eq!(
+        archival_pack_file_admission(Some(1), above_cap, true),
+        Ok(vec!["held-file".to_string()])
+    );
+}
+
 // ── series-movie link incumbents (D14) ────────────────────────────────────────
 
 fn linked_media_file(
@@ -2523,6 +2613,7 @@ fn link_import_admission(
         &series_movie_subject(link_id, subject_files),
         candidate,
         false,
+        None,
         &crate::import_decide::IncumbentRows::Title(existing_files),
         "this series-movie link",
     )

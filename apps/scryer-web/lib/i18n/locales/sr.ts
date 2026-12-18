@@ -1811,6 +1811,14 @@ const sr: LocaleDictionary = {
     "Месечна употреба индексера није могла поуздано да се провери; захтев је одбијен.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Месечна ограничења захтева и узимања морају бити позитивни цели бројеви, или празно за неограничено.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Достигнуто је локално подешено дневно ограничење захтева за овај индексер.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Достигнуто је локално подешено дневно ограничење узимања за овај индексер.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Дневна употреба индексера није могла поуздано да се провери; захтев је одбијен.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Дневна ограничења захтева и узимања морају бити позитивни цели бројеви, или празна за рад без ограничења.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Минималан број донора не може бити негативан.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -4020,6 +4028,8 @@ const sr: LocaleDictionary = {
     "Језик метаподатака мора бити eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces или rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "„Прати специјале и OVA“ је доступно само за аниме библиотеке.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Праћење специјала није доступно за филмове.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Подешавања табеле филмова не могу да садрже колону епизода.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -5591,6 +5601,7 @@ const sr: LocaleDictionary = {
   "settings.downloadClients": "Клијенти за преузимање",
   "settings.mediaServers": "Медијски сервери",
   "settings.downloadClientRouting": "Рутирање клијената за преузимање",
+  "settings.indexerRouting": "Рутирање индексера",
   "settings.moviesSettings": "Подешавања филмова",
   "settings.seriesSettings": "Подешавања серија",
   "settings.animeSettings": "Подешавања анимеа",
@@ -7773,6 +7784,14 @@ const sr: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Изабери подударне",
   "queue.manualImportSelectMatchingLabel": "Име датотеке садржи…",
   "queue.manualImportSelectedCount": "Изабрано: {{count}}",
+  "queue.manualImportQueueFiles": "Стави у ред датотеке: {{count}}",
+  "queue.manualImportQueueSelectedFiles":
+    "Стави у ред изабране датотеке: {{count}}",
+  "queue.manualImportQueueFiles.one": "Стави у ред датотеке: {{count}}",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Стави у ред изабране датотеке: {{count}}",
+  "queue.manualImportSelectedOnlyHint":
+    "У ред се стављају само изабрани редови",
   "queue.manualImportSkipSelected": "Прескочи изабрано",
   "queue.manualImportAssignSelected": "Додели циљ изабраним…",
   "queue.removeFailed": "Уклони неуспела",
@@ -9106,6 +9125,14 @@ const sr: LocaleDictionary = {
     "Највећи број захтева месечно мора бити цео број, најмање 1, или празно за рад без ограничења.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Највећи број узимања месечно мора бити цео број, најмање 1, или празно за рад без ограничења.",
+  "form.indexerMaxRequestsPerDay": "Највише захтева дневно",
+  "form.indexerMaxGrabsPerDay": "Највише узимања дневно",
+  "form.indexerDailyLimitHelp":
+    "Дневна ограничења рачунају календарски дан по UTC и поништавају се сваког дана у 00:00 UTC.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Највећи број захтева дневно мора бити цео број, најмање 1, или празно за рад без ограничења.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Највећи број узимања дневно мора бити цео број, најмање 1, или празно за рад без ограничења.",
   "form.providerTypePlaceholder": "Тип добављача",
   "form.subtitleProviderValidation": "Име и тип добављача су обавезни.",
   "form.subtitleProviderFacetsRequired":
@@ -9141,7 +9168,7 @@ const sr: LocaleDictionary = {
     "Изабрани су сви познати нивои квалитета.",
   "qualityProfile.archivalQuality": "Архивски квалитет",
   "qualityProfile.archivalQualityInfo":
-    "Ниво квалитета који се чува дугорочно. Scryer може прво да преузме виши квалитет ако архивски квалитет још не постоји, па да га касније замени када пронађе издање архивског квалитета.",
+    "Ниво квалитета који се чува дугорочно.",
   "qualityProfile.qualityTiers": "Нивои квалитета",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR дозвољен",
@@ -9234,6 +9261,8 @@ const sr: LocaleDictionary = {
   "episode.numberLabel": "Епизода",
   "episode.quality": "Квалитет",
   "episode.missing": "Недостаје",
+  "episode.airingToday": "Емитује се данас",
+  "episode.notAired": "Није емитовано",
   "episode.noBlockedReleases":
     "За ову епизоду нису забележена блокирана издања.",
   "episode.untitledRelease": "Издање без наслова",
@@ -9549,6 +9578,9 @@ const sr: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Прати специјале и OVA",
   "settings.monitorSpecialsDescription":
     "Аутоматски прати специјалне епизоде и OVA при додавању анимеа",
+  "settings.monitorSpecialsSeriesLabel": "Прати специјале",
+  "settings.monitorSpecialsSeriesDescription":
+    "Аутоматски прати специјалне епизоде при додавању серија",
   "settings.interSeasonMoviesLabel": "Филмови између сезона",
   "settings.interSeasonMoviesDescription":
     "Прави наративне ставке за канонске филмове између сезона",
@@ -14522,6 +14554,7 @@ const sr: LocaleDictionary = {
   "calendar.type.anime": "Аниме",
   "calendar.type.movie": "Филм",
   "calendar.type.series": "Серија",
+  "calendar.notReleased": "Није објављено",
   "calendar.seasonEpisode": "Сезона {{season}}, епизода {{episode}}",
   "calendar.episode": "Епизода {{episode}}",
   "calendar.library": "Библиотека: {{library}}",

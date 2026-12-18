@@ -88,8 +88,10 @@ import { LoadingMark } from "@/components/common/loading-mark";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
+  afterSkippingRows,
   allRowsSelected,
   invertedRowSelection,
+  mappingsToQueue,
   rowsForBulkAction,
   toggledRowSelection,
   withRowTargets,
@@ -562,14 +564,16 @@ export function ManualImportDialog({
 
   const skipSelectedRows = React.useCallback(() => {
     const rows = rowsForBulkAction(files, selectedRows);
-    setMappings((previous) => withRowTargets(previous, rows, () => UNASSIGNED));
+    const skipped = afterSkippingRows(mappings, rows, UNASSIGNED);
+    setMappings(skipped.mappings);
     setDiscSelections((previous) => {
       if (!rows.some((row) => previous[row.candidateId])) return previous;
       const next = { ...previous };
       for (const row of rows) delete next[row.candidateId];
       return next;
     });
-  }, [files, selectedRows]);
+    setSelectedRows(skipped.selected);
+  }, [files, mappings, selectedRows]);
 
   // A disc's target comes from its own disc selection, so the shared target
   // leaves disc rows as they are.
@@ -590,15 +594,17 @@ export function ManualImportDialog({
     setSelectedRows((previous) => toggledRowSelection(previous, candidateId));
   }, []);
 
-  const assignedCount = React.useMemo(
-    () => Object.values(mappings).filter((v) => v !== UNASSIGNED).length,
-    [mappings],
+  // With rows selected, only the selected rows that have a target are queued;
+  // with none selected, every row that has a target is.
+  const queuedMappings = React.useMemo(
+    () => mappingsToQueue(mappings, selectedRows, UNASSIGNED),
+    [mappings, selectedRows],
   );
+  const assignedCount = queuedMappings.length;
 
   const handleImport = React.useCallback(async () => {
-    const fileMappings = Object.entries(mappings)
-      .filter(([, target]) => target !== UNASSIGNED)
-      .flatMap<ManualImportFileMapping>(([candidateId, target]) => {
+    const fileMappings = queuedMappings.flatMap<ManualImportFileMapping>(
+      ([candidateId, target]) => {
         const choice = profileChoices[candidateId];
         // No choice keeps the profile the download was grabbed for.
         const profile = choice
@@ -632,7 +638,8 @@ export function ManualImportDialog({
           ];
         }
         return [];
-      });
+      },
+    );
 
     if (fileMappings.length === 0 || !selectionId) return;
 
@@ -658,7 +665,7 @@ export function ManualImportDialog({
     }
   }, [
     client,
-    mappings,
+    queuedMappings,
     profileChoices,
     discSelections,
     onImportQueued,
@@ -809,6 +816,8 @@ export function ManualImportDialog({
                         {t("queue.manualImportSelectedCount", {
                           count: selectedRows.size,
                         })}
+                        {" · "}
+                        {t("queue.manualImportSelectedOnlyHint")}
                       </span>
                       <Button
                         id="activity-manual-import-skip-selected"
@@ -1150,7 +1159,12 @@ export function ManualImportDialog({
                 {t("uiText.queueing")}
               </>
             ) : (
-              `Queue ${assignedCount} file${assignedCount === 1 ? "" : "s"}`
+              t(
+                selectedRows.size > 0
+                  ? "queue.manualImportQueueSelectedFiles"
+                  : "queue.manualImportQueueFiles",
+                { count: assignedCount },
+              )
             )}
           </Button>
         </DialogFooter>

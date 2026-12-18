@@ -2928,6 +2928,8 @@ export const indexersQuery = `query Indexers($providerType: String) {
     maxQueriesPerMinute
     maxRequestsPerMonth
     maxGrabsPerMonth
+    maxRequestsPerDay
+    maxGrabsPerDay
     disabledUntil
     rateLimitedUntil
     isEnabled
@@ -3009,6 +3011,7 @@ export const proxyConfigsQuery = `query ProxyConfigs {
 
 export const downloadClientProviderTypesQuery = `query DownloadClientProviderTypes {
   downloadClientProviderTypes {${PROVIDER_TYPE_FIELDS}
+    hostFsRequired
   }
 }`;
 
@@ -3193,6 +3196,8 @@ const indexerFieldSelection = `
     maxQueriesPerMinute
     maxRequestsPerMonth
     maxGrabsPerMonth
+    maxRequestsPerDay
+    maxGrabsPerDay
     disabledUntil
     rateLimitedUntil
     isEnabled
@@ -3420,6 +3425,7 @@ export const downloadClientsInitQuery = `query DownloadClientsInit {
   downloadClientConfigs {${settingsDownloadClientFieldSelection}
   }
   downloadClientProviderTypes {${PROVIDER_TYPE_FIELDS}
+    hostFsRequired
   }
   proxyConfigs {${proxyConfigFieldSelection}
   }
@@ -3455,6 +3461,7 @@ export const indexersInitQuery = `query IndexersInit($providerType: String) {
 
 export const setupWizardProviderTypesInitQuery = `query SetupWizardProviderTypesInit {
   downloadClientProviderTypes {${PROVIDER_TYPE_FIELDS}
+    hostFsRequired
   }
   indexerProviderTypes {${PROVIDER_TYPE_FIELDS}
   }
@@ -3626,7 +3633,7 @@ export const libraryDefaultMovieAvailabilityQuery = `query LibraryDefaultMovieAv
   }
 }`;
 
-export const libraryAnimeMonitorSpecialsQuery = `query LibraryAnimeMonitorSpecials($libraryId: ID!) {
+export const libraryMonitorSpecialsQuery = `query LibraryMonitorSpecials($libraryId: ID!) {
   librarySettings(libraryId: $libraryId) {
     monitorSpecials
   }
@@ -3914,6 +3921,24 @@ export const downloadClientRoutingInitQuery = `query DownloadClientRoutingInit($
   downloadClientConfigs {${downloadClientFieldSelection}
   }
   downloadClientRouting(scope: $scopeId) {${downloadClientRoutingFieldSelection}
+  }
+}`;
+
+/** The indexer fields a library's routing list shows. */
+export const libraryIndexersQuery = `query LibraryIndexers {
+  indexers {
+    id
+    name
+    isEnabled
+    capsCategories {
+      code
+      label
+    }
+  }
+}`;
+
+export const indexerRoutingQuery = `query IndexerRouting($scopeId: ContentScopeValue!) {
+  indexerRouting(scope: $scopeId) {${indexerRoutingFieldSelection}
   }
 }`;
 

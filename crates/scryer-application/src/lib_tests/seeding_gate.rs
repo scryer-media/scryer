@@ -106,7 +106,7 @@ async fn movie_title(app: &AppUseCase, user: &User, name: &str) -> scryer_domain
     .expect("create monitored movie title")
 }
 
-fn tracked_for(
+pub(super) fn tracked_for(
     client_id: &str,
     client_type: &str,
     item_id: &str,

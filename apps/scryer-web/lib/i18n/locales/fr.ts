@@ -1298,6 +1298,14 @@ const fr: LocaleDictionary = {
     "L'utilisation mensuelle de l'indexeur n'a pas pu être vérifiée durablement ; la requête a été refusée.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Les limites mensuelles de requêtes et de récupérations doivent être des nombres entiers positifs, ou vides pour aucune limite.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "La limite quotidienne de requêtes configurée localement pour cet indexeur est atteinte.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "La limite quotidienne de récupérations configurée localement pour cet indexeur est atteinte.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "L'utilisation quotidienne de l'indexeur n'a pas pu être vérifiée durablement ; la requête a été refusée.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Les limites quotidiennes de requêtes et de récupérations doivent être des nombres entiers positifs, ou vides pour aucune limite.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Le plancher de seeders minimum ne peut pas être négatif.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -5383,6 +5391,7 @@ const fr: LocaleDictionary = {
   "settings.downloadClients": "Clients de téléchargement",
   "settings.mediaServers": "Serveurs multimédias",
   "settings.downloadClientRouting": "Routage des clients de téléchargement",
+  "settings.indexerRouting": "Routage des indexeurs",
   "settings.moviesSettings": "Paramètres des films",
   "settings.seriesSettings": "Paramètres des séries",
   "settings.animeSettings": "Paramètres des anime",
@@ -7105,6 +7114,8 @@ const fr: LocaleDictionary = {
     "La langue des métadonnées doit être l'une des suivantes : eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces ou rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "« Surveiller les spéciaux et OVA » n'est disponible que pour les bibliothèques d'anime.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "La surveillance des spéciaux n'est pas disponible pour les films.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Les paramètres du tableau des films ne peuvent pas inclure la colonne des épisodes.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -8176,6 +8187,15 @@ const fr: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Sélectionner les correspondances",
   "queue.manualImportSelectMatchingLabel": "Le nom du fichier contient…",
   "queue.manualImportSelectedCount": "{{count}} sélectionné(s)",
+  "queue.manualImportQueueFiles": "Mettre {{count}} fichiers en file d'attente",
+  "queue.manualImportQueueFiles.one":
+    "Mettre {{count}} fichier en file d'attente",
+  "queue.manualImportQueueSelectedFiles":
+    "Mettre {{count}} fichiers sélectionnés en file d'attente",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Mettre {{count}} fichier sélectionné en file d'attente",
+  "queue.manualImportSelectedOnlyHint":
+    "Seules les lignes sélectionnées sont mises en file d'attente",
   "queue.manualImportSkipSelected": "Ignorer la sélection",
   "queue.manualImportAssignSelected": "Attribuer une cible à la sélection…",
   "queue.manualImportVerdict.UPGRADE": "Amélioration",
@@ -9228,6 +9248,14 @@ const fr: LocaleDictionary = {
     "Le nombre maximal de requêtes par mois doit être un nombre entier d'au moins 1, ou vide pour aucune limite.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Le nombre maximal de récupérations par mois doit être un nombre entier d'au moins 1, ou vide pour aucune limite.",
+  "form.indexerMaxRequestsPerDay": "Requêtes maximales par jour",
+  "form.indexerMaxGrabsPerDay": "Récupérations maximales par jour",
+  "form.indexerDailyLimitHelp":
+    "Les limites quotidiennes comptent le jour calendaire UTC et sont réinitialisées chaque jour à 00:00 UTC.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Le nombre maximal de requêtes par jour doit être un nombre entier d'au moins 1, ou vide pour aucune limite.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Le nombre maximal de récupérations par jour doit être un nombre entier d'au moins 1, ou vide pour aucune limite.",
   "form.providerTypePlaceholder": "Type de fournisseur",
   "form.subtitleProviderValidation":
     "Le nom et le type de fournisseur sont obligatoires.",
@@ -9260,7 +9288,7 @@ const fr: LocaleDictionary = {
     "Tous les paliers de qualité connus sont sélectionnés.",
   "qualityProfile.archivalQuality": "Qualité d'archivage",
   "qualityProfile.archivalQualityInfo":
-    "Le niveau de qualité à conserver pour la rétention à long terme. Scryer peut d'abord télécharger une qualité supérieure si aucune qualité d'archivage n'existe encore, puis la remplacer lorsque la version en qualité d'archivage est trouvée.",
+    "Le niveau de qualité à conserver pour la rétention à long terme.",
   "qualityProfile.qualityTiers": "Paliers de qualité",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR autorisé",
@@ -9353,6 +9381,8 @@ const fr: LocaleDictionary = {
   "episode.numberLabel": "Épisode",
   "episode.quality": "Qualité",
   "episode.missing": "Manquant",
+  "episode.airingToday": "Diffusion aujourd’hui",
+  "episode.notAired": "Pas encore diffusé",
   "episode.noBlockedReleases":
     "Aucune publication bloquée n'a été enregistrée pour cet épisode.",
   "episode.untitledRelease": "Publication sans titre",
@@ -9682,6 +9712,9 @@ const fr: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Surveiller les spéciaux et OVA",
   "settings.monitorSpecialsDescription":
     "Surveiller automatiquement les épisodes spéciaux et les OVA lors de l'ajout d'anime",
+  "settings.monitorSpecialsSeriesLabel": "Surveiller les spéciaux",
+  "settings.monitorSpecialsSeriesDescription":
+    "Surveiller automatiquement les épisodes spéciaux lors de l'ajout de séries",
   "settings.interSeasonMoviesLabel": "Films inter-saisons",
   "settings.interSeasonMoviesDescription":
     "Créer des entrées narratives pour les films canoniques entre les saisons",
@@ -14428,6 +14461,7 @@ const fr: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Série",
+  "calendar.notReleased": "Pas encore sorti",
   "calendar.seasonEpisode": "Saison {{season}}, épisode {{episode}}",
   "calendar.episode": "Épisode {{episode}}",
   "calendar.library": "Bibliothèque : {{library}}",

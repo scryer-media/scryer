@@ -1788,6 +1788,14 @@ const tr: LocaleDictionary = {
     "Aylık indeksleyici kullanımı kalıcı olarak denetlenemedi; istek reddedildi.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Aylık istek ve alma sınırları pozitif tam sayı olmalı ya da sınırsız için boş bırakılmalıdır.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Bu indeksleyicinin yerel olarak yapılandırılan günlük istek sınırına ulaşıldı.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Bu indeksleyicinin yerel olarak yapılandırılan günlük alma sınırına ulaşıldı.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "İndeksleyicinin günlük kullanımı güvenilir şekilde denetlenemedi; istek reddedildi.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Günlük istek ve alma sınırları pozitif tam sayı olmalı ya da sınır olmaması için boş bırakılmalıdır.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "En az gönderen alt sınırı negatif olamaz.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -3957,6 +3965,8 @@ const tr: LocaleDictionary = {
     "Üst veri dili eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces veya rus değerlerinden biri olmalıdır.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Özel bölümleri ve OVA'ları takip et seçeneği yalnızca anime kitaplıklarında kullanılabilir.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Özel bölümleri takip etme filmler için kullanılamaz.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Film tablosu ayarları bölümler sütununu içeremez.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -5488,6 +5498,7 @@ const tr: LocaleDictionary = {
   "settings.downloadClients": "İndirme istemcileri",
   "settings.mediaServers": "Medya sunucuları",
   "settings.downloadClientRouting": "İndirme istemcisi yönlendirmesi",
+  "settings.indexerRouting": "İndeksleyici yönlendirmesi",
   "settings.moviesSettings": "Film ayarları",
   "settings.seriesSettings": "Dizi ayarları",
   "settings.animeSettings": "Anime ayarları",
@@ -7637,6 +7648,13 @@ const tr: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Eşleşenleri seç",
   "queue.manualImportSelectMatchingLabel": "Dosya adı şunu içerir…",
   "queue.manualImportSelectedCount": "{{count}} seçili",
+  "queue.manualImportQueueFiles": "{{count}} dosyayı kuyruğa al",
+  "queue.manualImportQueueSelectedFiles": "Seçili {{count}} dosyayı kuyruğa al",
+  "queue.manualImportQueueFiles.one": "{{count}} dosyayı kuyruğa al",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Seçili {{count}} dosyayı kuyruğa al",
+  "queue.manualImportSelectedOnlyHint":
+    "Yalnızca seçili satırlar kuyruğa alınır",
   "queue.manualImportSkipSelected": "Seçilileri atla",
   "queue.manualImportAssignSelected": "Seçililere hedef ata…",
   "queue.removeFailed": "Başarısız olanları kaldır",
@@ -8956,6 +8974,14 @@ const tr: LocaleDictionary = {
     "Ay başına en fazla istek en az 1 olan bir tam sayı olmalı ya da sınır olmaması için boş bırakılmalıdır.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Ay başına en fazla alma en az 1 olan bir tam sayı olmalı ya da sınır olmaması için boş bırakılmalıdır.",
+  "form.indexerMaxRequestsPerDay": "Gün başına en fazla istek",
+  "form.indexerMaxGrabsPerDay": "Gün başına en fazla alma",
+  "form.indexerDailyLimitHelp":
+    "Günlük sınırlar UTC takvim gününü sayar ve her gün 00:00 UTC'de sıfırlanır.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Gün başına en fazla istek en az 1 olan bir tam sayı olmalı ya da sınır olmaması için boş bırakılmalıdır.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Gün başına en fazla alma en az 1 olan bir tam sayı olmalı ya da sınır olmaması için boş bırakılmalıdır.",
   "form.providerTypePlaceholder": "Sağlayıcı türü",
   "form.subtitleProviderValidation": "Ad ve sağlayıcı türü gerekli.",
   "form.subtitleProviderFacetsRequired":
@@ -8991,7 +9017,7 @@ const tr: LocaleDictionary = {
     "Bilinen tüm kalite düzeyleri seçildi.",
   "qualityProfile.archivalQuality": "Arşiv kalitesi",
   "qualityProfile.archivalQualityInfo":
-    "Uzun süreli saklama için tutulacak kalite düzeyi. Henüz arşiv kalitesinde bir sürüm yoksa Scryer önce daha yüksek bir kaliteyi indirebilir, ardından arşiv kalitesindeki sürüm bulunduğunda onu değiştirir.",
+    "Uzun süreli saklama için tutulacak kalite düzeyi.",
   "qualityProfile.qualityTiers": "Kalite düzeyleri",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "HDR'ye izin verilir",
@@ -9085,6 +9111,8 @@ const tr: LocaleDictionary = {
   "episode.numberLabel": "Bölüm",
   "episode.quality": "Kalite",
   "episode.missing": "Eksik",
+  "episode.airingToday": "Bugün yayında",
+  "episode.notAired": "Yayınlanmadı",
   "episode.noBlockedReleases":
     "Bu bölüm için kaydedilmiş engellenen sürüm yok.",
   "episode.untitledRelease": "Başlıksız sürüm",
@@ -9395,6 +9423,9 @@ const tr: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Özel bölümleri ve OVA'ları takip et",
   "settings.monitorSpecialsDescription":
     "Anime eklerken özel bölümleri ve OVA'ları otomatik olarak takip et",
+  "settings.monitorSpecialsSeriesLabel": "Özel bölümleri takip et",
+  "settings.monitorSpecialsSeriesDescription":
+    "Dizi eklerken özel bölümleri otomatik olarak takip et",
   "settings.interSeasonMoviesLabel": "Sezonlar arası filmler",
   "settings.interSeasonMoviesDescription":
     "Sezonlar arasındaki kanonik filmler için anlatı girdileri oluştur",
@@ -14256,6 +14287,7 @@ const tr: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Film",
   "calendar.type.series": "Dizi",
+  "calendar.notReleased": "Henüz çıkmadı",
   "calendar.seasonEpisode": "Sezon {{season}}, Bölüm {{episode}}",
   "calendar.episode": "Bölüm {{episode}}",
   "calendar.library": "Kitaplık: {{library}}",

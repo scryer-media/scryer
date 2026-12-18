@@ -8151,6 +8151,406 @@ async fn automatic_mixed_pack_with_better_incumbent(missing_incumbent: bool) {
     }
 }
 
+/// Selects a profile whose archival quality is 720p, below its 1080p tier,
+/// for every title of the fixture.
+async fn use_archival_720p_profile(app: &mut AppUseCase) {
+    let mut profile = crate::builtin_default_quality_profile();
+    profile.criteria.quality_tiers = vec!["1080P".to_string(), "720P".to_string()];
+    profile.criteria.archival_quality = Some("720P".to_string());
+    let profiles = Arc::new(StoredQualityProfileRepo::default());
+    profiles.set_profiles(vec![profile.clone()]).await;
+    app.services.config.quality_profiles = profiles;
+    app.services
+        .config
+        .settings
+        .upsert_setting_json(
+            SETTINGS_SCOPE_SYSTEM,
+            QUALITY_PROFILE_ID_KEY,
+            None,
+            serde_json::to_string(&profile.id).unwrap(),
+            "test",
+            None,
+        )
+        .await
+        .expect("select the archival profile");
+}
+
+/// A season pack grabbed for its missing episode also carries an episode the
+/// library holds below the archival quality. The cap keeps the library copy:
+/// the held member settles as already present with the cap's code, the
+/// missing one imports, and the pack ends imported. A single file above the
+/// cap is still held for the operator.
+#[tokio::test]
+async fn an_automatic_pack_leaves_a_capped_member_to_the_library_and_imports_the_rest() {
+    let (
+        FailClosedPackFixture {
+            app,
+            user,
+            title,
+            episode,
+            library_dir: _library_dir,
+            import_artifacts,
+            ..
+        },
+        submissions,
+    ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        series_root_at_library_dir: true,
+        ..Default::default()
+    })
+    .await;
+    let mut app = with_client_job_registry(&app);
+    use_archival_720p_profile(&mut app).await;
+    let second_episode =
+        create_second_pack_episode(&app, &user, &title.id, episode.collection_id.clone()).await;
+
+    let initial_source = tempfile::tempdir().expect("initial source tempdir");
+    write_pack_video(
+        initial_source.path(),
+        "Fail.Closed.Pack.S01E01.720p.WEB-DL.mkv",
+    );
+    let initial = series_pack_completed_download(
+        "capped-pack-initial",
+        &title.id,
+        "Fail.Closed.Pack.S01E01.720p.WEB-DL",
+        initial_source.path(),
+    );
+    observe_client_job(&app, &initial).await;
+    let initial_result = {
+        let _probe = probe_agrees_with_the_name(1280, 720);
+        crate::import::import::import_completed_download(&app, &user, &initial)
+            .await
+            .expect("initial completed import should run")
+    };
+    assert_eq!(
+        initial_result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{initial_result:?}"
+    );
+    let incumbent = import_completed_events_for_title(&app, &title.id).await[0].media_updates[0]
+        .path
+        .clone();
+    let incumbent_bytes = std::fs::read(&incumbent).unwrap();
+
+    let pack_source = tempfile::tempdir().expect("pack source tempdir");
+    let held_member = write_pack_video(
+        pack_source.path(),
+        "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv",
+    );
+    write_pack_video(
+        pack_source.path(),
+        "Fail.Closed.Pack.S01E02.1080p.WEB-DL.mkv",
+    );
+    record_pack_identity_submission(
+        &submissions,
+        &title.id,
+        "capped-pack-release",
+        "Fail.Closed.Pack.S01.1080p.WEB-DL",
+        SubmissionScope::EpisodeSet {
+            episode_ids: vec![episode.id.clone(), second_episode.id.clone()],
+        },
+    )
+    .await;
+    let pack = series_pack_completed_download(
+        "capped-pack-release",
+        &title.id,
+        "Fail.Closed.Pack.S01.1080p.WEB-DL",
+        pack_source.path(),
+    );
+    observe_client_job(&app, &pack).await;
+    let result = {
+        let _probes = probe_sequence_agrees_with_the_names([(1920, 1080), (1920, 1080)]);
+        crate::import::import::import_completed_download(&app, &user, &pack)
+            .await
+            .expect("pack completed import should run")
+    };
+
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+    assert!(!result.release_burned, "{result:?}");
+    assert!(!result.release_refused, "{result:?}");
+    assert_eq!(std::fs::read(&incumbent).unwrap(), incumbent_bytes);
+    assert!(held_member.exists(), "the held member's source stays put");
+    for (filename, expected, reason) in [
+        (
+            "fail.closed.pack.s01e01.1080p.web-dl.mkv",
+            "already_present",
+            Some(crate::error_reasons::admission::ABOVE_ARCHIVAL_QUALITY),
+        ),
+        ("fail.closed.pack.s01e02.1080p.web-dl.mkv", "imported", None),
+    ] {
+        let artifacts = import_artifacts.artifacts_for_file(filename).await;
+        assert_eq!(artifacts.len(), 1, "{artifacts:?}");
+        assert_eq!(artifacts[0].result, expected, "{artifacts:?}");
+        if let Some(reason) = reason {
+            assert_eq!(artifacts[0].reason_code.as_deref(), Some(reason));
+        }
+    }
+
+    // The same file on its own, grabbed for the held episode, is held for
+    // the operator and leaves the library copy alone.
+    let single_source = tempfile::tempdir().expect("single source tempdir");
+    let single = write_pack_video(
+        single_source.path(),
+        "Fail.Closed.Pack.S01E01.1080p.BluRay.mkv",
+    );
+    record_pack_identity_submission(
+        &submissions,
+        &title.id,
+        "capped-single-release",
+        "Fail.Closed.Pack.S01E01.1080p.BluRay",
+        SubmissionScope::Episode {
+            episode_id: episode.id.clone(),
+        },
+    )
+    .await;
+    let single_download = series_pack_completed_download(
+        "capped-single-release",
+        &title.id,
+        "Fail.Closed.Pack.S01E01.1080p.BluRay",
+        single_source.path(),
+    );
+    observe_client_job(&app, &single_download).await;
+    let single_result = {
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import::import::import_completed_download(&app, &user, &single_download)
+            .await
+            .expect("single completed import should run")
+    };
+    assert_eq!(
+        single_result.decision,
+        scryer_domain::ImportDecision::Rejected,
+        "{single_result:?}"
+    );
+    assert_eq!(
+        single_result.skip_reason,
+        Some(scryer_domain::ImportSkipReason::PolicyMismatch)
+    );
+    assert!(!single_result.release_burned, "{single_result:?}");
+    assert!(!single_result.release_refused, "{single_result:?}");
+    assert!(single.exists(), "the held source stays put");
+    assert_eq!(std::fs::read(&incumbent).unwrap(), incumbent_bytes);
+    let artifacts = import_artifacts
+        .artifacts_for_file("fail.closed.pack.s01e01.1080p.bluray.mkv")
+        .await;
+    assert_eq!(artifacts.len(), 1, "{artifacts:?}");
+    assert_eq!(artifacts[0].result, "rejected", "{artifacts:?}");
+    assert_eq!(
+        artifacts[0].reason_code.as_deref(),
+        Some(crate::error_reasons::admission::ABOVE_ARCHIVAL_QUALITY)
+    );
+}
+
+/// A season pack whose every episode the library already holds below the
+/// archival quality leaves every episode to the library: each member settles
+/// as already present with the cap's code, nothing is refused or burned, and
+/// the download is not held for review. An extra beside a single episode
+/// does not make that episode a pack member: it is still held.
+#[tokio::test]
+async fn an_automatic_pack_whose_every_member_is_capped_leaves_the_library_as_it_is() {
+    let (
+        FailClosedPackFixture {
+            app,
+            user,
+            title,
+            episode,
+            library_dir: _library_dir,
+            import_artifacts,
+            ..
+        },
+        submissions,
+    ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        series_root_at_library_dir: true,
+        ..Default::default()
+    })
+    .await;
+    let mut app = with_client_job_registry(&app);
+    use_archival_720p_profile(&mut app).await;
+    let second_episode =
+        create_second_pack_episode(&app, &user, &title.id, episode.collection_id.clone()).await;
+
+    let mut incumbents = Vec::new();
+    for (label, file_name) in [
+        (
+            "capped-all-initial-1",
+            "Fail.Closed.Pack.S01E01.720p.WEB-DL",
+        ),
+        (
+            "capped-all-initial-2",
+            "Fail.Closed.Pack.S01E02.720p.WEB-DL",
+        ),
+    ] {
+        let source = tempfile::tempdir().expect("initial source tempdir");
+        write_pack_video(source.path(), &format!("{file_name}.mkv"));
+        let initial = series_pack_completed_download(label, &title.id, file_name, source.path());
+        observe_client_job(&app, &initial).await;
+        let result = {
+            let _probe = probe_agrees_with_the_name(1280, 720);
+            crate::import::import::import_completed_download(&app, &user, &initial)
+                .await
+                .expect("initial completed import should run")
+        };
+        assert_eq!(
+            result.decision,
+            scryer_domain::ImportDecision::Imported,
+            "{result:?}"
+        );
+    }
+    for event in import_completed_events_for_title(&app, &title.id).await {
+        for update in event.media_updates {
+            let bytes = std::fs::read(&update.path).unwrap();
+            incumbents.push((update.path, bytes));
+        }
+    }
+    assert_eq!(incumbents.len(), 2);
+
+    let pack_source = tempfile::tempdir().expect("pack source tempdir");
+    let members = [
+        write_pack_video(
+            pack_source.path(),
+            "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv",
+        ),
+        write_pack_video(
+            pack_source.path(),
+            "Fail.Closed.Pack.S01E02.1080p.WEB-DL.mkv",
+        ),
+    ];
+    record_pack_identity_submission(
+        &submissions,
+        &title.id,
+        "capped-all-release",
+        "Fail.Closed.Pack.S01.1080p.WEB-DL",
+        SubmissionScope::EpisodeSet {
+            episode_ids: vec![episode.id.clone(), second_episode.id.clone()],
+        },
+    )
+    .await;
+    let pack = series_pack_completed_download(
+        "capped-all-release",
+        &title.id,
+        "Fail.Closed.Pack.S01.1080p.WEB-DL",
+        pack_source.path(),
+    );
+    let download_id = observe_client_job(&app, &pack).await;
+    let result = {
+        let _probes = probe_sequence_agrees_with_the_names([(1920, 1080), (1920, 1080)]);
+        crate::import::import::import_completed_download(&app, &user, &pack)
+            .await
+            .expect("pack completed import should run")
+    };
+
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Skipped,
+        "{result:?}"
+    );
+    assert_eq!(
+        result.skip_reason,
+        Some(scryer_domain::ImportSkipReason::AlreadyImported),
+        "{result:?}"
+    );
+    assert!(!result.release_burned, "{result:?}");
+    assert!(!result.release_refused, "{result:?}");
+    for (path, bytes) in &incumbents {
+        assert_eq!(&std::fs::read(path).unwrap(), bytes);
+    }
+    for member in &members {
+        assert!(member.exists(), "a capped member's source stays put");
+    }
+    for filename in [
+        "fail.closed.pack.s01e01.1080p.web-dl.mkv",
+        "fail.closed.pack.s01e02.1080p.web-dl.mkv",
+    ] {
+        let artifacts = import_artifacts.artifacts_for_file(filename).await;
+        assert_eq!(artifacts.len(), 1, "{artifacts:?}");
+        assert_eq!(artifacts[0].result, "already_present", "{artifacts:?}");
+        assert_eq!(
+            artifacts[0].reason_code.as_deref(),
+            Some(crate::error_reasons::admission::ABOVE_ARCHIVAL_QUALITY)
+        );
+    }
+    // The poller settles the download from this result: it completes like
+    // a pack whose episodes were already in place, and is not held.
+    let mut tracked = super::seeding_gate::tracked_for(
+        "client-capped",
+        "qbittorrent",
+        "capped-all-release",
+        &title,
+        TrackedDownloadState::ImportPending,
+        true,
+    );
+    tracked.download_id = download_id;
+    crate::completed_download_handler::apply_import_result_with_completed(
+        &app,
+        &mut tracked,
+        result.clone(),
+        0,
+        Some(&pack),
+        None,
+    )
+    .await;
+    assert_eq!(
+        tracked.state,
+        TrackedDownloadState::Imported,
+        "{:?}",
+        tracked.status_messages
+    );
+    assert_eq!(tracked.status, scryer_domain::TrackedDownloadStatus::Ok);
+
+    // One episode above the cap beside an extra: not a pack, so it is held.
+    let single_source = tempfile::tempdir().expect("single source tempdir");
+    let single = write_pack_video(
+        single_source.path(),
+        "Fail.Closed.Pack.S01E01.1080p.BluRay.mkv",
+    );
+    write_pack_video(single_source.path(), "Behind.The.Scenes.Featurette.mkv");
+    record_pack_identity_submission(
+        &submissions,
+        &title.id,
+        "capped-extra-release",
+        "Fail.Closed.Pack.S01E01.1080p.BluRay",
+        SubmissionScope::Episode {
+            episode_id: episode.id.clone(),
+        },
+    )
+    .await;
+    let single_download = series_pack_completed_download(
+        "capped-extra-release",
+        &title.id,
+        "Fail.Closed.Pack.S01E01.1080p.BluRay",
+        single_source.path(),
+    );
+    observe_client_job(&app, &single_download).await;
+    let single_result = {
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import::import::import_completed_download(&app, &user, &single_download)
+            .await
+            .expect("single completed import should run")
+    };
+    assert_eq!(
+        single_result.decision,
+        scryer_domain::ImportDecision::Rejected,
+        "{single_result:?}"
+    );
+    assert!(!single_result.release_burned, "{single_result:?}");
+    assert!(!single_result.release_refused, "{single_result:?}");
+    assert!(single.exists(), "the held source stays put");
+    for (path, bytes) in &incumbents {
+        assert_eq!(&std::fs::read(path).unwrap(), bytes);
+    }
+    let artifacts = import_artifacts
+        .artifacts_for_file("fail.closed.pack.s01e01.1080p.bluray.mkv")
+        .await;
+    assert_eq!(artifacts.len(), 1, "{artifacts:?}");
+    assert_eq!(artifacts[0].result, "rejected", "{artifacts:?}");
+    assert_eq!(
+        artifacts[0].reason_code.as_deref(),
+        Some(crate::error_reasons::admission::ABOVE_ARCHIVAL_QUALITY)
+    );
+}
+
 #[tokio::test]
 async fn automatic_season_pack_import_rejects_member_without_a_matching_episode() {
     let FailClosedPackFixture {

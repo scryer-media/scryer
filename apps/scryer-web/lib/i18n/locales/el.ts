@@ -1850,6 +1850,14 @@ const el: LocaleDictionary = {
     "Δεν ήταν δυνατός ο αξιόπιστος έλεγχος της μηνιαίας χρήσης του indexer· το αίτημα απορρίφθηκε.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Τα μηνιαία όρια αιτημάτων και λήψεων πρέπει να είναι θετικοί ακέραιοι αριθμοί· αφήστε τα κενά για να μην υπάρχει όριο.",
+  "error.reason.INDEXER_DAILY_QUOTA_REQUEST_LIMIT_REACHED":
+    "Συμπληρώθηκε το τοπικά ρυθμισμένο ημερήσιο όριο αιτημάτων αυτού του indexer.",
+  "error.reason.INDEXER_DAILY_QUOTA_GRAB_LIMIT_REACHED":
+    "Συμπληρώθηκε το τοπικά ρυθμισμένο ημερήσιο όριο λήψεων αυτού του indexer.",
+  "error.reason.INDEXER_DAILY_QUOTA_ACCOUNTING_UNAVAILABLE":
+    "Δεν ήταν δυνατός ο αξιόπιστος έλεγχος της ημερήσιας χρήσης του indexer· το αίτημα απορρίφθηκε.",
+  "error.reason.INDEXER_DAILY_QUOTA_CONFIGURATION_INVALID":
+    "Τα ημερήσια όρια αιτημάτων και λήψεων πρέπει να είναι θετικοί ακέραιοι αριθμοί ή κενά για κανένα όριο.",
   "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
     "Το κατώτατο όριο ελάχιστων seeder δεν μπορεί να είναι αρνητικό.",
   "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
@@ -4096,6 +4104,8 @@ const el: LocaleDictionary = {
     "Η γλώσσα μεταδεδομένων πρέπει να είναι μία από τις eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces ή rus.",
   "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
     "Η παρακολούθηση ειδικών επεισοδίων και OVA είναι διαθέσιμη μόνο για βιβλιοθήκες anime.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_NOT_VALID_FOR_MOVIES":
+    "Η παρακολούθηση ειδικών δεν είναι διαθέσιμη για ταινίες.",
   "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
     "Οι ρυθμίσεις του πίνακα ταινιών δεν μπορούν να περιλαμβάνουν τη στήλη επεισοδίων.",
   "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
@@ -5681,6 +5691,7 @@ const el: LocaleDictionary = {
   "settings.downloadClients": "Προγράμματα λήψης",
   "settings.mediaServers": "Διακομιστές πολυμέσων",
   "settings.downloadClientRouting": "Δρομολόγηση προγραμμάτων λήψης",
+  "settings.indexerRouting": "Δρομολόγηση indexer",
   "settings.moviesSettings": "Ρυθμίσεις ταινιών",
   "settings.seriesSettings": "Ρυθμίσεις σειρών",
   "settings.animeSettings": "Ρυθμίσεις anime",
@@ -7937,6 +7948,14 @@ const el: LocaleDictionary = {
   "queue.manualImportSelectMatching": "Επιλογή αντίστοιχων",
   "queue.manualImportSelectMatchingLabel": "Το όνομα αρχείου περιέχει…",
   "queue.manualImportSelectedCount": "Επιλεγμένα: {{count}}",
+  "queue.manualImportQueueFiles": "Προσθήκη {{count}} αρχείων στην ουρά",
+  "queue.manualImportQueueFiles.one": "Προσθήκη {{count}} αρχείου στην ουρά",
+  "queue.manualImportQueueSelectedFiles":
+    "Προσθήκη {{count}} επιλεγμένων αρχείων στην ουρά",
+  "queue.manualImportQueueSelectedFiles.one":
+    "Προσθήκη {{count}} επιλεγμένου αρχείου στην ουρά",
+  "queue.manualImportSelectedOnlyHint":
+    "Μόνο οι επιλεγμένες γραμμές μπαίνουν στην ουρά",
   "queue.manualImportSkipSelected": "Παράλειψη επιλεγμένων",
   "queue.manualImportAssignSelected": "Ανάθεση προορισμού στα επιλεγμένα…",
   "queue.removeFailed": "Αφαίρεση αποτυχημένων",
@@ -9300,6 +9319,14 @@ const el: LocaleDictionary = {
     "Τα μέγιστα αιτήματα ανά μήνα πρέπει να είναι ακέραιος αριθμός τουλάχιστον 1 ή κενό για κανένα όριο.",
   "form.indexerMaxGrabsPerMonthInvalid":
     "Οι μέγιστες λήψεις ανά μήνα πρέπει να είναι ακέραιος αριθμός τουλάχιστον 1 ή κενό για κανένα όριο.",
+  "form.indexerMaxRequestsPerDay": "Μέγιστα αιτήματα ανά ημέρα",
+  "form.indexerMaxGrabsPerDay": "Μέγιστες λήψεις ανά ημέρα",
+  "form.indexerDailyLimitHelp":
+    "Τα ημερήσια όρια μετρούν την ημερολογιακή ημέρα UTC και μηδενίζονται κάθε μέρα στις 00:00 UTC.",
+  "form.indexerMaxRequestsPerDayInvalid":
+    "Τα μέγιστα αιτήματα ανά ημέρα πρέπει να είναι ακέραιος αριθμός τουλάχιστον 1 ή κενό για κανένα όριο.",
+  "form.indexerMaxGrabsPerDayInvalid":
+    "Οι μέγιστες λήψεις ανά ημέρα πρέπει να είναι ακέραιος αριθμός τουλάχιστον 1 ή κενό για κανένα όριο.",
   "form.providerTypePlaceholder": "Τύπος παρόχου",
   "form.subtitleProviderValidation": "Απαιτούνται όνομα και τύπος παρόχου.",
   "form.subtitleProviderFacetsRequired":
@@ -9336,7 +9363,7 @@ const el: LocaleDictionary = {
     "Επιλέχθηκαν όλες οι γνωστές βαθμίδες ποιότητας.",
   "qualityProfile.archivalQuality": "Αρχειακή ποιότητα",
   "qualityProfile.archivalQualityInfo":
-    "Το επίπεδο ποιότητας που διατηρείται μακροπρόθεσμα. Το Scryer μπορεί να κατεβάσει πρώτα υψηλότερη ποιότητα αν δεν υπάρχει ακόμα αρχειακή ποιότητα, και να την αντικαταστήσει αργότερα όταν βρεθεί κυκλοφορία αρχειακής ποιότητας.",
+    "Το επίπεδο ποιότητας που διατηρείται μακροπρόθεσμα.",
   "qualityProfile.qualityTiers": "Βαθμίδες ποιότητας",
   "qualityProfile.allowHdr": "HDR",
   "qualityProfile.detectedHdrAllowed": "Επιτρέπεται HDR",
@@ -9431,6 +9458,8 @@ const el: LocaleDictionary = {
   "episode.numberLabel": "Επεισόδιο",
   "episode.quality": "Ποιότητα",
   "episode.missing": "Λείπει",
+  "episode.airingToday": "Προβάλλεται σήμερα",
+  "episode.notAired": "Δεν έχει προβληθεί",
   "episode.noBlockedReleases":
     "Δεν έχουν καταγραφεί αποκλεισμένες κυκλοφορίες για αυτό το επεισόδιο.",
   "episode.untitledRelease": "Κυκλοφορία χωρίς τίτλο",
@@ -9761,6 +9790,9 @@ const el: LocaleDictionary = {
   "settings.monitorSpecialsLabel": "Παρακολούθηση ειδικών και OVA",
   "settings.monitorSpecialsDescription":
     "Αυτόματη παρακολούθηση ειδικών επεισοδίων και OVA κατά την προσθήκη anime",
+  "settings.monitorSpecialsSeriesLabel": "Παρακολούθηση ειδικών",
+  "settings.monitorSpecialsSeriesDescription":
+    "Αυτόματη παρακολούθηση ειδικών επεισοδίων κατά την προσθήκη σειρών",
   "settings.interSeasonMoviesLabel": "Ταινίες μεταξύ σεζόν",
   "settings.interSeasonMoviesDescription":
     "Δημιουργία καταχωρίσεων αφήγησης για ταινίες του κανόνα μεταξύ σεζόν",
@@ -14819,6 +14851,7 @@ const el: LocaleDictionary = {
   "calendar.type.anime": "Anime",
   "calendar.type.movie": "Ταινία",
   "calendar.type.series": "Σειρά",
+  "calendar.notReleased": "Δεν έχει κυκλοφορήσει",
   "calendar.seasonEpisode": "Σεζόν {{season}}, Επεισόδιο {{episode}}",
   "calendar.episode": "Επεισόδιο {{episode}}",
   "calendar.library": "Βιβλιοθήκη: {{library}}",

@@ -44,8 +44,14 @@ pub struct LibrarySettingsOverrideDraft {
     pub file_chmod: Option<String>,
     pub folder_chmod: Option<String>,
     pub chown_group: Option<String>,
-    pub indexer_routing: Option<Vec<IndexerRoutingSettingsEntry>>,
-    pub download_client_routing: Option<Vec<DownloadClientRoutingSettingsEntry>>,
+    /// Indexer routing override: `None` keeps the stored rules,
+    /// `Some(None)` or an empty list clears them so the library inherits its
+    /// catalog's, and a list replaces them.
+    pub indexer_routing: Option<Option<Vec<IndexerRoutingSettingsEntry>>>,
+    /// Download-client routing override: `None` keeps the stored rules,
+    /// `Some(None)` clears them so the library inherits its catalog's, and a
+    /// list replaces them.
+    pub download_client_routing: Option<Option<Vec<DownloadClientRoutingSettingsEntry>>>,
     /// Movie availability gate overrides; an unset field inherits the Movie
     /// facet value. Valid only for Movie libraries.
     pub movie_availability: MovieAvailabilityOverrides,

@@ -175,6 +175,17 @@ pub struct DestinationCooldownSnapshotEntry {
     pub available_in: Duration,
 }
 
+/// Cooldown reason: Prowlarr refused because it has disabled the indexer itself.
+pub const INDEXER_PROWLARR_DISABLED: &str = "INDEXER_PROWLARR_DISABLED";
+
+/// The one place Prowlarr's wording is read. Its query and grab limits answer
+/// 429 too, with other words, and get no reason.
+pub fn prowlarr_refusal_reason(refusal: &str) -> Option<&'static str> {
+    refusal
+        .contains("Indexer is disabled till")
+        .then_some(INDEXER_PROWLARR_DISABLED)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct PersistedDestinationCooldown {
     pub destination_key: DestinationKey,
@@ -183,6 +194,9 @@ pub struct PersistedDestinationCooldown {
     pub source: RetryAfterSource,
     pub status_code: Option<u16>,
     pub message: Option<String>,
+    /// Why the destination refused, as a stable code such as
+    /// [`INDEXER_PROWLARR_DISABLED`]; `None` for a wait with no known reason.
+    pub reason_code: Option<String>,
     pub observed_at: DateTime<Utc>,
 }
 
@@ -210,6 +224,9 @@ pub struct RequestPolicy {
     pub redirect_mode: RedirectMode,
     pub host_rps_override: Option<HostRpsRequestOverride>,
     pub destination_cooldown_override: Option<DestinationKey>,
+    /// Set for a Prowlarr child: the reason of a 429, read by the response
+    /// observer, is recorded together with the cooldown it starts.
+    pub prowlarr_refusal: Option<Arc<ProwlarrRefusal>>,
 }
 
 impl RequestPolicy {
@@ -237,6 +254,7 @@ impl RequestPolicy {
             },
             host_rps_override: None,
             destination_cooldown_override: None,
+            prowlarr_refusal: None,
         }
     }
 
@@ -304,6 +322,11 @@ impl RequestPolicy {
         self
     }
 
+    pub fn with_prowlarr_refusal(mut self, refusal: Arc<ProwlarrRefusal>) -> Self {
+        self.prowlarr_refusal = Some(refusal);
+        self
+    }
+
     fn retry_allowed(&self, attempt: u32) -> bool {
         !matches!(self.retry_mode, RetryMode::NoRetry) && attempt <= self.max_retries
     }
@@ -318,6 +341,10 @@ impl RequestPolicy {
 /// quota legitimately resets a day out — so the ceiling only guards against a
 /// nonsense header parking a destination forever.
 pub const MAX_DESTINATION_COOLDOWN: Duration = Duration::from_hours(24);
+/// How far past a refusal's deadline a plain report of that same wait may
+/// land and still count as the same wait: whole-second `Retry-After` values
+/// and the report's own delay keep it from landing exactly on it.
+const SAME_WAIT_REPORT_GRACE: Duration = Duration::from_secs(2);
 
 /// What a destination waits out after a 429 that named no `Retry-After`, per
 /// consecutive rate limit.
@@ -918,13 +945,172 @@ impl RateLimitRegistry {
             .unwrap_or_else(|| classify_host_rps_profile(host.as_str()))
     }
 
+    /// Replaces the reason kept beside a cooldown already recorded. A refusal
+    /// that also starts the wait uses [`Self::record_destination_refusal`].
+    /// Does nothing when no cooldown was ever recorded.
+    pub fn annotate_destination_cooldown(
+        &self,
+        destination: &DestinationKey,
+        status_code: u16,
+        reason: Option<&str>,
+    ) {
+        let mut metadata = self
+            .state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned");
+        let Some(cooldown) = metadata.get_mut(destination) else {
+            return;
+        };
+        cooldown.status_code = Some(status_code);
+        cooldown.reason_code = reason.map(str::to_string);
+        // A later refusal can keep a longer deadline; it is still newer.
+        cooldown.observed_at = Utc::now();
+        self.state
+            .dirty_destination_cooldowns
+            .lock()
+            .expect("dirty destination cooldown lock poisoned")
+            .insert(destination.clone(), cooldown.clone());
+    }
+
+    /// The reason kept for a destination's latest cooldown, expired or not,
+    /// and when that cooldown was observed.
+    pub fn destination_cooldown_reason(
+        &self,
+        destination: &DestinationKey,
+    ) -> Option<(String, DateTime<Utc>)> {
+        let metadata = self
+            .state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned");
+        let cooldown = metadata.get(destination)?;
+        Some((cooldown.reason_code.clone()?, cooldown.observed_at))
+    }
+
+    /// Every destination whose latest cooldown, running or not, was recorded
+    /// with `reason`, and when it was observed. Reads memory only, so a caller
+    /// can skip all other work while nothing waits for that reason.
+    pub fn destinations_with_cooldown_reason(
+        &self,
+        reason: &str,
+    ) -> Vec<(DestinationKey, DateTime<Utc>)> {
+        self.state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned")
+            .iter()
+            .filter(|(_, cooldown)| cooldown.reason_code.as_deref() == Some(reason))
+            .map(|(destination, cooldown)| (destination.clone(), cooldown.observed_at))
+            .collect()
+    }
+
+    /// Drops the reason once every wait it explains has run out, so it cannot
+    /// be read against a later, unrelated one. A cooldown recorded again since
+    /// `observed_at` keeps its own.
+    pub fn forget_destination_cooldown_reason(
+        &self,
+        destination: &DestinationKey,
+        observed_at: DateTime<Utc>,
+    ) {
+        if let Some(cooldown) = self
+            .state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned")
+            .get_mut(destination)
+            .filter(|cooldown| cooldown.observed_at == observed_at)
+        {
+            cooldown.reason_code = None;
+        }
+    }
+
+    /// Lifts a destination's cooldown before its time, for a caller that has
+    /// learned from the destination itself that the reason is gone.
+    pub fn clear_destination_cooldown(&self, destination: &DestinationKey) {
+        self.state
+            .destination_deadlines
+            .lock()
+            .expect("destination deadline lock poisoned")
+            .remove(destination);
+        self.state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned")
+            .remove(destination);
+        self.state
+            .destination_fallback_levels
+            .lock()
+            .expect("destination fallback level lock poisoned")
+            .remove(destination);
+        self.state
+            .dirty_destination_cooldowns
+            .lock()
+            .expect("dirty destination cooldown lock poisoned")
+            .remove(destination);
+        record_destination_cooldown_until(destination, Utc::now());
+    }
+
+    /// [`Self::clear_destination_cooldown`], unless something was recorded
+    /// since `observed_at`. Says whether it cleared.
+    pub fn clear_destination_cooldown_if_observed(
+        &self,
+        destination: &DestinationKey,
+        observed_at: DateTime<Utc>,
+    ) -> bool {
+        // The deadline lock first, as recording takes it.
+        let mut deadlines = self
+            .state
+            .destination_deadlines
+            .lock()
+            .expect("destination deadline lock poisoned");
+        let mut cooldowns = self
+            .state
+            .destination_cooldowns
+            .lock()
+            .expect("destination cooldown metadata lock poisoned");
+        if cooldowns
+            .get(destination)
+            .is_none_or(|cooldown| cooldown.observed_at != observed_at)
+        {
+            return false;
+        }
+        cooldowns.remove(destination);
+        deadlines.remove(destination);
+        self.state
+            .destination_fallback_levels
+            .lock()
+            .expect("destination fallback level lock poisoned")
+            .remove(destination);
+        self.state
+            .dirty_destination_cooldowns
+            .lock()
+            .expect("dirty destination cooldown lock poisoned")
+            .remove(destination);
+        record_destination_cooldown_until(destination, Utc::now());
+        true
+    }
+
     pub async fn record_destination_cooldown(
         &self,
         destination: &DestinationKey,
         delay: Duration,
         source: RetryAfterSource,
     ) -> (Duration, RetryAfterSource) {
-        self.record_destination_cooldown_inner(destination, delay, source)
+        self.record_destination_cooldown_inner(destination, delay, source, None)
+    }
+
+    /// Records a refusal that said why, or that did not (`None`), in one step
+    /// with its wait. A reason is kept only if every wait still running has it,
+    /// so lifting it cannot end a wait of another kind.
+    pub async fn record_destination_refusal(
+        &self,
+        destination: &DestinationKey,
+        delay: Duration,
+        source: RetryAfterSource,
+        reason: Option<&str>,
+    ) -> (Duration, RetryAfterSource) {
+        self.record_destination_cooldown_inner(destination, delay, source, Some(reason))
     }
 
     pub fn record_destination_cooldown_blocking(
@@ -933,7 +1119,7 @@ impl RateLimitRegistry {
         delay: Duration,
         source: RetryAfterSource,
     ) -> (Duration, RetryAfterSource) {
-        self.record_destination_cooldown_inner(destination, delay, source)
+        self.record_destination_cooldown_inner(destination, delay, source, None)
     }
 
     /// Records the escalating cooldown for a rate limit that named no delay of
@@ -947,6 +1133,7 @@ impl RateLimitRegistry {
             destination,
             Duration::ZERO,
             RetryAfterSource::FallbackBackoff,
+            None,
         )
     }
 
@@ -1026,6 +1213,8 @@ impl RateLimitRegistry {
         destination: &DestinationKey,
         delay: Duration,
         source: RetryAfterSource,
+        // `Some` for a refusal that was read, with its reason if it had one.
+        refusal: Option<Option<&str>>,
     ) -> (Duration, RetryAfterSource) {
         let now_instant = Instant::now();
         let observed_at = Utc::now();
@@ -1066,24 +1255,59 @@ impl RateLimitRegistry {
             _ => source,
         };
 
-        if effective_source != RetryAfterSource::ExistingCooldown
+        if (effective_source != RetryAfterSource::ExistingCooldown || refusal.is_some())
             && let Ok(effective_chrono_delay) = chrono::Duration::from_std(effective_delay)
         {
+            let mut metadata = self
+                .state
+                .destination_cooldowns
+                .lock()
+                .expect("destination cooldown metadata lock poisoned");
+            // A caller reporting the same refusal again, without its words,
+            // must not erase them while that cooldown is still running.
+            let (mut status_code, message, mut reason_code) = existing_deadline
+                .and(metadata.get(destination))
+                .map(|kept| {
+                    (
+                        kept.status_code,
+                        kept.message.clone(),
+                        kept.reason_code.clone(),
+                    )
+                })
+                .unwrap_or_default();
+            if let Some(reason) = refusal {
+                status_code = Some(StatusCode::TOO_MANY_REQUESTS.as_u16());
+                reason_code = reason
+                    .filter(|reason| {
+                        existing_deadline.is_none() || reason_code.as_deref() == Some(*reason)
+                    })
+                    .map(str::to_string);
+            } else if let Some(existing) = existing_deadline {
+                // A caller reporting the refusal's own wait again lands just
+                // past its deadline, by the time since it was recorded. A
+                // plain wait that runs longer than that is no longer the
+                // refusal's: lifting it on the refusal's reason would end an
+                // ordinary backoff early.
+                let since_kept = metadata
+                    .get(destination)
+                    .and_then(|kept| (observed_at - kept.observed_at).to_std().ok())
+                    .unwrap_or_default();
+                if new_deadline > existing + since_kept + SAME_WAIT_REPORT_GRACE {
+                    reason_code = None;
+                }
+            }
             let cooldown = PersistedDestinationCooldown {
                 destination_key: destination.clone(),
                 cooldown_until: observed_at + effective_chrono_delay,
                 retry_after: Some(delay),
                 source,
-                status_code: None,
-                message: None,
+                status_code,
+                message,
+                reason_code,
                 observed_at,
             };
             record_destination_cooldown_until(destination, cooldown.cooldown_until);
-            self.state
-                .destination_cooldowns
-                .lock()
-                .expect("destination cooldown metadata lock poisoned")
-                .insert(destination.clone(), cooldown.clone());
+            metadata.insert(destination.clone(), cooldown.clone());
             self.state
                 .dirty_destination_cooldowns
                 .lock()
@@ -3260,13 +3484,27 @@ impl OutboundHttpClient {
                     observe_rate_limited_response(response).await;
                     let (effective_delay, effective_source) =
                         if let Some(destination) = response_destination.as_ref() {
-                            self.registry
-                                .record_destination_cooldown(
-                                    destination,
-                                    candidate_delay,
-                                    candidate_source,
-                                )
-                                .await
+                            match policy.prowlarr_refusal.as_ref() {
+                                Some(refusal) => {
+                                    self.registry
+                                        .record_destination_refusal(
+                                            destination,
+                                            candidate_delay,
+                                            candidate_source,
+                                            refusal.reason(),
+                                        )
+                                        .await
+                                }
+                                None => {
+                                    self.registry
+                                        .record_destination_cooldown(
+                                            destination,
+                                            candidate_delay,
+                                            candidate_source,
+                                        )
+                                        .await
+                                }
+                            }
                         } else {
                             (candidate_delay, candidate_source)
                         };
@@ -4960,6 +5198,7 @@ mod tests {
             source: RetryAfterSource::FallbackBackoff,
             status_code: Some(429),
             message: None,
+            reason_code: None,
             observed_at: Utc::now(),
         }]);
         registry
@@ -5045,6 +5284,7 @@ mod tests {
             source: RetryAfterSource::ExistingCooldown,
             status_code: Some(429),
             message: Some("rate limited".to_string()),
+            reason_code: None,
             observed_at: Utc::now(),
         }]);
 
@@ -5118,6 +5358,7 @@ mod tests {
                 source: RetryAfterSource::ExistingCooldown,
                 status_code: Some(429),
                 message: Some("rate limited".to_string()),
+                reason_code: None,
                 observed_at: Utc::now(),
             }]);
         });
@@ -6101,5 +6342,176 @@ mod tests {
             }
         }
         Ok(())
+    }
+}
+
+/// What the last 429 of a request said, for a Prowlarr child indexer. Any 429
+/// counts: one that is not the "disabled" refusal drops an earlier reason, so
+/// a query or grab limit is never lifted with it.
+#[derive(Debug, Default)]
+pub struct ProwlarrRefusal(Mutex<Option<&'static str>>);
+
+impl ProwlarrRefusal {
+    /// Far above the size of Prowlarr's error answers.
+    const BODY_LIMIT: usize = 64 * 1024;
+    /// A body that stalls must not keep the wait from being recorded.
+    const BODY_WAIT: Duration = Duration::from_secs(2);
+
+    /// Reads a 429's body, within a limit, and notes what it said.
+    pub async fn read(&self, response: Response) {
+        let body = tokio::time::timeout(
+            Self::BODY_WAIT,
+            read_body_bounded(response, Self::BODY_LIMIT),
+        )
+        .await;
+        self.note(
+            body.ok()
+                .and_then(Result::ok)
+                .and_then(|body| prowlarr_refusal_reason(&String::from_utf8_lossy(&body))),
+        );
+    }
+
+    /// Notes the reason of a 429 whose body the caller already read.
+    pub fn note(&self, reason: Option<&'static str>) {
+        *self.0.lock().expect("Prowlarr refusal lock poisoned") = reason;
+    }
+
+    /// What the last noted 429 said.
+    pub fn reason(&self) -> Option<&'static str> {
+        *self.0.lock().expect("Prowlarr refusal lock poisoned")
+    }
+}
+
+#[cfg(test)]
+mod destination_cooldown_reason_tests {
+    use super::*;
+
+    const HOUR: Duration = Duration::from_secs(3600);
+    const DISABLED: Option<&str> = Some(INDEXER_PROWLARR_DISABLED);
+
+    async fn refuse(
+        registry: &RateLimitRegistry,
+        destination: &DestinationKey,
+        wait: Duration,
+        reason: Option<&str>,
+    ) {
+        registry
+            .record_destination_refusal(destination, wait, RetryAfterSource::Seconds, reason)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn a_disabled_refusal_does_not_label_a_limit_still_running() {
+        let registry = RateLimitRegistry::isolated();
+        let destination = DestinationKey::from("reason:longer-limit");
+
+        refuse(&registry, &destination, HOUR, None).await;
+        refuse(&registry, &destination, Duration::from_secs(60), DISABLED).await;
+
+        assert_eq!(registry.destination_cooldown_reason(&destination), None);
+    }
+
+    #[tokio::test]
+    async fn a_longer_plain_wait_drops_the_refusal_reason() {
+        let registry = RateLimitRegistry::isolated();
+        let destination = DestinationKey::from("reason:plain-backoff");
+        refuse(&registry, &destination, Duration::from_secs(60), DISABLED).await;
+
+        // A shorter plain wait runs inside the refusal's and changes nothing.
+        registry
+            .record_destination_cooldown(
+                &destination,
+                Duration::from_secs(30),
+                RetryAfterSource::Seconds,
+            )
+            .await;
+        assert!(registry.destination_cooldown_reason(&destination).is_some());
+
+        // A plain wait that outlasts the refusal's is an ordinary backoff,
+        // which the recovery check must not lift.
+        registry
+            .record_destination_cooldown(&destination, HOUR, RetryAfterSource::Seconds)
+            .await;
+        assert_eq!(registry.destination_cooldown_reason(&destination), None);
+        assert!(
+            registry
+                .destinations_with_cooldown_reason(INDEXER_PROWLARR_DISABLED)
+                .is_empty()
+        );
+        assert!(registry.active_destination_cooldown(&destination).is_some());
+    }
+
+    #[tokio::test]
+    async fn a_limit_drops_the_reason_and_a_lift_skips_newer_refusals() {
+        let registry = RateLimitRegistry::isolated();
+        let destination = DestinationKey::from("reason:limit");
+        refuse(&registry, &destination, HOUR, DISABLED).await;
+        let (_, judged) = registry
+            .destination_cooldown_reason(&destination)
+            .expect("the refusal is kept");
+
+        // Refused again, for less time, while the first answer was being judged.
+        refuse(&registry, &destination, Duration::from_secs(60), DISABLED).await;
+        assert!(!registry.clear_destination_cooldown_if_observed(&destination, judged));
+        assert!(registry.destination_cooldown_reason(&destination).is_some());
+
+        refuse(&registry, &destination, Duration::from_secs(60), None).await;
+        assert_eq!(registry.destination_cooldown_reason(&destination), None);
+        assert!(registry.active_destination_cooldown(&destination).is_some());
+    }
+
+    #[tokio::test]
+    async fn a_reason_survives_a_repeat_report_and_goes_when_the_cooldown_is_lifted() {
+        let registry = RateLimitRegistry::isolated();
+        let destination = DestinationKey::from("reason:1");
+        let hour = Duration::from_secs(3600);
+
+        let reason = Some(INDEXER_PROWLARR_DISABLED);
+        let kept = |registry: &RateLimitRegistry| {
+            registry
+                .destination_cooldown_reason(&destination)
+                .map(|(reason, _)| reason)
+        };
+
+        registry.annotate_destination_cooldown(&destination, 429, reason);
+        assert_eq!(kept(&registry), None);
+
+        registry
+            .record_destination_cooldown(&destination, hour, RetryAfterSource::Seconds)
+            .await;
+        registry.annotate_destination_cooldown(&destination, 429, reason);
+        // The same refusal reported again without words, ending a little later.
+        registry
+            .record_destination_cooldown(
+                &destination,
+                hour + Duration::from_secs(1),
+                RetryAfterSource::Seconds,
+            )
+            .await;
+
+        let persisted = registry.drain_dirty_destination_cooldowns();
+        assert_eq!(persisted.len(), 1);
+        assert_eq!(persisted[0].status_code, Some(429));
+        assert_eq!(persisted[0].reason_code.as_deref(), reason);
+
+        registry.clear_destination_cooldown(&destination);
+        assert_eq!(registry.active_destination_cooldown(&destination), None);
+        assert_eq!(kept(&registry), None);
+        assert!(registry.drain_dirty_destination_cooldowns().is_empty());
+    }
+
+    #[test]
+    fn only_a_disabled_indexer_refusal_gets_a_reason() {
+        assert_eq!(
+            prowlarr_refusal_reason("Indexer is disabled till 1/1/2099 due to recent failures."),
+            Some(INDEXER_PROWLARR_DISABLED)
+        );
+        for other in [
+            "User configurable Indexer Query Limit of 10 in last 24 hour(s) reached.",
+            "User configurable Indexer Grab Limit of 10 in last 24 hour(s) reached.",
+            "Indexer is disabled",
+        ] {
+            assert_eq!(prowlarr_refusal_reason(other), None, "{other}");
+        }
     }
 }

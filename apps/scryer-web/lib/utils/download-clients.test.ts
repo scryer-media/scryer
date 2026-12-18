@@ -4,12 +4,14 @@ import test from "node:test";
 import {
   buildDownloadClientBaseUrl,
   buildDownloadClientConfigValues,
+  buildDownloadClientSaveFields,
   buildDownloadClientTypeOptions,
   defaultDownloadClientConfigValuesForFields,
   downloadClientConfigFieldValue,
   downloadClientConnectionTestBlocker,
   isFileBackedDownloadClientConfigField,
   isBetaDownloadClientType,
+  isHostlessDownloadClient,
   isHostlessDownloadClientType,
   normalizeDownloadClientDraft,
 } from "./download-clients.ts";
@@ -261,17 +263,22 @@ test("stored descriptor secrets can be explicitly cleared", () => {
   assert.equal(values.get("api_key")?.clearSecret, true);
 });
 
-test("file-backed config field detection recognizes explicit and inferred paths", () => {
+test("only a field declared as a path offers the folder picker", () => {
   assert.equal(
     isFileBackedDownloadClientConfigField(
       configField({ key: "output", fieldType: "PATH" }),
     ),
     true,
   );
-  assert.equal(
-    isFileBackedDownloadClientConfigField(configField({ key: "save_path" })),
-    true,
-  );
+  // A key that names a file or folder is not a declaration: a text value
+  // such as a file extension gets no picker.
+  for (const key of ["magnet_file_extension", "save_path", "watch_folder"]) {
+    assert.equal(
+      isFileBackedDownloadClientConfigField(configField({ key })),
+      false,
+      key,
+    );
+  }
   assert.equal(
     isFileBackedDownloadClientConfigField(
       configField({
@@ -280,12 +287,85 @@ test("file-backed config field detection recognizes explicit and inferred paths"
         hostBinding: "download_directory",
       }),
     ),
-    true,
+    false,
   );
   assert.equal(
     isFileBackedDownloadClientConfigField(configField({ key: "username" })),
     false,
   );
+});
+
+test("a plugin client that works through host folders takes no address", () => {
+  const options = buildDownloadClientTypeOptions([
+    {
+      providerType: "synthetic-blackhole",
+      name: "Synthetic Blackhole",
+      defaultBaseUrl: null,
+      configFields: [
+        configField({ key: "drop_folder", fieldType: "PATH" }),
+        configField({ key: "magnet_file_extension" }),
+      ],
+      availableHostBindings: [],
+      recommendedFacets: [],
+      hostFsRequired: true,
+    },
+    {
+      providerType: "synthetic-server",
+      name: "Synthetic Server",
+      defaultBaseUrl: null,
+      configFields: [],
+      availableHostBindings: [],
+      recommendedFacets: [],
+      hostFsRequired: false,
+    },
+  ]);
+  assert.ok(isHostlessDownloadClient("Synthetic-Blackhole", options));
+  assert.ok(!isHostlessDownloadClient("synthetic-server", options));
+  // Built-in types keep their own rule.
+  assert.ok(isHostlessDownloadClient("http", options));
+  assert.ok(isHostlessDownloadClient("torbox", options));
+  assert.ok(!isHostlessDownloadClient("weaver", options));
+  assert.ok(!isHostlessDownloadClient("unknown-type", options));
+
+  // A saved client still carries the address an older form asked for;
+  // a save neither requires nor sends it.
+  const saved = draft({
+    clientType: "synthetic-blackhole",
+    host: "localhost",
+    port: "8080",
+    useSsl: true,
+    urlBase: "/blackhole",
+    configValues: { drop_folder: "/srv/synthetic-drop" },
+  });
+  assert.equal(downloadClientConnectionTestBlocker(saved, true), null);
+  assert.equal(
+    downloadClientConnectionTestBlocker({ ...saved, host: "" }, true),
+    null,
+  );
+  const fields = buildDownloadClientSaveFields(
+    saved,
+    options[options.length - 2].configFields ?? [],
+    undefined,
+    undefined,
+    true,
+  );
+  assert.equal(fields.host, "");
+  assert.equal(fields.port, "");
+  const keys = fields.config.map((value) => value.key);
+  for (const key of ["host", "port", "use_ssl", "url_base"]) {
+    assert.ok(!keys.includes(key), key);
+  }
+  assert.deepEqual(
+    fields.config.find((value) => value.key === "drop_folder"),
+    { key: "drop_folder", stringValue: "/srv/synthetic-drop" },
+  );
+
+  // A server client still sends its address.
+  const server = buildDownloadClientConfigValues(
+    draft({ clientType: "synthetic-server", host: "h.invalid", port: "9" }),
+  );
+  assert.ok(server.some((value) => value.key === "host"));
+  assert.ok(server.some((value) => value.key === "use_ssl"));
 });
 
 test("a URL pasted into the host box is put where it belongs", () => {

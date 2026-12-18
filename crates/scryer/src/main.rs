@@ -1794,6 +1794,9 @@ async fn bootstrap_application(
     .with_caps_resolution(indexer_caps_cache.clone(), indexer_caps_refresher.clone());
 
     let indexer_client = Arc::new(indexer_client);
+    let _prowlarr_recovery_checks = indexer_client
+        .clone()
+        .spawn_prowlarr_recovery_checks(std::time::Duration::from_secs(60), shutdown_token.clone());
     let title_images_for_route: Arc<dyn TitleImageRepository> = datastore.title_images();
     let image_proxy_runtime = Arc::new(ImageProxyRuntime::new(
         datastore.image_proxy(),

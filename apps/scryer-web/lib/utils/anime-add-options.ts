@@ -45,7 +45,7 @@ export function advancedSpecialsDefault({
   /** Null while the instance's setting is unread or unreadable. */
   instanceSpecials: boolean | null;
 }): boolean | null {
-  if (facet !== "ANIME") return false;
+  if (facet === "MOVIE") return false;
   if (!libraryId) return instanceSpecials ?? false;
   if (librarySpecials === undefined) return null;
   return librarySpecials ?? instanceSpecials ?? false;

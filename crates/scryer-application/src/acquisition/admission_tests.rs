@@ -64,6 +64,7 @@ fn auto(min_delta: i32) -> AdmissionPolicy {
         cutoff_score: None,
         manual_override: false,
         applies_to_queue: false,
+        archival_tier_index: None,
     }
 }
 
@@ -135,6 +136,7 @@ fn profile_that_disallows_upgrades_blocks_an_occupied_scope() {
         cutoff_score: None,
         manual_override: false,
         applies_to_queue: false,
+        archival_tier_index: None,
     };
 
     let verdict = evaluate_admission(&subject, CandidateFacts::new(Some(0), 0, 10_000), &policy);
@@ -290,6 +292,7 @@ fn grab_policy() -> AdmissionPolicy {
         cutoff_score: None,
         manual_override: false,
         applies_to_queue: false,
+        archival_tier_index: None,
     }
 }
 
@@ -1035,6 +1038,7 @@ fn queued(title: &str, tier_index: Option<usize>, revision: i32, score: i32) -> 
 fn grab_policy_with_queue(min_delta: i32) -> AdmissionPolicy {
     AdmissionPolicy {
         applies_to_queue: true,
+        archival_tier_index: None,
         ..auto(min_delta)
     }
 }
@@ -1422,6 +1426,7 @@ fn a_better_candidate_waits_while_the_queued_release_blocks_submission() {
     // An operator's grab and an import still ignore the queue.
     let manual = AdmissionPolicy {
         applies_to_queue: true,
+        archival_tier_index: None,
         ..AdmissionPolicy::manual()
     };
     assert!(
@@ -1479,6 +1484,7 @@ fn a_manual_grab_ignores_the_queue() {
     )]);
     let policy = AdmissionPolicy {
         applies_to_queue: true,
+        archival_tier_index: None,
         ..AdmissionPolicy::manual()
     };
 
@@ -1609,6 +1615,7 @@ fn a_pack_overlapping_a_live_queued_episode_waits_for_it() {
     // An operator's pack grab and an import still ignore the queue.
     let manual = AdmissionPolicy {
         applies_to_queue: true,
+        archival_tier_index: None,
         ..AdmissionPolicy::manual()
     };
     assert!(
@@ -2592,4 +2599,162 @@ fn a_refused_better_tier_does_not_hide_a_proper_when_upgrades_are_off() {
         [500],
         "the PROPER must be reached"
     );
+}
+
+/// Tier indices run best-first: 0 is the tier above archival, 1 the archival
+/// tier itself, 2 below it. The policy caps replacements at tier 1.
+fn archival_capped() -> AdmissionPolicy {
+    AdmissionPolicy {
+        archival_tier_index: Some(1),
+        ..auto(1)
+    }
+}
+
+fn incumbent_at_tier(id: &str, tier_index: usize, score: i32) -> (Incumbent, bool) {
+    let (mut file, primary) = incumbent(id, score, &["ep-1"]);
+    file.tier_index = Some(tier_index);
+    (file, primary)
+}
+
+#[test]
+fn upgrade_above_archival_quality_is_refused() {
+    // Held at the archival tier; the candidate a tier above it would win the
+    // quality gate outright, and the cap is the only thing refusing it.
+    let subject = AdmissionSubject::new(episodes(&["ep-1"]), [incumbent_at_tier("file-1", 1, 100)]);
+    let verdict = evaluate_admission(
+        &subject,
+        CandidateFacts::new(Some(0), 0, 10_000),
+        &archival_capped(),
+    );
+
+    let rejection = verdict.rejection().expect("above archival must not land");
+    assert!(matches!(
+        rejection.reason,
+        AdmissionRejectionReason::AboveArchivalQuality {
+            candidate_tier_index: 0,
+            archival_tier_index: 1
+        }
+    ));
+    assert_eq!(
+        rejection.reason.reason_code(),
+        Some(crate::error_reasons::admission::ABOVE_ARCHIVAL_QUALITY)
+    );
+}
+
+#[test]
+fn upgrade_to_archival_quality_admits() {
+    let subject = AdmissionSubject::new(episodes(&["ep-1"]), [incumbent_at_tier("file-1", 2, 100)]);
+
+    assert!(
+        evaluate_admission(
+            &subject,
+            CandidateFacts::new(Some(1), 0, 10_000),
+            &archival_capped()
+        )
+        .is_admitted()
+    );
+}
+
+#[test]
+fn first_grab_above_archival_quality_admits() {
+    // Nothing held: the first grab may land above the archival quality.
+    let subject = AdmissionSubject::new(episodes(&["ep-1"]), []);
+
+    assert!(
+        evaluate_admission(
+            &subject,
+            CandidateFacts::new(Some(0), 0, 10_000),
+            &archival_capped()
+        )
+        .is_admitted()
+    );
+}
+
+#[test]
+fn manual_replacement_above_archival_quality_admits() {
+    let subject = AdmissionSubject::new(episodes(&["ep-1"]), [incumbent_at_tier("file-1", 1, 100)]);
+    let policy = AdmissionPolicy {
+        manual_override: true,
+        ..archival_capped()
+    };
+
+    assert!(
+        evaluate_admission(&subject, CandidateFacts::new(Some(0), 0, 10_000), &policy)
+            .is_admitted()
+    );
+}
+
+#[test]
+fn revision_win_above_archival_quality_admits() {
+    // Held above the archival tier; a PROPER of that same tier repairs the
+    // held file rather than chasing better quality, so it escapes the cap
+    // exactly as it escapes the upgrade guard.
+    let subject = AdmissionSubject::new(episodes(&["ep-1"]), [incumbent_at_tier("file-1", 0, 900)]);
+    let proper = CandidateFacts::new(Some(0), 1, 400).with_revision_policy(Some("group"), false);
+
+    assert!(evaluate_admission(&subject, proper, &archival_capped()).is_admitted());
+}
+
+#[test]
+fn pack_above_archival_quality_fills_missing_members_only() {
+    let candidate = CandidateFacts::new(Some(0), 0, 10_000);
+
+    // One member held at the archival tier, one missing: the missing member
+    // admits the pack, and the held member is not superseded.
+    let (held, primary) = incumbent_at_tier("file-1", 1, 100);
+    let subject =
+        AdmissionSubject::new(episodes(&["ep-1", "ep-2"]), [(held, primary)]).per_member();
+    let verdict = evaluate_admission(&subject, candidate, &archival_capped());
+    assert!(verdict.is_admitted(), "{verdict:?}");
+    assert!(verdict.superseded().is_empty(), "{verdict:?}");
+
+    // Every member held: nothing to fill, and the cap refuses the pack.
+    let (held, primary) = incumbent_at_tier("file-1", 1, 100);
+    let subject = AdmissionSubject::new(episodes(&["ep-1"]), [(held, primary)]).per_member();
+    let verdict = evaluate_admission(&subject, candidate, &archival_capped());
+    assert!(matches!(
+        verdict.rejection().map(|r| &r.reason),
+        Some(AdmissionRejectionReason::AboveArchivalQuality { .. })
+    ));
+}
+
+#[test]
+fn revision_win_from_another_tier_stays_under_the_archival_cap() {
+    // Without the tier step a revision decides across tiers. A PROPER in a
+    // tier above the archival quality, replacing a file at the archival
+    // tier, is better quality, not a repair, so the cap refuses it.
+    let subject = AdmissionSubject::new(episodes(&["ep-1"]), [incumbent_at_tier("file-1", 1, 900)]);
+    let proper = score_first(
+        CandidateFacts::new(Some(0), 1, 400).with_revision_policy(Some("group"), false),
+    );
+    let verdict = evaluate_admission(&subject, proper, &archival_capped());
+    assert_matches!(
+        rejection_reason(&verdict),
+        Some(AdmissionRejectionReason::AboveArchivalQuality {
+            candidate_tier_index: 0,
+            archival_tier_index: 1
+        })
+    );
+
+    // The same PROPER of the held tier still escapes it.
+    let subject = AdmissionSubject::new(episodes(&["ep-1"]), [incumbent_at_tier("file-1", 0, 900)]);
+    let proper = score_first(
+        CandidateFacts::new(Some(0), 1, 400).with_revision_policy(Some("group"), false),
+    );
+    assert!(evaluate_admission(&subject, proper, &archival_capped()).is_admitted());
+}
+
+#[test]
+fn pack_revision_from_another_tier_does_not_improve_a_held_member() {
+    let proper = score_first(
+        CandidateFacts::new(Some(0), 1, 400).with_revision_policy(Some("group"), false),
+    );
+    let (held, primary) = incumbent_at_tier("file-1", 1, 900);
+    let subject = AdmissionSubject::new(episodes(&["ep-1"]), [(held, primary)]).per_member();
+    let verdict = evaluate_admission(&subject, proper, &archival_capped());
+    assert!(!verdict.is_admitted(), "{verdict:?}");
+
+    let (held, primary) = incumbent_at_tier("file-1", 0, 900);
+    let subject = AdmissionSubject::new(episodes(&["ep-1"]), [(held, primary)]).per_member();
+    assert!(evaluate_admission(&subject, proper, &archival_capped()).is_admitted());
 }

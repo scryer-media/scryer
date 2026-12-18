@@ -29,8 +29,8 @@ use scryer_application::{
     NFO_WRITE_ON_IMPORT_MOVIE_KEY, NFO_WRITE_ON_IMPORT_SERIES_KEY,
     PLEXMATCH_WRITE_ON_IMPORT_ANIME_KEY, PLEXMATCH_WRITE_ON_IMPORT_SERIES_KEY,
     QUALITY_PROFILE_ID_KEY, RENAME_ENABLED_KEY, REQUEST_QUALITY_PROFILE_IDS_KEY,
-    SET_PERMISSIONS_LINUX_KEY, library_scan_file_full_path_key, library_scan_file_leaf_key,
-    library_scan_folder_full_path_key, library_scan_folder_leaf_key,
+    SERIES_MONITOR_SPECIALS_KEY, SET_PERMISSIONS_LINUX_KEY, library_scan_file_full_path_key,
+    library_scan_file_leaf_key, library_scan_folder_full_path_key, library_scan_folder_leaf_key,
 };
 use scryer_domain::{AppPermission, MediaFacet, NewDownloadClientConfig, NewIndexerConfig};
 use serde::{Serialize, de::DeserializeOwned};
@@ -815,7 +815,8 @@ fn record_series_setting_sample(
             .entry((session_id.to_string(), profile_id))
             .or_insert(0) += 1;
     }
-    if mapping.facet == MediaFacet::Anime
+    // Sonarr's season 0 monitored flag is what Monitor specials carries.
+    if mapping.facet != MediaFacet::Movie
         && let Some(season_zero) = series
             .seasons
             .iter()
@@ -1140,7 +1141,7 @@ fn push_monitor_specials_application(
     applications: &mut Vec<ExternalImportLibrarySettingApplicationPayload>,
     accumulator: &ExternalImportLibrarySettingAccumulator,
 ) {
-    if accumulator.facet != MediaFacet::Anime
+    if accumulator.facet == MediaFacet::Movie
         || accumulator.monitor_specials_total < EXTERNAL_IMPORT_DERIVED_SETTING_MIN_SAMPLE
     {
         return;
@@ -1498,7 +1499,11 @@ fn external_import_application_setting_key_name(
         ExternalImportLibrarySettingKey::RequestQualityProfileIds => {
             Some(REQUEST_QUALITY_PROFILE_IDS_KEY)
         }
-        ExternalImportLibrarySettingKey::MonitorSpecials => Some(ANIME_MONITOR_SPECIALS_KEY),
+        ExternalImportLibrarySettingKey::MonitorSpecials => match facet {
+            MediaFacet::Movie => None,
+            MediaFacet::Series => Some(SERIES_MONITOR_SPECIALS_KEY),
+            MediaFacet::Anime => Some(ANIME_MONITOR_SPECIALS_KEY),
+        },
         ExternalImportLibrarySettingKey::RenameTemplate
         | ExternalImportLibrarySettingKey::FolderTemplate
         | ExternalImportLibrarySettingKey::RequiredAudioLanguages => None,
@@ -2873,6 +2878,8 @@ async fn source_import_selections(
                 max_queries_per_minute: None,
                 max_requests_per_month: None,
                 max_grabs_per_month: None,
+                max_requests_per_day: None,
+                max_grabs_per_day: None,
                 is_enabled: true,
                 enable_interactive_search: false,
                 enable_auto_search: false,
@@ -4890,6 +4897,112 @@ mod tests {
         );
 
         let monitor_specials = find(ExternalImportLibrarySettingKey::MonitorSpecials);
+        assert_eq!(monitor_specials.value.bool_value, Some(true));
+    }
+
+    #[test]
+    fn external_import_setting_derivation_carries_sonarr_specials_for_series() {
+        let session_id = "source-session";
+        let library_id = "series-library";
+        let source_result = ExternalImportArrSourceWarmupResult {
+            source_key: "sonarr-main".into(),
+            kind: ExternalImportArrSourceKind::Sonarr,
+            base_url: "http://sonarr.local".into(),
+            version: Some("4.0.0".into()),
+            root_folders: Vec::new(),
+            title_root_paths: vec!["/srv/tv".into()],
+            naming_config: Some(ArrNamingConfig {
+                rename_enabled: Some(true),
+                replace_illegal_characters: Some(true),
+                colon_replacement_format: Some("dash".into()),
+                standard_format: Some("{Series Title} - S{season:00}E{episode:00}".into()),
+                folder_format: Some("{Series Title} ({Release Year})".into()),
+                season_folder_format: None,
+                specials_folder_format: None,
+            }),
+            media_management_config: Some(ArrMediaManagementConfig {
+                set_permissions_linux: Some(true),
+                chmod_folder: Some("775".into()),
+                chown_group: Some("media".into()),
+            }),
+            metadata_providers: vec![ArrMetadataProvider {
+                id: 1,
+                name: "Kodi".into(),
+                implementation: "XbmcMetadata".into(),
+                enable: true,
+                fields: HashMap::from([
+                    ("seriesMetadata".into(), Value::Bool(true)),
+                    ("episodeMetadata".into(), Value::Bool(true)),
+                ]),
+            }],
+            quality_profiles: vec![ArrQualityProfile {
+                id: 7,
+                name: "HD 1080p".into(),
+                language: None,
+            }],
+            signal_warnings: Vec::new(),
+            file_evidence_direct: 0,
+            file_evidence_from_history: 0,
+            file_evidence_partial: false,
+            download_clients: Vec::new(),
+            indexers: Vec::new(),
+        };
+        let source_results = BTreeMap::from([(session_id.to_string(), source_result)]);
+        let mappings = HashMap::from([(
+            super::mapping_key(session_id, "sonarr-main", "/srv/tv"),
+            ResolvedSourceMapping {
+                library_id: library_id.into(),
+                source_warmup_session_id: Some(session_id.into()),
+                arr_root_path: "/srv/tv".into(),
+                scryer_root_path: "/media/tv".into(),
+                facet: MediaFacet::Series,
+            },
+        )]);
+        let mut accumulators =
+            build_external_import_library_setting_accumulators(&source_results, &mappings);
+        let mapping = mappings.values().next().expect("mapping");
+        for id in 1..=3 {
+            record_series_setting_sample(
+                &mut accumulators,
+                mapping,
+                &ArrSeries {
+                    id,
+                    root_folder_path: "/srv/tv".into(),
+                    path: Some(format!("/srv/tv/Show {id}")),
+                    tvdb_id: Some(format!("10{id}")),
+                    monitored: true,
+                    quality_profile_id: Some(7),
+                    series_type: Some("standard".into()),
+                    season_folder: Some(true),
+                    monitor_new_items: Some("all".into()),
+                    original_language: Some("Japanese".into()),
+                    tags: Vec::new(),
+                    seasons: vec![ArrSeriesSeason {
+                        season_number: 0,
+                        monitored: true,
+                    }],
+                    statistics: ArrSeriesStatistics::default(),
+                },
+            );
+        }
+        let catalog_profiles = vec![QualityProfile {
+            id: "hd-1080p".into(),
+            name: "HD 1080p".into(),
+            criteria: QualityProfileCriteria::default(),
+        }];
+
+        let applications = derive_external_import_library_setting_applications(
+            &accumulators,
+            &source_results,
+            &catalog_profiles,
+        );
+
+        let monitor_specials = applications
+            .iter()
+            .find(|application| {
+                application.setting == ExternalImportLibrarySettingKey::MonitorSpecials
+            })
+            .expect("series libraries derive Monitor specials from Sonarr's season 0");
         assert_eq!(monitor_specials.value.bool_value, Some(true));
     }
 

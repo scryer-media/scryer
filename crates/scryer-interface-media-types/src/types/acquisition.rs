@@ -497,6 +497,10 @@ pub struct IndexerConfigPayload {
     pub max_requests_per_month: Option<Long>,
     /// Maximum Scryer-initiated grabs reserved in a UTC calendar month; null means unlimited.
     pub max_grabs_per_month: Option<Long>,
+    /// Maximum Scryer-observed requests per UTC calendar day; null means unlimited.
+    pub max_requests_per_day: Option<Long>,
+    /// Maximum Scryer-initiated grabs reserved in a UTC calendar day; null means unlimited.
+    pub max_grabs_per_day: Option<Long>,
     /// UTC time until which the indexer is disabled, or null when not disabled.
     pub disabled_until: Option<DateTime<Utc>>,
     /// UTC time until which the indexer is cooling down after asking Scryer to
@@ -1112,6 +1116,10 @@ pub struct CreateIndexerConfigInput {
     pub max_requests_per_month: Option<Long>,
     /// Monthly grab limit; at least 1, or null for unlimited.
     pub max_grabs_per_month: Option<Long>,
+    /// Request limit per UTC calendar day; at least 1, or null for unlimited.
+    pub max_requests_per_day: Option<Long>,
+    /// Grab limit per UTC calendar day; at least 1, or null for unlimited.
+    pub max_grabs_per_day: Option<Long>,
     /// Whether the indexer is enabled.
     pub is_enabled: Option<bool>,
     /// Whether interactive searches use this indexer.
@@ -1151,6 +1159,10 @@ pub struct UpdateIndexerConfigInput {
     pub max_requests_per_month: MaybeUndefined<Long>,
     /// Grab limit per UTC calendar month: omission preserves it, null clears it.
     pub max_grabs_per_month: MaybeUndefined<Long>,
+    /// Request limit per UTC calendar day: omission preserves it, null clears it.
+    pub max_requests_per_day: MaybeUndefined<Long>,
+    /// Grab limit per UTC calendar day: omission preserves it, null clears it.
+    pub max_grabs_per_day: MaybeUndefined<Long>,
     /// Replacement enabled state; omission preserves it.
     pub is_enabled: Option<bool>,
     /// Replacement interactive-search state; omission preserves it.

@@ -774,6 +774,8 @@ pub fn from_indexer_config_with_fields(
         max_queries_per_minute: config.max_queries_per_minute,
         max_requests_per_month: config.max_requests_per_month.map(Long),
         max_grabs_per_month: config.max_grabs_per_month.map(Long),
+        max_requests_per_day: config.max_requests_per_day.map(Long),
+        max_grabs_per_day: config.max_grabs_per_day.map(Long),
         disabled_until: config.disabled_until,
         rate_limited_until,
         is_enabled: config.is_enabled,
@@ -949,6 +951,7 @@ pub fn from_provider_type(
             .map(plugin_config_field_payload)
             .collect(),
         dynamic_config_trigger_keys: Vec::new(),
+        host_fs_required: false,
     }
 }
 

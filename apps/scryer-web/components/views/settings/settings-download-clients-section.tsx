@@ -40,7 +40,7 @@ import {
   defaultDownloadClientConfigValuesForFields,
   downloadClientConfigFieldValue,
   isBetaDownloadClientType,
-  isHostlessDownloadClientType,
+  isHostlessDownloadClient,
   localizedDownloadClientConfigFields,
   supportsRoutingSeedingProfile,
 } from "@/lib/utils/download-clients";
@@ -629,7 +629,10 @@ export function SettingsDownloadClientsSection({
     selectedConfigFields,
     t,
   );
-  const isHostless = isHostlessDownloadClientType(normalizedClientType);
+  const isHostless = isHostlessDownloadClient(
+    normalizedClientType,
+    downloadClientTypeOptions,
+  );
   const selectedFieldKeys = new Set(
     selectedConfigFields.map((field) => field.key),
   );

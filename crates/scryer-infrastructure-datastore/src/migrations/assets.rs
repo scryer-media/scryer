@@ -716,11 +716,14 @@ mod tests {
     #[test]
     fn indexer_monthly_quota_migration_is_registered_for_both_engines() {
         let bundle = compile_source_bundle(&source_db_root()).expect("compile migration catalog");
-        for (version, name) in [(347, "0347_indexer_monthly_quotas.sql")] {
+        for (version, name) in [
+            (347, "0347_indexer_monthly_quotas.sql"),
+            (385, "0385_indexer_daily_quotas.sql"),
+        ] {
             let migration = bundle
                 .catalog
                 .find_migration(version)
-                .expect("monthly quota migration must be registered");
+                .expect("indexer quota migration must be registered");
             for (engine, prefix) in [
                 (EngineScope::Sqlite, "migrations"),
                 (EngineScope::Postgres, "postgres/migrations"),
