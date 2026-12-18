@@ -68,30 +68,6 @@ export type EpisodeRowAvailabilityPill = {
   muted: boolean;
 };
 
-export function episodeAvailabilityPill(
-  availability: EpisodeMediaAvailability,
-  translate: (key: string) => string,
-): EpisodeAvailabilityPill | null {
-  switch (availability.state) {
-    case "AVAILABLE":
-      return {
-        tone: "positive",
-        label:
-          availability.primaryQualityLabel || translate("episode.fileOnDisk"),
-      };
-    case "PENDING_SCAN":
-      return { tone: "warning", label: translate("mediaFile.pendingScan") };
-    case "REVIEW_REQUIRED":
-      return { tone: "warning", label: translate("mediaFile.reviewRequired") };
-    case "SCAN_FAILED":
-      return { tone: "negative", label: translate("mediaFile.scanFailed") };
-    case "MISSING":
-      return { tone: "warning", label: translate("episode.missing") };
-    case "UNMONITORED":
-      return null;
-  }
-}
-
 /**
  * The first badge of an episode row, in the colours of the library's episode
  * bar: red is missing, blue is still to air.
