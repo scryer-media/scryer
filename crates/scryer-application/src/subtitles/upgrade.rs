@@ -293,7 +293,8 @@ async fn unedited_version(path: &Path, recorded_hash: &str) -> Option<(String, u
         return None;
     }
     let before = crate::location::resolution::file_version(path).await.ok()?;
-    let bytes = Disk::process().read(path).await.ok()?;
+    // A link or an oversized file counts as edited.
+    let bytes = crate::subtitles::manual::read_subtitle(path).await.ok()?;
     if subtitle_content_hash(&bytes) != recorded_hash {
         return None;
     }

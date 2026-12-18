@@ -3323,7 +3323,8 @@ async fn record_subtitle_upgrade_candidate(
     if due_at >= expires_at {
         return;
     }
-    let bytes = match crate::disk::Disk::process().read(path.to_path_buf()).await {
+    // A link or an oversized file is not watched.
+    let bytes = match crate::subtitles::manual::read_subtitle(path).await {
         Ok(bytes) => bytes,
         Err(error) => {
             warn!(%error, path = %path.display(), "subtitle kept out of upgrades: it could not be read back");
@@ -3721,7 +3722,17 @@ async fn upgrade_subtitle_download(
     // No provider search or download is spent while the old subtitle could
     // not go to the recycle bin.
     let old_path = stored_path_to_path_buf(&download.file_path);
-    let Some((root, config)) = pass.usable_bin(app, title, &old_path).await? else {
+    // A subtitle under no library root has no recycle bin, and never will
+    // while it stays there: it is never upgraded.
+    let usable = match pass.usable_bin(app, title, &old_path).await {
+        Err(error)
+            if error.validation_reason() == Some(crate::delete_refusal::PATH_OUTSIDE_ROOTS) =>
+        {
+            return Ok(SubtitleUpgradeStep::Drop);
+        }
+        usable => usable?,
+    };
+    let Some((root, config)) = usable else {
         return Ok(SubtitleUpgradeStep::Later);
     };
     let file_path = stored_path_to_path_buf(&mf.file_path);
@@ -3980,10 +3991,8 @@ async fn next_upgrade_row(
     if due_at >= expires_at {
         return None;
     }
-    let bytes = crate::disk::Disk::process()
-        .read(path.to_path_buf())
-        .await
-        .ok()?;
+    // A link or an oversized file is not watched.
+    let bytes = crate::subtitles::manual::read_subtitle(path).await.ok()?;
     Some(upgrade::SubtitleUpgradeRow {
         subtitle_download_id: record.id.clone(),
         media_file_id: record.media_file_id.clone(),
