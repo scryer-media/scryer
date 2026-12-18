@@ -265,7 +265,11 @@ impl SubtitleMutations {
             .start_subtitle_missing_search(
                 &actor,
                 input.media_file_ids.into_iter().map(String::from).collect(),
-                input.facets.into_iter().map(|facet| facet.into_domain()).collect(),
+                input
+                    .facets
+                    .into_iter()
+                    .map(|facet| facet.into_domain())
+                    .collect(),
                 input.library_ids.into_iter().map(String::from).collect(),
             )
             .await

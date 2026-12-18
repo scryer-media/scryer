@@ -268,7 +268,8 @@ impl AppUseCase {
             // A selected file must be on the list, in a library the actor
             // manages subtitles in.
             let allowed = libraries.iter().collect::<HashSet<_>>();
-            if rows.len() != ids.len() || rows.iter().any(|row| !allowed.contains(&row.library_id)) {
+            if rows.len() != ids.len() || rows.iter().any(|row| !allowed.contains(&row.library_id))
+            {
                 return Err(AppError::validation_refused(
                     reasons::BATCH_SELECTION_INVALID,
                     "Select between one and 1000 files missing a subtitle in libraries you manage",
@@ -522,8 +523,7 @@ impl AppUseCase {
         let mut search = AutomaticSubtitleSearch {
             settings: Some(self.subtitle_settings().await?),
             profiles: Some(
-                crate::subtitles::missing::SubtitleProfileResolver::load(self, &title_ids)
-                    .await?,
+                crate::subtitles::missing::SubtitleProfileResolver::load(self, &title_ids).await?,
             ),
             ..Default::default()
         };
@@ -553,8 +553,11 @@ impl AppUseCase {
                 Ok(item) => item,
                 Err(error) => ItemResult::failed(id, error),
             });
-            run.progress_json = Some(serde_json::json!({"kind": kind, "status": "running", "phase": "running",
-                "completed": results.len(), "total": total, "items": results}).to_string());
+            run.progress_json = Some(
+                serde_json::json!({"kind": kind, "status": "running", "phase": "running",
+                "completed": results.len(), "total": total, "items": results})
+                .to_string(),
+            );
             run.updated_at = Utc::now();
             // A cancel or pause in effect holds over the work's own write.
             run.status = self

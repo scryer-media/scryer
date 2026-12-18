@@ -4736,7 +4736,11 @@ async fn monitor_snapshot_titles_past_the_activity_cap_are_marked_for_the_missin
         .map(|(id, _)| id)
         .collect::<HashSet<_>>();
     assert_eq!(announced.len(), 200, "the activity cap holds");
-    assert_eq!(marked.len(), count - 200, "every title past the cap is marked");
+    assert_eq!(
+        marked.len(),
+        count - 200,
+        "every title past the cap is marked"
+    );
     assert!(marked.is_disjoint(&announced));
     assert_eq!(
         marked.union(&announced).cloned().collect::<HashSet<_>>(),

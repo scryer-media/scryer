@@ -1,12 +1,14 @@
 use super::*;
 use chrono::TimeZone;
-use scryer_application::{MediaFileRepository, SubtitleDownloadRepository, SubtitleWantedRepository};
 use scryer_application::subtitles::SubtitleSearchBackoff;
 use scryer_application::subtitles::profiles::{
     SubtitleAudioCondition, SubtitleLanguageProfile, SubtitleProfileCutoff, SubtitleProfileItem,
 };
 use scryer_application::subtitles::search_backoff::wanted_languages_key;
 use scryer_application::subtitles::wanted::{SubtitleHearingImpaired, SubtitleLanguagePref};
+use scryer_application::{
+    MediaFileRepository, SubtitleDownloadRepository, SubtitleWantedRepository,
+};
 use scryer_infrastructure_library::media::libraries::state_store::SubtitleWantedStore;
 
 /// A movie with one file and a default profile that wants English, over the
@@ -137,7 +139,11 @@ async fn a_backoff_with_nanoseconds_is_stored_once() {
             .unwrap(),
         0
     );
-    assert_eq!(stored_rows(&ctx, &title.id).await, written, "nothing rewritten");
+    assert_eq!(
+        stored_rows(&ctx, &title.id).await,
+        written,
+        "nothing rewritten"
+    );
 
     let row = SubtitleWantedStore::new(ctx.db.datastore())
         .list_subtitle_missing_for_titles(&ids)
@@ -147,7 +153,10 @@ async fn a_backoff_with_nanoseconds_is_stored_once() {
     let retry_after = chrono::DateTime::parse_from_rfc3339(&backoff.retry_after)
         .unwrap()
         .with_timezone(&Utc);
-    assert!(row.due_at >= retry_after, "never due before the backoff ends");
+    assert!(
+        row.due_at >= retry_after,
+        "never due before the backoff ends"
+    );
     assert_eq!(row.due_at.timestamp_subsec_nanos(), 0);
 }
 
@@ -216,7 +225,12 @@ async fn a_marked_title_is_worked_out_and_its_mark_cleared() {
 }
 
 /// Adds a title with one file to the list's fixtures.
-async fn add_missing_title(ctx: &TestContext, name: &str, facet: MediaFacet, monitored: bool) -> String {
+async fn add_missing_title(
+    ctx: &TestContext,
+    name: &str,
+    facet: MediaFacet,
+    monitored: bool,
+) -> String {
     let title = create_catalog_title(ctx, name, facet, vec![], vec![], monitored).await;
     ctx.media_files
         .insert_media_file(&InsertMediaFileInput {
@@ -270,7 +284,13 @@ async fn the_wanted_page_pages_monitored_files_by_library_and_title() {
         std::iter::once("Series Fixture").chain(movies).collect()
     };
     assert_eq!(names, expected, "unmonitored files stay off the page");
-    assert_eq!(ctx.app.count_subtitle_missing(&admin, &[], &[]).await.unwrap(), 4);
+    assert_eq!(
+        ctx.app
+            .count_subtitle_missing(&admin, &[], &[])
+            .await
+            .unwrap(),
+        4
+    );
 
     let series = ctx
         .app
@@ -293,7 +313,10 @@ async fn the_wanted_page_pages_monitored_files_by_library_and_title() {
         .list_subtitle_missing_page(&admin, &[], &[], Some("not-a-cursor"), 2)
         .await
         .unwrap_err();
-    assert_eq!(error.validation_reason(), Some("SUBTITLES_MISSING_CURSOR_INVALID"));
+    assert_eq!(
+        error.validation_reason(),
+        Some("SUBTITLES_MISSING_CURSOR_INVALID")
+    );
 
     let mut viewer = User::new_admin("subtitle-wanted-viewer");
     viewer.authorization = scryer_domain::UserAuthorization {
@@ -306,5 +329,11 @@ async fn the_wanted_page_pages_monitored_files_by_library_and_title() {
         .await
         .unwrap();
     assert!(none.rows.is_empty());
-    assert_eq!(ctx.app.count_subtitle_missing(&viewer, &[], &[]).await.unwrap(), 0);
+    assert_eq!(
+        ctx.app
+            .count_subtitle_missing(&viewer, &[], &[])
+            .await
+            .unwrap(),
+        0
+    );
 }

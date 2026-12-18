@@ -4432,13 +4432,8 @@ impl SubtitleDownloadRepository for SubtitleDownloadStore {
             return Ok(Vec::new());
         }
         let exec = self.datastore.read_exec();
-        let (paths, per_statement) = id_list_statements(
-            file_paths,
-            1,
-            0,
-            max_binds(&exec),
-            SEARCH_BACKOFF_ID_CHUNK,
-        );
+        let (paths, per_statement) =
+            id_list_statements(file_paths, 1, 0, max_binds(&exec), SEARCH_BACKOFF_ID_CHUNK);
         let mut downloads = Vec::new();
         for chunk in paths.chunks(per_statement) {
             let sql = format!(
