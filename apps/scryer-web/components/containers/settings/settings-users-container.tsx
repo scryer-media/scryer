@@ -11,6 +11,7 @@ import {
   PermissionGroupsContainer,
   usePermissionGroups,
 } from "@/components/containers/settings/permission-groups-container";
+import { OidcClaimLinkControl } from "@/components/containers/settings/oidc-claim-link-control";
 import { SettingsUsersSection } from "@/components/views/settings/settings-users-section";
 import {
   createUserMutation,
@@ -26,6 +27,7 @@ import {
   librariesQuery,
   securitySettingsQuery,
   settingsUsersQuery,
+  singleSignOnSignInQuery,
 } from "@/lib/graphql/queries";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useClient } from "urql";
@@ -74,6 +76,25 @@ export function SettingsUsersContainer() {
   const setGlobalStatus = useGlobalStatus();
   const t = useTranslate();
   const client = useClient();
+  const [singleSignOnConfigured, setSingleSignOnConfigured] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    void client
+      .query<{ singleSignOnSignIn?: { displayName: string } | null }>(
+        singleSignOnSignInQuery,
+        {},
+      )
+      .toPromise()
+      .then(({ data }) => {
+        if (!cancelled) setSingleSignOnConfigured(Boolean(data?.singleSignOnSignIn));
+      })
+      .catch(() => {
+        // Claim links stay hidden when this cannot load.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
   const { user: currentUser } = useAuth();
   const canManageLists = hasAppPermission(
     currentUser,
@@ -579,6 +600,17 @@ export function SettingsUsersContainer() {
   return (
     <>
       <SettingsUsersSection
+        renderOidcClaimLink={
+          singleSignOnConfigured
+            ? (user) =>
+                user.isDefaultAdmin ? null : (
+                  <OidcClaimLinkControl
+                    userId={user.id}
+                    username={user.username}
+                  />
+                )
+            : undefined
+        }
         settingsUsers={settingsUsers}
         libraries={libraries}
         externalAccountInvitesPanel={

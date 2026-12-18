@@ -114,9 +114,14 @@ function providerConnectionLabel(
   return connection.displayName;
 }
 
+/** An invite to a media server account; single sign-on links are not invites. */
+type ExternalAccountInvite = LinkedAccount & {
+  provider: ExternalAccountProvider;
+};
+
 function inviteConnectionLabel(
   settings: ExternalAuthRuntimeSettings,
-  invite: LinkedAccount,
+  invite: ExternalAccountInvite,
 ): string {
   const connection = providerConnections(settings, invite.provider).find(
     (candidate) => candidate.id === invite.connectionId,
@@ -439,7 +444,9 @@ export function ExternalAccountInvitesPanel({
     externalInviteDraft.providerUserId.trim().length === 0;
   const usersById = new Map(users.map((user) => [user.id, user.username]));
   const sortedInvites = invites
-    .filter((invite) => isVisibleExternalAccountProvider(invite.provider))
+    .filter((invite): invite is ExternalAccountInvite =>
+      isVisibleExternalAccountProvider(invite.provider),
+    )
     .sort((left, right) => {
       const rightTime = new Date(right.createdAt).getTime();
       const leftTime = new Date(left.createdAt).getTime();

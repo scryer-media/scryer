@@ -7123,3 +7123,40 @@ export const titleArtworkChoicesQuery = `query TitleArtworkChoices($titleId: ID!
     hasChoice
   }
 }`;
+
+export const singleSignOnSignInQuery = `query SingleSignOnSignIn {
+  singleSignOnSignIn {
+    displayName
+  }
+}`;
+
+export const OIDC_PROVIDER_FIELDS = `
+    id
+    displayName
+    enabled
+    issuer
+    clientId
+    clientSecretSet
+    groupsClaim
+    requiredGroup
+    addNewUsers
+    caCertificatePem
+    requireSecondFactor
+    callbackUrl
+    startingGroupIds
+    mappings {
+      providerGroup
+      groupId
+    }`;
+
+export const oidcSettingsQuery = `query OidcSettings {
+  oidcSettings {
+    callbackUrl
+    provider {${OIDC_PROVIDER_FIELDS}
+    }
+  }
+}`;
+
+export const singleSignOnSignOutUrlQuery = `query SingleSignOnSignOutUrl {
+  singleSignOnSignOutUrl
+}`;

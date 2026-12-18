@@ -65,6 +65,7 @@ type SettingsSecuritySectionProps = {
   /** Who can reach Scryer, its public URL and trusted proxies. */
   networkPanel: React.ReactNode;
   oauthApplicationsPanel: React.ReactNode;
+  singleSignOnPanel?: React.ReactNode;
 };
 
 export function SettingsSecuritySection({
@@ -111,6 +112,7 @@ export function SettingsSecuritySection({
   canManageLocalTrust,
   networkPanel,
   oauthApplicationsPanel,
+  singleSignOnPanel,
 }: SettingsSecuritySectionProps) {
   const t = useTranslate();
   const busy = loading || confirmBusy || saveBusy;
@@ -471,6 +473,7 @@ export function SettingsSecuritySection({
         ) : null}
 
         {networkPanel}
+        {singleSignOnPanel}
         {oauthApplicationsPanel}
       </div>
 

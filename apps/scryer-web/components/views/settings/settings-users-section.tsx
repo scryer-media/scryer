@@ -121,6 +121,9 @@ type SettingsUsersSectionProps = {
   setUserLoginEnabled: (user: UserRecord) => Promise<void> | void;
   deleteUser: (user: UserRecord) => Promise<void> | void;
   resetUserMfa: (user: UserRecord) => Promise<void> | void;
+  /** The single sign-on claim link control for a user, when single
+   *  sign-on is set up. */
+  renderOidcClaimLink?: (user: UserRecord) => React.ReactNode;
 };
 
 function CollapsiblePermissionSection({
@@ -221,6 +224,11 @@ function UserGroupsEditor({
             <span
               key={membership.groupId}
               title={t("settings.groups.ssoManaged")}
+              id={selectorId(
+                "settings-user-sso-group",
+                user.username,
+                membership.groupName,
+              )}
               data-ui="settings-user-sso-group"
               className="inline-flex items-center rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-xs text-[var(--scry-muted2)]"
             >
@@ -378,6 +386,7 @@ export function SettingsUsersSection({
   setUserLoginEnabled,
   deleteUser,
   resetUserMfa,
+  renderOidcClaimLink,
   externalAccountInvitesPanel,
   memberListPoliciesPanel,
   permissionGroupsPanel,
@@ -585,6 +594,7 @@ export function SettingsUsersSection({
                                 void setUserGroups(user, groupIds)
                               }
                             />
+                            {renderOidcClaimLink?.(user)}
                             <UserPermissionSources
                               user={user}
                               libraries={libraries}

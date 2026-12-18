@@ -10,6 +10,7 @@ import {
   LIFECYCLE_RULE_SET_DETAIL_FIELDS,
   LIFECYCLE_RULE_SET_FIELDS,
   MEDIA_SERVER_CONNECTION_FIELDS,
+  OIDC_PROVIDER_FIELDS,
   POST_PROCESSING_SCRIPT_FIELDS,
   PROVIDER_CONFIG_VALUE_FIELDS,
   RELEASE_SEARCH_RESULT_FIELDS,
@@ -3982,5 +3983,60 @@ export const setTitleArtworkMutation = `mutation SetTitleArtwork($input: SetTitl
 export const clearTitleArtworkChoiceMutation = `mutation ClearTitleArtworkChoice($input: ClearTitleArtworkChoiceInput!) {
   clearTitleArtworkChoice(input: $input) {
     id
+  }
+}`;
+
+export const saveOidcProviderMutation = `mutation SaveOidcProvider($input: SaveOidcProviderInput!) {
+  saveOidcProvider(input: $input) {${OIDC_PROVIDER_FIELDS}
+  }
+}`;
+
+export const testOidcProviderMutation = `mutation TestOidcProvider($input: SaveOidcProviderInput!) {
+  testOidcProvider(input: $input) {
+    ok
+    failedStep
+    reason
+    message
+  }
+}`;
+
+export const addOidcGroupMappingMutation = `mutation AddOidcGroupMapping($input: OidcGroupMappingInput!) {
+  addOidcGroupMapping(input: $input) {${OIDC_PROVIDER_FIELDS}
+  }
+}`;
+
+export const removeOidcGroupMappingMutation = `mutation RemoveOidcGroupMapping($input: OidcGroupMappingInput!) {
+  removeOidcGroupMapping(input: $input) {${OIDC_PROVIDER_FIELDS}
+  }
+}`;
+
+export const deleteOidcProviderMutation = `mutation DeleteOidcProvider {
+  deleteOidcProvider
+}`;
+
+export const createOidcClaimLinkMutation = `mutation CreateOidcClaimLink($userId: ID!) {
+  createOidcClaimLink(userId: $userId) {
+    url
+    expiresAt
+  }
+}`;
+
+export const completeOidcSignInMutation = `mutation CompleteOidcSignIn($input: CompleteOidcSignInInput!) {
+  completeOidcSignIn(input: $input) {
+${LOGIN_PAYLOAD_FIELDS}
+  }
+}`;
+
+export const startOidcLinkMutation = `mutation StartOidcLink {
+  startOidcLink
+}`;
+
+export const startOidcStepUpMutation = `mutation StartOidcStepUp($returnTo: String) {
+  startOidcStepUp(returnTo: $returnTo)
+}`;
+
+export const completeOidcStepUpMutation = `mutation CompleteOidcStepUp($code: String!) {
+  completeOidcStepUp(code: $code) {
+${LOGIN_PAYLOAD_FIELDS}
   }
 }`;

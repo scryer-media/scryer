@@ -1582,6 +1582,8 @@ function AuthenticatedHomePage({
     settingsStepUpBlocksContent,
     handleCancelSettingsStepUp,
     handleSettingsStepUpSubmit,
+    singleSignOnName,
+    handleSettingsStepUpWithProvider,
   } = useConfigStepUp({
     authToken,
     initialMfaRequireConfigStepUp: mfaRequireConfigStepUp,
@@ -1979,6 +1981,21 @@ function AuthenticatedHomePage({
                                 onSubmit={handleSettingsStepUpSubmit}
                                 onCancel={handleCancelSettingsStepUp}
                               />
+                              {singleSignOnName ? (
+                                <Button
+                                  id="settings-mfa-step-up-oidc"
+                                  type="button"
+                                  variant="secondary"
+                                  disabled={settingsStepUpBusy}
+                                  onClick={() =>
+                                    void handleSettingsStepUpWithProvider()
+                                  }
+                                >
+                                  {t("sso.confirmWith", {
+                                    name: singleSignOnName,
+                                  })}
+                                </Button>
+                              ) : null}
                               {settingsStepUpError ? (
                                 <p
                                   id="settings-mfa-step-up-error"

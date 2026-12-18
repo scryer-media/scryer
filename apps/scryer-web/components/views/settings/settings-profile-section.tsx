@@ -151,6 +151,9 @@ type Props = {
   onSubmitEmbyLink: (event: FormEvent<HTMLFormElement>) => void;
   onSubmitPlexLink: (event: FormEvent<HTMLFormElement>) => void;
   onUnlinkExternalAccount: (id: string) => void;
+  singleSignOnName?: string | null;
+  oidcLinkBusy?: boolean;
+  onStartOidcLink?: () => void;
 };
 
 function formatTimestamp(
@@ -318,6 +321,9 @@ export function SettingsProfileSection({
   onSubmitEmbyLink,
   onSubmitPlexLink,
   onUnlinkExternalAccount,
+  singleSignOnName = null,
+  oidcLinkBusy = false,
+  onStartOidcLink,
 }: Props) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
@@ -375,9 +381,18 @@ export function SettingsProfileSection({
   const selectedLinkConnection = selectedLinkConnections.find(
     (connection) => connection.id === linkAccountConnectionId,
   );
-  const visibleLinkedAccounts = linkedAccounts.filter((account) =>
-    isVisibleExternalAccountProvider(account.provider),
+  const visibleLinkedAccounts = linkedAccounts.filter(
+    (account) =>
+      account.provider === "OIDC" ||
+      isVisibleExternalAccountProvider(account.provider),
   );
+  const oidcLinked = linkedAccounts.some(
+    (account) => account.provider === "OIDC",
+  );
+  const accountProviderLabel = (account: LinkedAccount) =>
+    account.provider === "OIDC"
+      ? (singleSignOnName ?? t("sso.title"))
+      : providerLabel(account.provider);
   const canSubmitJellyfinLink = canSubmitJellyfinLinkDraft({
     connectionId: linkAccountConnectionId,
     username: linkAccountUsername,
@@ -1041,6 +1056,18 @@ export function SettingsProfileSection({
                 {t("profile.linkPlexAccount")}
               </Button>
             ) : null}
+            {singleSignOnName && !oidcLinked && onStartOidcLink ? (
+              <Button
+                id="settings-profile-link-oidc-start"
+                type="button"
+                variant="outline"
+                onClick={onStartOidcLink}
+                disabled={oidcLinkBusy}
+              >
+                {oidcLinkBusy ? <LoadingMark className="mr-2 h-4 w-4" /> : null}
+                {t("sso.linkWith", { name: singleSignOnName })}
+              </Button>
+            ) : null}
           </div>
         </div>
 
@@ -1410,15 +1437,17 @@ export function SettingsProfileSection({
                   <LinkedAccountAvatar account={account} />
                   <div className="min-w-0 space-y-1">
                     <div className="truncate font-medium text-[var(--scry-ink2)]">
-                      {providerLabel(account.provider)} ·{" "}
+                      {accountProviderLabel(account)} ·{" "}
                       {account.displayName || account.username}
                     </div>
-                    <div className={PROFILE_MUTED_TEXT_CLASS}>
-                      {t("profile.linkedAccountConnection")}:{" "}
-                      {linkedAccountConnectionLabels[
-                        `${account.provider}:${account.connectionId}`
-                      ] ?? t("profile.linkedAccountUnknownConnection")}
-                    </div>
+                    {account.provider === "OIDC" ? null : (
+                      <div className={PROFILE_MUTED_TEXT_CLASS}>
+                        {t("profile.linkedAccountConnection")}:{" "}
+                        {linkedAccountConnectionLabels[
+                          `${account.provider}:${account.connectionId}`
+                        ] ?? t("profile.linkedAccountUnknownConnection")}
+                      </div>
+                    )}
                     <div className={PROFILE_MUTED_TEXT_CLASS}>
                       {t("profile.linkedAccountStatus")}: {account.status}
                     </div>

@@ -4,8 +4,18 @@ import {
   backendClient,
   MFA_STEP_UP_REQUIRED_EVENT,
 } from "@/lib/graphql/urql-client";
-import { authRuntimeStateQuery } from "@/lib/graphql/queries";
-import { mfaVerifyStepUpMutation } from "@/lib/graphql/mutations";
+import {
+  authRuntimeStateQuery,
+  singleSignOnSignInQuery,
+} from "@/lib/graphql/queries";
+import {
+  completeOidcStepUpMutation,
+  mfaVerifyStepUpMutation,
+  startOidcStepUpMutation,
+} from "@/lib/graphql/mutations";
+import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
+import { getRuntimeBackendUrl } from "@/lib/runtime-config";
+import { oidcRefusalKey } from "@/lib/utils/oidc-refusal-keys";
 import { useSettingsSubscription } from "@/lib/hooks/use-settings-subscription";
 import { scheduleAfterFirstPaint } from "@/lib/utils/scheduling";
 import { decodeJwtPayload, jwtDateClaimToMillis } from "@/lib/utils/jwt";
@@ -21,6 +31,28 @@ import type {
 } from "@/components/root/types";
 
 const CONFIG_STEP_UP_EXPIRY_LEEWAY_MS = 1_000;
+
+/** The confirmation code or refusal the single sign-on callback left in the
+ *  address, removed from it once read. */
+function takeSingleSignOnStepUpResult(): {
+  code: string | null;
+  refusal: string | null;
+} {
+  if (typeof window === "undefined") return { code: null, refusal: null };
+  const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const query = new URLSearchParams(window.location.search);
+  const code = fragment.get("oidc_step_up");
+  const refusal = query.get("oidc_error");
+  if (!code && !refusal) return { code: null, refusal: null };
+  query.delete("oidc_error");
+  const search = query.toString();
+  window.history.replaceState(
+    window.history.state,
+    "",
+    `${window.location.pathname}${search ? `?${search}` : ""}`,
+  );
+  return { code, refusal };
+}
 
 function configStepUpExpiresAt(token: string | null): number | null {
   if (!token) {
@@ -76,6 +108,10 @@ export function useConfigStepUp({
     null,
   );
   const [settingsStepUpForced, setSettingsStepUpForced] = useState(false);
+  const [singleSignOnName, setSingleSignOnName] = useState<string | null>(
+    null,
+  );
+  const singleSignOnResultRead = useRef(false);
 
   const refreshConfigStepUpPolicy = useCallback(
     async (options?: { force?: boolean }) => {
@@ -270,6 +306,96 @@ export function useConfigStepUp({
   ]);
 
   useEffect(() => {
+    if (!settingsStepUpOpen || singleSignOnName !== null) {
+      return;
+    }
+    let cancelled = false;
+    void backendClient
+      .query<{ singleSignOnSignIn?: { displayName: string } | null }>(
+        singleSignOnSignInQuery,
+        {},
+      )
+      .toPromise()
+      .then(({ data }) => {
+        if (!cancelled) {
+          setSingleSignOnName(data?.singleSignOnSignIn?.displayName ?? null);
+        }
+      })
+      .catch(() => {
+        // Confirming with the provider stays hidden when this cannot load.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [settingsStepUpOpen, singleSignOnName]);
+
+  const handleSettingsStepUpWithProvider = useCallback(async () => {
+    setSettingsStepUpBusy(true);
+    setSettingsStepUpError(null);
+    try {
+      const returnTo = `${window.location.pathname}${window.location.search}`;
+      const { data, error } = await backendClient
+        .mutation<{ startOidcStepUp?: string }>(startOidcStepUpMutation, {
+          returnTo,
+        })
+        .toPromise();
+      if (error || !data?.startOidcStepUp) {
+        throw error ?? new Error("step-up could not start");
+      }
+      window.location.assign(
+        `${getRuntimeBackendUrl("/auth/oidc/start")}?${new URLSearchParams({
+          ticket: data.startOidcStepUp,
+        }).toString()}`,
+      );
+    } catch (error) {
+      setSettingsStepUpError(
+        userFacingGraphQlErrorMessage(error, t("settings.mfaStepUpFailed"), t),
+      );
+      setSettingsStepUpBusy(false);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    if (!authToken || singleSignOnResultRead.current) {
+      return;
+    }
+    singleSignOnResultRead.current = true;
+    const { code, refusal } = takeSingleSignOnStepUpResult();
+    if (refusal) {
+      setGlobalStatus(t(oidcRefusalKey(refusal)), { level: "ERROR" });
+      return;
+    }
+    if (!code) {
+      return;
+    }
+    void (async () => {
+      const result = await backendClient
+        .mutation<{
+          completeOidcStepUp?: { token: string; user: AuthUser | null } | null;
+        }>(completeOidcStepUpMutation, { code })
+        .toPromise();
+      if (result.error || !result.data?.completeOidcStepUp) {
+        setGlobalStatus(
+          userFacingGraphQlErrorMessage(
+            result.error,
+            t("settings.mfaStepUpFailed"),
+            t,
+          ),
+          { level: "ERROR" },
+        );
+        return;
+      }
+      adoptSession(
+        result.data.completeOidcStepUp.token,
+        result.data.completeOidcStepUp.user,
+      );
+      setSettingsStepUpForced(false);
+      setConfigStepUpNow(Date.now());
+      setGlobalStatus(t("settings.mfaStepUpVerified"));
+    })();
+  }, [adoptSession, authToken, setGlobalStatus, t]);
+
+  useEffect(() => {
     if (!configStepUpFresh) {
       return;
     }
@@ -323,5 +449,7 @@ export function useConfigStepUp({
     settingsStepUpBlocksContent,
     handleCancelSettingsStepUp,
     handleSettingsStepUpSubmit,
+    singleSignOnName,
+    handleSettingsStepUpWithProvider,
   };
 }

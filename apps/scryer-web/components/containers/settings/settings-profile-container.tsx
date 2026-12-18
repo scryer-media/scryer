@@ -31,6 +31,7 @@ import {
   mfaVerifyStepUpMutation,
   revokeMyOauthAppMutation,
   setUserPasswordMutation,
+  startOidcLinkMutation,
   totpDisableMutation,
   totpEnrollmentCompleteMutation,
   totpEnrollmentStartMutation,
@@ -45,8 +46,11 @@ import {
   myOauthAppsQuery,
   myPasskeysQuery,
   myTotpQuery,
+  singleSignOnSignInQuery,
 } from "@/lib/graphql/queries";
 import { hasGraphQlErrorReason } from "@/lib/graphql/error-message";
+import { getRuntimeBackendUrl } from "@/lib/runtime-config";
+import { oidcRefusalKey } from "@/lib/utils/oidc-refusal-keys";
 import { shouldLoadProfilePasskeys } from "@/lib/utils/profile-passkey-gate";
 import {
   VISIBLE_EXTERNAL_ACCOUNT_PROVIDERS,
@@ -112,7 +116,8 @@ type SecurityFactorLogin = {
 type PendingSecurityFactorAction =
   | { kind: "add-passkey" }
   | { kind: "start-totp-enrollment" }
-  | { kind: "delete-passkey"; id: string };
+  | { kind: "delete-passkey"; id: string }
+  | { kind: "link-oidc" };
 
 type AccountSecurityReauthenticationMethod = "password" | "passkey" | "totp";
 
@@ -270,6 +275,10 @@ export function SettingsProfileContainer({ userId, username }: Props) {
     embyMode: "LOCAL",
   });
   const [linkAccountBusy, setLinkAccountBusy] = useState(false);
+  const [oidcLinkBusy, setOidcLinkBusy] = useState(false);
+  const [singleSignOnName, setSingleSignOnName] = useState<string | null>(
+    null,
+  );
   const [linkAccountError, setLinkAccountError] = useState<string | null>(null);
   // The selected connection's accounts, keyed by the connection they were
   // read from so a list from an earlier selection is never offered.
@@ -1298,6 +1307,76 @@ export function SettingsProfileContainer({ userId, username }: Props) {
     }
   }, [client, setGlobalStatus, t, totpActionCode]);
 
+  const handleStartOidcLink = useCallback(async () => {
+    setOidcLinkBusy(true);
+    try {
+      const { data, error } = await client
+        .mutation<{ startOidcLink?: string }>(startOidcLinkMutation, {})
+        .toPromise();
+      if (error) {
+        if (requestSecurityReauthentication(error, { kind: "link-oidc" })) {
+          return;
+        }
+        throw error;
+      }
+      if (!data?.startOidcLink) throw new Error("link could not start");
+      window.location.assign(
+        `${getRuntimeBackendUrl("/auth/oidc/start")}?${new URLSearchParams({
+          ticket: data.startOidcLink,
+        }).toString()}`,
+      );
+    } catch (error) {
+      setGlobalStatus(
+        userFacingGraphQlErrorMessage(error, t("sso.linkFailed"), t),
+        { level: "ERROR" },
+      );
+    } finally {
+      setOidcLinkBusy(false);
+    }
+  }, [client, requestSecurityReauthentication, setGlobalStatus, t]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const query = new URLSearchParams(window.location.search);
+    const linked = fragment.get("oidc_linked") === "1";
+    const refusal = query.get("oidc_error");
+    if (!linked && !refusal) return;
+    query.delete("oidc_error");
+    const search = query.toString();
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${search ? `?${search}` : ""}`,
+    );
+    if (refusal) {
+      setGlobalStatus(t(oidcRefusalKey(refusal)), { level: "ERROR" });
+    } else {
+      setGlobalStatus(t("sso.linked"));
+    }
+  }, [setGlobalStatus, t]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void client
+      .query<{ singleSignOnSignIn?: { displayName: string } | null }>(
+        singleSignOnSignInQuery,
+        {},
+      )
+      .toPromise()
+      .then(({ data }) => {
+        if (!cancelled) {
+          setSingleSignOnName(data?.singleSignOnSignIn?.displayName ?? null);
+        }
+      })
+      .catch(() => {
+        // Linking stays hidden when this cannot load.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
+
   useEffect(() => {
     const resumed = consumeReauthenticatedAction(
       pendingSecurityFactorAction,
@@ -1318,11 +1397,15 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         case "delete-passkey":
           await handleDeletePasskey(action.id);
           break;
+        case "link-oidc":
+          await handleStartOidcLink();
+          break;
       }
     })();
   }, [
     handleAddPasskey,
     handleDeletePasskey,
+    handleStartOidcLink,
     handleStartTotpEnrollment,
     pendingSecurityFactorAction,
     securityReauthenticationGeneration,
@@ -1819,6 +1902,9 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         onSubmitEmbyLink={handleSubmitEmbyLink}
         onSubmitPlexLink={handleSubmitPlexLink}
         onUnlinkExternalAccount={handleUnlinkExternalAccount}
+        singleSignOnName={singleSignOnName}
+        oidcLinkBusy={oidcLinkBusy}
+        onStartOidcLink={() => void handleStartOidcLink()}
       />
       {userId ? <ProfileListAccounts key={userId} /> : null}
       <ApiKeysPanel adoptSession={adoptSession} owner={authUser} />
@@ -1826,7 +1912,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         open={securityReauthenticationOpen}
         onOpenChange={handleSecurityReauthenticationOpenChange}
       >
-        <DialogContent>
+        <DialogContent id="settings-profile-reauth-dialog">
           <DialogHeader>
             <DialogTitle>{t("uiText.verifyAccountSecurity")}</DialogTitle>
             <DialogDescription>
@@ -1882,6 +1968,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
           {securityReauthenticationMethod === "password" && hasPassword ? (
             <>
               <Input
+                id="settings-profile-reauth-password"
                 type="password"
                 value={securityReauthenticationPassword}
                 onChange={(event) =>
@@ -1893,6 +1980,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
                 disabled={securityReauthenticationBusy}
               />
               <Button
+                id="settings-profile-reauth-submit"
                 type="button"
                 onClick={handlePasswordSecurityReauthentication}
                 disabled={
