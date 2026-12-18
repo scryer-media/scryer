@@ -546,7 +546,7 @@ fn prepare_subtitle_sync_job(
     let reference_subtitle = match &targets.reference {
         Some(SyncReference::File(path)) => reference_subtitle_from_path(Some(path), subtitle_path),
         Some(SyncReference::Embedded { ordinal }) => {
-            embedded_reference_subtitle(video_path, *ordinal, MAX_EMBEDDED_REFERENCE_BYTES)?
+            embedded_reference_subtitle(video_path, *ordinal, MAX_EMBEDDED_REFERENCE)?
         }
         None => None,
     };
@@ -708,19 +708,26 @@ fn detect_subtitle_format(path: &Path, content: &[u8]) -> Option<SubtitleTimingF
 /// The most cues read from an embedded track for a sync reference.
 const MAX_EMBEDDED_REFERENCE_CUES: usize = 20_000;
 
-/// The most bytes read from the video to collect an embedded track's cues.
-/// Only element headers and the text track's own blocks are read; every
-/// other block is passed over with a seek, so this bounds headers and cues,
-/// not the size of the video.
-const MAX_EMBEDDED_REFERENCE_BYTES: u64 = 2 << 30;
+/// What collecting an embedded track's cues may take from the video. Only
+/// element headers and the text track's own blocks count as bytes; every
+/// other block is passed over with a seek, so the bytes bound headers and
+/// cues, not the size of the video. Elements count every element walked,
+/// each block of every track included: a whole day of 60 fps video with
+/// a dozen audio and subtitle tracks walks under 100 million. Both are far
+/// above any real file, to stop only a hostile one.
+const MAX_EMBEDDED_REFERENCE: scryer_matroska_join::TextTrackBudget =
+    scryer_matroska_join::TextTrackBudget {
+        bytes: 2 << 30,
+        elements: 1 << 30,
+    };
 
 /// The video's own text subtitle track as an SRT reference, or `None` when
-/// the track cannot be read. Walks the video front to back once, reading at
-/// most `max_bytes` of it; a track that needs more is refused.
+/// the track cannot be read. Walks the video front to back once, within
+/// `budget`; a track that needs more is refused.
 fn embedded_reference_subtitle(
     video_path: &Path,
     ordinal: usize,
-    max_bytes: u64,
+    budget: scryer_matroska_join::TextTrackBudget,
 ) -> AppResult<Option<SubtitleSyncReferenceSubtitle>> {
     let file = match Disk::process().open_blocking(video_path, Open::read()) {
         Ok(file) => file,
@@ -738,12 +745,14 @@ fn embedded_reference_subtitle(
         &scryer_matroska_join::JoinLimits::default(),
         ordinal,
         MAX_EMBEDDED_REFERENCE_CUES,
-        max_bytes,
+        budget,
     );
     let cues = match read {
         Ok(read) => {
             tracing::debug!(
                 path = %video_path.display(),
+                consumed = read.consumed,
+                elements = read.elements,
                 bytes_read = read.bytes_read,
                 seeks = read.seeks,
                 "embedded subtitle reference read"
@@ -753,7 +762,10 @@ fn embedded_reference_subtitle(
                 _ => return Ok(None),
             }
         }
-        Err(scryer_matroska_join::TextTrackError::ReadLimit { .. }) => {
+        Err(
+            scryer_matroska_join::TextTrackError::ReadLimit { .. }
+            | scryer_matroska_join::TextTrackError::ElementLimit { .. },
+        ) => {
             return Err(AppError::validation_refused(
                 crate::error_reasons::subtitles::RESYNC_EMBEDDED_READ_LIMIT,
                 "the embedded subtitle track needs more of the video read than a re-sync reads",
@@ -1223,16 +1235,19 @@ mod tests {
         let size = video.len() as u64;
         std::fs::write(&video_path, video).unwrap();
 
-        let whole = embedded_reference_subtitle(&video_path, 0, size + 1)
+        let budget = |bytes, elements| scryer_matroska_join::TextTrackBudget { bytes, elements };
+        let whole = embedded_reference_subtitle(&video_path, 0, budget(size, 1_000))
             .unwrap()
-            .expect("the whole file is within the limit");
+            .expect("the whole file is within the budget");
         assert!(String::from_utf8_lossy(&whole.content).contains("embedded line"));
 
-        let error = embedded_reference_subtitle(&video_path, 0, 256).unwrap_err();
-        assert_eq!(
-            error.validation_reason(),
-            Some(crate::error_reasons::subtitles::RESYNC_EMBEDDED_READ_LIMIT)
-        );
+        for over in [budget(64, 1_000), budget(size, 4)] {
+            let error = embedded_reference_subtitle(&video_path, 0, over).unwrap_err();
+            assert_eq!(
+                error.validation_reason(),
+                Some(crate::error_reasons::subtitles::RESYNC_EMBEDDED_READ_LIMIT)
+            );
+        }
     }
 
     #[tokio::test]

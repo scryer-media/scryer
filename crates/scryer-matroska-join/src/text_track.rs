@@ -13,7 +13,7 @@ use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::rc::Rc;
 
 use crate::ebml::id;
-use crate::reader::MkvReader;
+use crate::reader::{Budget, MkvReader, RawErr, Taken};
 use crate::{JoinError, JoinLimits};
 
 /// The Matroska TrackType of subtitle tracks.
@@ -45,68 +45,72 @@ fn text_codec(codec_id: &[u8]) -> Option<TextCodec> {
     }
 }
 
+/// What reading a text track may take from the input.
+#[derive(Clone, Copy, Debug)]
+pub struct TextTrackBudget {
+    /// Bytes consumed: element headers, the header elements and the text
+    /// track's own blocks. Bytes passed over with a seek are not counted.
+    pub bytes: u64,
+    /// Elements walked, every track's blocks included.
+    pub elements: u64,
+}
+
 /// What reading a text track found, and what it cost.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextTrackRead {
     /// The cues, or `None` when the track is missing, not a text track, or
     /// compressed.
     pub cues: Option<Vec<TextCue>>,
-    /// Bytes read from the input, read-buffer refills included.
+    /// Bytes consumed, as counted against [`TextTrackBudget::bytes`].
+    pub consumed: u64,
+    /// Elements walked, as counted against [`TextTrackBudget::elements`].
+    pub elements: u64,
+    /// Bytes read from the input, read-buffer refills included. For the
+    /// log only; the budget does not count them.
     pub bytes_read: u64,
     /// Seeks that reached the input; a seek inside the read buffer is not
-    /// counted.
+    /// counted. For the log only.
     pub seeks: u64,
 }
 
 /// Why a text track could not be read.
 #[derive(Debug)]
 pub enum TextTrackError {
-    /// Reading on would take more than the allowed bytes from the input.
+    /// Reading on would consume more than the budget's bytes.
     ReadLimit {
+        limit: u64,
+    },
+    /// Reading on would walk more than the budget's elements.
+    ElementLimit {
         limit: u64,
     },
     Join(JoinError),
 }
 
-/// What has been taken from the input so far.
+/// What has been read from the input so far, for the log.
 #[derive(Default)]
-struct Taken {
+struct Io {
     read: Cell<u64>,
     seeks: Cell<u64>,
-    over: Cell<bool>,
 }
 
-/// The input, counting what is read from it and refusing to read past
-/// `limit` bytes.
+/// The input, counting what is read from it and the seeks that reach it.
 struct Counted<R> {
     inner: R,
-    taken: Rc<Taken>,
-    limit: u64,
+    io: Rc<Io>,
 }
 
 impl<R: Read> Read for Counted<R> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        let read = self.taken.read.get();
-        let room = self.limit.saturating_sub(read);
-        if room == 0 && !buf.is_empty() {
-            // At the limit, one byte tells the end of the input, which is
-            // no overrun, from more input, which is.
-            if self.inner.read(&mut [0u8; 1])? == 0 {
-                return Ok(0);
-            }
-            self.taken.over.set(true);
-            return Err(io::Error::other("text track read limit"));
-        }
-        let take = buf.len().min(usize::try_from(room).unwrap_or(usize::MAX));
-        let n = self.inner.read(&mut buf[..take])?;
-        self.taken.read.set(read + n as u64);
+        let n = self.inner.read(buf)?;
+        self.io.read.set(self.io.read.get() + n as u64);
         Ok(n)
     }
 }
 
 impl<R: Seek> Seek for Counted<R> {
     fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
-        self.taken.seeks.set(self.taken.seeks.get() + 1);
+        self.io.seeks.set(self.io.seeks.get() + 1);
         self.inner.seek(pos)
     }
 }
@@ -116,46 +120,93 @@ fn seek_by<R: Read + Seek>(r: &mut BufReader<Counted<R>>, by: i64) -> io::Result
 }
 
 /// The cues of the input's subtitle track number `ordinal` (counting only
-/// subtitle tracks, from 0, in the order the Tracks element lists them).
-/// Reads at most `max_read` bytes of the input; a track that goes on past
-/// that is refused with [`TextTrackError::ReadLimit`].
+/// subtitle tracks, from 0, in the order the Tracks element lists them),
+/// read from where the input stands. A track that would take more than
+/// `budget` is refused with [`TextTrackError::ReadLimit`] or
+/// [`TextTrackError::ElementLimit`].
 pub fn text_track_cues<R: Read + Seek>(
-    r: R,
+    mut r: R,
     limits: &JoinLimits,
     ordinal: usize,
     max_cues: usize,
-    max_read: u64,
+    budget: TextTrackBudget,
 ) -> Result<TextTrackRead, TextTrackError> {
-    let taken = Rc::new(Taken::default());
+    let unreadable = |error: io::Error| {
+        TextTrackError::Join(JoinError::InputUnreadable {
+            input: crate::error::InputRef::Output,
+            kind: error.kind(),
+        })
+    };
+    // The length, once, on the open input: a block that runs past it is a
+    // truncated input, as reading it would find.
+    let start = r.stream_position().map_err(unreadable)?;
+    let end = r.seek(SeekFrom::End(0)).map_err(unreadable)?;
+    r.seek(SeekFrom::Start(start)).map_err(unreadable)?;
+    let io = Rc::new(Io::default());
     let source = BufReader::with_capacity(
         READ_BUFFER,
         Counted {
             inner: r,
-            taken: Rc::clone(&taken),
-            limit: max_read,
+            io: Rc::clone(&io),
         },
     );
-    let result = read_cues(source, limits, ordinal, max_cues);
-    // Checked first: a read cut off at the limit also fails to parse.
-    if taken.over.get() {
-        return Err(TextTrackError::ReadLimit { limit: max_read });
-    }
+    let budget_ = Budget {
+        bytes: budget.bytes,
+        elements: budget.elements,
+    };
+    let (cues, taken) = match read_cues(
+        source,
+        limits,
+        ordinal,
+        max_cues,
+        end.saturating_sub(start),
+        budget_,
+    ) {
+        Err(RawErr::OverBudget(taken)) if taken.bytes > budget.bytes => {
+            return Err(TextTrackError::ReadLimit {
+                limit: budget.bytes,
+            });
+        }
+        Err(RawErr::OverBudget(_)) => {
+            return Err(TextTrackError::ElementLimit {
+                limit: budget.elements,
+            });
+        }
+        Err(error) => {
+            return Err(TextTrackError::Join(
+                error.with(crate::error::InputRef::Output),
+            ));
+        }
+        Ok(read) => read,
+    };
     Ok(TextTrackRead {
-        cues: result.map_err(TextTrackError::Join)?,
-        bytes_read: taken.read.get(),
-        seeks: taken.seeks.get(),
+        cues,
+        consumed: taken.bytes,
+        elements: taken.elements,
+        bytes_read: io.read.get(),
+        seeks: io.seeks.get(),
     })
 }
 
+/// The cues, and what the reader consumed to find them.
 fn read_cues<R: Read + Seek>(
     source: BufReader<Counted<R>>,
     limits: &JoinLimits,
     ordinal: usize,
     max_cues: usize,
-) -> Result<Option<Vec<TextCue>>, JoinError> {
-    let input = crate::error::InputRef::Output;
-    let mut reader =
-        MkvReader::open_seeking(source, limits, seek_by::<R>).map_err(|e| e.with(input))?;
+    len: u64,
+    budget: Budget,
+) -> Result<(Option<Vec<TextCue>>, Taken), RawErr> {
+    let mut reader = MkvReader::open_seeking(source, limits, seek_by::<R>, len, budget)?;
+    let cues = cues_of_track(&mut reader, ordinal, max_cues)?;
+    Ok((cues, reader.taken()))
+}
+
+fn cues_of_track<R: Read + Seek>(
+    reader: &mut MkvReader<BufReader<Counted<R>>>,
+    ordinal: usize,
+    max_cues: usize,
+) -> Result<Option<Vec<TextCue>>, RawErr> {
     let Some(track) = reader
         .header
         .tracks
@@ -181,7 +232,7 @@ fn read_cues<R: Read + Seek>(
     reader.read_only_track(number);
 
     let mut cues = Vec::new();
-    while let Some(block) = reader.next_block().map_err(|e| e.with(input))? {
+    while let Some(block) = reader.next_block()? {
         if block.track != number || block.flags & 0x06 != 0 {
             continue;
         }
@@ -284,6 +335,7 @@ pub fn cues_to_srt(cues: &[TextCue]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ebml;
     use crate::synth::{SynthFile, SynthPacket, SynthTrack, packet_bytes};
 
     fn cue(track: u64, ts: i64, duration: u64, text: &str) -> SynthPacket {
@@ -292,13 +344,32 @@ mod tests {
         packet
     }
 
+    const UNBOUNDED: TextTrackBudget = TextTrackBudget {
+        bytes: u64::MAX,
+        elements: u64::MAX,
+    };
+
+    fn read(
+        bytes: &[u8],
+        max_cues: usize,
+        budget: TextTrackBudget,
+    ) -> Result<TextTrackRead, TextTrackError> {
+        text_track_cues(
+            std::io::Cursor::new(bytes),
+            &JoinLimits::default(),
+            0,
+            max_cues,
+            budget,
+        )
+    }
+
     fn cues_of(bytes: &[u8], ordinal: usize, max_cues: usize) -> Option<Vec<TextCue>> {
         text_track_cues(
             std::io::Cursor::new(bytes),
             &JoinLimits::default(),
             ordinal,
             max_cues,
-            u64::MAX,
+            UNBOUNDED,
         )
         .unwrap()
         .cues
@@ -412,14 +483,7 @@ mod tests {
     #[test]
     fn other_tracks_are_passed_over_without_reading_them() {
         let bytes = large_file();
-        let read = text_track_cues(
-            std::io::Cursor::new(&bytes[..]),
-            &JoinLimits::default(),
-            0,
-            100,
-            u64::MAX,
-        )
-        .unwrap();
+        let read = read(&bytes, 100, UNBOUNDED).unwrap();
         let cues = read.cues.unwrap();
         assert_eq!(
             cues.iter().map(|cue| cue.text.as_str()).collect::<Vec<_>>(),
@@ -436,26 +500,113 @@ mod tests {
             read.bytes_read
         );
         assert!(read.seeks >= 40 && read.seeks < 200, "{} seeks", read.seeks);
+        // Consumed: element headers, the header elements and the cues.
+        assert!(read.consumed < 8 << 10, "consumed {} bytes", read.consumed);
     }
 
     #[test]
-    fn a_read_past_the_limit_is_refused() {
+    fn a_read_past_the_budget_is_refused() {
         let bytes = large_file();
-        let read = |limit| {
-            text_track_cues(
-                std::io::Cursor::new(&bytes[..]),
-                &JoinLimits::default(),
-                0,
-                100,
-                limit,
-            )
+        let needed = read(&bytes, 100, UNBOUNDED).unwrap();
+        let exact = TextTrackBudget {
+            bytes: needed.consumed,
+            elements: needed.elements,
         };
-        let needed = read(u64::MAX).unwrap().bytes_read;
-        assert!(read(needed).unwrap().cues.is_some());
+        assert!(read(&bytes, 100, exact).unwrap().cues.is_some());
+        let half = needed.consumed / 2;
         assert!(matches!(
-            read(needed / 2),
-            Err(TextTrackError::ReadLimit { limit }) if limit == needed / 2
+            read(&bytes, 100, TextTrackBudget { bytes: half, ..exact }),
+            Err(TextTrackError::ReadLimit { limit }) if limit == half
         ));
+        let fewer = needed.elements - 1;
+        assert!(matches!(
+            read(&bytes, 100, TextTrackBudget { elements: fewer, ..exact }),
+            Err(TextTrackError::ElementLimit { limit }) if limit == fewer
+        ));
+    }
+
+    /// Many small audio blocks before the one cue: each is passed over
+    /// inside the read buffer, so the input is read almost whole, but only
+    /// their headers are consumed.
+    #[test]
+    fn small_blocks_of_other_tracks_cost_only_their_headers() {
+        let synth = file(vec![SynthTrack::ac3(1, 10), SynthTrack::subtitles(2, 20)]);
+        let mut packets: Vec<SynthPacket> = (0..20_000i64)
+            .map(|i| SynthPacket::simple(1, i * 10, true, packet_bytes(1, i as u64, 96)))
+            .collect();
+        packets.push(cue(2, 200_000, 500, "the last line"));
+        let bytes = synth.to_bytes(&packets);
+        let budget = TextTrackBudget {
+            bytes: bytes.len() as u64 / 4,
+            elements: 1 << 20,
+        };
+        let read = read(&bytes, 100, budget).unwrap();
+        eprintln!(
+            "file {} bytes, consumed {} bytes, {} elements, read {} bytes, {} seeks",
+            bytes.len(),
+            read.consumed,
+            read.elements,
+            read.bytes_read,
+            read.seeks
+        );
+        assert_eq!(read.cues.unwrap()[0].text, "the last line");
+        // Counting what was read from the input would refuse this file.
+        assert!(read.bytes_read > budget.bytes, "read {}", read.bytes_read);
+        assert!(read.consumed <= budget.bytes);
+        assert!(read.elements > 20_000);
+    }
+
+    /// The file with a last cluster of unknown size holding `blocks`, to
+    /// its end.
+    fn with_last_cluster(blocks: &[u8]) -> Vec<u8> {
+        let synth = file(vec![SynthTrack::video(1, 10), SynthTrack::subtitles(2, 20)]);
+        let mut bytes = synth.to_bytes(&[cue(2, 1_000, 500, "first line")]);
+        ebml::put_id(&mut bytes, id::CLUSTER);
+        bytes.extend_from_slice(&ebml::SIZE8_UNKNOWN);
+        ebml::put_uint(&mut bytes, id::CLUSTER_TIMESTAMP, 2_000);
+        bytes.extend_from_slice(blocks);
+        bytes
+    }
+
+    #[test]
+    fn a_block_too_short_for_its_track_number_is_not_passed_over() {
+        // A block of one byte whose track number takes two, then another
+        // block: the number is not read from the next element.
+        let mut blocks = vec![];
+        ebml::put_elem(&mut blocks, id::SIMPLE_BLOCK, &[0x40]);
+        ebml::put_elem(&mut blocks, id::SIMPLE_BLOCK, &[0x81, 0, 0, 0x80, 1]);
+        let error = read(&with_last_cluster(&blocks), 100, UNBOUNDED).unwrap_err();
+        assert!(
+            matches!(error, TextTrackError::Join(JoinError::Malformed { .. })),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn a_file_cut_inside_a_track_number_is_truncated() {
+        // A block of ten bytes whose three-byte track number is cut after
+        // its second byte: the reader moves back to the block exactly and
+        // finds the input truncated.
+        let mut blocks = vec![];
+        ebml::put_id(&mut blocks, id::SIMPLE_BLOCK);
+        ebml::put_size(&mut blocks, 10);
+        blocks.extend_from_slice(&[0x20, 0x00]);
+        let error = read(&with_last_cluster(&blocks), 100, UNBOUNDED).unwrap_err();
+        assert!(
+            matches!(error, TextTrackError::Join(JoinError::Truncated { .. })),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn a_file_cut_inside_a_passed_over_block_is_truncated() {
+        let bytes = large_file();
+        let cut = &bytes[..bytes.len() - (100 << 10)];
+        let error = read(cut, 100, UNBOUNDED).unwrap_err();
+        assert!(
+            matches!(error, TextTrackError::Join(JoinError::Truncated { .. })),
+            "{error:?}"
+        );
     }
 
     #[test]

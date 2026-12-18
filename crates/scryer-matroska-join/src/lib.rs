@@ -321,7 +321,9 @@ pub use served::{
 #[cfg(any(test, feature = "test-support"))]
 pub use tap::mp4_walk;
 pub use tap::{SourceTap, TapError, TapOptions, TapStats, tap_reasons};
-pub use text_track::{TextCue, TextTrackError, TextTrackRead, cues_to_srt, text_track_cues};
+pub use text_track::{
+    TextCue, TextTrackBudget, TextTrackError, TextTrackRead, cues_to_srt, text_track_cues,
+};
 #[cfg(any(test, feature = "test-support"))]
 pub use verify::digest_source;
 pub use verify::{
