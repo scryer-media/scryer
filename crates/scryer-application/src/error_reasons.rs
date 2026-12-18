@@ -4797,6 +4797,11 @@ pub mod integration {
     /// refusal names the setting and the folder as facts.
     pub const DOWNLOAD_CLIENT_FOLDER_UNREACHABLE: &str =
         "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE";
+    /// A folder a download client's plugin may only read lies inside a folder
+    /// of the same client it may write, so it would be writable after all.
+    /// The refusal names the read-only setting and its folder as facts.
+    pub const DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE: &str =
+        "INTEGRATION_DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE";
     /// Base URL must use http or https.
     pub const BASE_URL_INVALID: &str = "INTEGRATION_BASE_URL_INVALID";
     /// Base URL must include a host.
@@ -5174,6 +5179,7 @@ pub mod integration {
         INDEXER_CONNECTION_TEST_FAILED,
         DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED,
         DOWNLOAD_CLIENT_FOLDER_UNREACHABLE,
+        DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE,
         BASE_URL_INVALID,
         BASE_URL_HOST_REQUIRED,
         BASE_URL_CREDENTIALS_FORBIDDEN,
@@ -5310,7 +5316,7 @@ pub mod integration {
         WIREGUARD_ADDRESS_INVALID,
     ];
 
-    /// The key of the download-client setting whose folder could not be opened.
+    /// The key of the download-client setting whose folder is refused.
     pub const DOWNLOAD_CLIENT_FOLDER_FIELD_FACT: &str = "fieldKey";
     /// The folder that setting names, as saved.
     pub const DOWNLOAD_CLIENT_FOLDER_FACT: &str = "folder";

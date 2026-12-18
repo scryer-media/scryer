@@ -25,10 +25,20 @@ pub(crate) struct PreopenSpec {
     pub(crate) guest_path: String,
     /// `false` = read-only (wasmtime `DirPerms::READ`).
     pub(crate) writable: bool,
-    /// The download-client setting that names this folder, when it is one.
+    /// The download-client setting this folder comes from, when it is one.
     /// A folder the operator chose can be missing or closed to Scryer, so
     /// failing to open it is a refusal naming that setting, not a host fault.
-    pub(crate) client_setting: Option<String>,
+    pub(crate) client_folder: Option<ClientFolderOrigin>,
+}
+
+/// Where a client folder preopen comes from, for the refusal when it cannot
+/// be opened.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ClientFolderOrigin {
+    /// The setting's key.
+    pub(crate) setting: String,
+    /// The folder as saved, without surrounding blanks.
+    pub(crate) folder: String,
 }
 
 impl PreopenSpec {
@@ -37,7 +47,7 @@ impl PreopenSpec {
             host_path: host_path.into(),
             guest_path: guest_path.into(),
             writable: false,
-            client_setting: None,
+            client_folder: None,
         }
     }
 
@@ -46,18 +56,19 @@ impl PreopenSpec {
             host_path: host_path.into(),
             guest_path: guest_path.into(),
             writable: true,
-            client_setting: None,
+            client_folder: None,
         }
     }
 
-    /// A folder from a download client's own settings, opened at the path it
-    /// is saved under so the plugin reaches it with the value it reads.
-    pub(crate) fn client_folder(folder: &str, writable: bool, setting: impl Into<String>) -> Self {
+    /// A folder from a download client's own settings. `path` is the folder
+    /// in normal form; the plugin reaches it under that same path. `origin`
+    /// keeps the setting and the folder as saved for a refusal.
+    pub(crate) fn client_folder(path: &str, writable: bool, origin: ClientFolderOrigin) -> Self {
         Self {
-            host_path: PathBuf::from(folder),
-            guest_path: folder.to_string(),
+            host_path: PathBuf::from(path),
+            guest_path: path.to_string(),
             writable,
-            client_setting: Some(setting.into()),
+            client_folder: Some(origin),
         }
     }
 }

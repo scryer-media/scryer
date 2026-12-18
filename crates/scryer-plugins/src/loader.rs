@@ -1634,7 +1634,7 @@ impl WasmDownloadClientPluginProvider {
         resolve_loaded_plugin(&self.plugins, &self.aliases, provider_type)
     }
 
-    fn create_download_client(
+    pub(crate) fn create_download_client(
         loaded: &LoadedPlugin,
         config: &DownloadClientConfig,
         archive_provider: Option<Arc<dyn ArchiveExtractorPluginProvider>>,

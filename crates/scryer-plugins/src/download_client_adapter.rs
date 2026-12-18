@@ -27,7 +27,7 @@ use scryer_plugin_sdk::{
 };
 use tracing::{debug, info, warn};
 
-use crate::runtime_backing::{PluginInstanceSpec, PreopenSpec};
+use crate::runtime_backing::{ClientFolderOrigin, PluginInstanceSpec, PreopenSpec};
 use crate::seeding_trust::apply_seeding_trust_floor;
 use crate::types::{
     DownloadControlAction, DownloadInputKind, DownloadIsolationMode, DownloadItemState,
@@ -201,31 +201,113 @@ pub(crate) fn client_folder_grants(
     grants
 }
 
-/// The preopen for one granted folder. Only a full path to a folder below
-/// the filesystem root qualifies: a relative path would resolve against
-/// Scryer's own working folder, a root would open the whole disk, and the
-/// plugin's private scratch folder already owns its path. Lexical only; the
-/// sandbox opens the folder.
-fn client_folder_preopen(grant: &ClientFolderGrant) -> AppResult<PreopenSpec> {
-    let trimmed = grant.folder.trim_end_matches(['/', '\\']);
-    let folder = if trimmed.is_empty() {
-        grant.folder.as_str()
-    } else {
-        trimmed
-    };
-    let path = std::path::Path::new(folder);
-    if !path.is_absolute() || path.parent().is_none() || folder == SCRATCH_GUEST_PATH {
-        return Err(client_folder_unreachable(
-            &grant.setting,
-            &grant.folder,
-            None,
-        ));
+/// The preopens for a client's granted folders.
+///
+/// Each folder must be a full path below the filesystem root with no `.` or
+/// `..` parts: a relative path would resolve against Scryer's own working
+/// folder, `..` could climb to the root, and the root would open the whole
+/// disk. The plugin's private scratch folder already owns its path. A folder
+/// the plugin may only read must not lie inside one it may write, or it would
+/// be writable through the outer folder. Grants that name the same folder in
+/// different spellings share one preopen, writable if either is. Lexical
+/// only; the sandbox opens the folders.
+fn client_folder_preopens(grants: &[ClientFolderGrant]) -> AppResult<Vec<PreopenSpec>> {
+    let scratch = std::path::Path::new(SCRATCH_GUEST_PATH);
+    let mut folders: Vec<(std::path::PathBuf, &ClientFolderGrant, bool)> = Vec::new();
+    for grant in grants {
+        let Some(path) = normal_client_folder(&grant.folder).filter(|path| path != scratch) else {
+            return Err(client_folder_unreachable(
+                &grant.setting,
+                &grant.folder,
+                None,
+            ));
+        };
+        if let Some(existing) = folders.iter_mut().find(|(seen, _, _)| *seen == path) {
+            existing.2 |= grant.writable;
+            continue;
+        }
+        folders.push((path, grant, grant.writable));
     }
-    Ok(PreopenSpec::client_folder(
-        folder,
-        grant.writable,
-        &grant.setting,
-    ))
+    for (path, grant, writable) in &folders {
+        if *writable {
+            continue;
+        }
+        if folders
+            .iter()
+            .any(|(outer, _, outer_writable)| *outer_writable && path.starts_with(outer))
+        {
+            return Err(read_only_folder_inside_writable(
+                &grant.setting,
+                &grant.folder,
+            ));
+        }
+    }
+    folders
+        .into_iter()
+        .map(|(path, grant, writable)| {
+            let Some(path) = path.to_str() else {
+                return Err(client_folder_unreachable(
+                    &grant.setting,
+                    &grant.folder,
+                    None,
+                ));
+            };
+            Ok(PreopenSpec::client_folder(
+                path,
+                writable,
+                ClientFolderOrigin {
+                    setting: grant.setting.clone(),
+                    folder: grant.folder.clone(),
+                },
+            ))
+        })
+        .collect()
+}
+
+/// `folder` in normal form: absolute, with at least one name below the root
+/// and no `.` or `..` parts. Repeated and trailing separators fall away.
+fn normal_client_folder(folder: &str) -> Option<std::path::PathBuf> {
+    use std::path::Component;
+
+    let path = std::path::Path::new(folder);
+    // `components()` quietly drops a `.` after the first part, so look at
+    // every part as written.
+    if !path.is_absolute()
+        || folder
+            .split(std::path::is_separator)
+            .any(|part| part == "." || part == "..")
+    {
+        return None;
+    }
+    let mut normal = std::path::PathBuf::new();
+    let mut names = 0usize;
+    for component in path.components() {
+        match component {
+            Component::Prefix(_) | Component::RootDir => normal.push(component),
+            Component::Normal(name) => {
+                names += 1;
+                normal.push(name);
+            }
+            Component::CurDir | Component::ParentDir => return None,
+        }
+    }
+    (names > 0).then_some(normal)
+}
+
+fn read_only_folder_inside_writable(setting: &str, folder: &str) -> AppError {
+    use scryer_application::RefusalFact;
+    use scryer_application::error_reasons::integration;
+
+    AppError::validation_refused_with_facts(
+        integration::DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE,
+        format!(
+            "The folder in the download client's {setting} setting is read-only but lies inside a folder the client may change."
+        ),
+        vec![
+            RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT, setting),
+            RefusalFact::new(integration::DOWNLOAD_CLIENT_FOLDER_FACT, folder),
+        ],
+    )
 }
 
 impl WasmDownloadClient {
@@ -336,11 +418,7 @@ impl WasmDownloadClient {
         let _guard = client.invocation_lock.lock().await;
         // The only filesystem authority this family gets: the folders the
         // client's own settings name, for a plugin that asks for them.
-        let preopens = client
-            .folders
-            .iter()
-            .map(client_folder_preopen)
-            .collect::<AppResult<Vec<_>>>()?;
+        let preopens = client_folder_preopens(&client.folders)?;
         let spec = PluginInstanceSpec {
             wasm: Arc::clone(&client.wasm),
             preopens,
@@ -3428,22 +3506,39 @@ mod component_routing_tests {
         );
     }
 
-    #[test]
-    fn a_folder_is_opened_at_the_path_it_is_saved_under() {
-        let preopen =
-            client_folder_preopen(&grant("watch_folder", "/fixture/watch/", true)).unwrap();
-
-        assert_eq!(
-            preopen.host_path,
-            std::path::PathBuf::from("/fixture/watch")
-        );
-        assert_eq!(preopen.guest_path, "/fixture/watch");
-        assert!(preopen.writable);
-        assert_eq!(preopen.client_setting.as_deref(), Some("watch_folder"));
+    fn only_preopen(grant: ClientFolderGrant) -> AppResult<PreopenSpec> {
+        let mut preopens = client_folder_preopens(&[grant])?;
+        assert_eq!(preopens.len(), 1);
+        Ok(preopens.remove(0))
     }
 
-    /// A relative path, the filesystem root and the scratch folder's own path
-    /// are refused with the folder's setting, before anything is opened.
+    #[test]
+    fn a_folder_is_opened_at_its_path_in_normal_form() {
+        for (saved, path) in [
+            ("/fixture/watch/", "/fixture/watch"),
+            ("/fixture/watch", "/fixture/watch"),
+            ("//fixture//watch//", "/fixture/watch"),
+            ("/tmp-like/watch", "/tmp-like/watch"),
+            ("/tmp/watch", "/tmp/watch"),
+        ] {
+            let preopen = only_preopen(grant("watch_folder", saved, true)).unwrap();
+
+            assert_eq!(preopen.host_path, std::path::PathBuf::from(path), "{saved}");
+            assert_eq!(preopen.guest_path, path, "{saved}");
+            assert!(preopen.writable);
+            assert_eq!(
+                preopen.client_folder,
+                Some(ClientFolderOrigin {
+                    setting: "watch_folder".to_string(),
+                    folder: saved.to_string(),
+                })
+            );
+        }
+    }
+
+    /// A relative path, any `.` or `..` part, the filesystem root and the
+    /// scratch folder's own path in any spelling are refused with the
+    /// folder's setting and the folder as saved, before anything is opened.
     #[test]
     fn a_folder_that_is_not_a_full_path_below_the_root_is_refused() {
         use scryer_application::error_reasons::integration;
@@ -3453,10 +3548,19 @@ mod component_routing_tests {
             "./watch",
             "/",
             "//",
+            "/..",
+            "/a/..",
+            "/tmp/x/..",
+            "/fixture/../etc",
+            "/fixture/./watch",
             SCRATCH_GUEST_PATH,
             "/tmp/",
+            "/tmp/.",
+            "/tmp/./",
+            "//tmp",
+            "/./tmp",
         ] {
-            let error = client_folder_preopen(&grant("watch_folder", folder, true))
+            let error = only_preopen(grant("watch_folder", folder, true))
                 .expect_err(&format!("{folder:?} must be refused"));
             assert_eq!(
                 error.validation_reason(),
@@ -3464,13 +3568,164 @@ mod component_routing_tests {
                 "{folder:?}"
             );
             assert_eq!(
+                error.refusal_facts(),
+                &[
+                    scryer_application::RefusalFact::new(
+                        integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT,
+                        "watch_folder"
+                    ),
+                    scryer_application::RefusalFact::new(
+                        integration::DOWNLOAD_CLIENT_FOLDER_FACT,
+                        folder
+                    ),
+                ]
+            );
+        }
+    }
+
+    /// A folder the plugin may only read cannot lie inside one it may write.
+    /// The same folder in two spellings is one preopen, writable if either
+    /// grant is, and unrelated or merely similar folders are left alone.
+    #[test]
+    fn a_read_only_folder_inside_a_writable_one_is_refused() {
+        use scryer_application::error_reasons::integration;
+
+        for (outer, inner) in [
+            ("/fixture/watch", "/fixture/watch/source"),
+            ("/fixture/watch/", "//fixture/watch/deep/source/"),
+        ] {
+            let error = client_folder_preopens(&[
+                grant("watch_folder", outer, true),
+                grant("source", inner, false),
+            ])
+            .expect_err(&format!("{inner} inside {outer} must be refused"));
+            assert_eq!(
+                error.validation_reason(),
+                Some(integration::DOWNLOAD_CLIENT_READ_ONLY_FOLDER_INSIDE_WRITABLE)
+            );
+            assert_eq!(
                 error.refusal_facts()[1],
                 scryer_application::RefusalFact::new(
                     integration::DOWNLOAD_CLIENT_FOLDER_FACT,
-                    folder
+                    inner
                 )
             );
         }
+
+        let merged = client_folder_preopens(&[
+            grant("source", "/fixture/shared/", false),
+            grant("output", "/fixture/shared", true),
+        ])
+        .unwrap();
+        assert_eq!(merged.len(), 1);
+        assert!(merged[0].writable);
+        assert_eq!(merged[0].guest_path, "/fixture/shared");
+
+        let apart = client_folder_preopens(&[
+            grant("output", "/fixture/watch", true),
+            grant("source", "/fixture/watchers", false),
+            grant("parent", "/fixture", false),
+        ])
+        .unwrap();
+        assert_eq!(
+            apart
+                .iter()
+                .map(|preopen| (preopen.guest_path.as_str(), preopen.writable))
+                .collect::<Vec<_>>(),
+            vec![
+                ("/fixture/watch", true),
+                ("/fixture/watchers", false),
+                ("/fixture", false),
+            ]
+        );
+    }
+
+    fn saved_client(
+        id: &str,
+        config_json: serde_json::Value,
+    ) -> scryer_domain::DownloadClientConfig {
+        let now = chrono::Utc::now();
+        scryer_domain::DownloadClientConfig {
+            id: id.to_string(),
+            name: format!("Fixture {id}"),
+            client_type: "fixture-download-client".to_string(),
+            config_json: config_json.to_string(),
+            client_priority: 0,
+            is_enabled: true,
+            status: scryer_domain::DownloadClientStatus::Healthy,
+            last_error: None,
+            last_seen_at: None,
+            proxy_config_id: None,
+            created_at: now,
+            updated_at: now,
+        }
+    }
+
+    /// The loader opens each client's own saved folders: two clients of the
+    /// same plugin, one whose watch folder is gone and one whose folders
+    /// exist, each get exactly their own result.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_loader_grants_each_client_its_own_saved_folders() {
+        use scryer_application::error_reasons::integration;
+
+        let root = tempfile::tempdir().expect("fixture root");
+        let drop = root.path().join("drop");
+        let watch = root.path().join("watch");
+        std::fs::create_dir_all(&drop).unwrap();
+        std::fs::create_dir_all(&watch).unwrap();
+        let gone = root.path().join("gone").to_string_lossy().into_owned();
+        let loaded =
+            crate::loader::LoadedPlugin::from_owned(folder_descriptor(), fixture_component());
+        let create = |config: &scryer_domain::DownloadClientConfig| {
+            crate::loader::WasmDownloadClientPluginProvider::create_download_client(
+                &loaded, config, None, None,
+            )
+            .expect("the fixture loads as a download client")
+        };
+
+        let missing = create(&saved_client(
+            "client-missing",
+            serde_json::json!({
+                "torrent_folder": drop.to_string_lossy(),
+                "watch_folder": gone,
+            }),
+        ));
+        let present = create(&saved_client(
+            "client-present",
+            serde_json::json!({
+                "torrent_folder": drop.to_string_lossy(),
+                "watch_folder": watch.to_string_lossy(),
+            }),
+        ));
+
+        let error = missing
+            .test_connection()
+            .await
+            .expect_err("the gone watch folder refuses the test");
+        assert_eq!(
+            error.validation_reason(),
+            Some(integration::DOWNLOAD_CLIENT_FOLDER_UNREACHABLE)
+        );
+        assert_eq!(
+            error.refusal_facts(),
+            &[
+                scryer_application::RefusalFact::new(
+                    integration::DOWNLOAD_CLIENT_FOLDER_FIELD_FACT,
+                    "watch_folder"
+                ),
+                scryer_application::RefusalFact::new(
+                    integration::DOWNLOAD_CLIENT_FOLDER_FACT,
+                    gone.as_str()
+                ),
+            ]
+        );
+        assert_eq!(
+            present
+                .test_connection()
+                .await
+                .expect("this client's folders exist"),
+            format!("host-call:{FIXTURE_STATE_VALUE}")
+        );
     }
 
     /// Test Connection with a folder that is gone answers with the coded

@@ -246,10 +246,10 @@ pub(crate) fn build_component_sandbox(
         };
         builder
             .preopened_dir(&preopen.host_path, &preopen.guest_path, perms)
-            .map_err(|error| match &preopen.client_setting {
-                Some(setting) => client_folder_unreachable(
-                    setting,
-                    &preopen.guest_path,
+            .map_err(|error| match &preopen.client_folder {
+                Some(origin) => client_folder_unreachable(
+                    &origin.setting,
+                    &origin.folder,
                     error
                         .downcast_ref::<std::io::Error>()
                         .map(std::io::Error::kind),
@@ -478,6 +478,13 @@ mod tests {
         assert!(error.to_string().contains("failed to preopen"), "{error}");
     }
 
+    fn origin(setting: &str, folder: &str) -> crate::runtime_backing::ClientFolderOrigin {
+        crate::runtime_backing::ClientFolderOrigin {
+            setting: setting.to_string(),
+            folder: folder.to_string(),
+        }
+    }
+
     struct DirectoryView {
         table: wasmtime::component::ResourceTable,
         wasi: WasiCtx,
@@ -534,8 +541,8 @@ mod tests {
         let watch = watch.to_string_lossy().into_owned();
 
         let sandbox = build_component_sandbox(&[
-            PreopenSpec::client_folder(&drop, true, "torrent_folder"),
-            PreopenSpec::client_folder(&watch, false, "watch_folder"),
+            PreopenSpec::client_folder(&drop, true, origin("torrent_folder", &drop)),
+            PreopenSpec::client_folder(&watch, false, origin("watch_folder", &watch)),
         ])
         .expect("both folders open");
 
@@ -569,9 +576,12 @@ mod tests {
         let missing = root.path().join("not-there");
         let missing = missing.to_string_lossy().into_owned();
 
-        let Err(error) =
-            build_component_sandbox(&[PreopenSpec::client_folder(&missing, true, "watch_folder")])
-        else {
+        let saved = format!("  {missing}/  ");
+        let Err(error) = build_component_sandbox(&[PreopenSpec::client_folder(
+            &missing,
+            true,
+            origin("watch_folder", saved.trim()),
+        )]) else {
             panic!("a missing client folder must refuse the invocation");
         };
 
@@ -589,7 +599,7 @@ mod tests {
                 ),
                 scryer_application::RefusalFact::new(
                     integration::DOWNLOAD_CLIENT_FOLDER_FACT,
-                    missing.as_str()
+                    saved.trim()
                 ),
             ]
         );
