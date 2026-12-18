@@ -1126,6 +1126,22 @@ pub enum ConfigFieldRole {
     LoginChallengeAnswer,
 }
 
+/// What a download-client plugin may do inside the folder a
+/// [`ConfigFieldType::Path`] field names.
+///
+/// The host opens the folder saved in that field, and only that folder, to the
+/// plugin at the same path, so the plugin reaches it with ordinary file calls.
+/// Nothing above or beside it becomes reachable. Added in SDK 3.22.0; a host on
+/// an older SDK ignores it and the plugin reaches no folder, as before.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ConfigFolderAccess {
+    /// The plugin may list and read the folder.
+    Read,
+    /// The plugin may also create, change and delete entries in the folder.
+    ReadWrite,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 pub enum PluginHostBindingId {
     #[serde(rename = "smg.opensubtitles_api_key")]
@@ -1198,6 +1214,11 @@ pub struct ConfigFieldDef {
     /// Placed behind the form's advanced disclosure rather than shown up front.
     #[serde(default)]
     pub advanced: bool,
+    /// Asks the host to open the folder this field names to the plugin. Read
+    /// only on a [`ConfigFieldType::Path`] field of a download-client plugin;
+    /// anywhere else the host grants nothing. `None` grants nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_access: Option<ConfigFolderAccess>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
@@ -6116,6 +6137,38 @@ mod tests {
         let field: ConfigFieldDef =
             serde_json::from_str(json).expect("unknown keys should be ignored");
         assert_eq!(field.key, "api_key");
+    }
+
+    /// A field without `folder_access` keeps meaning "no folder", and a field
+    /// that asks for one says so on the wire only when it does.
+    #[test]
+    fn folder_access_is_absent_unless_a_field_asks_for_it() {
+        let legacy: ConfigFieldDef = serde_json::from_str(
+            r#"{"key": "watch_folder", "label": "Watch Folder", "field_type": "path"}"#,
+        )
+        .expect("a field from an older plugin should load");
+        assert_eq!(legacy.folder_access, None);
+        assert!(
+            !serde_json::to_string(&legacy)
+                .unwrap()
+                .contains("folder_access")
+        );
+
+        let field = ConfigFieldDef {
+            key: "watch_folder".to_string(),
+            label: "Watch Folder".to_string(),
+            field_type: ConfigFieldType::Path,
+            folder_access: Some(ConfigFolderAccess::ReadWrite),
+            ..ConfigFieldDef::default()
+        };
+        let json = serde_json::to_value(&field).unwrap();
+        assert_eq!(json["folder_access"], "read_write");
+        let back: ConfigFieldDef = serde_json::from_value(json).unwrap();
+        assert_eq!(back, field);
+        assert_eq!(
+            serde_json::from_str::<ConfigFolderAccess>(r#""read""#).unwrap(),
+            ConfigFolderAccess::Read
+        );
     }
 
     #[test]
