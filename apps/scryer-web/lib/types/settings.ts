@@ -513,7 +513,8 @@ export type ExternalAuthRuntimeSettings = {
 export type LinkedAccount = {
   id: string;
   userId: string;
-  provider: ExternalAccountProvider;
+  /** `OIDC` is the single sign-on provider; `connectionId` is its id. */
+  provider: ExternalAccountProvider | "OIDC";
   connectionId: string;
   externalUserId: string | null;
   username: string;
@@ -586,6 +587,12 @@ export type ApiKeySummary = {
   lastUsedAt: string | null;
   createdAt: string;
   provisioningSource: "user" | "environment";
+  /** FULL keys carry their owner's access; LIMITED keys only their own. */
+  accessKind: "FULL" | "LIMITED";
+  mcpAccess: boolean;
+  appPermissions: string[];
+  allLibrariesPermissions: string[];
+  libraryPermissions: { libraryId: string; permissions: string[] }[];
 };
 
 export type TotpStatus = {
@@ -734,4 +741,39 @@ export type SavedFilterRecord = {
   view: unknown;
   /** The pages that open with this filter. */
   defaultFor: SavedFilterScope[];
+};
+
+export type OidcGroupMapping = {
+  providerGroup: string;
+  groupId: string;
+};
+
+/** The single sign-on provider as settings show it; never the secret. */
+export type OidcProvider = {
+  id: string;
+  displayName: string;
+  enabled: boolean;
+  issuer: string;
+  clientId: string;
+  clientSecretSet: boolean;
+  groupsClaim: string;
+  requiredGroup: string | null;
+  addNewUsers: boolean;
+  caCertificatePem: string | null;
+  requireSecondFactor: boolean;
+  callbackUrl: string;
+  startingGroupIds: string[];
+  mappings: OidcGroupMapping[];
+};
+
+export type OidcSettings = {
+  callbackUrl: string | null;
+  provider: OidcProvider | null;
+};
+
+export type OidcProviderTest = {
+  ok: boolean;
+  failedStep: string | null;
+  reason: string | null;
+  message: string | null;
 };

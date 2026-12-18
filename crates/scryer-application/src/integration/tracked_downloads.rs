@@ -8875,6 +8875,7 @@ mod tests {
     async fn failed_source_invalidates_active_manual_import_request() {
         let payload = crate::ManualImportRequestPayload {
             requested_by_user_id: Some("user-1".to_string()),
+            requested_by_limit: None,
             title_id: Some("title-1".to_string()),
             download_client_item_id: "job-active-manual".to_string(),
             client_id: Some("client-1".to_string()),
@@ -8968,6 +8969,7 @@ mod tests {
     async fn active_manual_import_lookup_matches_the_exact_client() {
         let payload_other = crate::ManualImportRequestPayload {
             requested_by_user_id: Some("user-1".to_string()),
+            requested_by_limit: None,
             title_id: Some("title-1".to_string()),
             download_client_item_id: "job-shared".to_string(),
             client_id: Some("client-2".to_string()),
@@ -9066,6 +9068,7 @@ mod tests {
     async fn failed_source_invalidates_only_matching_client_request() {
         let payload_other = crate::ManualImportRequestPayload {
             requested_by_user_id: Some("user-1".to_string()),
+            requested_by_limit: None,
             title_id: Some("title-1".to_string()),
             download_client_item_id: "job-shared".to_string(),
             client_id: Some("client-2".to_string()),

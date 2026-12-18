@@ -7693,7 +7693,7 @@ pub async fn start_background_acquisition_poller(
     {
         let app = app.clone();
         tokio::spawn(async move {
-            let actor = scryer_domain::User::new_admin("system-indexer-caps");
+            let actor = crate::identity::scryer_caller();
             if let Err(error) = app.refresh_enabled_direct_nab_caps_snapshots(&actor).await {
                 warn!(error = %error, "initial direct indexer caps refresh failed");
             }
@@ -8234,7 +8234,7 @@ pub async fn start_background_acquisition_poller(
             }
             _ = direct_indexer_caps_interval.tick() => {
                 admit_scheduled_job(&app, &mut supervisor, "direct_indexer_caps", std::time::Duration::from_hours(24), None, move |app| async move {
-                    let actor = scryer_domain::User::new_admin("system-indexer-caps");
+                    let actor = crate::identity::scryer_caller();
                     if let Err(error) = app.refresh_enabled_direct_nab_caps_snapshots(&actor).await {
                         warn!(error = %error, "periodic direct indexer caps refresh failed");
                         metrics::counter!("scryer_task_errors_total", "task" => "direct_indexer_caps").increment(1);

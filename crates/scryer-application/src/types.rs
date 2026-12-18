@@ -4517,6 +4517,8 @@ pub enum LoginVerificationMethod {
     LocalPassword,
     Jellyfin,
     Emby,
+    /// The single sign-on provider.
+    Oidc,
 }
 
 impl LoginVerificationMethod {
@@ -4525,6 +4527,7 @@ impl LoginVerificationMethod {
             Self::LocalPassword => "local_password",
             Self::Jellyfin => "jellyfin",
             Self::Emby => "emby",
+            Self::Oidc => "oidc",
         }
     }
 
@@ -4533,6 +4536,7 @@ impl LoginVerificationMethod {
             "local_password" => Some(Self::LocalPassword),
             "jellyfin" => Some(Self::Jellyfin),
             "emby" => Some(Self::Emby),
+            "oidc" => Some(Self::Oidc),
             _ => None,
         }
     }
@@ -4738,6 +4742,7 @@ pub struct AuthenticatedTokenClaims {
     pub oauth_grant_id: Option<String>,
     pub oauth_authorization_source: OAuthAuthorizationSource,
     pub actor_capabilities: scryer_domain::ActorCapabilityMask,
+    pub sign_in: SessionSignIn,
 }
 
 impl AuthenticatedTokenClaims {
@@ -4813,6 +4818,33 @@ impl ApiKeyProvisioningSource {
     }
 }
 
+/// What an API key may do. A full key acts with all of its owner's
+/// permissions; a limited key holds a set of its own and acts only with
+/// what both allow.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ApiKeyAccess {
+    Full,
+    Limited(scryer_domain::PermissionSet),
+}
+
+impl ApiKeyAccess {
+    /// The stored `access_kind`.
+    pub fn kind_str(&self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Limited(_) => "limited",
+        }
+    }
+
+    /// The key's own set, for a limited key.
+    pub fn limit(&self) -> Option<&scryer_domain::PermissionSet> {
+        match self {
+            Self::Full => None,
+            Self::Limited(set) => Some(set),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ApiKeyRecord {
     pub id: String,
@@ -4825,6 +4857,9 @@ pub struct ApiKeyRecord {
     pub last_used_at: Option<chrono::DateTime<chrono::Utc>>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub provisioning_source: ApiKeyProvisioningSource,
+    pub access: ApiKeyAccess,
+    /// Whether the key may call the MCP endpoint.
+    pub mcp_access: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -4945,10 +4980,15 @@ pub(crate) struct JwtClaims {
     pub iss: String,
     #[serde(default)]
     pub username: String,
-    #[serde(default, rename = "appPermissions")]
+    /// Tokens Scryer issues carry no permissions: every request loads them
+    /// live. The claim is still read so a token that carries app permissions
+    /// is refused where it must not (OAuth access tokens).
+    #[serde(
+        default,
+        rename = "appPermissions",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub app_permissions: Vec<String>,
-    #[serde(default, rename = "libraryPermissions")]
-    pub library_permissions: Vec<JwtLibraryPermissionClaim>,
     #[serde(default, rename = "mfaVerifiedUntil")]
     pub mfa_verified_until: Option<i64>,
     #[serde(default, rename = "mfaStepUpVerifiedUntil")]
@@ -4975,13 +5015,29 @@ pub(crate) struct JwtClaims {
     pub oauth_authorization_source: OAuthAuthorizationSource,
     #[serde(default, rename = "actorCapabilities")]
     pub actor_capabilities: Vec<String>,
+    #[serde(
+        default,
+        rename = "signIn",
+        skip_serializing_if = "SessionSignIn::is_scryer"
+    )]
+    pub sign_in: SessionSignIn,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub(crate) struct JwtLibraryPermissionClaim {
-    #[serde(rename = "libraryId")]
-    pub library_id: String,
-    pub permissions: Vec<String>,
+/// Where the person behind a session signed in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionSignIn {
+    /// At Scryer: a password, a passkey or a media server.
+    #[default]
+    Scryer,
+    /// At the single sign-on provider.
+    SingleSignOn,
+}
+
+impl SessionSignIn {
+    pub fn is_scryer(&self) -> bool {
+        *self == Self::Scryer
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]

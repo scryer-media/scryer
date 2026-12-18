@@ -349,6 +349,7 @@ impl AppUseCase {
         let source_identity = selection.source_identity.clone();
         let payload_json = serde_json::to_string(&crate::ManualImportRequestPayload {
             requested_by_user_id: Some(actor.id.clone()),
+            requested_by_limit: crate::WorkOwner::of(actor).limit().cloned(),
             title_id: Some(selection.title_id.clone()),
             download_client_item_id: source_identity.item_id.clone(),
             client_id: source_identity.client_id.clone(),

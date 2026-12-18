@@ -673,31 +673,6 @@ impl LibraryRepository for CountingLibraryRepo {
     async fn delete_library(&self, library_id: &str) -> AppResult<bool> {
         self.inner.delete_library(library_id).await
     }
-    async fn app_permission_mask_for_user(&self, user_id: &str) -> AppResult<AppPermissionMask> {
-        self.inner.app_permission_mask_for_user(user_id).await
-    }
-    async fn set_app_permission_mask_for_user(
-        &self,
-        user_id: &str,
-        permissions: AppPermissionMask,
-    ) -> AppResult<()> {
-        self.inner
-            .set_app_permission_mask_for_user(user_id, permissions)
-            .await
-    }
-    async fn permission_masks_for_user(
-        &self,
-        user_id: &str,
-    ) -> AppResult<Vec<scryer_domain::LibraryGrant>> {
-        self.inner.permission_masks_for_user(user_id).await
-    }
-    async fn set_grants_for_user(
-        &self,
-        user_id: &str,
-        grants: Vec<scryer_domain::LibraryGrant>,
-    ) -> AppResult<()> {
-        self.inner.set_grants_for_user(user_id, grants).await
-    }
     async fn title_library_id(&self, title_id: &str) -> AppResult<Option<String>> {
         self.inner.title_library_id(title_id).await
     }

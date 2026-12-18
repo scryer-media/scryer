@@ -900,10 +900,7 @@ impl TitleReconciler for RecoveryExecution<'_> {
         // needs a scoped scan; keep this step resumable if discovery fails.
         if self.plan.expected_media.is_empty() {
             self.app
-                .reconcile_title_folder(
-                    &scryer_domain::User::system_execution_actor(),
-                    &self.plan.title.id,
-                )
+                .reconcile_title_folder(&crate::identity::scryer_caller(), &self.plan.title.id)
                 .await?;
         }
         Ok(TitleStepOutcome::clean())

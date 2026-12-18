@@ -619,7 +619,7 @@ async fn confirming_a_move_relocates_the_files_and_then_the_catalog() {
         .services
         .identity
         .users
-        .create(fixture.user.clone())
+        .create(fixture.user.clone(), Default::default())
         .await
         .unwrap();
     let title = fixture
@@ -2658,7 +2658,7 @@ async fn a_move_the_system_actor_starts_stores_no_user_id() {
             &[("System.Subject.2018.mkv", 1024)],
         )
         .await;
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let request = RootMovePreviewRequest {
         title_ids: vec![title.id.clone()],
         destination: DestinationRequest::to_root(fixture.root_b_id.clone()),
@@ -3567,7 +3567,7 @@ async fn confirming_a_preview_reuses_its_plan_instead_of_walking_the_folders_aga
         .services
         .identity
         .users
-        .create(fixture.user.clone())
+        .create(fixture.user.clone(), Default::default())
         .await
         .unwrap();
     let title = fixture
@@ -3629,7 +3629,7 @@ async fn a_catalog_change_after_the_preview_refuses_the_confirmation_as_stale() 
         .services
         .identity
         .users
-        .create(fixture.user.clone())
+        .create(fixture.user.clone(), Default::default())
         .await
         .unwrap();
     let title = fixture

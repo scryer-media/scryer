@@ -1663,7 +1663,7 @@ pub(crate) async fn place_beside_original(
     // after an import. The file is placed either way.
     let dest_string = path_to_stored_string(dest_path);
     let event = new_title_domain_event(
-        DomainEventActor::from(&scryer_domain::User::system_execution_actor()),
+        DomainEventActor::from(&crate::identity::scryer_caller()),
         title,
         DomainEventPayload::ImportCompleted(scryer_domain::ImportCompletedEventData {
             title: title_context_snapshot(title),

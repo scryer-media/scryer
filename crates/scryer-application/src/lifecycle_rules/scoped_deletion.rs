@@ -5,7 +5,7 @@ use super::action_execution::{
 use crate::library::user_delete::PolicyMediaFileDeletePlan;
 use crate::{AppError, AppResult, AppUseCase, PolicyDeleteAuthorization};
 use scryer_domain::{
-    LifecycleActionRun, LifecycleCandidate, LifecycleRuleSubjectKind as Scope, Title, User,
+    LifecycleActionRun, LifecycleCandidate, LifecycleRuleSubjectKind as Scope, Title,
 };
 use scryer_rules::lifecycle::{LifecycleFileDoc, LifecycleInput, Observation};
 use serde::{Deserialize, Serialize};
@@ -388,7 +388,7 @@ impl AppUseCase {
         title: &Title,
         include_descendants: bool,
     ) -> AppResult<()> {
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         let (collections, episodes) = if include_descendants {
             let collections = self
                 .services
@@ -621,7 +621,7 @@ impl AppUseCase {
                 title,
             )
             .await?;
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         match subject.kind {
             Scope::Episode => {
                 self.set_episode_monitored(&actor, &subject.id, false)
@@ -971,7 +971,7 @@ impl AppUseCase {
             candidate_id: candidate.id.clone(),
             revision_number: candidate.revision_number,
         };
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         // These rechecks keep only the decision, never the input, so a rule
         // that reads no presence fact is rechecked without probing the
         // title's files: its decision cannot depend on them.

@@ -320,6 +320,8 @@ pub(super) async fn list_media_server_user_group(
                 }
             }
         }
+        // Single sign-on accounts do not live on a media server.
+        scryer_domain::ExternalAccountProvider::Oidc => return group,
     }
 
     group.users.sort_by(|left, right| {

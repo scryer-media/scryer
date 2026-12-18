@@ -15,8 +15,10 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { InfoHelp } from "@/components/common/info-help";
 import {
   PermissionDropdowns,
+  usePermissionLabel,
   type LibraryPermissionDrafts,
 } from "@/components/common/permission-checkboxes";
+import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
@@ -32,9 +34,16 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useTranslate } from "@/lib/context/translate-context";
-import type { LibraryRecord, UserRecord } from "@/lib/types";
+import type {
+  LibraryRecord,
+  PermissionGroupGrants,
+  PermissionGroupListEntry,
+  PermissionSourceGrant,
+  UserRecord,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { permissionSources } from "@/lib/utils/permission-sources";
 import { userAccountBadges } from "@/lib/utils/user-account-origin";
 import { externalAccountProviderLabel } from "@/lib/constants/integration-providers";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -68,6 +77,11 @@ type SettingsUsersSectionProps = {
   libraries: LibraryRecord[];
   externalAccountInvitesPanel: React.ReactNode;
   memberListPoliciesPanel?: React.ReactNode;
+  permissionGroupsPanel?: React.ReactNode;
+  permissionGroups: PermissionGroupListEntry[];
+  permissionGroupTotal: number;
+  loadMoreGroups: () => void;
+  setUserGroups: (user: UserRecord, groupIds: string[]) => Promise<void>;
   currentUserId?: string | null;
   appPermissions: string[];
   libraryPermissions: string[];
@@ -107,6 +121,9 @@ type SettingsUsersSectionProps = {
   setUserLoginEnabled: (user: UserRecord) => Promise<void> | void;
   deleteUser: (user: UserRecord) => Promise<void> | void;
   resetUserMfa: (user: UserRecord) => Promise<void> | void;
+  /** The single sign-on claim link control for a user, when single
+   *  sign-on is set up. */
+  renderOidcClaimLink?: (user: UserRecord) => React.ReactNode;
 };
 
 function CollapsiblePermissionSection({
@@ -127,6 +144,182 @@ function CollapsiblePermissionSection({
         <span>{title}</span>
       </summary>
       <div className="mt-2">{children}</div>
+    </details>
+  );
+}
+
+/** A user's groups. Memberships from single sign-on show but cannot be
+ *  removed here; the provider owns them. */
+function UserGroupsEditor({
+  user,
+  groups,
+  total,
+  disabled,
+  onLoadMore,
+  onChange,
+}: {
+  user: UserRecord;
+  groups: PermissionGroupListEntry[];
+  total: number;
+  disabled: boolean;
+  onLoadMore: () => void;
+  onChange: (groupIds: string[]) => void;
+}) {
+  const t = useTranslate();
+  const memberships = user.groups ?? [];
+  const manual = memberships
+    .filter((membership) => membership.source.kind === "MANUAL")
+    .map((membership) => membership.groupId);
+  const fromSso = memberships.filter(
+    (membership) => membership.source.kind === "OIDC",
+  );
+  const options = groups.map((entry) => ({
+    value: entry.group.id,
+    label: entry.group.name,
+    id: selectorId("settings-user-groups", user.username, entry.group.name),
+  }));
+  // A group not loaded yet still shows when the user is in it.
+  for (const membership of memberships) {
+    if (
+      membership.source.kind === "MANUAL" &&
+      !options.some((option) => option.value === membership.groupId)
+    ) {
+      options.push({
+        value: membership.groupId,
+        label: membership.groupName,
+        id: selectorId(
+          "settings-user-groups",
+          user.username,
+          membership.groupName,
+        ),
+      });
+    }
+  }
+  return (
+    <div className="mt-2 space-y-1">
+      <MultiSelectDropdown
+        id={selectorId("settings-user-groups", user.username, "trigger")}
+        options={options}
+        selectedValues={manual}
+        onSelectedValuesChange={onChange}
+        triggerLabel={t("settings.groups.userGroups")}
+        placeholder={t("settings.groups.userGroups")}
+        disabled={disabled || options.length === 0}
+      />
+      {total > groups.length ? (
+        <Button
+          id={selectorId("settings-user-groups", user.username, "load-more")}
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={disabled}
+          onClick={onLoadMore}
+        >
+          {t("label.loadMore")}
+        </Button>
+      ) : null}
+      {fromSso.length > 0 ? (
+        <div className="flex flex-wrap gap-1">
+          {fromSso.map((membership) => (
+            <span
+              key={membership.groupId}
+              title={t("settings.groups.ssoManaged")}
+              id={selectorId(
+                "settings-user-sso-group",
+                user.username,
+                membership.groupName,
+              )}
+              data-ui="settings-user-sso-group"
+              className="inline-flex items-center rounded-full border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-2 py-0.5 text-xs text-[var(--scry-muted2)]"
+            >
+              {membership.groupName} · {t("settings.groups.ssoBadge")}
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Each group the user belongs to, once, with what it grants. A user can
+ *  hold one group from several sources. */
+function userGroupGrants(user: UserRecord): PermissionGroupGrants[] {
+  const grants = new Map<string, PermissionGroupGrants>();
+  for (const membership of user.groups ?? []) {
+    if (membership.group) grants.set(membership.group.id, membership.group);
+  }
+  return [...grants.values()];
+}
+
+/** Where each of a user's permissions comes from, worked out when opened
+ *  from what the account stores and what its groups grant, as the user's
+ *  own memberships carry them. */
+function UserPermissionSources({
+  user,
+  libraries,
+}: {
+  user: UserRecord;
+  libraries: LibraryRecord[];
+}) {
+  const t = useTranslate();
+  const label = usePermissionLabel();
+  const [grants, setGrants] = React.useState<PermissionSourceGrant[] | null>(
+    null,
+  );
+  const libraryNames = React.useMemo(
+    () => new Map(libraries.map((library) => [library.id, library.name])),
+    [libraries],
+  );
+  return (
+    <details
+      id={selectorId("settings-user-permission-sources", user.username)}
+      className="mt-2"
+      onToggle={(event) => {
+        if ((event.currentTarget as HTMLDetailsElement).open) {
+          setGrants(permissionSources(user, userGroupGrants(user)));
+        }
+      }}
+    >
+      <summary className="cursor-pointer text-xs text-[var(--scry-muted2)]">
+        {t("settings.groups.sourcesTitle")}
+      </summary>
+      {grants === null ? null : grants.length === 0 ? (
+        <p className="mt-1 text-xs text-[var(--scry-muted3)]">
+          {t("settings.groups.sourcesEmpty")}
+        </p>
+      ) : (
+        <ul className="mt-1 space-y-0.5 text-xs text-[var(--scry-muted2)]">
+          {grants.map((grant) => {
+            const permission = grant.appPermission ?? grant.libraryPermission;
+            const scope =
+              grant.libraryPermission === null
+                ? null
+                : grant.libraryId === null
+                  ? t("settings.groups.allLibraries")
+                  : (libraryNames.get(grant.libraryId) ?? null);
+            const sources = grant.sources
+              .map((source) =>
+                source.groupId === null
+                  ? t("settings.groups.sourceOwn")
+                  : (source.groupName ?? ""),
+              )
+              .filter(Boolean)
+              .join(", ");
+            return (
+              <li
+                key={`${grant.appPermission ?? ""}:${grant.libraryPermission ?? ""}:${grant.libraryId ?? ""}`}
+              >
+                <span className="text-[var(--scry-ink2)]">
+                  {permission ? label(permission) : ""}
+                </span>
+                {scope ? ` (${scope})` : null}
+                {": "}
+                {sources}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </details>
   );
 }
@@ -193,8 +386,14 @@ export function SettingsUsersSection({
   setUserLoginEnabled,
   deleteUser,
   resetUserMfa,
+  renderOidcClaimLink,
   externalAccountInvitesPanel,
   memberListPoliciesPanel,
+  permissionGroupsPanel,
+  permissionGroups,
+  permissionGroupTotal,
+  loadMoreGroups,
+  setUserGroups,
 }: SettingsUsersSectionProps) {
   const t = useTranslate();
   const [isCreateUserOpen, setIsCreateUserOpen] = React.useState(false);
@@ -384,6 +583,21 @@ export function SettingsUsersSection({
                                   changes,
                                 );
                               }}
+                            />
+                            <UserGroupsEditor
+                              user={user}
+                              groups={permissionGroups}
+                              total={permissionGroupTotal}
+                              onLoadMore={loadMoreGroups}
+                              disabled={permissionControlsDisabled}
+                              onChange={(groupIds) =>
+                                void setUserGroups(user, groupIds)
+                              }
+                            />
+                            {renderOidcClaimLink?.(user)}
+                            <UserPermissionSources
+                              user={user}
+                              libraries={libraries}
                             />
                           </CollapsiblePermissionSection>
                         </TableCell>
@@ -693,6 +907,7 @@ export function SettingsUsersSection({
         onCancel={() => setPasswordResetUser(null)}
       />
 
+      {permissionGroupsPanel}
       {externalAccountInvitesPanel}
       {memberListPoliciesPanel}
     </div>

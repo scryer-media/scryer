@@ -168,7 +168,7 @@ async fn existing_short_password_remains_valid_after_minimum_is_raised() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("create short-password user");
 
@@ -403,7 +403,7 @@ async fn local_password_login_requires_exact_spacing() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("create spaced-password user");
 
@@ -435,7 +435,7 @@ async fn change_own_password_requires_exact_current_password_spacing() {
         .services
         .identity
         .users
-        .create(user)
+        .create(user, Default::default())
         .await
         .expect("create exact-current-password user");
 
@@ -538,7 +538,7 @@ async fn issue_and_authenticate_token_round_trips() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     let token = app.issue_access_token(&user).await.expect("issue token");
@@ -564,17 +564,17 @@ async fn token_signed_without_auth_session_version_authenticates() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     let claims = JwtClaims {
+        sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
         iat: Utc::now().timestamp(),
         iss: app.auth.issuer.clone(),
         username: user.username.clone(),
         app_permissions: vec![],
-        library_permissions: vec![],
         mfa_verified_until: None,
         mfa_step_up_verified_until: None,
         security_action_verified_until: None,
@@ -588,7 +588,7 @@ async fn token_signed_without_auth_session_version_authenticates() {
         password_change_required_after_enrollment: false,
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
+    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH);
     let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let token = jsonwebtoken::encode(&header, &claims, &key).expect("encode token");
 
@@ -614,17 +614,17 @@ async fn token_forged_with_the_credential_salt_is_rejected() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     let claims = JwtClaims {
+        sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
         iat: Utc::now().timestamp(),
         iss: app.auth.issuer.clone(),
         username: user.username.clone(),
         app_permissions: vec![],
-        library_permissions: vec![],
         mfa_verified_until: None,
         mfa_step_up_verified_until: None,
         security_action_verified_until: None,
@@ -639,7 +639,7 @@ async fn token_forged_with_the_credential_salt_is_rejected() {
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
     let encode_with = |salt: &str| {
-        let signing_key = test_derive_jwt_key(salt, TEST_PASSWORD_HASH, &[]);
+        let signing_key = test_derive_jwt_key(salt, TEST_PASSWORD_HASH);
         jsonwebtoken::encode(
             &header,
             &claims,
@@ -708,7 +708,7 @@ async fn issue_mfa_enrollment_token_sets_enrollment_scope() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
 
@@ -752,7 +752,7 @@ async fn login_mfa_claim_does_not_imply_step_up_claim() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
 
@@ -815,7 +815,7 @@ async fn legacy_token_without_scope_claim_defaults_to_full_scope() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     let claims = LegacyJwtClaims {
@@ -829,7 +829,7 @@ async fn legacy_token_without_scope_claim_defaults_to_full_scope() {
         mfa_verified_until: None,
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
+    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH);
     let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let token = jsonwebtoken::encode(&header, &claims, &key).expect("encode legacy token");
 
@@ -843,7 +843,7 @@ async fn legacy_token_without_scope_claim_defaults_to_full_scope() {
 }
 
 #[tokio::test]
-async fn permission_claims_survive_token_round_trip() {
+async fn issued_tokens_carry_no_permission_claims() {
     let (app, admin) = bootstrap();
     let user = create_user_with_permissions(
         &app,
@@ -859,26 +859,22 @@ async fn permission_claims_survive_token_round_trip() {
     .await
     .expect("create user");
     let token = app.issue_access_token(&user).await.expect("issue token");
-    let decoded =
-        jsonwebtoken::dangerous::insecure_decode::<JwtClaims>(&token).expect("token should decode");
+    let decoded = jsonwebtoken::dangerous::insecure_decode::<serde_json::Value>(&token)
+        .expect("token should decode");
+    let claims = decoded.claims.as_object().expect("claims are an object");
+    assert!(!claims.contains_key("appPermissions"));
+    assert!(!claims.contains_key("libraryPermissions"));
+
+    // The permissions come from the account on every request instead.
+    let authenticated = app.authenticate_token(&token).await.expect("authenticate");
+    let authorization = app
+        .load_user_authorization(&authenticated)
+        .await
+        .expect("load authorization");
+    assert!(authorization.has_app_permission(scryer_domain::AppPermission::ManageUsers));
     assert!(
-        decoded
-            .claims
-            .app_permissions
-            .contains(&"manageUsers".to_string())
+        authorization.has_any_library_permission(scryer_domain::LibraryPermission::ManageTitles)
     );
-    assert!(
-        decoded
-            .claims
-            .app_permissions
-            .contains(&"managePermissions".to_string())
-    );
-    // Manage Titles implies View, so storage, and the claim built from it,
-    // carries only the broader bit; readers expand it the same way.
-    assert!(decoded.claims.library_permissions.iter().any(|grant| {
-        grant.permissions.contains(&"manageTitles".to_string())
-            && !grant.permissions.contains(&"view".to_string())
-    }));
 }
 
 #[tokio::test]
@@ -1041,7 +1037,7 @@ async fn oauth_token_with_app_permissions_is_rejected_during_authentication() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("create user");
     app.ensure_jwt_signing_keys_loaded()
@@ -1049,13 +1045,13 @@ async fn oauth_token_with_app_permissions_is_rejected_during_authentication() {
         .expect("seed signing key cache");
 
     let claims = JwtClaims {
+        sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
         iat: Utc::now().timestamp(),
         iss: app.auth.issuer.clone(),
         username: user.username.clone(),
         app_permissions: vec!["manageSystemSettings".to_string()],
-        library_permissions: vec![],
         mfa_verified_until: None,
         mfa_step_up_verified_until: None,
         security_action_verified_until: None,
@@ -1069,7 +1065,7 @@ async fn oauth_token_with_app_permissions_is_rejected_during_authentication() {
         password_change_required_after_enrollment: false,
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
+    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH);
     let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let token = jsonwebtoken::encode(&header, &claims, &key).expect("encode token");
 
@@ -1102,7 +1098,7 @@ async fn oauth_token_with_actor_capabilities_is_rejected_during_authentication()
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("create user");
     app.ensure_jwt_signing_keys_loaded()
@@ -1110,13 +1106,13 @@ async fn oauth_token_with_actor_capabilities_is_rejected_during_authentication()
         .expect("seed signing key cache");
 
     let claims = JwtClaims {
+        sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
         iat: Utc::now().timestamp(),
         iss: app.auth.issuer.clone(),
         username: user.username.clone(),
         app_permissions: vec![],
-        library_permissions: vec![],
         mfa_verified_until: None,
         mfa_step_up_verified_until: None,
         security_action_verified_until: None,
@@ -1130,7 +1126,7 @@ async fn oauth_token_with_actor_capabilities_is_rejected_during_authentication()
         password_change_required_after_enrollment: false,
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
+    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH);
     let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let token = jsonwebtoken::encode(&header, &claims, &key).expect("encode token");
 
@@ -1652,7 +1648,7 @@ async fn release_candidate_token_is_invalidated_by_password_rotation() {
 }
 
 #[tokio::test]
-async fn release_candidate_token_is_invalidated_by_permission_change() {
+async fn release_candidate_token_survives_a_permission_change() {
     let (app, admin) = bootstrap();
     let (created, authenticated_user) = create_authenticated_user(
         &app,
@@ -1698,9 +1694,11 @@ async fn release_candidate_token_is_invalidated_by_permission_change() {
             &token,
         )
         .await;
+    // Using the candidate checks the library permission live; the token
+    // itself stays valid while the session does.
     assert!(
-        result.is_err(),
-        "candidate token should be rejected after permission change"
+        result.is_ok(),
+        "candidate token should survive a permission change: {result:?}"
     );
 }
 
@@ -1835,7 +1833,7 @@ async fn backup_download_token_rejects_wrong_kind_and_expired_claims() {
 }
 
 #[tokio::test]
-async fn backup_download_token_is_invalidated_by_permission_change() {
+async fn backup_download_token_survives_a_permission_change() {
     let (app, admin) = bootstrap();
     let (created, authenticated_user) = create_authenticated_user(
         &app,
@@ -1869,9 +1867,11 @@ async fn backup_download_token_is_invalidated_by_permission_change() {
             &ticket.token,
         )
         .await;
+    // Downloading checks Manage System Settings live; the ticket itself
+    // stays valid while the session does.
     assert!(
-        result.is_err(),
-        "backup download token should be rejected after permission change"
+        result.is_ok(),
+        "backup download token should survive a permission change: {result:?}"
     );
 }
 
@@ -1889,18 +1889,18 @@ async fn expired_token_returns_unauthorized() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     // Encode a token with an exp 100 seconds in the past
     let claims = JwtClaims {
+        sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() - 100,
         iat: Utc::now().timestamp() - 200,
         iss: app.auth.issuer.clone(),
         username: user.username.clone(),
         app_permissions: vec![],
-        library_permissions: vec![],
         mfa_verified_until: None,
         mfa_step_up_verified_until: None,
         security_action_verified_until: None,
@@ -1914,7 +1914,7 @@ async fn expired_token_returns_unauthorized() {
         password_change_required_after_enrollment: false,
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
+    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH);
     let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let expired_token = jsonwebtoken::encode(&header, &claims, &key).expect("encode");
     let result = app.authenticate_token(&expired_token).await;
@@ -1935,17 +1935,17 @@ async fn wrong_issuer_token_returns_unauthorized() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     let claims = JwtClaims {
+        sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
         iat: Utc::now().timestamp(),
         iss: "wrong-issuer".to_string(),
         username: user.username.clone(),
         app_permissions: vec![],
-        library_permissions: vec![],
         mfa_verified_until: None,
         mfa_step_up_verified_until: None,
         security_action_verified_until: None,
@@ -1959,7 +1959,7 @@ async fn wrong_issuer_token_returns_unauthorized() {
         password_change_required_after_enrollment: false,
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
+    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH);
     let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let bad_token = jsonwebtoken::encode(&header, &claims, &key).expect("encode");
     let result = app.authenticate_token(&bad_token).await;
@@ -1984,7 +1984,7 @@ async fn authenticate_token_uses_cached_signing_key_and_loads_current_user() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
 
@@ -2006,7 +2006,10 @@ async fn passkey_registration_allows_external_user() {
     let mut user = test_user_with_app_permissions("jellyfin_user", AppPermissionMask::NONE);
     user.account_kind = scryer_domain::UserAccountKind::ExternalAutoProvisioned;
     user.authorization.actor_capabilities = scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT;
-    users.create(user.clone()).await.expect("create user");
+    users
+        .create(user.clone(), Default::default())
+        .await
+        .expect("create user");
 
     let (mut app, _) = bootstrap_with_user_repo(users);
     let origin = url::Url::parse("https://scryer.test").expect("valid WebAuthn origin");
@@ -2028,7 +2031,10 @@ async fn passkey_registration_allows_external_user() {
 async fn passkey_registration_requires_own_account_capability() {
     let users = Arc::new(MockUserRepo::default());
     let user = test_user_with_app_permissions("passkey_unauthorized", AppPermissionMask::NONE);
-    users.create(user.clone()).await.expect("create user");
+    users
+        .create(user.clone(), Default::default())
+        .await
+        .expect("create user");
 
     let (app, _) = bootstrap_with_user_repo(users);
 
@@ -2051,7 +2057,10 @@ async fn passkey_management_requires_enabled_form_login() {
         account_kind: Default::default(),
         authorization: Default::default(),
     };
-    users.create(user.clone()).await.expect("create user");
+    users
+        .create(user.clone(), Default::default())
+        .await
+        .expect("create user");
 
     let (mut app, _) = bootstrap_with_user_repo(users);
     let origin = url::Url::parse("https://scryer.test").expect("valid WebAuthn origin");
@@ -2368,12 +2377,12 @@ async fn discoverable_passkey_start_does_not_enumerate_disabled_or_unknown_users
     let mut disabled_user = User::with_password_hash("disabled_passkey", TEST_PASSWORD_HASH);
     disabled_user.set_login_status(scryer_domain::UserLoginStatus::Disabled);
     users
-        .create(disabled_user.clone())
+        .create(disabled_user.clone(), Default::default())
         .await
         .expect("create disabled user");
     let enabled_user = User::with_password_hash("enabled_passkey", TEST_PASSWORD_HASH);
     users
-        .create(enabled_user.clone())
+        .create(enabled_user.clone(), Default::default())
         .await
         .expect("create enabled user");
 
@@ -2471,7 +2480,7 @@ async fn verified_old_password_cannot_continue_after_password_epoch_changes() {
 }
 
 #[tokio::test]
-async fn permission_change_invalidates_existing_token_and_relogin_works() {
+async fn permission_change_keeps_the_session_and_applies_new_permissions() {
     let (app, admin) = bootstrap();
     let created = create_user_with_permissions(
         &app,
@@ -2482,37 +2491,20 @@ async fn permission_change_invalidates_existing_token_and_relogin_works() {
     )
     .await
     .expect("create user");
-    let old_token = app.issue_access_token(&created).await.expect("issue token");
+    let token = app.issue_access_token(&created).await.expect("issue token");
 
     let grants = test_library_grants_from_presets(&[
         TestPermissionPreset::CatalogView,
         TestPermissionPreset::TitleManagement,
     ]);
-    let updated = app
-        .set_user_library_permissions(&admin, &created.id, grants)
+    app.set_user_library_permissions(&admin, &created.id, grants)
         .await
-        .expect("update permissions");
-
-    let old_result = app.authenticate_token(&old_token).await;
-    assert!(
-        old_result.is_err(),
-        "old token should be rejected after permission change"
-    );
-
-    let relogged = app
-        .authenticate_credentials("permission_rotate", "same-pass")
-        .await
-        .expect("re-login after permission change");
-    let new_token = app
-        .issue_access_token(&relogged)
-        .await
-        .expect("issue refreshed token");
+        .expect("grant title management");
     let decoded = app
-        .authenticate_token(&new_token)
+        .authenticate_token(&token)
         .await
-        .expect("authenticate refreshed token");
-
-    assert_eq!(decoded.id, updated.id);
+        .expect("the session survives a permission change");
+    assert_eq!(decoded.id, created.id);
     let authorization = app
         .load_user_authorization(&decoded)
         .await
@@ -2520,6 +2512,19 @@ async fn permission_change_invalidates_existing_token_and_relogin_works() {
     assert!(
         authorization.has_any_library_permission(scryer_domain::LibraryPermission::ManageTitles)
     );
+
+    app.set_user_library_permissions(&admin, &created.id, Vec::new())
+        .await
+        .expect("remove every grant");
+    let decoded = app
+        .authenticate_token(&token)
+        .await
+        .expect("the session survives losing permissions");
+    let authorization = app
+        .load_user_authorization(&decoded)
+        .await
+        .expect("load authorization");
+    assert!(!authorization.has_any_library_permission(scryer_domain::LibraryPermission::View));
 }
 
 #[tokio::test]
@@ -2544,29 +2549,6 @@ async fn deleting_user_invalidates_existing_token_immediately() {
     assert!(result.is_err(), "deleted user token should be rejected");
 }
 
-#[test]
-fn jwt_key_derivation_is_stable_across_permission_order() {
-    let (app, _) = bootstrap();
-    let key_a = test_derive_jwt_key(
-        &app.auth.session_signing_salt,
-        TEST_PASSWORD_HASH,
-        &[
-            TestPermissionPreset::TitleManagement,
-            TestPermissionPreset::CatalogView,
-        ],
-    );
-    let key_b = test_derive_jwt_key(
-        &app.auth.session_signing_salt,
-        TEST_PASSWORD_HASH,
-        &[
-            TestPermissionPreset::CatalogView,
-            TestPermissionPreset::TitleManagement,
-        ],
-    );
-
-    assert_eq!(key_a, key_b);
-}
-
 #[tokio::test]
 async fn token_permission_claims_do_not_override_database_authorization() {
     let (app, _) = bootstrap();
@@ -2581,7 +2563,7 @@ async fn token_permission_claims_do_not_override_database_authorization() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .unwrap();
     app.ensure_jwt_signing_keys_loaded()
@@ -2589,13 +2571,13 @@ async fn token_permission_claims_do_not_override_database_authorization() {
         .expect("seed signing key cache");
 
     let claims = JwtClaims {
+        sign_in: crate::types::SessionSignIn::Scryer,
         sub: user.id.clone(),
         exp: Utc::now().timestamp() + 3600,
         iat: Utc::now().timestamp(),
         iss: app.auth.issuer.clone(),
         username: user.username.clone(),
         app_permissions: vec!["manageSystemSettings".to_string()],
-        library_permissions: vec![],
         mfa_verified_until: None,
         mfa_step_up_verified_until: None,
         security_action_verified_until: None,
@@ -2609,7 +2591,7 @@ async fn token_permission_claims_do_not_override_database_authorization() {
         password_change_required_after_enrollment: false,
     };
     let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH, &[]);
+    let signing_key = test_derive_jwt_key(&app.auth.session_signing_salt, TEST_PASSWORD_HASH);
     let key = jsonwebtoken::EncodingKey::from_secret(&signing_key).expect("valid test signing key");
     let token = jsonwebtoken::encode(&header, &claims, &key).expect("encode");
 
@@ -2673,14 +2655,17 @@ async fn failed_local_login_logs_username_client_ip_and_reason_without_the_passw
     app.services
         .identity
         .users
-        .create(User {
-            id: "user-failed-login-log".to_string(),
-            username: "failed_login_log".to_string(),
-            password_hash: Some(stored_hash.clone()),
-            password_change_required: false,
-            account_kind: Default::default(),
-            authorization: Default::default(),
-        })
+        .create(
+            User {
+                id: "user-failed-login-log".to_string(),
+                username: "failed_login_log".to_string(),
+                password_hash: Some(stored_hash.clone()),
+                password_change_required: false,
+                account_kind: Default::default(),
+                authorization: Default::default(),
+            },
+            Default::default(),
+        )
         .await
         .unwrap();
     let captured = CapturedEvents::default();

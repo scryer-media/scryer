@@ -1399,7 +1399,7 @@ impl AppUseCase {
                 );
                 self.checkpoint_sequence_step(run).await?;
                 self.update_title_tags(
-                    &scryer_domain::User::system_execution_actor(),
+                    &crate::identity::scryer_caller(),
                     std::slice::from_ref(&title.id),
                     add,
                     remove,
@@ -1483,7 +1483,7 @@ impl AppUseCase {
                 );
                 self.checkpoint_sequence_step(run).await?;
                 self.update_title_metadata(
-                    &scryer_domain::User::system_execution_actor(),
+                    &crate::identity::scryer_caller(),
                     &title.id,
                     None,
                     None,
@@ -1530,7 +1530,7 @@ impl AppUseCase {
                 self.dispatch_sequence_search(candidate, step, run).await
             }
             (LifecycleActionStepKind::DeleteTitleAndFiles, LifecycleActionStepParameters::None) => {
-                let actor = scryer_domain::User::system_execution_actor();
+                let actor = crate::identity::scryer_caller();
                 let preview = self
                     .preview_delete_title_files_unpaired(&actor, &title.id)
                     .await?;
@@ -1954,7 +1954,7 @@ impl AppUseCase {
         // The title's own quality profile choice for the key, if it has one,
         // is kept; only whether the title keeps the profile changes.
         self.set_title_profile_slot_override(
-            &scryer_domain::User::system_execution_actor(),
+            &crate::identity::scryer_caller(),
             &title.id,
             crate::TitleProfileSlotOverrideInput {
                 profile_slot: profile.as_str().to_string(),
@@ -2043,7 +2043,7 @@ impl AppUseCase {
         );
         self.checkpoint_sequence_step(run).await?;
         self.set_title_profile_slot_override(
-            &scryer_domain::User::system_execution_actor(),
+            &crate::identity::scryer_caller(),
             &title.id,
             crate::TitleProfileSlotOverrideInput {
                 profile_slot: profile.as_str().to_string(),
@@ -2372,7 +2372,7 @@ impl AppUseCase {
         };
         let receipt = match self
             .start_lifecycle_acquisition_search_job(
-                &scryer_domain::User::system_execution_actor(),
+                &crate::identity::scryer_caller(),
                 request,
                 receipt,
             )

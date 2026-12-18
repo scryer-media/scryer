@@ -2968,6 +2968,78 @@ export const usersQuery = `query Users($includeLinkedMediaServers: Boolean! = fa
   }
 }`;
 
+/** The user editor: the permissions stored on each account, never what
+ *  groups add, so saving a user does not copy group permissions onto it. */
+export const settingsUsersQuery = `query SettingsUsers($includeLinkedMediaServers: Boolean! = false) {
+  users {
+    id
+    username
+    loginEnabled
+    isDefaultAdmin
+    hasPassword
+    passwordChangeRequired
+    hasMfa
+    hasPasskey
+    accountKind
+    linkedMediaServers @include(if: $includeLinkedMediaServers)
+    ownAppPermissions
+    ownLibraryPermissions {
+      libraryId
+      permissions
+    }
+    groups {
+      groupId
+      groupName
+      source {
+        kind
+      }
+      group {
+        id
+        name
+        appPermissions
+        allLibrariesPermissions
+        libraryPermissions {
+          libraryId
+          permissions
+        }
+      }
+    }
+  }
+}`;
+
+export const permissionGroupsQuery = `query PermissionGroups($limit: Int, $offset: Int) {
+  permissionGroups(limit: $limit, offset: $offset) {
+    total
+    groups {
+      memberCount
+      group {
+        id
+        name
+        description
+        appPermissions
+        allLibrariesPermissions
+        libraryPermissions {
+          libraryId
+          permissions
+        }
+      }
+    }
+  }
+}`;
+
+export const permissionGroupMembersQuery = `query PermissionGroupMembers($groupId: ID!, $limit: Int, $offset: Int) {
+  permissionGroupMembers(groupId: $groupId, limit: $limit, offset: $offset) {
+    total
+    members {
+      userId
+      username
+      sources {
+        kind
+      }
+    }
+  }
+}`;
+
 export const indexersQuery = `query Indexers($providerType: String) {
   indexers(providerType: $providerType) {
     id
@@ -4162,6 +4234,8 @@ export const myApiKeysQuery = `query MyApiKeys {
   canCreateMyApiKeys
   myApiKeys {
     id label actor expiresAt revokedAt lastUsedAt createdAt provisioningSource
+    accessKind mcpAccess appPermissions allLibrariesPermissions
+    libraryPermissions { libraryId permissions }
   }
 }`;
 
@@ -7192,4 +7266,58 @@ export const titleArtworkChoicesQuery = `query TitleArtworkChoices($titleId: ID!
   background: titleArtwork(titleId: $titleId, kind: BACKGROUND) {
     hasChoice
   }
+}`;
+
+export const singleSignOnSignInQuery = `query SingleSignOnSignIn {
+  singleSignOnSignIn {
+    displayName
+  }
+}`;
+
+/** The provider's name, and whether this user may confirm a protected
+ *  change there instead of with Scryer's own second factor. */
+export const oidcStepUpOfferQuery = `query OidcStepUpOffer {
+  singleSignOnSignIn {
+    displayName
+  }
+  oidcStepUpOffered
+}`;
+
+export const OIDC_PROVIDER_FIELDS = `
+    id
+    displayName
+    enabled
+    issuer
+    clientId
+    clientSecretSet
+    groupsClaim
+    requiredGroup
+    addNewUsers
+    caCertificatePem
+    requireSecondFactor
+    callbackUrl
+    startingGroupIds
+    mappings {
+      providerGroup
+      groupId
+    }`;
+
+export const oidcSettingsQuery = `query OidcSettings {
+  oidcSettings {
+    callbackUrl
+    provider {${OIDC_PROVIDER_FIELDS}
+    }
+  }
+}`;
+
+/** How many people lose single sign-on if the provider is removed or its
+ *  issuer changes, asked for only when a confirmation needs it. */
+export const oidcLinkedAccountCountQuery = `query OidcLinkedAccountCount {
+  oidcSettings {
+    linkedAccountCount
+  }
+}`;
+
+export const singleSignOnSignOutUrlQuery = `query SingleSignOnSignOutUrl {
+  singleSignOnSignOutUrl
 }`;

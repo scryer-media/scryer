@@ -139,6 +139,12 @@ impl UserRevocationWatch {
 #[derive(Clone)]
 pub struct ConnectionUserRevocation(pub UserRevocationWatch);
 
+impl scryer_application::ConnectionRevoker for AuthRuntimeStateHandle {
+    fn revoke_user_connections(&self, user_id: &str) {
+        AuthRuntimeStateHandle::revoke_user_connections(self, user_id);
+    }
+}
+
 impl AuthRuntimeStateHandle {
     pub fn new(snapshot: AuthRuntimeStateSnapshot) -> Self {
         Self::with_local_login_bypass_policy(snapshot, false)
@@ -463,6 +469,16 @@ pub struct RequestClientIp(pub std::net::IpAddr);
 /// Absent from schema-level and WebSocket contexts.
 #[derive(Clone)]
 pub struct RequestHost(pub Option<String>);
+
+/// The single sign-on code binding cookie the HTTP request brought.
+/// Absent from schema-level and WebSocket contexts.
+#[derive(Clone)]
+pub struct RequestOidcCodeBinding(pub Option<String>);
+
+pub fn oidc_code_binding_from_ctx(ctx: &Context<'_>) -> Option<String> {
+    ctx.data_opt::<RequestOidcCodeBinding>()
+        .and_then(|binding| binding.0.clone())
+}
 
 pub fn request_host_from_ctx(ctx: &Context<'_>) -> Option<String> {
     ctx.data_opt::<RequestHost>()

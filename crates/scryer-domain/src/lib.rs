@@ -842,6 +842,96 @@ impl LibraryPermissionMask {
     }
 }
 
+/// What kind of caller a request or a piece of work comes from. A display
+/// name never decides this.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum CallerKind {
+    /// A person, by any sign-in method, or a user whose stored work is run.
+    #[default]
+    Person,
+    /// An API key acting for its owner.
+    ApiKey,
+    /// An OAuth client acting for a user.
+    OAuthClient,
+    /// An indexer client, which has no user of its own.
+    IndexerClient,
+    /// Access without login, acting as the default administrator.
+    AccessWithoutLogin,
+    /// Scryer's own work.
+    Scryer,
+}
+
+/// How a caller proved who it is.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum CallerAuthentication {
+    /// No credential: the account was read from storage, for stored work or
+    /// an account view.
+    #[default]
+    StoredAccount,
+    /// A Scryer session token.
+    SessionToken,
+    /// A Scryer session token from a sign-in at the single sign-on
+    /// provider.
+    SingleSignOnSession,
+    /// An API key.
+    ApiKey,
+    /// An OAuth access token granted by a signed-in person.
+    OAuthAccessToken,
+    /// An OAuth access token granted without a login.
+    OAuthAccessTokenWithoutLogin,
+    /// An indexer client key.
+    IndexerClientKey,
+    /// Sign-in is turned off for this instance.
+    LoginDisabled,
+    /// The request came from an address trusted to skip sign-in.
+    TrustedLocalAddress,
+    /// Scryer itself; nothing was presented.
+    Internal,
+}
+
+/// Who a caller is: its kind and how it was authenticated. Only the
+/// identity module sets this; everything else reads it through `User`.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
+pub struct CallerIdentity {
+    pub kind: CallerKind,
+    pub authentication: CallerAuthentication,
+}
+
+impl CallerIdentity {
+    pub const fn new(kind: CallerKind, authentication: CallerAuthentication) -> Self {
+        Self {
+            kind,
+            authentication,
+        }
+    }
+
+    /// Scryer's own work.
+    pub const SCRYER: Self = Self::new(CallerKind::Scryer, CallerAuthentication::Internal);
+
+    /// True when the caller acts without anyone having signed in: access
+    /// without login, or an OAuth client authorized that way.
+    pub const fn acts_without_login(self) -> bool {
+        matches!(self.kind, CallerKind::AccessWithoutLogin)
+            || matches!(
+                self.authentication,
+                CallerAuthentication::OAuthAccessTokenWithoutLogin
+            )
+    }
+}
+
+/// The caller a [`User`] acts as: who it is, and the limit its credential
+/// puts on its owner's permissions. Set by the identity module only.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CallerState {
+    pub identity: CallerIdentity,
+    /// The permissions an API key was given, expanded. The caller holds only
+    /// what both its owner and this set allow. `None` for every other
+    /// caller and for an API key with full access.
+    pub limit: Option<std::sync::Arc<PermissionSet>>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct LibraryGrant {
     pub user_id: String,
@@ -861,6 +951,11 @@ pub struct UserAuthorization {
     #[serde(default)]
     pub login_status: UserLoginStatus,
     pub loaded: bool,
+    /// Who the caller is and any limit on it, set by the identity module;
+    /// read through `User::caller` and `User::permission_limit`. Never
+    /// stored or sent: a deserialized value always starts as the default.
+    #[serde(skip)]
+    pub caller: CallerState,
 }
 
 impl Default for UserAuthorization {
@@ -872,6 +967,7 @@ impl Default for UserAuthorization {
             actor_capabilities: ActorCapabilityMask::NONE,
             login_status: UserLoginStatus::Enabled,
             loaded: false,
+            caller: CallerState::default(),
         }
     }
 }
@@ -899,6 +995,7 @@ impl UserAuthorization {
             actor_capabilities: ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: UserLoginStatus::Enabled,
             loaded: true,
+            caller: CallerState::default(),
         }
     }
 
@@ -912,6 +1009,18 @@ impl UserAuthorization {
     pub fn has_app_permission(&self, permission: AppPermission) -> bool {
         self.app
             .contains(AppPermissionMask::from_permission(permission))
+    }
+
+    /// The app permissions held, for display.
+    pub fn app_permissions(&self) -> AppPermissionMask {
+        self.app
+    }
+
+    /// The permissions held on each library granted by name, for display.
+    pub fn into_named_library_permissions(
+        self,
+    ) -> std::collections::HashMap<String, LibraryPermissionMask> {
+        self.libraries
     }
 
     pub fn has_any_app_permission(&self, permissions: AppPermissionMask) -> bool {
@@ -961,6 +1070,116 @@ impl UserAuthorization {
             }
         }
     }
+}
+
+/// Where a user's membership of a group comes from.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum GroupMembershipSource {
+    /// Set by hand, by someone who manages users and permissions.
+    Manual,
+    /// Set by a single sign-on provider when the user signs in.
+    Oidc { provider_id: String },
+}
+
+impl GroupMembershipSource {
+    pub const MANUAL_KIND: &'static str = "manual";
+    pub const OIDC_KIND: &'static str = "oidc";
+
+    /// The stored `source_kind`.
+    pub fn kind_str(&self) -> &'static str {
+        match self {
+            Self::Manual => Self::MANUAL_KIND,
+            Self::Oidc { .. } => Self::OIDC_KIND,
+        }
+    }
+
+    /// The stored `source_id`: the provider's id, or empty for a manual
+    /// membership.
+    pub fn source_id(&self) -> &str {
+        match self {
+            Self::Manual => "",
+            Self::Oidc { provider_id } => provider_id,
+        }
+    }
+
+    pub fn from_storage(kind: &str, source_id: &str) -> Option<Self> {
+        match kind {
+            Self::MANUAL_KIND => Some(Self::Manual),
+            Self::OIDC_KIND => Some(Self::Oidc {
+                provider_id: source_id.to_string(),
+            }),
+            _ => None,
+        }
+    }
+}
+
+/// App permissions, permissions on every library and permissions on chosen
+/// libraries: what a user, a group or a key holds. The one value every
+/// holder of permissions stores.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PermissionSet {
+    pub app: AppPermissionMask,
+    /// Held on every library, including libraries created later.
+    pub all_libraries: LibraryPermissionMask,
+    /// Held on each chosen library.
+    pub libraries: BTreeMap<String, LibraryPermissionMask>,
+}
+
+impl PermissionSet {
+    /// Add everything `other` holds, both expanded first.
+    pub fn add(&mut self, other: &PermissionSet) {
+        *self = std::mem::take(self).expanded();
+        self.app.insert(other.app);
+        self.all_libraries
+            .insert(other.all_libraries.with_request_shadowing());
+        for (library_id, mask) in &other.libraries {
+            self.libraries
+                .entry(library_id.clone())
+                .or_default()
+                .insert(mask.with_request_shadowing());
+        }
+    }
+
+    /// Every mask with its implied permissions added.
+    pub fn expanded(mut self) -> Self {
+        self.all_libraries = self.all_libraries.with_request_shadowing();
+        for mask in self.libraries.values_mut() {
+            *mask = mask.with_request_shadowing();
+        }
+        self
+    }
+
+    /// Every mask with its implied permissions removed, and libraries that
+    /// hold nothing dropped: the form that is stored.
+    pub fn normalized_for_storage(mut self) -> Self {
+        self.all_libraries = self.all_libraries.normalized_for_storage();
+        self.libraries = self
+            .libraries
+            .into_iter()
+            .map(|(library_id, mask)| (library_id, mask.normalized_for_storage()))
+            .filter(|(_, mask)| !mask.is_empty())
+            .collect();
+        self
+    }
+
+    /// Whether the set holds nothing at all.
+    pub fn is_empty(&self) -> bool {
+        self.app.is_empty()
+            && self.all_libraries.is_empty()
+            && self.libraries.values().all(|mask| mask.is_empty())
+    }
+}
+
+/// A named set of permissions its members hold on top of their own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PermissionGroup {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    /// As stored: implied permissions removed.
+    pub permissions: PermissionSet,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
 }
 
 /// One external identity for a title.
@@ -8646,6 +8865,8 @@ pub enum ExternalAccountProvider {
     Plex,
     Jellyfin,
     Emby,
+    /// The single sign-on provider (OpenID Connect).
+    Oidc,
 }
 
 impl ExternalAccountProvider {
@@ -8654,6 +8875,7 @@ impl ExternalAccountProvider {
             Self::Plex => "plex",
             Self::Jellyfin => "jellyfin",
             Self::Emby => "emby",
+            Self::Oidc => "oidc",
         }
     }
 
@@ -8662,6 +8884,7 @@ impl ExternalAccountProvider {
             "plex" => Some(Self::Plex),
             "jellyfin" => Some(Self::Jellyfin),
             "emby" => Some(Self::Emby),
+            "oidc" => Some(Self::Oidc),
             _ => None,
         }
     }
@@ -8699,6 +8922,8 @@ pub struct UserExternalAccount {
     pub id: String,
     pub user_id: String,
     pub provider: ExternalAccountProvider,
+    /// Where the account lives: the media server connection, or for
+    /// [`ExternalAccountProvider::Oidc`] the single sign-on provider.
     pub connection_id: String,
     pub external_user_id: Option<String>,
     pub username: String,
@@ -8749,6 +8974,22 @@ impl User {
         self.authorization.login_status = status;
     }
 
+    /// Who this caller is and how it was authenticated.
+    pub const fn caller(&self) -> CallerIdentity {
+        self.authorization.caller.identity
+    }
+
+    /// Records who this caller is. Only the identity module calls this.
+    pub fn set_caller(&mut self, caller: CallerIdentity) {
+        self.authorization.caller.identity = caller;
+    }
+
+    /// The limit this caller's credential puts on its owner's permissions,
+    /// expanded. `None` when there is none.
+    pub fn permission_limit(&self) -> Option<&PermissionSet> {
+        self.authorization.caller.limit.as_deref()
+    }
+
     pub fn new_admin(username: impl Into<String>) -> Self {
         Self {
             id: Id::new().0,
@@ -8767,7 +9008,13 @@ impl User {
             password_hash: None,
             password_change_required: false,
             account_kind: UserAccountKind::Local,
-            authorization: UserAuthorization::full_admin(),
+            authorization: UserAuthorization {
+                caller: CallerState {
+                    identity: CallerIdentity::SCRYER,
+                    limit: None,
+                },
+                ..UserAuthorization::full_admin()
+            },
         }
     }
 
@@ -10014,6 +10261,34 @@ pub fn normalize_tags(tags: &[String]) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    mod caller_identity {
+        use super::super::{CallerAuthentication, CallerIdentity, CallerKind, User};
+
+        #[test]
+        fn a_deserialized_user_never_carries_a_caller_kind() {
+            let mut user = User::new_admin("stored-account");
+            user.set_caller(CallerIdentity::SCRYER);
+            user.authorization.caller.limit = Some(std::sync::Arc::new(Default::default()));
+            let mut json = serde_json::to_value(&user).expect("serialize user");
+            assert!(
+                json["authorization"].get("caller").is_none(),
+                "the caller is never written out"
+            );
+            json["authorization"]["caller"] = serde_json::json!({
+                "kind": "scryer",
+                "authentication": "internal",
+            });
+            let read: User = serde_json::from_value(json).expect("deserialize user");
+            assert_eq!(read.caller(), CallerIdentity::default());
+            assert_eq!(read.caller().kind, CallerKind::Person);
+            assert_eq!(
+                read.caller().authentication,
+                CallerAuthentication::StoredAccount
+            );
+            assert!(read.permission_limit().is_none(), "nor is a key's limit");
+        }
+    }
+
     mod layout_evidence {
         use super::super::{
             LibraryLayoutEvidence, LibraryNumbering, judge_library_layout_evidence,

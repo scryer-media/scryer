@@ -118,6 +118,13 @@ impl AppUseCase {
             scryer_domain::ExternalAccountProvider::Emby => {
                 scryer_domain::MediaServerProvider::Emby
             }
+            // The single sign-on provider is not a media server connection.
+            scryer_domain::ExternalAccountProvider::Oidc => {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::security::CONNECTION_NOT_CONFIGURED,
+                    "single sign-on accounts are not linked through a media server connection",
+                ));
+            }
         };
         if connection.provider != expected_provider {
             return Err(AppError::validation_refused(
@@ -537,6 +544,13 @@ impl AppUseCase {
                     user.display_name,
                     user.avatar_url,
                 )
+            }
+            // Refused above: single sign-on uses claim links, not invites.
+            scryer_domain::ExternalAccountProvider::Oidc => {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::security::CONNECTION_NOT_CONFIGURED,
+                    "single sign-on accounts are not invited through a media server connection",
+                ));
             }
         };
 
@@ -1325,15 +1339,16 @@ impl AppUseCase {
             account_kind: scryer_domain::UserAccountKind::ExternalAutoProvisioned,
             authorization: Default::default(),
         };
-        let grants = connection
-            .default_library_grants
-            .iter()
-            .map(|grant| scryer_domain::LibraryGrant {
-                user_id: user.id.clone(),
-                library_id: grant.library_id.clone(),
-                permissions: grant.permissions,
-            })
-            .collect();
+        let permissions = scryer_domain::PermissionSet {
+            app: connection.default_app_permissions,
+            all_libraries: scryer_domain::LibraryPermissionMask::NONE,
+            libraries: connection
+                .default_library_grants
+                .iter()
+                .map(|grant| (grant.library_id.clone(), grant.permissions))
+                .collect(),
+        }
+        .normalized_for_storage();
 
         let now = Utc::now();
         self.services
@@ -1341,8 +1356,7 @@ impl AppUseCase {
             .external_accounts
             .create_auto_added_user_with_account(
                 user.clone(),
-                connection.default_app_permissions,
-                grants,
+                permissions,
                 scryer_domain::UserExternalAccount {
                     id: scryer_domain::Id::new().0,
                     user_id: user.id,
@@ -1362,7 +1376,10 @@ impl AppUseCase {
             .await
     }
 
-    async fn unique_auto_added_username(&self, provider_username: &str) -> AppResult<String> {
+    pub(crate) async fn unique_auto_added_username(
+        &self,
+        provider_username: &str,
+    ) -> AppResult<String> {
         let base = provider_username.trim();
         let base = if base.is_empty() { "media-user" } else { base };
         if !Self::is_reserved_recovery_username(base)
@@ -1439,6 +1456,20 @@ impl AppUseCase {
                 self.require_local_fallback_credential(&account.user_id)
                     .await?;
             }
+        }
+        if account.provider == scryer_domain::ExternalAccountProvider::Oidc {
+            // The memberships the provider set leave with the link, in the
+            // same write, under the administrator guard.
+            self.apply_access_change(
+                Some(actor),
+                crate::identity::AccessChange::UnlinkOidcIdentity {
+                    account_id: linked_account_id.to_string(),
+                },
+                crate::identity::GuardRefusals::groups(),
+                false,
+            )
+            .await?;
+            return Ok(());
         }
         self.services
             .identity
@@ -1865,8 +1896,7 @@ mod tests {
         async fn create_auto_added_user_with_account(
             &self,
             user: User,
-            _app_permissions: AppPermissionMask,
-            _library_grants: Vec<scryer_domain::LibraryGrant>,
+            _permissions: scryer_domain::PermissionSet,
             account: UserExternalAccount,
         ) -> AppResult<(User, UserExternalAccount)> {
             let account = self.create(account).await?;
@@ -1886,6 +1916,16 @@ mod tests {
     impl OAuthRepository for TestOAuthRepository {
         async fn create_api_key(&self, _: crate::ApiKeyRecord) -> AppResult<crate::ApiKeyRecord> {
             Err(AppError::Repository("not configured".into()))
+        }
+
+        async fn set_api_key_access(
+            &self,
+            _: &str,
+            _: &str,
+            _: crate::ApiKeyAccess,
+            _: bool,
+        ) -> AppResult<Option<crate::ApiKeyRecord>> {
+            Ok(None)
         }
 
         async fn get_api_key_by_lookup_id(
@@ -2425,7 +2465,11 @@ mod tests {
                 .cloned())
         }
 
-        async fn create(&self, user: User) -> AppResult<User> {
+        async fn create(
+            &self,
+            user: User,
+            _permissions: scryer_domain::PermissionSet,
+        ) -> AppResult<User> {
             self.users.lock().await.push(user.clone());
             Ok(user)
         }
@@ -2744,6 +2788,7 @@ mod tests {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         }
     }
@@ -2762,6 +2807,7 @@ mod tests {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         }
     }
@@ -3899,6 +3945,7 @@ mod tests {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         };
         let now = Utc::now();
@@ -3981,6 +4028,7 @@ mod tests {
                 actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
                 login_status: Default::default(),
                 loaded: true,
+                caller: Default::default(),
             },
         };
         let now = Utc::now();

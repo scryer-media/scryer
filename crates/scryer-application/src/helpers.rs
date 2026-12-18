@@ -367,8 +367,6 @@ pub enum HashDomain {
     MediaRequestIdentity,
     /// Library-scan unmatched item row id.
     LibraryScanUnmatchedItem,
-    /// Authorization + session claim fingerprint.
-    AuthorizationFingerprint,
     /// User-delete preview confirmation fingerprint.
     DeletePreview,
     /// Rename-plan content hash.
@@ -439,7 +437,6 @@ impl HashDomain {
             Self::LibraryProbe => "scryer.library.probe.v1",
             Self::MediaRequestIdentity => "scryer.media-request.identity.v1",
             Self::LibraryScanUnmatchedItem => "scryer.library.scan-unmatched.v1",
-            Self::AuthorizationFingerprint => "scryer.auth.fingerprint.v1",
             Self::DeletePreview => "scryer.library.delete-preview.v1",
             Self::RenamePlan => "scryer.library.rename-plan.v1",
             Self::LocationPlan => "scryer.location.plan.v1",

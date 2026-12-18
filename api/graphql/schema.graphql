@@ -703,6 +703,21 @@ type AddTitleResult {
 }
 
 """
+How much of its owner's access an API key carries.
+"""
+enum ApiKeyAccessKindValue {
+	"""
+	Everything its owner may do. Only keys made before keys held their
+	own permissions, and keys from the development environment variable.
+	"""
+	FULL
+	"""
+	Only the permissions chosen for the key that its owner still holds.
+	"""
+	LIMITED
+}
+
+"""
 Expiration choices available when creating an API key.
 """
 enum ApiKeyExpiryPresetValue {
@@ -760,6 +775,49 @@ type ApiKeyPayload {
 	Provisioning source (`user` or `environment`).
 	"""
 	provisioningSource: String!
+	"""
+	Whether the key carries its owner's full access or only its own
+	permissions.
+	"""
+	accessKind: ApiKeyAccessKindValue!
+	"""
+	Whether the key may use the MCP endpoint.
+	"""
+	mcpAccess: Boolean!
+	"""
+	Application-wide permissions of a limited key; empty for a full
+	access key.
+	"""
+	appPermissions: [AppPermissionValue!]!
+	"""
+	Library permissions a limited key holds on every library; empty for
+	a full access key.
+	"""
+	allLibrariesPermissions: [LibraryPermissionValue!]!
+	"""
+	Library permissions a limited key holds on chosen libraries.
+	"""
+	libraryPermissions: [UserLibraryPermissionGrantPayload!]!
+}
+
+"""
+The permissions an API key holds.
+"""
+input ApiKeyPermissionsInput {
+	"""
+	Application-wide permissions. Manage Users and Manage Permissions
+	are never given to a key.
+	"""
+	appPermissions: [AppPermissionValue!]!
+	"""
+	Library permissions on every library, including libraries created
+	later.
+	"""
+	allLibrariesPermissions: [LibraryPermissionValue!]!
+	"""
+	Library permissions on chosen libraries.
+	"""
+	libraryPermissions: [LibraryPermissionGrantInput!]!
 }
 
 """
@@ -2471,6 +2529,24 @@ input CompleteInitialAuthenticationInput {
 }
 
 """
+A one-time code from the single sign-on callback, traded for a session.
+"""
+input CompleteOidcSignInInput {
+	"""
+	The code the callback put in the sign-in page's address fragment.
+	"""
+	code: String!
+	"""
+	Optional TOTP code, when Scryer's second factor is also required.
+	"""
+	totpCode: String
+	"""
+	Whether the returned session should persist; absent or null uses the request policy.
+	"""
+	persistSession: Boolean
+}
+
+"""
 New password selected after signing in with an administrator-provided temporary password.
 """
 input CompleteRequiredPasswordChangeInput {
@@ -2886,6 +2962,16 @@ input CreateMyApiKeyInput {
 	Expiration policy. Omission uses 90 days.
 	"""
 	expiry: ApiKeyExpiryPresetValue
+	"""
+	What the key may do, chosen from what its owner holds. A key never
+	does more than its owner can do at the time of the request. Omission
+	gives the key no permissions.
+	"""
+	permissions: ApiKeyPermissionsInput
+	"""
+	Whether the key may use the MCP endpoint. Omission means it may not.
+	"""
+	mcpAccess: Boolean! = false
 }
 
 """
@@ -4112,6 +4198,20 @@ type DeleteOAuthClientRegistrationPayload {
 	Whether a persisted custom registration was removed.
 	"""
 	deleted: Boolean!
+}
+
+"""
+Result of deleting a group.
+"""
+type DeletePermissionGroupPayload {
+	"""
+	ID of the deleted group.
+	"""
+	id: ID!
+	"""
+	Number of users who belonged to the group.
+	"""
+	affectedUserCount: Int!
 }
 
 """
@@ -7561,6 +7661,10 @@ enum ExternalAccountProviderValue {
 	Emby provider.
 	"""
 	EMBY
+	"""
+	The single sign-on provider (OpenID Connect).
+	"""
+	OIDC
 }
 
 """
@@ -9240,6 +9344,36 @@ input GrabStandbyReleaseInput {
 	The conflicts the operator saw and confirmed; any other running download is listed again instead.
 	"""
 	confirmed: [StandbyConflictIdentityInput!]! = []
+}
+
+"""
+Where a group membership comes from.
+"""
+enum GroupMembershipSourceKindValue {
+	"""
+	Set by hand by someone who manages users and permissions.
+	"""
+	MANUAL
+	"""
+	Set by a single sign-on provider when the user signs in; it cannot be
+	removed by hand.
+	"""
+	OIDC
+}
+
+"""
+One source of a group membership.
+"""
+type GroupMembershipSourcePayload {
+	"""
+	Whether the membership was set by hand or by single sign-on.
+	"""
+	kind: GroupMembershipSourceKindValue!
+	"""
+	The single sign-on provider that set the membership; null for a
+	manual membership.
+	"""
+	providerId: ID
 }
 
 """
@@ -23512,6 +23646,16 @@ type MutationRoot {
 		input: CreateMyApiKeyInput!
 	): CreateMyApiKeyPayload!
 	"""
+	Changes what one of the interactive actor's API keys may do. Giving a
+	full access key permissions limits it for good.
+	"""
+	updateMyApiKeyAccess(
+		"""
+		The key and what it may do.
+		"""
+		input: UpdateMyApiKeyAccessInput!
+	): ApiKeyPayload!
+	"""
 	Revokes one user-created API key owned by the interactive actor.
 	"""
 	revokeMyApiKey(
@@ -23595,6 +23739,60 @@ type MutationRoot {
 		Target user ID and complete library-grant set; an empty set removes library grants.
 		"""
 		input: SetUserLibraryPermissionsInput!
+	): UserPayload!
+	"""
+	Creates a group. Needs Manage Users and Manage Permissions.
+	"""
+	createPermissionGroup(
+		"""
+		The group's name, description and permissions.
+		"""
+		input: PermissionGroupInput!
+	): PermissionGroupPayload!
+	"""
+	Replaces a group's name, description and permissions, and closes its members' live connections so they reconnect with the new permissions. Needs Manage Users and Manage Permissions.
+	"""
+	updatePermissionGroup(
+		"""
+		The group and its new name, description and permissions.
+		"""
+		input: UpdatePermissionGroupInput!
+	): PermissionGroupPayload!
+	"""
+	Deletes a group, and closes its former members' live connections so they reconnect with the permissions they keep. Needs Manage Users and Manage Permissions.
+	"""
+	deletePermissionGroup(
+		"""
+		ID of the group to delete.
+		"""
+		id: ID!
+	): DeletePermissionGroupPayload!
+	"""
+	Adds users to a group by hand. Needs Manage Users and Manage Permissions.
+	"""
+	addPermissionGroupMembers(
+		"""
+		The group and the users to add.
+		"""
+		input: PermissionGroupMembersInput!
+	): PermissionGroupMembersPayload!
+	"""
+	Removes users' manual memberships of a group. A membership set by single sign-on is refused. Needs Manage Users and Manage Permissions.
+	"""
+	removePermissionGroupMembers(
+		"""
+		The group and the users to remove.
+		"""
+		input: PermissionGroupMembersInput!
+	): PermissionGroupMembersPayload!
+	"""
+	Sets the groups a user belongs to by hand; memberships set by single sign-on are kept. Needs Manage Users and Manage Permissions.
+	"""
+	setUserPermissionGroups(
+		"""
+		The user and every group they should belong to by hand.
+		"""
+		input: SetUserPermissionGroupsInput!
 	): UserPayload!
 	"""
 	Enables or disables login for the user identified in the input and invalidates active connections.
@@ -25776,6 +25974,95 @@ type MutationRoot {
 		id: ID!
 	): Boolean!
 	"""
+	Checks and saves the single sign-on provider. The provider's discovery document and keys must load. A new issuer removes every account link and the memberships the provider set, and is refused when that would leave no administrator. Requires the manage-users and manage-permissions permissions.
+	"""
+	saveOidcProvider(
+		"""
+		Provider settings; a blank client secret keeps the stored one.
+		"""
+		input: SaveOidcProviderInput!
+	): OidcProviderPayload!
+	"""
+	Loads the discovery document and signing keys of the provider these settings describe, without saving them, and reports the step that failed. A blank client secret uses the stored one.
+	"""
+	testOidcProvider(
+		"""
+		Provider settings as the form holds them.
+		"""
+		input: SaveOidcProviderInput!
+	): OidcProviderTestPayload!
+	"""
+	Adds one group mapping. It applies at each person's next sign-in. Adding a mapping that exists changes nothing.
+	"""
+	addOidcGroupMapping(
+		"""
+		The mapping to add.
+		"""
+		input: OidcGroupMappingInput!
+	): OidcProviderPayload!
+	"""
+	Removes one group mapping. Memberships only it supplied are removed now; manual memberships are never touched.
+	"""
+	removeOidcGroupMapping(
+		"""
+		The mapping to remove.
+		"""
+		input: OidcGroupMappingInput!
+	): OidcProviderPayload!
+	"""
+	Removes the provider with its account links, mappings and the memberships it set. Manual memberships stay.
+	"""
+	deleteOidcProvider: Boolean!
+	"""
+	Makes a single-use link that joins a user's provider identity to their account. It expires after 72 hours.
+	"""
+	createOidcClaimLink(
+		"""
+		The user the link is for.
+		"""
+		userId: ID!
+	): OidcClaimLinkPayload!
+	"""
+	Trades the one-time code from the single sign-on callback for a session, asking for Scryer's second factor when the provider settings require it. Works only in the browser that finished signing in at the provider, which holds its binding cookie. A code from a confirmation started with `startOidcStepUp` gives a session with a fresh step-up window.
+	"""
+	completeOidcSignIn(
+		"""
+		The callback's one-time code, an optional TOTP code, and session persistence.
+		"""
+		input: CompleteOidcSignInInput!
+	): LoginPayload!
+	"""
+	Trades the claim token from an administrator's claim link for a ticket for `/auth/oidc/start?ticket=`. The claim link is used up only once the identity is linked.
+	"""
+	startOidcClaim(
+		"""
+		The claim token from the link's fragment.
+		"""
+		token: String!
+	): String!
+	"""
+	Links the signed-in account to the identity a linking sign-in at the provider found. Only the user who started the linking can complete it.
+	"""
+	completeOidcLink(
+		"""
+		The callback's one-time linking code.
+		"""
+		code: String!
+	): Boolean!
+	"""
+	Returns a ticket for `/auth/oidc/start?ticket=` that links the signed-in account to an identity at the provider. Needs a fresh account-security check.
+	"""
+	startOidcLink: String!
+	"""
+	Returns a ticket for `/auth/oidc/start?ticket=` that confirms a protected change by signing in again at the provider. The callback opens the sign-in page with a one-time code for `completeOidcSignIn` and `returnTo` as its `return_to`.
+	"""
+	startOidcStepUp(
+		"""
+		The in-app path to return to; defaults to the home page.
+		"""
+		returnTo: String
+	): String!
+	"""
 	Start linking a provider account to the current member from an approved instance origin.
 	"""
 	startListAccountLink(
@@ -26520,6 +26807,162 @@ type OauthConnectedAppPayload {
 	UTC time when the grant was last used, or null when unused.
 	"""
 	lastUsedAt: DateTime
+}
+
+"""
+A single-use link that joins a user's provider identity to their account.
+"""
+type OidcClaimLinkPayload {
+	"""
+	The link to give the user.
+	"""
+	url: String!
+	"""
+	When the link stops working.
+	"""
+	expiresAt: DateTime!
+}
+
+"""
+One provider group name leading to one Scryer group.
+"""
+input OidcGroupMappingInput {
+	"""
+	The group name as the provider sends it; compared exactly.
+	"""
+	providerGroup: String!
+	"""
+	The Scryer group it leads to.
+	"""
+	groupId: ID!
+}
+
+"""
+One provider group name leading to one Scryer group.
+"""
+type OidcGroupMappingPayload {
+	"""
+	The group name as the provider sends it; compared exactly.
+	"""
+	providerGroup: String!
+	"""
+	The Scryer group it leads to.
+	"""
+	groupId: ID!
+}
+
+"""
+The single sign-on provider's saved settings. The client secret is
+never returned.
+"""
+type OidcProviderPayload {
+	"""
+	Provider record identity.
+	"""
+	id: ID!
+	"""
+	The name the sign-in button shows.
+	"""
+	displayName: String!
+	"""
+	Whether the sign-in page offers the provider.
+	"""
+	enabled: Boolean!
+	"""
+	The provider's issuer URL.
+	"""
+	issuer: String!
+	"""
+	The client id registered at the provider.
+	"""
+	clientId: String!
+	"""
+	Whether a client secret is stored.
+	"""
+	clientSecretSet: Boolean!
+	"""
+	Scopes asked for besides openid, profile, email and groups.
+	"""
+	extraScopes: [String!]!
+	"""
+	The claim that lists the user's provider groups.
+	"""
+	groupsClaim: String!
+	"""
+	A provider group a user must be in to sign in, if any.
+	"""
+	requiredGroup: String
+	"""
+	Whether someone with no Scryer account gets one on first sign-in.
+	"""
+	addNewUsers: Boolean!
+	"""
+	Extra CA certificates trusted for the provider, as PEM.
+	"""
+	caCertificatePem: String
+	"""
+	Whether Scryer's own second factor is also required.
+	"""
+	requireSecondFactor: Boolean!
+	"""
+	The callback address in force when the settings were saved.
+	"""
+	callbackUrl: String!
+	"""
+	Groups a user added on first sign-in joins.
+	"""
+	startingGroupIds: [ID!]!
+	"""
+	Provider groups and the Scryer groups they lead to.
+	"""
+	mappings: [OidcGroupMappingPayload!]!
+	"""
+	When the settings were last saved.
+	"""
+	updatedAt: DateTime!
+}
+
+"""
+What the provider test found.
+"""
+type OidcProviderTestPayload {
+	"""
+	Whether discovery and the signing keys loaded.
+	"""
+	ok: Boolean!
+	"""
+	The step that failed: discovery, jwks, token or userinfo.
+	"""
+	failedStep: String
+	"""
+	The failure's reason code.
+	"""
+	reason: String
+	"""
+	The failure, for people.
+	"""
+	message: String
+}
+
+"""
+The single sign-on settings page: the provider, if set up, and the
+callback address to register at the provider.
+"""
+type OidcSettingsPayload {
+	"""
+	The provider, when one is set up.
+	"""
+	provider: OidcProviderPayload
+	"""
+	The callback address from the current public URL; null while no
+	public URL is set.
+	"""
+	callbackUrl: String
+	"""
+	How many people have an identity at the provider linked: those who
+	lose single sign-on when it is removed or its issuer changes.
+	"""
+	linkedAccountCount: Int!
 }
 
 """
@@ -27876,6 +28319,160 @@ type PendingReleasesPayload {
 	Number of matching pending releases across all pages.
 	"""
 	totalCount: Int!
+}
+
+"""
+A group's name, description and permissions.
+"""
+input PermissionGroupInput {
+	"""
+	Group name, unique ignoring case.
+	"""
+	name: String!
+	"""
+	Optional description.
+	"""
+	description: String
+	"""
+	Application-wide permissions the group grants.
+	"""
+	appPermissions: [AppPermissionValue!]!
+	"""
+	Library permissions the group grants on every library, including
+	libraries created later.
+	"""
+	allLibrariesPermissions: [LibraryPermissionValue!]!
+	"""
+	Library permissions the group grants on chosen libraries.
+	"""
+	libraryPermissions: [LibraryPermissionGrantInput!]!
+}
+
+"""
+A group in a list, with how many users belong to it.
+"""
+type PermissionGroupListEntryPayload {
+	"""
+	The group.
+	"""
+	group: PermissionGroupPayload!
+	"""
+	Number of users who belong to the group, from any source.
+	"""
+	memberCount: Int!
+}
+
+"""
+One page of a group's members, ordered by username.
+"""
+type PermissionGroupMemberPagePayload {
+	"""
+	Members on this page.
+	"""
+	members: [PermissionGroupMemberPayload!]!
+	"""
+	Total number of members.
+	"""
+	total: Int!
+}
+
+"""
+A member of a group.
+"""
+type PermissionGroupMemberPayload {
+	"""
+	ID of the member.
+	"""
+	userId: ID!
+	"""
+	The member's login username.
+	"""
+	username: String!
+	"""
+	Every source the membership comes from.
+	"""
+	sources: [GroupMembershipSourcePayload!]!
+}
+
+"""
+Users to add to or remove from a group by hand.
+"""
+input PermissionGroupMembersInput {
+	"""
+	ID of the group.
+	"""
+	groupId: ID!
+	"""
+	IDs of the users.
+	"""
+	userIds: [ID!]!
+}
+
+"""
+Result of adding users to or removing them from a group.
+"""
+type PermissionGroupMembersPayload {
+	"""
+	ID of the group.
+	"""
+	groupId: ID!
+	"""
+	IDs of the users whose membership changed.
+	"""
+	changedUserIds: [ID!]!
+}
+
+"""
+One page of groups, ordered by name.
+"""
+type PermissionGroupPagePayload {
+	"""
+	Groups on this page.
+	"""
+	groups: [PermissionGroupListEntryPayload!]!
+	"""
+	Total number of groups.
+	"""
+	total: Int!
+}
+
+"""
+A group: permissions every member holds on top of their own.
+"""
+type PermissionGroupPayload {
+	"""
+	ID of the group.
+	"""
+	id: ID!
+	"""
+	Group name, unique ignoring case.
+	"""
+	name: String!
+	"""
+	Optional description; empty when none was given.
+	"""
+	description: String!
+	"""
+	Application-wide permissions the group grants.
+	"""
+	appPermissions: [AppPermissionValue!]!
+	"""
+	Library permissions the group grants on every library, including
+	libraries created later.
+	"""
+	allLibrariesPermissions: [LibraryPermissionValue!]!
+	"""
+	Library permissions the group grants on chosen libraries.
+	"""
+	libraryPermissions: [UserLibraryPermissionGrantPayload!]!
+	"""
+	When the group was created, in UTC.
+	"""
+	createdAt: DateTime!
+	"""
+	When the group was last changed, in UTC.
+	"""
+	updatedAt: DateTime!
 }
 
 """
@@ -31307,6 +31904,45 @@ type QueryRoot {
 		providerType: String
 	): [SubtitleProviderConfigPayload!]!
 	"""
+	Lists groups by name with member counts. Needs Manage Users or Manage Permissions.
+	"""
+	permissionGroups(
+		"""
+		Most groups to return; defaults to and is capped at 200.
+		"""
+		limit: Int,
+		"""
+		Groups to skip before the page starts.
+		"""
+		offset: Int
+	): PermissionGroupPagePayload!
+	"""
+	Reads one group. Needs Manage Users or Manage Permissions.
+	"""
+	permissionGroup(
+		"""
+		ID of the group.
+		"""
+		id: ID!
+	): PermissionGroupPayload!
+	"""
+	Lists a group's members by username, with where each membership comes from. Needs Manage Users or Manage Permissions.
+	"""
+	permissionGroupMembers(
+		"""
+		ID of the group.
+		"""
+		groupId: ID!,
+		"""
+		Most members to return; defaults to and is capped at 200.
+		"""
+		limit: Int,
+		"""
+		Members to skip before the page starts.
+		"""
+		offset: Int
+	): PermissionGroupMemberPagePayload!
+	"""
 	Lists users with authorization and authentication-factor status, excluding secret values.
 	"""
 	users: [UserPayload!]!
@@ -31481,6 +32117,22 @@ type QueryRoot {
 		"""
 		executorId: ID!
 	): [TranscodeStorageMapping!]!
+	"""
+	Whether the sign-in page offers single sign-on, and under which name. Null when it is not set up or turned off.
+	"""
+	singleSignOnSignIn: SingleSignOnSignInPayload
+	"""
+	The single sign-on settings and the callback address to register at the provider. Requires the manage-users permission.
+	"""
+	oidcSettings: OidcSettingsPayload!
+	"""
+	Whether a protected change can be confirmed by signing in again at the provider. False when the account has an authenticator or passkey, when the provider asks for Scryer's second factor, or when the account has no linked identity.
+	"""
+	oidcStepUpOffered: Boolean!
+	"""
+	Where to send the browser to also sign out at the provider. Null unless this session signed in there and the provider offers sign-out.
+	"""
+	singleSignOnSignOutUrl: String
 	"""
 	Read title counts and indexer activity for the dashboard.
 	"""
@@ -35499,6 +36151,60 @@ type SaveExternalImportSetupSecretDraftPayload {
 }
 
 """
+Single sign-on provider settings to save.
+"""
+input SaveOidcProviderInput {
+	"""
+	The name the sign-in button shows.
+	"""
+	displayName: String!
+	"""
+	Whether the sign-in page offers the provider.
+	"""
+	enabled: Boolean!
+	"""
+	The provider's issuer URL: https, or http on a loopback address.
+	"""
+	issuer: String!
+	"""
+	The client id registered at the provider.
+	"""
+	clientId: String!
+	"""
+	A new client secret; omit or leave blank to keep the stored one.
+	"""
+	clientSecret: String
+	"""
+	Scopes to ask for besides openid, profile, email and groups.
+	"""
+	extraScopes: [String!]! = []
+	"""
+	The claim that lists the user's provider groups; blank means `groups`.
+	"""
+	groupsClaim: String
+	"""
+	A provider group a user must be in to sign in; blank for none.
+	"""
+	requiredGroup: String
+	"""
+	Whether someone with no Scryer account gets one on first sign-in.
+	"""
+	addNewUsers: Boolean!
+	"""
+	Extra CA certificates to trust for the provider, as PEM.
+	"""
+	caCertificatePem: String
+	"""
+	Whether Scryer's own second factor is also required.
+	"""
+	requireSecondFactor: Boolean!
+	"""
+	Groups a user added on first sign-in joins.
+	"""
+	startingGroupIds: [ID!]! = []
+}
+
+"""
 A custom template to create or replace.
 """
 input SaveOverlayTemplateInput {
@@ -37210,6 +37916,21 @@ input SetUserPasswordInput {
 }
 
 """
+The groups a user belongs to by hand.
+"""
+input SetUserPermissionGroupsInput {
+	"""
+	ID of the user.
+	"""
+	userId: ID!
+	"""
+	IDs of every group the user should belong to by hand. Memberships
+	set by single sign-on are kept.
+	"""
+	groupIds: [ID!]!
+}
+
+"""
 Current setup prerequisites and completion state.
 """
 type SetupStatusPayload {
@@ -37225,6 +37946,16 @@ type SetupStatusPayload {
 	Whether at least one indexer is configured.
 	"""
 	hasIndexers: Boolean!
+}
+
+"""
+What the sign-in page needs to offer single sign-on.
+"""
+type SingleSignOnSignInPayload {
+	"""
+	The name the sign-in button shows.
+	"""
+	displayName: String!
 }
 
 """
@@ -46348,6 +47079,26 @@ input UpdateMediaSettingsInput {
 }
 
 """
+A change to what one of the actor's API keys may do.
+"""
+input UpdateMyApiKeyAccessInput {
+	"""
+	API-key record ID.
+	"""
+	id: ID!
+	"""
+	The key's new permissions. A full access key given permissions
+	becomes limited and cannot become full again. Omission keeps the
+	key's permissions as they are.
+	"""
+	permissions: ApiKeyPermissionsInput
+	"""
+	Whether the key may use the MCP endpoint.
+	"""
+	mcpAccess: Boolean!
+}
+
+"""
 Values that may be changed on an existing notification channel.
 """
 input UpdateNotificationChannelInput {
@@ -46439,6 +47190,20 @@ input UpdateOverlaySettingsInput {
 	value.
 	"""
 	showDeletionDates: Boolean
+}
+
+"""
+Replacement name, description and permissions for a group.
+"""
+input UpdatePermissionGroupInput {
+	"""
+	ID of the group to change.
+	"""
+	id: ID!
+	"""
+	The group's new name, description and permissions.
+	"""
+	group: PermissionGroupInput!
 }
 
 """
@@ -47174,6 +47939,29 @@ enum UserAccountKindValue {
 }
 
 """
+A group a user belongs to, from one source.
+"""
+type UserGroupMembershipPayload {
+	"""
+	ID of the group.
+	"""
+	groupId: ID!
+	"""
+	Name of the group.
+	"""
+	groupName: String!
+	"""
+	Where this membership comes from.
+	"""
+	source: GroupMembershipSourcePayload!
+	"""
+	The group with its permissions, read once for every membership the
+	query lists; null if the group was deleted meanwhile.
+	"""
+	group: PermissionGroupPayload
+}
+
+"""
 Permissions granted to one library for one user.
 """
 type UserLibraryPermissionGrantPayload {
@@ -47253,6 +48041,23 @@ type UserPayload {
 	Library-specific permission grants.
 	"""
 	libraryPermissions: [UserLibraryPermissionGrantPayload!]!
+	"""
+	Application-wide permissions stored on the user's own account, without
+	what their groups grant. The user editor reads and saves these;
+	`appPermissions` is what checks use.
+	"""
+	ownAppPermissions: [AppPermissionValue!]!
+	"""
+	Library rows stored on the user's own account, without what their
+	groups grant. The user editor reads and saves these;
+	`libraryPermissions` is what checks use.
+	"""
+	ownLibraryPermissions: [UserLibraryPermissionGrantPayload!]!
+	"""
+	The groups the user belongs to, one entry per group and source,
+	ordered by group name.
+	"""
+	groups: [UserGroupMembershipPayload!]!
 	"""
 	Media servers this user has an active, verified account link to, such
 	as the server whose login created the account. Listed in link-creation

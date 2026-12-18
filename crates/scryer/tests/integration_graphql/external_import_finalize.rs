@@ -63,7 +63,7 @@ async fn schema_exec(ctx: &TestContext, query: &str, variables: Value, user: &Us
 
 async fn create_admin(ctx: &TestContext, username: &str) -> User {
     ctx.users
-        .create(User::new_admin(username))
+        .create(User::new_admin(username), Default::default())
         .await
         .expect("test admin should create")
 }

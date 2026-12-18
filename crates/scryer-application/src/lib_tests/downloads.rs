@@ -2654,6 +2654,7 @@ async fn run_manual_import_beside_a_prior_import_recording_runs(
     ]);
     let payload = crate::import_workflow::ManualImportRequestPayload {
         requested_by_user_id: Some(actor.id),
+        requested_by_limit: None,
         title_id: Some(title.id),
         download_client_item_id: item_id.to_string(),
         client_id: Some(client_id.to_string()),
@@ -6064,7 +6065,7 @@ async fn build_fail_closed_pack_fixture(
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("seed import actor");
 
@@ -15554,7 +15555,7 @@ async fn path_manual_import_can_target_series_movie_link() {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("seed manual import actor");
 
@@ -15659,7 +15660,7 @@ async fn path_manual_import_rejects_another_title_folder_before_source_mutation(
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("seed manual import actor");
 
@@ -20814,7 +20815,7 @@ async fn manual_series_movie_preparation_case(inconclusive: bool) {
     app.services
         .identity
         .users
-        .create(user.clone())
+        .create(user.clone(), Default::default())
         .await
         .expect("seed manual import actor");
 
@@ -32501,6 +32502,7 @@ async fn queue_placeable_manual_import(fixture: &DispositionFixture) -> String {
     let import_id = queue_manual_import(fixture).await;
     let payload = crate::import_workflow::ManualImportRequestPayload {
         requested_by_user_id: Some(fixture.user.id.clone()),
+        requested_by_limit: None,
         title_id: Some(fixture.title.id.clone()),
         download_client_item_id: fixture.completed.download_client_item_id.clone(),
         client_id: Some(fixture.completed.client_id.clone()),

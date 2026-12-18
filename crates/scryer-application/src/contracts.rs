@@ -1973,6 +1973,8 @@ pub struct ConfirmMediaIssue<'a> {
     pub issue_id: &'a str,
     /// `None` when a rule confirmed the report.
     pub reviewer_user_id: Option<&'a str>,
+    /// A copy of the limit of the API key that confirmed the report.
+    pub reviewer_limit: Option<&'a scryer_domain::PermissionSet>,
     /// What the confirmation authorizes.
     pub remediation: scryer_domain::MediaIssueRemediation,
     pub title_id: &'a str,
@@ -2002,6 +2004,8 @@ pub struct UnmarkedMediaIssue {
 pub struct MediaIssueRecycleIntent {
     pub issue_id: String,
     pub actor_id: String,
+    /// The stored copy of the confirming API key's limit, if any.
+    pub actor_limit: Option<scryer_domain::PermissionSet>,
     pub preview_fingerprint: String,
 }
 

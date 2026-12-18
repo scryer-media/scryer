@@ -13,9 +13,8 @@ use crate::services::{
     ReleaseCandidatePasswordTicket, RuntimeFeature,
 };
 use crate::types::{
-    AuthenticatedTokenClaims, BackupDownloadTicket, BackupDownloadTokenClaims,
-    JwtLibraryPermissionClaim, JwtSessionScope, LoginFailureTimingClass, OAuthAuthorizationSource,
-    ReleaseCandidateTokenClaims,
+    BackupDownloadTicket, BackupDownloadTokenClaims, JwtSessionScope, LoginFailureTimingClass,
+    OAuthAuthorizationSource, ReleaseCandidateTokenClaims,
 };
 
 const DUMMY_LOGIN_PASSWORD_HASH: &str = "v2$$argon2id$v=19$m=19456,t=2,p=1$zyGbHzPhFQTT8+t6oz3ZNw$CtJ2dcsWSe1CCV4O30Gm9zPD/03F7MfEIMDvBvjc/ig";
@@ -39,37 +38,11 @@ impl AppUseCase {
     const RELEASE_CANDIDATE_TOKEN_KIND: &'static str = "release_candidate_v1";
     const RELEASE_CANDIDATE_TOKEN_TTL_SECONDS: i64 = 15 * 60;
 
-    pub(crate) fn app_permission_claim_string(
-        permission: scryer_domain::AppPermission,
-    ) -> &'static str {
-        match permission {
-            scryer_domain::AppPermission::ManageUsers => "manageUsers",
-            scryer_domain::AppPermission::ManagePermissions => "managePermissions",
-            scryer_domain::AppPermission::ManageSystemSettings => "manageSystemSettings",
-            scryer_domain::AppPermission::ManageCatalogSettings => "manageCatalogSettings",
-            scryer_domain::AppPermission::ManageLists => "manageLists",
-        }
-    }
-
     pub(crate) fn actor_capability_claim_string(
         capability: scryer_domain::ActorCapability,
     ) -> &'static str {
         match capability {
             scryer_domain::ActorCapability::ManageOwnAccount => "manageOwnAccount",
-        }
-    }
-
-    pub(crate) fn library_permission_claim_string(
-        permission: scryer_domain::LibraryPermission,
-    ) -> &'static str {
-        match permission {
-            scryer_domain::LibraryPermission::View => "view",
-            scryer_domain::LibraryPermission::ManageTitles => "manageTitles",
-            scryer_domain::LibraryPermission::ResolveImports => "resolveImports",
-            scryer_domain::LibraryPermission::ManageLibrary => "manageLibrary",
-            scryer_domain::LibraryPermission::Request => "request",
-            scryer_domain::LibraryPermission::AutoApproveRequests => "autoApproveRequests",
-            scryer_domain::LibraryPermission::ManageSubtitles => "manageSubtitles",
         }
     }
 
@@ -426,33 +399,7 @@ impl AppUseCase {
     /// stranded account fails closed with an explicit reason instead of being
     /// silently unable to authenticate.
     pub(crate) fn validate_password_hash(&self, password_hash: &str) -> AppResult<()> {
-        if let Some(phc_string) = password_hash.strip_prefix("v2$") {
-            PasswordHash::new(phc_string).map(|_| ()).map_err(|err| {
-                AppError::validation_refused(
-                    crate::error_reasons::security::V2_PASSWORD_HASH_INVALID,
-                    format!("invalid v2 password hash: {err}"),
-                )
-            })
-        } else {
-            Err(AppError::validation_refused(
-                crate::error_reasons::security::PASSWORD_HASH_VERSION_UNSUPPORTED,
-                "unsupported password hash version",
-            ))
-        }
-    }
-
-    fn canonical_app_permission_claims(user: &User) -> Vec<String> {
-        let mut claims = user
-            .authorization
-            .app
-            .to_permissions()
-            .into_iter()
-            .map(Self::app_permission_claim_string)
-            .map(str::to_string)
-            .collect::<Vec<_>>();
-        claims.sort();
-        claims.dedup();
-        claims
+        validate_password_hash_format(password_hash)
     }
 
     fn canonical_actor_capability_claims(user: &User) -> Vec<String> {
@@ -469,7 +416,7 @@ impl AppUseCase {
         claims
     }
 
-    fn actor_capability_claims_to_mask(
+    pub(crate) fn actor_capability_claims_to_mask(
         claims: &[String],
     ) -> AppResult<scryer_domain::ActorCapabilityMask> {
         let mut mask = scryer_domain::ActorCapabilityMask::NONE;
@@ -490,48 +437,7 @@ impl AppUseCase {
         Ok(mask)
     }
 
-    fn canonical_library_permission_claims(user: &User) -> Vec<JwtLibraryPermissionClaim> {
-        let mut claims = user
-            .authorization
-            .libraries
-            .iter()
-            .map(|(library_id, permissions)| {
-                let mut permissions = permissions
-                    .to_permissions()
-                    .into_iter()
-                    .map(Self::library_permission_claim_string)
-                    .map(str::to_string)
-                    .collect::<Vec<_>>();
-                permissions.sort();
-                permissions.dedup();
-                JwtLibraryPermissionClaim {
-                    library_id: library_id.clone(),
-                    permissions,
-                }
-            })
-            .collect::<Vec<_>>();
-        claims.sort_by(|left, right| left.library_id.cmp(&right.library_id));
-        claims
-    }
-
-    fn authorization_fingerprint(user: &User) -> String {
-        let app_claims = Self::canonical_app_permission_claims(user).join("\n");
-        let library_claims = Self::canonical_library_permission_claims(user)
-            .into_iter()
-            .map(|grant| format!("{}:{}", grant.library_id, grant.permissions.join(",")))
-            .collect::<Vec<_>>()
-            .join("\n");
-        crate::helpers::blake3_identity_hex(
-            crate::helpers::HashDomain::AuthorizationFingerprint,
-            format!("app\n{app_claims}\nlibrary\n{library_claims}"),
-        )
-    }
-
-    async fn auth_session_fingerprint(
-        &self,
-        user_id: &str,
-        authorization_fingerprint: String,
-    ) -> AppResult<String> {
+    async fn auth_session_fingerprint(&self, user_id: &str) -> AppResult<String> {
         let auth_session_version = self
             .services
             .identity
@@ -539,25 +445,22 @@ impl AppUseCase {
             .auth_session_version(user_id)
             .await?;
         Ok(Self::auth_session_fingerprint_for_version(
-            authorization_fingerprint,
             auth_session_version.as_deref(),
         ))
     }
 
-    fn auth_session_fingerprint_for_version(
-        authorization_fingerprint: String,
-        auth_session_version: Option<&str>,
-    ) -> String {
+    /// The session part of a user's signing key. Permissions are not part of
+    /// it: every request loads them live, so changing a user's permissions or
+    /// groups leaves their sessions signed in with the new permissions.
+    fn auth_session_fingerprint_for_version(auth_session_version: Option<&str>) -> String {
         match auth_session_version {
-            Some(auth_session_version) => {
-                format!("{authorization_fingerprint}\nauth_session:{auth_session_version}")
-            }
-            None => authorization_fingerprint,
+            Some(auth_session_version) => format!("auth_session:{auth_session_version}"),
+            None => String::new(),
         }
     }
 
     /// Derive a per-user JWT signing key:
-    /// HMAC-SHA256(key=session_signing_salt, msg="{password_hash}\n{authorization_and_session_fingerprint}").
+    /// HMAC-SHA256(key=session_signing_salt, msg="{password_hash}\n{session_fingerprint}").
     ///
     /// The session signing salt is `SCRYER_JWT_SIGNING_SECRET` when the
     /// operator sets it, and otherwise is derived from the instance's
@@ -565,31 +468,16 @@ impl AppUseCase {
     /// dump alone, or the binary, therefore cannot forge tokens.
     // HMAC-SHA256 JWT and session key derivation is a documented signing contract; see helpers.rs.
     #[allow(clippy::disallowed_methods)]
-    pub(crate) fn derive_jwt_key(
-        &self,
-        password_hash: &str,
-        authorization_fingerprint: &str,
-    ) -> Vec<u8> {
-        let signing_material = format!("{password_hash}\n{authorization_fingerprint}");
+    pub(crate) fn derive_jwt_key(&self, password_hash: &str, session_fingerprint: &str) -> Vec<u8> {
+        let signing_material = format!("{password_hash}\n{session_fingerprint}");
         let hmac_key = hmac::Key::new(hmac::HMAC_SHA256, self.auth.session_signing_salt.as_bytes());
         hmac::sign(&hmac_key, signing_material.as_bytes())
             .as_ref()
             .to_vec()
     }
 
-    async fn user_with_authorization(&self, user: &User) -> AppResult<User> {
-        if user.authorization.loaded {
-            return Ok(user.clone());
-        }
-        let mut user = user.clone();
-        let login_status = user.login_status();
-        user.authorization = self.load_user_authorization(&user).await?;
-        user.set_login_status(login_status);
-        Ok(user)
-    }
-
     pub async fn load_user_for_auth_payload(&self, user: &User) -> AppResult<User> {
-        let mut user = self
+        let loaded = self
             .services
             .identity
             .users
@@ -601,10 +489,9 @@ impl AppUseCase {
                     "token subject no longer exists",
                 )
             })?;
-        let login_status = user.login_status();
-        user.authorization = self.load_user_authorization(&user).await?;
-        user.set_login_status(login_status);
-        Ok(user)
+        let mut loaded = self.attach_user_authorization(loaded).await?;
+        crate::identity::keep_sign_in_place(user, &mut loaded);
+        Ok(loaded)
     }
 
     /// Reads the actor's current session version for a transaction that cannot
@@ -621,17 +508,14 @@ impl AppUseCase {
     }
 
     async fn derive_jwt_key_for_user(&self, user: &User) -> AppResult<Option<Vec<u8>>> {
-        let user = self.user_with_authorization(user).await?;
         let signing_seed = user
             .password_hash
             .clone()
             .unwrap_or_else(|| format!("federated:{}", user.id));
 
-        let authorization_fingerprint = self
-            .auth_session_fingerprint(&user.id, Self::authorization_fingerprint(&user))
-            .await?;
+        let session_fingerprint = self.auth_session_fingerprint(&user.id).await?;
         Ok(Some(
-            self.derive_jwt_key(&signing_seed, &authorization_fingerprint),
+            self.derive_jwt_key(&signing_seed, &session_fingerprint),
         ))
     }
 
@@ -655,7 +539,7 @@ impl AppUseCase {
         Ok(())
     }
 
-    pub(super) async fn cache_jwt_signing_key(&self, user: &User) -> AppResult<()> {
+    pub(crate) async fn cache_jwt_signing_key(&self, user: &User) -> AppResult<()> {
         self.write_cached_jwt_signing_key(user, false).await
     }
 
@@ -966,6 +850,7 @@ impl AppUseCase {
             password_change_required_after_enrollment,
             oauth,
         } = options;
+        let sign_in = crate::identity::session_sign_in_of(actor);
         let actor = self.load_user_for_auth_payload(actor).await?;
         let is_authless_oauth = matches!(
             oauth.as_ref().map(|(_, _, source)| source),
@@ -995,26 +880,14 @@ impl AppUseCase {
                 "authentication session was invalidated",
             ));
         }
-        let authorization_fingerprint = Self::auth_session_fingerprint_for_version(
-            Self::authorization_fingerprint(&actor),
-            auth_session_version.as_deref(),
-        );
+        let session_fingerprint =
+            Self::auth_session_fingerprint_for_version(auth_session_version.as_deref());
 
         let now = Utc::now();
         let iat = now.timestamp();
         let exp = (now + Duration::seconds(ttl_seconds)).timestamp();
 
         let is_oauth = oauth.is_some();
-        let app_permissions = if is_oauth || auth_scope != JwtSessionScope::Full {
-            Vec::new()
-        } else {
-            Self::canonical_app_permission_claims(&actor)
-        };
-        let library_permissions = if auth_scope == JwtSessionScope::Full {
-            Self::canonical_library_permission_claims(&actor)
-        } else {
-            Vec::new()
-        };
         let actor_capabilities = if is_oauth
             || matches!(
                 auth_scope,
@@ -1036,8 +909,7 @@ impl AppUseCase {
             iat,
             iss: self.auth.issuer.clone(),
             username: actor.username.clone(),
-            app_permissions,
-            library_permissions,
+            app_permissions: Vec::new(),
             mfa_verified_until: mfa_verified_until.map(|value| value.timestamp()),
             mfa_step_up_verified_until: mfa_step_up_verified_until.map(|value| value.timestamp()),
             security_action_verified_until: security_action_verified_until
@@ -1050,10 +922,15 @@ impl AppUseCase {
             oauth_grant_id,
             oauth_authorization_source,
             actor_capabilities,
+            sign_in: if is_oauth {
+                crate::types::SessionSignIn::Scryer
+            } else {
+                sign_in
+            },
         };
 
         let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
-        let signing_key = self.derive_jwt_key(&signing_seed, &authorization_fingerprint);
+        let signing_key = self.derive_jwt_key(&signing_seed, &session_fingerprint);
         let key = jsonwebtoken::EncodingKey::from_secret(&signing_key)
             .map_err(|err| AppError::Repository(format!("invalid JWT signing key: {err}")))?;
 
@@ -1561,151 +1438,6 @@ impl AppUseCase {
         })
     }
 
-    pub async fn authenticate_token(&self, token: &str) -> AppResult<User> {
-        self.authenticate_token_with_claims(token)
-            .await
-            .map(|(user, _)| user)
-    }
-
-    pub async fn authenticate_token_with_claims(
-        &self,
-        token: &str,
-    ) -> AppResult<(User, AuthenticatedTokenClaims)> {
-        // Decode claims without signature verification to extract the subject (user ID).
-        let unverified =
-            jsonwebtoken::dangerous::insecure_decode::<JwtClaims>(token).map_err(|err| {
-                AppError::unauthorized_reason(
-                    crate::error_reasons::security::MALFORMED_TOKEN,
-                    format!("malformed token: {err}"),
-                )
-            })?;
-
-        let user_id = &unverified.claims.sub;
-        self.ensure_jwt_signing_keys_loaded().await?;
-
-        // Now verify the signature with the per-user key.
-        let mut validation = jsonwebtoken::Validation::new(jsonwebtoken::Algorithm::HS256);
-        validation.validate_exp = true;
-        validation.set_issuer(&[self.auth.issuer.as_str()]);
-
-        let signing_key = self
-            .jwt_signing_keys
-            .read()
-            .await
-            .get(user_id)
-            .cloned()
-            .ok_or_else(|| {
-                AppError::unauthorized_reason(
-                    crate::error_reasons::security::TOKEN_SUBJECT_UNKNOWN,
-                    "unknown token subject",
-                )
-            })?;
-        let key = jsonwebtoken::DecodingKey::from_secret(&signing_key)
-            .map_err(|err| AppError::Repository(format!("invalid JWT signing key: {err}")))?;
-
-        let verified =
-            jsonwebtoken::decode::<JwtClaims>(token, &key, &validation).map_err(|err| {
-                AppError::unauthorized_reason(
-                    crate::error_reasons::security::TOKEN_INVALID,
-                    format!("invalid token: {err}"),
-                )
-            })?;
-        let claims = verified.claims;
-        let oauth_client_present = claims.oauth_client_id.is_some();
-        let oauth_grant_present = claims.oauth_grant_id.is_some();
-        if oauth_client_present ^ oauth_grant_present {
-            return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::OAUTH_TOKEN_CLAIMS_INVALID,
-                "invalid OAuth token claims",
-            ));
-        }
-        let is_oauth = oauth_client_present && oauth_grant_present;
-        let is_authless_oauth = is_oauth
-            && matches!(
-                claims.oauth_authorization_source,
-                OAuthAuthorizationSource::Authless
-            );
-        if is_oauth && !claims.app_permissions.is_empty() {
-            return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::OAUTH_TOKENS_CANNOT_CARRY_APP_PERMISSIONS,
-                "OAuth tokens cannot carry app permissions",
-            ));
-        }
-        if claims.password_change_required_after_enrollment
-            && claims.auth_scope != JwtSessionScope::MfaEnrollment
-        {
-            return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::PASSWORD_CHANGE_ENROLLMENT_TOKEN_CLAIMS_INVALID,
-                "invalid password-change enrollment token claims",
-            ));
-        }
-        let actor_capabilities = if claims.actor_capabilities.is_empty() {
-            if is_oauth
-                || matches!(
-                    claims.auth_scope,
-                    JwtSessionScope::MfaEnrollment | JwtSessionScope::PasswordChangeRequired
-                )
-            {
-                scryer_domain::ActorCapabilityMask::NONE
-            } else {
-                scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT
-            }
-        } else {
-            let mask = Self::actor_capability_claims_to_mask(&claims.actor_capabilities)?;
-            if is_oauth && !mask.is_empty() {
-                return Err(AppError::unauthorized_reason(
-                    crate::error_reasons::security::OAUTH_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES,
-                    "OAuth tokens cannot carry actor capabilities",
-                ));
-            }
-            if matches!(
-                claims.auth_scope,
-                JwtSessionScope::MfaEnrollment | JwtSessionScope::PasswordChangeRequired
-            ) && !mask.is_empty()
-            {
-                return Err(AppError::unauthorized_reason(crate::error_reasons::security::RESTRICTED_AUTHENTICATION_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES, "restricted authentication tokens cannot carry actor capabilities"));
-            }
-            mask
-        };
-        let subject = claims.sub.clone();
-        let token_claims = AuthenticatedTokenClaims {
-            mfa_verified_until: claims.mfa_verified_until,
-            mfa_step_up_verified_until: claims.mfa_step_up_verified_until,
-            security_action_verified_until: claims.security_action_verified_until,
-            session_scope: claims.auth_scope,
-            persist_session: claims.persist_session,
-            auth_session_version: claims.auth_session_version,
-            password_change_required_after_enrollment: claims
-                .password_change_required_after_enrollment,
-            oauth_client_id: claims.oauth_client_id,
-            oauth_grant_id: claims.oauth_grant_id,
-            oauth_authorization_source: claims.oauth_authorization_source,
-            actor_capabilities,
-        };
-        let mut user = self
-            .services
-            .identity
-            .users
-            .get_by_id(&subject)
-            .await?
-            .ok_or_else(|| {
-                AppError::unauthorized_reason(
-                    crate::error_reasons::security::TOKEN_SUBJECT_NO_LONGER_EXISTS,
-                    "token subject no longer exists",
-                )
-            })?;
-        let disabled_authless_grant_allowed =
-            is_authless_oauth && Self::is_default_admin_username(&user.username);
-        if !(user.login_status().is_enabled() || disabled_authless_grant_allowed) {
-            return Err(AppError::unauthorized_reason(
-                crate::error_reasons::security::CREDENTIALS_UNAVAILABLE,
-                "credentials unavailable",
-            ));
-        }
-        user.password_hash = None;
-        Ok((user, token_claims))
-    }
-
     pub async fn authenticate_credentials(
         &self,
         username: &str,
@@ -1898,4 +1630,22 @@ pub(crate) struct VerifiedReleaseCandidate {
     pub listing: Option<ReleaseListingSnapshot>,
     /// The HTTP-family release the offered result carried, when any.
     pub http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
+}
+
+/// Whether a stored password hash is one Scryer can verify a password
+/// against.
+pub(crate) fn validate_password_hash_format(password_hash: &str) -> AppResult<()> {
+    if let Some(phc_string) = password_hash.strip_prefix("v2$") {
+        PasswordHash::new(phc_string).map(|_| ()).map_err(|err| {
+            AppError::validation_refused(
+                crate::error_reasons::security::V2_PASSWORD_HASH_INVALID,
+                format!("invalid v2 password hash: {err}"),
+            )
+        })
+    } else {
+        Err(AppError::validation_refused(
+            crate::error_reasons::security::PASSWORD_HASH_VERSION_UNSUPPORTED,
+            "unsupported password hash version",
+        ))
+    }
 }

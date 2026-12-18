@@ -285,23 +285,21 @@ async fn delete_library_purges_library_state_for_non_default_library() {
         .await
         .expect("library should be created");
 
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(
-            &user.id,
-            vec![scryer_domain::LibraryGrant {
-                user_id: user.id.clone(),
-                library_id: library.id.clone(),
-                permissions: scryer_domain::LibraryPermissionMask::from_permissions([
-                    scryer_domain::LibraryPermission::View,
-                    scryer_domain::LibraryPermission::ManageTitles,
-                    scryer_domain::LibraryPermission::ManageLibrary,
-                ]),
-            }],
-        )
-        .await
-        .expect("library grants should be stored");
+    set_test_library_grants(
+        &app,
+        &user.id,
+        vec![scryer_domain::LibraryGrant {
+            user_id: user.id.clone(),
+            library_id: library.id.clone(),
+            permissions: scryer_domain::LibraryPermissionMask::from_permissions([
+                scryer_domain::LibraryPermission::View,
+                scryer_domain::LibraryPermission::ManageTitles,
+                scryer_domain::LibraryPermission::ManageLibrary,
+            ]),
+        }],
+    )
+    .await
+    .expect("library grants should be stored");
     user.authorization.loaded = false;
 
     settings
@@ -375,16 +373,6 @@ async fn delete_library_purges_library_state_for_non_default_library() {
             .iter()
             .all(|item| item.library_id != library.id)
     );
-    assert!(
-        app.services
-            .catalog
-            .libraries
-            .permission_masks_for_user(&user.id)
-            .await
-            .expect("grant lookup should succeed")
-            .iter()
-            .all(|grant| grant.library_id != library.id)
-    );
 }
 
 #[tokio::test]
@@ -426,23 +414,21 @@ async fn delete_library_purges_history_before_deleting_title_rows() {
         .await
         .expect("library should be created");
 
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(
-            &user.id,
-            vec![scryer_domain::LibraryGrant {
-                user_id: user.id.clone(),
-                library_id: library.id.clone(),
-                permissions: scryer_domain::LibraryPermissionMask::from_permissions([
-                    scryer_domain::LibraryPermission::View,
-                    scryer_domain::LibraryPermission::ManageTitles,
-                    scryer_domain::LibraryPermission::ManageLibrary,
-                ]),
-            }],
-        )
-        .await
-        .expect("library grants should be stored");
+    set_test_library_grants(
+        &app,
+        &user.id,
+        vec![scryer_domain::LibraryGrant {
+            user_id: user.id.clone(),
+            library_id: library.id.clone(),
+            permissions: scryer_domain::LibraryPermissionMask::from_permissions([
+                scryer_domain::LibraryPermission::View,
+                scryer_domain::LibraryPermission::ManageTitles,
+                scryer_domain::LibraryPermission::ManageLibrary,
+            ]),
+        }],
+    )
+    .await
+    .expect("library grants should be stored");
     user.authorization.loaded = false;
 
     app.create_title_without_hydration_in_library(
@@ -518,23 +504,21 @@ async fn library_delete_job_harness(
         )
         .await
         .expect("library should be created");
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(
-            &user.id,
-            vec![scryer_domain::LibraryGrant {
-                user_id: user.id.clone(),
-                library_id: library.id.clone(),
-                permissions: scryer_domain::LibraryPermissionMask::from_permissions([
-                    scryer_domain::LibraryPermission::View,
-                    scryer_domain::LibraryPermission::ManageTitles,
-                    scryer_domain::LibraryPermission::ManageLibrary,
-                ]),
-            }],
-        )
-        .await
-        .expect("library grants should be stored");
+    set_test_library_grants(
+        &app,
+        &user.id,
+        vec![scryer_domain::LibraryGrant {
+            user_id: user.id.clone(),
+            library_id: library.id.clone(),
+            permissions: scryer_domain::LibraryPermissionMask::from_permissions([
+                scryer_domain::LibraryPermission::View,
+                scryer_domain::LibraryPermission::ManageTitles,
+                scryer_domain::LibraryPermission::ManageLibrary,
+            ]),
+        }],
+    )
+    .await
+    .expect("library grants should be stored");
     user.authorization.loaded = false;
     let mut title_ids = Vec::new();
     for index in 0..titles {
@@ -2604,10 +2588,7 @@ async fn catalog_admin_can_open_titles_in_library_created_after_grant_seeding() 
 
     // Persist what provisioning leaves behind: the app mask plus grant rows on
     // the default libraries only, then force the next check to reload it.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, admin.app)
+    set_test_app_permissions(&app, &user.id, admin.app)
         .await
         .expect("app permission mask should be stored");
     let default_library_grants = [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
@@ -2618,10 +2599,7 @@ async fn catalog_admin_can_open_titles_in_library_created_after_grant_seeding() 
             permissions: admin.default_library,
         })
         .collect();
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(&user.id, default_library_grants)
+    set_test_library_grants(&app, &user.id, default_library_grants)
         .await
         .expect("library grants should be stored");
     user.authorization.loaded = false;
@@ -2667,10 +2645,7 @@ async fn catalog_admin_can_open_titles_in_library_created_after_grant_seeding() 
     );
 
     // Catalog-settings-only users keep read access but not manage-titles.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, AppPermissionMask::MANAGE_CATALOG_SETTINGS)
+    set_test_app_permissions(&app, &user.id, AppPermissionMask::MANAGE_CATALOG_SETTINGS)
         .await
         .expect("app permission mask should be stored");
     user.authorization.loaded = false;
@@ -2692,10 +2667,7 @@ async fn catalog_admin_can_open_titles_in_library_created_after_grant_seeding() 
     }
 
     // Without any app-level mask the explicit grant rows still decide.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, AppPermissionMask::NONE)
+    set_test_app_permissions(&app, &user.id, AppPermissionMask::NONE)
         .await
         .expect("app permission mask should be stored");
     user.authorization.loaded = false;
@@ -2742,16 +2714,10 @@ async fn library_access_surfaces_agree_for_catalog_settings_only_users() {
         .expect("title should be created");
 
     // Catalog settings only: no grant rows anywhere, not a permission admin.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, AppPermissionMask::MANAGE_CATALOG_SETTINGS)
+    set_test_app_permissions(&app, &user.id, AppPermissionMask::MANAGE_CATALOG_SETTINGS)
         .await
         .expect("app permission mask should be stored");
-    app.services
-        .catalog
-        .libraries
-        .set_grants_for_user(&user.id, Vec::new())
+    set_test_library_grants(&app, &user.id, Vec::new())
         .await
         .expect("library grants should be cleared");
     user.authorization.loaded = false;

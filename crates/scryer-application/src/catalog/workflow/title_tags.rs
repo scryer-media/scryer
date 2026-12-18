@@ -226,7 +226,7 @@ impl AppUseCase {
         };
         let created = titles.create_title_tag_definition(&definition).await?;
         self.emit_configuration_changed_event(
-            &User::system_execution_actor(),
+            &crate::identity::scryer_caller(),
             "title_tag",
             Some(created.id),
             scryer_domain::ConfigurationChangeAction::Saved,

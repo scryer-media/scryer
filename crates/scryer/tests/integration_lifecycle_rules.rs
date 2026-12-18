@@ -297,14 +297,17 @@ async fn seed_title(ctx: &TestContext, id: &str, name: &str, monitored: bool) ->
 /// A stored user with no application permissions at all.
 async fn create_unprivileged_user(ctx: &TestContext, username: &str) -> User {
     ctx.users
-        .create(User {
-            id: Id::new().0,
-            username: username.to_string(),
-            password_hash: None,
-            password_change_required: false,
-            account_kind: Default::default(),
-            authorization: UserAuthorization::default(),
-        })
+        .create(
+            User {
+                id: Id::new().0,
+                username: username.to_string(),
+                password_hash: None,
+                password_change_required: false,
+                account_kind: Default::default(),
+                authorization: UserAuthorization::default(),
+            },
+            Default::default(),
+        )
         .await
         .expect("unprivileged user should create")
 }

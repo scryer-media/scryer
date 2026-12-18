@@ -721,7 +721,7 @@ pub(crate) async fn place_transcode_output(
     }
     let scoring_log = format!("transcode of {}", original.id);
     let new_file_id = if remove {
-        let actor = scryer_domain::User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         let score = original.acquisition_score.unwrap_or(0);
         let result = crate::upgrade::execute_upgrade(
             app,
@@ -990,7 +990,7 @@ async fn name_kept_transcode(
             return;
         }
     }
-    let actor = scryer_domain::User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     match app
         .rename_file_moved_to_quality_profile(&actor, title, file_id)
         .await

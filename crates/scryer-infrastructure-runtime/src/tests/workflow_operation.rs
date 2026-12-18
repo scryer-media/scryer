@@ -39,14 +39,17 @@ fn test_job_run_record(
 
 async fn seed_user(users: &UserStore, id: &str) {
     users
-        .create(User {
-            id: id.to_string(),
-            username: id.to_string(),
-            password_hash: None,
-            password_change_required: false,
-            account_kind: Default::default(),
-            authorization: Default::default(),
-        })
+        .create(
+            User {
+                id: id.to_string(),
+                username: id.to_string(),
+                password_hash: None,
+                password_change_required: false,
+                account_kind: Default::default(),
+                authorization: Default::default(),
+            },
+            Default::default(),
+        )
         .await
         .expect("seed user");
 }

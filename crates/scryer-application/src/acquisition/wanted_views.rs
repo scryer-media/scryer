@@ -1872,7 +1872,7 @@ impl AppUseCase {
             trigger_source: JobTriggerSource::SystemInternal,
             // The synthetic system actor has no `users` row, and the job's
             // actor column references one. The summary records it instead.
-            actor_user_id: (!actor.is_system_execution_actor()).then(|| actor.id.clone()),
+            actor_user_id: crate::WorkOwner::of(actor).user_id().map(str::to_string),
             progress_json: serde_json::to_string(&AcquisitionSearchProgress {
                 state: "running".to_string(),
                 total: plan.scope_count(),
@@ -1885,7 +1885,8 @@ impl AppUseCase {
             summary_json: Some({
                 let mut summary = serde_json::json!({
                     "schema_version": 1,
-                    "system_actor": actor.is_system_execution_actor(),
+                    "system_actor": crate::WorkOwner::of(actor).is_scryer(),
+                    "permission_limit": crate::WorkOwner::of(actor).limit(),
                     "maintenance_action_request": {
                         "automatic": request.automatic,
                         "wanted_kind": request.wanted_kind.as_str(),
@@ -2067,26 +2068,28 @@ impl AppUseCase {
                     // `users`; the id form is still read for older rows.
                     let system_actor = summary["system_actor"].as_bool() == Some(true)
                         || persisted.actor_user_id.as_deref() == Some(User::SYSTEM_EXECUTION_ID);
-                    let actor = if system_actor {
-                        User::system_execution_actor()
+                    let owner = if system_actor {
+                        crate::WorkOwner::Scryer
                     } else {
                         let actor_id = persisted.actor_user_id.as_deref().ok_or_else(|| {
                             AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_ACTOR_UNAVAILABLE, "search actor is unavailable")
                         })?;
-                        let actor = app
-                            .services
-                            .identity
-                            .users
-                            .get_by_id(actor_id)
-                            .await?
-                            .ok_or_else(|| {
-                                AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_ACTOR_NO_LONGER_EXISTS, "search actor no longer exists")
-                            })?;
-                        if !actor.login_status().is_enabled() {
-                            return Err(AppError::unauthorized_reason(crate::error_reasons::acquisition::SEARCH_ACTOR_DISABLED, "search actor is disabled"));
-                        }
-                        actor
+                        // A search an API key queued keeps that key's limit.
+                        let stored_limit = summary
+                            .get("permission_limit")
+                            .cloned()
+                            .map(serde_json::from_value::<Option<scryer_domain::PermissionSet>>)
+                            .transpose()
+                            .map_err(|error| AppError::Repository(error.to_string()))?
+                            .flatten();
+                        crate::WorkOwner::from_stored_user_id(Some(actor_id)).with_limit(stored_limit)
                     };
+                    let actor = app.caller_for_work(&owner).await?.ok_or_else(|| {
+                        AppError::validation_refused(crate::error_reasons::acquisition::SEARCH_ACTOR_NO_LONGER_EXISTS, "search actor no longer exists")
+                    })?;
+                    if !owner.is_scryer() && !actor.login_status().is_enabled() {
+                        return Err(AppError::unauthorized_reason(crate::error_reasons::acquisition::SEARCH_ACTOR_DISABLED, "search actor is disabled"));
+                    }
                     app.authorize_acquisition_search(&actor, &request).await?;
                     let scopes = app
                         .resolve_acquisition_search_scopes(&actor, &request)

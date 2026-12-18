@@ -942,8 +942,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `subtitlePreview`, `subtitleShiftPreview` and `subtitleResyncPreview`:
     // 254->260.
     assert!(query_field_names.contains(&"subtitleMissingFiles"));
+    // Permission groups, single sign-on and its confirmation add
+    // `permissionGroups`, `permissionGroup`, `permissionGroupMembers`,
+    // `singleSignOnSignIn`, `oidcSettings`, `oidcStepUpOffered` and
+    // `singleSignOnSignOutUrl`: 260->267.
+    assert!(query_field_names.contains(&"permissionGroups"));
+    assert!(query_field_names.contains(&"oidcSettings"));
     assert_eq!(
-        query_field_count, 260,
+        query_field_count, 267,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1227,8 +1233,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `startSubtitleMissingSearch`; the manual tools add `uploadSubtitle`,
     // `applySubtitleShift` and `applySubtitleResync`: 375->384.
     assert!(mutation_field_names.contains(&"applySubtitleResync"));
+    // Permission groups, API key permissions and single sign-on add eighteen
+    // mutations: 384->402.
+    assert!(mutation_field_names.contains(&"completeOidcSignIn"));
     assert_eq!(
-        mutation_field_count, 384,
+        mutation_field_count, 402,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2103,9 +2112,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Subtitle language profiles, the missing-subtitles list, upgrades and
     // the manual subtitle tools add nine payloads, seven inputs and four
     // enums: 1354.
+    // Permission groups, API key permissions and single sign-on add fifteen
+    // payloads, nine inputs and two enums: 1380.
     assert_eq!(
         public_types.len(),
-        1354,
+        1380,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2267,7 +2278,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The artwork choice and the script interpreters add two objects each:
     // 697->701.
     // RecycleBinFreeSpaceClearingPayload: 701->702.
-    assert_eq!(kind_count("OBJECT"), 711);
+    // Permission groups, API key permissions and single sign-on: 711->726.
+    assert_eq!(kind_count("OBJECT"), 726);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2309,7 +2321,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"TranscodeComparisonInput"));
     // SetTitleArtworkInput and ClearTitleArtworkChoiceInput: 306->308.
     // RecycleBinFreeSpaceClearingInput: 308->309.
-    assert_eq!(kind_count("INPUT_OBJECT"), 316);
+    // Permission groups, API key permissions and single sign-on: 316->325.
+    assert_eq!(kind_count("INPUT_OBJECT"), 325);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2385,7 +2398,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"TranscodeComparisonState"));
     // TitleArtworkKindValue and ScriptInterpreterStatusValue: 308->310.
     // RecycleBinFreeSpaceUnitValue: 310->311.
-    assert_eq!(kind_count("ENUM"), 315);
+    // Permission groups and single sign-on: 315->317.
+    assert_eq!(kind_count("ENUM"), 317);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

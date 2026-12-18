@@ -4,7 +4,7 @@
 mod acquisition;
 mod api_keys;
 pub mod application_upgrade;
-mod authorization;
+pub(crate) use identity::authorization;
 mod catalog;
 pub mod challenge_solver;
 pub mod child_process;
@@ -79,12 +79,21 @@ mod folder_ownership;
 pub mod fs_integrity;
 pub mod fs_safety;
 pub mod grabbed_file_names;
+pub mod identity;
 pub mod nzb_text;
 pub mod rule_import;
 pub mod rule_import_arr;
 pub mod rule_import_maintainerr;
 pub mod source_import;
 pub use grabbed_file_names::GrabbedFileName;
+pub use identity::{
+    AccessChange, AccessChangeOutcome, AccessGuard, AccessRepository, AdminCensus, AdmittedKey,
+    CallerCredential, CallerRequestFacts, ConnectionRevoker, GroupDraft, GroupListEntry,
+    GroupListParts, GroupMember, GroupMemberPage, GroupPage, IdentifiedCaller, MemberListParts,
+    NullAccessRepository, OAuthAuthorizer, OAuthAuthorizerCredential, OAuthAuthorizerRefusal,
+    UserGroupMembership, UserPermissionSets, WorkOwner, is_api_key_credential,
+    restrict_to_api_key_access, restrict_to_oauth_access, same_permissions,
+};
 mod health;
 mod helpers;
 pub mod host_memory;
@@ -310,7 +319,7 @@ pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
 pub use api_keys::{
     API_KEY_PREFIX, ApiKeyAuthentication, ApiKeyExpiryPreset, ApiKeySummary, CreateApiKey,
-    CreatedApiKey, DevelopmentApiKeySeed, parse_api_key,
+    CreatedApiKey, DevelopmentApiKeySeed, UpdateApiKeyAccess, parse_api_key,
 };
 pub use events::metrics::describe_domain_event_metrics;
 pub use events::retention::live_feed_domain_event_types;
@@ -390,13 +399,12 @@ use scryer_domain::{
     AppPermission, AppPermissionMask, BlocklistEntry, CalendarEpisode, Collection, CollectionType,
     CompletedDownload, DomainEvent, DomainEventFilter, DomainEventType, DownloadClientConfig,
     DownloadQueueItem, DownloadQueueState, Episode, ExternalId, HistoryEvent, Id, ImportFileResult,
-    ImportMode, ImportRecord, ImportResult, ImportStatus, IndexerConfig, Library, LibraryGrant,
-    MediaFacet, MediaRequest, MediaRequestKeys, MediaServerConnection,
-    MediaServerDefaultLibraryGrant, MediaServerPathMapping, MediaServerProvider, NewDomainEvent,
-    NewDownloadClientConfig, NewIndexerConfig, NewTitle, PluginCatalogSource,
-    PluginCatalogStatusRecord, PluginInstallation, PolicyInput, PolicyOutput, RulePackInstallation,
-    RuleSet, SubtitleProviderConfig, TaggedAlias, Title, TitleHistoryEventType, TitleHistoryRecord,
-    User,
+    ImportMode, ImportRecord, ImportResult, ImportStatus, IndexerConfig, Library, MediaFacet,
+    MediaRequest, MediaRequestKeys, MediaServerConnection, MediaServerDefaultLibraryGrant,
+    MediaServerPathMapping, MediaServerProvider, NewDomainEvent, NewDownloadClientConfig,
+    NewIndexerConfig, NewTitle, PluginCatalogSource, PluginCatalogStatusRecord, PluginInstallation,
+    PolicyInput, PolicyOutput, RulePackInstallation, RuleSet, SubtitleProviderConfig, TaggedAlias,
+    Title, TitleHistoryEventType, TitleHistoryRecord, User,
 };
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -962,7 +970,7 @@ pub(crate) use types::ReleaseCandidateTokenClaims;
 pub use types::{
     AcquisitionScopeCompleteTransition, AcquisitionScopeGrabTransition,
     AcquisitionScopePauseTransition, AcquisitionScopeState, AcquisitionScopeStatus,
-    AddTitleAndQueueDownloadOutcome, AddTitleHydrationState, AddTitleOutcome,
+    AddTitleAndQueueDownloadOutcome, AddTitleHydrationState, AddTitleOutcome, ApiKeyAccess,
     ApiKeyProvisioningSource, ApiKeyRecord, AuthenticatedTokenClaims, BackupDownloadTicket,
     BackupInfo, BackupStatus, BackupTrigger, CalendarEntryKind, CalendarFilter,
     CalendarTextCondition, CancelLibraryScanResult, CollectionEpisodeProgressSummary,

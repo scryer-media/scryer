@@ -10,6 +10,7 @@ import {
   LIFECYCLE_RULE_SET_DETAIL_FIELDS,
   LIFECYCLE_RULE_SET_FIELDS,
   MEDIA_SERVER_CONNECTION_FIELDS,
+  OIDC_PROVIDER_FIELDS,
   POST_PROCESSING_SCRIPT_FIELDS,
   PROVIDER_CONFIG_VALUE_FIELDS,
   RELEASE_SEARCH_RESULT_FIELDS,
@@ -166,8 +167,12 @@ export const revokeMyOauthAppMutation = `mutation RevokeMyOauthApp($grantId: ID!
 export const createMyApiKeyMutation = `mutation CreateMyApiKey($input: CreateMyApiKeyInput!) {
   createMyApiKey(input: $input) {
     apiKey
-    key { id label actor expiresAt revokedAt lastUsedAt createdAt provisioningSource }
+    key { id }
   }
+}`;
+
+export const updateMyApiKeyAccessMutation = `mutation UpdateMyApiKeyAccess($input: UpdateMyApiKeyAccessInput!) {
+  updateMyApiKeyAccess(input: $input) { id }
 }`;
 
 export const revokeMyApiKeyMutation = `mutation RevokeMyApiKey($id: ID!) {
@@ -318,6 +323,51 @@ export const setUserLibraryPermissionsMutation = `mutation SetUserLibraryPermiss
       libraryId
       permissions
     }
+  }
+}`;
+
+const PERMISSION_GROUP_FIELDS = `
+    id
+    name
+    description
+    appPermissions
+    allLibrariesPermissions
+    libraryPermissions {
+      libraryId
+      permissions
+    }`;
+
+export const createPermissionGroupMutation = `mutation CreatePermissionGroup($input: PermissionGroupInput!) {
+  createPermissionGroup(input: $input) {${PERMISSION_GROUP_FIELDS}
+  }
+}`;
+
+export const updatePermissionGroupMutation = `mutation UpdatePermissionGroup($input: UpdatePermissionGroupInput!) {
+  updatePermissionGroup(input: $input) {${PERMISSION_GROUP_FIELDS}
+  }
+}`;
+
+export const deletePermissionGroupMutation = `mutation DeletePermissionGroup($id: ID!) {
+  deletePermissionGroup(id: $id) {
+    id
+  }
+}`;
+
+export const addPermissionGroupMembersMutation = `mutation AddPermissionGroupMembers($input: PermissionGroupMembersInput!) {
+  addPermissionGroupMembers(input: $input) {
+    groupId
+  }
+}`;
+
+export const removePermissionGroupMembersMutation = `mutation RemovePermissionGroupMembers($input: PermissionGroupMembersInput!) {
+  removePermissionGroupMembers(input: $input) {
+    groupId
+  }
+}`;
+
+export const setUserPermissionGroupsMutation = `mutation SetUserPermissionGroups($input: SetUserPermissionGroupsInput!) {
+  setUserPermissionGroups(input: $input) {
+    id
   }
 }`;
 
@@ -3976,4 +4026,61 @@ export const startSubtitleMissingSearchMutation = `mutation StartSubtitleMissing
   startSubtitleMissingSearch(input: $input) {
 ${JOB_RUN_FIELDS}
   }
+}`;
+
+export const saveOidcProviderMutation = `mutation SaveOidcProvider($input: SaveOidcProviderInput!) {
+  saveOidcProvider(input: $input) {${OIDC_PROVIDER_FIELDS}
+  }
+}`;
+
+export const testOidcProviderMutation = `mutation TestOidcProvider($input: SaveOidcProviderInput!) {
+  testOidcProvider(input: $input) {
+    ok
+    failedStep
+    reason
+    message
+  }
+}`;
+
+export const addOidcGroupMappingMutation = `mutation AddOidcGroupMapping($input: OidcGroupMappingInput!) {
+  addOidcGroupMapping(input: $input) {${OIDC_PROVIDER_FIELDS}
+  }
+}`;
+
+export const removeOidcGroupMappingMutation = `mutation RemoveOidcGroupMapping($input: OidcGroupMappingInput!) {
+  removeOidcGroupMapping(input: $input) {${OIDC_PROVIDER_FIELDS}
+  }
+}`;
+
+export const deleteOidcProviderMutation = `mutation DeleteOidcProvider {
+  deleteOidcProvider
+}`;
+
+export const createOidcClaimLinkMutation = `mutation CreateOidcClaimLink($userId: ID!) {
+  createOidcClaimLink(userId: $userId) {
+    url
+    expiresAt
+  }
+}`;
+
+export const completeOidcSignInMutation = `mutation CompleteOidcSignIn($input: CompleteOidcSignInInput!) {
+  completeOidcSignIn(input: $input) {
+${LOGIN_PAYLOAD_FIELDS}
+  }
+}`;
+
+export const startOidcLinkMutation = `mutation StartOidcLink {
+  startOidcLink
+}`;
+
+export const completeOidcLinkMutation = `mutation CompleteOidcLink($code: String!) {
+  completeOidcLink(code: $code)
+}`;
+
+export const startOidcClaimMutation = `mutation StartOidcClaim($token: String!) {
+  startOidcClaim(token: $token)
+}`;
+
+export const startOidcStepUpMutation = `mutation StartOidcStepUp($returnTo: String) {
+  startOidcStepUp(returnTo: $returnTo)
 }`;

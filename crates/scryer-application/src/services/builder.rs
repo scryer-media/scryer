@@ -240,6 +240,16 @@ impl AppServicesBuilder {
         Arc<dyn UserExternalAccountRepository>
     );
     app_services_builder_setter!(with_oauth_store, identity.oauth, Arc<dyn OAuthRepository>);
+    app_services_builder_setter!(
+        with_access_store,
+        identity.access,
+        Arc<dyn crate::identity::AccessRepository>
+    );
+    app_services_builder_setter!(
+        with_oidc_store,
+        identity.oidc,
+        Arc<dyn crate::identity::oidc::OidcRepository>
+    );
     pub fn with_customization_store<T>(mut self, store: Arc<T>) -> Self
     where
         T: PluginInstallationRepository

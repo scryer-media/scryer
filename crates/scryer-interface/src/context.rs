@@ -9,10 +9,10 @@ pub use scryer_interface_core::{
     AuthlessDefaultSession, ConnectionAuthEpoch, ConnectionUserRevocation, InteractiveSession,
     ListAccountLinkOriginSource, LogBuffer, LoginAttemptLimiter, LoginAttemptPrincipal,
     MfaVerification, OAuthActorSession, RequestClientIp, RequestHost,
-    RequestListAccountLinkOrigins, RequestSessionPersistence, RestoreContext,
-    RestoreDatastoreConfig, RestoreDatastoreEngine, RestoreDatastoreHandle, RestoreMigrationMode,
-    RestoreRestartHandle, RestoreSqliteDatastoreRequest, UserRevocationWatch, actor_from_ctx,
-    actor_has_any_library_permission, actor_has_app_permission, app_from_ctx,
+    RequestListAccountLinkOrigins, RequestOidcCodeBinding, RequestSessionPersistence,
+    RestoreContext, RestoreDatastoreConfig, RestoreDatastoreEngine, RestoreDatastoreHandle,
+    RestoreMigrationMode, RestoreRestartHandle, RestoreSqliteDatastoreRequest, UserRevocationWatch,
+    actor_from_ctx, actor_has_any_library_permission, actor_has_app_permission, app_from_ctx,
     auth_runtime_from_ctx, current_user_from_ctx, list_account_link_origin_from_ctx,
     login_attempt_limiter_from_ctx, mfa_verification_from_ctx, oauth_actor_session_from_ctx,
     require_app_permission, require_config_app_permission, restore_context_from_ctx, to_gql_error,
@@ -71,6 +71,9 @@ pub fn build_schema_with_log_buffer_and_restore_and_application_upgrade(
     restore: Option<RestoreContext>,
     application_upgrade_assessment: InstallationAssessment,
 ) -> ApiSchema {
+    // Access changes made anywhere close the affected users' live
+    // connections on this schema's runtime.
+    app.set_connection_revoker(std::sync::Arc::new(auth_runtime.clone()));
     let mut builder = Schema::build(
         QueryRoot::default(),
         MutationRoot::default(),

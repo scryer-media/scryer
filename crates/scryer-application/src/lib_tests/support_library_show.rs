@@ -2,26 +2,18 @@ use super::*;
 
 pub(super) struct MockLibraryRepo {
     pub(super) libraries: Arc<Mutex<Vec<Library>>>,
-    pub(super) app_permissions: Arc<Mutex<HashMap<String, AppPermissionMask>>>,
-    pub(super) grants: Arc<Mutex<HashMap<String, Vec<LibraryGrant>>>>,
     /// How many `get_by_id` reads reached the store.
     pub(super) get_by_id_reads: AtomicUsize,
     /// While set, `get_by_id` fails as an unreadable store would.
     pub(super) get_by_id_fails: std::sync::atomic::AtomicBool,
-    /// How many times each user's app permissions were read: one per
-    /// authorization load.
-    pub(super) app_permission_reads: Arc<std::sync::Mutex<HashMap<String, usize>>>,
 }
 
 impl MockLibraryRepo {
     pub(super) fn with_libraries(libraries: Vec<Library>) -> Self {
         Self {
             libraries: Arc::new(Mutex::new(libraries)),
-            app_permissions: Arc::new(Mutex::new(HashMap::new())),
-            grants: Arc::new(Mutex::new(HashMap::new())),
             get_by_id_reads: AtomicUsize::new(0),
             get_by_id_fails: std::sync::atomic::AtomicBool::new(false),
-            app_permission_reads: Arc::default(),
         }
     }
 
@@ -234,65 +226,7 @@ impl LibraryRepository for MockLibraryRepo {
         let mut libraries = self.libraries.lock().await;
         let before = libraries.len();
         libraries.retain(|library| library.id != library_id || library.is_default);
-        let deleted = libraries.len() != before;
-        drop(libraries);
-        if deleted {
-            let mut grants = self.grants.lock().await;
-            for user_grants in grants.values_mut() {
-                user_grants.retain(|grant| grant.library_id != library_id);
-            }
-        }
-        Ok(deleted)
-    }
-
-    async fn app_permission_mask_for_user(&self, user_id: &str) -> AppResult<AppPermissionMask> {
-        *self
-            .app_permission_reads
-            .lock()
-            .unwrap()
-            .entry(user_id.to_string())
-            .or_default() += 1;
-        Ok(self
-            .app_permissions
-            .lock()
-            .await
-            .get(user_id)
-            .copied()
-            .unwrap_or(AppPermissionMask::NONE))
-    }
-
-    async fn set_app_permission_mask_for_user(
-        &self,
-        user_id: &str,
-        permissions: AppPermissionMask,
-    ) -> AppResult<()> {
-        self.app_permissions
-            .lock()
-            .await
-            .insert(user_id.to_string(), permissions);
-        Ok(())
-    }
-
-    async fn permission_masks_for_user(&self, user_id: &str) -> AppResult<Vec<LibraryGrant>> {
-        Ok(self
-            .grants
-            .lock()
-            .await
-            .get(user_id)
-            .cloned()
-            .unwrap_or_default())
-    }
-
-    async fn set_grants_for_user(
-        &self,
-        user_id: &str,
-        mut grants: Vec<LibraryGrant>,
-    ) -> AppResult<()> {
-        for grant in &mut grants {
-            grant.user_id = user_id.to_string();
-        }
-        self.grants.lock().await.insert(user_id.to_string(), grants);
-        Ok(())
+        Ok(libraries.len() != before)
     }
 
     async fn title_library_id(&self, _title_id: &str) -> AppResult<Option<String>> {

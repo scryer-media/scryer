@@ -26,6 +26,8 @@ pub struct AppIdentityServices {
     pub(crate) webauthn: Arc<dyn WebauthnRepository>,
     pub(crate) totp: Arc<dyn TotpRepository>,
     pub(crate) oauth: Arc<dyn OAuthRepository>,
+    pub(crate) access: Arc<dyn crate::identity::AccessRepository>,
+    pub(crate) oidc: Arc<dyn crate::identity::oidc::OidcRepository>,
 }
 
 #[derive(Clone)]
@@ -404,6 +406,8 @@ impl AppServices {
                 webauthn: Arc::new(null_repositories::NullWebauthnRepository),
                 totp: Arc::new(null_repositories::NullTotpRepository),
                 oauth: Arc::new(null_repositories::NullOAuthRepository),
+                access: Arc::new(crate::identity::NullAccessRepository),
+                oidc: Arc::new(crate::identity::oidc::NullOidcRepository),
             },
             events: AppEventServices {
                 domain_events: Arc::new(NullDomainEventRepository),

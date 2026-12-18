@@ -25,7 +25,7 @@ impl DomainEventActor {
             return Self::system();
         }
         let display_name = normalized_actor_display_name(&actor.username, &actor.id);
-        let kind = if display_name == "Anonymous" {
+        let kind = if actor.caller().acts_without_login() {
             DomainEventActorKind::Anonymous
         } else {
             DomainEventActorKind::User
@@ -266,15 +266,49 @@ fn assign_external_id(out: &mut DomainExternalIds, external_id: &ExternalId) {
 mod tests {
     use super::*;
 
+    use scryer_domain::{CallerAuthentication, CallerIdentity, CallerKind};
+
     #[test]
     fn anonymous_backend_user_projects_anonymous_actor() {
         let mut actor = User::new_admin("Anonymous");
         actor.id = "local-authless-user".to_string();
+        actor.set_caller(CallerIdentity::new(
+            CallerKind::AccessWithoutLogin,
+            CallerAuthentication::LoginDisabled,
+        ));
 
         let event_actor = DomainEventActor::from(&actor);
 
         assert_eq!(event_actor.kind, DomainEventActorKind::Anonymous);
         assert_eq!(event_actor.user_id.as_deref(), Some("local-authless-user"));
+        assert_eq!(event_actor.display_name, "Anonymous");
+    }
+
+    #[test]
+    fn an_oauth_client_authorized_without_login_projects_anonymous_actor() {
+        let mut actor = User::new_admin("Anonymous");
+        actor.set_caller(CallerIdentity::new(
+            CallerKind::OAuthClient,
+            CallerAuthentication::OAuthAccessTokenWithoutLogin,
+        ));
+
+        assert_eq!(
+            DomainEventActor::from(&actor).kind,
+            DomainEventActorKind::Anonymous
+        );
+    }
+
+    #[test]
+    fn a_person_named_anonymous_is_recorded_as_a_user() {
+        let mut actor = User::new_admin("Anonymous");
+        actor.set_caller(CallerIdentity::new(
+            CallerKind::Person,
+            CallerAuthentication::SessionToken,
+        ));
+
+        let event_actor = DomainEventActor::from(&actor);
+
+        assert_eq!(event_actor.kind, DomainEventActorKind::User);
         assert_eq!(event_actor.display_name, "Anonymous");
     }
 }

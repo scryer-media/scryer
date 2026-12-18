@@ -1,5 +1,6 @@
 mod indexer_clients;
 mod mutation;
+mod single_sign_on;
 mod transcode_executors;
 mod transcode_jobs;
 mod transcode_profiles;
@@ -26,6 +27,7 @@ use scryer_interface_media::types::*;
 
 pub use indexer_clients::{IndexerClientMutations, IndexerClientQueries};
 pub use mutation::SettingsMutations;
+pub use single_sign_on::{SingleSignOnMutations, SingleSignOnQueries};
 pub use transcode_executors::{TranscodeExecutorMutations, TranscodeExecutorQueries};
 pub use transcode_jobs::{TranscodeJobMutations, TranscodeJobQueries};
 pub use transcode_profiles::{TranscodeProfileMutations, TranscodeProfileQueries};
@@ -150,18 +152,7 @@ fn from_oauth_connected_app(
     }
 }
 
-fn from_api_key(key: scryer_application::ApiKeySummary, owner_username: &str) -> ApiKeyPayload {
-    ApiKeyPayload {
-        id: key.id.into(),
-        actor: format!("api ({}) obo {owner_username}", key.label),
-        label: key.label,
-        expires_at: key.expires_at,
-        revoked_at: key.revoked_at,
-        last_used_at: key.last_used_at,
-        created_at: key.created_at,
-        provisioning_source: key.provisioning_source.as_str().to_owned(),
-    }
-}
+pub(crate) use scryer_interface_media::mappers::from_api_key;
 
 fn from_oauth_client_registration(
     client: scryer_application::OAuthClientInfo,
@@ -1971,6 +1962,82 @@ impl SettingsQueries {
                 from_subtitle_provider_config(config, &config_fields)
             })
             .collect())
+    }
+
+    /// Lists groups by name with member counts. Needs Manage Users or Manage Permissions.
+    async fn permission_groups(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Most groups to return; defaults to and is capped at 200.")] limit: Option<
+            i32,
+        >,
+        #[graphql(desc = "Groups to skip before the page starts.")] offset: Option<i32>,
+    ) -> GqlResult<PermissionGroupPagePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let selection = ctx.look_ahead();
+        let groups = selection.field("groups");
+        let parts = scryer_application::GroupListParts {
+            total: selection.field("total").exists(),
+            member_counts: groups.field("memberCount").exists(),
+            library_rows: groups.field("group").field("libraryPermissions").exists(),
+        };
+        let page = app
+            .list_permission_groups(
+                &actor,
+                limit.map(|limit| limit.max(1) as usize),
+                offset.unwrap_or(0).max(0) as usize,
+                parts,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(scryer_interface_media::mappers::from_permission_group_page(
+            page,
+        ))
+    }
+
+    /// Reads one group. Needs Manage Users or Manage Permissions.
+    async fn permission_group(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the group.")] id: ID,
+    ) -> GqlResult<PermissionGroupPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let group = app
+            .get_permission_group(&actor, id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(scryer_interface_media::mappers::from_permission_group(
+            group,
+        ))
+    }
+
+    /// Lists a group's members by username, with where each membership comes from. Needs Manage Users or Manage Permissions.
+    async fn permission_group_members(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the group.")] group_id: ID,
+        #[graphql(desc = "Most members to return; defaults to and is capped at 200.")]
+        limit: Option<i32>,
+        #[graphql(desc = "Members to skip before the page starts.")] offset: Option<i32>,
+    ) -> GqlResult<PermissionGroupMemberPagePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let page = app
+            .list_permission_group_members(
+                &actor,
+                group_id.as_str(),
+                limit.map(|limit| limit.max(1) as usize),
+                offset.unwrap_or(0).max(0) as usize,
+                scryer_application::MemberListParts {
+                    total: ctx.look_ahead().field("total").exists(),
+                    sources: ctx.look_ahead().field("members").field("sources").exists(),
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(scryer_interface_media::mappers::from_permission_group_member_page(page))
     }
 
     /// Lists users with authorization and authentication-factor status, excluding secret values.

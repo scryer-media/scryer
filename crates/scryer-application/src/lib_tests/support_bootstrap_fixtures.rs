@@ -276,13 +276,19 @@ fn bootstrap_with_services(
     // The returned admin's grants are persisted as a real account's are, so a
     // path that reloads current grants (title deletion) still finds them.
     let admin = test_admin_user();
-    let libraries = MockLibraryRepo::default();
-    libraries
-        .app_permissions
+    users
+        .permission_sets
         .try_lock()
         .expect("new fixture store")
-        .insert(admin.id.clone(), admin.authorization.app);
-    let linked_libraries = titles.share_library_roots(libraries);
+        .insert(
+            admin.id.clone(),
+            scryer_domain::PermissionSet {
+                app: admin.authorization.app,
+                ..Default::default()
+            },
+        );
+    let linked_libraries = titles.share_library_roots(MockLibraryRepo::default());
+    let access = Arc::new(InMemoryAccessRepo::new(users.clone()));
 
     let mut services_builder = AppServices::builder(
         titles.clone(),
@@ -298,7 +304,8 @@ fn bootstrap_with_services(
         String::new(),
     )
     .with_domain_events(Arc::new(MockDomainEventRepo::default()))
-    .with_libraries(linked_libraries);
+    .with_libraries(linked_libraries)
+    .with_access_store(access);
     if let Some(indexer_stats) = indexer_stats {
         services_builder = services_builder.with_indexer_stats(indexer_stats);
     }
@@ -435,6 +442,7 @@ pub(super) fn bootstrap_media_request_app_with_list_plugins(
         pending_releases,
         acquisition_scope_states: wanted_items,
     }))
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
     let mut registry = FacetRegistry::new();
     registry.register(Arc::new(MovieFacetHandler));
@@ -544,6 +552,7 @@ pub(super) fn library_permission_user_with_grants(
         actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
         login_status: Default::default(),
         loaded: true,
+        caller: Default::default(),
     };
     user
 }
@@ -634,6 +643,7 @@ pub(super) fn bootstrap_with_metadata_gateway_settings_and_titles(
     .with_domain_events(Arc::new(MockDomainEventRepo::default()))
     .with_metadata_gateway(metadata_gateway)
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -767,7 +777,7 @@ pub(super) fn bootstrap_with_cleanup_tracking_and_queue_commands(
     let services = AppServices::builder(
         titles,
         shows,
-        users,
+        users.clone(),
         indexer_configs,
         Arc::new(MockIndexerClient),
         download_client,
@@ -783,6 +793,7 @@ pub(super) fn bootstrap_with_cleanup_tracking_and_queue_commands(
     .with_download_queue_commands(download_queue_commands)
     .with_blocklist_repo(Arc::new(MockBlocklistRepo::default()))
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -831,7 +842,7 @@ pub(super) fn bootstrap_with_cleanup_tracking_and_tracked_handle(
     let services = AppServices::builder(
         titles,
         shows,
-        users,
+        users.clone(),
         indexer_configs,
         Arc::new(MockIndexerClient),
         download_client,
@@ -847,6 +858,7 @@ pub(super) fn bootstrap_with_cleanup_tracking_and_tracked_handle(
     .with_blocklist_repo(Arc::new(MockBlocklistRepo::default()))
     .with_tracked_download_handle(tracked_download_handle)
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -895,7 +907,7 @@ pub(super) fn bootstrap_with_cleanup_tracking_and_indexer(
     let services = AppServices::builder(
         titles,
         shows,
-        users,
+        users.clone(),
         indexer_configs,
         indexer_client,
         download_client,
@@ -911,6 +923,7 @@ pub(super) fn bootstrap_with_cleanup_tracking_and_indexer(
     .with_acquisition_scope_states(Arc::new(TrackingAcquisitionScopeStateRepo::default()))
     .with_blocklist_repo(Arc::new(MockBlocklistRepo::default()))
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -989,7 +1002,7 @@ pub(super) fn bootstrap_with_search_settings_indexer_configs_and_management(
     let services = AppServices::builder(
         titles,
         shows,
-        users,
+        users.clone(),
         indexer_configs,
         indexer_client,
         download_client,
@@ -1003,6 +1016,7 @@ pub(super) fn bootstrap_with_search_settings_indexer_configs_and_management(
     .with_seeding_profiles(seeding_profiles)
     .with_domain_events(Arc::new(MockDomainEventRepo::default()))
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -1063,7 +1077,7 @@ pub(super) fn bootstrap_with_settings_repo_and_profiles_and_libraries(
     let services = AppServices::builder(
         titles,
         shows,
-        users,
+        users.clone(),
         indexer_configs,
         indexer_client,
         download_client,
@@ -1076,6 +1090,7 @@ pub(super) fn bootstrap_with_settings_repo_and_profiles_and_libraries(
     .with_plugin_provider(plugin_provider)
     .with_domain_events(Arc::new(MockDomainEventRepo::default()))
     .with_libraries(libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -1152,13 +1167,18 @@ pub(super) fn bootstrap_with_cutoff_projection_state(
     let indexer_client = Arc::new(MockIndexerClient);
 
     let admin = test_admin_user();
-    let libraries = MockLibraryRepo::default();
-    libraries
-        .app_permissions
+    users
+        .permission_sets
         .try_lock()
         .expect("new fixture store")
-        .insert(admin.id.clone(), admin.authorization.app);
-    let linked_libraries = titles.share_library_roots(libraries);
+        .insert(
+            admin.id.clone(),
+            scryer_domain::PermissionSet {
+                app: admin.authorization.app,
+                ..Default::default()
+            },
+        );
+    let linked_libraries = titles.share_library_roots(MockLibraryRepo::default());
     let services = AppServices::builder(
         titles.clone(),
         shows,
@@ -1175,6 +1195,7 @@ pub(super) fn bootstrap_with_cutoff_projection_state(
     .with_domain_events(Arc::new(MockDomainEventRepo::default()))
     .with_media_files(media_files)
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -1219,7 +1240,7 @@ pub(super) fn bootstrap_with_delete_queue(
     let services = AppServices::builder(
         titles,
         shows,
-        users,
+        users.clone(),
         indexer_configs,
         indexer_client,
         download_client,
@@ -1232,6 +1253,7 @@ pub(super) fn bootstrap_with_delete_queue(
     .with_domain_events(Arc::new(MockDomainEventRepo::default()))
     .with_download_queue_commands(download_queue_commands)
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -1422,6 +1444,7 @@ pub(super) fn bootstrap_acquisition_tracking_with_profiles(
     // With mock catalog stores, bridge the derivation to the seeded wanted
     // rows so `run_background_acquisition_cycle_once` reaches each seeded monitored scope.
     .with_media_files(media_files.clone())
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -1519,7 +1542,7 @@ pub(super) fn bootstrap_with_library_delete_repositories(
     let services = AppServices::builder(
         titles,
         shows,
-        users,
+        users.clone(),
         indexer_configs,
         indexer_client,
         download_client,
@@ -1537,6 +1560,7 @@ pub(super) fn bootstrap_with_library_delete_repositories(
     .with_pending_releases(pending_releases)
     .with_housekeeping(housekeeping)
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -1642,6 +1666,7 @@ pub(super) fn bootstrap_with_scan_unmatched_and_metadata_tracking_and_repos(
     .with_media_files(media_files.clone())
     .with_library_scan_unmatched_items(unmatched_items)
     .with_libraries(linked_libraries)
+    .with_access_store(Arc::new(InMemoryAccessRepo::new(users.clone())))
     .build_partial_for_tests();
 
     let mut registry = FacetRegistry::new();
@@ -1794,10 +1819,7 @@ pub(super) async fn bootstrap_movie_scan_app(
         unmatched_items.clone(),
         metadata_gateway,
     );
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&user.id, user.authorization.app)
+    set_test_app_permissions(&app, &user.id, user.authorization.app)
         .await
         .expect("persist fixture administrator permissions");
     app.reconcile_default_library_roots()
@@ -2606,50 +2628,13 @@ pub(super) enum TestPermissionPreset {
     ConfigManagement,
 }
 
-/// Derive a per-user JWT signing key (mirrors `AppUseCase::derive_jwt_key`).
+/// Derive a per-user JWT signing key (mirrors `AppUseCase::derive_jwt_key`)
+/// for a user with no session version.
 // Mirrors the HMAC-SHA256 JWT key derivation the fixture signs tokens with.
 #[allow(clippy::disallowed_methods)]
-pub(super) fn test_derive_jwt_key(
-    salt: &str,
-    password_hash: &str,
-    permissions: &[TestPermissionPreset],
-) -> Vec<u8> {
+pub(super) fn test_derive_jwt_key(salt: &str, password_hash: &str) -> Vec<u8> {
     use aws_lc_rs::hmac;
-    let app_permissions = test_app_permissions_from_presets(permissions);
-    let library_grants = test_library_grants_from_presets(permissions);
-    let mut app_claims = app_permissions
-        .to_permissions()
-        .into_iter()
-        .map(AppUseCase::app_permission_claim_string)
-        .map(str::to_string)
-        .collect::<Vec<_>>();
-    app_claims.sort();
-    app_claims.dedup();
-    let mut library_claims = library_grants
-        .into_iter()
-        .map(|grant| {
-            let mut permissions = grant
-                .permissions
-                .to_permissions()
-                .into_iter()
-                .map(AppUseCase::library_permission_claim_string)
-                .map(str::to_string)
-                .collect::<Vec<_>>();
-            permissions.sort();
-            permissions.dedup();
-            format!("{}:{}", grant.library_id, permissions.join(","))
-        })
-        .collect::<Vec<_>>();
-    library_claims.sort();
-    let authorization_fingerprint = crate::helpers::blake3_identity_hex(
-        crate::helpers::HashDomain::AuthorizationFingerprint,
-        format!(
-            "app\n{}\nlibrary\n{}",
-            app_claims.join("\n"),
-            library_claims.join("\n")
-        ),
-    );
-    let signing_material = format!("{password_hash}\n{authorization_fingerprint}");
+    let signing_material = format!("{password_hash}\n");
     let hmac_key = hmac::Key::new(hmac::HMAC_SHA256, salt.as_bytes());
     hmac::sign(&hmac_key, signing_material.as_bytes())
         .as_ref()

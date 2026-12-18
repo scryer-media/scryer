@@ -12,3 +12,5 @@ pub(crate) mod restore_run;
 pub(crate) mod runtime;
 pub(crate) mod totp;
 pub(crate) mod webauthn;
+
+pub(crate) use runtime::validate_password_hash_format;

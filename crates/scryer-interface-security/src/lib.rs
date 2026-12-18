@@ -14,7 +14,10 @@ use scryer_interface_core::{
     oauth_actor_session_from_ctx, persist_session_or_default, require_config_app_permission,
     to_gql_error, to_login_gql_error_after_timing,
 };
-use scryer_interface_media::mappers::{from_linked_account, from_user_with_auth_factor_status};
+use scryer_interface_media::mappers::{
+    from_linked_account, from_permission_group, from_user_with_auth_factor_status,
+    group_draft_from_input,
+};
 use scryer_interface_media::types::*;
 
 #[derive(Default)]
@@ -305,7 +308,6 @@ impl UserMutations {
             .set_user_app_permissions(&actor, &user_id, permissions)
             .await
             .map_err(to_gql_error)?;
-        auth_runtime_from_ctx(ctx).revoke_user_connections(&user.id);
         let user = app
             .attach_user_authorization(user)
             .await
@@ -347,7 +349,138 @@ impl UserMutations {
             .set_user_library_permissions(&actor, &user_id, grants)
             .await
             .map_err(to_gql_error)?;
-        auth_runtime_from_ctx(ctx).revoke_user_connections(&user.id);
+        let user = app
+            .attach_user_authorization(user)
+            .await
+            .map_err(to_gql_error)?;
+        user_payload_from_user(&app, user).await
+    }
+
+    /// Creates a group. Needs Manage Users and Manage Permissions.
+    async fn create_permission_group(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The group's name, description and permissions.")]
+        input: PermissionGroupInput,
+    ) -> GqlResult<PermissionGroupPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = require_config_app_permission(ctx, AppPermission::ManagePermissions).await?;
+        let group = app
+            .create_permission_group(&actor, group_draft_from_input(input))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_permission_group(group))
+    }
+
+    /// Replaces a group's name, description and permissions, and closes its members' live connections so they reconnect with the new permissions. Needs Manage Users and Manage Permissions.
+    async fn update_permission_group(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The group and its new name, description and permissions.")]
+        input: UpdatePermissionGroupInput,
+    ) -> GqlResult<PermissionGroupPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = require_config_app_permission(ctx, AppPermission::ManagePermissions).await?;
+        let group = app
+            .update_permission_group(
+                &actor,
+                input.id.as_str(),
+                group_draft_from_input(input.group),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_permission_group(group))
+    }
+
+    /// Deletes a group, and closes its former members' live connections so they reconnect with the permissions they keep. Needs Manage Users and Manage Permissions.
+    async fn delete_permission_group(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the group to delete.")] id: ID,
+    ) -> GqlResult<DeletePermissionGroupPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = require_config_app_permission(ctx, AppPermission::ManagePermissions).await?;
+        let affected = app
+            .delete_permission_group(&actor, id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(DeletePermissionGroupPayload {
+            id,
+            affected_user_count: affected.len() as i64,
+        })
+    }
+
+    /// Adds users to a group by hand. Needs Manage Users and Manage Permissions.
+    async fn add_permission_group_members(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The group and the users to add.")] input: PermissionGroupMembersInput,
+    ) -> GqlResult<PermissionGroupMembersPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = require_config_app_permission(ctx, AppPermission::ManagePermissions).await?;
+        let changed = app
+            .add_permission_group_members(
+                &actor,
+                input.group_id.as_str(),
+                input.user_ids.into_iter().map(String::from).collect(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(PermissionGroupMembersPayload {
+            group_id: input.group_id,
+            changed_user_ids: changed.into_iter().map(ID::from).collect(),
+        })
+    }
+
+    /// Removes users' manual memberships of a group. A membership set by single sign-on is refused. Needs Manage Users and Manage Permissions.
+    async fn remove_permission_group_members(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The group and the users to remove.")] input: PermissionGroupMembersInput,
+    ) -> GqlResult<PermissionGroupMembersPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = require_config_app_permission(ctx, AppPermission::ManagePermissions).await?;
+        let changed = app
+            .remove_permission_group_members(
+                &actor,
+                input.group_id.as_str(),
+                input.user_ids.into_iter().map(String::from).collect(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(PermissionGroupMembersPayload {
+            group_id: input.group_id,
+            changed_user_ids: changed.into_iter().map(ID::from).collect(),
+        })
+    }
+
+    /// Sets the groups a user belongs to by hand; memberships set by single sign-on are kept. Needs Manage Users and Manage Permissions.
+    async fn set_user_permission_groups(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The user and every group they should belong to by hand.")]
+        input: SetUserPermissionGroupsInput,
+    ) -> GqlResult<UserPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = require_config_app_permission(ctx, AppPermission::ManagePermissions).await?;
+        let user_id = String::from(input.user_id);
+        app.set_user_permission_groups(
+            &actor,
+            &user_id,
+            input.group_ids.into_iter().map(String::from).collect(),
+        )
+        .await
+        .map_err(to_gql_error)?;
+        let user = app
+            .get_user(&actor, &user_id)
+            .await
+            .map_err(to_gql_error)?
+            .ok_or_else(|| {
+                to_gql_error(scryer_application::AppError::not_found_reason(
+                    scryer_application::error_reasons::security::USER_NOT_FOUND,
+                    format!("user {user_id}"),
+                ))
+            })?;
         let user = app
             .attach_user_authorization(user)
             .await
@@ -390,7 +523,6 @@ impl UserMutations {
         app.delete_user(&actor, &id_string)
             .await
             .map_err(to_gql_error)?;
-        auth_runtime_from_ctx(ctx).revoke_user_connections(&id_string);
         Ok(DeleteUserPayload { id })
     }
 

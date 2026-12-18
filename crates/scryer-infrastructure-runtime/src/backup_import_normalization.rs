@@ -892,12 +892,19 @@ mod tests {
             ("user_saved_filter_defaults", 383),
             ("library_quality_profile_slots", 384),
             ("title_quality_profile_slots", 384),
+            ("permission_groups", 384),
+            ("permission_group_members", 384),
+            ("permission_sets", 384),
+            ("permission_set_libraries", 384),
+            ("oidc_providers", 386),
+            ("oidc_provider_starting_groups", 386),
+            ("oidc_group_mappings", 386),
         ];
         let mut export_tables = vec!["titles".to_string()];
         export_tables.extend(introduced.iter().map(|(table, _)| table.to_string()));
         for source_version in [
             224, 225, 233, 234, 235, 236, 258, 259, 260, 264, 265, 267, 268, 376, 377, 378, 379,
-            380, 381, 382, 383, 384, 385, 386,
+            380, 381, 382, 383, 384, 385, 386, 387,
         ] {
             let mut row_counts = BTreeMap::from_iter([("titles".to_string(), 1)]);
             row_counts.extend(

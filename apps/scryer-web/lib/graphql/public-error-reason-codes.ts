@@ -1,5 +1,7 @@
 import { FILM_LINK_REFUSAL_KEYS } from "../utils/film-link-error-message.ts";
+import { GROUP_REFUSAL_CODES } from "../utils/group-refusal-keys.ts";
 import { MEDIA_REFUSAL_KEYS } from "../utils/media-error-message.ts";
+import { OIDC_REFUSAL_CODES } from "../utils/oidc-refusal-keys.ts";
 import { QUALITY_PROFILE_REFUSAL_KEYS } from "../utils/quality-profile-refusal-keys.ts";
 import { TORBOX_REFUSAL_CODES } from "../utils/torbox-error-message.ts";
 
@@ -58,6 +60,14 @@ const GROUPS: readonly {
     codes: ["VALIDATION_ERROR"],
     reasons: Object.keys(QUALITY_PROFILE_REFUSAL_KEYS),
   },
+  ...Object.entries(OIDC_REFUSAL_CODES).map(([reason, code]) => ({
+    codes: [code],
+    reasons: [reason],
+  })),
+  ...Object.entries(GROUP_REFUSAL_CODES).map(([reason, code]) => ({
+    codes: [code],
+    reasons: [reason],
+  })),
   ...Object.entries(TORBOX_REFUSAL_CODES).map(([reason, code]) => ({
     codes: [code],
     reasons: [reason],
@@ -354,6 +364,7 @@ const GROUPS: readonly {
       "API_KEY_API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS",
       "API_KEY_EXPIRED_REVOKED",
       "API_KEY_OWNER_DISABLED",
+      "API_KEY_OUTSIDE_KEY_PERMISSIONS",
       "API_KEY_OWNER_NO_LONGER_EXISTS",
       "API_KEY_VALUE_INVALID",
       "AUTHORIZATION_ACTION_PERMISSION_DENIED",
@@ -660,6 +671,10 @@ const GROUPS: readonly {
       "API_KEY_LABEL_CONTROL_CHARACTER",
       "API_KEY_LABEL_REQUIRED",
       "API_KEY_LABEL_TOO_LONG",
+      "API_KEY_LIBRARY_NOT_FOUND",
+      "API_KEY_NOT_FOUND",
+      "API_KEY_PERMISSION_NOT_HELD",
+      "API_KEY_PERMISSION_NOT_OFFERED",
       "APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE",
       "APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS",
       "APPLICATION_UPGRADE_EXPECTEDTAG_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE",

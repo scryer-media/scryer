@@ -343,7 +343,7 @@ impl AppUseCase {
             .totp
             .get_credential_for_user(&actor.id)
             .await?;
-        if credential.is_none() {
+        if credential.is_none() && !self.can_step_up_with_provider(&actor.id).await? {
             return Err(AppError::TotpEnrollmentRequired(
                 "MFA enrollment is required before changing system configuration".into(),
             ));

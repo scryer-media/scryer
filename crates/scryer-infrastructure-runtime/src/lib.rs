@@ -115,7 +115,10 @@ pub(crate) use scryer_infrastructure_datastore::{
 };
 pub(crate) use scryer_infrastructure_identity::{
     oauth::store::OAuthStore,
-    users::{store::UserStore, totp_store::TotpStore, webauthn_store::WebauthnStore},
+    users::{
+        oidc_store::OidcStore, store::UserStore, totp_store::TotpStore,
+        webauthn_store::WebauthnStore,
+    },
 };
 #[cfg(feature = "image-processing")]
 pub(crate) use scryer_infrastructure_library::media::images::processor::HttpTitleImageProcessor;

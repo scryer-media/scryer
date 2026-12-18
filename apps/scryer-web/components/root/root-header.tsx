@@ -64,7 +64,10 @@ import {
   type GlobalSearchTabKey,
 } from "@/components/root/global-search-model";
 import { useTranslate } from "@/lib/context/translate-context";
-import { linkedAccountsQuery } from "@/lib/graphql/queries";
+import {
+  linkedAccountsQuery,
+  singleSignOnSignOutUrlQuery,
+} from "@/lib/graphql/queries";
 import type { MetadataTvdbSearchItem } from "@/lib/graphql/smg-queries";
 import type { Facet } from "@/lib/types";
 import type { LinkedAccount } from "@/lib/types/settings";
@@ -606,11 +609,26 @@ export const RootHeader = React.memo(function RootHeader({
     });
   }, [navigate]);
 
-  const handleLogout = React.useCallback(() => {
+  const handleLogout = React.useCallback(async () => {
     setAccountMenuOpen(false);
+    // A single sign-on session also ends at the provider. Ask for its
+    // sign-out address while this session can still read it.
+    const providerSignOut = await client
+      .query<{ singleSignOnSignOutUrl?: string | null }>(
+        singleSignOnSignOutUrlQuery,
+        {},
+        { requestPolicy: "network-only" },
+      )
+      .toPromise()
+      .then(({ data }) => data?.singleSignOnSignOutUrl ?? null)
+      .catch(() => null);
     logout();
+    if (providerSignOut) {
+      window.location.assign(providerSignOut);
+      return;
+    }
     navigate("/login", { replace: true });
-  }, [logout, navigate]);
+  }, [client, logout, navigate]);
 
   const handleSearchChange = React.useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -1905,7 +1923,7 @@ export const RootHeader = React.memo(function RootHeader({
                         type="button"
                         variant="ghost"
                         className="h-11 w-full justify-start rounded-[9px] px-3 text-sm font-medium text-destructive transition hover:bg-destructive/10 hover:text-destructive focus-visible:ring-destructive/25"
-                        onClick={handleLogout}
+                        onClick={() => void handleLogout()}
                       >
                         <LogOut className="mr-2 h-4 w-4" />
                         {t("auth.logoutButton")}

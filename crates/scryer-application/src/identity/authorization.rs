@@ -2,43 +2,81 @@ use std::collections::HashMap;
 
 use scryer_domain::{
     ActorCapability, ActorCapabilityMask, AppPermission, AppPermissionMask, LibraryPermission,
-    LibraryPermissionMask, MediaFacet, User, UserAuthorization,
+    LibraryPermissionMask, MediaFacet, PermissionSet, User, UserAuthorization,
 };
 
+use super::UserPermissionSets;
 use crate::{AppError, AppResult, AppUseCase};
 
-/// A user's authorization from its stored app mask and library grants.
-fn build_user_authorization(
-    actor: &User,
-    app: AppPermissionMask,
-    grants: Vec<scryer_domain::LibraryGrant>,
-) -> UserAuthorization {
-    let mut libraries = HashMap::with_capacity(grants.len());
-    for grant in grants {
-        libraries.insert(grant.library_id, grant.permissions);
+/// What a set grants on every library: its all-libraries mask, and every
+/// library permission if the set grants Manage Permissions.
+fn everywhere(set: &PermissionSet) -> LibraryPermissionMask {
+    let mut mask = set.all_libraries;
+    if set.app.contains(AppPermissionMask::MANAGE_PERMISSIONS) {
+        mask.insert(UserAuthorization::full_admin().default_library);
     }
+    mask
+}
 
-    // An administrator who can grant library permissions holds every
-    // library permission on every library, including libraries created
-    // after the account was provisioned and therefore missing a grant
-    // row. Explicit rows still win where one exists.
-    let default_library = if app.contains(AppPermissionMask::MANAGE_PERMISSIONS) {
-        UserAuthorization::full_admin().default_library
-    } else {
-        LibraryPermissionMask::NONE
-    };
-
+/// A user's effective authorization from their own set and their groups'
+/// sets. The one place permissions are turned into an authorization.
+///
+/// ```text
+/// own(library)   = the own row for the library, or else own all-libraries
+///                  | every library permission, if the own set has Manage Permissions
+/// group(library) = the groups' rows for the library | their all-libraries masks
+///                  | every library permission, if a group has Manage Permissions
+/// library        = own(library) | group(library)
+/// app            = own app | every group's app
+/// ```
+///
+/// Only an own row replaces the own default on its library, which keeps an
+/// administrator's narrower row for one library. A group only ever adds: its
+/// row never replaces anything, and an own row never hides what a group
+/// grants on every library. Masks are added as stored: every check expands
+/// what a mask implies, and expanding a union expands each part, so a user
+/// in no group keeps exactly the masks stored for them.
+fn build_authorization(sets: &UserPermissionSets) -> UserAuthorization {
+    let own_default = everywhere(&sets.own);
+    let group_default = everywhere(&sets.groups);
+    let library_ids = sets
+        .own
+        .libraries
+        .keys()
+        .chain(sets.groups.libraries.keys());
+    let mut libraries = HashMap::new();
+    for library_id in library_ids {
+        if libraries.contains_key(library_id) {
+            continue;
+        }
+        let mut mask = sets
+            .own
+            .libraries
+            .get(library_id)
+            .copied()
+            .unwrap_or(own_default);
+        mask.insert(group_default);
+        if let Some(group) = sets.groups.libraries.get(library_id) {
+            mask.insert(*group);
+        }
+        libraries.insert(library_id.clone(), mask);
+    }
+    let mut default_library = own_default;
+    default_library.insert(group_default);
+    let mut app = sets.own.app;
+    app.insert(sets.groups.app);
     UserAuthorization {
         app,
         libraries,
         default_library,
         actor_capabilities: ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
-        login_status: actor.login_status(),
+        login_status: Default::default(),
         loaded: true,
+        caller: Default::default(),
     }
 }
 
-fn permission_allows_app_library_override(permission: LibraryPermission) -> bool {
+pub(super) fn permission_allows_app_library_override(permission: LibraryPermission) -> bool {
     !matches!(
         permission,
         LibraryPermission::Request
@@ -65,7 +103,66 @@ pub(crate) fn effective_library_permission(
         || (authorization
             .app
             .contains(AppPermissionMask::MANAGE_CATALOG_SETTINGS)
-            && permission_allows_app_library_override(permission))
+            && permission_allows_app_library_override(permission)
+            && super::key_limits::limit_allows_library(authorization, library_id, permission))
+}
+
+/// Whether `allowed` holds for some library: one granted by name, or any
+/// other through the access every library gets.
+pub(crate) fn effective_library_access_anywhere(
+    authorization: &UserAuthorization,
+    allowed: impl Fn(&UserAuthorization, &str) -> bool,
+) -> bool {
+    if authorization
+        .libraries
+        .keys()
+        .any(|library_id| allowed(authorization, library_id))
+    {
+        return true;
+    }
+    let unnamed = UserAuthorization {
+        libraries: std::collections::HashMap::new(),
+        ..authorization.clone()
+    };
+    allowed(&unnamed, "")
+}
+
+/// The one administrator: every app permission, and every library
+/// permission on every library. Accounts and Scryer's own caller are built
+/// from this alone.
+pub(crate) fn administrator_authorization() -> UserAuthorization {
+    UserAuthorization::full_admin()
+}
+
+/// A new administrator account, before it is stored.
+pub(crate) fn administrator_account(
+    id: String,
+    username: String,
+    password_hash: Option<String>,
+    password_change_required: bool,
+    account_kind: scryer_domain::UserAccountKind,
+) -> scryer_domain::User {
+    scryer_domain::User {
+        id,
+        username,
+        password_hash,
+        password_change_required,
+        account_kind,
+        authorization: administrator_authorization(),
+    }
+}
+
+/// True when the authorization holds every app permission there is.
+pub(crate) fn holds_every_app_permission(authorization: &UserAuthorization) -> bool {
+    authorization.app.contains(AppPermissionMask::ALL)
+}
+
+/// True when the authorization holds every app permission an administrator
+/// holds.
+pub(crate) fn holds_every_administrator_app_permission(authorization: &UserAuthorization) -> bool {
+    authorization
+        .app
+        .contains(administrator_authorization().app)
 }
 
 /// The one rule for privileged library access: where a library's media lives
@@ -83,10 +180,14 @@ pub(crate) fn privileged_library_access(
 ) -> bool {
     effective_library_permission(authorization, library_id, LibraryPermission::ManageTitles)
         || effective_library_permission(authorization, library_id, LibraryPermission::ManageLibrary)
-        || authorization.has_any_app_permission(AppPermissionMask::from_permissions([
+        || (authorization.has_any_app_permission(AppPermissionMask::from_permissions([
             AppPermission::ManageSystemSettings,
             AppPermission::ManageCatalogSettings,
-        ]))
+        ])) && super::key_limits::limit_allows_library(
+            authorization,
+            library_id,
+            LibraryPermission::View,
+        ))
 }
 
 fn default_library_ids(facet: Option<MediaFacet>) -> Vec<String> {
@@ -100,48 +201,64 @@ fn default_library_ids(facet: Option<MediaFacet>) -> Vec<String> {
 }
 
 impl AppUseCase {
+    /// Each user's own set and their groups' sets, keyed by user id, in a
+    /// fixed number of reads. Users holding nothing are absent. The caller
+    /// has already decided the actor may see these users.
+    pub async fn user_permission_sets(
+        &self,
+        user_ids: &[String],
+    ) -> AppResult<HashMap<String, UserPermissionSets>> {
+        self.services
+            .identity
+            .access
+            .permission_sets_for_users(user_ids)
+            .await
+    }
+
+    /// The user's effective authorization: their own permissions and
+    /// everything their groups grant. Every check uses this.
     pub async fn load_user_authorization(&self, actor: &User) -> AppResult<UserAuthorization> {
-        let app = self
-            .services
-            .catalog
-            .libraries
-            .app_permission_mask_for_user(&actor.id)
-            .await?;
-
-        let grants = self
-            .services
-            .catalog
-            .libraries
-            .permission_masks_for_user(&actor.id)
-            .await?;
-        Ok(build_user_authorization(actor, app, grants))
+        let mut user = self
+            .attach_users_authorization(vec![actor.clone()])
+            .await?
+            .remove(0);
+        Ok(std::mem::take(&mut user.authorization))
     }
 
-    pub async fn attach_user_authorization(&self, mut actor: User) -> AppResult<User> {
-        let login_status = actor.login_status();
-        actor.authorization = self.load_user_authorization(&actor).await?;
-        actor.set_login_status(login_status);
-        Ok(actor)
+    pub async fn attach_user_authorization(&self, actor: User) -> AppResult<User> {
+        Ok(self
+            .attach_users_authorization(vec![actor])
+            .await?
+            .remove(0))
     }
 
-    /// [`Self::attach_user_authorization`] for several users, with one
-    /// app-mask read and one grant read for all of them.
+    /// [`Self::attach_user_authorization`] for several users, in one read.
     pub async fn attach_users_authorization(&self, users: Vec<User>) -> AppResult<Vec<User>> {
         let user_ids: Vec<String> = users.iter().map(|user| user.id.clone()).collect();
-        let libraries = &self.services.catalog.libraries;
-        let app_masks = libraries.app_permission_masks_for_users(&user_ids).await?;
-        let grants = libraries.permission_masks_for_users(&user_ids).await?;
+        let mut sets = self.user_permission_sets(&user_ids).await?;
         Ok(users
             .into_iter()
             .map(|mut user| {
                 let login_status = user.login_status();
-                let app = app_masks
-                    .get(&user.id)
-                    .copied()
-                    .unwrap_or(AppPermissionMask::NONE);
-                let user_grants = grants.get(&user.id).cloned().unwrap_or_default();
-                user.authorization = build_user_authorization(&user, app, user_grants);
+                let caller = std::mem::take(&mut user.authorization.caller);
+                user.authorization =
+                    build_authorization(&sets.remove(&user.id).unwrap_or_default());
                 user.set_login_status(login_status);
+                // A reload keeps what the caller's kind and credential take
+                // away, so code that loads the owner again cannot drop it.
+                if let Some(limit) = caller.limit.as_deref() {
+                    super::key_limits::apply_key_limit(&mut user.authorization, limit);
+                }
+                match caller.identity.kind {
+                    scryer_domain::CallerKind::ApiKey => {
+                        super::restrict_to_api_key_access(&mut user)
+                    }
+                    scryer_domain::CallerKind::OAuthClient => {
+                        super::restrict_to_oauth_access(&mut user)
+                    }
+                    _ => {}
+                }
+                user.authorization.caller = caller;
                 user
             })
             .collect())
@@ -164,11 +281,11 @@ impl AppUseCase {
         permission: AppPermission,
     ) -> AppResult<()> {
         let authorization = self.authorization_for_actor(actor).await?;
-        if authorization
-            .app
-            .contains(AppPermissionMask::from_permission(permission))
-        {
+        let required = AppPermissionMask::from_permission(permission);
+        if authorization.app.contains(required) {
             Ok(())
+        } else if super::key_limits::limit_refuses_app(&authorization, required) {
+            Err(super::key_limits::outside_key_permissions())
         } else {
             Err(AppError::unauthorized_reason(
                 crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
@@ -243,11 +360,11 @@ impl AppUseCase {
         library_id: &str,
         permission: LibraryPermission,
     ) -> AppResult<()> {
-        if self
-            .has_library_permission(actor, library_id, permission)
-            .await?
-        {
+        let authorization = self.authorization_for_actor(actor).await?;
+        if effective_library_permission(&authorization, library_id, permission) {
             Ok(())
+        } else if !super::key_limits::limit_allows_library(&authorization, library_id, permission) {
+            Err(super::key_limits::outside_key_permissions())
         } else {
             Err(AppError::unauthorized_reason(
                 crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
@@ -533,5 +650,160 @@ impl LibraryPermissionContext {
             })
             .cloned()
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod group_merge_tests {
+    use super::*;
+
+    fn set(app: AppPermissionMask, rows: &[(&str, LibraryPermissionMask)]) -> PermissionSet {
+        PermissionSet {
+            app,
+            libraries: rows
+                .iter()
+                .map(|(library_id, mask)| ((*library_id).to_string(), *mask))
+                .collect(),
+            ..PermissionSet::default()
+        }
+    }
+
+    fn all_libraries(mask: LibraryPermissionMask) -> PermissionSet {
+        PermissionSet {
+            all_libraries: mask,
+            ..PermissionSet::default()
+        }
+    }
+
+    fn build(own: PermissionSet, groups: &[PermissionSet]) -> UserAuthorization {
+        let mut sets = UserPermissionSets {
+            own,
+            groups: PermissionSet::default(),
+        };
+        for group in groups {
+            sets.groups.add(group);
+        }
+        build_authorization(&sets)
+    }
+
+    fn full_library() -> LibraryPermissionMask {
+        UserAuthorization::full_admin().default_library
+    }
+
+    #[test]
+    fn an_own_row_replaces_the_administrator_default_on_its_library() {
+        let administrator = build(
+            set(
+                UserAuthorization::full_admin().app,
+                &[("lib-a", LibraryPermissionMask::VIEW)],
+            ),
+            &[],
+        );
+        assert_eq!(
+            administrator.library_permissions("lib-a"),
+            LibraryPermissionMask::VIEW
+        );
+        assert_eq!(
+            administrator.library_permissions("lib-other"),
+            full_library()
+        );
+        assert_eq!(
+            build(PermissionSet::default(), &[]).default_library,
+            LibraryPermissionMask::NONE
+        );
+    }
+
+    #[test]
+    fn a_group_row_never_narrows_an_administrator_default() {
+        let merged = build(
+            set(UserAuthorization::full_admin().app, &[]),
+            &[set(
+                AppPermissionMask::NONE,
+                &[("lib-a", LibraryPermissionMask::VIEW)],
+            )],
+        );
+        assert_eq!(merged.library_permissions("lib-a"), full_library());
+        assert_eq!(merged.library_permissions("lib-other"), full_library());
+    }
+
+    #[test]
+    fn an_own_row_does_not_hide_an_all_libraries_group_grant() {
+        let merged = build(
+            set(
+                AppPermissionMask::NONE,
+                &[("lib-a", LibraryPermissionMask::VIEW)],
+            ),
+            &[all_libraries(LibraryPermissionMask::REQUEST)],
+        );
+        let lib_a = merged.library_permissions("lib-a");
+        assert!(lib_a.contains(LibraryPermissionMask::VIEW));
+        assert!(lib_a.contains(LibraryPermissionMask::REQUEST));
+        assert!(merged.has_library_permission("lib-a", LibraryPermission::Request));
+        assert!(merged.has_library_permission("lib-new", LibraryPermission::Request));
+        assert!(!merged.has_library_permission("lib-new", LibraryPermission::View));
+    }
+
+    #[test]
+    fn implied_permissions_survive_adding_masks() {
+        // Stored Manage Titles implies View, Request and
+        // Manage Subtitles; adding a group's Request must keep all of them.
+        let merged = build(
+            set(
+                AppPermissionMask::NONE,
+                &[("lib-a", LibraryPermissionMask::MANAGE_TITLES)],
+            ),
+            &[set(
+                AppPermissionMask::NONE,
+                &[
+                    ("lib-a", LibraryPermissionMask::REQUEST),
+                    ("lib-b", LibraryPermissionMask::AUTO_APPROVE_REQUESTS),
+                ],
+            )],
+        );
+        assert!(merged.has_library_permission("lib-a", LibraryPermission::View));
+        assert!(merged.has_library_permission("lib-a", LibraryPermission::ManageSubtitles));
+        assert!(merged.has_library_permission("lib-b", LibraryPermission::Request));
+        assert!(merged.has_library_permission("lib-b", LibraryPermission::AutoApproveRequests));
+        assert!(!merged.has_library_permission("lib-c", LibraryPermission::View));
+    }
+
+    #[test]
+    fn a_group_granting_manage_permissions_grants_every_library() {
+        let merged = build(
+            set(
+                AppPermissionMask::NONE,
+                &[("lib-a", LibraryPermissionMask::VIEW)],
+            ),
+            &[set(UserAuthorization::full_admin().app, &[])],
+        );
+        assert_eq!(merged.app, UserAuthorization::full_admin().app);
+        assert_eq!(merged.default_library, full_library());
+        assert_eq!(merged.library_permissions("lib-a"), full_library());
+    }
+
+    #[test]
+    fn groups_add_up_app_and_library_permissions() {
+        let merged = build(
+            PermissionSet::default(),
+            &[
+                set(
+                    AppPermissionMask::MANAGE_LISTS,
+                    &[("lib-a", LibraryPermissionMask::VIEW)],
+                ),
+                set(
+                    AppPermissionMask::MANAGE_USERS,
+                    &[("lib-a", LibraryPermissionMask::REQUEST)],
+                ),
+            ],
+        );
+        assert_eq!(
+            merged.app,
+            AppPermissionMask::from_permissions([
+                AppPermission::ManageLists,
+                AppPermission::ManageUsers
+            ])
+        );
+        assert!(merged.has_library_permission("lib-a", LibraryPermission::View));
+        assert!(merged.has_library_permission("lib-a", LibraryPermission::Request));
     }
 }

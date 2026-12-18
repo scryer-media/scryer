@@ -24,8 +24,8 @@ use crate::ports::{
     MediaServerSignalSource, ProviderPlayedItem, SignalReadFailure, UserExternalAccountRepository,
 };
 use scryer_domain::{
-    AppPermissionMask, ExternalAccountProvider, ExternalAccountStatus, ExternalId, LibraryGrant,
-    MediaFacet, MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerPlaybackItem,
+    AppPermissionMask, ExternalAccountProvider, ExternalAccountStatus, ExternalId, MediaFacet,
+    MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerPlaybackItem,
     MediaServerProvider, MediaServerSignalKind, MediaServerSignalSyncState, NewUserMediaSignal,
     User, UserExternalAccount, UserMediaSignal,
 };
@@ -458,8 +458,7 @@ impl UserExternalAccountRepository for StubExternalAccounts {
     async fn create_auto_added_user_with_account(
         &self,
         user: User,
-        _: AppPermissionMask,
-        _: Vec<LibraryGrant>,
+        _: scryer_domain::PermissionSet,
         account: UserExternalAccount,
     ) -> AppResult<(User, UserExternalAccount)> {
         Ok((user, account))

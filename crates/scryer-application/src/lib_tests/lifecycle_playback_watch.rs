@@ -437,7 +437,7 @@ async fn a_non_requester_moves_their_own_row_and_no_requester_fact() {
         .services
         .identity
         .users
-        .create(friend)
+        .create(friend, Default::default())
         .await
         .expect("create the friend");
     fixture

@@ -554,18 +554,7 @@ fn can_report_in_library(
 /// Whether the actor can report a file in any library: one it is granted by
 /// name, or any other through its default library access.
 fn can_report_in_some_library(authorization: &scryer_domain::UserAuthorization) -> bool {
-    if authorization
-        .libraries
-        .keys()
-        .any(|library_id| can_report_in_library(authorization, library_id))
-    {
-        return true;
-    }
-    let unnamed = scryer_domain::UserAuthorization {
-        libraries: std::collections::HashMap::new(),
-        ..authorization.clone()
-    };
-    can_report_in_library(&unnamed, "")
+    crate::authorization::effective_library_access_anywhere(authorization, can_report_in_library)
 }
 
 impl AppUseCase {
@@ -1113,6 +1102,7 @@ impl AppUseCase {
             .confirm_media_issue(crate::ConfirmMediaIssue {
                 issue_id: &issue.id,
                 reviewer_user_id: reviewer.map(|actor| actor.id.as_str()),
+                reviewer_limit: reviewer.and_then(User::permission_limit),
                 remediation,
                 title_id: &issue.title_id,
                 content: &issue.content,
@@ -1594,11 +1584,10 @@ impl AppUseCase {
             .await?;
         for intent in intents {
             let issue = self.load_media_issue(&intent.issue_id).await?;
+            let owner = crate::WorkOwner::from_stored_user_id(Some(&intent.actor_id))
+                .with_limit(intent.actor_limit.clone());
             let actor = self
-                .services
-                .identity
-                .users
-                .get_by_id(&intent.actor_id)
+                .caller_for_work(&owner)
                 .await?
                 .filter(|actor| actor.login_status().is_enabled());
             let Some(actor) = actor else {
@@ -1690,10 +1679,7 @@ impl AppUseCase {
         }
         let confirmation = confirmation.ok_or_else(unavailable)?;
         let actor = self
-            .services
-            .identity
-            .users
-            .get_by_id(&actor.id)
+            .refreshed_caller(actor)
             .await?
             .filter(|actor| actor.login_status().is_enabled())
             .ok_or_else(unavailable)?;

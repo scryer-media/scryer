@@ -41,26 +41,6 @@ impl LibraryRepository for UnreadableLibraryRepo {
     async fn delete_library(&self, _library_id: &str) -> AppResult<bool> {
         Err(unreadable())
     }
-    async fn app_permission_mask_for_user(&self, _user_id: &str) -> AppResult<AppPermissionMask> {
-        Err(unreadable())
-    }
-    async fn set_app_permission_mask_for_user(
-        &self,
-        _user_id: &str,
-        _permissions: AppPermissionMask,
-    ) -> AppResult<()> {
-        Err(unreadable())
-    }
-    async fn permission_masks_for_user(&self, _user_id: &str) -> AppResult<Vec<LibraryGrant>> {
-        Err(unreadable())
-    }
-    async fn set_grants_for_user(
-        &self,
-        _user_id: &str,
-        _grants: Vec<LibraryGrant>,
-    ) -> AppResult<()> {
-        Err(unreadable())
-    }
     async fn title_library_id(&self, _title_id: &str) -> AppResult<Option<String>> {
         Err(unreadable())
     }
@@ -397,24 +377,6 @@ impl LibraryRepository for LibraryReadFailsAfterFirstList {
     }
     async fn delete_library(&self, library_id: &str) -> AppResult<bool> {
         self.inner.delete_library(library_id).await
-    }
-    async fn app_permission_mask_for_user(&self, user_id: &str) -> AppResult<AppPermissionMask> {
-        self.inner.app_permission_mask_for_user(user_id).await
-    }
-    async fn set_app_permission_mask_for_user(
-        &self,
-        user_id: &str,
-        permissions: AppPermissionMask,
-    ) -> AppResult<()> {
-        self.inner
-            .set_app_permission_mask_for_user(user_id, permissions)
-            .await
-    }
-    async fn permission_masks_for_user(&self, user_id: &str) -> AppResult<Vec<LibraryGrant>> {
-        self.inner.permission_masks_for_user(user_id).await
-    }
-    async fn set_grants_for_user(&self, user_id: &str, grants: Vec<LibraryGrant>) -> AppResult<()> {
-        self.inner.set_grants_for_user(user_id, grants).await
     }
     async fn title_library_id(&self, title_id: &str) -> AppResult<Option<String>> {
         self.inner.title_library_id(title_id).await
@@ -934,10 +896,7 @@ async fn title_delete_rechecks_revoked_permissions_before_purging_files() {
     fixture.seed_bin(&bin).await;
     let app = fixture.with_bin_setting(None);
     // The request actor still carries its old administrator projection.
-    app.services
-        .catalog
-        .libraries
-        .set_app_permission_mask_for_user(&fixture.user.id, AppPermissionMask::NONE)
+    set_test_app_permissions(&app, &fixture.user.id, AppPermissionMask::NONE)
         .await
         .unwrap();
     let before = snapshot_tree(&bin);

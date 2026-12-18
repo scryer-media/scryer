@@ -27,6 +27,7 @@ pub(super) async fn seed_user(services: &SqliteServices, id: &str) {
             account_kind: Default::default(),
             authorization: Default::default(),
         },
+        Default::default(),
     )
     .await
     .expect("seed user");

@@ -14,13 +14,14 @@ fn ui_settings_test_user(username: &str) -> User {
             actor_capabilities: scryer_domain::ActorCapabilityMask::MANAGE_OWN_ACCOUNT,
             login_status: Default::default(),
             loaded: true,
+            caller: Default::default(),
         },
     }
 }
 
 async fn create_ui_settings_test_user(ctx: &TestContext, username: &str) -> User {
     ctx.users
-        .create(ui_settings_test_user(username))
+        .create(ui_settings_test_user(username), Default::default())
         .await
         .expect("create UI settings test user")
 }

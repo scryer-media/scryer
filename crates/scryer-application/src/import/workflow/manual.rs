@@ -220,6 +220,7 @@ async fn process_pending_manual_import(app: AppUseCase, record: scryer_domain::I
                 &record.id,
                 &ManualImportRequestPayload {
                     requested_by_user_id: None,
+                    requested_by_limit: None,
                     title_id: None,
                     download_client_item_id: record.source_ref.clone(),
                     client_id: None,
@@ -3079,6 +3080,10 @@ fn manual_import_skipped_file_result(
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ManualImportRequestPayload {
     pub requested_by_user_id: Option<String>,
+    /// A copy of the limit of the API key that queued the import, so it
+    /// runs with no more than that key may do.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requested_by_limit: Option<scryer_domain::PermissionSet>,
     pub title_id: Option<String>,
     pub download_client_item_id: String,
     #[serde(default)]
@@ -3426,6 +3431,7 @@ pub(crate) async fn fail_active_manual_import_for_source(
     let payload = serde_json::from_str::<ManualImportRequestPayload>(&record.payload_json)
         .unwrap_or_else(|_| ManualImportRequestPayload {
             requested_by_user_id: None,
+            requested_by_limit: None,
             title_id: tracked.title_id.clone(),
             download_client_item_id: tracked.client_item.download_client_item_id.clone(),
             client_id: Some(tracked.client_id.clone()).filter(|value| !value.is_empty()),
@@ -5617,11 +5623,10 @@ async fn execute_queued_manual_import_with_outcome_inner(
         .requested_by_user_id
         .as_deref()
         .ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_REQUEST_MISSING_ACTOR, "manual import request is missing an actor"))?;
+    let owner = crate::WorkOwner::from_stored_user_id(Some(user_id))
+        .with_limit(payload.requested_by_limit.clone());
     let actor = app
-        .services
-        .identity
-        .users
-        .get_by_id(user_id)
+        .caller_for_work(&owner)
         .await?
         .ok_or_else(|| {
             AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS, "manual import request actor no longer exists")
@@ -6199,6 +6204,7 @@ mod manual_import_recovery_tests {
     fn every_reconciliation_result_written_sets_the_flag() {
         let payload = ManualImportRequestPayload {
             requested_by_user_id: None,
+            requested_by_limit: None,
             title_id: Some("title-1".to_string()),
             download_client_item_id: "download-1".to_string(),
             client_id: None,
@@ -6231,6 +6237,7 @@ mod manual_import_recovery_tests {
     fn manual_cleanup_retries_stop_at_the_retry_limit() {
         let payload = ManualImportRequestPayload {
             requested_by_user_id: None,
+            requested_by_limit: None,
             title_id: Some("title-1".to_string()),
             download_client_item_id: "download-1".to_string(),
             client_id: None,
