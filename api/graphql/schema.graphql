@@ -25071,6 +25071,16 @@ type MutationRoot {
 		input: EpisodeSubtitleSearchInput!
 	): JobRunPayload!
 	"""
+	Queue automatic subtitle search and download for files missing a
+	subtitle, the ones selected or the first 1000 of the list.
+	"""
+	startSubtitleMissingSearch(
+		"""
+		The files, or the facets and libraries, to search.
+		"""
+		input: SubtitleMissingSearchInput!
+	): JobRunPayload!
+	"""
 	Search configured providers for subtitles matching a media file, and
 	report why the search returned what it did.
 	"""
@@ -31103,6 +31113,29 @@ type QueryRoot {
 		"""
 		titleId: ID!
 	): TitleSubtitleProfilePayload!
+	"""
+	One page of the monitored files that miss a wanted subtitle language,
+	in the libraries the viewer may manage subtitles in: by library, then
+	title, then file.
+	"""
+	subtitleMissingFiles(
+		"""
+		Keep files of these facets; null or empty keeps every facet.
+		"""
+		facets: [MediaFacetValue!],
+		"""
+		Keep files of these libraries; null or empty keeps every library.
+		"""
+		libraryIds: [ID!],
+		"""
+		The cursor of the page to read; null reads the first page.
+		"""
+		after: String,
+		"""
+		Files to return, 1 to 200; defaults to 50.
+		"""
+		limit: Int! = 50
+	): SubtitleMissingFilesPayload!
 	"""
 	Lists subtitle-provider configurations, optionally filtered by provider type.
 	"""
@@ -37907,6 +37940,102 @@ type SubtitleLanguageProfilePayload {
 	Libraries that name this profile.
 	"""
 	libraryIds: [ID!]!
+}
+
+"""
+A monitored media file that misses a wanted subtitle language.
+"""
+type SubtitleMissingFilePayload {
+	"""
+	The media file.
+	"""
+	mediaFileId: ID!
+	"""
+	The file's title.
+	"""
+	titleId: ID!
+	"""
+	The title's name.
+	"""
+	titleName: String!
+	"""
+	The title's library.
+	"""
+	libraryId: ID!
+	"""
+	The title's facet.
+	"""
+	facet: MediaFacetValue!
+	"""
+	The file's name, without its folder.
+	"""
+	fileName: String!
+	"""
+	The wanted languages the file misses, in profile order.
+	"""
+	missing: [SubtitleLanguagePreferencePayload!]!
+	"""
+	Where the file stands with the automatic search.
+	"""
+	state: SubtitleMissingStateValue!
+	"""
+	When the automatic search next looks for the file, while it waits.
+	"""
+	nextSearchAt: DateTime
+}
+
+"""
+A page of the files missing a subtitle.
+"""
+type SubtitleMissingFilesPayload {
+	"""
+	The files of this page, by library, title and file.
+	"""
+	items: [SubtitleMissingFilePayload!]!
+	"""
+	The cursor of the next page; null on the last page.
+	"""
+	nextCursor: String
+	"""
+	How many files match, counted only when selected.
+	"""
+	totalCount: Int
+}
+
+"""
+Selects files missing a subtitle for a background automatic subtitle
+search.
+"""
+input SubtitleMissingSearchInput {
+	"""
+	Up to 1000 files from the missing list. Empty searches the first 1000
+	files of the list that the facet and library filters keep.
+	"""
+	mediaFileIds: [ID!]! = []
+	"""
+	Facets to search when no files are given; empty means every facet.
+	"""
+	facets: [MediaFacetValue!]! = []
+	"""
+	Libraries to search when no files are given; empty means every
+	library the viewer may manage subtitles in.
+	"""
+	libraryIds: [ID!]! = []
+}
+
+"""
+Where a file missing a subtitle stands with the automatic search.
+"""
+enum SubtitleMissingStateValue {
+	"""
+	The next automatic search looks for it.
+	"""
+	SEARCH_DUE
+	"""
+	The last searches found nothing; the automatic search waits until
+	`nextSearchAt`. A search an operator starts does not wait.
+	"""
+	NOTHING_FOUND
 }
 
 """

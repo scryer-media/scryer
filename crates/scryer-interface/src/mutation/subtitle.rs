@@ -44,6 +44,23 @@ pub struct EpisodeSubtitleSearchInput {
 }
 
 #[derive(InputObject)]
+/// Selects files missing a subtitle for a background automatic subtitle
+/// search.
+pub struct SubtitleMissingSearchInput {
+    /// Up to 1000 files from the missing list. Empty searches the first 1000
+    /// files of the list that the facet and library filters keep.
+    #[graphql(default)]
+    pub media_file_ids: Vec<ID>,
+    /// Facets to search when no files are given; empty means every facet.
+    #[graphql(default)]
+    pub facets: Vec<crate::types::MediaFacetValue>,
+    /// Libraries to search when no files are given; empty means every
+    /// library the viewer may manage subtitles in.
+    #[graphql(default)]
+    pub library_ids: Vec<ID>,
+}
+
+#[derive(InputObject)]
 /// Selects a media file and language for subtitle provider searches.
 pub struct SearchSubtitlesInput {
     /// Media file ID whose release metadata is used for matching.
@@ -228,6 +245,28 @@ impl SubtitleMutations {
                 &actor,
                 input.title_id.as_str(),
                 input.episode_ids.into_iter().map(String::from).collect(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(crate::mappers::from_job_run(run))
+    }
+
+    /// Queue automatic subtitle search and download for files missing a
+    /// subtitle, the ones selected or the first 1000 of the list.
+    async fn start_subtitle_missing_search(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The files, or the facets and libraries, to search.")]
+        input: SubtitleMissingSearchInput,
+    ) -> GqlResult<crate::types::JobRunPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let run = app
+            .start_subtitle_missing_search(
+                &actor,
+                input.media_file_ids.into_iter().map(String::from).collect(),
+                input.facets.into_iter().map(|facet| facet.into_domain()).collect(),
+                input.library_ids.into_iter().map(String::from).collect(),
             )
             .await
             .map_err(to_gql_error)?;

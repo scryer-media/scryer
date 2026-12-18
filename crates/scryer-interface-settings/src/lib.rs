@@ -1860,6 +1860,89 @@ impl SettingsQueries {
         })
     }
 
+    /// One page of the monitored files that miss a wanted subtitle language,
+    /// in the libraries the viewer may manage subtitles in: by library, then
+    /// title, then file.
+    async fn subtitle_missing_files(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Keep files of these facets; null or empty keeps every facet.")]
+        facets: Option<Vec<MediaFacetValue>>,
+        #[graphql(desc = "Keep files of these libraries; null or empty keeps every library.")]
+        library_ids: Option<Vec<ID>>,
+        #[graphql(desc = "The cursor of the page to read; null reads the first page.")]
+        after: Option<String>,
+        #[graphql(default = 50, desc = "Files to return, 1 to 200; defaults to 50.")]
+        limit: i32,
+    ) -> GqlResult<SubtitleMissingFilesPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let facets = facets
+            .unwrap_or_default()
+            .into_iter()
+            .map(MediaFacetValue::into_domain)
+            .collect::<Vec<_>>();
+        let library_ids = library_ids
+            .unwrap_or_default()
+            .into_iter()
+            .map(|id| id.to_string())
+            .collect::<Vec<_>>();
+        let page = app
+            .list_subtitle_missing_page(
+                &actor,
+                &facets,
+                &library_ids,
+                after.as_deref(),
+                limit.max(1) as usize,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        let total_count = if ctx.look_ahead().field("totalCount").exists() {
+            Some(
+                app.count_subtitle_missing(&actor, &facets, &library_ids)
+                    .await
+                    .map_err(to_gql_error)?,
+            )
+        } else {
+            None
+        };
+        let now = Utc::now();
+        let items = page
+            .rows
+            .into_iter()
+            .map(|entry| {
+                let row = entry.row;
+                let waiting = row.due_at > now;
+                SubtitleMissingFilePayload {
+                    media_file_id: ID::from(row.media_file_id),
+                    title_id: ID::from(row.title_id),
+                    title_name: entry.title_name,
+                    library_id: ID::from(row.library_id),
+                    facet: MediaFacetValue::from_domain(
+                        scryer_domain::MediaFacet::parse(&row.facet)
+                            .unwrap_or(scryer_domain::MediaFacet::Movie),
+                    ),
+                    file_name: std::path::Path::new(&entry.file_path)
+                        .file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    missing: row.missing.into_iter().map(Into::into).collect(),
+                    state: if waiting {
+                        SubtitleMissingStateValue::NothingFound
+                    } else {
+                        SubtitleMissingStateValue::SearchDue
+                    },
+                    next_search_at: waiting.then_some(row.due_at),
+                }
+            })
+            .collect();
+        Ok(SubtitleMissingFilesPayload {
+            items,
+            next_cursor: page.next_cursor,
+            total_count,
+        })
+    }
+
     /// Lists subtitle-provider configurations, optionally filtered by provider type.
     async fn subtitle_provider_configs(
         &self,

@@ -73,6 +73,51 @@ impl From<scryer_application::subtitles::wanted::SubtitleLanguagePref>
     }
 }
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where a file missing a subtitle stands with the automatic search.
+pub enum SubtitleMissingStateValue {
+    /// The next automatic search looks for it.
+    SearchDue,
+    /// The last searches found nothing; the automatic search waits until
+    /// `nextSearchAt`. A search an operator starts does not wait.
+    NothingFound,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A monitored media file that misses a wanted subtitle language.
+pub struct SubtitleMissingFilePayload {
+    /// The media file.
+    pub media_file_id: ID,
+    /// The file's title.
+    pub title_id: ID,
+    /// The title's name.
+    pub title_name: String,
+    /// The title's library.
+    pub library_id: ID,
+    /// The title's facet.
+    pub facet: MediaFacetValue,
+    /// The file's name, without its folder.
+    pub file_name: String,
+    /// The wanted languages the file misses, in profile order.
+    pub missing: Vec<SubtitleLanguagePreferencePayload>,
+    /// Where the file stands with the automatic search.
+    pub state: SubtitleMissingStateValue,
+    /// When the automatic search next looks for the file, while it waits.
+    pub next_search_at: Option<DateTime<Utc>>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A page of the files missing a subtitle.
+pub struct SubtitleMissingFilesPayload {
+    /// The files of this page, by library, title and file.
+    pub items: Vec<SubtitleMissingFilePayload>,
+    /// The cursor of the next page; null on the last page.
+    pub next_cursor: Option<String>,
+    /// How many files match, counted only when selected.
+    pub total_count: Option<i64>,
+}
+
 #[derive(SimpleObject, Clone)]
 /// Effective subtitle search, download, and synchronization settings.
 pub struct SubtitleSettingsPayload {
