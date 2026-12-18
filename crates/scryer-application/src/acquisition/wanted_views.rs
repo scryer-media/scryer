@@ -844,6 +844,38 @@ impl AppUseCase {
         // one page mostly share their routing inputs, so the routed indexer
         // set is resolved once per distinct input, not once per title.
         let memo = crate::acquisition::convergence::ConvergenceInputMemo::default();
+        // The quality profiles of every title with a scope under an added
+        // profile, in one read for the page. A failed read seeds nothing,
+        // and each title then reads its own.
+        let added_profile_title_ids = scopes
+            .iter()
+            .filter(|scope| !scope.profile_slot.is_main() && titles.contains_key(&scope.title_id))
+            .map(|scope| scope.title_id.clone())
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        if !added_profile_title_ids.is_empty() {
+            match self
+                .services
+                .library
+                .quality_profile_slots
+                .effective_profile_slots_for_titles(&added_profile_title_ids)
+                .await
+            {
+                Ok(mut slots_by_title) => {
+                    for title_id in &added_profile_title_ids {
+                        memo.seed_profile_slots(
+                            title_id,
+                            slots_by_title.remove(title_id).unwrap_or_default(),
+                        );
+                    }
+                }
+                Err(error) => tracing::debug!(
+                    error = %error,
+                    "convergence: page quality profiles unavailable; titles read their own"
+                ),
+            }
+        }
         let mut title_context: HashMap<ConvergenceContextKey, Option<TitleConvergenceContext>> =
             HashMap::new();
         for scope in scopes {

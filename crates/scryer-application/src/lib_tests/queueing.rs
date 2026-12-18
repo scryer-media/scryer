@@ -5634,14 +5634,51 @@ async fn page_convergence_follows_the_scopes_profile_and_search_phase() {
         profile_slot: slot.clone(),
         episode_id: Some(episode.id.clone()),
     };
+    // A second title of the library under the added profile: the page
+    // reads both titles' quality profiles in one read.
+    let second = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Fixture Harbor Echoes".into(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                external_ids: vec![ExternalId {
+                    source: "tvdb".into(),
+                    kind: None,
+                    value: "990002".into(),
+                }],
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create second title");
+    slots.place_title(&second.id, &second.library_id);
     let main = scryer_domain::ProfileSlot::main();
+    let reads_before = slots
+        .effective_reads
+        .load(std::sync::atomic::Ordering::SeqCst);
     let page = app
         .page_convergence_by_scope_key(&[
             scope(&aired_main, &main, &episodes[0]),
             scope(&aired_added, &added, &episodes[0]),
             scope(&airing_main, &main, &episodes[1]),
+            crate::PageConvergenceScope {
+                title_id: second.id.clone(),
+                scope_key: "fixture-second-title-scope".into(),
+                profile_slot: added.clone(),
+                episode_id: None,
+            },
         ])
         .await;
+    assert_eq!(
+        slots
+            .effective_reads
+            .load(std::sync::atomic::Ordering::SeqCst)
+            - reads_before,
+        1,
+        "one quality profile read for the page, not one per title"
+    );
     let state = |convergence: &crate::acquisition::convergence::ScopeConvergence| {
         page.get(&convergence.scope_key)
             .expect("page reports the scope")
