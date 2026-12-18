@@ -113,3 +113,19 @@ export function mappingsToQueue(
       (selected.size === 0 || selected.has(candidateId)),
   );
 }
+
+/**
+ * The state after skipping `rows`: each of them set to `unassigned`, and the
+ * selection cleared, so the Queue button goes back to every row that still
+ * has a target instead of counting the rows just skipped.
+ */
+export function afterSkippingRows<Row extends { candidateId: string }>(
+  mappings: Readonly<Record<string, string>>,
+  rows: readonly Row[],
+  unassigned: string,
+): { mappings: Record<string, string>; selected: Set<string> } {
+  return {
+    mappings: withRowTargets(mappings, rows, () => unassigned),
+    selected: new Set(),
+  };
+}

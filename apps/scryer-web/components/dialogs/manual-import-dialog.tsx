@@ -88,6 +88,7 @@ import { LoadingMark } from "@/components/common/loading-mark";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
+  afterSkippingRows,
   allRowsSelected,
   invertedRowSelection,
   mappingsToQueue,
@@ -563,13 +564,18 @@ export function ManualImportDialog({
 
   const skipSelectedRows = React.useCallback(() => {
     const rows = rowsForBulkAction(files, selectedRows);
-    setMappings((previous) => withRowTargets(previous, rows, () => UNASSIGNED));
+    setMappings(
+      (previous) => afterSkippingRows(previous, rows, UNASSIGNED).mappings,
+    );
     setDiscSelections((previous) => {
       if (!rows.some((row) => previous[row.candidateId])) return previous;
       const next = { ...previous };
       for (const row of rows) delete next[row.candidateId];
       return next;
     });
+    // The skipped rows have nothing left to queue; keeping them selected
+    // would leave the Queue button at zero.
+    setSelectedRows(new Set<string>());
   }, [files, selectedRows]);
 
   // A disc's target comes from its own disc selection, so the shared target

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  afterSkippingRows,
   allRowsSelected,
   invertedRowSelection,
   mappingsToQueue,
@@ -75,5 +76,22 @@ test("the Queue button sends only the selected rows with a target, or every row 
   assert.deepEqual(
     mappingsToQueue(mappings, new Set(["c2"]), "__unassigned__"),
     [],
+  );
+});
+
+test("skipping the selected rows clears the selection so the rest can be queued", () => {
+  const mappings = { c1: "episode:e1", c2: "episode:e2", c3: "episode:e3" };
+  const skipped = afterSkippingRows(
+    mappings,
+    rowsForBulkAction(ROWS, new Set(["c2"])),
+    "__unassigned__",
+  );
+  assert.equal(skipped.selected.size, 0);
+  assert.deepEqual(
+    mappingsToQueue(skipped.mappings, skipped.selected, "__unassigned__"),
+    [
+      ["c1", "episode:e1"],
+      ["c3", "episode:e3"],
+    ],
   );
 });
