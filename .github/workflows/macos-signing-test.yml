@@ -136,6 +136,14 @@ jobs:
           codesign --verify --deep --strict "$mount_point/Scryer.app"
           spctl --assess --type execute "$mount_point/Scryer.app"
           "$mount_point/Scryer.app/Contents/MacOS/scryer-tray" --version
+      - name: Save verified disk image
+        if: env.MODE != 'credentials'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: scryer-darwin-${{ matrix.arch }}-${{ env.MODE }}
+          path: scryer-darwin-${{ matrix.arch }}.dmg
+          if-no-files-found: error
+          retention-days: 7
       - name: Record result
         if: always()
         run: echo "$MODE / $ARCH / $GITHUB_SHA / ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"

@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import mmap
 import os
 from pathlib import Path
 import re
@@ -67,18 +68,24 @@ def privacy(app):
             raise SystemExit("Unexpected link or credential file in app")
         if not path.is_file():
             continue
-        with path.open("rb") as stream:
-            tail = b""
-            while chunk := stream.read(1024 * 1024):
-                block = tail + chunk
-                kind = "executable" if path.parent.name == "MacOS" else "resource"
-                if re.search(rb"(?:/Users|/home)/(?!runner/|Shared/)[\w.-]+/", block):
-                    raise SystemExit(f"Possible home path in {kind} (value suppressed)")
-                if re.search(rb"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----\s+[A-Za-z0-9+/]{32}", block):
-                    raise SystemExit(f"Possible private key in {kind} (value suppressed)")
-                if path.suffix == ".plist" and re.search(rb"[\w.+-]+@[\w.-]+\.\w+", block):
-                    raise SystemExit("Possible email address in property list (value suppressed)")
-                tail = block[-512:]
+        if not path.stat().st_size:
+            continue
+        executable = path.parent.name == "MacOS"
+        kind = "executable" if executable else "resource"
+        # Scan across buffer boundaries without copying a whole executable.
+        with path.open("rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            linuxbrew = Path("/home") / "linuxbrew" / ".linuxbrew"
+            prefix = os.fsencode(linuxbrew) + b"/"
+            for match in re.finditer(rb"(?:/Users|/home)/(?!runner/|Shared/)[\w.-]+/", data):
+                # application-updater embeds this system installation prefix.
+                if executable and data[match.start():match.start() + len(prefix)] == prefix:
+                    print("Found the updater Linuxbrew installation prefix", flush=True)
+                    continue
+                raise SystemExit(f"Possible home path in {kind} (value suppressed)")
+            if re.search(rb"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----\s+[A-Za-z0-9+/]{32}", data):
+                raise SystemExit(f"Possible private key in {kind} (value suppressed)")
+            if path.suffix == ".plist" and re.search(rb"[\w.+-]+@[\w.-]+\.\w+", data):
+                raise SystemExit("Possible email address in property list (value suppressed)")
 
 
 def notarize(dmg, auth):

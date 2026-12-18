@@ -33,6 +33,25 @@ class SigningPolicy(unittest.TestCase):
                 sign.main(None)
             run.assert_not_called()
 
+    def test_updater_prefix_does_not_exempt_other_home_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            app = Path(directory)
+            server = app / "MacOS" / sign.PRODUCT
+            server.parent.mkdir()
+            brew_home = Path("/home") / "linuxbrew"
+            prefix = (brew_home / ".linuxbrew").as_posix().encode() + b"/"
+            server.write_bytes(b"x" * (1024 * 1024 - 16) + prefix)
+            sign.privacy(app)
+            for other in (str(brew_home / "Documents").encode() + b"/", prefix[:-1] + b"-other/",
+                          b"/Users/example/.linuxbrew/", b"/home/example/src/"):
+                server.write_bytes(prefix + b"\0" + other)
+                with self.assertRaises(SystemExit):
+                    sign.privacy(app)
+            server.write_bytes(b"")
+            (app / "resource").write_bytes(prefix)
+            with self.assertRaises(SystemExit):
+                sign.privacy(app)
+
     def test_credential_files_and_embedded_data(self):
         with tempfile.TemporaryDirectory() as directory:
             app = Path(directory)
