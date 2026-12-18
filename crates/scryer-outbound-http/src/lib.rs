@@ -341,6 +341,10 @@ impl RequestPolicy {
 /// quota legitimately resets a day out — so the ceiling only guards against a
 /// nonsense header parking a destination forever.
 pub const MAX_DESTINATION_COOLDOWN: Duration = Duration::from_hours(24);
+/// How far past a refusal's deadline a plain report of that same wait may
+/// land and still count as the same wait: whole-second `Retry-After` values
+/// and the report's own delay keep it from landing exactly on it.
+const SAME_WAIT_REPORT_GRACE: Duration = Duration::from_secs(2);
 
 /// What a destination waits out after a 429 that named no `Retry-After`, per
 /// consecutive rate limit.
@@ -1278,6 +1282,19 @@ impl RateLimitRegistry {
                         existing_deadline.is_none() || reason_code.as_deref() == Some(*reason)
                     })
                     .map(str::to_string);
+            } else if let Some(existing) = existing_deadline {
+                // A caller reporting the refusal's own wait again lands just
+                // past its deadline, by the time since it was recorded. A
+                // plain wait that runs longer than that is no longer the
+                // refusal's: lifting it on the refusal's reason would end an
+                // ordinary backoff early.
+                let since_kept = metadata
+                    .get(destination)
+                    .and_then(|kept| (observed_at - kept.observed_at).to_std().ok())
+                    .unwrap_or_default();
+                if new_deadline > existing + since_kept + SAME_WAIT_REPORT_GRACE {
+                    reason_code = None;
+                }
             }
             let cooldown = PersistedDestinationCooldown {
                 destination_key: destination.clone(),
@@ -6392,6 +6409,36 @@ mod destination_cooldown_reason_tests {
         refuse(&registry, &destination, Duration::from_secs(60), DISABLED).await;
 
         assert_eq!(registry.destination_cooldown_reason(&destination), None);
+    }
+
+    #[tokio::test]
+    async fn a_longer_plain_wait_drops_the_refusal_reason() {
+        let registry = RateLimitRegistry::isolated();
+        let destination = DestinationKey::from("reason:plain-backoff");
+        refuse(&registry, &destination, Duration::from_secs(60), DISABLED).await;
+
+        // A shorter plain wait runs inside the refusal's and changes nothing.
+        registry
+            .record_destination_cooldown(
+                &destination,
+                Duration::from_secs(30),
+                RetryAfterSource::Seconds,
+            )
+            .await;
+        assert!(registry.destination_cooldown_reason(&destination).is_some());
+
+        // A plain wait that outlasts the refusal's is an ordinary backoff,
+        // which the recovery check must not lift.
+        registry
+            .record_destination_cooldown(&destination, HOUR, RetryAfterSource::Seconds)
+            .await;
+        assert_eq!(registry.destination_cooldown_reason(&destination), None);
+        assert!(
+            registry
+                .destinations_with_cooldown_reason(INDEXER_PROWLARR_DISABLED)
+                .is_empty()
+        );
+        assert!(registry.active_destination_cooldown(&destination).is_some());
     }
 
     #[tokio::test]

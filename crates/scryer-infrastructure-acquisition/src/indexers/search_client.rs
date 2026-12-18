@@ -4870,19 +4870,30 @@ impl MultiIndexerSearchClient {
         self
     }
 
-    /// Checks every `every` whether Prowlarr has taken back a refusal. See
-    /// [`Self::lift_recovered_prowlarr_cooldowns`].
-    pub fn spawn_prowlarr_recovery_checks(self: Arc<Self>, every: std::time::Duration) {
+    /// Checks every `every` whether Prowlarr has taken back a refusal, until
+    /// `shutdown` is cancelled. See [`Self::lift_recovered_prowlarr_cooldowns`].
+    pub fn spawn_prowlarr_recovery_checks(
+        self: Arc<Self>,
+        every: std::time::Duration,
+        shutdown: tokio_util::sync::CancellationToken,
+    ) -> tokio::task::JoinHandle<()> {
         tokio::spawn(async move {
             let mut interval = tokio::time::interval(every);
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
-                interval.tick().await;
-                if let Err(error) = self.lift_recovered_prowlarr_cooldowns().await {
+                tokio::select! {
+                    () = shutdown.cancelled() => break,
+                    _ = interval.tick() => {}
+                }
+                let checked = tokio::select! {
+                    () = shutdown.cancelled() => break,
+                    checked = self.lift_recovered_prowlarr_cooldowns() => checked,
+                };
+                if let Err(error) = checked {
                     warn!(error = %error, "failed to check Prowlarr for recovered indexers");
                 }
             }
-        });
+        })
     }
 
     /// Prowlarr refuses an indexer it has disabled with a `Retry-After` that can
@@ -26883,6 +26894,22 @@ mod prowlarr_recovery_tests {
 
         assert_eq!(client.lift_recovered_prowlarr_cooldowns().await.unwrap(), 0);
         assert_eq!(configs.lists.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn recovery_checks_stop_at_shutdown() {
+        let server = prowlarr_listing(disabled(&[]), 0).await;
+        let (client, _configs, destination) =
+            waiting_child("shutdown", server.uri(), REFUSED).await;
+        RateLimitRegistry::indexers().clear_destination_cooldown(&destination);
+        let shutdown = tokio_util::sync::CancellationToken::new();
+        let checks = Arc::new(client)
+            .spawn_prowlarr_recovery_checks(std::time::Duration::from_secs(3600), shutdown.clone());
+        shutdown.cancel();
+        tokio::time::timeout(std::time::Duration::from_secs(30), checks)
+            .await
+            .expect("the checks end once shutdown is asked for")
+            .expect("the checks end without a panic");
     }
 
     /// Counts the error rows a client would store.
