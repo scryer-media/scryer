@@ -42,9 +42,9 @@ scryer-matroska-join = { path = "../scryer-matroska-join" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
 # The worker link's reader of ffmpeg's listings, shared with the SSH hosts'
 # capability probe.
-scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "4df3c9eac5042b08bc4fc5f19c5855dc292dacd2" }
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "4df3c9eac5042b08bc4fc5f19c5855dc292dacd2" }
-scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "4df3c9eac5042b08bc4fc5f19c5855dc292dacd2" }
+scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
+scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
 scryer-release-parser = { path = "../scryer-release-parser" }
 scryer-rules = { path = "../scryer-rules" }
 mediaprobe = { workspace = true, optional = true }
