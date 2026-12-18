@@ -68,6 +68,8 @@ mod schema_contract;
 mod schema_core_queue_import;
 #[path = "integration_graphql/security_settings.rs"]
 mod security_settings;
+#[path = "integration_graphql/subtitle_missing.rs"]
+mod subtitle_missing;
 #[path = "integration_graphql/title_catalog.rs"]
 mod title_catalog;
 #[path = "integration_graphql/title_credits.rs"]
