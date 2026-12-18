@@ -4090,6 +4090,8 @@ export const myApiKeysQuery = `query MyApiKeys {
   canCreateMyApiKeys
   myApiKeys {
     id label actor expiresAt revokedAt lastUsedAt createdAt provisioningSource
+    accessKind mcpAccess appPermissions allLibrariesPermissions
+    libraryPermissions { libraryId permissions }
   }
 }`;
 

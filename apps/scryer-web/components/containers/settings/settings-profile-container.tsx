@@ -1821,7 +1821,7 @@ export function SettingsProfileContainer({ userId, username }: Props) {
         onUnlinkExternalAccount={handleUnlinkExternalAccount}
       />
       {userId ? <ProfileListAccounts key={userId} /> : null}
-      <ApiKeysPanel adoptSession={adoptSession} />
+      <ApiKeysPanel adoptSession={adoptSession} owner={authUser} />
       <Dialog
         open={securityReauthenticationOpen}
         onOpenChange={handleSecurityReauthenticationOpenChange}

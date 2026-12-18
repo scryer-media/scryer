@@ -166,8 +166,12 @@ export const revokeMyOauthAppMutation = `mutation RevokeMyOauthApp($grantId: ID!
 export const createMyApiKeyMutation = `mutation CreateMyApiKey($input: CreateMyApiKeyInput!) {
   createMyApiKey(input: $input) {
     apiKey
-    key { id label actor expiresAt revokedAt lastUsedAt createdAt provisioningSource }
+    key { id }
   }
+}`;
+
+export const updateMyApiKeyAccessMutation = `mutation UpdateMyApiKeyAccess($input: UpdateMyApiKeyAccessInput!) {
+  updateMyApiKeyAccess(input: $input) { id }
 }`;
 
 export const revokeMyApiKeyMutation = `mutation RevokeMyApiKey($id: ID!) {

@@ -558,6 +558,12 @@ export type ApiKeySummary = {
   lastUsedAt: string | null;
   createdAt: string;
   provisioningSource: "user" | "environment";
+  /** FULL keys carry their owner's access; LIMITED keys only their own. */
+  accessKind: "FULL" | "LIMITED";
+  mcpAccess: boolean;
+  appPermissions: string[];
+  allLibrariesPermissions: string[];
+  libraryPermissions: { libraryId: string; permissions: string[] }[];
 };
 
 export type TotpStatus = {

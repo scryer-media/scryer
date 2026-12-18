@@ -51,8 +51,8 @@ Bulk data to files; read only counts, jq extracts and capped searches.
    Writes the archive and an unpacked `bundle/` directory, prints the manifest
    summary. Non-zero exit: read the printed `reason`:
    `HTTP_DIAGNOSTICS_AUTHENTICATION_REQUIRED` → redo `scryer-connect`;
-   `HTTP_DIAGNOSTICS_PERMISSION_DENIED` → key's user needs Manage system
-   settings; `HTTP_DIAGNOSTICS_BUNDLE_FAILED` → continue with steps 4 and 5
+   `HTTP_DIAGNOSTICS_PERMISSION_DENIED` → key and its user need Manage
+   system settings; `HTTP_DIAGNOSTICS_BUNDLE_FAILED` → continue with steps 4 and 5
    only. If easier for the operator, the same bundle is in the UI under
    **System > Service Logs**.
 
