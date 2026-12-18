@@ -3196,10 +3196,14 @@ pub mod plugins {
     /// The plugin descriptor requests invalid host permissions.
     pub const DESCRIPTOR_HOST_PERMISSIONS_INVALID: &str =
         "PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID";
+    /// A subtitle generator declares a resource that is not acceptable: a
+    /// bad id, a URL that is not https, a bad hash or size, or a repeated id.
+    pub const DESCRIPTOR_RESOURCES_INVALID: &str = "PLUGIN_DESCRIPTOR_RESOURCES_INVALID";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         DESCRIPTOR_SDK_INCOMPATIBLE,
         DESCRIPTOR_HOST_PERMISSIONS_INVALID,
+        DESCRIPTOR_RESOURCES_INVALID,
         ARTIFACT_DESTINATION_FORBIDDEN,
         ARTIFACT_HOST_UNAVAILABLE,
         ALREADY_INSTALLED,
@@ -5642,6 +5646,35 @@ pub mod subtitles {
     /// The subtitle sync plugin is not installed, or too old, so nothing
     /// can be re-synced.
     pub const SYNC_PLUGIN_UNAVAILABLE: &str = "SUBTITLES_SYNC_PLUGIN_UNAVAILABLE";
+    /// The chosen source is not an image subtitle (a PGS or VobSub track, a
+    /// `.sup` file, or an `.idx` and `.sub` pair) of the media file.
+    pub const GENERATE_SOURCE_INVALID: &str = "SUBTITLES_GENERATE_SOURCE_INVALID";
+    /// The image track is stored in a way that is not read: an encoding
+    /// other than zlib or header stripping, or VobSub without its header.
+    pub const GENERATE_TRACK_UNSUPPORTED: &str = "SUBTITLES_GENERATE_TRACK_UNSUPPORTED";
+    /// The image subtitle could not be read: the file is damaged or not
+    /// what its name says.
+    pub const GENERATE_INPUT_UNREADABLE: &str = "SUBTITLES_GENERATE_INPUT_UNREADABLE";
+    /// The image subtitle holds no pictures.
+    pub const GENERATE_INPUT_EMPTY: &str = "SUBTITLES_GENERATE_INPUT_EMPTY";
+    /// The image subtitle is larger than a generator reads.
+    pub const GENERATE_INPUT_TOO_LARGE: &str = "SUBTITLES_GENERATE_INPUT_TOO_LARGE";
+    /// Reading the track would read more of the video than generation reads.
+    pub const GENERATE_READ_LIMIT: &str = "SUBTITLES_GENERATE_READ_LIMIT";
+    /// No installed subtitle generator reads this codec in this language.
+    pub const GENERATE_GENERATOR_UNAVAILABLE: &str = "SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE";
+    /// A subtitle is already being generated for this media file.
+    pub const GENERATE_ALREADY_RUNNING: &str = "SUBTITLES_GENERATE_ALREADY_RUNNING";
+    /// A file already exists where the generated subtitle would be saved.
+    pub const GENERATE_DESTINATION_TAKEN: &str = "SUBTITLES_GENERATE_DESTINATION_TAKEN";
+    /// The generated subtitle was written but could not be recorded, so it
+    /// was taken back out.
+    pub const GENERATE_NOT_RECORDED: &str = "SUBTITLES_GENERATE_NOT_RECORDED";
+    /// The track names no language and none was chosen.
+    pub const GENERATE_LANGUAGE_REQUIRED: &str = "SUBTITLES_GENERATE_LANGUAGE_REQUIRED";
+    /// A file the generator needs, such as a recognition model, could not
+    /// be fetched or did not match its declared size and hash.
+    pub const GENERATE_RESOURCE_UNAVAILABLE: &str = "SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BATCH_SELECTION_INVALID,
@@ -5695,6 +5728,18 @@ pub mod subtitles {
         RESYNC_AUDIO_TRACK_INVALID,
         RESYNC_EMBEDDED_READ_LIMIT,
         SYNC_PLUGIN_UNAVAILABLE,
+        GENERATE_SOURCE_INVALID,
+        GENERATE_TRACK_UNSUPPORTED,
+        GENERATE_INPUT_UNREADABLE,
+        GENERATE_INPUT_EMPTY,
+        GENERATE_INPUT_TOO_LARGE,
+        GENERATE_READ_LIMIT,
+        GENERATE_GENERATOR_UNAVAILABLE,
+        GENERATE_ALREADY_RUNNING,
+        GENERATE_DESTINATION_TAKEN,
+        GENERATE_NOT_RECORDED,
+        GENERATE_LANGUAGE_REQUIRED,
+        GENERATE_RESOURCE_UNAVAILABLE,
         APPLY_BUSY,
         APPLY_RECYCLE_BIN_UNAVAILABLE,
         APPLY_FILE_CHANGED,
