@@ -1924,6 +1924,7 @@ fn merge_result_extra(
 /// read covers every plugin shape without touching the ABI.
 fn response_attributes(
     extra: &std::collections::HashMap<String, serde_json::Value>,
+    standard_category_names: bool,
 ) -> IndexerResponseAttributes {
     let external_ids = extra
         .get("external_ids")
@@ -1939,9 +1940,16 @@ fn response_attributes(
         tvdb_id: response_id("tvdb_id", "response_tvdbid"),
         tmdb_id: response_id("tmdb_id", "response_tmdbid"),
         imdb_id: response_id("imdb_id", "response_imdbid"),
-        categories: response_attribute_categories(extra),
+        categories: response_attribute_categories(extra, standard_category_names),
         ..Default::default()
     }
+}
+
+/// The Cardigann engine names a result's categories with the standard Newznab
+/// names its definition maps to; no other plugin's category names are read as
+/// standard ones.
+fn names_standard_categories(descriptor: &PluginDescriptor) -> bool {
+    descriptor.id == "cardigann-engine" && descriptor.provider_type() == "cardigann"
 }
 
 /// Newznab writes `0` for "no id", so it is treated as absence rather than as a
@@ -1953,12 +1961,13 @@ fn response_attribute_id(value: &serde_json::Value) -> Option<String> {
 /// Categories from both the SDK-typed field and the provider-specific list, in
 /// indexer order, deduped — a dual-categorized item keeps every value so the
 /// set-level rule can find the compatible one.
-/// The result's categories, then its site categories. A standard Newznab
-/// category given by name (`Audio/Lossless`) becomes its id (`3040`), so a
-/// client can request it by the standard id; site categories stay as the
-/// site gives them.
+///
+/// With `standard_category_names`, a standard Newznab category the result
+/// names (`Audio/Lossless`) becomes its id (`3040`); site categories stay as
+/// the site gives them.
 fn response_attribute_categories(
     extra: &std::collections::HashMap<String, serde_json::Value>,
+    standard_category_names: bool,
 ) -> Vec<String> {
     let mut categories: Vec<String> = Vec::new();
     for key in ["categories", "provider_categories"] {
@@ -1966,7 +1975,7 @@ fn response_attribute_categories(
             continue;
         };
         for category in values.iter().filter_map(response_attribute_text) {
-            let category = if key == "categories" {
+            let category = if standard_category_names && key == "categories" {
                 scryer_domain::newznab_categories::newznab_standard_category_id(&category)
                     .map_or(category, |id| id.to_string())
             } else {
@@ -2125,7 +2134,8 @@ fn host_search_response(
         .into_iter()
         .map(|result| {
             let extra = merge_result_extra(&result);
-            let mut response_attributes = response_attributes(&extra);
+            let mut response_attributes =
+                response_attributes(&extra, names_standard_categories(&client.descriptor));
             let password_hint = plugin_password_hint(&result, &extra);
             let source_kind = explicit_source_kind(&result, &extra).or_else(|| {
                 DownloadSourceKind::infer_from_indexer_result(
@@ -4474,12 +4484,12 @@ mod tests {
     #[test]
     fn captures_newznab_response_ids_and_categories() {
         let dual = newznab_item(Some("393199"), &["5000", "5070"]);
-        let attributes = response_attributes(&merge_result_extra(&dual));
+        let attributes = response_attributes(&merge_result_extra(&dual), false);
         assert_eq!(attributes.tvdb_id.as_deref(), Some("393199"));
         assert_eq!(attributes.categories, vec!["5000", "5070"]);
 
         let anime_only = newznab_item(None, &["5070"]);
-        let attributes = response_attributes(&merge_result_extra(&anime_only));
+        let attributes = response_attributes(&merge_result_extra(&anime_only), false);
         assert_eq!(attributes.tvdb_id, None);
         assert_eq!(attributes.categories, vec!["5070"]);
     }
@@ -4497,7 +4507,7 @@ mod tests {
             ..scryer_plugin_sdk::PluginSearchResult::default()
         };
 
-        let attributes = response_attributes(&merge_result_extra(&result));
+        let attributes = response_attributes(&merge_result_extra(&result), false);
         assert_eq!(attributes.tvdb_id.as_deref(), Some("393199"));
         assert_eq!(attributes.tmdb_id.as_deref(), Some("111110"));
         assert_eq!(attributes.imdb_id.as_deref(), Some("tt14688458"));
@@ -4517,18 +4527,31 @@ mod tests {
             ..scryer_plugin_sdk::PluginSearchResult::default()
         };
 
-        let attributes = response_attributes(&merge_result_extra(&result));
+        let extra = merge_result_extra(&result);
         assert_eq!(
-            attributes.categories,
+            response_attributes(&extra, true).categories,
             vec!["3040", "3000", "Site Special", "104", "Music"]
+        );
+        // Any other plugin's category names are kept as it gives them.
+        assert_eq!(
+            response_attributes(&extra, false).categories,
+            vec![
+                "Audio/Lossless",
+                "audio",
+                "Site Special",
+                "104",
+                "Music",
+                "3040"
+            ]
         );
     }
 
     #[test]
     fn response_attributes_are_empty_without_indexer_assertions() {
-        let attributes = response_attributes(&merge_result_extra(
-            &scryer_plugin_sdk::PluginSearchResult::default(),
-        ));
+        let attributes = response_attributes(
+            &merge_result_extra(&scryer_plugin_sdk::PluginSearchResult::default()),
+            false,
+        );
 
         assert!(!attributes.has_external_ids());
         assert!(attributes.categories.is_empty());
@@ -4537,7 +4560,8 @@ mod tests {
     #[test]
     fn response_attributes_treat_a_zero_id_as_absent() {
         // Newznab writes `0` for "no id"; it must not read as a disagreement.
-        let attributes = response_attributes(&merge_result_extra(&newznab_item(Some("0"), &[])));
+        let attributes =
+            response_attributes(&merge_result_extra(&newznab_item(Some("0"), &[])), false);
 
         assert_eq!(attributes.tvdb_id, None);
     }

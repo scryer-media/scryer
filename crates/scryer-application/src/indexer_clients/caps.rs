@@ -2,11 +2,9 @@ use super::*;
 use crate::catalog::interactive_release_search::{
     RAW_SEARCH_PAGE_SIZE, scope_filter::category_contains,
 };
-use scryer_domain::newznab_categories::NEWZNAB_STANDARD_CATEGORIES;
 use scryer_domain::{
-    IndexerCapsSearchNode, IndexerCapsSnapshot, IndexerCategoryDescriptor, IndexerCategoryModel,
+    IndexerCapsSearchNode, IndexerCapsSnapshot, IndexerCategoryDescriptor,
     IndexerCategoryValueKind, IndexerProtocolCapability, IndexerProviderCapabilities,
-    IndexerSearchInputCapability,
 };
 use std::collections::BTreeMap;
 
@@ -177,20 +175,9 @@ fn merge_source(
         .map(|cached| &cached.categories)
         .filter(|model| !model.categories.is_empty())
         .or(declared.category_model.as_ref());
-    // A source that takes a category filter but declares no category model
-    // (a Cardigann definition maps the standard tree onto its site ids) is
-    // searched with the standard ids.
-    let standard;
-    let model = if model.is_none()
-        && declared
-            .search_inputs
-            .contains(&IndexerSearchInputCapability::Category)
-    {
-        standard = standard_category_model();
-        Some(&standard)
-    } else {
-        model
-    };
+    // A source without a category model advertises no categories: a
+    // Cardigann definition's category mappings stay inside the plugin, so the
+    // host cannot tell which standard ids that indexer answers.
     for category in model.into_iter().flat_map(|model| &model.categories) {
         if category.value_kind != IndexerCategoryValueKind::Numeric {
             continue;
@@ -212,21 +199,6 @@ fn merge_source(
                 value,
                 ..category.clone()
             });
-    }
-}
-
-fn standard_category_model() -> IndexerCategoryModel {
-    IndexerCategoryModel {
-        categories: NEWZNAB_STANDARD_CATEGORIES
-            .iter()
-            .map(|(id, name)| IndexerCategoryDescriptor {
-                value: id.to_string(),
-                label: Some((*name).to_string()),
-                value_kind: IndexerCategoryValueKind::Numeric,
-                facets: Vec::new(),
-            })
-            .collect(),
-        ..IndexerCategoryModel::default()
     }
 }
 
@@ -283,10 +255,10 @@ mod tests {
     }
 
     #[test]
-    fn a_category_filter_source_without_a_model_advertises_the_standard_tree() {
-        let mut declared = IndexerProviderCapabilities {
+    fn a_category_filter_source_without_a_model_advertises_no_categories() {
+        let declared = IndexerProviderCapabilities {
             query_param: Some("query".into()),
-            search_inputs: vec![IndexerSearchInputCapability::Category],
+            search_inputs: vec![scryer_domain::IndexerSearchInputCapability::Category],
             ..Default::default()
         };
         let mut categories = BTreeMap::new();
@@ -297,32 +269,9 @@ mod tests {
             None,
             Some(&["3000".into()]),
         );
-        assert_eq!(
-            categories.keys().copied().collect::<Vec<_>>(),
-            [3000, 3010, 3020, 3030, 3040, 3050, 3060]
-        );
-        assert_eq!(categories[&3040].label.as_deref(), Some("Audio/Lossless"));
-
-        let mut ungranted = BTreeMap::new();
-        merge_source(&mut empty_caps(), &mut ungranted, &declared, None, None);
-        assert_eq!(ungranted.len(), NEWZNAB_STANDARD_CATEGORIES.len());
-
-        // Without a category filter, or with a model of its own, it does not.
-        let mut none = BTreeMap::new();
-        merge_source(
-            &mut empty_caps(),
-            &mut none,
-            &IndexerProviderCapabilities {
-                query_param: Some("query".into()),
-                ..Default::default()
-            },
-            None,
-            None,
-        );
-        assert!(none.is_empty());
-        declared.category_model = Some(IndexerCategoryModel::default());
-        merge_source(&mut empty_caps(), &mut none, &declared, None, None);
-        assert!(none.is_empty());
+        assert!(categories.is_empty());
+        merge_source(&mut empty_caps(), &mut categories, &declared, None, None);
+        assert!(categories.is_empty());
     }
 
     #[test]
