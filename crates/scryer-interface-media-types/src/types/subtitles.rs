@@ -24,6 +24,9 @@ pub struct SubtitleTextPreviewPayload {
     pub truncated: bool,
     /// Cues a shift moved; null for a plain preview.
     pub shifted_cues: Option<i32>,
+    /// BLAKE3 of the whole content, not only the text shown. An apply sends
+    /// it back as `previewedContentHash`.
+    pub content_hash: String,
 }
 
 #[derive(InputObject)]
@@ -95,6 +98,19 @@ pub struct ApplySubtitleShiftInput {
     /// Milliseconds to move every cue; negative is earlier. At most ten
     /// hours either way.
     pub offset_ms: i32,
+    /// `contentHash` of the shift preview this applies. The apply is
+    /// refused when the shift would now give anything else.
+    pub previewed_content_hash: String,
+}
+
+#[derive(InputObject)]
+/// A previewed re-sync to put in place.
+pub struct ApplySubtitleResyncInput {
+    /// The same inputs the preview took.
+    pub resync: SubtitleResyncInput,
+    /// `contentHash` of the re-sync preview this applies. The apply is
+    /// refused when the engine now gives anything else.
+    pub previewed_content_hash: String,
 }
 
 #[derive(SimpleObject)]
@@ -161,6 +177,7 @@ impl SubtitleTextPreviewPayload {
             shifted_cues: preview
                 .shifted_cues
                 .map(|cues| i32::try_from(cues).unwrap_or(i32::MAX)),
+            content_hash: preview.content_hash,
         }
     }
 }
@@ -176,7 +193,9 @@ pub struct ExternalSubtitlePayload {
     pub title_id: ID,
     /// Episode ID, or null for movie or series-level subtitles.
     pub episode_id: Option<ID>,
-    /// Subtitle source category.
+    /// Subtitle source category: `downloaded` (saved from a provider),
+    /// `discovered` (found beside the video or uploaded) or `adjusted`
+    /// (downloaded, then shifted or re-synced by an operator).
     pub source_kind: String,
     /// Subtitle language code.
     pub language: String,

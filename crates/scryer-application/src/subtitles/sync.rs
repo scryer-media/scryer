@@ -267,6 +267,7 @@ pub async fn sync_subtitle_with_plugin_sync(
     let (result, rewritten) = align_subtitle(
         video_path,
         subtitle_path,
+        None,
         max_offset_seconds,
         subtitle_sync_client,
         targets,
@@ -296,11 +297,13 @@ pub async fn sync_subtitle_with_plugin_sync(
     Ok(result)
 }
 
-/// Works out the sync of `subtitle_path` against `targets` without writing
-/// anything: the result, and the re-timed subtitle when the engine made one.
+/// Works out the sync of `subtitle_path`, whose bytes the caller already
+/// read as `subtitle_content`, against `targets` without writing anything:
+/// the result, and the re-timed subtitle when the engine made one.
 pub async fn preview_subtitle_sync(
     video_path: &Path,
     subtitle_path: &Path,
+    subtitle_content: Vec<u8>,
     max_offset_seconds: i64,
     subtitle_sync_client: Option<Arc<dyn SubtitleSyncClient>>,
     plugin_installed: bool,
@@ -316,6 +319,7 @@ pub async fn preview_subtitle_sync(
     let (result, rewritten) = align_subtitle(
         video_path,
         subtitle_path,
+        Some(subtitle_content),
         max_offset_seconds,
         subtitle_sync_client,
         targets,
@@ -351,12 +355,14 @@ fn missing_plugin_result(video_path: &Path, plugin_installed: bool) -> SyncResul
     skipped_sync_result(0, None, None, None, None, reason)
 }
 
-/// Asks the sync engine to align `subtitle_path`. Returns the result and,
-/// when the engine re-timed the subtitle, the new bytes with the access the
-/// current file has.
+/// Asks the sync engine to align `subtitle_path`, read here unless the
+/// caller already holds its bytes. Returns the result and, when the engine
+/// re-timed the subtitle, the new bytes with the access the current file has
+/// (the default access for bytes the caller gave).
 async fn align_subtitle(
     video_path: &Path,
     subtitle_path: &Path,
+    subtitle_content: Option<Vec<u8>>,
     max_offset_seconds: i64,
     subtitle_sync_client: Arc<dyn SubtitleSyncClient>,
     targets: SyncTargets,
@@ -366,6 +372,7 @@ async fn align_subtitle(
     let prepared = prepare_subtitle_sync_job_blocking(
         video_path.to_path_buf(),
         subtitle_path.to_path_buf(),
+        subtitle_content,
         targets,
         media_metadata,
     )
@@ -479,11 +486,18 @@ async fn align_subtitle(
 async fn prepare_subtitle_sync_job_blocking(
     video_path: PathBuf,
     subtitle_path: PathBuf,
+    subtitle_content: Option<Vec<u8>>,
     targets: SyncTargets,
     media_metadata: Option<SubtitleSyncMediaMetadataSnapshot>,
 ) -> AppResult<Option<PreparedSubtitleSyncJob>> {
     tokio::task::spawn_blocking(move || {
-        prepare_subtitle_sync_job(&video_path, &subtitle_path, &targets, media_metadata)
+        prepare_subtitle_sync_job(
+            &video_path,
+            &subtitle_path,
+            subtitle_content,
+            &targets,
+            media_metadata,
+        )
     })
     .await
     .map_err(|error| {
@@ -494,25 +508,32 @@ async fn prepare_subtitle_sync_job_blocking(
 fn prepare_subtitle_sync_job(
     video_path: &Path,
     subtitle_path: &Path,
+    subtitle_content: Option<Vec<u8>>,
     targets: &SyncTargets,
     media_metadata: Option<SubtitleSyncMediaMetadataSnapshot>,
 ) -> AppResult<Option<PreparedSubtitleSyncJob>> {
-    let cannot_read = |error: &dyn std::fmt::Display| {
-        AppError::Repository(format!("cannot read subtitle file: {error}"))
+    let (subtitle_content, subtitle_access) = match subtitle_content {
+        Some(content) => (content, Access::Default),
+        None => {
+            let cannot_read = |error: &dyn std::fmt::Display| {
+                AppError::Repository(format!("cannot read subtitle file: {error}"))
+            };
+            let mut subtitle_file = Disk::process()
+                .open_blocking(subtitle_path, Open::read())
+                .map_err(|error| cannot_read(&error))?;
+            let mut content = Vec::new();
+            subtitle_file
+                .read_to_end(&mut content)
+                .map_err(|error| cannot_read(&error))?;
+            // Taken from the open file, so it costs no second lookup of the path.
+            let access = subtitle_file
+                .metadata()
+                .map_or(Access::Default, |metadata| {
+                    Access::like(&metadata.permissions())
+                });
+            (content, access)
+        }
     };
-    let mut subtitle_file = Disk::process()
-        .open_blocking(subtitle_path, Open::read())
-        .map_err(|error| cannot_read(&error))?;
-    let mut subtitle_content = Vec::new();
-    subtitle_file
-        .read_to_end(&mut subtitle_content)
-        .map_err(|error| cannot_read(&error))?;
-    // Taken from the open file, so it costs no second lookup of the path.
-    let subtitle_access = subtitle_file
-        .metadata()
-        .map_or(Access::Default, |metadata| {
-            Access::like(&metadata.permissions())
-        });
     let Some(subtitle_format) = detect_subtitle_format(subtitle_path, &subtitle_content) else {
         return Ok(None);
     };
@@ -687,14 +708,15 @@ fn detect_subtitle_format(path: &Path, content: &[u8]) -> Option<SubtitleTimingF
 /// The most cues read from an embedded track for a sync reference.
 const MAX_EMBEDDED_REFERENCE_CUES: usize = 20_000;
 
-/// The most bytes of the video read to collect an embedded track's cues.
-/// Text cues are spread through the whole file, so the read covers the file
-/// up to here; a longer file is refused rather than read further.
-const MAX_EMBEDDED_REFERENCE_BYTES: u64 = 16 << 30;
+/// The most bytes read from the video to collect an embedded track's cues.
+/// Only element headers and the text track's own blocks are read; every
+/// other block is passed over with a seek, so this bounds headers and cues,
+/// not the size of the video.
+const MAX_EMBEDDED_REFERENCE_BYTES: u64 = 2 << 30;
 
 /// The video's own text subtitle track as an SRT reference, or `None` when
-/// the track cannot be read. Reads the video front to back once, at most
-/// `max_bytes` of it; a track that goes on past that is refused.
+/// the track cannot be read. Walks the video front to back once, reading at
+/// most `max_bytes` of it; a track that needs more is refused.
 fn embedded_reference_subtitle(
     video_path: &Path,
     ordinal: usize,
@@ -711,24 +733,33 @@ fn embedded_reference_subtitle(
             return Ok(None);
         }
     };
-    let mut limited = std::io::BufReader::with_capacity(1 << 20, file.take(max_bytes));
-    let cues = scryer_matroska_join::text_track_cues(
-        &mut limited,
+    let read = scryer_matroska_join::text_track_cues(
+        file,
         &scryer_matroska_join::JoinLimits::default(),
         ordinal,
         MAX_EMBEDDED_REFERENCE_CUES,
+        max_bytes,
     );
-    // Checked first: a read cut off at the limit can also fail to parse.
-    if limited.get_ref().limit() == 0 {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::subtitles::RESYNC_EMBEDDED_READ_LIMIT,
-            "the embedded subtitle track runs past the part of the video a re-sync reads",
-        ));
-    }
-    let cues = match cues {
-        Ok(Some(cues)) if !cues.is_empty() => cues,
-        Ok(_) => return Ok(None),
-        Err(error) => {
+    let cues = match read {
+        Ok(read) => {
+            tracing::debug!(
+                path = %video_path.display(),
+                bytes_read = read.bytes_read,
+                seeks = read.seeks,
+                "embedded subtitle reference read"
+            );
+            match read.cues {
+                Some(cues) if !cues.is_empty() => cues,
+                _ => return Ok(None),
+            }
+        }
+        Err(scryer_matroska_join::TextTrackError::ReadLimit { .. }) => {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::subtitles::RESYNC_EMBEDDED_READ_LIMIT,
+                "the embedded subtitle track needs more of the video read than a re-sync reads",
+            ));
+        }
+        Err(scryer_matroska_join::TextTrackError::Join(error)) => {
             tracing::debug!(
                 path = %video_path.display(),
                 error = %error,
@@ -1143,6 +1174,7 @@ mod tests {
         let preview = preview_subtitle_sync(
             Path::new("/synthetic/video.mkv"),
             &subtitle_path,
+            std::fs::read(&subtitle_path).unwrap(),
             60,
             Some(client.clone()),
             true,
@@ -1196,7 +1228,7 @@ mod tests {
             .expect("the whole file is within the limit");
         assert!(String::from_utf8_lossy(&whole.content).contains("embedded line"));
 
-        let error = embedded_reference_subtitle(&video_path, 0, size / 2).unwrap_err();
+        let error = embedded_reference_subtitle(&video_path, 0, 256).unwrap_err();
         assert_eq!(
             error.validation_reason(),
             Some(crate::error_reasons::subtitles::RESYNC_EMBEDDED_READ_LIMIT)
@@ -1229,6 +1261,7 @@ mod tests {
         preview_subtitle_sync(
             &video_path,
             &subtitle_path,
+            std::fs::read(&subtitle_path).unwrap(),
             60,
             Some(client.clone()),
             true,
@@ -1255,6 +1288,7 @@ mod tests {
         preview_subtitle_sync(
             &video_path,
             &subtitle_path,
+            std::fs::read(&subtitle_path).unwrap(),
             60,
             Some(client.clone()),
             true,

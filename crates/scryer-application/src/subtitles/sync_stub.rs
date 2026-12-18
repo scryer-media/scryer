@@ -138,6 +138,7 @@ pub async fn sync_subtitle_with_policy_and_plugin_sync(
 pub async fn preview_subtitle_sync(
     _video_path: &Path,
     _subtitle_path: &Path,
+    _subtitle_content: Vec<u8>,
     _max_offset_seconds: i64,
     _subtitle_sync_client: Option<Arc<dyn SubtitleSyncClient>>,
     _plugin_installed: bool,

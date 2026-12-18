@@ -920,6 +920,21 @@ type AppliedSubtitlePayload {
 }
 
 """
+A previewed re-sync to put in place.
+"""
+input ApplySubtitleResyncInput {
+	"""
+	The same inputs the preview took.
+	"""
+	resync: SubtitleResyncInput!
+	"""
+	`contentHash` of the re-sync preview this applies. The apply is
+	refused when the engine now gives anything else.
+	"""
+	previewedContentHash: String!
+}
+
+"""
 A shift to put in place of an external subtitle. The old file goes to the
 recycle bin; with the bin off nothing is changed.
 """
@@ -933,6 +948,11 @@ input ApplySubtitleShiftInput {
 	hours either way.
 	"""
 	offsetMs: Int!
+	"""
+	`contentHash` of the shift preview this applies. The apply is
+	refused when the shift would now give anything else.
+	"""
+	previewedContentHash: String!
 }
 
 """
@@ -8683,7 +8703,9 @@ type ExternalSubtitlePayload {
 	"""
 	episodeId: ID
 	"""
-	Subtitle source category.
+	Subtitle source category: `downloaded` (saved from a provider),
+	`discovered` (found beside the video or uploaded) or `adjusted`
+	(downloaded, then shifted or re-synced by an operator).
 	"""
 	sourceKind: String!
 	"""
@@ -25153,7 +25175,8 @@ type MutationRoot {
 	"""
 	Shift every cue of an external subtitle and put the result in place
 	of the file, under the same name. The shift is worked out again from
-	the file as it is now, as `subtitleShiftPreview` does. The old file
+	the file as it is now, as `subtitleShiftPreview` does, and must give
+	the content that preview named. The old file
 	goes to the recycle bin; with the bin off nothing is changed. Needs
 	Manage Subtitles on the subtitle's library.
 	"""
@@ -25166,15 +25189,16 @@ type MutationRoot {
 	"""
 	Re-sync an external subtitle and put the result in place of the file,
 	under the same name. The sync engine runs again on the file as it is
-	now, with the inputs `subtitleResyncPreview` takes. The old file goes
+	now, with the inputs `subtitleResyncPreview` takes, and must give the
+	content that preview named. The old file goes
 	to the recycle bin; with the bin off nothing is changed. Needs the
 	subtitle sync plugin and Manage Subtitles on the subtitle's library.
 	"""
 	applySubtitleResync(
 		"""
-		Subtitle and what to align it against.
+		Subtitle, what to align it against, and the preview applied.
 		"""
-		input: SubtitleResyncInput!
+		input: ApplySubtitleResyncInput!
 	): AppliedSubtitlePayload!
 	"""
 	Delete an external subtitle file and its tracked record.
@@ -38541,6 +38565,11 @@ type SubtitleTextPreviewPayload {
 	Cues a shift moved; null for a plain preview.
 	"""
 	shiftedCues: Int
+	"""
+	BLAKE3 of the whole content, not only the text shown. An apply sends
+	it back as `previewedContentHash`.
+	"""
+	contentHash: String!
 }
 
 """

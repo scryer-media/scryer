@@ -5515,6 +5515,8 @@ pub mod subtitles {
     /// The sync engine did not find a new timing, so there is nothing to
     /// apply.
     pub const APPLY_RESYNC_NOT_ALIGNED: &str = "SUBTITLES_APPLY_RESYNC_NOT_ALIGNED";
+    /// The result worked out for an apply differs from the one previewed.
+    pub const APPLY_PREVIEW_CHANGED: &str = "SUBTITLES_APPLY_PREVIEW_CHANGED";
     /// An uploaded subtitle is larger than an upload may be.
     pub const UPLOAD_TOO_LARGE: &str = "SUBTITLES_UPLOAD_TOO_LARGE";
     /// An uploaded file is not a text subtitle Scryer reads (SRT, ASS, SSA
@@ -5597,6 +5599,7 @@ pub mod subtitles {
         APPLY_FILE_CHANGED,
         APPLY_UNCHANGED,
         APPLY_RESYNC_NOT_ALIGNED,
+        APPLY_PREVIEW_CHANGED,
     ];
 }
 

@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use scryer_domain::{ExternalSubtitleSourceKind, LibraryPermission, SubtitleDownload, Title, User};
 
-use crate::disk::{Access, Disk, Open, Remove, Replace};
+use crate::disk::{Access, Disk, Drift, Mark, Open, Remove, Replace};
 use crate::error_reasons::subtitles as reasons;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use crate::subtitles::download::build_subtitle_path;
@@ -48,6 +48,9 @@ pub struct SubtitleTextPreview {
     pub truncated: bool,
     /// Cues the tool moved; `None` for a plain preview.
     pub shifted_cues: Option<u32>,
+    /// BLAKE3 of the whole content previewed, not only the text shown. An
+    /// apply names it, so only what was previewed is written.
+    pub content_hash: String,
 }
 
 /// What a re-sync aligns a subtitle against. With neither set, the engine
@@ -253,7 +256,8 @@ impl AppUseCase {
         request: SubtitleResyncRequest,
     ) -> AppResult<SubtitleResyncPreview> {
         let subtitle = self.manual_subtitle(actor, &request.subtitle_id).await?;
-        let preview = self.run_resync(&subtitle, &request).await?;
+        let content = read_subtitle(&subtitle.path).await?;
+        let preview = self.run_resync(&subtitle, &request, content).await?;
         Ok(SubtitleResyncPreview {
             subtitle_id: subtitle.record.id.clone(),
             aligned: preview.result.applied,
@@ -274,6 +278,7 @@ impl AppUseCase {
         &self,
         subtitle: &ManualSubtitle,
         request: &SubtitleResyncRequest,
+        content: Vec<u8>,
     ) -> AppResult<sync::SyncPreview> {
         let targets = self.resync_targets(subtitle, request).await?;
 
@@ -294,6 +299,7 @@ impl AppUseCase {
         sync::preview_subtitle_sync(
             &video_path,
             &subtitle.path,
+            content,
             settings.sync_max_offset_seconds as i64,
             Some(client),
             true,
@@ -313,11 +319,13 @@ impl AppUseCase {
         actor: &User,
         subtitle_id: &str,
         offset_ms: i64,
+        previewed_hash: &str,
     ) -> AppResult<SubtitleDownload> {
         check_shift(offset_ms)?;
         let subtitle = self.manual_subtitle(actor, subtitle_id).await?;
         let adjustment = self.begin_adjustment(&subtitle).await?;
         let shifted = shifted_content(&subtitle.path, &adjustment.content, offset_ms)?;
+        check_previewed(&shifted.content, previewed_hash)?;
         self.finish_adjustment(actor, &subtitle, adjustment, shifted.content, None, None)
             .await
     }
@@ -329,10 +337,13 @@ impl AppUseCase {
         &self,
         actor: &User,
         request: SubtitleResyncRequest,
+        previewed_hash: &str,
     ) -> AppResult<SubtitleDownload> {
         let subtitle = self.manual_subtitle(actor, &request.subtitle_id).await?;
         let adjustment = self.begin_adjustment(&subtitle).await?;
-        let resynced = self.run_resync(&subtitle, &request).await?;
+        let resynced = self
+            .run_resync(&subtitle, &request, adjustment.content.clone())
+            .await?;
         let Some(content) = resynced.rewritten.filter(|_| resynced.result.applied) else {
             return Err(AppError::validation_refused(
                 reasons::APPLY_RESYNC_NOT_ALIGNED,
@@ -345,6 +356,7 @@ impl AppUseCase {
                 ),
             ));
         };
+        check_previewed(&content, previewed_hash)?;
         let offset_ms = resynced.result.offset_ms;
         self.finish_adjustment(
             actor,
@@ -688,11 +700,17 @@ fn upload_format(file_name: &str, content: &[u8]) -> AppResult<&'static str> {
 
 /// Removes the file an upload wrote at `path` when recording it failed.
 /// Only a regular file holding exactly the uploaded bytes is removed, so a
-/// file anything else put there since is kept. Returns whether it was removed.
+/// file anything else put there since is kept: the file hashed is the one
+/// open, and right before the removal `path` must still name that file,
+/// unwritten since it was opened. Where the volume's file numbers cannot
+/// say so, the file is kept. Returns whether it was removed.
 pub(crate) async fn remove_unrecorded_upload(path: PathBuf, written_hash: blake3::Hash) -> bool {
     tokio::task::spawn_blocking(move || {
         let disk = Disk::process();
         let Ok(file) = disk.open_blocking(&path, Open::read().without_following_links()) else {
+            return false;
+        };
+        let Ok(opened) = file.metadata().map(|metadata| Mark::of(&metadata)) else {
             return false;
         };
         let mut content = Vec::new();
@@ -702,6 +720,12 @@ pub(crate) async fn remove_unrecorded_upload(path: PathBuf, written_hash: blake3
             .is_err()
             || blake3::hash(&content) != written_hash
         {
+            return false;
+        }
+        let Ok(now) = disk.fingerprint_blocking(&path) else {
+            return false;
+        };
+        if !opened.still_marks(&now) || opened.compare(&now) == Drift::Rewritten {
             return false;
         }
         disk.remove_blocking(&path, Remove::File).is_ok()
@@ -734,9 +758,20 @@ fn utf16_text(content: &[u8]) -> Option<String> {
         .ok()
 }
 
+/// Refuses `content` unless it is exactly what the operator previewed.
+fn check_previewed(content: &[u8], previewed_hash: &str) -> AppResult<()> {
+    if super::upgrade::subtitle_content_hash(content) != previewed_hash.trim() {
+        return Err(AppError::validation_refused(
+            reasons::APPLY_PREVIEW_CHANGED,
+            "the result is no longer what was previewed; preview it again",
+        ));
+    }
+    Ok(())
+}
+
 /// Reads a recorded subtitle, refusing a link, anything but a regular file,
 /// and a file over [`MAX_MANUAL_SUBTITLE_BYTES`].
-async fn read_subtitle(path: &Path) -> AppResult<Vec<u8>> {
+pub(crate) async fn read_subtitle(path: &Path) -> AppResult<Vec<u8>> {
     read_subtitle_with_access(path)
         .await
         .map(|(content, _)| content)
@@ -814,6 +849,7 @@ fn text_preview(
         text,
         truncated,
         shifted_cues,
+        content_hash: super::upgrade::subtitle_content_hash(content),
     }
 }
 
