@@ -27,7 +27,7 @@ use scryer_plugin_sdk::{
 };
 use tracing::{debug, info, warn};
 
-use crate::runtime_backing::PluginInstanceSpec;
+use crate::runtime_backing::{PluginInstanceSpec, PreopenSpec};
 use crate::seeding_trust::apply_seeding_trust_floor;
 use crate::types::{
     DownloadControlAction, DownloadInputKind, DownloadIsolationMode, DownloadItemState,
@@ -38,7 +38,10 @@ use crate::types::{
     PluginDownloadSource, PluginDownloadTitle, PluginTorrentOptions, PluginTorrentQueuePlacement,
 };
 use crate::wasmtime_host::command_host::CommandHost;
-use crate::wasmtime_host::{DownloadClientComponentInvocation, process_download_client_component};
+use crate::wasmtime_host::{
+    DownloadClientComponentInvocation, SCRATCH_GUEST_PATH, client_folder_unreachable,
+    process_download_client_component,
+};
 
 // Keep plugin work below the outer download-feedback gate while leaving enough
 // room for large client responses on slower hosts.
@@ -51,7 +54,7 @@ pub(crate) const DOWNLOAD_CLIENT_PLUGIN_TIMEOUT: std::time::Duration =
 /// client-scoped [`CommandHost`] — because the wasip1 command ABI and the
 /// `scryer:download-client/download-client@1.0.0` component world differ only
 /// in transport: the same `PluginCommandRequest` envelope, the same host
-/// services, the same absence of filesystem authority. Everything a client
+/// services, the same folders from the client's settings. Everything a client
 /// observes across invocations, the [`CommandHost`] state map included, is
 /// therefore the same object on both.
 pub struct WasmDownloadClient {
@@ -130,17 +133,99 @@ impl SeedingObservationCache {
 struct ComponentDownloadClient {
     wasm: Arc<Vec<u8>>,
     command_host: CommandHost,
+    folders: Vec<ClientFolderGrant>,
     invocation_lock: tokio::sync::Mutex<()>,
 }
 
 impl ComponentDownloadClient {
-    fn new(wasm: Vec<u8>, command_host: CommandHost) -> Arc<Self> {
+    fn new(wasm: Vec<u8>, command_host: CommandHost, folders: Vec<ClientFolderGrant>) -> Arc<Self> {
         Arc::new(Self {
             wasm: Arc::new(wasm),
             command_host,
+            folders,
             invocation_lock: tokio::sync::Mutex::new(()),
         })
     }
+}
+
+/// A folder a download client's own settings name, opened to its plugin
+/// because the plugin's descriptor asks for that setting's folder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ClientFolderGrant {
+    /// The setting's key.
+    pub(crate) setting: String,
+    /// The folder as saved, without surrounding blanks.
+    pub(crate) folder: String,
+    pub(crate) writable: bool,
+}
+
+/// The folders a download-client plugin may reach: the saved value of each
+/// `Path` setting its descriptor marks with `folder_access`, and nothing else.
+///
+/// Settings of any other type, settings without `folder_access`, blank
+/// values, and plugins of other families grant nothing. Two settings naming
+/// the same folder share one grant, writable if either asks for writing.
+pub(crate) fn client_folder_grants(
+    descriptor: &PluginDescriptor,
+    saved: &HashMap<String, String>,
+) -> Vec<ClientFolderGrant> {
+    let Some(provider) = descriptor.download_client() else {
+        return Vec::new();
+    };
+    let mut grants: Vec<ClientFolderGrant> = Vec::new();
+    for field in &provider.config_fields {
+        if field.field_type != crate::types::ConfigFieldType::Path {
+            continue;
+        }
+        let Some(access) = field.folder_access else {
+            continue;
+        };
+        let Some(folder) = saved
+            .get(&field.key)
+            .map(|value| value.trim())
+            .filter(|value| !value.is_empty())
+        else {
+            continue;
+        };
+        let writable = access == crate::types::ConfigFolderAccess::ReadWrite;
+        if let Some(grant) = grants.iter_mut().find(|grant| grant.folder == folder) {
+            grant.writable |= writable;
+            continue;
+        }
+        grants.push(ClientFolderGrant {
+            setting: field.key.clone(),
+            folder: folder.to_string(),
+            writable,
+        });
+    }
+    grants
+}
+
+/// The preopen for one granted folder. Only a full path to a folder below
+/// the filesystem root qualifies: a relative path would resolve against
+/// Scryer's own working folder, a root would open the whole disk, and the
+/// plugin's private scratch folder already owns its path. Lexical only; the
+/// sandbox opens the folder.
+fn client_folder_preopen(grant: &ClientFolderGrant) -> AppResult<PreopenSpec> {
+    let trimmed = grant.folder.trim_end_matches(['/', '\\']);
+    let folder = if trimmed.is_empty() {
+        grant.folder.as_str()
+    } else {
+        trimmed
+    };
+    let path = std::path::Path::new(folder);
+    if !path.is_absolute() || path.parent().is_none() || folder == SCRATCH_GUEST_PATH {
+        return Err(client_folder_unreachable(
+            &grant.setting,
+            &grant.folder,
+            None,
+        ));
+    }
+    Ok(PreopenSpec::client_folder(
+        folder,
+        grant.writable,
+        &grant.setting,
+    ))
 }
 
 impl WasmDownloadClient {
@@ -151,9 +236,10 @@ impl WasmDownloadClient {
         client_id: String,
         client_name: String,
         command_host: CommandHost,
+        folders: Vec<ClientFolderGrant>,
     ) -> Self {
         Self {
-            runtime: ComponentDownloadClient::new(wasm, command_host),
+            runtime: ComponentDownloadClient::new(wasm, command_host, folders),
             descriptor,
             client_name,
             client_id,
@@ -248,11 +334,16 @@ impl WasmDownloadClient {
         // the client's `CommandHost` state map — where it keeps the session
         // cookie it re-uses between calls — is not.
         let _guard = client.invocation_lock.lock().await;
+        // The only filesystem authority this family gets: the folders the
+        // client's own settings name, for a plugin that asks for them.
+        let preopens = client
+            .folders
+            .iter()
+            .map(client_folder_preopen)
+            .collect::<AppResult<Vec<_>>>()?;
         let spec = PluginInstanceSpec {
             wasm: Arc::clone(&client.wasm),
-            // This family has never been granted filesystem authority on any
-            // runtime; see the world docs.
-            preopens: Vec::new(),
+            preopens,
             timeout: DOWNLOAD_CLIENT_PLUGIN_TIMEOUT,
             memory_max_bytes: None,
             command_host: client.command_host.clone(),
@@ -3191,13 +3282,243 @@ mod component_routing_tests {
     }
 
     fn component_client(wasm: Vec<u8>) -> WasmDownloadClient {
+        component_client_with_folders(wasm, Vec::new())
+    }
+
+    fn component_client_with_folders(
+        wasm: Vec<u8>,
+        folders: Vec<ClientFolderGrant>,
+    ) -> WasmDownloadClient {
         WasmDownloadClient::new_component(
             wasm,
             descriptor(),
             "config-1".to_string(),
             "Fixture".to_string(),
             command_host(),
+            folders,
         )
+    }
+
+    fn path_field(
+        key: &str,
+        access: Option<crate::types::ConfigFolderAccess>,
+    ) -> crate::types::ConfigFieldDef {
+        crate::types::ConfigFieldDef {
+            key: key.to_string(),
+            label: key.to_string(),
+            field_type: crate::types::ConfigFieldType::Path,
+            folder_access: access,
+            ..crate::types::ConfigFieldDef::default()
+        }
+    }
+
+    /// A blackhole-shaped descriptor: two folders it asks for, and settings
+    /// that must never open anything.
+    fn folder_descriptor() -> PluginDescriptor {
+        use crate::types::{ConfigFieldDef, ConfigFieldType, ConfigFolderAccess};
+
+        let mut descriptor = descriptor();
+        let crate::types::ProviderDescriptor::DownloadClient(provider) = &mut descriptor.provider
+        else {
+            unreachable!("the fixture is a download client");
+        };
+        provider.config_fields = vec![
+            path_field("torrent_folder", Some(ConfigFolderAccess::ReadWrite)),
+            path_field("watch_folder", Some(ConfigFolderAccess::ReadWrite)),
+            path_field("unmarked_folder", None),
+            ConfigFieldDef {
+                key: "magnet_file_extension".to_string(),
+                label: "Magnet File Extension".to_string(),
+                field_type: ConfigFieldType::String,
+                folder_access: Some(ConfigFolderAccess::ReadWrite),
+                ..ConfigFieldDef::default()
+            },
+        ];
+        descriptor
+    }
+
+    fn saved(entries: &[(&str, &str)]) -> HashMap<String, String> {
+        entries
+            .iter()
+            .map(|(key, value)| (key.to_string(), value.to_string()))
+            .collect()
+    }
+
+    fn grant(setting: &str, folder: &str, writable: bool) -> ClientFolderGrant {
+        ClientFolderGrant {
+            setting: setting.to_string(),
+            folder: folder.to_string(),
+            writable,
+        }
+    }
+
+    /// Only the saved values of the Path settings the plugin marks are
+    /// granted: not an unmarked Path setting, not a marked setting of another
+    /// type, and not a setting left blank.
+    #[test]
+    fn only_the_marked_folder_settings_are_granted() {
+        let grants = client_folder_grants(
+            &folder_descriptor(),
+            &saved(&[
+                ("torrent_folder", " /fixture/drop "),
+                ("watch_folder", "/fixture/watch"),
+                ("unmarked_folder", "/fixture/other"),
+                ("magnet_file_extension", "/fixture/not-a-folder"),
+                ("base_url", "/fixture/elsewhere"),
+            ]),
+        );
+
+        assert_eq!(
+            grants,
+            vec![
+                grant("torrent_folder", "/fixture/drop", true),
+                grant("watch_folder", "/fixture/watch", true),
+            ]
+        );
+
+        let blank = client_folder_grants(
+            &folder_descriptor(),
+            &saved(&[("torrent_folder", "  "), ("watch_folder", "/fixture/watch")]),
+        );
+        assert_eq!(blank, vec![grant("watch_folder", "/fixture/watch", true)]);
+    }
+
+    /// A read-only request stays read-only, and two settings naming the same
+    /// folder open it once, writable if either asks to write.
+    #[test]
+    fn grants_keep_the_access_each_setting_asked_for() {
+        use crate::types::ConfigFolderAccess;
+
+        let mut descriptor = descriptor();
+        let crate::types::ProviderDescriptor::DownloadClient(provider) = &mut descriptor.provider
+        else {
+            unreachable!("the fixture is a download client");
+        };
+        provider.config_fields = vec![
+            path_field("source", Some(ConfigFolderAccess::Read)),
+            path_field("shared_read", Some(ConfigFolderAccess::Read)),
+            path_field("shared_write", Some(ConfigFolderAccess::ReadWrite)),
+        ];
+
+        let grants = client_folder_grants(
+            &descriptor,
+            &saved(&[
+                ("source", "/fixture/source"),
+                ("shared_read", "/fixture/shared"),
+                ("shared_write", "/fixture/shared"),
+            ]),
+        );
+
+        assert_eq!(
+            grants,
+            vec![
+                grant("source", "/fixture/source", false),
+                grant("shared_read", "/fixture/shared", true),
+            ]
+        );
+    }
+
+    /// A download client whose plugin marks no folder setting reaches no
+    /// folder, whatever its settings hold.
+    #[test]
+    fn a_plugin_without_folder_settings_is_granted_nothing() {
+        assert!(
+            client_folder_grants(&descriptor(), &saved(&[("watch_folder", "/fixture/watch")]))
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_folder_is_opened_at_the_path_it_is_saved_under() {
+        let preopen =
+            client_folder_preopen(&grant("watch_folder", "/fixture/watch/", true)).unwrap();
+
+        assert_eq!(
+            preopen.host_path,
+            std::path::PathBuf::from("/fixture/watch")
+        );
+        assert_eq!(preopen.guest_path, "/fixture/watch");
+        assert!(preopen.writable);
+        assert_eq!(preopen.client_setting.as_deref(), Some("watch_folder"));
+    }
+
+    /// A relative path, the filesystem root and the scratch folder's own path
+    /// are refused with the folder's setting, before anything is opened.
+    #[test]
+    fn a_folder_that_is_not_a_full_path_below_the_root_is_refused() {
+        use scryer_application::error_reasons::integration;
+
+        for folder in [
+            "fixture/watch",
+            "./watch",
+            "/",
+            "//",
+            SCRATCH_GUEST_PATH,
+            "/tmp/",
+        ] {
+            let error = client_folder_preopen(&grant("watch_folder", folder, true))
+                .expect_err(&format!("{folder:?} must be refused"));
+            assert_eq!(
+                error.validation_reason(),
+                Some(integration::DOWNLOAD_CLIENT_FOLDER_UNREACHABLE),
+                "{folder:?}"
+            );
+            assert_eq!(
+                error.refusal_facts()[1],
+                scryer_application::RefusalFact::new(
+                    integration::DOWNLOAD_CLIENT_FOLDER_FACT,
+                    folder
+                )
+            );
+        }
+    }
+
+    /// Test Connection with a folder that is gone answers with the coded
+    /// refusal before the plugin runs.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn test_connection_reports_an_unreachable_folder_by_reason() {
+        let root = tempfile::tempdir().expect("fixture root");
+        let missing = root.path().join("gone").to_string_lossy().into_owned();
+        let client = component_client_with_folders(
+            fixture_component(),
+            vec![grant("watch_folder", &missing, true)],
+        );
+
+        let error = client
+            .test_connection()
+            .await
+            .expect_err("an unreachable folder must fail the test");
+
+        assert_eq!(
+            error.validation_reason(),
+            Some(
+                scryer_application::error_reasons::integration::DOWNLOAD_CLIENT_FOLDER_UNREACHABLE
+            )
+        );
+    }
+
+    /// With its folders in place, the same client completes the exchange.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_component_client_runs_with_its_folders_open() {
+        let root = tempfile::tempdir().expect("fixture root");
+        let drop = root.path().join("drop");
+        let watch = root.path().join("watch");
+        std::fs::create_dir_all(&drop).unwrap();
+        std::fs::create_dir_all(&watch).unwrap();
+        let client = component_client_with_folders(
+            fixture_component(),
+            vec![
+                grant("torrent_folder", &drop.to_string_lossy(), true),
+                grant("watch_folder", &watch.to_string_lossy(), true),
+            ],
+        );
+
+        let message = client
+            .test_connection()
+            .await
+            .expect("the exchange completes with the folders open");
+
+        assert_eq!(message, format!("host-call:{FIXTURE_STATE_VALUE}"));
     }
 
     /// A component client answers a real `DownloadClient` trait call through

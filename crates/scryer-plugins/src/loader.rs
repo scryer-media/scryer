@@ -1683,8 +1683,13 @@ impl WasmDownloadClientPluginProvider {
         if let Some(base_url) = &computed_base_url {
             command_config.insert("base_url".to_string(), base_url.to_string());
         }
-        match parse_config_json_entries(&config.config_json) {
-            Ok(map) => command_config.extend(map),
+        let folders = match parse_config_json_entries(&config.config_json) {
+            Ok(map) => {
+                let folders =
+                    crate::download_client_adapter::client_folder_grants(&loaded.descriptor, &map);
+                command_config.extend(map);
+                folders
+            }
             Err(error) => {
                 warn!(
                     client = config.name.as_str(),
@@ -1693,7 +1698,7 @@ impl WasmDownloadClientPluginProvider {
                 );
                 return None;
             }
-        }
+        };
         let allowed_hosts = allowed_hosts_for_descriptor(
             &loaded.descriptor,
             computed_base_url.as_deref(),
@@ -1720,6 +1725,7 @@ impl WasmDownloadClientPluginProvider {
             config.id.clone(),
             config.name.clone(),
             command_host,
+            folders,
         )))
     }
 }

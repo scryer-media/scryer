@@ -25,6 +25,10 @@ pub(crate) struct PreopenSpec {
     pub(crate) guest_path: String,
     /// `false` = read-only (wasmtime `DirPerms::READ`).
     pub(crate) writable: bool,
+    /// The download-client setting that names this folder, when it is one.
+    /// A folder the operator chose can be missing or closed to Scryer, so
+    /// failing to open it is a refusal naming that setting, not a host fault.
+    pub(crate) client_setting: Option<String>,
 }
 
 impl PreopenSpec {
@@ -33,6 +37,7 @@ impl PreopenSpec {
             host_path: host_path.into(),
             guest_path: guest_path.into(),
             writable: false,
+            client_setting: None,
         }
     }
 
@@ -41,6 +46,18 @@ impl PreopenSpec {
             host_path: host_path.into(),
             guest_path: guest_path.into(),
             writable: true,
+            client_setting: None,
+        }
+    }
+
+    /// A folder from a download client's own settings, opened at the path it
+    /// is saved under so the plugin reaches it with the value it reads.
+    pub(crate) fn client_folder(folder: &str, writable: bool, setting: impl Into<String>) -> Self {
+        Self {
+            host_path: PathBuf::from(folder),
+            guest_path: folder.to_string(),
+            writable,
+            client_setting: Some(setting.into()),
         }
     }
 }
