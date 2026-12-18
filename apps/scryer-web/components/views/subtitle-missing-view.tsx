@@ -106,9 +106,9 @@ export function SubtitleMissingView({
   const { registerInteractiveJobRun } = useJobRunToasts();
   const visible = useFacets();
   const [facetFilter, setFacetFilter] = React.useState<Facet | undefined>();
-  const [selectedLibraryIds, setSelectedLibraryIds] = React.useState<
-    string[]
-  >([]);
+  const [selectedLibraryIds, setSelectedLibraryIds] = React.useState<string[]>(
+    [],
+  );
   const [items, setItems] = React.useState<SubtitleMissingFile[]>([]);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [total, setTotal] = React.useState<number | null>(null);
@@ -133,9 +133,20 @@ export function SubtitleMissingView({
     [facetFilter, visible.ids],
   );
   const filterKey = `${facets.join(",")}|${selectedLibraryIds.join(",")}`;
+  // Each load takes a number; only the latest load's answer is shown, so a
+  // page asked for under an earlier filter never joins the current list.
+  const latestLoad = React.useRef(0);
+  const shownFilter = React.useRef<string | null>(null);
 
   const loadPage = React.useCallback(
     async (after: string | null) => {
+      const load = ++latestLoad.current;
+      if (after === null && shownFilter.current !== filterKey) {
+        // A new filter: the old one's rows cannot be chosen meanwhile.
+        shownFilter.current = filterKey;
+        setItems([]);
+        setNextCursor(null);
+      }
       setLoading(true);
       try {
         const result = await client
@@ -152,20 +163,20 @@ export function SubtitleMissingView({
             { requestPolicy: "network-only" },
           )
           .toPromise();
+        if (load !== latestLoad.current) return;
         if (result.error) throw result.error;
         const page = result.data?.subtitleMissingFiles as
-          | SubtitleMissingPage
-          | undefined;
+          SubtitleMissingPage | undefined;
         const pageItems = page?.items ?? [];
-        setItems((current) =>
-          after ? [...current, ...pageItems] : pageItems,
-        );
+        setItems((current) => (after ? [...current, ...pageItems] : pageItems));
         setNextCursor(page?.nextCursor ?? null);
         if (after === null) setTotal(page?.totalCount ?? null);
       } catch {
-        setStatus(t("subtitleMissing.loadFailed"), { level: "ERROR" });
+        if (load === latestLoad.current) {
+          setStatus(t("subtitleMissing.loadFailed"), { level: "ERROR" });
+        }
       } finally {
-        setLoading(false);
+        if (load === latestLoad.current) setLoading(false);
       }
     },
     // filterKey stands for facets and selectedLibraryIds.
@@ -336,7 +347,10 @@ export function SubtitleMissingView({
               </TableHeader>
               <TableBody>
                 {items.map((item) => {
-                  const href = titleHref(item, librarySlugs.get(item.libraryId));
+                  const href = titleHref(
+                    item,
+                    librarySlugs.get(item.libraryId),
+                  );
                   return (
                     <TableRow key={item.mediaFileId}>
                       <TableCell>
