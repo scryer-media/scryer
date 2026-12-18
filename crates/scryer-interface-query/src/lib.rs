@@ -2708,28 +2708,9 @@ impl CatalogQueries {
     ) -> GqlResult<SubtitleResyncPreviewPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        let position = |value: Option<i32>| {
-            value
-                .map(|value| {
-                    usize::try_from(value).map_err(|_| {
-                        to_gql_error(scryer_application::AppError::validation_refused(
-                            scryer_application::error_reasons::subtitles::RESYNC_REFERENCE_INVALID,
-                            "a stream position cannot be negative",
-                        ))
-                    })
-                })
-                .transpose()
-        };
+        let request = input.to_request().map_err(to_gql_error)?;
         let preview = app
-            .preview_subtitle_resync(
-                &actor,
-                scryer_application::subtitles::manual::SubtitleResyncRequest {
-                    subtitle_id: input.external_subtitle_id.to_string(),
-                    audio_stream: position(input.audio_stream)?,
-                    reference_subtitle_id: input.reference_subtitle_id.map(|id| id.to_string()),
-                    embedded_subtitle_stream: position(input.embedded_subtitle_stream)?,
-                },
-            )
+            .preview_subtitle_resync(&actor, request)
             .await
             .map_err(to_gql_error)?;
         Ok(SubtitleResyncPreviewPayload {

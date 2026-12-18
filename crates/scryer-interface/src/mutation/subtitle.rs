@@ -398,6 +398,51 @@ impl SubtitleMutations {
         })
     }
 
+    /// Shift every cue of an external subtitle and put the result in place
+    /// of the file, under the same name. The shift is worked out again from
+    /// the file as it is now, as `subtitleShiftPreview` does. The old file
+    /// goes to the recycle bin; with the bin off nothing is changed. Needs
+    /// Manage Subtitles on the subtitle's library.
+    async fn apply_subtitle_shift(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Subtitle and the shift to apply.")]
+        input: crate::types::ApplySubtitleShiftInput,
+    ) -> GqlResult<crate::types::AppliedSubtitlePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let record = app
+            .apply_subtitle_shift(
+                &actor,
+                input.external_subtitle_id.as_str(),
+                i64::from(input.offset_ms),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(crate::types::AppliedSubtitlePayload::from_record(record))
+    }
+
+    /// Re-sync an external subtitle and put the result in place of the file,
+    /// under the same name. The sync engine runs again on the file as it is
+    /// now, with the inputs `subtitleResyncPreview` takes. The old file goes
+    /// to the recycle bin; with the bin off nothing is changed. Needs the
+    /// subtitle sync plugin and Manage Subtitles on the subtitle's library.
+    async fn apply_subtitle_resync(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Subtitle and what to align it against.")]
+        input: crate::types::SubtitleResyncInput,
+    ) -> GqlResult<crate::types::AppliedSubtitlePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let request = input.to_request().map_err(to_gql_error)?;
+        let record = app
+            .apply_subtitle_resync(&actor, request)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(crate::types::AppliedSubtitlePayload::from_record(record))
+    }
+
     /// Delete an external subtitle file and its tracked record.
     async fn delete_external_subtitle(
         &self,

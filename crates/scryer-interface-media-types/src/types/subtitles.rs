@@ -86,6 +86,70 @@ pub struct UploadSubtitlePayload {
     pub file_path: String,
 }
 
+#[derive(InputObject)]
+/// A shift to put in place of an external subtitle. The old file goes to the
+/// recycle bin; with the bin off nothing is changed.
+pub struct ApplySubtitleShiftInput {
+    /// External subtitle to shift.
+    pub external_subtitle_id: ID,
+    /// Milliseconds to move every cue; negative is earlier. At most ten
+    /// hours either way.
+    pub offset_ms: i32,
+}
+
+#[derive(SimpleObject)]
+/// An external subtitle after a shift or re-sync was put in place. The
+/// record, path and name are unchanged; the old file is in the recycle bin.
+pub struct AppliedSubtitlePayload {
+    /// External subtitle record ID.
+    pub external_subtitle_id: ID,
+    /// Where the subtitle is.
+    pub file_path: String,
+    /// Whether the subtitle's timing was set by the sync engine.
+    pub synced: bool,
+}
+
+impl AppliedSubtitlePayload {
+    pub fn from_record(record: scryer_domain::SubtitleDownload) -> Self {
+        Self {
+            external_subtitle_id: record.id.into(),
+            file_path: record.file_path,
+            synced: record.synced,
+        }
+    }
+}
+
+impl SubtitleResyncInput {
+    /// The application's request; a negative stream position is refused.
+    pub fn to_request(
+        &self,
+    ) -> Result<
+        scryer_application::subtitles::manual::SubtitleResyncRequest,
+        scryer_application::AppError,
+    > {
+        let position = |value: Option<i32>| {
+            value
+                .map(|value| {
+                    usize::try_from(value).map_err(|_| {
+                        scryer_application::AppError::validation_refused(
+                            scryer_application::error_reasons::subtitles::RESYNC_REFERENCE_INVALID,
+                            "a stream position cannot be negative",
+                        )
+                    })
+                })
+                .transpose()
+        };
+        Ok(
+            scryer_application::subtitles::manual::SubtitleResyncRequest {
+                subtitle_id: self.external_subtitle_id.to_string(),
+                audio_stream: position(self.audio_stream)?,
+                reference_subtitle_id: self.reference_subtitle_id.as_ref().map(|id| id.to_string()),
+                embedded_subtitle_stream: position(self.embedded_subtitle_stream)?,
+            },
+        )
+    }
+}
+
 impl SubtitleTextPreviewPayload {
     pub fn from_app(preview: scryer_application::subtitles::manual::SubtitleTextPreview) -> Self {
         Self {
