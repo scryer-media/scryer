@@ -968,8 +968,14 @@ async fn apply_change_tx(
             group_ids,
             add_manual_group_ids,
         } => {
-            sync_oidc_memberships_tx(tx, user_id, provider_id, group_ids.as_deref(), add_manual_group_ids)
-                .await
+            sync_oidc_memberships_tx(
+                tx,
+                user_id,
+                provider_id,
+                group_ids.as_deref(),
+                add_manual_group_ids,
+            )
+            .await
         }
         AccessChange::SetOidcGroupMappings {
             provider_id,
@@ -1000,7 +1006,111 @@ async fn apply_change_tx(
                 user: None,
             })
         }
+        AccessChange::ChangeOidcIssuer {
+            provider_id,
+            issuer,
+        } => {
+            let affected_user_ids = oidc_member_ids_tx(tx, provider_id, None).await?;
+            tx.execute(
+                "DELETE FROM permission_group_members WHERE source_kind = {} AND source_id = {}",
+                &[
+                    SqlArg::Text(GroupMembershipSource::OIDC_KIND.to_string()),
+                    SqlArg::Text(provider_id.clone()),
+                ],
+            )
+            .await?;
+            tx.execute(
+                "DELETE FROM user_external_accounts WHERE oidc_provider_id = {}",
+                &[SqlArg::Text(provider_id.clone())],
+            )
+            .await?;
+            tx.execute(
+                "UPDATE oidc_providers SET issuer = {}, updated_at = {} WHERE id = {}",
+                &[
+                    SqlArg::Text(issuer.clone()),
+                    SqlArg::Timestamp(Utc::now()),
+                    SqlArg::Text(provider_id.clone()),
+                ],
+            )
+            .await?;
+            Ok(AccessChangeOutcome {
+                affected_user_ids,
+                user: None,
+            })
+        }
+        AccessChange::UnlinkOidcIdentity { account_id } => {
+            unlink_oidc_identity_tx(tx, account_id).await
+        }
     }
+}
+
+/// Removes a single sign-on link and the memberships its provider set for
+/// the user, unless it is the user's last way to sign in.
+async fn unlink_oidc_identity_tx(
+    tx: &mut SqlTx<'_>,
+    account_id: &str,
+) -> AppResult<AccessChangeOutcome> {
+    let Some(row) = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT user_id, oidc_provider_id FROM user_external_accounts
+          WHERE id = {} AND oidc_provider_id IS NOT NULL",
+        &[SqlArg::Text(account_id.to_string())],
+    )
+    .await?
+    else {
+        return Err(AppError::not_found_reason(
+            crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND,
+            format!("external account {account_id}"),
+        ));
+    };
+    let user_id = row.text("user_id")?;
+    let provider_id = row.text("oidc_provider_id")?;
+    // Hold the user's row so a concurrent change to their other ways of
+    // signing in waits, as the external account removal does.
+    tx.execute(
+        "UPDATE users SET auth_session_version = auth_session_version WHERE id = {}",
+        &[SqlArg::Text(user_id.clone())],
+    )
+    .await?;
+    let removed = tx
+        .execute(
+            "DELETE FROM user_external_accounts
+              WHERE id = {}
+                AND (
+                     status = 'pending_claim'
+                     OR EXISTS (SELECT 1 FROM users
+                                 WHERE id = {} AND password_hash IS NOT NULL)
+                     OR EXISTS (SELECT 1 FROM webauthn_credentials WHERE user_id = {})
+                     OR EXISTS (SELECT 1 FROM user_external_accounts
+                                 WHERE user_id = {} AND status = 'active' AND id <> {})
+                )",
+            &[
+                SqlArg::Text(account_id.to_string()),
+                SqlArg::Text(user_id.clone()),
+                SqlArg::Text(user_id.clone()),
+                SqlArg::Text(user_id.clone()),
+                SqlArg::Text(account_id.to_string()),
+            ],
+        )
+        .await?;
+    if removed == 0 {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::IDENTITY_LAST_SIGN_IN_METHOD_REQUIRED,
+            "cannot remove the last available sign-in method",
+        ));
+    }
+    let memberships = tx
+        .execute(
+            "DELETE FROM permission_group_members
+              WHERE user_id = {} AND source_kind = {} AND source_id = {}",
+            &[
+                SqlArg::Text(user_id.clone()),
+                SqlArg::Text(GroupMembershipSource::OIDC_KIND.to_string()),
+                SqlArg::Text(provider_id),
+            ],
+        )
+        .await?;
+    Ok(user_set_outcome(&user_id, memberships > 0))
 }
 
 #[async_trait]

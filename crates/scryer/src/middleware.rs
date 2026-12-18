@@ -215,7 +215,7 @@ pub(crate) fn local_trust_allows_request_host(app: &AppUseCase, headers: &Header
 
 /// The `Host` a request named. A guard copies the URI authority into a
 /// missing `Host` (HTTP/2 carries it there) while the host check is on.
-fn request_host_header(headers: &HeaderMap) -> Option<&str> {
+pub(crate) fn request_host_header(headers: &HeaderMap) -> Option<&str> {
     headers
         .get(header::HOST)
         .and_then(|value| value.to_str().ok())
@@ -2344,6 +2344,7 @@ pub(crate) async fn graphql_handler(
                 uri.authority()
                     .map(|authority| authority.as_str().to_string())
             }),
+        oidc_code_binding: crate::oidc_routes::code_binding_cookie(&headers),
     };
     let caller = actor.as_ref().zip(loaders.as_ref());
     let batch = match batch {
@@ -2424,6 +2425,8 @@ struct GraphqlRequestFacts {
     client_ip: IpAddr,
     /// The `Host` header, or the HTTP/2 authority when there is none.
     host: Option<String>,
+    /// The single sign-on code binding cookie, when the request brought one.
+    oidc_code_binding: Option<String>,
 }
 
 /// Attach the actor and request data an HTTP GraphQL operation runs with.
@@ -2460,6 +2463,9 @@ fn attach_graphql_request_data(
         .data(facts.login_attempt_limiter.clone())
         .data(RequestClientIp(facts.client_ip))
         .data(RequestHost(facts.host.clone()))
+        .data(scryer_interface::context::RequestOidcCodeBinding(
+            facts.oidc_code_binding.clone(),
+        ))
         .data(list_account_origin_policy.request_context())
 }
 
@@ -2613,6 +2619,7 @@ pub(crate) async fn execute_graphql_as_api_key_caller(
         login_attempt_limiter: login_attempt_limiter(state.rate_limiter.clone(), user_key),
         client_ip: caller.client_ip,
         host: caller.host.clone(),
+        oidc_code_binding: None,
     };
     let request = attach_graphql_request_data(
         request,
@@ -3787,7 +3794,10 @@ async fn authless_access_decision_with_local_trust(
     AuthlessAccessDecision::Allow
 }
 
-fn request_client_ip(headers: &HeaderMap, remote_addr: Option<SocketAddr>) -> Option<IpAddr> {
+pub(crate) fn request_client_ip(
+    headers: &HeaderMap,
+    remote_addr: Option<SocketAddr>,
+) -> Option<IpAddr> {
     let peer_ip = remote_addr?.ip();
     if is_trusted_proxy_ip(peer_ip)
         && let Some(forwarded_ip) = forwarded_client_ip(headers)
@@ -4073,6 +4083,9 @@ fn skip_http_rate_limit(_method: &Method, path: &str) -> bool {
 fn classify_http_rate_limit(_method: &Method, path: &str) -> Option<HttpRateLimitClass> {
     if path == "/authless-client" {
         return Some(HttpRateLimitClass::AuthlessClient);
+    }
+    if path == crate::oidc_routes::OIDC_BACKCHANNEL_LOGOUT_PATH {
+        return Some(HttpRateLimitClass::OidcLogout);
     }
     if path == "/oauth/token"
         || path == "/oauth/authorize/decision"
@@ -7523,11 +7536,10 @@ mod tests {
     }
 
     #[test]
-    fn single_sign_on_routes_use_oauth_quota() {
+    fn single_sign_on_routes_use_oauth_quota_and_logout_its_own() {
         for (method, path) in [
             (Method::GET, "/auth/oidc/start"),
             (Method::GET, "/auth/oidc/callback"),
-            (Method::POST, "/auth/oidc/backchannel-logout"),
         ] {
             assert_eq!(
                 classify_http_rate_limit(&method, path),
@@ -7535,6 +7547,10 @@ mod tests {
                 "{path}"
             );
         }
+        assert_eq!(
+            classify_http_rate_limit(&Method::POST, "/auth/oidc/backchannel-logout"),
+            Some(HttpRateLimitClass::OidcLogout)
+        );
         assert!(skip_http_rate_limit(&Method::GET, "/auth/oidc/elsewhere"));
     }
 

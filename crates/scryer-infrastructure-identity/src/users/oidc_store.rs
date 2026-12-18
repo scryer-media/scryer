@@ -6,10 +6,10 @@ use std::sync::{Arc, RwLock};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use scryer_application::AppResult;
 use scryer_application::identity::oidc::{
     OidcClaimLink, OidcGroupMapping, OidcProviderRecord, OidcRepository,
 };
-use scryer_application::AppResult;
 
 use crate::EncryptionKey;
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
@@ -238,6 +238,36 @@ impl OidcRepository for OidcStore {
             })
         })
         .await
+    }
+
+    async fn count_linked_accounts(&self, provider_id: &str) -> AppResult<i64> {
+        // Served by the index on (oidc_provider_id, oidc_issuer, subject).
+        Ok(SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT COUNT(*) AS total FROM user_external_accounts WHERE oidc_provider_id = {}",
+            &[SqlArg::Text(provider_id.to_string())],
+        )
+        .await?
+        .map(|row| row.i64("total"))
+        .transpose()?
+        .unwrap_or(0))
+    }
+
+    async fn get_claim_link(
+        &self,
+        token_hash: &str,
+        now: DateTime<Utc>,
+    ) -> AppResult<Option<OidcClaimLink>> {
+        let link = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT id, provider_id, user_id, token_hash, created_at, expires_at
+               FROM oidc_claim_links WHERE token_hash = {}",
+            &[SqlArg::Text(token_hash.to_string())],
+        )
+        .await?
+        .map(|row| claim_link(&row))
+        .transpose()?;
+        Ok(link.filter(|link| link.expires_at > now))
     }
 
     async fn take_claim_link(

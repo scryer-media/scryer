@@ -66,12 +66,15 @@ CREATE INDEX idx_permission_group_members_source
     ON permission_group_members(source_kind, source_id);
 
 -- An external account lives either on a media server connection or at the
--- single sign-on provider, never both. For the provider, `external_user_id`
--- is the subject, unique per provider, and a user links one identity.
+-- single sign-on provider, never both. For the provider, an identity is the
+-- issuer and `external_user_id`, the subject, unique per provider, and a
+-- user links one identity.
 ALTER TABLE user_external_accounts
     ALTER COLUMN connection_id DROP NOT NULL;
 ALTER TABLE user_external_accounts
     ADD COLUMN oidc_provider_id text REFERENCES oidc_providers(id) ON DELETE CASCADE;
+ALTER TABLE user_external_accounts
+    ADD COLUMN oidc_issuer text;
 ALTER TABLE user_external_accounts
     DROP CONSTRAINT user_external_accounts_provider_check;
 ALTER TABLE user_external_accounts
@@ -81,13 +84,16 @@ ALTER TABLE user_external_accounts
     ADD CONSTRAINT user_external_accounts_oidc_provider_check
     CHECK ((provider = 'oidc') = (oidc_provider_id IS NOT NULL));
 ALTER TABLE user_external_accounts
+    ADD CONSTRAINT user_external_accounts_oidc_issuer_check
+    CHECK ((provider = 'oidc') = (oidc_issuer IS NOT NULL));
+ALTER TABLE user_external_accounts
     ADD CONSTRAINT user_external_accounts_one_home_check
     CHECK ((connection_id IS NULL) <> (oidc_provider_id IS NULL));
 
 -- Media server rows leave `oidc_provider_id` NULL, so neither index
 -- constrains them.
 CREATE UNIQUE INDEX idx_user_external_accounts_oidc_subject
-    ON user_external_accounts (oidc_provider_id, external_user_id);
+    ON user_external_accounts (oidc_provider_id, oidc_issuer, external_user_id);
 CREATE UNIQUE INDEX idx_user_external_accounts_oidc_user
     ON user_external_accounts (user_id, oidc_provider_id);
 

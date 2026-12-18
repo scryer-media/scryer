@@ -66,14 +66,16 @@ CREATE INDEX idx_permission_group_members_source
     ON permission_group_members(source_kind, source_id);
 
 -- An external account lives either on a media server connection or at the
--- single sign-on provider, never both. For the provider, `external_user_id`
--- is the subject, unique per provider, and a user links one identity.
+-- single sign-on provider, never both. For the provider, an identity is the
+-- issuer and `external_user_id`, the subject, unique per provider, and a
+-- user links one identity.
 CREATE TABLE user_external_accounts_oidc_migrated (
     id TEXT PRIMARY KEY NOT NULL,
     user_id TEXT NOT NULL,
     provider TEXT NOT NULL,
     connection_id TEXT,
     oidc_provider_id TEXT,
+    oidc_issuer TEXT,
     external_user_id TEXT,
     username TEXT NOT NULL,
     display_name TEXT,
@@ -88,6 +90,7 @@ CREATE TABLE user_external_accounts_oidc_migrated (
     FOREIGN KEY (oidc_provider_id) REFERENCES oidc_providers(id) ON DELETE CASCADE,
     CHECK (provider IN ('plex', 'jellyfin', 'emby', 'oidc')),
     CHECK ((provider = 'oidc') = (oidc_provider_id IS NOT NULL)),
+    CHECK ((provider = 'oidc') = (oidc_issuer IS NOT NULL)),
     CHECK ((connection_id IS NULL) <> (oidc_provider_id IS NULL)),
     CHECK (status IN ('pending_claim', 'active', 'disabled'))
 );
@@ -118,7 +121,7 @@ CREATE INDEX idx_user_external_accounts_user_status
 -- Media server rows leave `oidc_provider_id` NULL, so neither index
 -- constrains them.
 CREATE UNIQUE INDEX idx_user_external_accounts_oidc_subject
-    ON user_external_accounts (oidc_provider_id, external_user_id);
+    ON user_external_accounts (oidc_provider_id, oidc_issuer, external_user_id);
 CREATE UNIQUE INDEX idx_user_external_accounts_oidc_user
     ON user_external_accounts (user_id, oidc_provider_id);
 

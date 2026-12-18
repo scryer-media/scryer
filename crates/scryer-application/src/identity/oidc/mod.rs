@@ -20,7 +20,9 @@ use crate::{AppError, AppResult};
 
 pub use flows::{OidcFlowPurpose, OidcRuntime};
 pub use settings::{OidcProviderInput, OidcProviderTest, OidcSignInOption};
-pub use sign_in::{OidcCallbackOutcome, OidcSignedIn, OidcStart, OidcStartRequest};
+pub use sign_in::{
+    CODE_BINDING_COOKIE, OidcCallbackOutcome, OidcSignedIn, OidcStart, OidcStartRequest,
+};
 
 /// The most group mappings, or starting groups, one provider holds.
 pub const MAX_OIDC_GROUP_ITEMS: usize = 1_000;
@@ -112,6 +114,17 @@ pub trait OidcRepository: Send + Sync {
     /// for the same user.
     async fn create_claim_link(&self, link: &OidcClaimLink, now: DateTime<Utc>) -> AppResult<()>;
 
+    /// How many accounts are linked to an identity at this provider.
+    async fn count_linked_accounts(&self, provider_id: &str) -> AppResult<i64>;
+
+    /// The claim link with this hash, if it has not expired. It stays
+    /// stored.
+    async fn get_claim_link(
+        &self,
+        token_hash: &str,
+        now: DateTime<Utc>,
+    ) -> AppResult<Option<OidcClaimLink>>;
+
     /// Delete and return the claim link with this hash, if it has not
     /// expired.
     async fn take_claim_link(
@@ -141,6 +154,18 @@ impl OidcRepository for NullOidcRepository {
         Err(AppError::Repository(
             "single sign-on storage is not configured".into(),
         ))
+    }
+
+    async fn count_linked_accounts(&self, _provider_id: &str) -> AppResult<i64> {
+        Ok(0)
+    }
+
+    async fn get_claim_link(
+        &self,
+        _token_hash: &str,
+        _now: DateTime<Utc>,
+    ) -> AppResult<Option<OidcClaimLink>> {
+        Ok(None)
     }
 
     async fn take_claim_link(

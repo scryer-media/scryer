@@ -5671,6 +5671,42 @@ pub trait UserExternalAccountRepository: Send + Sync {
         account: scryer_domain::UserExternalAccount,
     ) -> AppResult<(scryer_domain::User, scryer_domain::UserExternalAccount)>;
     async fn delete(&self, id: &str) -> AppResult<()>;
+    /// The single sign-on link for this issuer and subject at the provider.
+    /// A store that keeps no issuer matches on the provider and subject.
+    async fn get_by_oidc_identity(
+        &self,
+        provider_id: &str,
+        _issuer: &str,
+        subject: &str,
+    ) -> AppResult<Option<scryer_domain::UserExternalAccount>> {
+        self.get_by_provider_identity(
+            scryer_domain::ExternalAccountProvider::Oidc,
+            provider_id,
+            subject,
+        )
+        .await
+    }
+    /// [`Self::create_or_get_by_provider_identity`] for a single sign-on
+    /// link, recording the issuer it belongs to.
+    async fn create_or_get_by_oidc_identity(
+        &self,
+        account: scryer_domain::UserExternalAccount,
+        _issuer: &str,
+    ) -> AppResult<scryer_domain::UserExternalAccount> {
+        self.create_or_get_by_provider_identity(account).await
+    }
+    /// [`Self::create_auto_added_user_with_account`] for a single sign-on
+    /// link, recording the issuer it belongs to.
+    async fn create_auto_added_user_with_oidc_identity(
+        &self,
+        user: scryer_domain::User,
+        permissions: scryer_domain::PermissionSet,
+        account: scryer_domain::UserExternalAccount,
+        _issuer: &str,
+    ) -> AppResult<(scryer_domain::User, scryer_domain::UserExternalAccount)> {
+        self.create_auto_added_user_with_account(user, permissions, account)
+            .await
+    }
 }
 
 #[async_trait]

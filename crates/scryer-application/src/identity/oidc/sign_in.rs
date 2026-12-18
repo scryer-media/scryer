@@ -3,6 +3,7 @@
 //! protected change, signing out, and back-channel logout.
 
 use std::collections::HashSet;
+use std::net::IpAddr;
 use std::time::SystemTime;
 
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
@@ -33,14 +34,17 @@ pub const SIGN_IN_PATH: &str = "/login";
 /// The page linking results return to.
 pub const PROFILE_PATH: &str = "/settings/profile";
 
+/// The cookie that ties a sign-in code to the browser that finished
+/// signing in at the provider.
+pub const CODE_BINDING_COOKIE: &str = "scryer_oidc_code";
+
 /// How a sign-in at the provider is started.
 #[derive(Clone, Debug)]
 pub enum OidcStartRequest {
     /// Sign in from the sign-in page, then open `return_to`.
     SignIn { return_to: Option<String> },
-    /// Use an administrator's claim link.
-    Claim { token: String },
-    /// Use a ticket a signed-in user got from GraphQL to link or confirm.
+    /// Use a ticket from GraphQL: to use a claim link, to link a signed-in
+    /// user's account, or to confirm a protected change.
     Ticket { ticket: String },
 }
 
@@ -60,6 +64,9 @@ pub struct OidcCallbackOutcome {
     pub path: String,
     pub query: Vec<(&'static str, String)>,
     pub fragment: Vec<(&'static str, String)>,
+    /// The value of the [`CODE_BINDING_COOKIE`] to set, when the fragment
+    /// holds a sign-in code.
+    pub code_binding: Option<String>,
 }
 
 impl OidcCallbackOutcome {
@@ -68,6 +75,7 @@ impl OidcCallbackOutcome {
             path: path.into(),
             query: vec![("oidc_error", reason.to_string())],
             fragment: Vec::new(),
+            code_binding: None,
         }
     }
 
@@ -76,6 +84,7 @@ impl OidcCallbackOutcome {
             path: path.into(),
             query: Vec::new(),
             fragment,
+            code_binding: None,
         }
     }
 }
@@ -123,6 +132,8 @@ pub(crate) fn check_return_path(value: Option<&str>) -> AppResult<String> {
 }
 
 fn keep_refused(_: KeepRefusal) -> AppError {
+    // Whether the whole table or this address's share is full, the person
+    // is told the same: try again shortly.
     AppError::validation_refused(
         refusal::SIGN_IN_BUSY,
         "too many sign-ins are waiting for the provider; try again shortly",
@@ -131,6 +142,36 @@ fn keep_refused(_: KeepRefusal) -> AppError {
 
 fn reason_of(error: &AppError) -> &'static str {
     error.reason().unwrap_or(refusal::SIGN_IN_EXPIRED)
+}
+
+fn code_invalid() -> AppError {
+    AppError::unauthorized_reason(refusal::CODE_INVALID, "this code is not valid; start again")
+}
+
+fn claim_link_invalid() -> AppError {
+    AppError::validation_refused(
+        refusal::CLAIM_LINK_INVALID,
+        "this claim link is not valid; ask for a new one",
+    )
+}
+
+/// The issuer a link records: the provider's, without the one trailing
+/// slash the issuer comparison already ignores, so adding or removing it
+/// keeps every link.
+pub(crate) fn link_issuer(provider: &OidcProviderRecord) -> &str {
+    provider
+        .issuer
+        .strip_suffix('/')
+        .unwrap_or(&provider.issuer)
+}
+
+/// The name a link shows for an identity at the provider.
+fn link_username(identity: &VerifiedIdentity) -> String {
+    identity
+        .username
+        .clone()
+        .or_else(|| identity.email.clone())
+        .unwrap_or_else(|| identity.subject.clone())
 }
 
 /// The username for a new user: `preferred_username`, then `name`, then
@@ -154,15 +195,18 @@ fn new_username_base(identity: &VerifiedIdentity) -> String {
 
 impl AppUseCase {
     /// Start a sign-in at the provider.
-    pub async fn start_oidc_flow(&self, request: OidcStartRequest) -> AppResult<OidcStart> {
-        let (provider, client) = self.oidc_client().await?;
+    /// `client` is the address the request came from; each address may have
+    /// only a few sign-ins waiting at once.
+    pub async fn start_oidc_flow(
+        &self,
+        request: OidcStartRequest,
+        client: IpAddr,
+    ) -> AppResult<OidcStart> {
+        let (provider, protocol) = self.oidc_client().await?;
         let now = unix_now();
         let purpose = match request {
             OidcStartRequest::SignIn { return_to } => OidcFlowPurpose::SignIn {
                 return_to: check_return_path(return_to.as_deref())?,
-            },
-            OidcStartRequest::Claim { token } => OidcFlowPurpose::Claim {
-                token_hash: self.oauth_token_hash("oidc_claim", token.trim()),
             },
             OidcStartRequest::Ticket { ticket } => self
                 .runtime
@@ -184,7 +228,7 @@ impl AppUseCase {
             },
             _ => SignInOptions::default(),
         };
-        let start = client
+        let start = protocol
             .start_sign_in(options, SystemTime::now())
             .await
             .map_err(|error| protocol_refusal(&error))?;
@@ -196,6 +240,7 @@ impl AppUseCase {
                 start.pending.state.expose().to_string(),
                 PendingFlow {
                     purpose,
+                    client,
                     pending: start.pending,
                     browser_binding: Secret::new(browser_binding.clone()),
                     provider_version: provider.version(),
@@ -267,32 +312,37 @@ impl AppUseCase {
             OidcFlowPurpose::SignIn { return_to } => {
                 check_groups_claim(&provider, &identity)?;
                 let user_id = self.oidc_account_for_sign_in(&provider, &identity).await?;
-                let code = self.oidc_code(CodeOutcome::SignIn { user_id }, now)?;
-                Ok(OidcCallbackOutcome::reached(
-                    SIGN_IN_PATH.to_string(),
-                    vec![("oidc_code", code), ("return_to", return_to)],
-                ))
+                self.sign_in_code_outcome(user_id, return_to, now)
             }
             OidcFlowPurpose::Claim { token_hash } => {
                 check_groups_claim(&provider, &identity)?;
                 let user_id = self
                     .oidc_account_for_claim(&provider, &identity, &token_hash)
                     .await?;
-                let code = self.oidc_code(CodeOutcome::SignIn { user_id }, now)?;
-                Ok(OidcCallbackOutcome::reached(
-                    SIGN_IN_PATH.to_string(),
-                    vec![("oidc_code", code), ("return_to", "/".to_string())],
-                ))
+                self.sign_in_code_outcome(user_id, "/".to_string(), now)
             }
             OidcFlowPurpose::Link { user_id } => {
-                self.link_oidc_identity(&provider, &identity, &user_id)
-                    .await?;
+                // The link is written only when this user, signed in,
+                // brings the code back: a ticket alone cannot join someone
+                // else's identity at the provider to this account.
+                let code = self.oidc_code(
+                    CodeOutcome::Link {
+                        user_id,
+                        provider_version: provider.version(),
+                        subject: identity.subject.clone(),
+                        username: link_username(&identity),
+                        display_name: identity.name.clone(),
+                    },
+                    now,
+                )?;
                 Ok(OidcCallbackOutcome::reached(
                     PROFILE_PATH.to_string(),
-                    vec![("oidc_linked", "1".to_string())],
+                    vec![("oidc_link", code)],
                 ))
             }
             OidcFlowPurpose::StepUp { user_id, return_to } => {
+                self.require_oidc_step_up_allowed(&provider, &user_id)
+                    .await?;
                 if identity.auth_time.is_none() {
                     return Err(AppError::validation_refused(
                         refusal::AUTH_TIME_REQUIRED,
@@ -317,6 +367,30 @@ impl AppUseCase {
         }
     }
 
+    /// A sign-in code in the fragment, and the cookie value that must come
+    /// back with it.
+    fn sign_in_code_outcome(
+        &self,
+        user_id: String,
+        return_to: String,
+        now: i64,
+    ) -> AppResult<OidcCallbackOutcome> {
+        let browser_binding = random_token()?;
+        let code = self.oidc_code(
+            CodeOutcome::SignIn {
+                user_id,
+                browser_binding: Secret::new(browser_binding.clone()),
+            },
+            now,
+        )?;
+        let mut outcome = OidcCallbackOutcome::reached(
+            SIGN_IN_PATH.to_string(),
+            vec![("oidc_code", code), ("return_to", return_to)],
+        );
+        outcome.code_binding = Some(browser_binding);
+        Ok(outcome)
+    }
+
     fn oidc_code(&self, outcome: CodeOutcome, now: i64) -> AppResult<String> {
         let code = random_token()?;
         self.runtime
@@ -335,13 +409,19 @@ impl AppUseCase {
         self.services
             .identity
             .external_accounts
-            .get_by_provider_identity(ExternalAccountProvider::Oidc, &provider.id, subject)
+            .get_by_oidc_identity(&provider.id, link_issuer(provider), subject)
             .await
     }
 
     /// Whether this user can pass a step-up by confirming with the single
-    /// sign-on provider: one is turned on and an identity there is linked
-    /// to them.
+    /// sign-on provider: one is turned on, an identity there is linked to
+    /// them, and they have no second factor of Scryer's own to use instead.
+    /// Whether a protected change can be confirmed with the provider for
+    /// this signed-in user, so the confirmation prompt can offer it.
+    pub async fn oidc_step_up_offered(&self, actor: &User) -> AppResult<bool> {
+        self.can_step_up_with_provider(&actor.id).await
+    }
+
     pub(crate) async fn can_step_up_with_provider(&self, user_id: &str) -> AppResult<bool> {
         let Some(provider) = self.services.identity.oidc.get_provider().await? else {
             return Ok(false);
@@ -349,7 +429,72 @@ impl AppUseCase {
         if !provider.enabled {
             return Ok(false);
         }
-        Ok(self.oidc_account_of_user(&provider, user_id).await?.is_some())
+        Ok(self
+            .oidc_step_up_refusal(&provider, user_id)
+            .await?
+            .is_none())
+    }
+
+    /// Why confirming with the provider cannot replace a step-up for this
+    /// user, if it cannot. It never replaces Scryer's own second factor:
+    /// not when the user has an authenticator or a passkey, and not when
+    /// the provider's settings ask for Scryer's second factor as well.
+    async fn oidc_step_up_refusal(
+        &self,
+        provider: &OidcProviderRecord,
+        user_id: &str,
+    ) -> AppResult<Option<AppError>> {
+        let not_allowed = || {
+            Some(AppError::validation_refused(
+                refusal::STEP_UP_NOT_ALLOWED,
+                "confirm with your authenticator or passkey instead",
+            ))
+        };
+        if provider.require_second_factor {
+            return Ok(not_allowed());
+        }
+        if self
+            .services
+            .identity
+            .totp
+            .get_credential_for_user(user_id)
+            .await?
+            .is_some()
+        {
+            return Ok(not_allowed());
+        }
+        if !self
+            .services
+            .identity
+            .webauthn
+            .list_credentials_for_user(user_id)
+            .await?
+            .is_empty()
+        {
+            return Ok(not_allowed());
+        }
+        if self
+            .oidc_account_of_user(provider, user_id)
+            .await?
+            .is_none()
+        {
+            return Ok(Some(AppError::validation_refused(
+                refusal::NOT_LINKED_FOR_STEP_UP,
+                "this account has no single sign-on identity to confirm with",
+            )));
+        }
+        Ok(None)
+    }
+
+    async fn require_oidc_step_up_allowed(
+        &self,
+        provider: &OidcProviderRecord,
+        user_id: &str,
+    ) -> AppResult<()> {
+        match self.oidc_step_up_refusal(provider, user_id).await? {
+            Some(error) => Err(error),
+            None => Ok(()),
+        }
     }
 
     async fn oidc_account_of_user(
@@ -407,37 +552,65 @@ impl AppUseCase {
             .services
             .identity
             .external_accounts
-            .create_auto_added_user_with_account(
+            .create_auto_added_user_with_oidc_identity(
                 user.clone(),
                 scryer_domain::PermissionSet::default(),
-                oidc_account(provider, identity, &user.id, now),
+                oidc_account(
+                    provider,
+                    &identity.subject,
+                    link_username(identity),
+                    identity.name.clone(),
+                    &user.id,
+                    now,
+                ),
+                link_issuer(provider),
             )
             .await?;
         self.sign_in_linked_oidc_account(provider, identity, account, true)
             .await
     }
 
+    /// The claim link with this hash, unused and unexpired, for this
+    /// provider. Reading it does not use it up.
+    async fn usable_claim_link(
+        &self,
+        provider: &OidcProviderRecord,
+        token_hash: &str,
+    ) -> AppResult<OidcClaimLink> {
+        self.services
+            .identity
+            .oidc
+            .get_claim_link(token_hash, Utc::now())
+            .await?
+            .filter(|link| link.provider_id == provider.id)
+            .ok_or_else(claim_link_invalid)
+    }
+
+    /// Join the identity to the user a claim link names. The link is used
+    /// up only once the identity is joined; a refused join leaves it for
+    /// another try.
     async fn oidc_account_for_claim(
         &self,
         provider: &OidcProviderRecord,
         identity: &VerifiedIdentity,
         token_hash: &str,
     ) -> AppResult<String> {
-        let link = self
-            .services
+        let link = self.usable_claim_link(provider, token_hash).await?;
+        let account = self
+            .link_oidc_identity(
+                provider,
+                &identity.subject,
+                link_username(identity),
+                identity.name.clone(),
+                &link.user_id,
+            )
+            .await?;
+        // Another use of the same link may have finished first; it joined
+        // this same identity or was refused, so the join above stands.
+        self.services
             .identity
             .oidc
             .take_claim_link(token_hash, Utc::now())
-            .await?
-            .filter(|link| link.provider_id == provider.id)
-            .ok_or_else(|| {
-                AppError::validation_refused(
-                    refusal::CLAIM_LINK_INVALID,
-                    "this claim link is not valid; ask for a new one",
-                )
-            })?;
-        let account = self
-            .link_oidc_identity(provider, identity, &link.user_id)
             .await?;
         self.sign_in_linked_oidc_account(provider, identity, account, false)
             .await
@@ -448,13 +621,12 @@ impl AppUseCase {
     async fn link_oidc_identity(
         &self,
         provider: &OidcProviderRecord,
-        identity: &VerifiedIdentity,
+        subject: &str,
+        username: String,
+        display_name: Option<String>,
         user_id: &str,
     ) -> AppResult<UserExternalAccount> {
-        if let Some(account) = self
-            .oidc_account_by_subject(provider, &identity.subject)
-            .await?
-        {
+        if let Some(account) = self.oidc_account_by_subject(provider, subject).await? {
             if account.user_id == user_id {
                 return Ok(account);
             }
@@ -463,7 +635,11 @@ impl AppUseCase {
                 "this sign-in is already linked to another Scryer account",
             ));
         }
-        if self.oidc_account_of_user(provider, user_id).await?.is_some() {
+        if self
+            .oidc_account_of_user(provider, user_id)
+            .await?
+            .is_some()
+        {
             return Err(AppError::validation_refused(
                 refusal::USER_ALREADY_LINKED,
                 "this Scryer account is already linked to a single sign-on identity",
@@ -484,12 +660,17 @@ impl AppUseCase {
             .services
             .identity
             .external_accounts
-            .create_or_get_by_provider_identity(oidc_account(
-                provider,
-                identity,
-                user_id,
-                Utc::now(),
-            ))
+            .create_or_get_by_oidc_identity(
+                oidc_account(
+                    provider,
+                    subject,
+                    username,
+                    display_name,
+                    user_id,
+                    Utc::now(),
+                ),
+                link_issuer(provider),
+            )
             .await?;
         if account.user_id != user_id {
             return Err(AppError::validation_refused(
@@ -522,8 +703,7 @@ impl AppUseCase {
                     "no Scryer account is linked to this sign-in",
                 )
             })?;
-        if !user.login_status().is_enabled() || account.status == ExternalAccountStatus::Disabled
-        {
+        if !user.login_status().is_enabled() || account.status == ExternalAccountStatus::Disabled {
             return Err(AppError::unauthorized_reason(
                 refusal::ACCOUNT_DISABLED,
                 "this Scryer account cannot sign in",
@@ -533,11 +713,7 @@ impl AppUseCase {
             .await?;
         let now = Utc::now();
         account.status = ExternalAccountStatus::Active;
-        account.username = identity
-            .username
-            .clone()
-            .or_else(|| identity.email.clone())
-            .unwrap_or_else(|| identity.subject.clone());
+        account.username = link_username(identity);
         account.display_name = identity.name.clone();
         account.verified_at = Some(now);
         account.last_login_at = Some(now);
@@ -616,7 +792,12 @@ impl AppUseCase {
         };
         let wanted = group_ids.clone();
         match self
-            .apply_access_change(None, change(group_ids), GuardRefusals::single_sign_on(), false)
+            .apply_access_change(
+                None,
+                change(group_ids),
+                GuardRefusals::single_sign_on(),
+                false,
+            )
             .await
         {
             Ok(_) => Ok(()),
@@ -646,16 +827,29 @@ impl AppUseCase {
     }
 
     /// Trade a sign-in code for the account it signed in, marked as signed
-    /// in at the provider.
-    pub async fn complete_oidc_sign_in(&self, code: &str) -> AppResult<OidcSignedIn> {
+    /// in at the provider. `browser_binding` is the [`CODE_BINDING_COOKIE`]
+    /// the request brought: a code works only in the browser that finished
+    /// signing in, so a code from someone else's sign-in cannot sign this
+    /// browser into their account.
+    pub async fn complete_oidc_sign_in(
+        &self,
+        code: &str,
+        browser_binding: Option<&str>,
+    ) -> AppResult<OidcSignedIn> {
         let user_id = match self.runtime.security.oidc.take_code(code, unix_now()) {
-            Some(CodeOutcome::SignIn { user_id }) => user_id,
-            _ => {
-                return Err(AppError::unauthorized_reason(
-                    refusal::CODE_INVALID,
-                    "this sign-in code is not valid; sign in again",
-                ));
+            Some(CodeOutcome::SignIn {
+                user_id,
+                browser_binding: expected,
+            }) => {
+                if !browser_binding.is_some_and(|binding| expected.matches(binding)) {
+                    return Err(AppError::unauthorized_reason(
+                        refusal::SIGN_IN_OTHER_BROWSER,
+                        "finish signing in in the browser that started it",
+                    ));
+                }
+                user_id
             }
+            _ => return Err(code_invalid()),
         };
         let (provider, _) = self.oidc_client().await?;
         let mut user = self
@@ -692,7 +886,11 @@ impl AppUseCase {
         self.require_actor_capability(actor, ActorCapability::ManageOwnAccount)
             .await?;
         let (provider, _) = self.oidc_client().await?;
-        if self.oidc_account_of_user(&provider, &actor.id).await?.is_some() {
+        if self
+            .oidc_account_of_user(&provider, &actor.id)
+            .await?
+            .is_some()
+        {
             return Err(AppError::validation_refused(
                 refusal::USER_ALREADY_LINKED,
                 "this Scryer account is already linked to a single sign-on identity",
@@ -701,6 +899,46 @@ impl AppUseCase {
         self.oidc_ticket(OidcFlowPurpose::Link {
             user_id: actor.id.clone(),
         })
+    }
+
+    /// Write the link a linking sign-in at the provider found, for the user
+    /// who started it. Anyone else's code is refused and links nothing.
+    pub async fn complete_oidc_link(&self, actor: &User, code: &str) -> AppResult<()> {
+        self.require_actor_capability(actor, ActorCapability::ManageOwnAccount)
+            .await?;
+        let Some(CodeOutcome::Link {
+            user_id,
+            provider_version,
+            subject,
+            username,
+            display_name,
+        }) = self.runtime.security.oidc.take_code(code, unix_now())
+        else {
+            return Err(code_invalid());
+        };
+        if user_id != actor.id {
+            return Err(code_invalid());
+        }
+        let (provider, _) = self.oidc_client().await?;
+        if provider.version() != provider_version {
+            return Err(AppError::validation_refused(
+                refusal::SIGN_IN_EXPIRED,
+                "the single sign-on settings changed; start again",
+            ));
+        }
+        self.link_oidc_identity(&provider, &subject, username, display_name, &user_id)
+            .await?;
+        Ok(())
+    }
+
+    /// A ticket that starts using an administrator's claim link. The claim
+    /// token stays out of every address: the sign-in page reads it from the
+    /// fragment and trades it here. The link is not used up yet.
+    pub async fn start_oidc_claim(&self, token: &str) -> AppResult<String> {
+        let (provider, _) = self.oidc_client().await?;
+        let token_hash = self.oauth_token_hash("oidc_claim", token.trim());
+        self.usable_claim_link(&provider, &token_hash).await?;
+        self.oidc_ticket(OidcFlowPurpose::Claim { token_hash })
     }
 
     /// A ticket that starts confirming a protected change at the provider,
@@ -712,12 +950,8 @@ impl AppUseCase {
     ) -> AppResult<String> {
         let return_to = check_return_path(return_to)?;
         let (provider, _) = self.oidc_client().await?;
-        if self.oidc_account_of_user(&provider, &actor.id).await?.is_none() {
-            return Err(AppError::validation_refused(
-                refusal::NOT_LINKED_FOR_STEP_UP,
-                "this account has no single sign-on identity to confirm with",
-            ));
-        }
+        self.require_oidc_step_up_allowed(&provider, &actor.id)
+            .await?;
         self.oidc_ticket(OidcFlowPurpose::StepUp {
             user_id: actor.id.clone(),
             return_to,
@@ -743,12 +977,14 @@ impl AppUseCase {
     ) -> AppResult<chrono::DateTime<Utc>> {
         match self.runtime.security.oidc.take_code(code, unix_now()) {
             Some(CodeOutcome::StepUp { user_id }) if user_id == actor.id => {
+                // A factor enrolled since the confirmation started takes
+                // over from the provider.
+                let (provider, _) = self.oidc_client().await?;
+                self.require_oidc_step_up_allowed(&provider, &actor.id)
+                    .await?;
                 Ok(self.mfa_freshness_verified_until())
             }
-            _ => Err(AppError::unauthorized_reason(
-                refusal::CODE_INVALID,
-                "this confirmation code is not valid; confirm again",
-            )),
+            _ => Err(code_invalid()),
         }
     }
 
@@ -784,7 +1020,11 @@ impl AppUseCase {
                     format!("user {user_id}"),
                 )
             })?;
-        if self.oidc_account_of_user(&provider, user_id).await?.is_some() {
+        if self
+            .oidc_account_of_user(&provider, user_id)
+            .await?
+            .is_some()
+        {
             return Err(AppError::validation_refused(
                 refusal::USER_ALREADY_LINKED,
                 "this Scryer account is already linked to a single sign-on identity",
@@ -811,7 +1051,10 @@ impl AppUseCase {
             .await?;
         // The sign-in page reads the token from the fragment, which never
         // reaches a server log, and starts the flow when the person asks.
-        Ok((format!("{base}{SIGN_IN_PATH}#oidc_claim={token}"), expires_at))
+        Ok((
+            format!("{base}{SIGN_IN_PATH}#oidc_claim={token}"),
+            expires_at,
+        ))
     }
 
     /// Where to send the browser to also sign out at the provider, for a
@@ -837,7 +1080,10 @@ impl AppUseCase {
             Ok(url) => Some(url.to_string()),
             Err(OAuthError::LogoutNotSupported) => None,
             Err(error) => {
-                tracing::warn!(reason = error.reason(), "provider sign-out address unavailable");
+                tracing::warn!(
+                    reason = error.reason(),
+                    "provider sign-out address unavailable"
+                );
                 None
             }
         }
@@ -869,7 +1115,7 @@ impl AppUseCase {
                     "this logout token was already used",
                 ));
             }
-            Err(KeepRefusal::Full) => {
+            Err(_) => {
                 return Err(AppError::validation_refused(
                     refusal::LOGOUT_BUSY,
                     "too many logout requests; try again shortly",
@@ -935,7 +1181,9 @@ fn check_groups_claim(provider: &OidcProviderRecord, identity: &VerifiedIdentity
 
 fn oidc_account(
     provider: &OidcProviderRecord,
-    identity: &VerifiedIdentity,
+    subject: &str,
+    username: String,
+    display_name: Option<String>,
     user_id: &str,
     now: chrono::DateTime<Utc>,
 ) -> UserExternalAccount {
@@ -944,13 +1192,9 @@ fn oidc_account(
         user_id: user_id.to_string(),
         provider: ExternalAccountProvider::Oidc,
         connection_id: provider.id.clone(),
-        external_user_id: Some(identity.subject.clone()),
-        username: identity
-            .username
-            .clone()
-            .or_else(|| identity.email.clone())
-            .unwrap_or_else(|| identity.subject.clone()),
-        display_name: identity.name.clone(),
+        external_user_id: Some(subject.to_string()),
+        username,
+        display_name,
         avatar_url: None,
         status: ExternalAccountStatus::Active,
         verified_at: Some(now),

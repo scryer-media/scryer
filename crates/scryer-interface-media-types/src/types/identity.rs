@@ -694,6 +694,9 @@ pub struct OidcSettingsPayload {
     /// The callback address from the current public URL; null while no
     /// public URL is set.
     pub callback_url: Option<String>,
+    /// How many people have an identity at the provider linked: those who
+    /// lose single sign-on when it is removed or its issuer changes.
+    pub linked_account_count: i32,
 }
 
 /// Single sign-on provider settings to save.

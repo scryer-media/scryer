@@ -29,6 +29,11 @@ pub(crate) struct ScryerRateLimiter {
     inner: Arc<RateLimitBuckets>,
 }
 
+/// Back-channel logout calls one address may make a minute. A provider
+/// sends one per ended session, all from its own address, so a mass
+/// sign-out is a burst; the bucket is its own so it never starves sign-in.
+const OIDC_LOGOUT_REQUESTS_PER_MINUTE: u32 = 600;
+
 struct RateLimitBuckets {
     bypass: Vec<IpMatcher>,
     trusted_proxies: TrustedProxyRuntime,
@@ -42,6 +47,7 @@ struct RateLimitBuckets {
     api: Bucket,
     authless_client: Bucket,
     oauth: Bucket,
+    oidc_logout: Bucket,
 }
 
 struct Bucket {
@@ -81,6 +87,9 @@ pub(crate) enum HttpRateLimitClass {
     Api,
     AuthlessClient,
     OAuth,
+    /// The provider's back-channel logout calls, which arrive in bursts
+    /// from its one address.
+    OidcLogout,
 }
 
 #[derive(Clone, Debug)]
@@ -202,6 +211,10 @@ impl ScryerRateLimiter {
                     30,
                     60,
                 ),
+                oidc_logout: Bucket::fixed(
+                    OIDC_LOGOUT_REQUESTS_PER_MINUTE,
+                    Duration::from_secs(60),
+                ),
             }),
         }
     }
@@ -227,6 +240,7 @@ impl ScryerRateLimiter {
                 api: Bucket::for_test(1_000),
                 authless_client: Bucket::for_test(1_000),
                 oauth: Bucket::for_test(1_000),
+                oidc_logout: Bucket::for_test(1_000),
             }),
         }
     }
@@ -376,6 +390,7 @@ impl ScryerRateLimiter {
             HttpRateLimitClass::Api => &self.inner.api,
             HttpRateLimitClass::AuthlessClient => &self.inner.authless_client,
             HttpRateLimitClass::OAuth => &self.inner.oauth,
+            HttpRateLimitClass::OidcLogout => &self.inner.oidc_logout,
         };
         bucket.check(&key.value, class)
     }
@@ -394,6 +409,12 @@ impl ScryerRateLimiter {
 }
 
 impl Bucket {
+    fn fixed(requests: u32, window: Duration) -> Self {
+        Self {
+            limiter: DefaultKeyedRateLimiter::keyed(quota_for_window(requests.max(1), window)),
+        }
+    }
+
     #[cfg(test)]
     fn for_test(requests: u32) -> Self {
         Self {
@@ -762,6 +783,7 @@ pub(crate) enum RateLimitMessageClass {
     Api,
     AuthlessClient,
     OAuth,
+    OidcLogout,
 }
 
 impl From<GraphqlRateLimitClass> for RateLimitMessageClass {
@@ -782,6 +804,7 @@ impl From<HttpRateLimitClass> for RateLimitMessageClass {
             HttpRateLimitClass::Api => Self::Api,
             HttpRateLimitClass::AuthlessClient => Self::AuthlessClient,
             HttpRateLimitClass::OAuth => Self::OAuth,
+            HttpRateLimitClass::OidcLogout => Self::OidcLogout,
         }
     }
 }
@@ -796,6 +819,9 @@ pub(crate) fn rate_limited_message(class: impl Into<RateLimitMessageClass>) -> S
         RateLimitMessageClass::Api => "API rate limit exceeded".to_string(),
         RateLimitMessageClass::AuthlessClient => "authless client rate limit exceeded".to_string(),
         RateLimitMessageClass::OAuth => "OAuth rate limit exceeded".to_string(),
+        RateLimitMessageClass::OidcLogout => {
+            "single sign-on logout rate limit exceeded".to_string()
+        }
     }
 }
 
@@ -850,6 +876,8 @@ fn is_login_mutation_field(name: &str) -> bool {
             | "loginWithPlex"
             | "completeOidcSignIn"
             | "completeOidcStepUp"
+            | "completeOidcLink"
+            | "startOidcClaim"
             | "completeLoginMfaEnrollment"
             | "webauthnAuthenticateComplete"
             | "loginVerificationPasskeyComplete"

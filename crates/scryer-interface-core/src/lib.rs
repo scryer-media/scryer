@@ -470,6 +470,16 @@ pub struct RequestClientIp(pub std::net::IpAddr);
 #[derive(Clone)]
 pub struct RequestHost(pub Option<String>);
 
+/// The single sign-on code binding cookie the HTTP request brought.
+/// Absent from schema-level and WebSocket contexts.
+#[derive(Clone)]
+pub struct RequestOidcCodeBinding(pub Option<String>);
+
+pub fn oidc_code_binding_from_ctx(ctx: &Context<'_>) -> Option<String> {
+    ctx.data_opt::<RequestOidcCodeBinding>()
+        .and_then(|binding| binding.0.clone())
+}
+
 pub fn request_host_from_ctx(ctx: &Context<'_>) -> Option<String> {
     ctx.data_opt::<RequestHost>()
         .and_then(|host| host.0.clone())

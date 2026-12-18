@@ -25771,7 +25771,7 @@ type MutationRoot {
 		id: ID!
 	): Boolean!
 	"""
-	Checks and saves the single sign-on provider. The provider's discovery document and keys must load. Requires the manage-users and manage-permissions permissions.
+	Checks and saves the single sign-on provider. The provider's discovery document and keys must load. A new issuer removes every account link and the memberships the provider set, and is refused when that would leave no administrator. Requires the manage-users and manage-permissions permissions.
 	"""
 	saveOidcProvider(
 		"""
@@ -25820,7 +25820,7 @@ type MutationRoot {
 		userId: ID!
 	): OidcClaimLinkPayload!
 	"""
-	Trades the one-time code from the single sign-on callback for a session, asking for Scryer's second factor when the provider settings require it.
+	Trades the one-time code from the single sign-on callback for a session, asking for Scryer's second factor when the provider settings require it. Works only in the browser that finished signing in at the provider, which holds its binding cookie.
 	"""
 	completeOidcSignIn(
 		"""
@@ -25828,6 +25828,24 @@ type MutationRoot {
 		"""
 		input: CompleteOidcSignInInput!
 	): LoginPayload!
+	"""
+	Trades the claim token from an administrator's claim link for a ticket for `/auth/oidc/start?ticket=`. The claim link is used up only once the identity is linked.
+	"""
+	startOidcClaim(
+		"""
+		The claim token from the link's fragment.
+		"""
+		token: String!
+	): String!
+	"""
+	Links the signed-in account to the identity a linking sign-in at the provider found. Only the user who started the linking can complete it.
+	"""
+	completeOidcLink(
+		"""
+		The callback's one-time linking code.
+		"""
+		code: String!
+	): Boolean!
 	"""
 	Returns a ticket for `/auth/oidc/start?ticket=` that links the signed-in account to an identity at the provider. Needs a fresh account-security check.
 	"""
@@ -26746,6 +26764,11 @@ type OidcSettingsPayload {
 	public URL is set.
 	"""
 	callbackUrl: String
+	"""
+	How many people have an identity at the provider linked: those who
+	lose single sign-on when it is removed or its issuer changes.
+	"""
+	linkedAccountCount: Int!
 }
 
 """
@@ -31830,6 +31853,10 @@ type QueryRoot {
 	The single sign-on settings and the callback address to register at the provider. Requires the manage-users permission.
 	"""
 	oidcSettings: OidcSettingsPayload!
+	"""
+	Whether a protected change can be confirmed by signing in again at the provider. False when the account has an authenticator or passkey, when the provider asks for Scryer's second factor, or when the account has no linked identity.
+	"""
+	oidcStepUpOffered: Boolean!
 	"""
 	Where to send the browser to also sign out at the provider. Null unless this session signed in there and the provider offers sign-out.
 	"""

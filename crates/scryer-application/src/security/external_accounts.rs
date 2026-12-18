@@ -1376,7 +1376,10 @@ impl AppUseCase {
             .await
     }
 
-    pub(crate) async fn unique_auto_added_username(&self, provider_username: &str) -> AppResult<String> {
+    pub(crate) async fn unique_auto_added_username(
+        &self,
+        provider_username: &str,
+    ) -> AppResult<String> {
         let base = provider_username.trim();
         let base = if base.is_empty() { "media-user" } else { base };
         if !Self::is_reserved_recovery_username(base)
@@ -1453,6 +1456,20 @@ impl AppUseCase {
                 self.require_local_fallback_credential(&account.user_id)
                     .await?;
             }
+        }
+        if account.provider == scryer_domain::ExternalAccountProvider::Oidc {
+            // The memberships the provider set leave with the link, in the
+            // same write, under the administrator guard.
+            self.apply_access_change(
+                Some(actor),
+                crate::identity::AccessChange::UnlinkOidcIdentity {
+                    account_id: linked_account_id.to_string(),
+                },
+                crate::identity::GuardRefusals::groups(),
+                false,
+            )
+            .await?;
+            return Ok(());
         }
         self.services
             .identity

@@ -35,10 +35,10 @@ pub use callers::{
     OAuthAuthorizerCredential, OAuthAuthorizerRefusal, is_api_key_credential,
     restrict_to_api_key_access, restrict_to_oauth_access, same_permissions,
 };
-pub use guard::{AccessGuard, AdminCensus, AdminCensusEntry};
 pub(crate) use callers::{
     keep_sign_in_place, mark_signed_in_with, session_sign_in_of, single_sign_on_person,
 };
+pub use guard::{AccessGuard, AdminCensus, AdminCensusEntry};
 pub(crate) use guard::{GuardRefusals, admin_guard};
 pub(crate) use key_limits::set_key_limit;
 pub use key_limits::{everything_held_by, never_on_a_key};
@@ -139,6 +139,17 @@ pub enum AccessChange {
     /// memberships it set.
     DeleteOidcProvider {
         provider_id: String,
+    },
+    /// Give the provider a new issuer. Identities at the old issuer are
+    /// other people, so its links and the memberships it set are removed.
+    ChangeOidcIssuer {
+        provider_id: String,
+        issuer: String,
+    },
+    /// Remove one single sign-on link and the memberships the provider set
+    /// for its user, keeping the user a way to sign in.
+    UnlinkOidcIdentity {
+        account_id: String,
     },
 }
 

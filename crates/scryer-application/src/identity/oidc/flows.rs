@@ -5,6 +5,7 @@
 //! start again.
 
 use std::collections::HashMap;
+use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 
 use scryer_oauth::oidc::{OidcProvider, PendingSignIn};
@@ -13,6 +14,9 @@ use scryer_oauth::oidc::{OidcProvider, PendingSignIn};
 pub const FLOW_TTL_SECS: i64 = 10 * 60;
 /// The most sign-ins waiting for the provider at once.
 pub const MAX_PENDING_FLOWS: usize = 1_024;
+/// The most sign-ins one client address may have waiting at once, so a few
+/// addresses cannot fill the table for everyone.
+pub const MAX_PENDING_FLOWS_PER_CLIENT: usize = 16;
 /// How long a ticket from GraphQL waits for the browser to open the start
 /// address, in seconds.
 pub const TICKET_TTL_SECS: i64 = 2 * 60;
@@ -39,6 +43,8 @@ pub enum OidcFlowPurpose {
 /// A sign-in waiting for the provider's callback.
 pub(crate) struct PendingFlow {
     pub purpose: OidcFlowPurpose,
+    /// The address the sign-in was started from.
+    pub client: IpAddr,
     pub pending: PendingSignIn,
     /// The value of the browser's flow cookie; the callback must bring it.
     pub browser_binding: scryer_oauth::Secret,
@@ -48,12 +54,26 @@ pub(crate) struct PendingFlow {
 }
 
 /// What a one-time code leads to.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub(crate) enum CodeOutcome {
-    /// A session for this user.
-    SignIn { user_id: String },
+    /// A session for this user, for the browser holding the binding
+    /// cookie the callback set.
+    SignIn {
+        user_id: String,
+        browser_binding: scryer_oauth::Secret,
+    },
     /// A confirmed protected change for this user.
     StepUp { user_id: String },
+    /// Join this identity at the provider to this user's account, once that
+    /// user, signed in, asks for it.
+    Link {
+        user_id: String,
+        /// The provider settings the identity was verified under.
+        provider_version: String,
+        subject: String,
+        username: String,
+        display_name: Option<String>,
+    },
 }
 
 struct Expiring<T> {
@@ -87,6 +107,8 @@ pub struct OidcRuntime {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum KeepRefusal {
     Full,
+    /// This client address already has as many sign-ins waiting as it may.
+    ClientFull,
 }
 
 impl OidcRuntime {
@@ -133,6 +155,15 @@ impl OidcRuntime {
             .retain(|_, flow| now - flow.created_at < FLOW_TTL_SECS && flow.created_at <= now);
         if state.flows.len() >= MAX_PENDING_FLOWS {
             return Err(KeepRefusal::Full);
+        }
+        let client = flow.client.to_canonical();
+        let from_client = state
+            .flows
+            .values()
+            .filter(|waiting| waiting.client.to_canonical() == client)
+            .count();
+        if from_client >= MAX_PENDING_FLOWS_PER_CLIENT {
+            return Err(KeepRefusal::ClientFull);
         }
         state.flows.insert(state_value, flow);
         Ok(())
@@ -231,15 +262,18 @@ mod tests {
     #[test]
     fn a_code_is_traded_once_and_not_after_it_expires() {
         let runtime = OidcRuntime::default();
-        let outcome = CodeOutcome::SignIn {
+        let outcome = CodeOutcome::StepUp {
             user_id: "u".into(),
         };
         runtime.keep_code("a".into(), outcome.clone(), 100).unwrap();
-        assert_eq!(runtime.take_code("a", 101), Some(outcome.clone()));
-        assert_eq!(runtime.take_code("a", 101), None);
+        assert!(matches!(
+            runtime.take_code("a", 101),
+            Some(CodeOutcome::StepUp { user_id }) if user_id == "u"
+        ));
+        assert!(runtime.take_code("a", 101).is_none());
 
         runtime.keep_code("b".into(), outcome, 100).unwrap();
-        assert_eq!(runtime.take_code("b", 100 + CODE_TTL_SECS), None);
+        assert!(runtime.take_code("b", 100 + CODE_TTL_SECS).is_none());
     }
 
     #[test]
@@ -247,7 +281,10 @@ mod tests {
         let runtime = OidcRuntime::default();
         assert_eq!(runtime.remember_logout_token("i", "j", 200, 100), Ok(true));
         assert_eq!(runtime.remember_logout_token("i", "j", 200, 150), Ok(false));
-        assert_eq!(runtime.remember_logout_token("other", "j", 200, 150), Ok(true));
+        assert_eq!(
+            runtime.remember_logout_token("other", "j", 200, 150),
+            Ok(true)
+        );
         assert_eq!(runtime.remember_logout_token("i", "j", 400, 201), Ok(true));
     }
 
@@ -270,5 +307,47 @@ mod tests {
             runtime.keep_ticket("later".into(), purpose, 100 + TICKET_TTL_SECS),
             Ok(())
         );
+    }
+
+    #[test]
+    fn one_client_address_cannot_hold_more_than_its_share_of_sign_ins() {
+        let runtime = OidcRuntime::default();
+        let flow = |client: IpAddr| PendingFlow {
+            purpose: OidcFlowPurpose::SignIn {
+                return_to: "/".into(),
+            },
+            client,
+            pending: PendingSignIn {
+                state: scryer_oauth::Secret::new("s"),
+                nonce: scryer_oauth::Secret::new("n"),
+                code_verifier: scryer_oauth::Secret::new("v"),
+                max_age: None,
+                min_auth_time: None,
+            },
+            browser_binding: scryer_oauth::Secret::new("b"),
+            provider_version: "v".into(),
+            created_at: 100,
+        };
+        let busy: IpAddr = "192.0.2.1".parse().unwrap();
+        let other: IpAddr = "192.0.2.2".parse().unwrap();
+        for index in 0..MAX_PENDING_FLOWS_PER_CLIENT {
+            runtime
+                .keep_flow(format!("s{index}"), flow(busy), 100)
+                .unwrap();
+        }
+        assert_eq!(
+            runtime.keep_flow("over".into(), flow(busy), 100),
+            Err(KeepRefusal::ClientFull)
+        );
+        // The same address written as IPv4-mapped IPv6 counts as the same.
+        assert_eq!(
+            runtime.keep_flow(
+                "mapped".into(),
+                flow("::ffff:192.0.2.1".parse().unwrap()),
+                100
+            ),
+            Err(KeepRefusal::ClientFull)
+        );
+        assert_eq!(runtime.keep_flow("other".into(), flow(other), 100), Ok(()));
     }
 }

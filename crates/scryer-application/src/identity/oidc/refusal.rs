@@ -54,6 +54,12 @@ pub const AUTH_TIME_REQUIRED: &str = "OIDC_AUTH_TIME_REQUIRED";
 pub const CODE_INVALID: &str = "OIDC_CODE_INVALID";
 /// This account has no identity at the provider to confirm with.
 pub const NOT_LINKED_FOR_STEP_UP: &str = "OIDC_NOT_LINKED_FOR_STEP_UP";
+/// This account confirms protected changes with Scryer's own second
+/// factor, so the provider cannot confirm them instead.
+pub const STEP_UP_NOT_ALLOWED: &str = "OIDC_STEP_UP_NOT_ALLOWED";
+/// The sign-in code was brought by a browser other than the one that
+/// finished signing in at the provider.
+pub const SIGN_IN_OTHER_BROWSER: &str = "OIDC_SIGN_IN_OTHER_BROWSER";
 /// A logout token with this id was already accepted.
 pub const LOGOUT_TOKEN_REPLAYED: &str = "OIDC_LOGOUT_TOKEN_REPLAYED";
 /// Too many logout tokens are still remembered; the provider should retry.
@@ -82,6 +88,8 @@ pub const ALL: &[&str] = &[
     AUTH_TIME_REQUIRED,
     CODE_INVALID,
     NOT_LINKED_FOR_STEP_UP,
+    STEP_UP_NOT_ALLOWED,
+    SIGN_IN_OTHER_BROWSER,
     LOGOUT_TOKEN_REPLAYED,
     LOGOUT_BUSY,
 ];

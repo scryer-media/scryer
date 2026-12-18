@@ -1,6 +1,8 @@
 //! Single sign-on against an in-process mock OpenID Connect provider:
-//! sign-in, group sync, refusals, sign-out and back-channel logout.
+//! sign-in, group sync, linking, claim links, step-up, refusals, sign-out
+//! and back-channel logout.
 
+use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -16,13 +18,19 @@ use super::*;
 const CLIENT_ID: &str = "scryer-client";
 const SUBJECT: &str = "subject-0001";
 const PROVIDER_GROUP: &str = "scryer-viewers";
+const ADMIN_GROUP: &str = "scryer-admins";
+/// The address sign-ins start from in these tests.
+const CLIENT: IpAddr = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1));
 
 fn b64(bytes: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let mut out = String::new();
     for chunk in bytes.chunks(3) {
-        let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
         let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
         for i in 0..=chunk.len() {
             out.push(ALPHABET[((n >> (18 - 6 * i)) & 63) as usize] as char);
@@ -83,7 +91,8 @@ impl Idp {
     }
 
     fn sign(&self, claims: &Value) -> String {
-        let header = b64(&serde_json::to_vec(&json!({"alg": "ES256", "kid": "k1", "typ": "JWT"})).unwrap());
+        let header =
+            b64(&serde_json::to_vec(&json!({"alg": "ES256", "kid": "k1", "typ": "JWT"})).unwrap());
         let body = b64(&serde_json::to_vec(claims).unwrap());
         let input = format!("{header}.{body}");
         let signature = self
@@ -103,6 +112,7 @@ impl Idp {
             "exp": now_secs() + 300,
             "iat": now_secs(),
             "nonce": nonce,
+            "auth_time": now_secs(),
             "name": "Synthetic Person",
             "preferred_username": "synthetic",
             "email": "synthetic@example.test",
@@ -152,27 +162,63 @@ async fn exec(ctx: &TestContext, user: &scryer_domain::User, query: String) -> V
     body["data"].clone()
 }
 
+/// Where the callback sent the browser, and the code binding cookie it set.
+struct Callback {
+    path: String,
+    params: Vec<(String, String)>,
+    binding: Option<String>,
+}
+
+impl Callback {
+    fn get(&self, name: &str) -> Option<&str> {
+        fragment_value(&self.params, name)
+    }
+
+    fn code(&self) -> String {
+        self.get("oidc_code")
+            .unwrap_or_else(|| panic!("no code: {:?}", self.params))
+            .to_string()
+    }
+}
+
 /// Sign in at the provider and return the callback's fragment parameters.
 async fn sign_in(ctx: &TestContext, idp: &Idp, groups: Option<Value>) -> Vec<(String, String)> {
+    sign_in_as(ctx, idp, SUBJECT, groups).await.params
+}
+
+async fn sign_in_as(
+    ctx: &TestContext,
+    idp: &Idp,
+    subject: &str,
+    groups: Option<Value>,
+) -> Callback {
     let request = OidcStartRequest::SignIn {
         return_to: Some("/movies".into()),
     };
-    sign_in_with(ctx, idp, request, SUBJECT, groups).await
+    let callback = callback(ctx, idp, request, subject, groups).await;
+    assert_eq!(callback.path, "/login");
+    callback
 }
 
-async fn sign_in_with(
+/// Run one flow through the provider and return where the callback sent
+/// the browser.
+async fn callback(
     ctx: &TestContext,
     idp: &Idp,
     request: OidcStartRequest,
     subject: &str,
     groups: Option<Value>,
-) -> Vec<(String, String)> {
-    let start = ctx.app.start_oidc_flow(request).await.expect("start");
+) -> Callback {
+    let start = ctx
+        .app
+        .start_oidc_flow(request, CLIENT)
+        .await
+        .expect("start");
     let url = url::Url::parse(&start.provider_url).unwrap();
-    let query: std::collections::HashMap<String, String> =
-        url.query_pairs().into_owned().collect();
+    let query: std::collections::HashMap<String, String> = url.query_pairs().into_owned().collect();
     assert!(!query.contains_key("id_token_hint"));
-    idp.answer_next_token(&query["nonce"], subject, groups).await;
+    idp.answer_next_token(&query["nonce"], subject, groups)
+        .await;
     let outcome = ctx
         .app
         .finish_oidc_flow(
@@ -184,13 +230,202 @@ async fn sign_in_with(
             Some(&start.browser_binding),
         )
         .await;
-    assert_eq!(outcome.path, "/login");
-    outcome
-        .query
-        .into_iter()
-        .chain(outcome.fragment)
-        .map(|(name, value)| (name.to_string(), value))
+    Callback {
+        path: outcome.path,
+        params: outcome
+            .query
+            .into_iter()
+            .chain(outcome.fragment)
+            .map(|(name, value)| (name.to_string(), value))
+            .collect(),
+        binding: outcome.code_binding,
+    }
+}
+
+/// Trade a sign-in code through GraphQL, from a browser holding `binding`.
+async fn complete_sign_in(
+    ctx: &TestContext,
+    code: &str,
+    binding: Option<&str>,
+    totp_code: Option<&str>,
+) -> Value {
+    let totp = totp_code
+        .map(|code| format!(r#", totpCode: "{code}""#))
+        .unwrap_or_default();
+    let request = async_graphql::Request::new(format!(
+        r#"mutation {{ completeOidcSignIn(input: {{ code: "{code}"{totp} }}) {{ token user {{ id username }} }} }}"#
+    ))
+    .data(scryer_interface::context::RequestOidcCodeBinding(
+        binding.map(str::to_string),
+    ));
+    serde_json::to_value(ctx.schema.execute(request).await).expect("serialize gql response")
+}
+
+/// Sign in at the provider and trade the code; returns the session's user.
+async fn signed_in_user(
+    ctx: &TestContext,
+    idp: &Idp,
+    subject: &str,
+    groups: Option<Value>,
+) -> scryer_domain::User {
+    let callback = sign_in_as(ctx, idp, subject, groups).await;
+    let login = complete_sign_in(ctx, &callback.code(), callback.binding.as_deref(), None).await;
+    assert_no_errors(&login);
+    let token = login["data"]["completeOidcSignIn"]["token"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    ctx.app
+        .identify_websocket_token_caller(&token)
+        .await
+        .unwrap()
+        .user
+}
+
+fn reason_of(body: &Value) -> Option<&str> {
+    body["errors"][0]["extensions"]["reason"].as_str()
+}
+
+fn provider_input(issuer: &str, require_second_factor: bool, extra: &str) -> String {
+    format!(
+        r#"{{ displayName: "Provider", enabled: true, issuer: "{issuer}",
+            clientId: "{CLIENT_ID}", clientSecret: "client-secret-value",
+            addNewUsers: true, requireSecondFactor: {require_second_factor}{extra} }}"#
+    )
+}
+
+/// A provider saved for `idp`, a Viewers group mapped from
+/// [`PROVIDER_GROUP`], and the administrator. Returns the administrator
+/// and the Viewers group.
+async fn set_up(
+    ctx: &TestContext,
+    idp: &Idp,
+    require_second_factor: bool,
+    extra: &str,
+) -> (scryer_domain::User, String) {
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    ctx.app.install_public_url(
+        scryer_application::public_url::PublicUrlPolicy::new(
+            None,
+            Some("https://scryer.example.test"),
+        ),
+        ctx.app.public_url_runtime().addressing().as_ref().clone(),
+    );
+    exec(
+        ctx,
+        &admin,
+        format!(
+            "mutation {{ saveOidcProvider(input: {}) {{ id }} }}",
+            provider_input(&idp.issuer, require_second_factor, extra)
+        ),
+    )
+    .await;
+    let group = create_group(ctx, &admin, "Viewers", PROVIDER_GROUP).await;
+    (admin, group)
+}
+
+async fn create_group(
+    ctx: &TestContext,
+    admin: &scryer_domain::User,
+    name: &str,
+    provider_group: &str,
+) -> String {
+    let group = exec(
+        ctx,
+        admin,
+        format!(
+            r#"mutation {{ createPermissionGroup(input: {{
+                name: "{name}", appPermissions: [], allLibrariesPermissions: [VIEW], libraryPermissions: []
+            }}) {{ id }} }}"#
+        ),
+    )
+    .await["createPermissionGroup"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    exec(
+        ctx,
+        admin,
+        format!(
+            r#"mutation {{ addOidcGroupMapping(input: {{
+                providerGroup: "{provider_group}", groupId: "{group}"
+            }}) {{ id }} }}"#
+        ),
+    )
+    .await;
+    group
+}
+
+async fn create_local_user(
+    ctx: &TestContext,
+    admin: &scryer_domain::User,
+    name: &str,
+) -> scryer_domain::User {
+    let id = exec(
+        ctx,
+        admin,
+        format!(
+            r#"mutation {{ createUser(input: {{
+                username: "{name}", password: "s3cr3t!!s3cr3t", appPermissions: [], libraryPermissions: []
+            }}) {{ id }} }}"#
+        ),
+    )
+    .await["createUser"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    ctx.app.get_user(admin, &id).await.unwrap().expect("user")
+}
+
+/// The single sign-on links of one user, as `(link id, user id)`.
+async fn oidc_links(ctx: &TestContext, admin: &scryer_domain::User, user_id: &str) -> Vec<String> {
+    let data = exec(
+        ctx,
+        admin,
+        format!(r#"query {{ linkedAccounts(userId: "{user_id}") {{ id provider }} }}"#),
+    )
+    .await;
+    data["linkedAccounts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|account| account["provider"] == "OIDC")
+        .map(|account| account["id"].as_str().unwrap().to_string())
         .collect()
+}
+
+async fn is_member(ctx: &TestContext, group: &str, user_id: &str) -> bool {
+    let count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM permission_group_members WHERE group_id = ? AND user_id = ?",
+    )
+    .bind(group)
+    .bind(user_id)
+    .fetch_one(ctx.db.pool())
+    .await
+    .unwrap();
+    count > 0
+}
+
+/// Set the app permissions stored for a user or a group directly.
+async fn set_app_mask(
+    ctx: &TestContext,
+    column: &str,
+    id: &str,
+    mask: scryer_domain::AppPermissionMask,
+) {
+    let statement = match column {
+        "user_id" => "UPDATE permission_sets SET app_permission_mask = ? WHERE user_id = ?",
+        "group_id" => "UPDATE permission_sets SET app_permission_mask = ? WHERE group_id = ?",
+        other => panic!("no permission set column {other}"),
+    };
+    let changed = sqlx::query(statement)
+        .bind(mask.bits() as i64)
+        .bind(id)
+        .execute(ctx.db.pool())
+        .await
+        .unwrap()
+        .rows_affected();
+    assert_eq!(changed, 1, "{column} {id}");
 }
 
 fn fragment_value<'a>(fragment: &'a [(String, String)], name: &str) -> Option<&'a str> {
@@ -307,8 +542,7 @@ async fn single_sign_on_signs_in_syncs_groups_and_ends_sessions() {
     .await;
     assert_eq!(tested["testOidcProvider"]["ok"], false, "{tested}");
     assert_eq!(
-        tested["testOidcProvider"]["reason"],
-        "OIDC_DISCOVERY_ISSUER_MISMATCH",
+        tested["testOidcProvider"]["reason"], "OIDC_DISCOVERY_ISSUER_MISMATCH",
         "{tested}"
     );
     let unsaved = schema_exec(
@@ -317,7 +551,10 @@ async fn single_sign_on_signs_in_syncs_groups_and_ends_sessions() {
         Some(admin.clone()),
     )
     .await;
-    assert!(unsaved["data"]["oidcSettings"]["provider"].is_null(), "{unsaved}");
+    assert!(
+        unsaved["data"]["oidcSettings"]["provider"].is_null(),
+        "{unsaved}"
+    );
     let saved = exec(
         &ctx,
         &admin,
@@ -347,39 +584,42 @@ async fn single_sign_on_signs_in_syncs_groups_and_ends_sessions() {
     )
     .await;
     let public = schema_exec(&ctx, "query { singleSignOnSignIn { displayName } }", None).await;
-    assert_eq!(public["data"]["singleSignOnSignIn"]["displayName"], "Provider");
+    assert_eq!(
+        public["data"]["singleSignOnSignIn"]["displayName"],
+        "Provider"
+    );
 
     // First sign-in adds the user and their mapped group.
-    let fragment = sign_in(&ctx, &idp, Some(json!([PROVIDER_GROUP, "unmapped"]))).await;
-    assert_eq!(fragment_value(&fragment, "return_to"), Some("/movies"));
-    let code = fragment_value(&fragment, "oidc_code").expect("code").to_string();
-    let login = schema_exec(
+    let first = sign_in_as(
         &ctx,
-        &format!(
-            r#"mutation {{ completeOidcSignIn(input: {{ code: "{code}" }}) {{ token user {{ id username }} }} }}"#
-        ),
-        None,
+        &idp,
+        SUBJECT,
+        Some(json!([PROVIDER_GROUP, "unmapped"])),
     )
     .await;
+    assert_eq!(first.get("return_to"), Some("/movies"));
+    let code = first.code();
+    let login = complete_sign_in(&ctx, &code, first.binding.as_deref(), None).await;
     assert_no_errors(&login);
     let user_id = login["data"]["completeOidcSignIn"]["user"]["id"]
         .as_str()
         .unwrap()
         .to_string();
-    assert_eq!(login["data"]["completeOidcSignIn"]["user"]["username"], "synthetic");
+    assert_eq!(
+        login["data"]["completeOidcSignIn"]["user"]["username"],
+        "synthetic"
+    );
     let token = login["data"]["completeOidcSignIn"]["token"]
         .as_str()
         .unwrap()
         .to_string();
-    assert_eq!(member_ids(&ctx, &admin, &group).await, vec![user_id.clone()]);
+    assert_eq!(
+        member_ids(&ctx, &admin, &group).await,
+        vec![user_id.clone()]
+    );
 
     // A code works once.
-    let again = schema_exec(
-        &ctx,
-        &format!(r#"mutation {{ completeOidcSignIn(input: {{ code: "{code}" }}) {{ token }} }}"#),
-        None,
-    )
-    .await;
+    let again = complete_sign_in(&ctx, &code, first.binding.as_deref(), None).await;
     assert_eq!(
         again["errors"][0]["extensions"]["reason"].as_str(),
         Some(refusal::CODE_INVALID)
@@ -405,22 +645,40 @@ async fn single_sign_on_signs_in_syncs_groups_and_ends_sessions() {
     // The same groups again: nothing written, nothing closed.
     let before = revoker.0.load(Ordering::SeqCst);
     let fragment = sign_in(&ctx, &idp, Some(json!([PROVIDER_GROUP]))).await;
-    assert!(fragment_value(&fragment, "oidc_code").is_some(), "{fragment:?}");
+    assert!(
+        fragment_value(&fragment, "oidc_code").is_some(),
+        "{fragment:?}"
+    );
     assert_eq!(revoker.0.load(Ordering::SeqCst), before);
 
     // No groups claim leaves the provider's memberships as they are.
     let fragment = sign_in(&ctx, &idp, None).await;
-    assert!(fragment_value(&fragment, "oidc_code").is_some(), "{fragment:?}");
-    assert_eq!(member_ids(&ctx, &admin, &group).await, vec![user_id.clone()]);
+    assert!(
+        fragment_value(&fragment, "oidc_code").is_some(),
+        "{fragment:?}"
+    );
+    assert_eq!(
+        member_ids(&ctx, &admin, &group).await,
+        vec![user_id.clone()]
+    );
 
     // A claim that is not a list of strings is treated as missing.
     let fragment = sign_in(&ctx, &idp, Some(json!({"not": "a list"}))).await;
-    assert!(fragment_value(&fragment, "oidc_code").is_some(), "{fragment:?}");
-    assert_eq!(member_ids(&ctx, &admin, &group).await, vec![user_id.clone()]);
+    assert!(
+        fragment_value(&fragment, "oidc_code").is_some(),
+        "{fragment:?}"
+    );
+    assert_eq!(
+        member_ids(&ctx, &admin, &group).await,
+        vec![user_id.clone()]
+    );
 
     // An empty claim removes the provider's membership.
     let fragment = sign_in(&ctx, &idp, Some(json!([]))).await;
-    assert!(fragment_value(&fragment, "oidc_code").is_some(), "{fragment:?}");
+    assert!(
+        fragment_value(&fragment, "oidc_code").is_some(),
+        "{fragment:?}"
+    );
     assert!(member_ids(&ctx, &admin, &group).await.is_empty());
     assert!(revoker.0.load(Ordering::SeqCst) > before);
 
@@ -434,7 +692,7 @@ async fn single_sign_on_signs_in_syncs_groups_and_ends_sessions() {
     // A callback from another browser is refused.
     let start = ctx
         .app
-        .start_oidc_flow(OidcStartRequest::SignIn { return_to: None })
+        .start_oidc_flow(OidcStartRequest::SignIn { return_to: None }, CLIENT)
         .await
         .unwrap();
     let state = url::Url::parse(&start.provider_url)
@@ -481,21 +739,603 @@ async fn single_sign_on_signs_in_syncs_groups_and_ends_sessions() {
         .strip_prefix("https://scryer.example.test/login#oidc_claim=")
         .unwrap_or_else(|| panic!("{link}"))
         .to_string();
-    let claim = || OidcStartRequest::Claim {
-        token: token.clone(),
-    };
-    let fragment = sign_in_with(&ctx, &idp, claim(), "subject-0002", Some(json!([]))).await;
-    let code = fragment_value(&fragment, "oidc_code").expect("code").to_string();
-    let signed_in = ctx.app.complete_oidc_sign_in(&code).await.unwrap();
+    let ticket = ctx.app.start_oidc_claim(&token).await.unwrap();
+    let claimed = callback(
+        &ctx,
+        &idp,
+        OidcStartRequest::Ticket { ticket },
+        "subject-0002",
+        Some(json!([])),
+    )
+    .await;
+    assert_eq!(claimed.path, "/login");
+    let signed_in = ctx
+        .app
+        .complete_oidc_sign_in(&claimed.code(), claimed.binding.as_deref())
+        .await
+        .unwrap();
     assert_eq!(signed_in.user.id, claimer);
-    let fragment = sign_in_with(&ctx, &idp, claim(), "subject-0002", Some(json!([]))).await;
-    assert_eq!(
-        fragment_value(&fragment, "oidc_error"),
-        Some(refusal::CLAIM_LINK_INVALID)
-    );
+    let used = ctx.app.start_oidc_claim(&token).await.unwrap_err();
+    assert_eq!(used.reason(), Some(refusal::CLAIM_LINK_INVALID));
 
     // Removing the provider removes its links but keeps the user.
     exec(&ctx, &admin, "mutation { deleteOidcProvider }".into()).await;
     let after = schema_exec(&ctx, "query { singleSignOnSignIn { displayName } }", None).await;
     assert!(after["data"]["singleSignOnSignIn"].is_null());
+}
+
+/// A signed-in session of a local user with a password.
+async fn local_session_user(
+    ctx: &TestContext,
+    admin: &scryer_domain::User,
+    name: &str,
+) -> scryer_domain::User {
+    let user = create_local_user(ctx, admin, name).await;
+    // A user an administrator made must pick a new password first; this
+    // one already has.
+    sqlx::query("UPDATE users SET password_change_required = 0 WHERE id = ?")
+        .bind(&user.id)
+        .execute(ctx.db.pool())
+        .await
+        .unwrap();
+    let login = schema_exec(
+        ctx,
+        &format!(
+            r#"mutation {{ login(input: {{ username: "{name}", password: "s3cr3t!!s3cr3t" }}) {{ token }} }}"#
+        ),
+        None,
+    )
+    .await;
+    assert_no_errors(&login);
+    let token = login["data"]["login"]["token"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    ctx.app
+        .identify_websocket_token_caller(&token)
+        .await
+        .unwrap()
+        .user
+}
+
+/// Link `user` to `subject` the way the profile page does: a ticket, the
+/// provider, then the code back from the same signed-in user.
+async fn link(ctx: &TestContext, idp: &Idp, user: &scryer_domain::User, subject: &str) {
+    let ticket = ctx.app.start_oidc_link(user).await.unwrap();
+    let back = callback(ctx, idp, OidcStartRequest::Ticket { ticket }, subject, None).await;
+    let code = back.get("oidc_link").expect("link code").to_string();
+    ctx.app.complete_oidc_link(user, &code).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_sign_in_code_works_only_in_the_browser_that_finished_signing_in() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    set_up(&ctx, &idp, false, "").await;
+
+    let back = sign_in_as(&ctx, &idp, SUBJECT, None).await;
+    let binding = back.binding.clone().expect("binding cookie");
+    assert_ne!(binding, back.code());
+    let without = complete_sign_in(&ctx, &back.code(), None, None).await;
+    assert_eq!(
+        reason_of(&without),
+        Some(refusal::SIGN_IN_OTHER_BROWSER),
+        "{without}"
+    );
+
+    let back = sign_in_as(&ctx, &idp, SUBJECT, None).await;
+    let other = complete_sign_in(&ctx, &back.code(), Some(&binding), None).await;
+    assert_eq!(
+        reason_of(&other),
+        Some(refusal::SIGN_IN_OTHER_BROWSER),
+        "{other}"
+    );
+
+    let back = sign_in_as(&ctx, &idp, SUBJECT, None).await;
+    let signed_in = complete_sign_in(&ctx, &back.code(), back.binding.as_deref(), None).await;
+    assert_no_errors(&signed_in);
+}
+
+#[tokio::test]
+async fn linking_is_written_only_for_the_user_who_started_it() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (admin, viewers) = set_up(&ctx, &idp, false, "").await;
+    let starter = local_session_user(&ctx, &admin, "linker-a").await;
+    let other = local_session_user(&ctx, &admin, "linker-b").await;
+
+    // The callback writes nothing: it hands a code to the profile page.
+    let ticket = ctx.app.start_oidc_link(&starter).await.unwrap();
+    let back = callback(
+        &ctx,
+        &idp,
+        OidcStartRequest::Ticket { ticket },
+        "subject-0005",
+        None,
+    )
+    .await;
+    assert_eq!(back.path, "/settings/profile");
+    assert!(back.binding.is_none());
+    let code = back.get("oidc_link").expect("link code").to_string();
+    assert!(oidc_links(&ctx, &admin, &starter.id).await.is_empty());
+
+    // Someone else who opens the address cannot finish it, and nothing is
+    // linked to either account; the code is used up.
+    let refused = ctx.app.complete_oidc_link(&other, &code).await.unwrap_err();
+    assert_eq!(refused.reason(), Some(refusal::CODE_INVALID));
+    assert!(oidc_links(&ctx, &admin, &starter.id).await.is_empty());
+    assert!(oidc_links(&ctx, &admin, &other.id).await.is_empty());
+    let reused = ctx
+        .app
+        .complete_oidc_link(&starter, &code)
+        .await
+        .unwrap_err();
+    assert_eq!(reused.reason(), Some(refusal::CODE_INVALID));
+
+    // The user who started it links, and signs in through the provider.
+    link(&ctx, &idp, &starter, "subject-0005").await;
+    let links = oidc_links(&ctx, &admin, &starter.id).await;
+    assert_eq!(links.len(), 1);
+    let signed_in = signed_in_user(&ctx, &idp, "subject-0005", Some(json!([PROVIDER_GROUP]))).await;
+    assert_eq!(signed_in.id, starter.id);
+    assert!(is_member(&ctx, &viewers, &starter.id).await);
+
+    // Unlinking removes the memberships the provider set with the link.
+    ctx.app
+        .unlink_external_account(&starter, &links[0])
+        .await
+        .unwrap();
+    assert!(oidc_links(&ctx, &admin, &starter.id).await.is_empty());
+    assert!(!is_member(&ctx, &viewers, &starter.id).await);
+}
+
+#[tokio::test]
+async fn a_claim_link_is_used_up_only_by_a_successful_link_and_expires() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (admin, _) = set_up(&ctx, &idp, false, "").await;
+    let taken = signed_in_user(&ctx, &idp, SUBJECT, Some(json!([]))).await;
+    let claimer = create_local_user(&ctx, &admin, "claimer-two").await;
+    let claim_token = |url: &str| {
+        url.strip_prefix("https://scryer.example.test/login#oidc_claim=")
+            .unwrap_or_else(|| panic!("{url}"))
+            .to_string()
+    };
+    let url = exec(
+        &ctx,
+        &admin,
+        format!(
+            r#"mutation {{ createOidcClaimLink(userId: "{}") {{ url }} }}"#,
+            claimer.id
+        ),
+    )
+    .await["createOidcClaimLink"]["url"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let token = claim_token(&url);
+
+    // A link that fails leaves the claim link usable.
+    let ticket = ctx.app.start_oidc_claim(&token).await.unwrap();
+    let back = callback(
+        &ctx,
+        &idp,
+        OidcStartRequest::Ticket { ticket },
+        SUBJECT,
+        None,
+    )
+    .await;
+    assert_eq!(
+        back.get("oidc_error"),
+        Some(refusal::IDENTITY_ALREADY_LINKED)
+    );
+    assert!(oidc_links(&ctx, &admin, &claimer.id).await.is_empty());
+    assert_eq!(oidc_links(&ctx, &admin, &taken.id).await.len(), 1);
+
+    let ticket = ctx.app.start_oidc_claim(&token).await.unwrap();
+    let back = callback(
+        &ctx,
+        &idp,
+        OidcStartRequest::Ticket { ticket },
+        "subject-0006",
+        None,
+    )
+    .await;
+    let signed_in = ctx
+        .app
+        .complete_oidc_sign_in(&back.code(), back.binding.as_deref())
+        .await
+        .unwrap();
+    assert_eq!(signed_in.user.id, claimer.id);
+    let used = ctx.app.start_oidc_claim(&token).await.unwrap_err();
+    assert_eq!(used.reason(), Some(refusal::CLAIM_LINK_INVALID));
+
+    // An expired link and an unknown token are refused the same way.
+    let late = create_local_user(&ctx, &admin, "claimer-three").await;
+    let url = exec(
+        &ctx,
+        &admin,
+        format!(
+            r#"mutation {{ createOidcClaimLink(userId: "{}") {{ url }} }}"#,
+            late.id
+        ),
+    )
+    .await["createOidcClaimLink"]["url"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let expired = sqlx::query("UPDATE oidc_claim_links SET expires_at = ? WHERE user_id = ?")
+        .bind("2000-01-01T00:00:00+00:00")
+        .bind(&late.id)
+        .execute(ctx.db.pool())
+        .await
+        .unwrap()
+        .rows_affected();
+    assert_eq!(expired, 1);
+    let refused = ctx
+        .app
+        .start_oidc_claim(&claim_token(&url))
+        .await
+        .unwrap_err();
+    assert_eq!(refused.reason(), Some(refusal::CLAIM_LINK_INVALID));
+    let unknown = ctx
+        .app
+        .start_oidc_claim("not-a-claim-token")
+        .await
+        .unwrap_err();
+    assert_eq!(unknown.reason(), Some(refusal::CLAIM_LINK_INVALID));
+}
+
+#[tokio::test]
+async fn confirming_with_the_provider_never_replaces_a_second_factor() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (admin, _) = set_up(&ctx, &idp, false, "").await;
+    let person = signed_in_user(&ctx, &idp, SUBJECT, None).await;
+    let other = signed_in_user(&ctx, &idp, "subject-0007", None).await;
+    let return_to = "/settings/security?tab=keys";
+
+    // Success: the code goes back to the page that asked, for this user.
+    assert!(ctx.app.oidc_step_up_offered(&person).await.unwrap());
+    let ticket = ctx
+        .app
+        .start_oidc_step_up(&person, Some(return_to))
+        .await
+        .unwrap();
+    let back = callback(
+        &ctx,
+        &idp,
+        OidcStartRequest::Ticket { ticket },
+        SUBJECT,
+        None,
+    )
+    .await;
+    assert_eq!(back.path, return_to);
+    let code = back.get("oidc_step_up").expect("step-up code").to_string();
+    ctx.app.complete_oidc_step_up(&person, &code).await.unwrap();
+
+    // Another Scryer user cannot use the code.
+    let ticket = ctx
+        .app
+        .start_oidc_step_up(&person, Some(return_to))
+        .await
+        .unwrap();
+    let back = callback(
+        &ctx,
+        &idp,
+        OidcStartRequest::Ticket { ticket },
+        SUBJECT,
+        None,
+    )
+    .await;
+    let code = back.get("oidc_step_up").expect("step-up code").to_string();
+    let refused = ctx
+        .app
+        .complete_oidc_step_up(&other, &code)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.reason(), Some(refusal::CODE_INVALID));
+
+    // Confirming as someone else at the provider is refused, and the
+    // refusal joins the page's own query.
+    let ticket = ctx
+        .app
+        .start_oidc_step_up(&person, Some(return_to))
+        .await
+        .unwrap();
+    let back = callback(
+        &ctx,
+        &idp,
+        OidcStartRequest::Ticket { ticket },
+        "subject-0007",
+        None,
+    )
+    .await;
+    assert_eq!(back.path, return_to);
+    assert_eq!(
+        back.get("oidc_error"),
+        Some(refusal::STEP_UP_SUBJECT_MISMATCH)
+    );
+
+    // A passkey takes over from the provider.
+    seed_test_passkey(&ctx, &other.id, "oidc-step-up-passkey").await;
+    let refused = ctx.app.start_oidc_step_up(&other, None).await.unwrap_err();
+    assert_eq!(refused.reason(), Some(refusal::STEP_UP_NOT_ALLOWED));
+    assert!(!ctx.app.oidc_step_up_offered(&other).await.unwrap());
+
+    // So does an authenticator, also one enrolled while a confirmation was
+    // already under way.
+    let ticket = ctx
+        .app
+        .start_oidc_step_up(&person, Some(return_to))
+        .await
+        .unwrap();
+    enroll_totp_for_test(&ctx, &person).await;
+    let back = callback(
+        &ctx,
+        &idp,
+        OidcStartRequest::Ticket { ticket },
+        SUBJECT,
+        None,
+    )
+    .await;
+    assert_eq!(back.get("oidc_error"), Some(refusal::STEP_UP_NOT_ALLOWED));
+    let refused = ctx.app.start_oidc_step_up(&person, None).await.unwrap_err();
+    assert_eq!(refused.reason(), Some(refusal::STEP_UP_NOT_ALLOWED));
+    assert!(!ctx.app.oidc_step_up_offered(&person).await.unwrap());
+
+    // And the provider's settings can ask for Scryer's own factor.
+    let plain = signed_in_user(&ctx, &idp, "subject-0008", None).await;
+    ctx.app.start_oidc_step_up(&plain, None).await.unwrap();
+    exec(
+        &ctx,
+        &admin,
+        format!(
+            "mutation {{ saveOidcProvider(input: {}) {{ id }} }}",
+            provider_input(&idp.issuer, true, "")
+        ),
+    )
+    .await;
+    let refused = ctx.app.start_oidc_step_up(&plain, None).await.unwrap_err();
+    assert_eq!(refused.reason(), Some(refusal::STEP_UP_NOT_ALLOWED));
+    assert!(!ctx.app.oidc_step_up_offered(&plain).await.unwrap());
+}
+
+#[tokio::test]
+async fn sign_in_refusals_and_group_claims() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (_, viewers) = set_up(&ctx, &idp, false, r#", requiredGroup: "scryer-allowed""#).await;
+
+    // The required group must be in the claim.
+    let back = sign_in_as(&ctx, &idp, SUBJECT, Some(json!([PROVIDER_GROUP]))).await;
+    assert_eq!(
+        back.get("oidc_error"),
+        Some(refusal::REQUIRED_GROUP_MISSING)
+    );
+    assert!(back.get("oidc_code").is_none());
+    let back = sign_in_as(&ctx, &idp, SUBJECT, None).await;
+    assert_eq!(
+        back.get("oidc_error"),
+        Some(refusal::REQUIRED_GROUP_MISSING)
+    );
+
+    let person = signed_in_user(
+        &ctx,
+        &idp,
+        SUBJECT,
+        Some(json!(["scryer-allowed", PROVIDER_GROUP])),
+    )
+    .await;
+    assert!(is_member(&ctx, &viewers, &person.id).await);
+
+    // Too many groups refuses the sign-in and changes nothing.
+    // One more than the 16,384 groups a claim may carry.
+    let many: Vec<String> = (0..=16_384).map(|index| format!("g{index}")).collect();
+    let back = sign_in_as(&ctx, &idp, SUBJECT, Some(json!(many))).await;
+    assert_eq!(back.get("oidc_error"), Some(refusal::GROUPS_CLAIM_TOO_MANY));
+    assert!(is_member(&ctx, &viewers, &person.id).await);
+
+    // A claim that is not a list of strings counts as missing, so the
+    // required group is not there either.
+    let back = sign_in_as(&ctx, &idp, SUBJECT, Some(json!({"scryer-allowed": true}))).await;
+    assert_eq!(
+        back.get("oidc_error"),
+        Some(refusal::REQUIRED_GROUP_MISSING)
+    );
+    assert!(is_member(&ctx, &viewers, &person.id).await);
+
+    // A disabled Scryer user cannot sign in through the provider.
+    sqlx::query("UPDATE users SET status = 'disabled' WHERE id = ?")
+        .bind(&person.id)
+        .execute(ctx.db.pool())
+        .await
+        .unwrap();
+    let back = sign_in_as(
+        &ctx,
+        &idp,
+        SUBJECT,
+        Some(json!(["scryer-allowed", PROVIDER_GROUP])),
+    )
+    .await;
+    assert_eq!(back.get("oidc_error"), Some(refusal::ACCOUNT_DISABLED));
+}
+
+#[tokio::test]
+async fn a_malformed_groups_claim_keeps_memberships() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (_, viewers) = set_up(&ctx, &idp, false, "").await;
+    let person = signed_in_user(&ctx, &idp, SUBJECT, Some(json!([PROVIDER_GROUP]))).await;
+    let back = sign_in_as(&ctx, &idp, SUBJECT, Some(json!([PROVIDER_GROUP, 7]))).await;
+    assert!(back.get("oidc_code").is_some(), "{:?}", back.params);
+    assert!(is_member(&ctx, &viewers, &person.id).await);
+}
+
+#[tokio::test]
+async fn a_provider_user_with_a_taken_name_gets_their_own_account() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (admin, _) = set_up(&ctx, &idp, false, "").await;
+    let local = create_local_user(&ctx, &admin, "synthetic").await;
+    let first = signed_in_user(&ctx, &idp, SUBJECT, None).await;
+    let second = signed_in_user(&ctx, &idp, "subject-0009", None).await;
+    assert_ne!(first.id, local.id);
+    assert_ne!(second.id, local.id);
+    assert_ne!(second.id, first.id);
+    assert_ne!(first.username, "synthetic");
+    assert_ne!(second.username, first.username);
+    assert!(oidc_links(&ctx, &admin, &local.id).await.is_empty());
+}
+
+#[tokio::test]
+async fn require_second_factor_stops_at_the_code_prompt() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (admin, _) = set_up(&ctx, &idp, false, "").await;
+    let person = signed_in_user(&ctx, &idp, SUBJECT, None).await;
+    let (_, recovery_code) = enroll_totp_for_test_credentials(&ctx, &person).await;
+    exec(
+        &ctx,
+        &admin,
+        format!(
+            "mutation {{ saveOidcProvider(input: {}) {{ id }} }}",
+            provider_input(&idp.issuer, true, "")
+        ),
+    )
+    .await;
+
+    let back = sign_in_as(&ctx, &idp, SUBJECT, None).await;
+    let prompt = complete_sign_in(&ctx, &back.code(), back.binding.as_deref(), None).await;
+    assert_eq!(
+        prompt["errors"][0]["extensions"]["code"].as_str(),
+        Some("MFA_STEP_UP_REQUIRED"),
+        "{prompt}"
+    );
+    assert_eq!(
+        prompt["errors"][0]["extensions"]["hasTotp"], true,
+        "{prompt}"
+    );
+    assert!(prompt["data"]["completeOidcSignIn"].is_null(), "{prompt}");
+
+    let back = sign_in_as(&ctx, &idp, SUBJECT, None).await;
+    let signed_in = complete_sign_in(
+        &ctx,
+        &back.code(),
+        back.binding.as_deref(),
+        Some(&recovery_code),
+    )
+    .await;
+    assert_no_errors(&signed_in);
+    assert_eq!(
+        signed_in["data"]["completeOidcSignIn"]["user"]["id"],
+        person.id.as_str()
+    );
+}
+
+#[tokio::test]
+async fn the_administrator_guard_holds_sign_in_unlink_and_issuer_changes() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (admin, _) = set_up(&ctx, &idp, false, "").await;
+    let admins = create_group(&ctx, &admin, "Admins", ADMIN_GROUP).await;
+    let full = scryer_domain::UserAuthorization::full_admin().app;
+    set_app_mask(&ctx, "group_id", &admins, full).await;
+
+    // A password user, linked, who is an administrator only through the
+    // provider's group.
+    let person = local_session_user(&ctx, &admin, "provider-admin").await;
+    link(&ctx, &idp, &person, "subject-0010").await;
+    let signed_in = signed_in_user(&ctx, &idp, "subject-0010", Some(json!([ADMIN_GROUP]))).await;
+    assert_eq!(signed_in.id, person.id);
+    assert!(is_member(&ctx, &admins, &person.id).await);
+    set_app_mask(
+        &ctx,
+        "user_id",
+        &admin.id,
+        scryer_domain::AppPermissionMask::from_permissions([
+            scryer_domain::AppPermission::ManageUsers,
+            scryer_domain::AppPermission::ManagePermissions,
+        ]),
+    )
+    .await;
+
+    // Losing the group at the provider would leave no administrator: the
+    // sign-in goes on and the membership stays.
+    let back = sign_in_as(&ctx, &idp, "subject-0010", Some(json!([]))).await;
+    assert!(back.get("oidc_code").is_some(), "{:?}", back.params);
+    assert!(is_member(&ctx, &admins, &person.id).await);
+
+    // Unlinking would take the membership with it, so it is refused.
+    let links = oidc_links(&ctx, &admin, &person.id).await;
+    assert_eq!(links.len(), 1);
+    let refused = ctx
+        .app
+        .unlink_external_account(&admin, &links[0])
+        .await
+        .unwrap_err();
+    assert_eq!(
+        refused.reason(),
+        Some(scryer_application::identity::refusal::LAST_ADMINISTRATOR)
+    );
+    assert_eq!(oidc_links(&ctx, &admin, &person.id).await.len(), 1);
+    assert!(is_member(&ctx, &admins, &person.id).await);
+
+    // So is a new issuer, which removes every link and provider membership.
+    let other_issuer = format!("{}/other/", idp.server.uri());
+    Mock::given(method("GET"))
+        .and(path("/other/.well-known/openid-configuration"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "issuer": other_issuer,
+            "authorization_endpoint": format!("{}/authorize", idp.server.uri()),
+            "token_endpoint": format!("{}/token", idp.server.uri()),
+            "jwks_uri": format!("{}/jwks", idp.server.uri()),
+            "response_types_supported": ["code"],
+            "subject_types_supported": ["public"],
+            "id_token_signing_alg_values_supported": ["ES256"],
+        })))
+        .mount(&idp.server)
+        .await;
+    let count = exec(
+        &ctx,
+        &admin,
+        "query { oidcSettings { linkedAccountCount } }".into(),
+    )
+    .await;
+    assert_eq!(count["oidcSettings"]["linkedAccountCount"], 1);
+    let save_other = format!(
+        "mutation {{ saveOidcProvider(input: {}) {{ issuer }} }}",
+        provider_input(&other_issuer, false, "")
+    );
+    let refused = schema_exec(&ctx, &save_other, Some(admin.clone())).await;
+    assert_eq!(
+        reason_of(&refused),
+        Some(scryer_application::identity::refusal::LAST_ADMINISTRATOR),
+        "{refused}"
+    );
+    assert_eq!(oidc_links(&ctx, &admin, &person.id).await.len(), 1);
+    let unchanged = exec(
+        &ctx,
+        &admin,
+        "query { oidcSettings { provider { issuer } } }".into(),
+    )
+    .await;
+    assert_eq!(
+        unchanged["oidcSettings"]["provider"]["issuer"],
+        idp.issuer.as_str()
+    );
+
+    // With another administrator, the new issuer is saved and the old
+    // issuer's people are unlinked.
+    set_app_mask(&ctx, "user_id", &admin.id, full).await;
+    exec(&ctx, &admin, save_other).await;
+    assert!(oidc_links(&ctx, &admin, &person.id).await.is_empty());
+    assert!(!is_member(&ctx, &admins, &person.id).await);
+    let count = exec(
+        &ctx,
+        &admin,
+        "query { oidcSettings { linkedAccountCount } }".into(),
+    )
+    .await;
+    assert_eq!(count["oidcSettings"]["linkedAccountCount"], 0);
 }

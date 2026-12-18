@@ -7,12 +7,14 @@ use scryer_application::{LoginVerificationMethod, LoginVerificationRequirement};
 use scryer_interface_core::{
     account_security_actor_from_ctx, actor_from_ctx, app_from_ctx, auth_runtime_from_ctx,
     default_persist_session_from_ctx, interactive_session_actor_from_ctx,
-    login_verification_required_gql_error, mfa_verification_from_ctx, persist_session_or_default,
-    require_config_app_permission, to_gql_error,
+    login_verification_required_gql_error, mfa_verification_from_ctx, oidc_code_binding_from_ctx,
+    persist_session_or_default, require_config_app_permission, to_gql_error,
 };
 use scryer_interface_media::types::*;
 
-use crate::mutation::{SessionIssue, login_mfa_enrollment_payload_from_user, login_payload_from_user};
+use crate::mutation::{
+    SessionIssue, login_mfa_enrollment_payload_from_user, login_payload_from_user,
+};
 
 fn from_oidc_provider(provider: OidcProviderRecord) -> OidcProviderPayload {
     OidcProviderPayload {
@@ -67,10 +69,27 @@ impl SingleSignOnQueries {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let provider = app.oidc_provider(&actor).await.map_err(to_gql_error)?;
+        let linked_account_count = if ctx.look_ahead().field("linkedAccountCount").exists() {
+            let count = app
+                .oidc_linked_account_count(&actor)
+                .await
+                .map_err(to_gql_error)?;
+            i32::try_from(count).unwrap_or(i32::MAX)
+        } else {
+            0
+        };
         Ok(OidcSettingsPayload {
             provider: provider.map(from_oidc_provider),
             callback_url: app.oidc_callback_url(),
+            linked_account_count,
         })
+    }
+
+    /// Whether a protected change can be confirmed by signing in again at the provider. False when the account has an authenticator or passkey, when the provider asks for Scryer's second factor, or when the account has no linked identity.
+    async fn oidc_step_up_offered(&self, ctx: &Context<'_>) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = interactive_session_actor_from_ctx(ctx)?;
+        app.oidc_step_up_offered(&actor).await.map_err(to_gql_error)
     }
 
     /// Where to send the browser to also sign out at the provider. Null unless this session signed in there and the provider offers sign-out.
@@ -86,7 +105,7 @@ pub struct SingleSignOnMutations;
 
 #[Object]
 impl SingleSignOnMutations {
-    /// Checks and saves the single sign-on provider. The provider's discovery document and keys must load. Requires the manage-users and manage-permissions permissions.
+    /// Checks and saves the single sign-on provider. The provider's discovery document and keys must load. A new issuer removes every account link and the memberships the provider set, and is refused when that would leave no administrator. Requires the manage-users and manage-permissions permissions.
     async fn save_oidc_provider(
         &self,
         ctx: &Context<'_>,
@@ -96,10 +115,13 @@ impl SingleSignOnMutations {
         let app = app_from_ctx(ctx)?;
         let actor =
             require_config_app_permission(ctx, scryer_domain::AppPermission::ManageUsers).await?;
-        app.save_oidc_provider(&actor, provider_input(input))
+        let form_login_enabled = auth_runtime_from_ctx(ctx)
+            .snapshot()
+            .effective_form_login_enabled;
+        app.save_oidc_provider(&actor, provider_input(input), form_login_enabled)
             .await
-        .map(from_oidc_provider)
-        .map_err(to_gql_error)
+            .map(from_oidc_provider)
+            .map_err(to_gql_error)
     }
 
     /// Loads the discovery document and signing keys of the provider these settings describe, without saving them, and reports the step that failed. A blank client secret uses the stored one.
@@ -180,11 +202,13 @@ impl SingleSignOnMutations {
         Ok(OidcClaimLinkPayload { url, expires_at })
     }
 
-    /// Trades the one-time code from the single sign-on callback for a session, asking for Scryer's second factor when the provider settings require it.
+    /// Trades the one-time code from the single sign-on callback for a session, asking for Scryer's second factor when the provider settings require it. Works only in the browser that finished signing in at the provider, which holds its binding cookie.
     async fn complete_oidc_sign_in(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "The callback's one-time code, an optional TOTP code, and session persistence.")]
+        #[graphql(
+            desc = "The callback's one-time code, an optional TOTP code, and session persistence."
+        )]
         input: CompleteOidcSignInInput,
     ) -> GqlResult<LoginPayload> {
         let app = app_from_ctx(ctx)?;
@@ -193,7 +217,7 @@ impl SingleSignOnMutations {
             default_persist_session_from_ctx(ctx),
         );
         let signed_in = app
-            .complete_oidc_sign_in(&input.code)
+            .complete_oidc_sign_in(&input.code, oidc_code_binding_from_ctx(ctx).as_deref())
             .await
             .map_err(to_gql_error)?;
         let user = signed_in.user;
@@ -241,6 +265,30 @@ impl SingleSignOnMutations {
                 ))
             }
         }
+    }
+
+    /// Trades the claim token from an administrator's claim link for a ticket for `/auth/oidc/start?ticket=`. The claim link is used up only once the identity is linked.
+    async fn start_oidc_claim(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The claim token from the link's fragment.")] token: String,
+    ) -> GqlResult<String> {
+        let app = app_from_ctx(ctx)?;
+        app.start_oidc_claim(&token).await.map_err(to_gql_error)
+    }
+
+    /// Links the signed-in account to the identity a linking sign-in at the provider found. Only the user who started the linking can complete it.
+    async fn complete_oidc_link(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The callback's one-time linking code.")] code: String,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = interactive_session_actor_from_ctx(ctx)?;
+        app.complete_oidc_link(&actor, &code)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
     }
 
     /// Returns a ticket for `/auth/oidc/start?ticket=` that links the signed-in account to an identity at the provider. Needs a fresh account-security check.

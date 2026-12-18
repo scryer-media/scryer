@@ -212,17 +212,38 @@ impl AppUseCase {
     /// Check and save the provider's settings. The provider's discovery
     /// document and keys must load with them, so a provider that cannot be
     /// reached is not saved.
+    ///
+    /// A new issuer is a different set of people: the links and the
+    /// memberships the provider set are removed first, under the
+    /// administrator guard, and a refusal there refuses the save.
     pub async fn save_oidc_provider(
         &self,
         actor: &User,
         input: OidcProviderInput,
+        form_login_enabled: bool,
     ) -> AppResult<OidcProviderRecord> {
         self.require_oidc_editor(actor).await?;
+        let existing = self.services.identity.oidc.get_provider().await?;
         let record = self.checked_oidc_record(input).await?;
         build_client(&record)?
             .check(SystemTime::now())
             .await
             .map_err(|error| protocol_refusal(&error))?;
+        if let Some(existing) = existing
+            && existing.id == record.id
+            && super::sign_in::link_issuer(&existing) != super::sign_in::link_issuer(&record)
+        {
+            self.apply_access_change(
+                Some(actor),
+                AccessChange::ChangeOidcIssuer {
+                    provider_id: record.id.clone(),
+                    issuer: record.issuer.clone(),
+                },
+                GuardRefusals::groups(),
+                form_login_enabled,
+            )
+            .await?;
+        }
         self.services.identity.oidc.save_provider(&record).await?;
         self.runtime.security.oidc.forget_provider();
         Ok(record)
@@ -304,7 +325,9 @@ impl AppUseCase {
                 .as_ref()
                 .map(|provider| provider.mappings.clone())
                 .unwrap_or_default(),
-            created_at: existing.as_ref().map_or(now, |provider| provider.created_at),
+            created_at: existing
+                .as_ref()
+                .map_or(now, |provider| provider.created_at),
             updated_at: now,
         };
         Ok(record)
@@ -469,6 +492,24 @@ impl AppUseCase {
         })
     }
 
+    /// How many accounts are linked to an identity at the provider: the
+    /// people who lose single sign-on when it is removed or its issuer
+    /// changes.
+    pub async fn oidc_linked_account_count(&self, actor: &User) -> AppResult<i64> {
+        self.require_app_permission(actor, AppPermission::ManageUsers)
+            .await?;
+        match self.services.identity.oidc.get_provider().await? {
+            Some(provider) => {
+                self.services
+                    .identity
+                    .oidc
+                    .count_linked_accounts(&provider.id)
+                    .await
+            }
+            None => Ok(0),
+        }
+    }
+
     /// Remove the provider with its links, mappings and the memberships it
     /// set. Manual memberships stay.
     pub async fn delete_oidc_provider(
@@ -495,9 +536,7 @@ impl AppUseCase {
 
     /// The enabled provider and its protocol client, built once per
     /// settings version.
-    pub(crate) async fn oidc_client(
-        &self,
-    ) -> AppResult<(OidcProviderRecord, Arc<OidcProvider>)> {
+    pub(crate) async fn oidc_client(&self) -> AppResult<(OidcProviderRecord, Arc<OidcProvider>)> {
         let provider = self
             .services
             .identity
@@ -553,6 +592,12 @@ mod tests {
             " Admins"
         );
         assert!(check_provider_group("   ", refusal::GROUP_MAPPING_INVALID).is_err());
-        assert!(check_provider_group(&"x".repeat(MAX_GROUP_LEN + 1), refusal::GROUP_MAPPING_INVALID).is_err());
+        assert!(
+            check_provider_group(
+                &"x".repeat(MAX_GROUP_LEN + 1),
+                refusal::GROUP_MAPPING_INVALID
+            )
+            .is_err()
+        );
     }
 }

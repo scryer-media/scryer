@@ -1205,29 +1205,14 @@ fn row_to_saved_filter(
     })
 }
 
-#[async_trait]
-impl UserExternalAccountRepository for UserStore {
-    async fn create(&self, account: UserExternalAccount) -> AppResult<UserExternalAccount> {
-        SqlRuntime::run_in_transaction(&self.datastore, "create_user_external_account", move |tx| {
-            let account = account.clone();
-            Box::pin(async move {
-                insert_external_account_tx(tx, &account).await?;
-                load_external_account_by_id_tx(tx, &account.id)
-                    .await?
-                    .ok_or_else(|| {
-                        AppError::not_found_reason(
-                            crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND,
-                            format!("external account {}", account.id),
-                        )
-                    })
-            })
-        })
-        .await
-    }
-
-    async fn create_or_get_by_provider_identity(
+impl UserStore {
+    /// Insert the link unless its identity is already linked, and return the
+    /// link that holds that identity. `oidc_issuer` is set exactly for a
+    /// single sign-on link.
+    async fn create_or_get_identity(
         &self,
         account: UserExternalAccount,
+        oidc_issuer: Option<String>,
     ) -> AppResult<UserExternalAccount> {
         if account
             .external_user_id
@@ -1244,8 +1229,15 @@ impl UserExternalAccountRepository for UserStore {
             "claim_user_external_account_provider_identity",
             move |tx| {
                 let account = account.clone();
+                let oidc_issuer = oidc_issuer.clone();
                 Box::pin(async move {
-                    if insert_external_account_if_provider_identity_absent_tx(tx, &account).await? {
+                    if insert_external_account_if_provider_identity_absent_tx(
+                        tx,
+                        &account,
+                        oidc_issuer.as_deref(),
+                    )
+                    .await?
+                    {
                         return load_external_account_by_id_tx(tx, &account.id)
                             .await?
                             .ok_or_else(|| {
@@ -1260,6 +1252,7 @@ impl UserExternalAccountRepository for UserStore {
                         tx,
                         &account.provider,
                         &account.connection_id,
+                        oidc_issuer.as_deref(),
                         account.external_user_id.as_deref().ok_or_else(|| {
                             AppError::validation_refused(
                                 crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_IDENTITY_REQUIRED,
@@ -1293,6 +1286,71 @@ impl UserExternalAccountRepository for UserStore {
             },
         )
         .await
+    }
+
+    /// Add the user, their own permissions and the link in one unit of work.
+    async fn create_auto_added(
+        &self,
+        user: User,
+        permissions: PermissionSet,
+        account: UserExternalAccount,
+        oidc_issuer: Option<String>,
+    ) -> AppResult<(User, UserExternalAccount)> {
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "create_auto_added_user_with_account",
+            move |tx| {
+                let user = user.clone();
+                let account = account.clone();
+                let permissions = permissions.clone();
+                let oidc_issuer = oidc_issuer.clone();
+                Box::pin(async move {
+                    insert_user_tx(tx, &user).await?;
+                    if !permissions.is_empty() {
+                        write_set_tx(tx, SetOwner::User(&user.id), &permissions).await?;
+                    }
+                    insert_external_account_tx(tx, &account, oidc_issuer.as_deref()).await?;
+                    let account = load_external_account_by_id_tx(tx, &account.id)
+                        .await?
+                        .ok_or_else(|| {
+                            AppError::not_found_reason(
+                                crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND,
+                                format!("external account {}", account.id),
+                            )
+                        })?;
+                    Ok((user, account))
+                })
+            },
+        )
+        .await
+    }
+}
+
+#[async_trait]
+impl UserExternalAccountRepository for UserStore {
+    async fn create(&self, account: UserExternalAccount) -> AppResult<UserExternalAccount> {
+        SqlRuntime::run_in_transaction(&self.datastore, "create_user_external_account", move |tx| {
+            let account = account.clone();
+            Box::pin(async move {
+                insert_external_account_tx(tx, &account, None).await?;
+                load_external_account_by_id_tx(tx, &account.id)
+                    .await?
+                    .ok_or_else(|| {
+                        AppError::not_found_reason(
+                            crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND,
+                            format!("external account {}", account.id),
+                        )
+                    })
+            })
+        })
+        .await
+    }
+
+    async fn create_or_get_by_provider_identity(
+        &self,
+        account: UserExternalAccount,
+    ) -> AppResult<UserExternalAccount> {
+        self.create_or_get_identity(account, None).await
     }
 
     async fn list_by_user_id(&self, user_id: &str) -> AppResult<Vec<UserExternalAccount>> {
@@ -1500,32 +1558,50 @@ impl UserExternalAccountRepository for UserStore {
         permissions: PermissionSet,
         account: UserExternalAccount,
     ) -> AppResult<(User, UserExternalAccount)> {
-        SqlRuntime::run_in_transaction(
-            &self.datastore,
-            "create_auto_added_user_with_account",
-            move |tx| {
-                let user = user.clone();
-                let account = account.clone();
-                let permissions = permissions.clone();
-                Box::pin(async move {
-                    insert_user_tx(tx, &user).await?;
-                    if !permissions.is_empty() {
-                        write_set_tx(tx, SetOwner::User(&user.id), &permissions).await?;
-                    }
-                    insert_external_account_tx(tx, &account).await?;
-                    let account = load_external_account_by_id_tx(tx, &account.id)
-                        .await?
-                        .ok_or_else(|| {
-                            AppError::not_found_reason(
-                                crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND,
-                                format!("external account {}", account.id),
-                            )
-                        })?;
-                    Ok((user, account))
-                })
-            },
+        self.create_auto_added(user, permissions, account, None)
+            .await
+    }
+
+    async fn get_by_oidc_identity(
+        &self,
+        provider_id: &str,
+        issuer: &str,
+        subject: &str,
+    ) -> AppResult<Option<UserExternalAccount>> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT id, user_id, provider, COALESCE(connection_id, oidc_provider_id) AS connection_id, external_user_id, username,
+                    display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
+               FROM user_external_accounts
+              WHERE oidc_provider_id = {} AND oidc_issuer = {} AND external_user_id = {}",
+            &[
+                SqlArg::Text(provider_id.to_string()),
+                SqlArg::Text(issuer.to_string()),
+                SqlArg::Text(subject.to_string()),
+            ],
         )
-        .await
+        .await?;
+        row.as_ref().map(row_to_external_account).transpose()
+    }
+
+    async fn create_or_get_by_oidc_identity(
+        &self,
+        account: UserExternalAccount,
+        issuer: &str,
+    ) -> AppResult<UserExternalAccount> {
+        self.create_or_get_identity(account, Some(issuer.to_string()))
+            .await
+    }
+
+    async fn create_auto_added_user_with_oidc_identity(
+        &self,
+        user: User,
+        permissions: PermissionSet,
+        account: UserExternalAccount,
+        issuer: &str,
+    ) -> AppResult<(User, UserExternalAccount)> {
+        self.create_auto_added(user, permissions, account, Some(issuer.to_string()))
+            .await
     }
 
     async fn delete(&self, id: &str) -> AppResult<()> {
@@ -2207,22 +2283,31 @@ async fn load_external_account_by_provider_identity_tx(
     tx: &mut SqlTx<'_>,
     provider: &ExternalAccountProvider,
     connection_id: &str,
+    oidc_issuer: Option<&str>,
     external_user_id: &str,
 ) -> AppResult<Option<UserExternalAccount>> {
+    let mut args = vec![
+        SqlArg::Text(provider.as_str().to_string()),
+        SqlArg::Text(connection_id.to_string()),
+        SqlArg::Text(external_user_id.to_string()),
+    ];
+    let issuer_filter = match oidc_issuer {
+        Some(issuer) => {
+            args.push(SqlArg::Text(issuer.to_string()));
+            " AND oidc_issuer = {}"
+        }
+        None => "",
+    };
     let row = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
         &format!(
             "SELECT id, user_id, provider, COALESCE(connection_id, oidc_provider_id) AS connection_id, external_user_id, username,
                     display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
                FROM user_external_accounts
-              WHERE provider = {{}} AND {} = {{}} AND external_user_id = {{}}",
+              WHERE provider = {{}} AND {} = {{}} AND external_user_id = {{}}{issuer_filter}",
             owner_column(provider)
         ),
-        &[
-            SqlArg::Text(provider.as_str().to_string()),
-            SqlArg::Text(connection_id.to_string()),
-            SqlArg::Text(external_user_id.to_string()),
-        ],
+        &args,
     )
     .await?;
     row.as_ref().map(row_to_external_account).transpose()
@@ -2256,19 +2341,22 @@ async fn load_external_account_by_user_binding_tx(
 async fn insert_external_account_tx(
     tx: &mut SqlTx<'_>,
     account: &UserExternalAccount,
+    oidc_issuer: Option<&str>,
 ) -> AppResult<()> {
     tx.execute(
         "INSERT INTO user_external_accounts (
-             id, user_id, provider, connection_id, oidc_provider_id, external_user_id, username,
-             display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
+             id, user_id, provider, connection_id, oidc_provider_id, oidc_issuer, external_user_id,
+             username, display_name, avatar_url, status, verified_at, last_login_at, created_at,
+             updated_at
           )
-          VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
+          VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
         &[
             SqlArg::Text(account.id.clone()),
             SqlArg::Text(account.user_id.clone()),
             SqlArg::Text(account.provider.as_str().to_string()),
             connection_arg(account),
             oidc_provider_arg(account),
+            SqlArg::OptText(oidc_issuer.map(str::to_string)),
             SqlArg::OptText(account.external_user_id.clone()),
             SqlArg::Text(account.username.clone()),
             SqlArg::OptText(account.display_name.clone()),
@@ -2287,14 +2375,16 @@ async fn insert_external_account_tx(
 async fn insert_external_account_if_provider_identity_absent_tx(
     tx: &mut SqlTx<'_>,
     account: &UserExternalAccount,
+    oidc_issuer: Option<&str>,
 ) -> AppResult<bool> {
     let rows = tx
         .execute(
             "INSERT INTO user_external_accounts (
-                 id, user_id, provider, connection_id, oidc_provider_id, external_user_id, username,
-                 display_name, avatar_url, status, verified_at, last_login_at, created_at, updated_at
+                 id, user_id, provider, connection_id, oidc_provider_id, oidc_issuer, external_user_id,
+                 username, display_name, avatar_url, status, verified_at, last_login_at, created_at,
+                 updated_at
               )
-              VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+              VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
               ON CONFLICT DO NOTHING",
             &[
                 SqlArg::Text(account.id.clone()),
@@ -2302,6 +2392,7 @@ async fn insert_external_account_if_provider_identity_absent_tx(
                 SqlArg::Text(account.provider.as_str().to_string()),
                 connection_arg(account),
                 oidc_provider_arg(account),
+                SqlArg::OptText(oidc_issuer.map(str::to_string)),
                 SqlArg::OptText(account.external_user_id.clone()),
                 SqlArg::Text(account.username.clone()),
                 SqlArg::OptText(account.display_name.clone()),
@@ -2632,6 +2723,7 @@ mod tests {
                 provider TEXT NOT NULL,
                 connection_id TEXT,
                 oidc_provider_id TEXT,
+                oidc_issuer TEXT,
                 external_user_id TEXT,
                 username TEXT NOT NULL,
                 display_name TEXT,
