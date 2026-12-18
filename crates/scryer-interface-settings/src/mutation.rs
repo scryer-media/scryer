@@ -482,7 +482,8 @@ pub(crate) async fn login_payload_from_user(
         .load_user_for_auth_payload(&user)
         .await
         .map_err(to_gql_error)?;
-    let password_change_required = user.password_change_required;
+    let password_change_required = user.password_change_required
+        && !scryer_application::identity::signed_in_with_single_sign_on(&user);
     let token = if password_change_required {
         app.issue_password_change_required_token(
             &user,

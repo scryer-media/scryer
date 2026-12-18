@@ -987,6 +987,68 @@ async fn a_claim_link_is_used_up_only_by_a_successful_link_and_expires() {
 }
 
 #[tokio::test]
+async fn single_sign_on_does_not_ask_to_replace_a_temporary_password() {
+    let ctx = TestContext::new().await;
+    let idp = Idp::start().await;
+    let (admin, _) = set_up(&ctx, &idp, false, "").await;
+    // An administrator made this account with a password of their choosing,
+    // which whoever signs in with it must replace.
+    let claimer = create_local_user(&ctx, &admin, "temporary-password").await;
+    assert!(claimer.password_change_required);
+    let url = exec(
+        &ctx,
+        &admin,
+        format!(
+            r#"mutation {{ createOidcClaimLink(userId: "{}") {{ url }} }}"#,
+            claimer.id
+        ),
+    )
+    .await["createOidcClaimLink"]["url"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let token = url
+        .strip_prefix("https://scryer.example.test/login#oidc_claim=")
+        .unwrap_or_else(|| panic!("{url}"));
+    let ticket = ctx.app.start_oidc_claim(token).await.unwrap();
+    let back = callback(
+        &ctx,
+        &idp,
+        OidcStartRequest::Ticket { ticket },
+        "subject-0009",
+        None,
+    )
+    .await;
+
+    // Signing in at the provider never typed that password: the session is
+    // a full one, and the password still waits to be replaced.
+    let request = async_graphql::Request::new(format!(
+        r#"mutation {{ completeOidcSignIn(input: {{ code: "{}" }}) {{ token passwordChangeRequired }} }}"#,
+        back.code()
+    ))
+    .data(scryer_interface::context::RequestOidcCodeBinding(
+        back.binding.clone(),
+    ));
+    let login = serde_json::to_value(ctx.schema.execute(request).await).unwrap();
+    assert_no_errors(&login);
+    let payload = &login["data"]["completeOidcSignIn"];
+    assert_eq!(payload["passwordChangeRequired"], json!(false), "{login}");
+    let caller = ctx
+        .app
+        .identify_websocket_token_caller(payload["token"].as_str().unwrap())
+        .await
+        .unwrap();
+    assert_eq!(caller.user.id, claimer.id);
+    let stored = ctx
+        .app
+        .get_user(&admin, &claimer.id)
+        .await
+        .unwrap()
+        .expect("user");
+    assert!(stored.password_change_required);
+}
+
+#[tokio::test]
 async fn confirming_with_the_provider_never_replaces_a_second_factor() {
     let ctx = TestContext::new().await;
     let idp = Idp::start().await;

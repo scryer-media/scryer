@@ -30,6 +30,7 @@ use scryer_domain::{
 
 use crate::{AppError, AppResult, AppUseCase};
 
+pub use callers::signed_in_with_single_sign_on;
 pub use callers::{
     AdmittedKey, CallerCredential, CallerRequestFacts, IdentifiedCaller, OAuthAuthorizer,
     OAuthAuthorizerCredential, OAuthAuthorizerRefusal, is_api_key_credential,

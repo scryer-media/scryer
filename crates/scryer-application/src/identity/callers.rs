@@ -400,6 +400,14 @@ pub(crate) fn single_sign_on_person(user: &mut User) {
     ));
 }
 
+/// Whether this person's session comes from a sign-in at the single
+/// sign-on provider. Such a session never typed the account's password, so
+/// a temporary password waiting to be replaced does not hold it up; the
+/// replacement is asked for when that password is next used to sign in.
+pub fn signed_in_with_single_sign_on(user: &User) -> bool {
+    user.caller().authentication == CallerAuthentication::SingleSignOnSession
+}
+
 /// Where the person behind this caller signed in, for a session issued to
 /// them. A re-issued session keeps it.
 pub(crate) fn session_sign_in_of(user: &User) -> SessionSignIn {
