@@ -59,6 +59,10 @@ export function isHostlessDownloadClientType(value: string): boolean {
 /// whose descriptor says it works through folders on Scryer's host. Such a
 /// client shows no Host, Port, URL Base or SSL, and a save neither requires
 /// nor sends them.
+///
+/// A plugin's `hostFsRequired` is read as "works through host folders and has
+/// no server address". A plugin that needs both host folders and a server
+/// address must not set it.
 export function isHostlessDownloadClient(
   clientType: string,
   options: readonly DownloadClientTypeOption[],
