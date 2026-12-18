@@ -1406,6 +1406,7 @@ impl AppUseCase {
                     .available()
                     .cloned(),
                 replaceable_paths,
+                cleaner: download_cleaner(self, &settings, &language),
             },
         )
         .await;
@@ -1747,6 +1748,24 @@ fn read_subtitle_sync_settings(settings: &AppSubtitleSettings) -> SubtitleSyncSe
 /// What an automatic sync aligns against besides the audio: the best other
 /// recorded subtitle of the video, or else the video's own text subtitle
 /// track.
+/// The cleanup plugin for a download in `language`, when the operator turned
+/// on cleaning downloads and a plugin has rules for it.
+fn download_cleaner(
+    app: &AppUseCase,
+    settings: &AppSubtitleSettings,
+    language: &str,
+) -> Option<Arc<dyn crate::SubtitleProviderClient>> {
+    if !settings.clean_downloaded_subtitles {
+        return None;
+    }
+    let language = crate::subtitles::normalize_subtitle_language_code(language)?;
+    app.services
+        .integrations
+        .subtitle_plugin_provider
+        .available()?
+        .text_cleanup_client(&language)
+}
+
 /// Whether subtitle stream `ordinal` of the media file is a text track of a
 /// Matroska file, which the sync can read as a reference.
 pub(crate) fn is_embedded_text_reference(media_file: &TitleMediaFile, ordinal: usize) -> bool {
@@ -3060,6 +3079,7 @@ async fn search_automatic_subtitles_for_file(
                     .available()
                     .cloned(),
                 replaceable_paths,
+                cleaner: download_cleaner(app, &settings, &best.language),
             },
         )
         .await;
@@ -3820,6 +3840,7 @@ async fn upgrade_subtitle_download(
                 .available()
                 .cloned(),
             replaceable_paths: Vec::new(),
+            cleaner: download_cleaner(app, &settings, &best.language),
         },
     )
     .await;

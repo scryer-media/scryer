@@ -89,6 +89,7 @@ impl UpgradeFixture {
                     count_embedded_image_subtitles: None,
                     upgrade_enabled: Some(on),
                     upgrade_window_days: None,
+                    clean_downloaded_subtitles: None,
                 },
             )
             .await

@@ -67,6 +67,7 @@ fn from_subtitle_settings(
         count_embedded_image_subtitles: settings.count_embedded_image_subtitles,
         upgrade_enabled: settings.upgrade_enabled,
         upgrade_window_days: settings.upgrade_window_days,
+        clean_downloaded_subtitles: settings.clean_downloaded_subtitles,
     }
 }
 

@@ -23,6 +23,9 @@ pub struct SubtitleDownloadSelection {
     /// other file already at the destination is left alone and the download is
     /// refused with `SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED`.
     pub replaceable_paths: Vec<PathBuf>,
+    /// A plugin with cleanup rules for the language. Set when the operator
+    /// turned on cleaning downloads: an SRT is cleaned before it is written.
+    pub cleaner: Option<Arc<dyn crate::SubtitleProviderClient>>,
 }
 
 impl std::fmt::Debug for SubtitleDownloadSelection {
@@ -35,6 +38,7 @@ impl std::fmt::Debug for SubtitleDownloadSelection {
             .field("community_episode", &self.community_episode)
             .field("archive_provider", &self.archive_provider.is_some())
             .field("replaceable_paths", &self.replaceable_paths)
+            .field("cleaner", &self.cleaner.is_some())
             .finish()
     }
 }
@@ -216,8 +220,9 @@ pub(crate) async fn fetch_subtitle_file(
     provider: &dyn SubtitleProvider,
     provider_file_id: &str,
     language: &str,
-    selection: SubtitleDownloadSelection,
+    mut selection: SubtitleDownloadSelection,
 ) -> Result<(String, SubtitleFile), SubtitleDownloadFailure> {
+    let cleaner = selection.cleaner.take();
     let language = normalize_language(language)
         .map_err(SubtitleDownloadFailure::at(SubtitleDownloadStage::Save))?;
     let downloaded = provider
@@ -253,7 +258,49 @@ pub(crate) async fn fetch_subtitle_file(
         );
         file.content = utf8;
     }
+    if let Some(cleaner) = cleaner {
+        file = clean_downloaded(cleaner.as_ref(), &language, file).await;
+    }
     Ok((language, file))
+}
+
+/// Runs a downloaded SRT through `cleaner`. A failed or empty cleanup keeps
+/// the subtitle as downloaded: cleaning is an improvement, never a reason to
+/// lose a download.
+async fn clean_downloaded(
+    cleaner: &dyn crate::SubtitleProviderClient,
+    language: &str,
+    file: SubtitleFile,
+) -> SubtitleFile {
+    if !file.format.eq_ignore_ascii_case("srt") {
+        return file;
+    }
+    let request = crate::SubtitleCleanupInput {
+        content: file.content.clone(),
+        format: file.format.clone(),
+        language: language.to_string(),
+        source: crate::SubtitleCleanupOrigin::Download,
+    };
+    match cleaner.cleanup(&request).await {
+        Ok(cleaned)
+            if !cleaned.content.is_empty() && cleaned.format.eq_ignore_ascii_case("srt") =>
+        {
+            tracing::debug!(
+                language,
+                changes = cleaned.changes,
+                "cleaned downloaded subtitle"
+            );
+            SubtitleFile {
+                content: cleaned.content,
+                ..file
+            }
+        }
+        Ok(_) => file,
+        Err(error) => {
+            tracing::warn!(language, %error, "subtitle cleanup failed; keeping the download as is");
+            file
+        }
+    }
 }
 
 fn save_subtitle_file(
@@ -310,6 +357,69 @@ fn save_subtitle_file(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct FakeCleaner {
+        fail: bool,
+    }
+
+    #[async_trait::async_trait]
+    impl crate::SubtitleProviderClient for FakeCleaner {
+        async fn search(
+            &self,
+            _query: &crate::subtitles::SubtitleQuery,
+        ) -> AppResult<Vec<crate::subtitles::SubtitleMatch>> {
+            unreachable!("not searched")
+        }
+        async fn download(&self, _id: &str) -> AppResult<SubtitleFile> {
+            unreachable!("not downloaded")
+        }
+        async fn validate_connection(&self) -> AppResult<crate::SubtitleProviderValidationResult> {
+            unreachable!("not validated")
+        }
+        async fn cleanup(
+            &self,
+            request: &crate::SubtitleCleanupInput,
+        ) -> AppResult<crate::SubtitleCleanupOutput> {
+            assert_eq!(request.source, crate::SubtitleCleanupOrigin::Download);
+            if self.fail {
+                return Err(AppError::Repository("synthetic cleanup failure".into()));
+            }
+            let text = String::from_utf8(request.content.clone()).unwrap();
+            Ok(crate::SubtitleCleanupOutput {
+                content: text.replace("Iike", "like").into_bytes(),
+                format: request.format.clone(),
+                changes: 1,
+            })
+        }
+        fn name(&self) -> &str {
+            "fake-cleaner"
+        }
+    }
+
+    fn srt(text: &str, format: &str) -> SubtitleFile {
+        SubtitleFile {
+            content: format!("1\n00:00:01,000 --> 00:00:02,000\n{text}\n").into_bytes(),
+            format: format.into(),
+            filename: None,
+            content_type: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn downloads_are_cleaned_and_a_failed_cleanup_keeps_the_download() {
+        let cleaned =
+            clean_downloaded(&FakeCleaner { fail: false }, "eng", srt("I Iike it", "srt")).await;
+        assert_eq!(cleaned.content, srt("I like it", "srt").content);
+
+        let kept =
+            clean_downloaded(&FakeCleaner { fail: true }, "eng", srt("I Iike it", "srt")).await;
+        assert_eq!(kept.content, srt("I Iike it", "srt").content);
+
+        // Only SRT is handed to cleanup.
+        let ass =
+            clean_downloaded(&FakeCleaner { fail: false }, "eng", srt("I Iike it", "ass")).await;
+        assert_eq!(ass.content, srt("I Iike it", "ass").content);
+    }
     #[cfg(feature = "runtime-archives")]
     use crate::subtitles::{SubtitleMatch, SubtitleQuery};
     #[cfg(feature = "runtime-archives")]

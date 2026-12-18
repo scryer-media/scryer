@@ -1620,6 +1620,15 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
             SettingDefinitionSeed {
                 category: "subtitles".into(),
                 scope: "system".into(),
+                key_name: "subtitles.clean_downloaded_subtitles".into(),
+                data_type: "boolean".into(),
+                default_value_json: "false".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "subtitles".into(),
+                scope: "system".into(),
                 key_name: "subtitles.upgrade_window_days".into(),
                 data_type: "number".into(),
                 default_value_json: "7".into(),

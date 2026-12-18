@@ -154,6 +154,9 @@ pub struct SubtitleSettingsPayload {
     /// Days after its download during which such a subtitle is searched
     /// again, 1 to 30.
     pub upgrade_window_days: i32,
+    /// Whether downloaded text subtitles go through an installed plugin's
+    /// cleanup rules before they are written. Off by default.
+    pub clean_downloaded_subtitles: bool,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -2134,6 +2137,9 @@ pub struct UpdateSubtitleSettingsInput {
     /// Days after a download during which it is searched again, 1 to 30.
     /// Omitted keeps the saved value.
     pub upgrade_window_days: Option<i32>,
+    /// Whether downloaded text subtitles are cleaned before they are
+    /// written. Omitted keeps the saved value.
+    pub clean_downloaded_subtitles: Option<bool>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
