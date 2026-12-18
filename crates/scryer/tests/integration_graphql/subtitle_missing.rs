@@ -351,6 +351,34 @@ async fn a_rename_and_a_library_move_reach_the_list_through_followed_events() {
     );
 }
 
+fn synthetic_download(
+    id: &str,
+    title_id: &str,
+    file_id: &str,
+    path: &str,
+) -> scryer_domain::SubtitleDownload {
+    scryer_domain::SubtitleDownload {
+        id: id.to_string(),
+        media_file_id: file_id.to_string(),
+        title_id: title_id.to_string(),
+        episode_id: None,
+        source_kind: scryer_domain::ExternalSubtitleSourceKind::Downloaded,
+        language: "eng".to_string(),
+        provider: Some("synthetic".to_string()),
+        provider_file_id: Some(format!("{id}-file")),
+        file_path: path.to_string(),
+        score: Some(90),
+        hearing_impaired: false,
+        forced: false,
+        ai_translated: false,
+        machine_translated: false,
+        uploader: None,
+        release_info: None,
+        synced: false,
+        downloaded_at: Utc::now().to_rfc3339(),
+    }
+}
+
 async fn upgrade_rows(ctx: &TestContext) -> Vec<String> {
     sqlx::query_scalar("SELECT subtitle_download_id FROM subtitle_upgrades ORDER BY 1")
         .fetch_all(ctx.db.pool())
@@ -518,4 +546,169 @@ async fn the_wanted_page_pages_monitored_files_by_library_and_title() {
             .unwrap(),
         0
     );
+}
+
+/// Runs one operation as `user`, with `file` as the `$file` upload when given.
+async fn subtitle_tool_exec(
+    ctx: &TestContext,
+    user: &User,
+    query: &str,
+    mut variables: Value,
+    file: Option<(&str, &[u8])>,
+) -> Value {
+    if file.is_some() {
+        // As in a multipart request, the upload fills a variable sent as null.
+        variables["file"] = Value::Null;
+    }
+    let mut request = async_graphql::Request::new(query)
+        .variables(async_graphql::Variables::from_json(variables))
+        .data(user.clone());
+    if let Some((filename, content)) = file {
+        request.set_upload(
+            "variables.file",
+            async_graphql::UploadValue {
+                filename: filename.to_string(),
+                content_type: None,
+                content: content.to_vec().into(),
+            },
+        );
+    }
+    serde_json::to_value(ctx.schema.execute(request).await).expect("serialize gql response")
+}
+
+#[tokio::test]
+async fn subtitle_tools_upload_and_preview_through_the_schema() {
+    let ctx = TestContext::new().await;
+    let media_root = tempfile::tempdir().expect("media root tempdir");
+    let folder = media_root.path().join("Tool Fixture (2024)");
+    std::fs::create_dir_all(&folder).unwrap();
+    let video = folder.join("Tool Fixture.mkv");
+    std::fs::write(&video, b"synthetic video").unwrap();
+    let title = create_catalog_title(
+        &ctx,
+        "Tool Fixture",
+        MediaFacet::Movie,
+        vec![ExternalId::new("tmdb", "77002")],
+        vec![],
+        true,
+    )
+    .await;
+    let file_id = ctx
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: video.to_string_lossy().into_owned(),
+            size_bytes: 15,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let admin = User::new_admin("subtitle-tools-admin");
+    let upload = "mutation($input: UploadSubtitleInput!, $file: Upload!) {
+        uploadSubtitle(input: $input, file: $file) { externalSubtitleId language filePath } }";
+    let srt = b"1\n00:00:01,000 --> 00:00:02,000\nSynthetic line\n";
+
+    let body = subtitle_tool_exec(
+        &ctx,
+        &admin,
+        upload,
+        json!({"input": {"mediaFileId": file_id, "language": "en"}}),
+        Some(("Tool Fixture.srt", srt)),
+    )
+    .await;
+    assert!(body["errors"].is_null(), "{body}");
+    let saved = &body["data"]["uploadSubtitle"];
+    let subtitle_id = saved["externalSubtitleId"].as_str().unwrap().to_string();
+    let saved_path = std::path::PathBuf::from(saved["filePath"].as_str().unwrap());
+    assert_eq!(saved_path.parent(), Some(folder.as_path()));
+    assert_eq!(std::fs::read(&saved_path).unwrap(), srt);
+
+    let again = subtitle_tool_exec(
+        &ctx,
+        &admin,
+        upload,
+        json!({"input": {"mediaFileId": file_id, "language": "en"}}),
+        Some(("Other.srt", b"1\n00:00:05,000 --> 00:00:06,000\nOther\n")),
+    )
+    .await;
+    assert_eq!(
+        again["errors"][0]["extensions"]["reason"], "SUBTITLES_UPLOAD_DESTINATION_TAKEN",
+        "{again}"
+    );
+    assert_eq!(
+        std::fs::read(&saved_path).unwrap(),
+        srt,
+        "the first upload stays"
+    );
+
+    let preview = subtitle_tool_exec(
+        &ctx,
+        &admin,
+        "query($id: ID!) { subtitlePreview(externalSubtitleId: $id) { format text truncated shiftedCues } }",
+        json!({"id": subtitle_id}),
+        None,
+    )
+    .await;
+    assert!(preview["errors"].is_null(), "{preview}");
+    assert_eq!(preview["data"]["subtitlePreview"]["format"], "srt");
+    assert_eq!(
+        preview["data"]["subtitlePreview"]["text"],
+        String::from_utf8_lossy(srt).as_ref()
+    );
+    assert!(preview["data"]["subtitlePreview"]["shiftedCues"].is_null());
+
+    let shift = "query($id: ID!, $offset: Int!) {
+        subtitleShiftPreview(externalSubtitleId: $id, offsetMs: $offset) { text shiftedCues } }";
+    let shifted = subtitle_tool_exec(
+        &ctx,
+        &admin,
+        shift,
+        json!({"id": subtitle_id, "offset": 1500}),
+        None,
+    )
+    .await;
+    assert!(shifted["errors"].is_null(), "{shifted}");
+    assert_eq!(shifted["data"]["subtitleShiftPreview"]["shiftedCues"], 1);
+    assert_eq!(
+        shifted["data"]["subtitleShiftPreview"]["text"],
+        "1\n00:00:02,500 --> 00:00:03,500\nSynthetic line\n"
+    );
+    assert_eq!(
+        std::fs::read(&saved_path).unwrap(),
+        srt,
+        "a preview writes nothing"
+    );
+
+    let too_far = subtitle_tool_exec(
+        &ctx,
+        &admin,
+        shift,
+        json!({"id": subtitle_id, "offset": 36_000_001}),
+        None,
+    )
+    .await;
+    assert_eq!(
+        too_far["errors"][0]["extensions"]["reason"], "SUBTITLES_SHIFT_OUT_OF_RANGE",
+        "{too_far}"
+    );
+
+    let resync = subtitle_tool_exec(
+        &ctx,
+        &admin,
+        "query($input: SubtitleResyncInput!) { subtitleResyncPreview(input: $input) { aligned } }",
+        json!({"input": {"externalSubtitleId": subtitle_id, "referenceSubtitleId": subtitle_id}}),
+        None,
+    )
+    .await;
+    assert_eq!(
+        resync["errors"][0]["extensions"]["reason"], "SUBTITLES_RESYNC_REFERENCE_INVALID",
+        "{resync}"
+    );
+
+    let mut names: Vec<String> = std::fs::read_dir(&folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names.len(), 2, "only the video and the upload: {names:?}");
 }

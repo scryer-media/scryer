@@ -347,6 +347,57 @@ impl SubtitleMutations {
         })
     }
 
+    /// Save an uploaded subtitle beside a media file. It is saved under
+    /// Scryer's subtitle name for its language and flags, never replaces a
+    /// file, and is never replaced by an upgrade. Accepts SRT, ASS, SSA and
+    /// WebVTT up to 8 MiB.
+    async fn upload_subtitle(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Media file, language and flags of the subtitle.")]
+        input: crate::types::UploadSubtitleInput,
+        #[graphql(desc = "The subtitle file, through GraphQL multipart upload.")]
+        file: async_graphql::Upload,
+    ) -> GqlResult<crate::types::UploadSubtitlePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let upload = file.value(ctx).map_err(|_| {
+            to_gql_error(AppError::validation_refused(
+                scryer_application::error_reasons::subtitles::UPLOAD_UNREADABLE,
+                "the upload could not be read",
+            ))
+        })?;
+        // The request body, this file included, is already held in memory by
+        // the GraphQL layer (bounded by the route's body limit). Refuse an
+        // oversized file before copying it.
+        if upload.content.len() > scryer_application::subtitles::manual::MAX_MANUAL_SUBTITLE_BYTES {
+            return Err(to_gql_error(AppError::validation_refused(
+                scryer_application::error_reasons::subtitles::UPLOAD_TOO_LARGE,
+                "the subtitle is larger than the upload limit",
+            )));
+        }
+        let record = app
+            .upload_subtitle(
+                &actor,
+                scryer_application::subtitles::manual::UploadSubtitleRequest {
+                    media_file_id: input.media_file_id.to_string(),
+                    language: input.language,
+                    forced: input.forced,
+                    hearing_impaired: input.hearing_impaired,
+                    file_name: upload.filename,
+                    content: upload.content.to_vec(),
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(crate::types::UploadSubtitlePayload {
+            external_subtitle_id: record.id.into(),
+            media_file_id: record.media_file_id.into(),
+            language: record.language,
+            file_path: record.file_path,
+        })
+    }
+
     /// Delete an external subtitle file and its tracked record.
     async fn delete_external_subtitle(
         &self,

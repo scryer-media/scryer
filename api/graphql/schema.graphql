@@ -25100,6 +25100,22 @@ type MutationRoot {
 		input: DownloadSubtitleInput!
 	): DownloadSubtitlePayload!
 	"""
+	Save an uploaded subtitle beside a media file. It is saved under
+	Scryer's subtitle name for its language and flags, never replaces a
+	file, and is never replaced by an upgrade. Accepts SRT, ASS, SSA and
+	WebVTT up to 8 MiB.
+	"""
+	uploadSubtitle(
+		"""
+		Media file, language and flags of the subtitle.
+		"""
+		input: UploadSubtitleInput!,
+		"""
+		The subtitle file, through GraphQL multipart upload.
+		"""
+		file: Upload!
+	): UploadSubtitlePayload!
+	"""
 	Delete an external subtitle file and its tracked record.
 	"""
 	deleteExternalSubtitle(
@@ -30277,6 +30293,40 @@ type QueryRoot {
 		"""
 		externalSubtitleId: ID!
 	): DeletePreviewPayload!
+	"""
+	Read an external subtitle's text. Needs Manage Subtitles on its library.
+	"""
+	subtitlePreview(
+		"""
+		External subtitle to read.
+		"""
+		externalSubtitleId: ID!
+	): SubtitleTextPreviewPayload!
+	"""
+	Work out an external subtitle with every cue moved by an offset,
+	without changing the file. Needs Manage Subtitles on its library.
+	"""
+	subtitleShiftPreview(
+		"""
+		External subtitle to shift.
+		"""
+		externalSubtitleId: ID!,
+		"""
+		Milliseconds to move every cue; negative is earlier. At most ten hours either way.
+		"""
+		offsetMs: Int!
+	): SubtitleTextPreviewPayload!
+	"""
+	Re-sync an external subtitle against a chosen audio track or subtitle
+	and return the result, without changing the file. Needs the subtitle
+	sync plugin and Manage Subtitles on the subtitle's library.
+	"""
+	subtitleResyncPreview(
+		"""
+		Subtitle and what to align it against.
+		"""
+		input: SubtitleResyncInput!
+	): SubtitleResyncPreviewPayload!
 	"""
 	Fetch one wanted item by ID, returning null when it is absent or inaccessible.
 	"""
@@ -38144,6 +38194,57 @@ type SubtitleProviderConfigPayload {
 }
 
 """
+What to re-sync an external subtitle against. With no audio stream and no
+reference, the default audio track is used. The sync engine tries the
+audio first and the reference subtitle when the audio does not align.
+"""
+input SubtitleResyncInput {
+	"""
+	External subtitle to re-sync.
+	"""
+	externalSubtitleId: ID!
+	"""
+	Position in the media file's `audioStreams`; the stream needs a language.
+	"""
+	audioStream: Int
+	"""
+	Another external subtitle of the same media file to align against.
+	"""
+	referenceSubtitleId: ID
+	"""
+	Position in the media file's `subtitleStreams`: a text track of a
+	Matroska file to align against. Not with `referenceSubtitleId`.
+	"""
+	embeddedSubtitleStream: Int
+}
+
+"""
+A re-sync worked out by the sync engine. Nothing is written.
+"""
+type SubtitleResyncPreviewPayload {
+	"""
+	External subtitle that was aligned.
+	"""
+	externalSubtitleId: ID!
+	"""
+	Whether the engine found a new timing.
+	"""
+	aligned: Boolean!
+	"""
+	Offset the engine found, in milliseconds.
+	"""
+	offsetMs: Int!
+	"""
+	Why the engine left the timing alone, such as `weak_alignment`.
+	"""
+	skippedReason: String
+	"""
+	The re-timed subtitle when the engine aligned it.
+	"""
+	preview: SubtitleTextPreviewPayload
+}
+
+"""
 Reports one subtitle search: what was searched, what the caller may search
 next, and the provider matches found.
 """
@@ -38348,6 +38449,37 @@ type SubtitleStreamDetailPayload {
 	Whether the subtitle is the default stream.
 	"""
 	default: Boolean!
+}
+
+"""
+The text of an external subtitle, or of a timing change worked out for
+it. Nothing is written.
+"""
+type SubtitleTextPreviewPayload {
+	"""
+	External subtitle the text belongs to.
+	"""
+	externalSubtitleId: ID!
+	"""
+	File extension, lower case.
+	"""
+	format: String!
+	"""
+	Size of the text in bytes before it was cut.
+	"""
+	sizeBytes: Int!
+	"""
+	The text, cut to 256 KiB.
+	"""
+	text: String!
+	"""
+	Whether the text was cut.
+	"""
+	truncated: Boolean!
+	"""
+	Cues a shift moved; null for a plain preview.
+	"""
+	shiftedCues: Int
 }
 
 """
@@ -46833,6 +46965,51 @@ input UpdateVerificationSettingsInput {
 A multipart file upload
 """
 scalar Upload
+
+"""
+A subtitle to save beside a media file. The file goes in the `file`
+upload; it is saved under Scryer's subtitle name and never replaces a file.
+"""
+input UploadSubtitleInput {
+	"""
+	Media file the subtitle belongs to.
+	"""
+	mediaFileId: ID!
+	"""
+	Subtitle language code.
+	"""
+	language: String!
+	"""
+	Whether the subtitle is forced.
+	"""
+	forced: Boolean! = false
+	"""
+	Whether the subtitle is for hearing-impaired viewers.
+	"""
+	hearingImpaired: Boolean! = false
+}
+
+"""
+An uploaded subtitle as saved and recorded.
+"""
+type UploadSubtitlePayload {
+	"""
+	External subtitle record ID.
+	"""
+	externalSubtitleId: ID!
+	"""
+	Media file the subtitle belongs to.
+	"""
+	mediaFileId: ID!
+	"""
+	Normalized language code.
+	"""
+	language: String!
+	"""
+	Where the subtitle was saved.
+	"""
+	filePath: String!
+}
 
 """
 Account origin used for login and authorization behavior.
