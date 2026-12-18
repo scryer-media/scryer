@@ -2486,7 +2486,7 @@ async fn advanced_title_awaiting_a_second_season(
             .await
             .expect("create season collection");
         shows
-            .set_collections_monitored(&[collection.id.clone()], season == "1")
+            .set_collections_monitored(std::slice::from_ref(&collection.id), season == "1")
             .await
             .unwrap();
         season_ids.push(collection.id);
@@ -2516,7 +2516,7 @@ async fn advanced_title_awaiting_a_second_season(
             .await
             .expect("create episode");
         shows
-            .set_episodes_monitored(&[episode.id.clone()], monitored)
+            .set_episodes_monitored(std::slice::from_ref(&episode.id), monitored)
             .await
             .unwrap();
         episode_ids.push(episode.id);

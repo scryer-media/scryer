@@ -24126,7 +24126,7 @@ async fn a_download_let_go_during_a_paged_sweep_is_swept_next_time() {
         let source = ClientJobLocator::new(
             Some(fixture.client_id.as_str()),
             "nzbget",
-            &format!("fixture-filler-{index}"),
+            format!("fixture-filler-{index}"),
         );
         fixture
             .download_submissions

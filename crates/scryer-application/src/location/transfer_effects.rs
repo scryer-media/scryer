@@ -576,16 +576,14 @@ mod tests {
         .expect("series → anime converts");
 
         assert!(settings_named(&conversion, "monitor_specials").is_none());
-        for key in ["filler_policy"] {
-            let setting =
-                settings_named(&conversion, key).unwrap_or_else(|| panic!("{key} is enumerated"));
-            assert_eq!(setting.disposition, SettingDisposition::ChangesMeaning);
-            assert!(
-                setting.detail.contains("takes effect"),
-                "{key}: {}",
-                setting.detail
-            );
-        }
+        let setting =
+            settings_named(&conversion, "filler_policy").expect("filler_policy is enumerated");
+        assert_eq!(setting.disposition, SettingDisposition::ChangesMeaning);
+        assert!(
+            setting.detail.contains("takes effect"),
+            "filler_policy: {}",
+            setting.detail
+        );
         assert!(settings_named(&conversion, "recap_policy").is_none());
     }
 
