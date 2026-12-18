@@ -1,5 +1,5 @@
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
-// State and data for the Indexers › Search pane (spec 0002, WP4).
+// State and data for the Indexers › Search pane.
 // The search itself is the existing interactive-release-search job: one start,
 // one poll loop, one cancel. Everything the pane shows on top of it — facets,
 // sorting, the advanced limits and the retry merge — is derived here from the

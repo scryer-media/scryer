@@ -776,7 +776,7 @@ impl AppServicesBuilder {
         integrations.media_server_playback_probe,
         Arc<dyn crate::ports::MediaServerPlaybackProbe>
     );
-    // ── Media-server watch signals (RFC 137 §7.3, WP-M) ─────────────────────
+    // ── Media-server watch signals ──────────────────────────────────────────
     app_services_builder_setter!(
         with_media_server_signal_source,
         integrations.media_server_signal_source,

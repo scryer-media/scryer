@@ -1,8 +1,8 @@
-//! Live playback observation across configured media servers (RFC 137 §9.10).
+//! Live playback observation across configured media servers.
 //!
 //! One [`MediaServerPlaybackProbe`] implementation that fans out over every
 //! **enabled** media-server connection and asks each one what it is streaming
-//! right now. These are the cheap server-local session endpoints the RFC names:
+//! right now. These are the cheap server-local session endpoints:
 //! Plex `/status/sessions`, Jellyfin and Emby `/Sessions`.
 //!
 //! Each playing session is reported as what it plays, normalized by the same

@@ -822,7 +822,7 @@ async fn execute_resolved_episode_import(
         crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck
     );
 
-    // **The one import decision** (design §3). Subject, landed score, truth
+    // **The one import decision**. Subject, landed score, truth
     // verdict and admission all live in `decide_import`; what is left here is
     // carrying out its plan.
     let decision_input = crate::import_decide::ImportDecisionInput {

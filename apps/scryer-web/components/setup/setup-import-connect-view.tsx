@@ -32,7 +32,7 @@ interface SetupImportConnectViewProps {
 
 interface KindColumn {
   kind: ImportInstanceKind;
-  /** Brand-ish heading accent for the product column (design spec §3). */
+  /** Brand-ish heading accent for the product column. */
   /** Literal brand product name (acceptable per task — these are brand names). */
   productName: string;
   urlPlaceholder: string;
@@ -125,7 +125,7 @@ export function SetupImportConnectView({
               data-slot="import-connect-column"
               data-kind={column.kind}
             >
-              {/* Column header — product logo + name (design spec §3). */}
+              {/* Column header — product logo + name. */}
               <div className="flex flex-col items-center gap-2.5 text-center">
                 <img
                   src={productLogoUrl(column.kind) ?? undefined}

@@ -5700,8 +5700,7 @@ pub trait UserExternalAccountRepository: Send + Sync {
         username: &str,
     ) -> AppResult<Option<scryer_domain::UserExternalAccount>>;
     /// Every verified link on one connection: the participant set for
-    /// media-server signal sync (RFC 137, "Participant sets and multi-user
-    /// identity").
+    /// media-server signal sync.
     ///
     /// "Verified" is all three of active status, a recorded `verified_at`, and
     /// a non-empty `external_user_id` — a pending or disabled link, or one
@@ -7556,8 +7555,8 @@ pub struct IndexerSearchLearningContext {
     /// convergence cursor sets it from the target's recency lane (hot → high,
     /// cold → low). Rides the Auto-only background search path into the
     /// scheduler candidate's `ExpectedValueHint`; RSS and interactive searches
-    /// leave it `None`, which resolves to the neutral value. Plan 112 owns how
-    /// the scheduler acts on the resulting value under quota pressure.
+    /// leave it `None`, which resolves to the neutral value. The scheduler owns
+    /// how it acts on the resulting value under quota pressure.
     pub background_value: Option<f64>,
     /// Whether this pass may be served from the persisted search-candidate
     /// corpus instead of firing the indexer.
@@ -17323,7 +17322,7 @@ pub trait MediaServerPlaybackProbe: Send + Sync {
     async fn active_playback(&self) -> AppResult<PlaybackActivitySnapshot>;
 }
 
-// ── Media-server watch signals (RFC 137 section 7.3) ────────────────────────
+// ── Media-server watch signals ──────────────────────────────────────────────
 
 /// One played item exactly as a provider reported it, before any Scryer
 /// identity is attached.

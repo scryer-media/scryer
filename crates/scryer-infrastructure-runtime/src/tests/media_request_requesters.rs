@@ -1,5 +1,5 @@
 //! Round-trips for the batched requester lookup the lifecycle `requested`
-//! facts read (RFC 137 section 8).
+//! facts read.
 //!
 //! The invariant under test is that a title is a key in the result exactly when
 //! a media request created it: the facts builder reads key presence, not list

@@ -22,7 +22,7 @@ pub(crate) mod media_server_playback {
     pub(crate) use scryer_infrastructure_identity::media_server_playback::*;
 }
 
-/// Provider adapters for media-server watch signals (RFC 137 §7.3, WP-M).
+/// Provider adapters for media-server watch signals.
 pub(crate) mod media_server_signals {
     pub(crate) use scryer_infrastructure_identity::media_server_signals::*;
 }

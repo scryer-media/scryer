@@ -23613,7 +23613,7 @@ async fn a_route_in_use_by_a_solver_cannot_be_disabled_or_deleted() {
         .expect("an unused route can be deleted");
 }
 
-/// WP2: a non-anime series pinned to TVDB's alternate order imports a grabbed
+/// A non-anime series pinned to TVDB's alternate order imports a grabbed
 /// double episode onto the official numbers the bridge maps it to, not onto the
 /// literal numbers in the release name.
 #[tokio::test]

@@ -1,10 +1,10 @@
-//! Media-server watch signals (RFC 137 §7.3, WP-M).
+//! Media-server watch signals.
 //!
 //! Two layers are covered here:
 //!
 //! * the pure identity mapping — movie by TMDB id, episode by series plus
 //!   season/episode numbers, and every case that must stay *unmapped* rather
-//!   than be guessed onto a subject (RFC identity-mapping rule 4);
+//!   than be guessed onto a subject (identity-mapping rule 4);
 //! * the sweep itself — that a participant's failure does not blank their
 //!   stored history, that a disabled connection is recorded as disabled, and
 //!   that unmapped observations are still written.
@@ -165,7 +165,7 @@ fn a_movie_maps_through_its_tmdb_id() {
 
 #[test]
 fn a_movie_never_maps_onto_a_series_that_shares_the_id() {
-    // Facet is part of RFC identity-mapping rule 3, not an afterthought.
+    // Facet is part of identity-mapping rule 3, not an afterthought.
     let index = title_index(vec![("tmdb", "603", "title-series", MediaFacet::Series)]);
     let subject = resolve_subject(
         &played_movie("jf-movie-1", "603"),
@@ -1098,7 +1098,7 @@ async fn a_clean_sweep_clears_its_connections_live_reach() {
 }
 #[tokio::test]
 async fn an_unmapped_observation_is_retained_with_no_subject() {
-    // RFC identity-mapping rule 4: retained, never guessed onto a subject.
+    // Identity-mapping rule 4: retained, never guessed onto a subject.
     // With no external id at all, nothing proves the movie is not a Scryer
     // title the server failed to identify, so the read is incomplete.
     let mut unidentified = played_movie("jf-movie-unknown", "999999");

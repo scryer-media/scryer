@@ -1522,7 +1522,7 @@ impl AppUseCase {
     /// against it.
     ///
     /// A compile failure returns before a single candidate is touched. That is
-    /// the hold the RFC asks for: a rule that cannot be evaluated must preserve
+    /// the required hold: a rule that cannot be evaluated must preserve
     /// the membership it already established rather than cancel it.
     async fn reconcile_lifecycle_rule(
         &self,

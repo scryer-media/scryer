@@ -816,7 +816,7 @@ pub(super) enum DiscoveryRailOrder {
     Legacy,
 }
 
-/// Per-rail composition counters (WP7). These are the numbers that make a bad
+/// Per-rail composition counters. These are the numbers that make a bad
 /// rail diagnosable from a log line instead of a database session: how much of
 /// what shipped was backed by a real relation edge, how much was carried by
 /// ratings alone, what the rail's medium mix came out as, and how many

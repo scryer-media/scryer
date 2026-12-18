@@ -15,7 +15,7 @@ use crate::runtime_backing::PreopenSpec;
 /// Provisional default memory cap for an archive instance: 1 GiB.
 ///
 /// Open question: the real sizing driver is solid-RAR dictionaries;
-/// WP2's benchmark against the real fixture finalises this. Operator-overridable
+/// a benchmark against the real fixture finalises this. Operator-overridable
 /// via `PluginInstanceSpec::memory_max_bytes`.
 pub(crate) const DEFAULT_ARCHIVE_MEMORY_CAP_BYTES: usize = 1024 * 1024 * 1024;
 

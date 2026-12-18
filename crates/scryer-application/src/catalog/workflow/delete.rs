@@ -364,8 +364,8 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Lifecycle-policy variant of [`Self::delete_title`] with files on disk
-    /// (RFC 137 §9.6). The same fresh-manifest fingerprint check applies; the
+    /// Lifecycle-policy variant of [`Self::delete_title`] with files on disk.
+    /// The same fresh-manifest fingerprint check applies; the
     /// human typed confirmation is replaced by the typed policy authorization,
     /// and the actor recorded on the logical cleanup is the system actor the
     /// action handler runs as. Only the lifecycle action executor calls this.

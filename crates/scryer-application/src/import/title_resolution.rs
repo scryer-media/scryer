@@ -296,7 +296,7 @@ impl MonitoredTitleMatcher {
         Ok(title_with_index_names(title, names))
     }
 
-    /// Pillar A tier 0: the subset of `keys` that at least one *other* library
+    /// Tier 0: the subset of `keys` that at least one *other* library
     /// title (monitored or not — an unmonitored collider is still a collider)
     /// also claims, compared on the year-stripped shape so `X` collides with
     /// `X <year>`.

@@ -927,7 +927,7 @@ pub(crate) mod tests {
         assert_eq!(tunnel_spec(&config).expect("spec").port, 22);
     }
 
-    /// The engine replaces WP4's fail-closed stub: a tunnel now resolves to a
+    /// The engine replaces the earlier fail-closed stub: a tunnel now resolves to a
     /// loopback SOCKS5 front, and `socks5h` is what makes names resolve on the
     /// far side of it.
     #[test]

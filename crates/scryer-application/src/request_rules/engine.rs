@@ -16,8 +16,8 @@
 //! One engine per library multiplies compile cost and memory by the library
 //! count for a filter that touches one field. Threading it through
 //! `EvalContext` would put a host authorization concern inside the policy
-//! runtime, where the request family deliberately has none (`EvalContext = ()`,
-//! WP2 report §9.4). Discarding out-of-scope votes costs one map lookup per
+//! runtime, where the request family deliberately has none (`EvalContext = ()`).
+//! Discarding out-of-scope votes costs one map lookup per
 //! rule, is impossible to get subtly wrong, and keeps the scope readable in the
 //! trace: an out-of-scope rule simply does not appear.
 //!

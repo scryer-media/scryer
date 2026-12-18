@@ -1640,7 +1640,7 @@ impl AppUseCase {
     ///
     /// A finite lease is created **dormant**: the window measures how long the
     /// requester keeps the media, and it starts at the title's first import,
-    /// not at the approval (WP6a's activation). A forever request is a keep,
+    /// not at the approval. A forever request is a keep,
     /// created active, because there is no clock to start.
     ///
     /// Returns a message when something failed. The approval is never rolled

@@ -16,10 +16,10 @@ use crate::app_usecase_discovery::QualityProfileLookup;
 use crate::quality_profile::QualityProfileCriteria;
 use scryer_domain::{IndexerConfig, Title};
 
-/// Per-tick evaluation cost ceiling for the convergence cursor (§D3): how many
+/// Per-tick evaluation cost ceiling for the convergence cursor: how many
 /// scopes the cursor may *evaluate* per cycle (coverage lookup, routing resolve,
 /// fingerprint compute). Sized above the scheduler's realistic per-tick
-/// admission capacity so plan-112 backpressure — never this count — is what
+/// admission capacity so the scheduler's backpressure — never this count — is what
 /// paces actual requests.
 pub(crate) const ACQUISITION_LONG_TAIL_BACKFILL_MAX_SCOPES_PER_CYCLE_KEY: &str =
     "acquisition.long_tail_backfill_max_scopes_per_cycle";
@@ -57,7 +57,7 @@ impl AppUseCase {
 }
 
 /// System-settings key persisting the cold-lane rotation position across
-/// cycles and restarts (§D3: the cursor is keyed on the last-considered
+/// cycles and restarts (the cursor is keyed on the last-considered
 /// scope_key, not a numeric offset, so it survives target-set changes).
 pub(crate) const BACKGROUND_ACQUISITION_RESUME_AFTER_KEY: &str =
     "acquisition.convergence_resume_after";
@@ -199,7 +199,7 @@ impl AppUseCase {
 const QUOTA_EXHAUSTED_REMAINING_FRACTION: f64 = 0.01;
 
 /// Per-cycle view of which scheduler hosts/accounts can take background work
-/// right now, derived from the plan-112 snapshot. A stale quota observation
+/// right now, derived from the scheduler snapshot. A stale quota observation
 /// counts as available so a wedged probe can never starve the lane. This is a
 /// *pre-skip* only — admission stays entirely the scheduler's inside the
 /// search; the cursor just declines to spend evaluation budget on scopes whose
@@ -334,7 +334,7 @@ impl AppUseCase {
             .collect()
     }
 
-    /// The persisted cold-lane rotation position (§D3), if any.
+    /// The persisted cold-lane rotation position, if any.
     pub(crate) async fn background_acquisition_resume_position(&self) -> Option<String> {
         self.acquisition_cursor_position(BACKGROUND_ACQUISITION_RESUME_AFTER_KEY)
             .await
@@ -1509,12 +1509,12 @@ impl AppUseCase {
     }
 
     /// Record convergence coverage for a search of `subject`. A search is a
-    /// search (§D5): background, interactive, and season-pack searches all
+    /// search: background, interactive, and season-pack searches all
     /// record coverage, since any of them proves what the indexer's catalog
     /// holds for this scope. Records **only the indexers that actually fired a
     /// query and returned a response** (`fired_indexer_ids`, from the augmented
     /// search return) intersected with the scope's routed set — never a routed
-    /// indexer the scheduler deferred/skipped or whose query errored (§D2). An
+    /// indexer the scheduler deferred/skipped or whose query errored. An
     /// empty response still counts: "no results" is coverage. A no-op when the
     /// scope is not a convergence unit or when nothing fired. Best-effort: a
     /// failed write is logged, never propagated, so it can never break the
@@ -2281,7 +2281,7 @@ mod tests {
     /// existed. Any future criteria field has to clear both.
     ///
     /// The constant has been re-pinned twice, both times for a deliberate change
-    /// to what is hashed: the SHA-256 → BLAKE3 switch (plan 149), and the
+    /// to what is hashed: the SHA-256 → BLAKE3 switch, and the
     /// narrowing of the hash input from the whole `QualityProfileCriteria` to the
     /// acceptance-only [`AcceptanceCriteria`] projection. Those are the only
     /// reasons it may ever change: a moved value with the hash input unchanged is

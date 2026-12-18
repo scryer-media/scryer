@@ -5036,7 +5036,7 @@ impl ExternalIdentityVerifier for NullExternalIdentityVerifier {
     }
 }
 
-// ── Lifecycle safety probes (RFC 137 §9.10, WP-G) ─────────────────────────
+// ── Lifecycle safety probes ───────────────────────────────────────────────
 
 /// Playback probe for an assembly with no media-server integration.
 ///

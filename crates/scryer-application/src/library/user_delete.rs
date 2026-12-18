@@ -19,7 +19,7 @@ pub(crate) const DELETE_TYPED_CONFIRMATION_VALUE: &str = "DELETE";
 const DELETE_TYPED_CONFIRMATION_PROMPT: &str = "Type DELETE to confirm this large delete.";
 const BULK_DELETE_PREVIEW_CONCURRENCY: usize = 4;
 
-/// What authorized a file deletion past the large-delete guard (RFC 137 §9.6).
+/// What authorized a file deletion past the large-delete guard.
 ///
 /// A human confirms a large delete by typing the confirmation value; a
 /// lifecycle policy instead presents a typed authorization naming the arming
@@ -1076,8 +1076,8 @@ impl AppUseCase {
         apply_delete_manifest(&manifest).await
     }
 
-    /// Lifecycle-policy variant of [`Self::execute_delete_title_files`]
-    /// (RFC 137 section 9.6): the deletion carries a typed authorization naming
+    /// Lifecycle-policy variant of [`Self::execute_delete_title_files`]:
+    /// the deletion carries a typed authorization naming
     /// the rule, candidate, and revision that authorized it, in place of the
     /// typed confirmation a human would give. Everything else — the fresh
     /// manifest, the fingerprint check, root availability — is identical.
@@ -1962,7 +1962,7 @@ impl AppUseCase {
                         ));
                     }
                 }
-                // RFC 137 §9.6: a policy deletion never synthesizes the human
+                // A policy deletion never synthesizes the human
                 // confirmation; the typed authorization it carries — arming
                 // record, candidate, revision — stands in for it, and is logged
                 // so the audit trail names what authorized a large delete.

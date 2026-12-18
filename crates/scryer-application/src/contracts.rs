@@ -253,8 +253,8 @@ impl DownloadSubmission {
     ///
     /// `TrackedDownloadService` persists an orphan, title-less row with no
     /// release metadata for an admitted client job Scryer did not submit, so its
-    /// tracked state survives a restart. Plan 147 classifies exactly that shape
-    /// ("an empty `title_id` and no source metadata") as a tracking stub, not a
+    /// tracked state survives a restart. Exactly that shape ("an empty
+    /// `title_id` and no source metadata") is a tracking stub, not a
     /// submission: recording it must leave the job's canonical download a
     /// `foreign_observation`. Any release metadata — an interactive orphan grab —
     /// or an assigned title makes the row a real submission.

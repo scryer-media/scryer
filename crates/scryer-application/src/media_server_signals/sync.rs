@@ -1,4 +1,4 @@
-//! Scheduled media-server signal synchronization (RFC 137 sections 4.4, 7.3).
+//! Scheduled media-server signal synchronization.
 //!
 //! One pass over every Jellyfin, Emby, and Plex connection. Per connection: resolve the
 //! participant set, read each participant's played items through the adapter,
@@ -784,8 +784,7 @@ impl AppUseCase {
             .map_err(|error| store_failure("could not store audience plays", error))
     }
 
-    /// The participant set: verified linked accounts on this connection
-    /// (RFC 137, "Participant sets and multi-user identity").
+    /// The participant set: verified linked accounts on this connection.
     async fn signal_participants(
         &self,
         provider: ExternalAccountProvider,

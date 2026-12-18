@@ -1,4 +1,4 @@
-//! Dual-dialect storage for media-server watch signals (RFC 137 section 7.3).
+//! Dual-dialect storage for media-server watch signals.
 //!
 //! Three tables: the normalized per-user observations, the roster of links a
 //! sweep read them through, and one sync-state row per connection. Two more

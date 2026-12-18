@@ -2203,7 +2203,7 @@ fn decide_release_match(
         }
     }
 
-    // Sonarr collision conservatism (Pillar A3): when the same bare key resolves
+    // Sonarr collision conservatism: when the same bare key resolves
     // to two different library titles and nothing disambiguates them, the
     // release names neither show. Assigning by score or title-id tiebreak is how
     // the wrong show gets the grab, so skip the release entirely.
@@ -4086,7 +4086,7 @@ impl AppUseCase {
             } else {
                 // For movies: the monitored title is a target while it has no
                 // primary file or sits below cutoff. Availability gates active
-                // grabs the same way the derived movie target set does (§D1).
+                // grabs the same way the derived movie target set does.
                 if super::targets::movie_availability_decision_for_title(
                     &title,
                     &availability_settings,
@@ -4330,7 +4330,7 @@ impl AppUseCase {
         })
     }
 
-    /// Process RSS releases matched to a movie title. Target-ness (§D5) is the
+    /// Process RSS releases matched to a movie title. Target-ness is the
     /// monitored title being missing or below cutoff; the state row, if any,
     /// only supplies upgrade/pause state.
     #[expect(
@@ -4388,7 +4388,7 @@ impl AppUseCase {
                     continue;
                 }
             };
-            // A user pause is honored even against a monitored missing scope (§D5).
+            // A user pause is honored even against a monitored missing scope.
             if wanted.status == AcquisitionScopeStatus::Paused {
                 continue;
             }
@@ -4698,7 +4698,7 @@ impl AppUseCase {
             let Some(episode_record) = episodes_by_id.get(episode_id).cloned() else {
                 continue;
             };
-            // Target-ness (§D5): the episode and its owning collection must be
+            // Target-ness: the episode and its owning collection must be
             // monitored. Missing vs below-cutoff vs satisfied is decided by the
             // cutoff/upgrade gate in `try_grab_rss_release`. The state row is
             // optional and, when present, only supplies upgrade/pause state.
@@ -4827,7 +4827,7 @@ impl AppUseCase {
     }
 
     /// Whether a monitored episode scope is a live RSS target: the episode and
-    /// Whether an episode scope is a monitorable RSS target (§D5): the episode
+    /// Whether an episode scope is a monitorable RSS target: the episode
     /// and its owning collection are monitored. Missing vs below-cutoff vs
     /// satisfied is decided downstream — the cutoff early-return inside
     /// `try_grab_rss_release` is authoritative for "satisfied → skip", so a
@@ -4881,7 +4881,7 @@ impl AppUseCase {
         }
     }
 
-    /// Evaluate one multi-episode/season pack once at pack granularity (§D5 #3).
+    /// Evaluate one multi-episode/season pack once at pack granularity.
     /// A pack is a target when ≥1 monitored member episode is missing or below
     /// cutoff and it is not dominated (every member already has a file scoring at
     /// least the pack). The grab anchors to one monitored member's state row and
@@ -4962,7 +4962,7 @@ impl AppUseCase {
 
         // Parse the pack at title level (no episode anchor): anchoring to a
         // single member would re-classify a season pack as that one episode and
-        // collapse the pack scope to a single-episode submission (§D5 #3).
+        // collapse the pack scope to a single-episode submission.
         let pack_parse_context = build_release_parse_context(title, None, None, Some(category));
         let season = anchor
             .season_number
@@ -5034,7 +5034,7 @@ impl AppUseCase {
         .await;
     }
 
-    /// Process RSS releases matched to series-owned movies. Target-ness (§D5) is
+    /// Process RSS releases matched to series-owned movies. Target-ness is
     /// a monitored link that is missing or below cutoff; the state row, if any,
     /// only supplies upgrade/pause state.
     #[expect(
@@ -5108,7 +5108,7 @@ impl AppUseCase {
         };
 
         for link in links {
-            // Target-ness (§D5): a monitored link. Missing vs below-cutoff vs
+            // Target-ness: a monitored link. Missing vs below-cutoff vs
             // satisfied is decided by the cutoff/upgrade gate downstream.
             if !is_target(&link) || following.contains(&link.id) {
                 continue;
@@ -5418,7 +5418,7 @@ impl AppUseCase {
             }
         };
         // The scope is a genuine target from here on, so its ledger row exists
-        // before the first anchored write (§D5). An existing row's id is reused;
+        // before the first anchored write. An existing row's id is reused;
         // an unpersisted view is materialized.
         match self
             .services
@@ -6167,7 +6167,7 @@ impl AppUseCase {
 
         // Resolve the submission scope from the winning release's coverage before
         // submitting: a multi-episode/season pack grabs once with the pack scope
-        // and `season_pack: true` (§D5 #3), never per member episode.
+        // and `season_pack: true`, never per member episode.
         let submission_scope = if let Some(parsed) = best.parsed_release_metadata.as_ref() {
             let catalog_episodes = reads.episodes(self).await.unwrap_or_default();
             let catalog_collections = reads.collections(self).await.unwrap_or_default();
@@ -8147,7 +8147,7 @@ mod tests {
         assert!(result.is_some(), "year-corroborated release must match");
     }
 
-    // ── Pillar A3: RSS collision conservatism (Sonarr parity) ────────────────
+    // ── RSS collision conservatism (Sonarr parity) ───────────────────────────
 
     /// The incident pair on the RSS path: the live-action `Tide Chart` (2023)
     /// and the anime (1999) share the bare canonical key in one library.

@@ -9453,8 +9453,8 @@ impl IndexerClient for MultiIndexerSearchClient {
                     }
                     if should_record_feedback {
                         // A fired query that returned nothing is an
-                        // EmptySuccess, distinct from a hitful Success. Plan 112
-                        // treats both as a successful observation for quota and
+                        // EmptySuccess, distinct from a hitful Success. The
+                        // scheduler treats both as a successful observation for quota and
                         // cadence; the convergence ledger reads emptiness from
                         // the Fired{empty} outcome below.
                         self.record_indexer_scheduler_feedback(

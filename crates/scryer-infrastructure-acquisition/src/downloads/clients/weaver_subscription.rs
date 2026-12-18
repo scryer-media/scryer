@@ -1503,7 +1503,7 @@ mod tests {
             .expect(1)
             .mount(&server)
             .await;
-        // Any per-item history lookup is the regression this WP removes.
+        // Any per-item history lookup is the regression this test guards against.
         Mock::given(method("POST"))
             .and(path("/graphql"))
             .and(body_string_contains("historyItem(id"))

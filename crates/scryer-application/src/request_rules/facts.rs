@@ -38,7 +38,7 @@ use crate::ports::TitleExternalIdLookup;
 use crate::{AppResult, AppUseCase};
 
 /// Snapshot group names the fact builder asks [`MediaRequestMetadataSnapshot::is_missing`]
-/// about. They match the group vocabulary WP3 writes into `missing`.
+/// about. They match the group vocabulary written into `missing`.
 const GROUP_CONTENT_RATINGS: &str = "content_ratings";
 const GROUP_GENRES: &str = "genres";
 const GROUP_MDBLIST: &str = "mdblist";

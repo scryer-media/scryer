@@ -528,7 +528,7 @@ impl AppUseCase {
         .await
     }
 
-    /// Park the best candidate of a scope for human review (Pillar A3): the
+    /// Park the best candidate of a scope for human review: the
     /// auto path rejected it as `ambiguous_identity`, so it is neither grabbed
     /// nor silently dropped. The row carries no delay semantics — the expiry
     /// processor only reads `waiting` rows — and is resolved by the existing
@@ -1166,7 +1166,7 @@ impl AppUseCase {
         .await?;
         // Dismissing a review row is a verdict, not a deferral: burn the release
         // so the same ambiguous release cannot be re-offered and the scope
-        // converges on a different candidate (Pillar A3). The per-title
+        // converges on a different candidate. The per-title
         // blocklist entry is what search-time exclusion consults (and what the
         // operator can remove); the Failed attempt is the audit record.
         if pr.status == PendingReleaseStatus::NeedsReview {

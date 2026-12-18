@@ -2,8 +2,8 @@
 //
 // A single helper answers "what seeding goals does this grab get?" so the
 // download-client choke point never has to know the precedence rules and no
-// construction site has to duplicate them. Precedence mirrors the design doc
-// (§4.2): the indexer that supplied the release wins, then the download-client
+// construction site has to duplicate them. Precedence: the indexer that
+// supplied the release wins, then the download-client
 // routing entry the grab was routed through, then the global default. Nothing
 // resolved means no goals at all — seeding profiles are opt-in, so an install
 // with no profiles behaves exactly as it does today.

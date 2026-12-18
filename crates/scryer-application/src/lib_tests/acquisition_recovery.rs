@@ -9341,7 +9341,7 @@ async fn acquisition_cycle_non_unavailable_submit_error_still_records_failed_sig
 
 #[tokio::test]
 async fn acquisition_cycle_category_mismatch_veto_burns_the_release_without_submitting() {
-    // Plan 136 §6 (D1): an NZB whose indexer-asserted category contradicts the
+    // An NZB whose indexer-asserted category contradicts the
     // subject is never handed to the download client, and the veto must reach
     // the grab caller so the release is recorded Failed — that Failed attempt
     // is what feeds the blocklist and burns the release. TV-vs-movie is a true
@@ -14264,7 +14264,7 @@ async fn bootstrap_rss_with_media_files_and_profiles(
     (app, test_admin_user(), settings)
 }
 
-/// A thinned acquisition-state row (post-RFC-119 shape) for seeding tests.
+/// A thinned acquisition-state row (no search-scheduler columns) for seeding tests.
 fn rfc119_wanted_state(
     title: &Title,
     media_type: &str,
@@ -14675,7 +14675,7 @@ async fn external_intake_rejects_unmatched_unmonitored_and_wrong_facet() {
 }
 
 /// A missing, monitored movie with NO acquisition-state row is upgraded from a
-/// matching RSS release: the wanted-row gate is gone (§D5), and the grab
+/// matching RSS release: the wanted-row gate is gone, and the grab
 /// materializes the state row and transitions it to grabbed.
 #[tokio::test]
 async fn rss_grabs_missing_movie_with_no_wanted_row_and_creates_state_row() {
@@ -15142,7 +15142,7 @@ async fn rss_reused_add_clears_4k_override_and_blocks_2160p_via_library_1080p() 
 }
 
 /// A paused scope is never grabbed even when it is a monitored, missing target
-/// with a matching release (§D5 — user intent wins).
+/// with a matching release (user intent wins).
 #[tokio::test]
 async fn rss_does_not_grab_paused_scope() {
     let release_title = "Paused.Harbor.2024.1080p.WEB-DL-GRP";
@@ -15496,7 +15496,7 @@ async fn assert_rss_title_visit_read_budget(facet: MediaFacet, block_later_scope
 }
 
 /// A season pack matching two monitored, missing episodes is grabbed once at
-/// pack granularity (§D5 #3): a single submission carrying the pack submission
+/// pack granularity: a single submission carrying the pack submission
 /// scope, not one grab per member episode.
 #[tokio::test]
 async fn rss_grabs_season_pack_once_at_pack_granularity() {
@@ -15593,7 +15593,7 @@ async fn rss_grabs_season_pack_once_at_pack_granularity() {
 }
 
 /// A scope whose current file already meets the profile cutoff is not grabbed:
-/// the cutoff early-return stays authoritative for "satisfied → skip" (§D5).
+/// the cutoff early-return stays authoritative for "satisfied → skip".
 #[tokio::test]
 async fn rss_does_not_grab_cutoff_met_movie() {
     let release_title = "Settled.Bay.2024.1080p.WEB-DL-GRP";
@@ -15901,7 +15901,7 @@ async fn list_release_decisions_offset_paginates_within_title() {
     assert_eq!(tail[0].id, "decision-page-4");
 }
 
-// ── Pillar A3: ambiguous-identity parking (NeedsReview) ──────────────────────
+// ── Ambiguous-identity parking (NeedsReview) ─────────────────────────────────
 
 /// Returns quality-allowed releases for every search. The fixture can place an
 /// unambiguous release ahead of the bare ambiguous release to cover the ordering
@@ -17003,7 +17003,7 @@ async fn a_parked_release_the_profile_now_blocks_is_not_grabbed() {
     );
 }
 
-// ── Plan 149 pre-release criticals ──────────────────────────────────────────
+// ── Pre-release criticals ───────────────────────────────────────────────────
 
 /// A season query that surfaces an episode-scoped release used to be cached and
 /// substituted for the episode search, converging the episode scope on a query

@@ -128,7 +128,7 @@ export type SettingsIndexerSearchSectionProps = {
   onToggleRow: (release: Release) => void;
   expandedRowKey: string | null;
   onToggleExpanded: (release: Release) => void;
-  /** WP5 owns the grab dialog; this pane only names the releases to grab. */
+  /** The container owns the grab dialog; this pane only names the releases to grab. */
   onGrab: (releases: Release[]) => void;
   /** Hand the raw file(s) to the browser instead of queueing anything (D17). */
   onDownload: (releases: Release[]) => void;

@@ -763,7 +763,7 @@ pub use null_repositories::{
 };
 // ── Lifecycle safety probes ─────────────────────────────────────────────
 pub use null_repositories::NullMediaServerPlaybackProbe;
-// ── Media-server watch signals (RFC 137 §7.3, WP-M) ─────────────────────────
+// ── Media-server watch signals ──────────────────────────────────────────────
 /// The RSS cadence knob lives beside the RSS lane it governs, but the upstream
 /// scheduler in the acquisition infrastructure crate has to honour the very same
 /// value — so it is resolved once, here, rather than parsed on both sides.

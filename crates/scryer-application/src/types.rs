@@ -3028,7 +3028,7 @@ pub enum PendingReleaseStatus {
     Superseded,
     Expired,
     Dismissed,
-    /// Parked for a human decision (Pillar A3): the best candidate for the scope
+    /// Parked for a human decision: the best candidate for the scope
     /// was rejected as `ambiguous_identity`. Carries no delay-timer semantics and
     /// is never auto-promoted — only an explicit grab-now or dismiss resolves it.
     NeedsReview,

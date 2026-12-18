@@ -127,8 +127,8 @@ pub struct AppIntegrationServices {
     /// Live playback observation across the media-server connections above.
     /// Read-only; consulted by lifecycle safety.
     pub(crate) media_server_playback_probe: Arc<dyn crate::ports::MediaServerPlaybackProbe>,
-    /// Per-participant played-item reads from the same connections
-    /// (RFC 137 §7.3, WP-M). Provider dispatch lives inside the adapter.
+    /// Per-participant played-item reads from the same connections.
+    /// Provider dispatch lives inside the adapter.
     pub(crate) media_server_signal_source: Arc<dyn crate::ports::MediaServerSignalSource>,
     /// Durable normalized watch signals produced by that adapter.
     pub(crate) media_server_signals: Arc<dyn crate::ports::MediaServerSignalRepository>,

@@ -230,7 +230,7 @@ impl AppUseCase {
             last_error_at: None,
             created_at: now,
             updated_at: now,
-            // A host key is pinned on the first successful connect (WP6), never
+            // A host key is pinned on the first successful connect, never
             // supplied by the operator, so a new row always starts unpinned.
             host_key_fingerprint: None,
             host_key_pinned_at: None,
@@ -2955,7 +2955,7 @@ mod proxy_tests {
         config
     }
 
-    /// The probe replaces WP4's "arrives with the tunnel engine" refusal: it
+    /// The probe replaces the earlier "arrives with the tunnel engine" refusal: it
     /// really handshakes, and it reports the fingerprint it learned so the
     /// operator can compare it against their server.
     #[tokio::test(flavor = "multi_thread")]

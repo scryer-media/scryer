@@ -1287,7 +1287,7 @@ impl DatastoreAssembly {
         Arc::new(LifecycleClaimStore::new(self.datastore()))
     }
 
-    /// Media-server watch signals (RFC 137 §7.3, WP-M). Built on demand: the
+    /// Media-server watch signals. Built on demand: the
     /// store is written only by the signal sync job, which does nothing at all
     /// until a media-server connection with verified linked accounts exists.
     pub fn media_server_signal_store(&self) -> Arc<MediaServerSignalStore> {
@@ -1848,7 +1848,7 @@ impl DatastoreAssembly {
                 .with_media_server_playback_probe(Arc::new(HttpMediaServerPlaybackProbe::new(
                     media_server_connection_store.clone(),
                 )))
-                // Media-server watch signals (RFC 137 §7.3, WP-M).
+                // Media-server watch signals.
                 .with_media_server_signal_source(Arc::new(HttpMediaServerSignalSource::new()))
                 .with_media_server_signal_store(self.media_server_signal_store())
                 .with_list_store(self.list_store())
@@ -1993,7 +1993,7 @@ impl DatastoreAssembly {
                 .with_media_server_playback_probe(Arc::new(HttpMediaServerPlaybackProbe::new(
                     media_server_connection_store.clone(),
                 )))
-                // Media-server watch signals (RFC 137 §7.3, WP-M).
+                // Media-server watch signals.
                 .with_media_server_signal_source(Arc::new(HttpMediaServerSignalSource::new()))
                 .with_media_server_signal_store(self.media_server_signal_store())
                 .with_list_store(self.list_store())

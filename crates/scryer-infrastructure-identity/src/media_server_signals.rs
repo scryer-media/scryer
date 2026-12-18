@@ -1,4 +1,4 @@
-//! Provider adapters for media-server watch signals (RFC 137 section 7.3).
+//! Provider adapters for media-server watch signals.
 //!
 //! One [`MediaServerSignalSource`] implementation that dispatches on the
 //! connection's provider: Jellyfin, Emby, and Plex. [`MediaServerSignalSource::open`]

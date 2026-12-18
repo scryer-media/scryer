@@ -1,8 +1,7 @@
 //! The TRaSH scoring verification corpus.
 //!
-//! The scoring redesign calls for "a before/after ranking corpus per facet and locale rather
-//! than unit tests alone", covering the stacked-tie-breaker case from §2 and the
-//! token-collision cases from §6a. This is that corpus.
+//! A before/after ranking corpus per facet and locale, rather than unit tests
+//! alone, covering the stacked-tie-breaker case and the token-collision cases.
 //!
 //! Two rules shape every case here:
 //!
@@ -18,7 +17,7 @@
 //!    under test and are used verbatim from the generated tables; real service
 //!    tags likewise. The works are invented — Portmere, Glass Harbor, Umibe
 //!    Signal, Copper Kettle — including the ones deliberately built around the
-//!    dangerous collision tokens, because §6a's collision is with the token, not
+//!    dangerous collision tokens, because the collision is with the token, not
 //!    with any particular film.
 
 use crate::quality::pack_test_support::{
@@ -354,7 +353,7 @@ fn pack_score_entries(source: &str) -> Vec<(String, i32)> {
         .collect()
 }
 
-/// The reachability half of §2's accepted cost: the inversion is real in the
+/// The reachability half of the stacked-tie-breaker case's accepted cost: the inversion is real in the
 /// mapping but not reachable through today's shipped packs, because no pack
 /// declares enough sub-knee positives to out-stack its own strongest entry.
 ///
@@ -678,7 +677,7 @@ fn detected_service(raw: &str) -> Option<String> {
         .map(|service| service.to_string())
 }
 
-/// §6a rule 2: a service format with no required specification gets a
+/// Token-collision rule 2: a service format with no required specification gets a
 /// WEB-adjacent token, because upstream would otherwise apply it to every WEB
 /// release. These tokens are ordinary English words, so the corpus builds
 /// invented titles around them.
@@ -739,7 +738,7 @@ fn web_adjacent_service_tokens_only_name_a_service_next_to_a_web_marker() {
     }
 }
 
-/// §6a excludes `ma` outright: its upstream pattern relies on a negative
+/// The token-collision rules exclude `ma` outright: its upstream pattern relies on a negative
 /// lookbehind against `DTS-HD MA`, which is not strippable (rule 3). So a
 /// DTS-HD MA audio string ahead of a WEB marker must name no service, and the
 /// audio must still parse.

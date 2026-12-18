@@ -1385,7 +1385,7 @@ async fn graphql_introspection_exposes_core_graph_relationship_fields() {
             "SUPERSEDED",
             "EXPIRED",
             "DISMISSED",
-            // Pillar A3: a candidate parked because the canonical title is
+            // A candidate parked because the canonical title is
             // ambiguous. No delay timer, resolved only by grab-now / dismiss.
             "NEEDS_REVIEW",
         ]

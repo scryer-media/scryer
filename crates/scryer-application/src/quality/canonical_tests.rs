@@ -1722,7 +1722,6 @@ fn a_file_doc_survives_mediainfo_to_row_to_re_derivation() {
 // file contradicted it. A veto the probe raises for a fact the name never
 // stated is `Vetoed` — held for the operator — because the next silent release
 // would burn identically, which is the loop the whole verdict exists to avoid.
-// Design §9, "Truth verdicts".
 
 /// A release whose name says nothing about codec, against a codec blocklist.
 /// The old "introduced" rule read that silence as a lie.

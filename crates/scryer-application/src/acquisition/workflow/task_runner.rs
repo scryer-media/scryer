@@ -5547,7 +5547,7 @@ async fn process_single_target(
                             SearchMode::Auto,
                             session.options.search_cancellation(),
                             pack_restriction.map(|uncovered| uncovered.into_iter().collect()),
-                            // The pack shares the target's recency lane (§D3);
+                            // The pack shares the target's recency lane;
                             // an interactive walk takes the operator lane.
                             intent.background_value(target),
                             *now,

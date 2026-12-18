@@ -10,7 +10,7 @@ pub mod media_server_item_artwork;
 pub mod media_server_playback;
 /// Poster overlay uploads to Plex.
 pub mod media_server_posters;
-/// Provider adapters for media-server watch signals (RFC 137 §7.3, WP-M).
+/// Provider adapters for media-server watch signals.
 pub mod media_server_signals;
 pub mod oauth;
 pub mod users;

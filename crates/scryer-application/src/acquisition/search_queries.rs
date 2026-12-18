@@ -196,7 +196,7 @@ pub(crate) fn build_search_queries(
 /// absolute number from; the bridge's own `absolute_start` covers that case.
 /// Where a wanted TVDB episode sits in the bridge's numbering, or `None` when
 /// the title, the bridge or the episode puts it out of scope. The stored
-/// bridge, not the title's facet, is the gate: WP2 stores bridges for ordinary
+/// bridge, not the title's facet, is the gate: bridges are stored for ordinary
 /// series built from TVDB's alternate and DVD orders too.
 ///
 /// The queries the search dispatches and the numberings the indexer-side guard
@@ -951,7 +951,7 @@ mod tests {
         assert!(community_numbering_admissible_pairs(&title, 1, 3, Some(&bridge), None).is_empty());
     }
 
-    /// WP2 made the stored bridge, not the title's facet, the gate: an ordinary
+    /// The stored bridge, not the title's facet, is the gate: an ordinary
     /// series carrying an *anime community* bridge widens exactly as anime
     /// does, and one without a bridge still never widens.
     #[test]
