@@ -94,6 +94,67 @@ async fn worker_state(ctx: &TestContext) -> (i64, i64, Option<(i64, String)>) {
     (marks, rebuilds, offset)
 }
 
+// sqlite3.h, as bundled through sqlx.
+const SQLITE_TRACE_STMT: std::ffi::c_uint = 0x01;
+
+type TraceCallback = unsafe extern "C" fn(
+    std::ffi::c_uint,
+    *mut std::ffi::c_void,
+    *mut std::ffi::c_void,
+    *mut std::ffi::c_void,
+) -> std::ffi::c_int;
+
+unsafe extern "C" {
+    fn sqlite3_trace_v2(
+        db: *mut std::ffi::c_void,
+        mask: std::ffi::c_uint,
+        callback: Option<TraceCallback>,
+        context: *mut std::ffi::c_void,
+    ) -> std::ffi::c_int;
+    fn sqlite3_stmt_readonly(stmt: *mut std::ffi::c_void) -> std::ffi::c_int;
+}
+
+/// Counts each statement that may write, a zero-row one included.
+unsafe extern "C" fn count_write_statement(
+    _event: std::ffi::c_uint,
+    context: *mut std::ffi::c_void,
+    stmt: *mut std::ffi::c_void,
+    _sql: *mut std::ffi::c_void,
+) -> std::ffi::c_int {
+    // SAFETY: SQLite passes the statement it is about to run and the context
+    // given to sqlite3_trace_v2, a leaked counter that outlives the connection.
+    unsafe {
+        if sqlite3_stmt_readonly(stmt) == 0 {
+            (*context.cast::<std::sync::atomic::AtomicU64>())
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+    0
+}
+
+/// A count of the statements that may write, run from now on over the
+/// in-memory database's one connection: an UPDATE or DELETE that matches no
+/// row counts as well. Read-only statements and BEGIN/COMMIT do not count.
+async fn count_writes(ctx: &TestContext) -> &'static std::sync::atomic::AtomicU64 {
+    let counter: &'static std::sync::atomic::AtomicU64 =
+        Box::leak(Box::new(std::sync::atomic::AtomicU64::new(0)));
+    let mut conn = ctx.db.pool().acquire().await.unwrap();
+    let mut handle = conn.lock_handle().await.unwrap();
+    let raw = handle.as_raw_handle().as_ptr().cast::<std::ffi::c_void>();
+    // SAFETY: the handle is locked and open for the call; the counter is
+    // never freed.
+    let rc = unsafe {
+        sqlite3_trace_v2(
+            raw,
+            SQLITE_TRACE_STMT,
+            Some(count_write_statement),
+            std::ptr::from_ref(counter).cast_mut().cast(),
+        )
+    };
+    assert_eq!(rc, 0, "sqlite3_trace_v2");
+    counter
+}
+
 /// A backoff written with nanoseconds moves its row once; later recomputes
 /// and the repair pass find the stored row right and write nothing.
 #[tokio::test]
@@ -183,6 +244,7 @@ async fn an_idle_worker_pass_and_a_repair_of_a_right_list_write_nothing() {
     let state = worker_state(&ctx).await;
     assert_eq!((state.0, state.1), (0, 0), "no marks or rebuilds are left");
 
+    let writes = count_writes(&ctx).await;
     let (again, more) = ctx.app.run_subtitle_missing_pass(offset).await.unwrap();
     assert_eq!((again, more), (offset, false));
     assert_eq!(
@@ -192,8 +254,20 @@ async fn an_idle_worker_pass_and_a_repair_of_a_right_list_write_nothing() {
             .unwrap(),
         0
     );
+    assert_eq!(
+        writes.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "no statement that writes ran, not even one that matched no row"
+    );
     assert_eq!(stored_rows(&ctx, &title.id).await, rows);
     assert_eq!(worker_state(&ctx).await, state);
+
+    // The count sees a write that matches no row.
+    sqlx::query("UPDATE subtitle_missing SET due_at = due_at WHERE media_file_id = 'none'")
+        .execute(ctx.db.pool())
+        .await
+        .unwrap();
+    assert_eq!(writes.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 
 /// A title marked for the list is worked out by the next pass, and the mark
@@ -434,8 +508,9 @@ async fn an_upgrade_record_replaces_the_old_row_and_its_watch_in_one_write() {
     assert!(upgrade_rows(&ctx).await.is_empty());
 }
 
-/// A subtitle the operator adjusted keeps its row and id, takes the synced
-/// flag, and is never upgraded again; other subtitles keep their watch.
+/// A subtitle the operator adjusted keeps its row, id and provider details,
+/// takes the synced flag, is marked adjusted, and is never upgraded again;
+/// other subtitles keep their watch. A discovered subtitle stays discovered.
 #[tokio::test]
 async fn an_adjusted_subtitle_keeps_its_row_and_stops_upgrading() {
     let ctx = TestContext::new().await;
@@ -473,11 +548,34 @@ async fn an_adjusted_subtitle_keeps_its_row_and_stops_upgrading() {
     let row = rows.iter().find(|row| row.id == "adjusted-sub").unwrap();
     assert!(row.synced);
     assert_eq!(row.file_path, "/synthetic/a.eng.srt");
+    assert_eq!(
+        row.source_kind,
+        scryer_domain::ExternalSubtitleSourceKind::Adjusted
+    );
+    assert_eq!(row.provider, adjusted.provider);
+    assert_eq!(row.provider_file_id, adjusted.provider_file_id);
+    assert_eq!(row.score, adjusted.score);
     assert_eq!(rows.len(), 2);
     assert_eq!(upgrade_rows(&ctx).await, vec!["kept-sub".to_string()]);
 
     downloads.record_adjusted("kept-sub", None).await.unwrap();
     assert!(upgrade_rows(&ctx).await.is_empty());
+
+    let mut found = synthetic_download("found-sub", &title.id, &file_id, "/synthetic/a.ger.srt");
+    found.source_kind = scryer_domain::ExternalSubtitleSourceKind::Discovered;
+    found.provider = None;
+    found.provider_file_id = None;
+    downloads.insert(&found).await.unwrap();
+    downloads
+        .record_adjusted("found-sub", Some(true))
+        .await
+        .unwrap();
+    let rows = downloads.list_for_media_file(&file_id).await.unwrap();
+    let row = rows.iter().find(|row| row.id == "found-sub").unwrap();
+    assert_eq!(
+        row.source_kind,
+        scryer_domain::ExternalSubtitleSourceKind::Discovered
+    );
 }
 
 /// Adds a title with one file to the list's fixtures.
@@ -547,6 +645,23 @@ async fn the_wanted_page_pages_monitored_files_by_library_and_title() {
             .unwrap(),
         4
     );
+    // A library list past the bind limit is counted in parts that add up,
+    // a library named twice counted once.
+    let mut many = (0..40_000)
+        .map(|index| format!("synthetic-library-{index}"))
+        .collect::<Vec<_>>();
+    many.extend([
+        movie_library.to_string(),
+        series_library.to_string(),
+        movie_library.to_string(),
+    ]);
+    assert_eq!(
+        SubtitleWantedStore::new(ctx.db.datastore())
+            .count_subtitle_missing(&many)
+            .await
+            .unwrap(),
+        4
+    );
 
     let series = ctx
         .app
@@ -592,6 +707,37 @@ async fn the_wanted_page_pages_monitored_files_by_library_and_title() {
             .unwrap(),
         0
     );
+}
+
+/// Selected files of a facet turned off for the instance are refused, as
+/// the search of the whole list leaves them out; nothing is queued.
+#[tokio::test]
+async fn a_selected_file_of_a_facet_turned_off_is_refused() {
+    let ctx = TestContext::new().await;
+    let (movie, file_id) = seed_missing_movie(&ctx).await;
+    ctx.app
+        .recompute_subtitle_missing(std::slice::from_ref(&movie.id))
+        .await
+        .unwrap();
+    ctx.settings_store
+        .upsert_setting_value(
+            "system",
+            "ui.disabled_facets",
+            None,
+            r#"["movie"]"#.to_string(),
+            "integration_test",
+            None,
+        )
+        .await
+        .expect("turn the movie facet off");
+    let admin = User::new_admin("subtitle-facet-admin");
+    let error = ctx
+        .app
+        .start_subtitle_missing_search(&admin, vec![file_id], vec![], vec![])
+        .await
+        .unwrap_err();
+    assert_eq!(error.validation_reason(), Some("SETTINGS_FACET_DISABLED"));
+    assert!(ctx.app.active_job_runs(&admin).await.unwrap().is_empty());
 }
 
 /// Runs one operation as `user`, with `file` as the `$file` upload when given.
@@ -757,7 +903,7 @@ async fn subtitle_tools_upload_and_preview_through_the_schema() {
         &admin,
         "mutation($input: ApplySubtitleShiftInput!) {
             applySubtitleShift(input: $input) { externalSubtitleId filePath synced } }",
-        json!({"input": {"externalSubtitleId": subtitle_id, "offsetMs": 1500}}),
+        json!({"input": {"externalSubtitleId": subtitle_id, "offsetMs": 1500, "previewedContentHash": "not-reached"}}),
         None,
     )
     .await;

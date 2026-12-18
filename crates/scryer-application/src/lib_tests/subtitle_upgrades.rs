@@ -75,6 +75,7 @@ impl UpgradeFixture {
                 UpdateSubtitleSettings {
                     enabled: current.enabled,
                     languages: current.languages.clone(),
+                    legacy_exclude_positions: Vec::new(),
                     auto_download_on_import: current.auto_download_on_import,
                     minimum_score_series: current.minimum_score_series,
                     minimum_score_movie: current.minimum_score_movie,
@@ -142,6 +143,7 @@ async fn a_subtitle_below_a_full_match_is_replaced_by_a_clearly_better_one() {
     assert_eq!(rows[0].subtitle_download_id, first.id);
     let expires_at = rows[0].expires_at;
     let old_bytes = std::fs::read(&first.file_path).expect("read first subtitle");
+    let before = fixture.files();
 
     // Nothing is due yet: the next cycle reads and writes nothing more.
     let writes = fixture.wanted.writes();
@@ -170,13 +172,28 @@ async fn a_subtitle_below_a_full_match_is_replaced_by_a_clearly_better_one() {
     assert_eq!(second.source_kind, ExternalSubtitleSourceKind::Downloaded);
     let new_bytes = std::fs::read(&second.file_path).expect("read new subtitle");
     assert_ne!(new_bytes, old_bytes);
-    let files = fixture.files();
+    let in_bin = |path: &Path| {
+        path.components()
+            .any(|part| part.as_os_str() == ".scryer-recycle")
+    };
+    assert!(!before.iter().any(|(path, _)| in_bin(path)));
+    let (recycled, outside): (Vec<_>, Vec<_>) = fixture
+        .files()
+        .into_iter()
+        .partition(|(path, _)| in_bin(path));
     assert!(
-        files
-            .iter()
-            .any(|(path, bytes)| *bytes == old_bytes && path != Path::new(&second.file_path)),
-        "the replaced subtitle is in the recycle bin: {files:?}"
+        recycled.iter().any(|(_, bytes)| *bytes == old_bytes),
+        "the replaced subtitle is in the recycle bin: {recycled:?}"
     );
+    // Outside the bin, only the subtitle changed: its path holds the new
+    // file and nothing else, and every other file is as it was.
+    let mut expected = before
+        .into_iter()
+        .filter(|(path, _)| path != Path::new(&first.file_path))
+        .collect::<Vec<_>>();
+    expected.push((PathBuf::from(&second.file_path), new_bytes.clone()));
+    expected.sort();
+    assert_eq!(outside, expected);
     assert_eq!(
         std::fs::read(&video_path).expect("video survives"),
         b"video"
@@ -405,5 +422,42 @@ async fn a_record_that_cannot_be_written_after_the_swap_stops_watching_the_old_o
     assert!(
         fixture.wanted.upgrade_rows().is_empty(),
         "the old row is dropped, not rescheduled"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_subtitle_under_no_library_root_is_watched_no_more() {
+    let mut fixture = UpgradeFixture::new(0).await;
+    fixture.cycle().await;
+    let first = fixture.only_download().await;
+    // The record now names a copy outside every library root.
+    let outside = tempfile::tempdir().expect("outside tempdir");
+    let copy = outside.path().join("Synthetic Outside.eng.srt");
+    let bytes = std::fs::read(&first.file_path).expect("first subtitle");
+    std::fs::write(&copy, &bytes).expect("outside copy");
+    {
+        let mut rows = fixture.downloads.rows.lock().await;
+        rows[0].file_path = copy.to_string_lossy().into_owned();
+    }
+    let before = fixture.files();
+    let searches = fixture.calls.healthy_searches.load(Ordering::SeqCst);
+
+    fixture.advance(due_interval());
+    fixture
+        .calls
+        .healthy_score_bonus
+        .store(12, Ordering::SeqCst);
+    fixture.cycle().await;
+
+    assert_eq!(fixture.files(), before, "nothing moved, written or removed");
+    assert_eq!(std::fs::read(&copy).expect("outside copy survives"), bytes);
+    assert_eq!(
+        fixture.calls.healthy_searches.load(Ordering::SeqCst),
+        searches,
+        "no provider search"
+    );
+    assert!(
+        fixture.wanted.upgrade_rows().is_empty(),
+        "dropped, not searched again every interval"
     );
 }
