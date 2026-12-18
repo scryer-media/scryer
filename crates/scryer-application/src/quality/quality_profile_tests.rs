@@ -117,6 +117,28 @@ fn normalize_codec_passthrough() {
     );
 }
 
+/// The neutral parse reads a parenthesised episode-title part as part of
+/// the title, and a group after a tag as the group.
+#[test]
+fn parse_release_metadata_keeps_an_episode_title_part_out_of_the_group() {
+    for name in [
+        "Sample Show (2000) S01E04 Original Name (Translated Name).mkv",
+        "Sample Show S01E04 Long Way Home (Pt. 1).mkv",
+    ] {
+        assert_eq!(parse_release_metadata(name).release_group, None, "{name}");
+    }
+    for name in [
+        "Sample Show S01E04 Original Name 1080p WEB-DL (Grouply)",
+        "Sample Show S01 Complete (Grouply)",
+    ] {
+        assert_eq!(
+            parse_release_metadata(name).release_group.as_deref(),
+            Some("Grouply"),
+            "{name}"
+        );
+    }
+}
+
 #[test]
 fn parse_release_metadata_canonicalizes_video_codec_aliases() {
     assert_eq!(

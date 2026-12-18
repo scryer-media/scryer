@@ -3283,16 +3283,36 @@ fn closing_paren_word_without_tags(tokens: &[Token], group: &str) -> bool {
         && !name_has_technical_tag(tokens)
 }
 
-/// `Show (2000) S01E04 Original Name (Translated Name)`: a parenthesis
-/// closing the name, after episode-title words that follow the episode
-/// marker, with no quality, source or codec tag anywhere after the marker,
-/// is part of the episode title, not a group. A parenthesis straight after
-/// the marker (`Show - 01 (Group)`) or after a tag stays a group.
+/// `Show (2000) S01E04 Original Name (Translated Name)`: in a
+/// single-episode name, a parenthesis closing the name, after episode-title
+/// words that follow the episode marker, with no tag (quality, source,
+/// codec, language, edition and the like) after the marker, is part of the
+/// episode title, not a group. A parenthesis straight after the marker
+/// (`Show - 01 (Group)`) or after a tag stays a group, and so does a known
+/// release group, and so does one after a name that already holds a
+/// bracketed part (`Title (Part 1) (Group)`). Season packs and movies are
+/// never read this way.
 fn closing_paren_of_untagged_episode_title(
     state: &ParseState,
     tokens: &[Token],
     group: &str,
 ) -> bool {
+    let single_episode = match &state.identity {
+        ReleaseIdentity::StandardEpisodeIdentity {
+            episode_numbers, ..
+        } => episode_numbers.len() == 1,
+        ReleaseIdentity::AbsoluteIdentity {
+            absolute_episode_numbers,
+            ..
+        } => absolute_episode_numbers.len() == 1,
+        _ => false,
+    };
+    if !single_episode
+        || crate::convention::groups::known_groups()
+            .contains_key(&crate::convention::groups::fold_known_key(group))
+    {
+        return false;
+    }
     // A file name's extension follows the parenthesis as its own token.
     let tokens = match tokens.split_last() {
         Some((ext, head))
@@ -3318,16 +3338,38 @@ fn closing_paren_of_untagged_episode_title(
         .iter()
         .rposition(|token| token.group_id != last.group_id)
         .map_or(0, |index| index + 1);
-    let paren_words = tokens[paren_start..]
+    // Compared on letters and digits alone, so `(Part-One)` and `(Pt. 1)`
+    // match their tokens however the parenthesis was split.
+    let fold = |text: &str| {
+        text.chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect::<String>()
+    };
+    let paren_text = tokens[paren_start..]
         .iter()
-        .map(|token| token.raw.as_str())
-        .collect::<Vec<_>>();
-    if paren_start <= marker || group.split_whitespace().collect::<Vec<_>>() != paren_words {
+        .map(|token| fold(&token.raw))
+        .collect::<String>();
+    if paren_start <= marker || paren_text.is_empty() || fold(group) != paren_text {
         return false;
     }
-    let titled = tokens[marker + 1..paren_start]
+    let between = marker + 1..paren_start;
+    if between
+        .clone()
+        .any(|index| state.metadata_token_mask.contains(index))
+    {
+        return false;
+    }
+    // A bracketed part already between the marker and the closing
+    // parenthesis (`Title (Part 1) (Group)`) carries the title's own
+    // parenthesis, so the closing one stays a group.
+    if tokens[between.clone()]
         .iter()
-        .any(|token| token.bracket_depth == 0);
+        .any(|token| token.bracket_depth > 0)
+    {
+        return false;
+    }
+    let titled = tokens[between].iter().any(|token| token.bracket_depth == 0);
     titled
         && crate::convention::with_input(|input| {
             Some(crate::convention::groups::strip_media_extension(input.trim()).ends_with(')'))
