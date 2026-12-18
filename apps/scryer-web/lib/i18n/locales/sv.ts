@@ -1142,6 +1142,8 @@ const sv: LocaleDictionary = {
     "Enheten eller volymen för titelmappen saknas.",
   "error.missingDriveNamed":
     "Titelmappen {{titleFolder}} kan inte nås: enheten eller volymen {{missingDrive}} saknas.",
+  "error.downloadClientFolderUnreachableNamed":
+    "Mappen {{folder}} i nedladdningsklientens inställningar kan inte öppnas. Kontrollera att den finns och att Scryer kan läsa och skriva i den.",
   "error.weaverVersionUnsupportedNamed":
     "Torrenter kräver Weaver {{requiredVersion}} eller senare; den här Weaver rapporterar version {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1742,6 +1744,8 @@ const sv: LocaleDictionary = {
     "Anslutningstestet för indexeraren misslyckades.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Anslutningstestet för nedladdningsklienten misslyckades.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "En mapp i nedladdningsklientens inställningar kan inte öppnas. Kontrollera att den finns och att Scryer kan läsa och skriva i den.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Indexeraren kunde inte nås.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

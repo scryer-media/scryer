@@ -11682,6 +11682,8 @@ const cs: LocaleDictionary = {
     "Jednotka nebo svazek složky titulu chybí.",
   "error.missingDriveNamed":
     "Složka titulu {{titleFolder}} není dostupná: chybí jednotka nebo svazek {{missingDrive}}.",
+  "error.downloadClientFolderUnreachableNamed":
+    "Složku {{folder}} z nastavení klienta pro stahování nelze otevřít. Zkontrolujte, že existuje a že do ní Scryer může číst i zapisovat.",
   "error.weaverVersionUnsupportedNamed":
     "Torrenty vyžadují Weaver {{requiredVersion}} nebo novější; tento Weaver hlásí verzi {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -12280,6 +12282,8 @@ const cs: LocaleDictionary = {
     "Test připojení indexeru selhal.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Test připojení klienta pro stahování selhal.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "Složku z nastavení klienta pro stahování nelze otevřít. Zkontrolujte, že existuje a že do ní Scryer může číst i zapisovat.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Indexer se nepodařilo kontaktovat.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

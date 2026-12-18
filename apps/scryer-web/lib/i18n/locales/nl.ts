@@ -608,6 +608,8 @@ const nl: LocaleDictionary = {
     "Het station of volume van de titelmap ontbreekt.",
   "error.missingDriveNamed":
     "Titelmap {{titleFolder}} is niet bereikbaar: station of volume {{missingDrive}} ontbreekt.",
+  "error.downloadClientFolderUnreachableNamed":
+    "De map {{folder}} uit de instellingen van de downloadclient kan niet worden geopend. Controleer of de map bestaat en of Scryer erin kan lezen en schrijven.",
   "error.weaverVersionUnsupportedNamed":
     "Torrents vereisen Weaver {{requiredVersion}} of nieuwer; deze Weaver meldt versie {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1211,6 +1213,8 @@ const nl: LocaleDictionary = {
     "De verbindingstest van de indexer is mislukt.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "De verbindingstest van de downloadclient is mislukt.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "Een map uit de instellingen van de downloadclient kan niet worden geopend. Controleer of de map bestaat en of Scryer erin kan lezen en schrijven.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "De indexer kon niet worden bereikt.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

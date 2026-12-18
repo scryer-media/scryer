@@ -1137,6 +1137,8 @@ const da: LocaleDictionary = {
     "Drevet eller diskenheden for titelmappen mangler.",
   "error.missingDriveNamed":
     "Titelmappen {{titleFolder}} kan ikke nås: drevet eller diskenheden {{missingDrive}} mangler.",
+  "error.downloadClientFolderUnreachableNamed":
+    "Mappen {{folder}} i downloadklientens indstillinger kan ikke åbnes. Kontrollér, at den findes, og at Scryer kan læse og skrive i den.",
   "error.weaverVersionUnsupportedNamed":
     "Torrents kræver Weaver {{requiredVersion}} eller nyere; denne Weaver oplyser version {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1738,6 +1740,8 @@ const da: LocaleDictionary = {
     "Forbindelsestesten af indekseren mislykkedes.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Forbindelsestesten af downloadklienten mislykkedes.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "En mappe i downloadklientens indstillinger kan ikke åbnes. Kontrollér, at den findes, og at Scryer kan læse og skrive i den.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Indekseren kunne ikke nås.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

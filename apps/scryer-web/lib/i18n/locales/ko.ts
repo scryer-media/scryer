@@ -604,6 +604,8 @@ const ko: LocaleDictionary = {
     "타이틀 폴더가 있는 드라이브 또는 볼륨이 없습니다.",
   "error.missingDriveNamed":
     "타이틀 폴더 {{titleFolder}}에 접근할 수 없습니다. 드라이브 또는 볼륨 {{missingDrive}}이(가) 없습니다.",
+  "error.downloadClientFolderUnreachableNamed":
+    "다운로드 클라이언트 설정의 폴더 {{folder}}을(를) 열 수 없습니다. 폴더가 존재하고 Scryer가 읽고 쓸 수 있는지 확인하세요.",
   "error.weaverVersionUnsupportedNamed":
     "토렌트에는 Weaver {{requiredVersion}} 이상이 필요합니다. 이 Weaver의 버전은 {{reportedVersion}}입니다.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1205,6 +1207,8 @@ const ko: LocaleDictionary = {
     "인덱서 연결 테스트에 실패했습니다.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "다운로드 클라이언트 연결 테스트에 실패했습니다.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "다운로드 클라이언트 설정의 폴더를 열 수 없습니다. 폴더가 존재하고 Scryer가 읽고 쓸 수 있는지 확인하세요.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "인덱서에 연결할 수 없습니다.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

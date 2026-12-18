@@ -1118,6 +1118,8 @@ const tr: LocaleDictionary = {
     "Yapım klasörünün sürücüsü veya birimi eksik.",
   "error.missingDriveNamed":
     "Yapım klasörüne ulaşılamıyor: {{titleFolder}}. Eksik sürücü veya birim: {{missingDrive}}.",
+  "error.downloadClientFolderUnreachableNamed":
+    "İndirme istemcisi ayarlarındaki {{folder}} klasörü açılamıyor. Klasörün var olduğunu ve Scryer'ın içine okuyup yazabildiğini kontrol edin.",
   "error.weaverVersionUnsupportedNamed":
     "Torrentler Weaver {{requiredVersion}} veya daha yenisini gerektirir; bu Weaver'ın bildirdiği sürüm: {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1710,6 +1712,8 @@ const tr: LocaleDictionary = {
     "İndeksleyici bağlantı testi başarısız oldu.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "İndirme istemcisi bağlantı testi başarısız oldu.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "İndirme istemcisi ayarlarındaki bir klasör açılamıyor. Klasörün var olduğunu ve Scryer'ın içine okuyup yazabildiğini kontrol edin.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "İndeksleyiciye ulaşılamadı.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

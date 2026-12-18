@@ -1163,6 +1163,8 @@ const el: LocaleDictionary = {
     "Λείπει η μονάδα δίσκου ή ο τόμος του φακέλου του τίτλου.",
   "error.missingDriveNamed":
     "Ο φάκελος τίτλου {{titleFolder}} δεν είναι προσβάσιμος: λείπει η μονάδα δίσκου ή ο τόμος {{missingDrive}}.",
+  "error.downloadClientFolderUnreachableNamed":
+    "Δεν είναι δυνατό να ανοίξει ο φάκελος {{folder}} από τις ρυθμίσεις του προγράμματος λήψης. Ελέγξτε ότι υπάρχει και ότι το Scryer μπορεί να διαβάζει και να γράφει σε αυτόν.",
   "error.weaverVersionUnsupportedNamed":
     "Τα torrent χρειάζονται Weaver {{requiredVersion}} ή νεότερο· αυτό το Weaver αναφέρει έκδοση {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1772,6 +1774,8 @@ const el: LocaleDictionary = {
     "Η δοκιμή σύνδεσης του indexer απέτυχε.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Η δοκιμή σύνδεσης του προγράμματος λήψης απέτυχε.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "Δεν είναι δυνατό να ανοίξει ένας φάκελος από τις ρυθμίσεις του προγράμματος λήψης. Ελέγξτε ότι υπάρχει και ότι το Scryer μπορεί να διαβάζει και να γράφει σε αυτόν.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Δεν ήταν δυνατή η επικοινωνία με τον indexer.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

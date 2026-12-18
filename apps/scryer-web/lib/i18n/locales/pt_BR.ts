@@ -615,6 +615,8 @@ const pt_BR: LocaleDictionary = {
     "A unidade ou o volume da pasta do título está ausente.",
   "error.missingDriveNamed":
     "Não é possível acessar a pasta do título {{titleFolder}}: a unidade ou o volume {{missingDrive}} está ausente.",
+  "error.downloadClientFolderUnreachableNamed":
+    "Não é possível abrir a pasta {{folder}} das configurações do cliente de download. Verifique se ela existe e se o Scryer pode ler e gravar nela.",
   "error.weaverVersionUnsupportedNamed":
     "Torrents exigem o Weaver {{requiredVersion}} ou posterior; este Weaver informa a versão {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1223,6 +1225,8 @@ const pt_BR: LocaleDictionary = {
     "Falha no teste de conexão do indexador.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Falha no teste de conexão do cliente de download.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "Não é possível abrir uma pasta das configurações do cliente de download. Verifique se ela existe e se o Scryer pode ler e gravar nela.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Não foi possível acessar o indexador.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

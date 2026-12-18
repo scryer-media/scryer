@@ -542,6 +542,8 @@ const zh_CN: LocaleDictionary = {
     "作品文件夹所在的磁盘机或磁盘区不见了。",
   "error.missingDriveNamed":
     "无法访问作品文件夹 {{titleFolder}}：磁盘机或磁盘区 {{missingDrive}} 不见了。",
+  "error.downloadClientFolderUnreachableNamed":
+    "无法打开下载客户端设置中的文件夹 {{folder}}。请确认它存在，并且 Scryer 可以读写该文件夹。",
   "error.weaverVersionUnsupportedNamed":
     "Torrent 需要 Weaver {{requiredVersion}} 或更新版本；此 Weaver 报告的版本为 {{reportedVersion}}。",
   "error.unprovenLinkLeftBehindNamed":
@@ -1096,6 +1098,8 @@ const zh_CN: LocaleDictionary = {
     "索引器连接测试失败。",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "下载客户端连接测试失败。",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "无法打开下载客户端设置中的文件夹。请确认它存在，并且 Scryer 可以读写该文件夹。",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "无法连接到索引器。",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

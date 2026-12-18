@@ -613,6 +613,8 @@ const it: LocaleDictionary = {
     "Manca l'unità o il volume della cartella del titolo.",
   "error.missingDriveNamed":
     "Impossibile raggiungere la cartella del titolo {{titleFolder}}: manca l'unità o il volume {{missingDrive}}.",
+  "error.downloadClientFolderUnreachableNamed":
+    "Non è possibile aprire la cartella {{folder}} delle impostazioni del client di download. Verifica che esista e che Scryer possa leggerla e scriverci.",
   "error.weaverVersionUnsupportedNamed":
     "I torrent richiedono Weaver {{requiredVersion}} o successivo; questo Weaver indica la versione {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1220,6 +1222,8 @@ const it: LocaleDictionary = {
     "Test di connessione dell'indexer non riuscito.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Test di connessione del client di download non riuscito.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "Non è possibile aprire una cartella delle impostazioni del client di download. Verifica che esista e che Scryer possa leggerla e scriverci.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Impossibile raggiungere l'indexer.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

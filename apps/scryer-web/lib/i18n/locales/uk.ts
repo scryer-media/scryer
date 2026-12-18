@@ -1142,6 +1142,8 @@ const uk: LocaleDictionary = {
     "Диска або тому папки тайтлу немає.",
   "error.missingDriveNamed":
     "Папка тайтлу {{titleFolder}} недосяжна: диска або тому {{missingDrive}} немає.",
+  "error.downloadClientFolderUnreachableNamed":
+    "Не вдається відкрити теку {{folder}} з налаштувань клієнта завантаження. Переконайтеся, що вона існує і Scryer може читати та записувати в неї.",
   "error.weaverVersionUnsupportedNamed":
     "Торренти потребують Weaver {{requiredVersion}} або новішого; цей Weaver повідомляє версію {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1741,6 +1743,8 @@ const uk: LocaleDictionary = {
     "Перевірка з'єднання з індексатором не вдалася.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Перевірка з'єднання з клієнтом завантаження не вдалася.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "Не вдається відкрити теку з налаштувань клієнта завантаження. Переконайтеся, що вона існує і Scryer може читати та записувати в неї.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Не вдалося зв'язатися з індексатором.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

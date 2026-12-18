@@ -182,6 +182,34 @@ test("a Weaver version refusal names the required and reported versions from its
   }
 });
 
+test("an unreachable download-client folder names the folder from its facts", () => {
+  const refusal = (facts: Record<string, unknown>) => ({
+    graphQLErrors: [
+      {
+        message: "server sentence",
+        extensions: {
+          code: "VALIDATION_ERROR",
+          reason: "INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE",
+          ...facts,
+        },
+      },
+    ],
+  });
+  assert.equal(
+    userFacingGraphQlErrorMessage(
+      refusal({ fieldKey: "watch_folder", folder: "/fixture/watch" }),
+      "Failed",
+    ),
+    "The folder /fixture/watch in the download client's settings cannot be opened. Check that it exists and that Scryer can read and write it.",
+  );
+  for (const facts of [{}, { folder: "" }, { folder: 7 }]) {
+    assert.equal(
+      userFacingGraphQlErrorMessage(refusal(facts), "Failed"),
+      "A folder in the download client's settings cannot be opened. Check that it exists and that Scryer can read and write it.",
+    );
+  }
+});
+
 test("password refusals interpolate validated minima and localize missing or malformed facts", async () => {
   await loadLocaleDictionary("fr");
   for (const minLength of [8, 24, "16"]) {

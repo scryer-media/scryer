@@ -1156,6 +1156,8 @@ const pl: LocaleDictionary = {
     "Brakuje dysku lub woluminu folderu tytułu.",
   "error.missingDriveNamed":
     "Folder tytułu {{titleFolder}} jest nieosiągalny: brakuje dysku lub woluminu {{missingDrive}}.",
+  "error.downloadClientFolderUnreachableNamed":
+    "Nie można otworzyć folderu {{folder}} z ustawień klienta pobierania. Sprawdź, czy istnieje i czy Scryer może w nim czytać i zapisywać.",
   "error.weaverVersionUnsupportedNamed":
     "Torrenty wymagają Weavera {{requiredVersion}} lub nowszego; ten Weaver zgłasza wersję {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1760,6 +1762,8 @@ const pl: LocaleDictionary = {
     "Test połączenia z indekserem nie powiódł się.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Test połączenia z klientem pobierania nie powiódł się.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "Nie można otworzyć folderu z ustawień klienta pobierania. Sprawdź, czy istnieje i czy Scryer może w nim czytać i zapisywać.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "Nie udało się połączyć z indekserem.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

@@ -614,6 +614,8 @@ const fr: LocaleDictionary = {
     "Le lecteur ou le volume du dossier du titre est absent.",
   "error.missingDriveNamed":
     "Le dossier du titre {{titleFolder}} est inaccessible : le lecteur ou le volume {{missingDrive}} est absent.",
+  "error.downloadClientFolderUnreachableNamed":
+    "Le dossier {{folder}} des paramètres du client de téléchargement ne peut pas être ouvert. Vérifiez qu'il existe et que Scryer peut y lire et y écrire.",
   "error.weaverVersionUnsupportedNamed":
     "Les torrents nécessitent Weaver {{requiredVersion}} ou une version plus récente ; ce Weaver indique la version {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -1220,6 +1222,8 @@ const fr: LocaleDictionary = {
     "Le test de connexion de l'indexeur a échoué.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Le test de connexion du client de téléchargement a échoué.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "Un dossier des paramètres du client de téléchargement ne peut pas être ouvert. Vérifiez qu'il existe et que Scryer peut y lire et y écrire.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
     "L'indexeur est injoignable.",
   "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":

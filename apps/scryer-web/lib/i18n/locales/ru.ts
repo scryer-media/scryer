@@ -8251,6 +8251,8 @@ const ru: LocaleDictionary = {
     "Диск или том, на котором находится папка тайтла, отсутствует.",
   "error.missingDriveNamed":
     "Папка тайтла {{titleFolder}} недоступна: диск или том {{missingDrive}} отсутствует.",
+  "error.downloadClientFolderUnreachableNamed":
+    "Не удаётся открыть папку {{folder}} из настроек клиента загрузки. Убедитесь, что она существует и Scryer может читать и записывать в неё.",
   "error.weaverVersionUnsupportedNamed":
     "Для торрентов требуется Weaver {{requiredVersion}} или новее; этот Weaver сообщает версию {{reportedVersion}}.",
   "error.unprovenLinkLeftBehindNamed":
@@ -14518,6 +14520,8 @@ const ru: LocaleDictionary = {
     "Эта версия NZBGet слишком старая. Scryer требуется NZBGet 12.0 или новее.",
   "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
     "Проверка подключения к клиенту загрузки не пройдена.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FOLDER_UNREACHABLE":
+    "Не удаётся открыть папку из настроек клиента загрузки. Убедитесь, что она существует и Scryer может читать и записывать в неё.",
   "error.reason.INTERFACE_DISCOVERY_SECTION_BLANK":
     "Выберите раздел обзора, который нужно открыть.",
   "settings.publicUrlBindPending": "Адрес прослушивания после перезапуска",
