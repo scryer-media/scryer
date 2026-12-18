@@ -825,7 +825,10 @@ impl AppUseCase {
         self.services
             .customization
             .lifecycle_rule_sets
-            .delete_rule_set_if_unused(rule_set_id)
+            .delete_rule_set_if_unused(
+                rule_set_id,
+                self.lifecycle_lease_stale_before(chrono::Utc::now()),
+            )
             .await?;
         if rule_set.evaluates() {
             self.reload_lifecycle_rule_schedule().await;

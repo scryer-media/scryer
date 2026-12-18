@@ -64,6 +64,12 @@ async fn seed_rule_set(services: &SqliteServices, id: &str) {
         .expect("seed rule set");
 }
 
+/// The bound the executor reclaims execution leases by: a lease last
+/// touched before it is abandoned.
+fn live_lease_bound() -> chrono::DateTime<Utc> {
+    Utc::now() - chrono::Duration::hours(1)
+}
+
 fn candidate(id: &str, rule_set_id: &str, title_id: &str, generation: i64) -> LifecycleCandidate {
     let now = Utc::now();
     LifecycleCandidate {
@@ -2920,7 +2926,7 @@ async fn guarded_rule_deletion_leaves_no_candidate_behind_a_concurrent_create() 
         seed_rule_set(&services, &rule_id).await;
         let row = candidate(&format!("candidate-{n}"), &rule_id, "title", 1);
         let (deleted, inserted) = tokio::join!(
-            rules.delete_rule_set_if_unused(&rule_id),
+            rules.delete_rule_set_if_unused(&rule_id, live_lease_bound()),
             evaluation.create_candidate(&row)
         );
         // A rule that never acted is deleted whether or not the candidate
@@ -2943,6 +2949,33 @@ async fn guarded_rule_deletion_leaves_no_candidate_behind_a_concurrent_create() 
     let _ = std::fs::remove_file(db);
 }
 
+/// A lease left by a run that crashed mid-action is abandoned: it does not
+/// keep the rule from being deleted, and goes with it.
+#[tokio::test]
+async fn guarded_rule_deletion_ignores_an_abandoned_execution_lease() {
+    let (services, db) = temp_services("guarded_lifecycle_stale_lease").await;
+    seed_rule_set(&services, "crashed-rule").await;
+    let store = evaluation_store(&services);
+    let mut stranded = candidate("stranded-candidate", "crashed-rule", "title-a", 1);
+    stranded.state = LifecycleCandidateState::Executing;
+    stranded.updated_at = Utc::now() - chrono::Duration::hours(2);
+    store.create_candidate(&stranded).await.unwrap();
+
+    let rules = crate::LifecycleRuleSetStore::new(services.datastore());
+    rules
+        .delete_rule_set_if_unused("crashed-rule", live_lease_bound())
+        .await
+        .expect("an abandoned lease does not keep the rule");
+    assert!(rules.get_rule_set("crashed-rule").await.unwrap().is_none());
+    let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM lifecycle_candidates")
+        .fetch_one(services.pool())
+        .await
+        .unwrap();
+    assert_eq!(remaining, 0);
+    services.pool().close().await;
+    let _ = std::fs::remove_file(db);
+}
+
 #[tokio::test]
 async fn guarded_rule_deletion_refuses_while_a_candidate_is_executing() {
     let (services, db) = temp_services("guarded_lifecycle_executing").await;
@@ -2954,7 +2987,7 @@ async fn guarded_rule_deletion_refuses_while_a_candidate_is_executing() {
 
     let rules = crate::LifecycleRuleSetStore::new(services.datastore());
     let refused = rules
-        .delete_rule_set_if_unused("acting-rule")
+        .delete_rule_set_if_unused("acting-rule", live_lease_bound())
         .await
         .expect_err("a rule acting on a title right now is kept");
     assert_eq!(
@@ -2989,7 +3022,7 @@ async fn guarded_rule_deletion_takes_the_candidates_of_a_rule_that_never_acted()
 
     let rules = crate::LifecycleRuleSetStore::new(services.datastore());
     rules
-        .delete_rule_set_if_unused("matched-rule")
+        .delete_rule_set_if_unused("matched-rule", live_lease_bound())
         .await
         .expect("a rule that never acted is deletable with live candidates");
 
@@ -3039,7 +3072,7 @@ async fn guarded_rule_deletion_preserves_action_history_even_for_terminal_candid
     let rules = crate::LifecycleRuleSetStore::new(services.datastore());
     assert!(
         rules
-            .delete_rule_set_if_unused(&row.rule_set_id)
+            .delete_rule_set_if_unused(&row.rule_set_id, live_lease_bound())
             .await
             .is_err()
     );

@@ -340,7 +340,11 @@ impl LifecycleRuleSetRepository for InMemoryLifecycleRuleRepo {
         Ok(())
     }
 
-    async fn delete_rule_set_if_unused(&self, id: &str) -> AppResult<()> {
+    async fn delete_rule_set_if_unused(
+        &self,
+        id: &str,
+        _lease_stale_before: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<()> {
         // Application guard tests use the separate in-memory evaluation store;
         // SQL concurrency and atomic guard behavior are covered by store tests.
         self.delete_rule_set(id).await

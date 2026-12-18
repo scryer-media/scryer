@@ -13468,8 +13468,14 @@ pub trait LifecycleRuleSetRepository: Send + Sync {
     async fn delete_rule_set(&self, id: &str) -> AppResult<()>;
 
     /// Atomically refuse deletion while any live candidate or action audit
-    /// exists, coordinating with concurrent candidate/run insertion.
-    async fn delete_rule_set_if_unused(&self, _id: &str) -> AppResult<()> {
+    /// exists, coordinating with concurrent candidate/run insertion. An
+    /// execution lease last touched before `_lease_stale_before` is abandoned
+    /// and does not count as live.
+    async fn delete_rule_set_if_unused(
+        &self,
+        _id: &str,
+        _lease_stale_before: DateTime<Utc>,
+    ) -> AppResult<()> {
         Err(AppError::Repository(
             "guarded lifecycle deletion is not configured".into(),
         ))

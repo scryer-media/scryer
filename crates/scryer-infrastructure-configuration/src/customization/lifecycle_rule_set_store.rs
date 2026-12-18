@@ -424,7 +424,11 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
         .await
     }
 
-    async fn delete_rule_set_if_unused(&self, id: &str) -> AppResult<()> {
+    async fn delete_rule_set_if_unused(
+        &self,
+        id: &str,
+        lease_stale_before: DateTime<Utc>,
+    ) -> AppResult<()> {
         let id = id.to_string();
         SqlRuntime::run_in_transaction(&self.datastore, "delete_unused_lifecycle_rule", move |tx| {
             let id = id.clone();
@@ -440,28 +444,34 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
                     &args,
                 )
                 .await?;
-                // An executing candidate is acting on the library right now:
-                // its action run may not be written yet, so the history read
-                // below cannot see it. On PostgreSQL, lock the rule's
-                // candidates first so a claim that is about to commit is
-                // either seen as executing here or waits for this delete;
-                // SQLite's single writer already orders the two.
-                if matches!(tx, SqlTx::Postgres(_)) {
-                    SqlRuntime::fetch_all(
-                        SqlExec::Tx(tx),
-                        "SELECT id FROM lifecycle_candidates WHERE rule_set_id = {} FOR UPDATE",
-                        &args,
-                    )
-                    .await?;
-                }
+                // A candidate holding a fresh execution lease is acting on
+                // the library right now: its action run may not be written
+                // yet, so the history read below cannot see it. A lease the
+                // executor would reclaim as abandoned (a crash mid-action)
+                // does not count, so it never keeps a rule from deletion.
+                // On PostgreSQL the count runs over the rule's candidates
+                // locked, so a claim that is about to commit is either seen
+                // here or waits for this delete; SQLite's single writer
+                // already orders the two.
+                let executing_sql = if matches!(tx, SqlTx::Postgres(_)) {
+                    "SELECT COUNT(*) AS executing
+                       FROM (SELECT state, updated_at FROM lifecycle_candidates
+                              WHERE rule_set_id = {} FOR UPDATE) AS locked
+                      WHERE locked.state = 'executing' AND locked.updated_at >= {}"
+                } else {
+                    "SELECT COUNT(*) AS executing FROM lifecycle_candidates
+                      WHERE rule_set_id = {} AND state = 'executing' AND updated_at >= {}"
+                };
                 let executing = SqlRuntime::fetch_optional(
                     SqlExec::Tx(tx),
-                    "SELECT id FROM lifecycle_candidates
-                      WHERE rule_set_id = {} AND state = 'executing' LIMIT 1",
-                    &args,
+                    executing_sql,
+                    &[args[0].clone(), SqlArg::Timestamp(lease_stale_before)],
                 )
                 .await?
-                .is_some();
+                .map(|row| row.i64("executing"))
+                .transpose()?
+                .unwrap_or(0)
+                    > 0;
                 if executing {
                     return Err(scryer_application::AppError::validation_refused(
                         scryer_application::error_reasons::lifecycle::RULE_DELETE_HAS_ACTIVE_CANDIDATES,
