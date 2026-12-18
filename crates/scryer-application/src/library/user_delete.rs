@@ -2845,7 +2845,7 @@ fn path_is_under_any_root(path: &Path, roots: &[PathBuf]) -> bool {
     roots.iter().any(|root| path_is_under_root(path, root))
 }
 
-fn normalize_root_folders(
+pub(crate) fn normalize_root_folders(
     root_folders: Vec<RootFolderEntry>,
     facet: MediaFacet,
 ) -> AppResult<Vec<PathBuf>> {

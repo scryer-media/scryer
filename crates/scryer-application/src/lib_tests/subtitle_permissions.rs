@@ -21,12 +21,14 @@ use scryer_domain::{
 /// In-memory subtitle download store: the null repository cannot hold the row
 /// a delete or blocklist guard needs to resolve before it checks permission.
 #[derive(Default)]
-struct StubSubtitleDownloadRepo {
-    rows: Mutex<Vec<SubtitleDownload>>,
+pub(super) struct StubSubtitleDownloadRepo {
+    pub(super) rows: Mutex<Vec<SubtitleDownload>>,
     blocklist: Mutex<Vec<SubtitleBlocklistEntry>>,
     search_backoffs: Mutex<Vec<crate::subtitles::SubtitleSearchBackoff>>,
     /// One per `apply_search_backoffs` call: the backoff write transactions.
     search_backoff_writes: std::sync::atomic::AtomicUsize,
+    /// Makes `replace_upgraded` fail, as a record write after a swap can.
+    pub(super) fail_upgrade_record: std::sync::atomic::AtomicBool,
 }
 
 impl StubSubtitleDownloadRepo {
@@ -92,6 +94,23 @@ impl crate::SubtitleDownloadRepository for StubSubtitleDownloadRepo {
 
     async fn insert(&self, download: &SubtitleDownload) -> AppResult<()> {
         self.rows.lock().await.push(download.clone());
+        Ok(())
+    }
+
+    async fn replace_upgraded(
+        &self,
+        download: &SubtitleDownload,
+        replaced_id: &str,
+    ) -> AppResult<()> {
+        if self
+            .fail_upgrade_record
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(AppError::Repository("synthetic record failure".to_string()));
+        }
+        let mut rows = self.rows.lock().await;
+        rows.retain(|row| row.id != replaced_id);
+        rows.push(download.clone());
         Ok(())
     }
 
@@ -653,6 +672,8 @@ async fn seed_fixture(subtitles_enabled: bool, providers: StubProviders) -> Subt
             sync_threshold_movie: 70,
             sync_max_offset_seconds: 60,
             count_embedded_image_subtitles: None,
+            upgrade_enabled: None,
+            upgrade_window_days: None,
         },
     )
     .await
@@ -1289,6 +1310,8 @@ async fn search_falls_back_to_english_when_no_language_is_configured() {
                 sync_threshold_movie: 70,
                 sync_max_offset_seconds: 60,
                 count_embedded_image_subtitles: None,
+                upgrade_enabled: None,
+                upgrade_window_days: None,
             },
         )
         .await
@@ -2806,6 +2829,8 @@ fn subtitle_settings_with(languages: &[&str]) -> UpdateSubtitleSettings {
         sync_threshold_movie: 70,
         sync_max_offset_seconds: 60,
         count_embedded_image_subtitles: None,
+        upgrade_enabled: None,
+        upgrade_window_days: None,
     }
 }
 
@@ -3099,7 +3124,10 @@ async fn a_backoff_with_nanoseconds_is_written_once() {
     let retry_after = chrono::DateTime::parse_from_rfc3339(&backoff.retry_after)
         .unwrap()
         .with_timezone(&chrono::Utc);
-    assert!(row.due_at >= retry_after, "never due before the backoff ends");
+    assert!(
+        row.due_at >= retry_after,
+        "never due before the backoff ends"
+    );
     assert_eq!(row.due_at.timestamp_subsec_nanos(), 0);
     assert!(row.due_at - retry_after < chrono::Duration::seconds(1));
 }

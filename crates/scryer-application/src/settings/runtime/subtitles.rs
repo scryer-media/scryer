@@ -18,6 +18,14 @@ const SUBTITLES_SYNC_MAX_OFFSET_SECONDS_KEY: &str = "subtitles.sync_max_offset_s
 /// language. On by default, as before the setting existed.
 const SUBTITLES_COUNT_EMBEDDED_IMAGE_SUBTITLES_KEY: &str =
     "subtitles.count_embedded_image_subtitles";
+/// Whether a subtitle Scryer chose below a full match is searched again for
+/// a clearly better one. On by default.
+const SUBTITLES_UPGRADE_ENABLED_KEY: &str = "subtitles.upgrade_enabled";
+/// For how many days after its download such a subtitle is searched again.
+const SUBTITLES_UPGRADE_WINDOW_DAYS_KEY: &str = "subtitles.upgrade_window_days";
+pub(crate) const DEFAULT_SUBTITLE_UPGRADE_WINDOW_DAYS: i32 = 7;
+/// The longest upgrade window an operator can set.
+pub(crate) const MAX_SUBTITLE_UPGRADE_WINDOW_DAYS: i32 = 30;
 #[derive(Debug, Clone)]
 pub struct SubtitleSettings {
     pub enabled: bool,
@@ -33,6 +41,10 @@ pub struct SubtitleSettings {
     pub sync_threshold_movie: i32,
     pub sync_max_offset_seconds: i32,
     pub count_embedded_image_subtitles: bool,
+    /// Whether subtitles Scryer chose below a full match are searched again.
+    pub upgrade_enabled: bool,
+    /// Days after a download during which it is searched again.
+    pub upgrade_window_days: i32,
 }
 #[derive(Debug, Clone)]
 pub struct UpdateSubtitleSettings {
@@ -50,6 +62,10 @@ pub struct UpdateSubtitleSettings {
     pub sync_max_offset_seconds: i32,
     /// `None` keeps the saved value, for clients that predate the setting.
     pub count_embedded_image_subtitles: Option<bool>,
+    /// `None` keeps the saved value.
+    pub upgrade_enabled: Option<bool>,
+    /// `None` keeps the saved value; otherwise 1 to 30.
+    pub upgrade_window_days: Option<i32>,
 }
 pub(crate) fn normalize_subtitle_languages(languages: Vec<SubtitleLanguagePref>) -> Vec<SubtitleLanguagePref> {
     let mut seen = HashSet::new();
@@ -143,6 +159,16 @@ impl AppUseCase {
                 .read_setting_bool_value(SUBTITLES_COUNT_EMBEDDED_IMAGE_SUBTITLES_KEY, None)
                 .await?
                 .unwrap_or(true),
+            upgrade_enabled: self
+                .read_setting_bool_value(SUBTITLES_UPGRADE_ENABLED_KEY, None)
+                .await?
+                .unwrap_or(true),
+            upgrade_window_days: self
+                .read_setting_i64_value(SUBTITLES_UPGRADE_WINDOW_DAYS_KEY, None)
+                .await?
+                .and_then(|value| i32::try_from(value).ok())
+                .filter(|value| (1..=MAX_SUBTITLE_UPGRADE_WINDOW_DAYS).contains(value))
+                .unwrap_or(DEFAULT_SUBTITLE_UPGRADE_WINDOW_DAYS),
         })
     }
 }
@@ -262,6 +288,15 @@ impl AppUseCase {
                 "subtitle sync threshold percentages must be between 0 and 100".to_string(),
             ));
         }
+        if input
+            .upgrade_window_days
+            .is_some_and(|days| !(1..=MAX_SUBTITLE_UPGRADE_WINDOW_DAYS).contains(&days))
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE,
+                "the subtitle upgrade window must be between 1 and 30 days".to_string(),
+            ));
+        }
         if input.sync_max_offset_seconds < 0 {
             return Err(AppError::validation_refused(
                 crate::error_reasons::settings::SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE,
@@ -353,6 +388,31 @@ impl AppUseCase {
             )
             .await?;
         }
+        if let Some(upgrade_enabled) = input.upgrade_enabled {
+            self.upsert_system_setting_json(
+                SUBTITLES_UPGRADE_ENABLED_KEY,
+                &upgrade_enabled,
+                Some(actor.id.clone()),
+            )
+            .await?;
+            // Off forgets what was being watched: turned on again, only
+            // subtitles downloaded from then on are searched again.
+            if !upgrade_enabled {
+                self.services
+                    .workflow
+                    .subtitle_wanted
+                    .clear_subtitle_upgrades()
+                    .await?;
+            }
+        }
+        if let Some(upgrade_window_days) = input.upgrade_window_days {
+            self.upsert_system_setting_json(
+                SUBTITLES_UPGRADE_WINDOW_DAYS_KEY,
+                &upgrade_window_days,
+                Some(actor.id.clone()),
+            )
+            .await?;
+        }
 
         let changed_keys = vec![
             SUBTITLES_ENABLED_KEY.to_string(),
@@ -367,6 +427,8 @@ impl AppUseCase {
             SUBTITLES_SYNC_THRESHOLD_MOVIE_KEY.to_string(),
             SUBTITLES_SYNC_MAX_OFFSET_SECONDS_KEY.to_string(),
             SUBTITLES_COUNT_EMBEDDED_IMAGE_SUBTITLES_KEY.to_string(),
+            SUBTITLES_UPGRADE_ENABLED_KEY.to_string(),
+            SUBTITLES_UPGRADE_WINDOW_DAYS_KEY.to_string(),
         ];
 
         self.emit_configuration_changed_event(

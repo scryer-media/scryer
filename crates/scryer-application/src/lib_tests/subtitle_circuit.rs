@@ -4,13 +4,13 @@
 
 use super::*;
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 
 use crate::subtitles::provider::{SubtitleFile, SubtitleQuery};
 use scryer_domain::{PluginHostBindingId, SubtitleProviderConfig};
 
 const FAILING_PROVIDER: &str = "brokensubs";
-const HEALTHY_PROVIDER: &str = "steadysubs";
+pub(super) const HEALTHY_PROVIDER: &str = "steadysubs";
 /// Every search runs into the plugin deadline.
 const SLOW_SEARCH_PROVIDER: &str = "slowsubs";
 /// Searches answer at once; every download runs into the plugin deadline.
@@ -175,6 +175,7 @@ impl crate::SubtitleProviderClient for FailingSubtitleClient {
 /// A provider that answers every search, with one match or with none.
 struct HealthySubtitleClient {
     offers_match: bool,
+    score_bonus: Arc<AtomicI32>,
     searches: Arc<AtomicUsize>,
     downloads: Arc<AtomicUsize>,
 }
@@ -198,7 +199,7 @@ impl crate::SubtitleProviderClient for HealthySubtitleClient {
                 .cloned()
                 .unwrap_or_else(|| "eng".to_string()),
             release_info: Some("Synthetic.Release.Group".to_string()),
-            score: 90,
+            score: 90 + self.score_bonus.load(Ordering::SeqCst),
             score_percent: 90,
             hearing_impaired: false,
             forced: false,
@@ -211,10 +212,11 @@ impl crate::SubtitleProviderClient for HealthySubtitleClient {
         }])
     }
 
-    async fn download(&self, _provider_file_id: &str) -> AppResult<SubtitleFile> {
+    async fn download(&self, provider_file_id: &str) -> AppResult<SubtitleFile> {
         self.downloads.fetch_add(1, Ordering::SeqCst);
         Ok(SubtitleFile {
-            content: b"1\n00:00:01,000 --> 00:00:02,000\nline\n".to_vec(),
+            content: format!("1\n00:00:01,000 --> 00:00:02,000\nline from {provider_file_id}\n")
+                .into_bytes(),
             format: "srt".to_string(),
             filename: None,
             content_type: None,
@@ -233,10 +235,12 @@ impl crate::SubtitleProviderClient for HealthySubtitleClient {
 }
 
 #[derive(Clone, Default)]
-struct ProviderCalls {
+pub(super) struct ProviderCalls {
     failing_searches: Arc<AtomicUsize>,
-    healthy_searches: Arc<AtomicUsize>,
-    healthy_downloads: Arc<AtomicUsize>,
+    pub(super) healthy_searches: Arc<AtomicUsize>,
+    pub(super) healthy_downloads: Arc<AtomicUsize>,
+    /// Added to the healthy provider's score of 90.
+    pub(super) healthy_score_bonus: Arc<AtomicI32>,
     scripted_searches: Arc<AtomicUsize>,
     scripted_downloads: Arc<AtomicUsize>,
 }
@@ -266,6 +270,7 @@ impl crate::SubtitlePluginProvider for CircuitPluginProvider {
             })),
             HEALTHY_PROVIDER => Some(Arc::new(HealthySubtitleClient {
                 offers_match: self.healthy_offers_match,
+                score_bonus: Arc::clone(&self.calls.healthy_score_bonus),
                 searches: Arc::clone(&self.calls.healthy_searches),
                 downloads: Arc::clone(&self.calls.healthy_downloads),
             })),
@@ -385,10 +390,26 @@ async fn circuit_fixture(
 
 /// `movies` monitored movies, each with one file and no subtitles, searched
 /// for English by the named providers.
-async fn circuit_fixture_with(
+pub(super) async fn circuit_fixture_with(
     movies: usize,
     healthy_offers_match: bool,
     providers: &[&str],
+) -> (AppUseCase, ProviderCalls, tempfile::TempDir) {
+    circuit_fixture_with_stores(movies, healthy_offers_match, providers, None).await
+}
+
+/// The subtitle download and wanted stores a fixture uses in place of the
+/// defaults, set before anything is saved.
+pub(super) type FixtureStores = (
+    Arc<dyn crate::SubtitleDownloadRepository>,
+    Arc<dyn crate::SubtitleWantedRepository>,
+);
+
+pub(super) async fn circuit_fixture_with_stores(
+    movies: usize,
+    healthy_offers_match: bool,
+    providers: &[&str],
+    stores: Option<FixtureStores>,
 ) -> (AppUseCase, ProviderCalls, tempfile::TempDir) {
     let tempdir = tempfile::tempdir().expect("tempdir");
     let movie_root = tempdir.path().join("movies");
@@ -406,11 +427,17 @@ async fn circuit_fixture_with(
         calls: calls.clone(),
     });
     let app = app.with_test_overrides(|services| {
-        services
+        let services = services
             .with_subtitle_provider_configs(Arc::new(CircuitProviderConfigs {
                 configs: providers.iter().map(|name| provider_config(name)).collect(),
             }))
-            .with_subtitle_plugin_provider(plugin_provider)
+            .with_subtitle_plugin_provider(plugin_provider);
+        match stores {
+            Some((downloads, wanted)) => services
+                .with_subtitle_downloads(downloads)
+                .with_subtitle_wanted(wanted),
+            None => services,
+        }
     });
 
     update_default_library_roots(
@@ -441,6 +468,8 @@ async fn circuit_fixture_with(
             sync_threshold_movie: 70,
             sync_max_offset_seconds: 60,
             count_embedded_image_subtitles: None,
+            upgrade_enabled: None,
+            upgrade_window_days: None,
         },
     )
     .await
@@ -606,7 +635,7 @@ async fn a_file_the_provider_says_is_gone_is_not_fetched_again_this_cycle() {
 }
 
 /// The only title and file of a one-title fixture.
-async fn only_file(app: &AppUseCase) -> (Title, crate::TitleMediaFile) {
+pub(super) async fn only_file(app: &AppUseCase) -> (Title, crate::TitleMediaFile) {
     let title = app
         .services
         .catalog

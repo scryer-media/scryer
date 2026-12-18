@@ -12070,6 +12070,17 @@ pub trait MediaFileRepository: Send + Sync {
 
     async fn get_media_file_by_id(&self, file_id: &str) -> AppResult<Option<TitleMediaFile>>;
 
+    /// The rows of `file_ids` that exist, as `get_media_file_by_id` reports
+    /// them. Order is not guaranteed. SQL stores read them in id chunks;
+    /// the default reads each row.
+    async fn list_media_files_by_ids(&self, file_ids: &[String]) -> AppResult<Vec<TitleMediaFile>> {
+        let mut files = Vec::with_capacity(file_ids.len());
+        for file_id in file_ids {
+            files.extend(self.get_media_file_by_id(file_id).await?);
+        }
+        Ok(files)
+    }
+
     /// `(file id, title id)` for each of `file_ids` that has a row, the
     /// owner `get_media_file_by_id` reports. Order is not guaranteed. SQL
     /// stores read only the two columns; the default reads each row.
@@ -16910,6 +16921,18 @@ pub trait SubtitleDownloadRepository: Send + Sync {
         media_file_id: &str,
     ) -> AppResult<Vec<scryer_domain::SubtitleBlocklistEntry>>;
     async fn insert(&self, download: &scryer_domain::SubtitleDownload) -> AppResult<()>;
+    /// Record `download` in place of `replaced_id`, whose file an upgrade
+    /// has just replaced, and stop watching the replaced one for upgrades.
+    /// SQL stores do this in one transaction; the default writes in turn.
+    async fn replace_upgraded(
+        &self,
+        download: &scryer_domain::SubtitleDownload,
+        replaced_id: &str,
+    ) -> AppResult<()> {
+        self.insert(download).await?;
+        self.delete(replaced_id).await?;
+        Ok(())
+    }
     async fn upsert_probe_cache_entry(
         &self,
         entry: &crate::subtitles::ExternalSubtitleProbeCacheEntry,
@@ -17101,6 +17124,27 @@ pub trait SubtitleWantedRepository: Send + Sync {
         rebuild: &crate::subtitles::missing::SubtitleMissingRebuild,
         after_title_id: Option<&str>,
     ) -> AppResult<()>;
+    /// Insert or replace the upgrade row of one subtitle download.
+    async fn save_subtitle_upgrade(
+        &self,
+        row: &crate::subtitles::upgrade::SubtitleUpgradeRow,
+    ) -> AppResult<()>;
+    /// Up to `limit` upgrade rows due at `now`, in due order.
+    async fn list_due_subtitle_upgrades(
+        &self,
+        now: DateTime<Utc>,
+        limit: usize,
+    ) -> AppResult<Vec<crate::subtitles::upgrade::SubtitleUpgradeRow>>;
+    /// Move these rows to `due_at` and count one more attempt for each.
+    async fn reschedule_subtitle_upgrades(
+        &self,
+        subtitle_download_ids: &[String],
+        due_at: DateTime<Utc>,
+    ) -> AppResult<()>;
+    /// Remove these downloads' upgrade rows.
+    async fn delete_subtitle_upgrades(&self, subtitle_download_ids: &[String]) -> AppResult<()>;
+    /// Remove every upgrade row: upgrades were turned off.
+    async fn clear_subtitle_upgrades(&self) -> AppResult<()>;
 }
 
 // ── Lifecycle safety probes ─────────────────────────────────────────────

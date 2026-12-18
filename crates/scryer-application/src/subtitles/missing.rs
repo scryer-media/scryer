@@ -61,6 +61,8 @@ const SUBTITLE_MISSING_EVENT_TYPES: &[DomainEventType] = &[
     DomainEventType::SubtitleBlocklisted,
     DomainEventType::TitleAdded,
     DomainEventType::TitleUpdated,
+    DomainEventType::TitleRematched,
+    DomainEventType::TitleMoved,
     DomainEventType::TitleDeleted,
     DomainEventType::LibraryScanTitleDiscovered,
 ];
@@ -416,10 +418,7 @@ impl AppUseCase {
     /// Work out the rows of these titles again and write those that
     /// changed. Returns how many rows were written or removed.
     #[doc(hidden)]
-    pub async fn recompute_subtitle_missing(
-        &self,
-        title_ids: &[String],
-    ) -> AppResult<usize> {
+    pub async fn recompute_subtitle_missing(&self, title_ids: &[String]) -> AppResult<usize> {
         if title_ids.is_empty() {
             return Ok(0);
         }
@@ -637,10 +636,7 @@ impl AppUseCase {
     /// are wrong, then remove rows whose title is gone. Returns how many rows
     /// it wrote or removed.
     #[doc(hidden)]
-    pub async fn repair_subtitle_missing(
-        &self,
-        token: &CancellationToken,
-    ) -> AppResult<usize> {
+    pub async fn repair_subtitle_missing(&self, token: &CancellationToken) -> AppResult<usize> {
         let mut written = self.repair_subtitle_missing_titles(token).await?;
         written += self.remove_subtitle_missing_orphans(token).await?;
         Ok(written)
@@ -724,6 +720,10 @@ fn titles_named_by(events: &[DomainEvent]) -> Vec<String> {
             }
             DomainEventPayload::LibraryScanTitleDiscovered(data) => {
                 titles.insert(data.title_id.clone());
+            }
+            // A merge into another title moves the source's files too.
+            DomainEventPayload::TitleMoved(data) => {
+                titles.insert(data.source_title_id.clone());
             }
             _ => {}
         }
@@ -888,6 +888,7 @@ struct InMemoryWantedState {
     missing: HashMap<String, SubtitleMissingRow>,
     marks: HashMap<String, i64>,
     rebuilds: HashMap<String, SubtitleMissingRebuild>,
+    upgrades: HashMap<String, crate::subtitles::upgrade::SubtitleUpgradeRow>,
     writes: usize,
 }
 
@@ -901,6 +902,13 @@ impl InMemorySubtitleWantedRepository {
     /// How many write calls changed something, for tests of idle passes.
     pub fn writes(&self) -> usize {
         self.state().writes
+    }
+
+    /// Every stored upgrade row, for tests.
+    pub fn upgrade_rows(&self) -> Vec<crate::subtitles::upgrade::SubtitleUpgradeRow> {
+        let mut rows = self.state().upgrades.values().cloned().collect::<Vec<_>>();
+        rows.sort_by(|a, b| a.subtitle_download_id.cmp(&b.subtitle_download_id));
+        rows
     }
 
     /// Every stored missing row, for tests.
@@ -1394,6 +1402,75 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
         }
         Ok(())
     }
+    async fn save_subtitle_upgrade(
+        &self,
+        row: &crate::subtitles::upgrade::SubtitleUpgradeRow,
+    ) -> AppResult<()> {
+        let mut state = self.state();
+        state.writes += 1;
+        state
+            .upgrades
+            .insert(row.subtitle_download_id.clone(), row.clone());
+        Ok(())
+    }
+
+    async fn list_due_subtitle_upgrades(
+        &self,
+        now: DateTime<Utc>,
+        limit: usize,
+    ) -> AppResult<Vec<crate::subtitles::upgrade::SubtitleUpgradeRow>> {
+        let mut rows = self
+            .state()
+            .upgrades
+            .values()
+            .filter(|row| row.due_at <= now)
+            .cloned()
+            .collect::<Vec<_>>();
+        rows.sort_by(|a, b| {
+            (a.due_at, &a.subtitle_download_id).cmp(&(b.due_at, &b.subtitle_download_id))
+        });
+        rows.truncate(limit);
+        Ok(rows)
+    }
+
+    async fn reschedule_subtitle_upgrades(
+        &self,
+        subtitle_download_ids: &[String],
+        due_at: DateTime<Utc>,
+    ) -> AppResult<()> {
+        let mut state = self.state();
+        let mut changed = false;
+        for id in subtitle_download_ids {
+            if let Some(row) = state.upgrades.get_mut(id) {
+                row.due_at = due_at;
+                row.attempts += 1;
+                changed = true;
+            }
+        }
+        if changed {
+            state.writes += 1;
+        }
+        Ok(())
+    }
+
+    async fn delete_subtitle_upgrades(&self, subtitle_download_ids: &[String]) -> AppResult<()> {
+        let mut state = self.state();
+        let before = state.upgrades.len();
+        for id in subtitle_download_ids {
+            state.upgrades.remove(id);
+        }
+        if state.upgrades.len() != before {
+            state.writes += 1;
+        }
+        Ok(())
+    }
+
+    async fn clear_subtitle_upgrades(&self) -> AppResult<()> {
+        let mut state = self.state();
+        state.upgrades.clear();
+        state.writes += 1;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -1462,6 +1539,8 @@ mod tests {
             DomainEventType::SubtitleBlocklisted,
             DomainEventType::TitleAdded,
             DomainEventType::TitleUpdated,
+            DomainEventType::TitleRematched,
+            DomainEventType::TitleMoved,
             DomainEventType::TitleDeleted,
             DomainEventType::LibraryScanTitleDiscovered,
         ] {

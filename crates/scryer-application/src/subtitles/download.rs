@@ -195,9 +195,31 @@ pub async fn download_and_save_staged(
     hearing_impaired: bool,
     mut selection: SubtitleDownloadSelection,
 ) -> Result<(PathBuf, SubtitleFile), SubtitleDownloadFailure> {
+    let replaceable_paths = std::mem::take(&mut selection.replaceable_paths);
+    let (language, file) =
+        fetch_subtitle_file(provider, provider_file_id, language, selection).await?;
+    save_subtitle_file(
+        provider,
+        video_path,
+        &language,
+        forced,
+        hearing_impaired,
+        file,
+        &replaceable_paths,
+    )
+    .map_err(SubtitleDownloadFailure::at(SubtitleDownloadStage::Save))
+}
+
+/// Download a subtitle and make it a supported UTF-8 subtitle file, without
+/// writing it anywhere. Returns the normalized language code with the file.
+pub(crate) async fn fetch_subtitle_file(
+    provider: &dyn SubtitleProvider,
+    provider_file_id: &str,
+    language: &str,
+    selection: SubtitleDownloadSelection,
+) -> Result<(String, SubtitleFile), SubtitleDownloadFailure> {
     let language = normalize_language(language)
         .map_err(SubtitleDownloadFailure::at(SubtitleDownloadStage::Save))?;
-    let replaceable_paths = std::mem::take(&mut selection.replaceable_paths);
     let downloaded = provider
         .download(provider_file_id)
         .await
@@ -231,16 +253,7 @@ pub async fn download_and_save_staged(
         );
         file.content = utf8;
     }
-    save_subtitle_file(
-        provider,
-        video_path,
-        &language,
-        forced,
-        hearing_impaired,
-        file,
-        &replaceable_paths,
-    )
-    .map_err(SubtitleDownloadFailure::at(SubtitleDownloadStage::Save))
+    Ok((language, file))
 }
 
 fn save_subtitle_file(

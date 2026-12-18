@@ -121,3 +121,24 @@ VALUES ('all', NULL, NULL, 0);
 -- keeps a subtitle in its Subs folder that another file still records.
 CREATE INDEX idx_subtitle_downloads_file_path
     ON subtitle_downloads(file_path);
+
+-- Subtitles Scryer chose itself below a full match, searched again for a
+-- clearly better one until `expires_at`. `content_hash` is the BLAKE3 hash of
+-- the file as Scryer left it; a file that no longer has it was edited and is
+-- never replaced. A row goes when it expires, when the file was edited or
+-- replaced, or with its download.
+CREATE TABLE subtitle_upgrades (
+    subtitle_download_id TEXT PRIMARY KEY NOT NULL
+        REFERENCES subtitle_downloads(id) ON DELETE CASCADE,
+    media_file_id TEXT NOT NULL,
+    title_id TEXT NOT NULL,
+    score INTEGER NOT NULL,
+    content_hash TEXT NOT NULL,
+    attempts INTEGER NOT NULL,
+    due_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+);
+
+-- The upgrade pass: rows that are due, in due order.
+CREATE INDEX idx_subtitle_upgrades_due
+    ON subtitle_upgrades(due_at, subtitle_download_id);

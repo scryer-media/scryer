@@ -2468,9 +2468,11 @@ pub(crate) async fn run_subtitle_search_for_file(
                 "title not found",
             )
         })?;
-    let profiles =
-        crate::subtitles::missing::SubtitleProfileResolver::load(app, std::slice::from_ref(&title.id))
-            .await?;
+    let profiles = crate::subtitles::missing::SubtitleProfileResolver::load(
+        app,
+        std::slice::from_ref(&title.id),
+    )
+    .await?;
     if profiles.for_title(&title).items.is_empty() {
         return Ok(());
     }
@@ -3139,6 +3141,17 @@ async fn search_automatic_subtitles_for_file(
                     best.forced,
                 )
                 .await;
+                if record_inserted {
+                    record_subtitle_upgrade_candidate(
+                        app,
+                        &settings,
+                        subtitle_score_kind(query.media_kind),
+                        &record,
+                        &dest_path,
+                        None,
+                    )
+                    .await;
+                }
 
                 outcome.downloaded += 1;
                 if sync_settings.enabled
@@ -3245,6 +3258,64 @@ fn best_automatic_subtitle<'a>(
         .max_by_key(|r| (!r.hearing_impaired, r.score))
 }
 
+/// Keep searching for a better subtitle than `record`, one Scryer chose in an
+/// automatic or batch search, when it is below a full match and upgrades are
+/// on. The hash recorded is of the file as it is now, after its sync, so any
+/// later change to the file stops the upgrade. `expires_at` carries over the
+/// window of the subtitle this one replaced. Failures are logged: the
+/// download itself stands.
+async fn record_subtitle_upgrade_candidate(
+    app: &AppUseCase,
+    settings: &AppSubtitleSettings,
+    kind: SubtitleScoreKind,
+    record: &SubtitleDownload,
+    path: &Path,
+    expires_at: Option<chrono::DateTime<Utc>>,
+) {
+    use crate::subtitles::upgrade;
+    if !settings.upgrade_enabled
+        || record.source_kind != ExternalSubtitleSourceKind::Downloaded
+        || record
+            .score
+            .is_none_or(|score| upgrade::is_full_match(kind, score))
+    {
+        return;
+    }
+    let now = app.runtime.environment.now();
+    let expires_at =
+        expires_at.unwrap_or_else(|| upgrade::upgrade_expiry(now, settings.upgrade_window_days));
+    let due_at = upgrade::next_upgrade_due(now);
+    if due_at >= expires_at {
+        return;
+    }
+    let bytes = match crate::disk::Disk::process().read(path.to_path_buf()).await {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            warn!(%error, path = %path.display(), "subtitle kept out of upgrades: it could not be read back");
+            return;
+        }
+    };
+    let row = upgrade::SubtitleUpgradeRow {
+        subtitle_download_id: record.id.clone(),
+        media_file_id: record.media_file_id.clone(),
+        title_id: record.title_id.clone(),
+        score: record.score.unwrap_or_default(),
+        content_hash: upgrade::subtitle_content_hash(&bytes),
+        attempts: 0,
+        due_at,
+        expires_at,
+    };
+    if let Err(error) = app
+        .services
+        .workflow
+        .subtitle_wanted
+        .save_subtitle_upgrade(&row)
+        .await
+    {
+        warn!(%error, "subtitle kept out of upgrades: its row could not be saved");
+    }
+}
+
 /// Run a single subtitle search cycle across all monitored titles.
 /// Rows of the stored missing list one cycle page covers.
 const SUBTITLE_CYCLE_PAGE: usize = 200;
@@ -3271,12 +3342,21 @@ async fn run_subtitle_search_cycle(app: &AppUseCase) -> AppResult<()> {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner),
     ));
+    let profiles = crate::subtitles::missing::SubtitleProfileResolver::without_titles(
+        app.services.workflow.subtitle_wanted.as_ref(),
+    )
+    .await?;
     let mut search = AutomaticSubtitleSearch {
         providers: Some(providers),
+        settings: Some(settings),
+        profiles: Some(profiles),
         circuit,
         ..Default::default()
     };
-    let result = walk_due_subtitle_rows(app, &mut search).await;
+    let mut result = walk_due_subtitle_rows(app, &mut search).await;
+    if result.is_ok() {
+        result = run_subtitle_upgrade_pass(app, &mut search).await;
+    }
     *app.runtime
         .plugins
         .subtitle_providers_on_probation
@@ -3340,9 +3420,7 @@ async fn walk_due_subtitle_rows(
                 files_by_id.entry(file.id.as_str()).or_insert(file);
             }
             if let Some(profiles) = search.profiles.as_mut() {
-                profiles
-                    .load_titles(repo.as_ref(), &title_ids)
-                    .await?;
+                profiles.load_titles(repo.as_ref(), &title_ids).await?;
             }
             search
                 .backoffs
@@ -3382,6 +3460,495 @@ async fn walk_due_subtitle_rows(
         }
     }
     Ok(())
+}
+
+/// What became of one subtitle searched again for a better one.
+enum SubtitleUpgradeStep {
+    /// The subtitle is no longer upgraded: edited, gone, no longer wanted,
+    /// or its title frozen.
+    Drop,
+    /// Nothing clearly better yet, or the attempt failed; search again later.
+    Later,
+    /// Replaced. The new subtitle's own row, when it is below a full match,
+    /// is already saved.
+    Replaced,
+}
+
+/// What every subtitle of one upgrade pass shares, read once per pass: the
+/// verification depth, and each library's roots and each root's recycle bin
+/// as the pass first needs them.
+struct SubtitleUpgradePass {
+    depth: crate::VerificationDepth,
+    roots: HashMap<(String, scryer_domain::MediaFacet), Vec<PathBuf>>,
+    bins: HashMap<PathBuf, crate::recycle_bin::RecycleBinConfig>,
+}
+
+impl SubtitleUpgradePass {
+    /// The root that holds `path` and its recycle bin, when that bin takes
+    /// files. `None` when it does not: nothing may be replaced then.
+    async fn usable_bin(
+        &mut self,
+        app: &AppUseCase,
+        title: &Title,
+        path: &Path,
+    ) -> AppResult<Option<(PathBuf, crate::recycle_bin::RecycleBinConfig)>> {
+        let key = (title.library_id.clone(), title.facet.clone());
+        if !self.roots.contains_key(&key) {
+            let roots = crate::library::user_delete::normalize_root_folders(
+                app.root_folders_for_library(&title.library_id, &title.facet)
+                    .await?,
+                title.facet.clone(),
+            )?;
+            self.roots.insert(key.clone(), roots);
+        }
+        let roots = &self.roots[&key];
+        let root = crate::fs_safety::containing_root_for_path(path, roots)?;
+        if !self.bins.contains_key(&root) {
+            let config = app
+                .recycle_bin_config_for_media_root_path(Some(&root))
+                .await;
+            self.bins.insert(root.clone(), config);
+        }
+        let config = &self.bins[&root];
+        Ok((config.enabled && config.cleanup_enabled).then(|| (root, config.clone())))
+    }
+}
+
+/// Search again for the subtitles Scryer chose below a full match that are
+/// due, and replace one only with a clearly better subtitle. One bounded read
+/// when nothing is due, and no write.
+async fn run_subtitle_upgrade_pass(
+    app: &AppUseCase,
+    search: &mut AutomaticSubtitleSearch,
+) -> AppResult<()> {
+    use crate::subtitles::upgrade;
+    let settings = search.settings(app).await?;
+    if !settings.enabled || !settings.upgrade_enabled {
+        return Ok(());
+    }
+    let repo = app.services.workflow.subtitle_wanted.clone();
+    let now = app.runtime.environment.now();
+    let due = repo
+        .list_due_subtitle_upgrades(now, upgrade::SUBTITLE_UPGRADE_PASS_LIMIT)
+        .await?;
+    if due.is_empty() {
+        return Ok(());
+    }
+    let disabled_facets = app.disabled_facets().await?;
+    let mut media_file_ids = due
+        .iter()
+        .map(|row| row.media_file_id.clone())
+        .collect::<Vec<_>>();
+    media_file_ids.sort();
+    media_file_ids.dedup();
+    let downloads = app
+        .services
+        .workflow
+        .subtitle_downloads
+        .list_for_media_files(&media_file_ids)
+        .await?
+        .into_iter()
+        .map(|download| (download.id.clone(), download))
+        .collect::<HashMap<_, _>>();
+    let mut title_ids = due
+        .iter()
+        .map(|row| row.title_id.clone())
+        .collect::<Vec<_>>();
+    title_ids.sort();
+    title_ids.dedup();
+    let titles = app
+        .services
+        .catalog
+        .titles
+        .get_by_ids(&title_ids)
+        .await?
+        .into_iter()
+        .map(|title| (title.id.clone(), title))
+        .collect::<HashMap<_, _>>();
+    let files = app
+        .services
+        .library
+        .media_files
+        .list_media_files_by_ids(&media_file_ids)
+        .await?;
+    let files_by_id = files
+        .iter()
+        .map(|file| (file.id.as_str(), file))
+        .collect::<HashMap<_, _>>();
+    if let Some(profiles) = search.profiles.as_mut() {
+        profiles.load_titles(repo.as_ref(), &title_ids).await?;
+    }
+    let mut pass = SubtitleUpgradePass {
+        depth: app.resolve_verification_depth().await,
+        roots: HashMap::new(),
+        bins: HashMap::new(),
+    };
+
+    let mut dropped = Vec::new();
+    let mut later = Vec::new();
+    for row in &due {
+        if app.restore_coordinator().shutdown_workers.is_cancelled() {
+            break;
+        }
+        if search.providers.as_ref().is_some_and(|providers| {
+            providers
+                .iter()
+                .all(|provider| search.circuit.is_open(&provider.config_id))
+        }) {
+            break;
+        }
+        let download = downloads.get(&row.subtitle_download_id);
+        let title = titles.get(&row.title_id);
+        let file = files_by_id.get(row.media_file_id.as_str());
+        let (Some(download), Some(title), Some(file)) = (download, title, file) else {
+            dropped.push(row.subtitle_download_id.clone());
+            continue;
+        };
+        if row.expires_at <= now
+            || download.source_kind != ExternalSubtitleSourceKind::Downloaded
+            || download.media_file_id != file.id
+            || file.title_id != title.id
+            || disabled_facets.contains(&title.facet)
+        {
+            dropped.push(row.subtitle_download_id.clone());
+            continue;
+        }
+        match upgrade_subtitle_download(app, title, file, download, row, search, &mut pass).await {
+            Ok(SubtitleUpgradeStep::Drop | SubtitleUpgradeStep::Replaced) => {
+                dropped.push(row.subtitle_download_id.clone())
+            }
+            Ok(SubtitleUpgradeStep::Later) => later.push(row.subtitle_download_id.clone()),
+            Err(error) => {
+                warn!(%error, media_file_id = %file.id, "subtitle upgrade search failed");
+                later.push(row.subtitle_download_id.clone());
+            }
+        }
+    }
+    repo.delete_subtitle_upgrades(&dropped).await?;
+    repo.reschedule_subtitle_upgrades(&later, upgrade::next_upgrade_due(now))
+        .await?;
+    Ok(())
+}
+
+/// Search once more for a clearly better subtitle than `download` and, when
+/// one is found, put it in its place. The old file goes to the recycle bin
+/// only while it holds exactly what Scryer left there.
+async fn upgrade_subtitle_download(
+    app: &AppUseCase,
+    title: &Title,
+    mf: &TitleMediaFile,
+    download: &SubtitleDownload,
+    row: &crate::subtitles::upgrade::SubtitleUpgradeRow,
+    search: &mut AutomaticSubtitleSearch,
+    pass: &mut SubtitleUpgradePass,
+) -> AppResult<SubtitleUpgradeStep> {
+    use crate::subtitles::upgrade::{self, SubtitleSwap, SubtitleSwapRequest};
+    let guard_key = format!("subtitle-file:{}", mf.id);
+    let _guard = tokio::select! {
+        biased;
+        _ = app.restore_coordinator().shutdown_workers.cancelled() => {
+            return Ok(SubtitleUpgradeStep::Later);
+        }
+        guard = app.runtime.jobs.interactive_operation_guards.acquire(&guard_key) => guard,
+    };
+    let settings = search.settings(app).await?;
+    let profile = search.profile_for(app, title).await?;
+    let Some(pref) = profile
+        .languages()
+        .into_iter()
+        .find(|pref| pref.code == download.language && pref.forced == download.forced)
+    else {
+        return Ok(SubtitleUpgradeStep::Drop);
+    };
+    if search.providers.is_none() {
+        search.providers = Some(configured_runtime_subtitle_providers(app, &settings).await?);
+    }
+    let providers = search.providers.as_deref().expect("providers initialized");
+    let media_kind = subtitle_media_kind(title);
+    let kind = subtitle_score_kind(media_kind);
+    let min_score = subtitle_minimum_raw_score(
+        media_kind,
+        settings.minimum_score_series,
+        settings.minimum_score_movie,
+    )
+    .max(
+        row.score
+            .saturating_add(upgrade::clearly_better_margin(kind)),
+    );
+    // No provider search or download is spent while the old subtitle could
+    // not go to the recycle bin.
+    let old_path = stored_path_to_path_buf(&download.file_path);
+    let Some((root, config)) = pass.usable_bin(app, title, &old_path).await? else {
+        return Ok(SubtitleUpgradeStep::Later);
+    };
+    let file_path = stored_path_to_path_buf(&mf.file_path);
+    let episode_context = media_file_episode_context(app, title, mf).await;
+    let query = build_subtitle_query(
+        title,
+        mf,
+        &episode_context,
+        std::slice::from_ref(&pref.code),
+        pref.hearing_impaired.provider_filter(),
+        settings.include_ai_translated,
+        settings.include_machine_translated,
+    );
+    let found = search_subtitle_providers_reporting(
+        app,
+        providers,
+        file_path.as_path(),
+        &query,
+        min_score,
+        Some(&mut search.circuit),
+    )
+    .await?;
+    let blocklist = app
+        .services
+        .workflow
+        .subtitle_downloads
+        .list_blocklist_for_media_file(&mf.id)
+        .await?;
+    let candidates = found
+        .matches
+        .iter()
+        .filter(|candidate| {
+            Some(candidate.provider_file_id.as_str()) != download.provider_file_id.as_deref()
+                && !blocklist.iter().any(|entry| {
+                    entry.provider == candidate.provider
+                        && entry.provider_file_id == candidate.provider_file_id
+                })
+                && !search.unusable_files.contains(&(
+                    candidate.provider.clone(),
+                    candidate.provider_file_id.clone(),
+                ))
+        })
+        .collect::<Vec<_>>();
+    let Some(best) = best_automatic_subtitle(&candidates, &pref, min_score)
+        .filter(|best| upgrade::is_clearly_better(kind, row.score, best.score))
+    else {
+        return Ok(SubtitleUpgradeStep::Later);
+    };
+
+    let provider = runtime_subtitle_provider_for_download(
+        app,
+        &settings,
+        &best.provider,
+        best.provider_config_id.as_deref(),
+    )
+    .await?;
+    if search.circuit.is_open(&provider.config_id) {
+        return Ok(SubtitleUpgradeStep::Later);
+    }
+    let Some(lease) = admit_subtitle_provider(
+        app,
+        &provider,
+        SchedulerIntent::SubtitleDownload,
+        SchedulerOperation::Download,
+        SubtitleAdmissionFailureMode::OmitProvider,
+    )
+    .await?
+    else {
+        return Ok(SubtitleUpgradeStep::Later);
+    };
+    let fetched = crate::subtitles::download::fetch_subtitle_file(
+        &provider,
+        &best.provider_file_id,
+        &best.language,
+        crate::subtitles::download::SubtitleDownloadSelection {
+            season: query.season,
+            episode: query.episode,
+            absolute_episode: query.absolute_episode,
+            community_season: query.community_entry.as_ref().map(|entry| entry.season),
+            community_episode: query.community_entry.as_ref().map(|entry| entry.episode),
+            archive_provider: app
+                .services
+                .integrations
+                .archive_extractor_plugin_provider
+                .available()
+                .cloned(),
+            replaceable_paths: Vec::new(),
+        },
+    )
+    .await;
+    match &fetched {
+        Ok(_) => search.circuit.record_download_success(&provider.config_id),
+        Err(failure) => match classify_cycle_download_failure(failure) {
+            CycleDownloadFailure::FileUnusable => {
+                search
+                    .unusable_files
+                    .insert((best.provider.clone(), best.provider_file_id.clone()));
+            }
+            CycleDownloadFailure::Provider => {
+                search.circuit.record_download_failure(&provider.config_id);
+            }
+            CycleDownloadFailure::Other => {}
+        },
+    }
+    record_subtitle_scheduler_feedback(
+        app,
+        &provider,
+        Some(lease),
+        match &fetched {
+            Ok(_) => SchedulerFeedbackOutcome::Success,
+            Err(failure) => subtitle_scheduler_outcome_for_error(&failure.error),
+        },
+        match &fetched {
+            Ok(_) => None,
+            Err(failure) => subtitle_retry_after_from_error(&failure.error),
+        },
+        match &fetched {
+            Ok(_) => RateLimitCooldownAction::None,
+            Err(failure) => subtitle_cooldown_action_from_error(&failure.error),
+        },
+    )
+    .await;
+    let (language, new_file) = fetched.map_err(|failure| failure.error)?;
+    let new_path = crate::subtitles::download::build_subtitle_path(
+        file_path.as_path(),
+        &language,
+        &new_file.format,
+        best.forced,
+        best.hearing_impaired,
+    );
+
+    let swap = upgrade::swap_subtitle_file(SubtitleSwapRequest {
+        config: &config,
+        old_path: &old_path,
+        recorded_hash: &row.content_hash,
+        new_path: &new_path,
+        new_content: &new_file.content,
+        title_id: &title.id,
+        media_root: Some(path_to_stored_string(&root)),
+        depth: pass.depth,
+    })
+    .await?;
+    match swap {
+        // The same provider file is never fetched again for this subtitle.
+        SubtitleSwap::Edited | SubtitleSwap::DestinationTaken => {
+            return Ok(SubtitleUpgradeStep::Drop);
+        }
+        SubtitleSwap::BinUnavailable => return Ok(SubtitleUpgradeStep::Later),
+        SubtitleSwap::Replaced => {}
+    }
+
+    let record = SubtitleDownload {
+        id: scryer_domain::Id::new().0,
+        media_file_id: mf.id.clone(),
+        title_id: title.id.clone(),
+        episode_id: mf.episode_id.clone(),
+        source_kind: ExternalSubtitleSourceKind::Downloaded,
+        language: best.language.clone(),
+        provider: Some(best.provider.clone()),
+        provider_file_id: Some(best.provider_file_id.clone()),
+        file_path: path_to_stored_string(&new_path),
+        score: Some(best.score),
+        hearing_impaired: best.hearing_impaired,
+        forced: best.forced,
+        ai_translated: best.ai_translated,
+        machine_translated: best.machine_translated,
+        uploader: best.uploader.clone(),
+        release_info: best.release_info.clone(),
+        synced: false,
+        downloaded_at: Utc::now().to_rfc3339(),
+    };
+    // The file on disk is already right; a record that cannot be written is
+    // logged, and the replaced subtitle is watched no more either way.
+    if let Err(error) = app
+        .services
+        .workflow
+        .subtitle_downloads
+        .replace_upgraded(&record, &download.id)
+        .await
+    {
+        tracing::error!(
+            %error,
+            media_file_id = %mf.id,
+            path = %new_path.display(),
+            "subtitle replaced on disk but its record could not be written"
+        );
+        return Ok(SubtitleUpgradeStep::Replaced);
+    }
+    let sync_result = maybe_sync_downloaded_subtitle(
+        app,
+        read_subtitle_sync_settings(&settings),
+        query.media_kind,
+        file_path.as_path(),
+        &mf.id,
+        &new_path,
+        Some(record.id.as_str()),
+        Some(best.score),
+        best.forced,
+    )
+    .await;
+    info!(
+        title = %title.name,
+        language = %pref.code,
+        provider = %best.provider,
+        old_score = row.score,
+        score = best.score,
+        path = %new_path.display(),
+        "subtitle replaced by a better one; the old one is in the recycle bin"
+    );
+    app.emit_subtitle_downloaded_event(
+        None,
+        title,
+        subtitle_downloaded_event_data(
+            title,
+            mf.id.as_str(),
+            mf.episode_id.as_deref(),
+            &new_path,
+            pref.code.clone(),
+            best.provider.clone(),
+            sync_result.as_ref(),
+        ),
+    )
+    .await;
+    if let Some(next) =
+        next_upgrade_row(app, &settings, kind, &record, &new_path, row.expires_at).await
+        && let Err(error) = app
+            .services
+            .workflow
+            .subtitle_wanted
+            .save_subtitle_upgrade(&next)
+            .await
+    {
+        warn!(%error, media_file_id = %mf.id, "the new subtitle is not watched for upgrades");
+    }
+    Ok(SubtitleUpgradeStep::Replaced)
+}
+
+/// The upgrade row of a subtitle that replaced another, while it is still
+/// below a full match and inside the first one's window.
+async fn next_upgrade_row(
+    app: &AppUseCase,
+    settings: &AppSubtitleSettings,
+    kind: SubtitleScoreKind,
+    record: &SubtitleDownload,
+    path: &Path,
+    expires_at: chrono::DateTime<Utc>,
+) -> Option<crate::subtitles::upgrade::SubtitleUpgradeRow> {
+    use crate::subtitles::upgrade;
+    let score = record.score?;
+    if !settings.upgrade_enabled || upgrade::is_full_match(kind, score) {
+        return None;
+    }
+    let due_at = upgrade::next_upgrade_due(app.runtime.environment.now());
+    if due_at >= expires_at {
+        return None;
+    }
+    let bytes = crate::disk::Disk::process()
+        .read(path.to_path_buf())
+        .await
+        .ok()?;
+    Some(upgrade::SubtitleUpgradeRow {
+        subtitle_download_id: record.id.clone(),
+        media_file_id: record.media_file_id.clone(),
+        title_id: record.title_id.clone(),
+        score,
+        content_hash: upgrade::subtitle_content_hash(&bytes),
+        attempts: 0,
+        due_at,
+        expires_at,
+    })
 }
 
 #[cfg(test)]

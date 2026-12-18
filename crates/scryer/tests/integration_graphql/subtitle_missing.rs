@@ -9,7 +9,9 @@ use scryer_application::subtitles::wanted::{SubtitleHearingImpaired, SubtitleLan
 use scryer_application::{
     MediaFileRepository, SubtitleDownloadRepository, SubtitleWantedRepository,
 };
-use scryer_infrastructure_library::media::libraries::state_store::SubtitleWantedStore;
+use scryer_infrastructure_library::media::libraries::state_store::{
+    SubtitleDownloadStore, SubtitleWantedStore,
+};
 
 /// A movie with one file and a default profile that wants English, over the
 /// real SQLite schema. Returns the title and the media file id.
@@ -222,6 +224,186 @@ async fn a_marked_title_is_worked_out_and_its_mark_cleared() {
     ctx.app.run_subtitle_missing_pass(offset).await.unwrap();
     assert_eq!(stored_rows(&ctx, &title.id).await.len(), 1);
     assert_eq!(worker_state(&ctx).await.0, 0, "the mark is cleared");
+}
+
+/// The library and sort name the list keeps for a title.
+async fn stored_placement(ctx: &TestContext, title_id: &str) -> Vec<(String, String)> {
+    sqlx::query("SELECT library_id, sort_title FROM subtitle_missing WHERE title_id = ?")
+        .bind(title_id)
+        .fetch_all(ctx.db.pool())
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|row| (row.get(0), row.get(1)))
+        .collect()
+}
+
+/// A rename and a library move reach the list through the events the worker
+/// follows, without waiting for the daily repair.
+#[tokio::test]
+async fn a_rename_and_a_library_move_reach_the_list_through_followed_events() {
+    let ctx = TestContext::new().await;
+    let (title, _) = seed_missing_movie(&ctx).await;
+    let mut offset = 0;
+    loop {
+        let (read_to, more) = ctx.app.run_subtitle_missing_pass(offset).await.unwrap();
+        offset = read_to;
+        if !more {
+            break;
+        }
+    }
+    let before = stored_placement(&ctx, &title.id).await;
+    assert_eq!(before.len(), 1);
+
+    let user = ctx.app.find_or_create_default_user().await.unwrap();
+    ctx.app
+        .update_title_metadata(
+            &user,
+            &title.id,
+            Some("Renamed Fixture".to_string()),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    let (offset, _) = ctx.app.run_subtitle_missing_pass(offset).await.unwrap();
+    assert_eq!(
+        stored_placement(&ctx, &title.id).await,
+        vec![(before[0].0.clone(), "renamed fixture".to_string())],
+        "the rename's TitleUpdated event re-sorts the row"
+    );
+
+    let root = tempfile::tempdir().unwrap();
+    let library = ctx
+        .libraries
+        .create(
+            scryer_domain::Library {
+                id: Id::new().0,
+                name: "Synthetic Archive".to_string(),
+                slug: "synthetic-archive".to_string(),
+                facet: MediaFacet::Movie,
+                is_default: false,
+                roots: Vec::new(),
+                created_at: Utc::now(),
+                updated_at: Utc::now(),
+            },
+            vec![LibraryRootDraft {
+                id: None,
+                path: root.path().to_string_lossy().to_string(),
+                is_default: true,
+            }],
+        )
+        .await
+        .unwrap();
+    ctx.titles
+        .transfer_to_library(&title.id, &library.id, &library.roots[0].id, None, &[])
+        .await
+        .unwrap();
+    let snapshot = scryer_domain::TitleContextSnapshot {
+        title_name: "Renamed Fixture".to_string(),
+        facet: MediaFacet::Movie,
+        external_ids: Default::default(),
+        poster_url: None,
+        year: None,
+    };
+    ctx.app
+        .append_domain_event(NewDomainEvent {
+            event_id: "synthetic-title-moved".into(),
+            occurred_at: Utc::now(),
+            actor_kind: DomainEventActorKind::System,
+            actor_user_id: None,
+            actor_display_name: "Fixture system".into(),
+            title_id: Some(title.id.clone()),
+            facet: Some(MediaFacet::Movie),
+            correlation_id: None,
+            causation_id: None,
+            schema_version: 1,
+            stream: DomainEventStream::Title {
+                title_id: title.id.clone(),
+            },
+            payload: DomainEventPayload::TitleMoved(scryer_domain::TitleMovedEventData {
+                title: snapshot,
+                operation_id: "synthetic-operation".into(),
+                operation_type: "move".into(),
+                mode: "move".into(),
+                source_title_id: title.id.clone(),
+                source_title_name: "Renamed Fixture".into(),
+                source_library_id: before[0].0.clone(),
+                source_library_name: "Movies".into(),
+                destination_library_id: library.id.clone(),
+                destination_library_name: "Synthetic Archive".into(),
+                source_root_id: "synthetic-source-root".into(),
+                destination_root_id: library.roots[0].id.clone(),
+                source_path: None,
+                destination_path: None,
+                completed_with_warnings: false,
+                detail: None,
+                media_updates: Vec::new(),
+            }),
+        })
+        .await
+        .unwrap();
+    ctx.app.run_subtitle_missing_pass(offset).await.unwrap();
+    assert_eq!(
+        stored_placement(&ctx, &title.id).await,
+        vec![(library.id.clone(), "renamed fixture".to_string())],
+        "the move's TitleMoved event carries the row to the new library"
+    );
+}
+
+async fn upgrade_rows(ctx: &TestContext) -> Vec<String> {
+    sqlx::query_scalar("SELECT subtitle_download_id FROM subtitle_upgrades ORDER BY 1")
+        .fetch_all(ctx.db.pool())
+        .await
+        .unwrap()
+}
+
+/// An upgrade records the new subtitle and drops the replaced one and its
+/// upgrade row together; turning upgrades off clears every row at once.
+#[tokio::test]
+async fn an_upgrade_record_replaces_the_old_row_and_its_watch_in_one_write() {
+    let ctx = TestContext::new().await;
+    let (title, file_id) = seed_missing_movie(&ctx).await;
+    let downloads = SubtitleDownloadStore::new(ctx.db.datastore());
+    let wanted = SubtitleWantedStore::new(ctx.db.datastore());
+    let old = synthetic_download("old-sub", &title.id, &file_id, "/synthetic/old.eng.srt");
+    let other = synthetic_download("other-sub", &title.id, &file_id, "/synthetic/other.fre.srt");
+    downloads.insert(&old).await.unwrap();
+    downloads.insert(&other).await.unwrap();
+    let now = chrono::DateTime::from_timestamp(Utc::now().timestamp(), 0).unwrap();
+    for id in ["old-sub", "other-sub"] {
+        wanted
+            .save_subtitle_upgrade(
+                &scryer_application::subtitles::upgrade::SubtitleUpgradeRow {
+                    subtitle_download_id: id.to_string(),
+                    media_file_id: file_id.clone(),
+                    title_id: title.id.clone(),
+                    score: 90,
+                    content_hash: "synthetic".to_string(),
+                    attempts: 0,
+                    due_at: now,
+                    expires_at: now + Duration::days(7),
+                },
+            )
+            .await
+            .unwrap();
+    }
+
+    let new = synthetic_download("new-sub", &title.id, &file_id, "/synthetic/old.eng.srt");
+    downloads.replace_upgraded(&new, "old-sub").await.unwrap();
+    let mut ids = downloads
+        .list_for_media_file(&file_id)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|row| row.id)
+        .collect::<Vec<_>>();
+    ids.sort();
+    assert_eq!(ids, vec!["new-sub".to_string(), "other-sub".to_string()]);
+    assert_eq!(upgrade_rows(&ctx).await, vec!["other-sub".to_string()]);
+
+    wanted.clear_subtitle_upgrades().await.unwrap();
+    assert!(upgrade_rows(&ctx).await.is_empty());
 }
 
 /// Adds a title with one file to the list's fixtures.

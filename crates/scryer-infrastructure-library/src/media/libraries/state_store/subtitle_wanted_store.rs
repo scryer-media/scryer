@@ -4,11 +4,13 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::subtitles::missing::{
-    SubtitleMissingCursor, SubtitleMissingRebuild, SubtitleMissingRow, rebuild_scope,
+    SubtitleMissingCursor, SubtitleMissingPageCursor, SubtitleMissingPageRow,
+    SubtitleMissingRebuild, SubtitleMissingRow, rebuild_scope,
 };
 use scryer_application::subtitles::profiles::{
     SubtitleLanguageProfile, SubtitleProfileCutoff, SubtitleProfileItem,
 };
+use scryer_application::subtitles::upgrade::SubtitleUpgradeRow;
 use scryer_application::subtitles::wanted::SubtitleLanguagePref;
 use scryer_application::{AppError, AppResult, SubtitleWantedRepository};
 
@@ -499,7 +501,9 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
         media_file_ids: &[String],
     ) -> AppResult<Vec<SubtitleMissingRow>> {
         fetch_in(&self.datastore, media_file_ids, |list| {
-            format!("SELECT {MISSING_COLUMNS} FROM subtitle_missing WHERE media_file_id IN ({list})")
+            format!(
+                "SELECT {MISSING_COLUMNS} FROM subtitle_missing WHERE media_file_id IN ({list})"
+            )
         })
         .await?
         .iter()
@@ -685,6 +689,148 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
             "advance_subtitle_missing_rebuild",
             sql,
             args,
+        )
+        .await?;
+        Ok(())
+    }
+    async fn save_subtitle_upgrade(&self, row: &SubtitleUpgradeRow) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "save_subtitle_upgrade",
+            "INSERT INTO subtitle_upgrades (subtitle_download_id, media_file_id, title_id,
+                    score, content_hash, attempts, due_at, expires_at)
+             VALUES ({}, {}, {}, {}, {}, {}, {}, {})
+             ON CONFLICT (subtitle_download_id) DO UPDATE SET
+                 media_file_id = excluded.media_file_id,
+                 title_id = excluded.title_id,
+                 score = excluded.score,
+                 content_hash = excluded.content_hash,
+                 attempts = excluded.attempts,
+                 due_at = excluded.due_at,
+                 expires_at = excluded.expires_at",
+            vec![
+                SqlArg::Text(row.subtitle_download_id.clone()),
+                SqlArg::Text(row.media_file_id.clone()),
+                SqlArg::Text(row.title_id.clone()),
+                SqlArg::I64(i64::from(row.score)),
+                SqlArg::Text(row.content_hash.clone()),
+                SqlArg::I64(i64::from(row.attempts)),
+                self.datastore.timestamp_text_arg(&due_text(row.due_at))?,
+                self.datastore
+                    .timestamp_text_arg(&due_text(row.expires_at))?,
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn list_due_subtitle_upgrades(
+        &self,
+        now: DateTime<Utc>,
+        limit: usize,
+    ) -> AppResult<Vec<SubtitleUpgradeRow>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT subtitle_download_id, media_file_id, title_id, score, content_hash,
+                    attempts, due_at, expires_at
+               FROM subtitle_upgrades
+              WHERE due_at <= {}
+              ORDER BY due_at, subtitle_download_id
+              LIMIT {}",
+            &[
+                self.datastore.timestamp_text_arg(&due_text(now))?,
+                SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(SubtitleUpgradeRow {
+                subtitle_download_id: row.text("subtitle_download_id")?,
+                media_file_id: row.text("media_file_id")?,
+                title_id: row.text("title_id")?,
+                score: i32::try_from(row.i64("score")?).unwrap_or(i32::MAX),
+                content_hash: row.text("content_hash")?,
+                attempts: i32::try_from(row.i64("attempts")?).unwrap_or(i32::MAX),
+                due_at: row.timestamp("due_at")?,
+                expires_at: row.timestamp("expires_at")?,
+            })
+        })
+        .collect()
+    }
+
+    async fn reschedule_subtitle_upgrades(
+        &self,
+        subtitle_download_ids: &[String],
+        due_at: DateTime<Utc>,
+    ) -> AppResult<()> {
+        let mut ids = subtitle_download_ids.to_vec();
+        ids.sort();
+        ids.dedup();
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let due_at = due_text(due_at);
+        SqlRuntime::run_in_transaction(&self.datastore, "reschedule_subtitle_upgrades", move |tx| {
+            let ids = ids.clone();
+            let due_at = due_at.clone();
+            Box::pin(async move {
+                let limit = max_binds(&SqlExec::Tx(tx));
+                let (ids, per_statement) = id_list_statements(&ids, 1, 1, limit, ID_CHUNK);
+                for chunk in ids.chunks(per_statement) {
+                    if chunk.is_empty() {
+                        continue;
+                    }
+                    let sql = format!(
+                        "UPDATE subtitle_upgrades SET due_at = {{}}, attempts = attempts + 1
+                          WHERE subtitle_download_id IN ({})",
+                        placeholders(chunk.len())
+                    );
+                    let mut args = vec![tx.timestamp_text_arg(&due_at)?];
+                    args.extend(chunk.iter().cloned().map(SqlArg::Text));
+                    tx.execute(&sql, &args).await?;
+                }
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    async fn delete_subtitle_upgrades(&self, subtitle_download_ids: &[String]) -> AppResult<()> {
+        let mut ids = subtitle_download_ids.to_vec();
+        ids.sort();
+        ids.dedup();
+        if ids.is_empty() {
+            return Ok(());
+        }
+        SqlRuntime::run_in_transaction(&self.datastore, "delete_subtitle_upgrades", move |tx| {
+            let ids = ids.clone();
+            Box::pin(async move {
+                let limit = max_binds(&SqlExec::Tx(tx));
+                let (ids, per_statement) = id_list_statements(&ids, 1, 0, limit, ID_CHUNK);
+                for chunk in ids.chunks(per_statement) {
+                    if chunk.is_empty() {
+                        continue;
+                    }
+                    let sql = format!(
+                        "DELETE FROM subtitle_upgrades WHERE subtitle_download_id IN ({})",
+                        placeholders(chunk.len())
+                    );
+                    let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+                    tx.execute(&sql, &args).await?;
+                }
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    async fn clear_subtitle_upgrades(&self) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "clear_subtitle_upgrades",
+            "DELETE FROM subtitle_upgrades",
+            Vec::new(),
         )
         .await?;
         Ok(())

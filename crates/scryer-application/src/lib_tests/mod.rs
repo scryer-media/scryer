@@ -108,6 +108,7 @@ mod series_title_hydration;
 mod service_runs;
 mod subtitle_circuit;
 mod subtitle_permissions;
+mod subtitle_upgrades;
 mod title_artwork_picker;
 mod title_catalog_reads;
 mod title_delete_missing_folder;

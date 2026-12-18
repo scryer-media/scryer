@@ -3864,6 +3864,9 @@ pub mod settings {
     /// Subtitle sync max offset cannot be negative.
     pub const SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE: &str =
         "SETTINGS_SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE";
+    /// The subtitle upgrade window is outside 1 to 30 days.
+    pub const SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE: &str =
+        "SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE";
     /// This setting value is invalid. A permissions mask takes a 3 or 4 digit octal number.
     pub const SETTING_VALUE_INVALID: &str = "SETTINGS_SETTING_VALUE_INVALID";
     /// The permissions group is invalid: its numeric group id is out of range.
@@ -4133,6 +4136,7 @@ pub mod settings {
         SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE,
         SUBTITLE_SYNC_THRESHOLD_PERCENTAGES_OUT_OF_RANGE,
         SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE,
+        SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE,
         SETTING_VALUE_INVALID,
         PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID,
         SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME,

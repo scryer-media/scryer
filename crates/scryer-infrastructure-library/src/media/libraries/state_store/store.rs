@@ -4248,6 +4248,33 @@ impl SubtitleDownloadRepository for SubtitleDownloadStore {
         Ok(())
     }
 
+    async fn replace_upgraded(&self, download: &SubtitleDownload, replaced_id: &str) -> AppResult<()> {
+        let insert_args = subtitle_download_insert_args(&self.datastore, download)?;
+        let replaced_id = replaced_id.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "replace_upgraded_subtitle_download", move |tx| {
+            let insert_args = insert_args.clone();
+            let replaced_id = replaced_id.clone();
+            Box::pin(async move {
+                SqlRuntime::execute(SqlExec::Tx(tx), INSERT_SUBTITLE_DOWNLOAD_SQL, &insert_args)
+                    .await?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM subtitle_upgrades WHERE subtitle_download_id = {}",
+                    &[SqlArg::Text(replaced_id.clone())],
+                )
+                .await?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM subtitle_downloads WHERE id = {}",
+                    &[SqlArg::Text(replaced_id)],
+                )
+                .await?;
+                Ok(())
+            })
+        })
+        .await
+    }
+
     async fn upsert_probe_cache_entry(
         &self,
         entry: &ExternalSubtitleProbeCacheEntry,

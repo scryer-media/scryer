@@ -34,6 +34,7 @@ pub mod sync;
 #[cfg(not(feature = "runtime-media-analysis"))]
 #[path = "sync_stub.rs"]
 pub mod sync;
+pub mod upgrade;
 pub mod wanted;
 
 pub(crate) use external::{

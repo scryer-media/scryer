@@ -8555,7 +8555,12 @@ async fn default_profile_after_0384(
     services: &SqliteServices,
     legacy_value: Option<&str>,
 ) -> Vec<scryer_application::subtitles::profiles::SubtitleProfileItem> {
+    sqlx::query("DROP INDEX IF EXISTS idx_subtitle_downloads_file_path")
+        .execute(&mut *conn)
+        .await
+        .expect("drop the 0384 index");
     for table in [
+        "subtitle_upgrades",
         "subtitle_missing_rebuilds",
         "subtitle_missing_marks",
         "subtitle_missing",
@@ -8754,6 +8759,47 @@ async fn the_due_and_title_reads_of_the_missing_list_use_their_indexes() {
     assert!(titles.contains("idx_subtitle_missing_title"), "{titles}");
     assert!(!titles.contains("TEMP B-TREE"), "{titles}");
     println!("due:\n{due}\nby title:\n{by_title}\ntitle ids:\n{titles}");
+    // The Wanted page: one library at a time, in title and file order, from
+    // the start or after a cursor; and its count.
+    let first = plan(
+        "SELECT m.media_file_id, t.name, f.file_path FROM subtitle_missing m
+           LEFT JOIN titles t ON t.id = m.title_id
+           LEFT JOIN media_files f ON f.id = m.media_file_id
+          WHERE m.library_id = ? AND m.monitored = ?
+          ORDER BY m.sort_title, m.media_file_id LIMIT ?",
+    )
+    .await;
+    assert!(first.contains("idx_subtitle_missing_page"), "{first}");
+    assert!(!first.contains("TEMP B-TREE"), "{first}");
+    let after = plan(
+        "SELECT m.media_file_id, t.name, f.file_path FROM subtitle_missing m
+           LEFT JOIN titles t ON t.id = m.title_id
+           LEFT JOIN media_files f ON f.id = m.media_file_id
+          WHERE m.library_id = ? AND m.monitored = ?
+            AND (m.sort_title, m.media_file_id) > (?, ?)
+          ORDER BY m.sort_title, m.media_file_id LIMIT ?",
+    )
+    .await;
+    assert!(after.contains("idx_subtitle_missing_page"), "{after}");
+    assert!(after.contains("sort_title"), "{after}");
+    assert!(!after.contains("TEMP B-TREE"), "{after}");
+    let count =
+        plan("SELECT COUNT(*) FROM subtitle_missing WHERE library_id IN (?, ?) AND monitored = ?")
+            .await;
+    assert!(count.contains("idx_subtitle_missing_page"), "{count}");
+    println!("page:\n{first}\nafter:\n{after}\ncount:\n{count}");
+    // The upgrade pass: the subtitles due for another search, oldest first.
+    let upgrades = plan(
+        "SELECT subtitle_download_id, media_file_id, title_id, score, content_hash,
+                attempts, due_at, expires_at
+           FROM subtitle_upgrades
+          WHERE due_at <= ?
+          ORDER BY due_at, subtitle_download_id LIMIT ?",
+    )
+    .await;
+    assert!(upgrades.contains("idx_subtitle_upgrades_due"), "{upgrades}");
+    assert!(!upgrades.contains("TEMP B-TREE"), "{upgrades}");
+    println!("upgrades due:\n{upgrades}");
 
     drop(services);
     let _ = std::fs::remove_file(db);

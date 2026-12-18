@@ -179,6 +179,8 @@ impl AppUseCase {
                         "sync_threshold_movie": subtitles.sync_threshold_movie,
                         "sync_max_offset_seconds": subtitles.sync_max_offset_seconds,
                         "count_embedded_image_subtitles": subtitles.count_embedded_image_subtitles,
+                        "upgrade_enabled": subtitles.upgrade_enabled,
+                        "upgrade_window_days": subtitles.upgrade_window_days,
                     }),
                 );
             }
