@@ -132,6 +132,18 @@
   --scry-warning-solid: #d97706;
   --scry-warning-solid-hover: #b45309;
   --scry-warning-on-solid: #451a03;
+  --scry-lime-rgb: 101, 163, 13;
+  --scry-lime-bg: rgba(var(--scry-lime-rgb), 0.14);
+  --scry-lime-border: rgba(var(--scry-lime-rgb), 0.42);
+  --scry-lime-text: #4d7c0f;
+  --scry-lime-solid: #84cc16;
+  --scry-lime-on-solid: #1a2e05;
+  --scry-yellow-rgb: 234, 179, 8;
+  --scry-yellow-bg: rgba(var(--scry-yellow-rgb), 0.14);
+  --scry-yellow-border: rgba(var(--scry-yellow-rgb), 0.42);
+  --scry-yellow-text: #854d0e;
+  --scry-yellow-solid: #facc15;
+  --scry-yellow-on-solid: #422006;
   --scry-success: #059669;
   --scry-success-rgb: 5, 150, 105;
   --scry-success-bg: rgba(var(--scry-success-rgb), 0.11);
@@ -304,6 +316,18 @@
   --scry-warning-solid: #f59e0b;
   --scry-warning-solid-hover: #d97706;
   --scry-warning-on-solid: #451a03;
+  --scry-lime-rgb: 163, 230, 53;
+  --scry-lime-bg: rgba(var(--scry-lime-rgb), 0.14);
+  --scry-lime-border: rgba(var(--scry-lime-rgb), 0.42);
+  --scry-lime-text: #d9f99d;
+  --scry-lime-solid: #a3e635;
+  --scry-lime-on-solid: #1a2e05;
+  --scry-yellow-rgb: 253, 224, 71;
+  --scry-yellow-bg: rgba(var(--scry-yellow-rgb), 0.14);
+  --scry-yellow-border: rgba(var(--scry-yellow-rgb), 0.42);
+  --scry-yellow-text: #fef08a;
+  --scry-yellow-solid: #fde047;
+  --scry-yellow-on-solid: #422006;
   --scry-success: #34d399;
   --scry-success-rgb: 52, 211, 153;
   --scry-success-bg: rgba(var(--scry-success-rgb), 0.12);
@@ -1561,7 +1585,11 @@ body {
   opacity: 0.55;
   box-shadow: none;
 }
+/* A size container takes no width from its content, so the card says its own. */
 .fc-scryer .fc-scryer-event-card {
+  container-type: inline-size;
+  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
   padding: 7px 9px 7px 14px;
 }
@@ -1587,6 +1615,18 @@ body {
 .fc-scryer .fc-scryer-event-monitoring-icon.is-unmonitored {
   color: var(--scry-danger-text);
 }
+/* On the card's colours the thin icon washes out: a soft shadow behind it. */
+.fc-scryer .fc-scryer-event-monitoring-icon {
+  background: radial-gradient(
+    closest-side,
+    rgb(0 0 0 / 0.75) 50%,
+    rgb(0 0 0 / 0.42) 76%,
+    rgb(0 0 0 / 0)
+  );
+  border-radius: 50%;
+  margin: -3px -4px -4px;
+  padding: 4px;
+}
 .fc-scryer .fc-scryer-event-title {
   color: #fff;
   flex: 1 1 auto;
@@ -1603,6 +1643,7 @@ body {
 .fc-scryer .fc-scryer-event-meta {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
 }
@@ -1615,6 +1656,37 @@ body {
   font-weight: 700;
   letter-spacing: 0.02em;
   padding: 1px 6px;
+  /* Badges sit on the media type's colour, often close to their own. */
+  box-shadow: 0 0 0 1.5px rgb(0 0 0 / 0.75);
+}
+.fc-scryer .fc-scryer-event-badge.is-positive {
+  background: var(--scry-success-solid);
+  color: var(--scry-success-on-solid);
+}
+.fc-scryer .fc-scryer-event-badge.is-warning {
+  background: var(--scry-warning-solid);
+  color: var(--scry-warning-on-solid);
+}
+.fc-scryer .fc-scryer-event-badge.is-negative {
+  background: var(--scry-danger-solid);
+  color: var(--scry-danger-on-solid);
+}
+.fc-scryer .fc-scryer-event-badge.is-info {
+  background: var(--scry-info-solid);
+  color: var(--scry-info-on-solid);
+}
+.fc-scryer .fc-scryer-event-badge.is-additional {
+  background: var(--scry-lime-solid);
+  color: var(--scry-lime-on-solid);
+}
+.fc-scryer .fc-scryer-event-badge.is-today {
+  background: var(--scry-yellow-solid);
+  color: var(--scry-yellow-on-solid);
+}
+/* The badges that need no attention fade as the episode rows' do. */
+.fc-scryer .fc-scryer-event-badge.is-muted,
+.fc-scryer-hover-card-meta-badge.is-muted {
+  opacity: 0.75;
 }
 .fc-scryer .fc-scryer-event-time {
   color: rgb(255 255 255 / 0.78);
@@ -1706,6 +1778,30 @@ body {
   line-height: 1;
   padding: 0.28rem 0.45rem;
   text-transform: uppercase;
+}
+.fc-scryer-hover-card-meta-badge.is-positive {
+  background: var(--scry-success-solid);
+  color: var(--scry-success-on-solid);
+}
+.fc-scryer-hover-card-meta-badge.is-warning {
+  background: var(--scry-warning-solid);
+  color: var(--scry-warning-on-solid);
+}
+.fc-scryer-hover-card-meta-badge.is-negative {
+  background: var(--scry-danger-solid);
+  color: var(--scry-danger-on-solid);
+}
+.fc-scryer-hover-card-meta-badge.is-info {
+  background: var(--scry-info-solid);
+  color: var(--scry-info-on-solid);
+}
+.fc-scryer-hover-card-meta-badge.is-additional {
+  background: var(--scry-lime-solid);
+  color: var(--scry-lime-on-solid);
+}
+.fc-scryer-hover-card-meta-badge.is-today {
+  background: var(--scry-yellow-solid);
+  color: var(--scry-yellow-on-solid);
 }
 .fc-scryer-hover-card-title {
   color: var(--popover-foreground);
@@ -1830,8 +1926,9 @@ body {
     gap: 0.2rem;
     margin-bottom: 0;
   }
+  /* The icon's shadow padding is 4px, so the phone's tighter row takes it back. */
   .fc-scryer .fc-scryer-event-monitoring-icon {
-    margin-top: 0;
+    margin-top: -4px;
   }
   .fc-scryer .fc-scryer-event-monitoring-icon svg {
     height: 0.58rem;

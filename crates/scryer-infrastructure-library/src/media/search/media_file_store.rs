@@ -2437,6 +2437,24 @@ impl MediaFileRepository for MediaFileStore {
         Ok(availability)
     }
 
+    async fn list_movie_media_availability(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<EpisodeMediaAvailability>> {
+        let (title_ids, per_statement) = id_list_statements(
+            title_ids,
+            1,
+            0,
+            max_binds(&self.datastore.read_exec()),
+            EPISODE_AVAILABILITY_ID_CHUNK,
+        );
+        let mut availability = Vec::new();
+        for chunk in title_ids.chunks(per_statement) {
+            availability.extend(list_movie_media_availability_query(&self.datastore, chunk).await?);
+        }
+        Ok(availability)
+    }
+
     async fn list_collection_episode_progress_summaries(
         &self,
         title_ids: &[String],
@@ -3587,48 +3605,151 @@ async fn list_episode_media_availability_query(
         EpisodeAvailabilityScope::Titles => "title_id",
         EpisodeAvailabilityScope::Episodes => "id",
     };
+    let requested = format!(
+        "SELECT id, title_id, monitored
+         FROM episodes
+         WHERE {requested_column} IN ({placeholders})"
+    );
+    let files = format!(
+        "SELECT fem.episode_id AS episode_id,
+                fem.role AS role,
+                mf.scan_status AS scan_status,
+                mf.video_width AS video_width,
+                mf.video_height AS video_height,
+                mf.quality_id AS quality_id,
+                mf.resolution AS resolution,
+                mf.size_bytes AS size_bytes,
+                mf.created_at AS created_at,
+                mf.id AS file_id
+         FROM file_episode_map fem
+         INNER JOIN requested_episodes e ON e.id = fem.episode_id
+         INNER JOIN media_files mf ON mf.id = fem.file_id
+         WHERE {} AND fem.role IN ('primary', 'additional')",
+        live_media_file_predicate(dialect, "mf"),
+    );
+    read_media_availability(datastore, &requested, &files, ids).await
+}
+
+/// The same read for movies, whose files hang off the title and which are
+/// keyed `movie:<title id>` the way their calendar entries are.
+async fn list_movie_media_availability_query(
+    datastore: &StoreDatastore,
+    title_ids: &[String],
+) -> AppResult<Vec<EpisodeMediaAvailability>> {
+    if title_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let dialect = dialect_for_datastore(datastore);
+    let placeholders = placeholders(title_ids.len());
+    let requested = format!(
+        "SELECT 'movie:' || id AS id, id AS title_id, monitored
+         FROM titles
+         WHERE facet = 'movie' AND id IN ({placeholders})"
+    );
+    let files = format!(
+        "SELECT 'movie:' || mf.title_id AS episode_id,
+                mf.role AS role,
+                mf.scan_status AS scan_status,
+                mf.video_width AS video_width,
+                mf.video_height AS video_height,
+                mf.quality_id AS quality_id,
+                mf.resolution AS resolution,
+                mf.size_bytes AS size_bytes,
+                mf.created_at AS created_at,
+                mf.id AS file_id
+         FROM media_files mf
+         INNER JOIN requested_episodes e ON e.title_id = mf.title_id
+         WHERE {} AND mf.role IN ('primary', 'additional')",
+        live_media_file_predicate(dialect, "mf"),
+    );
+    read_media_availability(datastore, &requested, &files, title_ids).await
+}
+
+/// One availability per requested subject. `requested` selects `id`,
+/// `title_id` and `monitored` as `requested_episodes`; `files` selects the
+/// subject's files as `availability_files` (`episode_id`, `role`, the scan and
+/// picture columns, `size_bytes`, `created_at` and `file_id`).
+async fn read_media_availability(
+    datastore: &StoreDatastore,
+    requested: &str,
+    files: &str,
+    ids: &[String],
+) -> AppResult<Vec<EpisodeMediaAvailability>> {
     let sql = format!(
-        "WITH requested_episodes AS (
-            SELECT id, title_id, monitored
-            FROM episodes
-            WHERE {requested_column} IN ({placeholders})
-         ), ranked_availability_files AS (
-            SELECT fem.episode_id,
-                   mf.scan_status,
-                   mf.video_width,
-                   mf.video_height,
-                   mf.quality_id,
-                   mf.resolution,
+        "WITH requested_episodes AS ({requested}),
+         availability_files AS ({files}),
+         ranked_availability_files AS (
+            SELECT episode_id,
+                   role,
+                   scan_status,
+                   video_width,
+                   video_height,
+                   quality_id,
+                   resolution,
                    ROW_NUMBER() OVER (
-                       PARTITION BY fem.episode_id
-                       ORDER BY CASE WHEN mf.scan_status = 'review_required' THEN 1 ELSE 0 END,
-                                CASE WHEN fem.role = 'primary' THEN 0 ELSE 1 END,
-                                CASE WHEN fem.role = 'primary' THEN 0 ELSE mf.size_bytes END DESC,
-                                mf.created_at DESC,
-                                mf.id DESC
-                   ) AS row_number
-            FROM file_episode_map fem
-            INNER JOIN requested_episodes e ON e.id = fem.episode_id
-            INNER JOIN media_files mf ON mf.id = fem.file_id
-            WHERE {} AND fem.role IN ('primary', 'additional')
+                       PARTITION BY episode_id
+                       ORDER BY CASE WHEN scan_status = 'review_required' THEN 1 ELSE 0 END,
+                                CASE WHEN role = 'primary' THEN 0 ELSE 1 END,
+                                CASE WHEN role = 'primary' THEN 0 ELSE size_bytes END DESC,
+                                created_at DESC,
+                                file_id DESC
+                   ) AS row_number,
+                   -- A file is usable once it has been scanned without a problem.
+                   COUNT(CASE WHEN role = 'additional'
+                               AND scan_status NOT IN ('imported', 'scan_failed', 'review_required')
+                              THEN 1 END)
+                       OVER (PARTITION BY episode_id) AS additional_count,
+                   -- The most serious problem among all the files.
+                   MAX(CASE scan_status
+                           WHEN 'scan_failed' THEN 3
+                           WHEN 'review_required' THEN 2
+                           WHEN 'imported' THEN 1
+                           ELSE 0 END)
+                       OVER (PARTITION BY episode_id) AS problem_rank,
+                   -- The usable additional file to name: the largest picture, by
+                   -- width too so a wide one cut in height still ranks.
+                   ROW_NUMBER() OVER (
+                       PARTITION BY episode_id
+                       ORDER BY CASE WHEN role = 'additional'
+                                      AND scan_status NOT IN ('imported', 'scan_failed', 'review_required')
+                                     THEN 0 ELSE 1 END,
+                                CASE WHEN COALESCE(video_height, 0) >= COALESCE(video_width, 0) * 9 / 16
+                                     THEN COALESCE(video_height, 0)
+                                     ELSE COALESCE(video_width, 0) * 9 / 16 END DESC,
+                                size_bytes DESC,
+                                created_at DESC,
+                                file_id DESC
+                   ) AS additional_rank
+            FROM availability_files
          )
          SELECT e.title_id,
                 e.id AS episode_id,
                 e.monitored,
+                availability_file.role,
                 availability_file.scan_status,
                 availability_file.video_width,
                 availability_file.video_height,
                 availability_file.quality_id,
-                availability_file.resolution
+                availability_file.resolution,
+                CAST(COALESCE(availability_file.additional_count, 0) AS INTEGER)
+                    AS additional_count,
+                CAST(COALESCE(availability_file.problem_rank, 0) AS INTEGER)
+                    AS problem_rank,
+                additional_file.video_width AS additional_video_width,
+                additional_file.video_height AS additional_video_height,
+                additional_file.quality_id AS additional_quality_id,
+                additional_file.resolution AS additional_resolution
          FROM requested_episodes e
          LEFT JOIN ranked_availability_files availability_file
-           ON availability_file.episode_id = e.id AND availability_file.row_number = 1",
-        live_media_file_predicate(dialect, "mf"),
+           ON availability_file.episode_id = e.id AND availability_file.row_number = 1
+         LEFT JOIN ranked_availability_files additional_file
+           ON additional_file.episode_id = e.id AND additional_file.additional_rank = 1
+              AND additional_file.role = 'additional'
+              AND additional_file.scan_status NOT IN ('imported', 'scan_failed', 'review_required')",
     );
     let args = ids.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
-    SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
-        .await?
-        .iter()
+    let rows = SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await?;
+    rows.iter()
         .map(|row| {
             let scan_status = row.opt_text("scan_status")?;
             let state = match scan_status.as_deref() {
@@ -3640,25 +3761,48 @@ async fn list_episode_media_availability_query(
                 None => EpisodeMediaAvailabilityState::Unmonitored,
             };
             let primary_quality_label = if state == EpisodeMediaAvailabilityState::Available {
-                let quality_label = row.opt_text("quality_id")?;
-                let resolution = row.opt_text("resolution")?;
-                derive_primary_quality_label(
-                    row.opt_i32("video_width")?,
-                    row.opt_i32("video_height")?,
-                    quality_label.as_deref(),
-                    resolution.as_deref(),
-                )
+                episode_file_quality_label(row, "")?
             } else {
                 None
+            };
+            let additional_file_count = row.opt_i32("additional_count")?.unwrap_or(0);
+            let problem_state = match row.opt_i32("problem_rank")?.unwrap_or(0) {
+                3 => Some(EpisodeMediaAvailabilityState::ScanFailed),
+                2 => Some(EpisodeMediaAvailabilityState::ReviewRequired),
+                1 => Some(EpisodeMediaAvailabilityState::PendingScan),
+                _ => None,
             };
             Ok(EpisodeMediaAvailability {
                 title_id: row.text("title_id")?,
                 episode_id: row.text("episode_id")?,
                 state,
                 primary_quality_label,
+                // The file that ranks first is a primary one, and a usable one:
+                // a primary that failed or is held for review does not count.
+                has_primary_file: state == EpisodeMediaAvailabilityState::Available
+                    && row.opt_text("role")?.as_deref() == Some("primary"),
+                additional_file_count,
+                additional_quality_label: if additional_file_count > 0 {
+                    episode_file_quality_label(row, "additional_")?
+                } else {
+                    None
+                },
+                problem_state,
             })
         })
         .collect()
+}
+
+/// The label of the file whose columns carry `prefix`.
+fn episode_file_quality_label(row: &SqlRow, prefix: &str) -> AppResult<Option<String>> {
+    let quality_label = row.opt_text(&format!("{prefix}quality_id"))?;
+    let resolution = row.opt_text(&format!("{prefix}resolution"))?;
+    Ok(derive_primary_quality_label(
+        row.opt_i32(&format!("{prefix}video_width"))?,
+        row.opt_i32(&format!("{prefix}video_height"))?,
+        quality_label.as_deref(),
+        resolution.as_deref(),
+    ))
 }
 
 /// The key two paths share when [`media_file_path_predicate`] treats them as
@@ -9862,6 +10006,33 @@ mod tests {
             Some("4K"),
             "the largest additional file supplies the collapsed-row quality"
         );
+        let counted = summary(&additional_only.id);
+        assert!(!counted.has_primary_file);
+        assert_eq!(counted.additional_file_count, 2);
+        assert_eq!(counted.additional_quality_label.as_deref(), Some("4K"));
+        assert_eq!(counted.problem_state, None);
+        assert_eq!(
+            summary(&failed.id).problem_state,
+            Some(EpisodeMediaAvailabilityState::ScanFailed)
+        );
+        assert_eq!(
+            summary(&pending.id).problem_state,
+            Some(EpisodeMediaAvailabilityState::PendingScan)
+        );
+        let with_primary = summary(&available.id);
+        assert!(with_primary.has_primary_file);
+        assert_eq!(with_primary.additional_file_count, 1);
+        assert_eq!(summary(&missing.id).additional_file_count, 0);
+
+        assert_eq!(
+            summaries.len(),
+            summaries
+                .iter()
+                .map(|summary| summary.episode_id.as_str())
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            "one summary per episode, however many files it has"
+        );
         assert_eq!(
             summary(&legacy_multiple_primary.id)
                 .primary_quality_label
@@ -9908,6 +10079,448 @@ mod tests {
                 .await
                 .expect("an empty request should load")
                 .is_empty()
+        );
+
+        // A primary held for review beside a usable additional file, and a
+        // larger held file beside usable additional ones.
+        let mut held_ids = Vec::new();
+        for (path, role, width, episode_id) in [
+            ("S01E02", MediaFileRole::Primary, 3840, &missing.id),
+            ("S01E02-extra", MediaFileRole::Additional, 1280, &missing.id),
+            (
+                "S01E07-held",
+                MediaFileRole::Additional,
+                7680,
+                &additional_only.id,
+            ),
+        ] {
+            let file = media_files
+                .insert_media_file(&insert_file(path, role))
+                .await
+                .expect("file should insert");
+            media_files
+                .link_file_to_episode(&file, episode_id)
+                .await
+                .expect("file should link");
+            media_files
+                .update_media_file_analysis(&file, analysis(width))
+                .await
+                .expect("file should scan");
+            if width != 1280 {
+                sqlx::query("UPDATE media_files SET scan_status = 'review_required' WHERE id = ?")
+                    .bind(&file)
+                    .execute(services.pool())
+                    .await
+                    .expect("file should be held for review");
+            }
+            held_ids.push(file);
+        }
+        media_files
+            .set_media_file_roles_for_episode(&title.id, &missing.id, &held_ids[0], &held_ids[1..2])
+            .await
+            .expect("held file should be the primary");
+        let held = media_files
+            .list_episode_media_availability_for_episodes(&[
+                missing.id.clone(),
+                additional_only.id.clone(),
+            ])
+            .await
+            .expect("availability should list");
+        assert_eq!(held.len(), 2, "one row per episode: {held:?}");
+        let held = |id: &str| {
+            held.iter()
+                .find(|entry| entry.episode_id == id)
+                .expect("episode listed")
+        };
+        let held_primary = held(&missing.id);
+        assert_eq!(held_primary.state, EpisodeMediaAvailabilityState::Available);
+        assert!(!held_primary.has_primary_file);
+        assert_eq!(held_primary.additional_file_count, 1);
+        assert_eq!(
+            held_primary.additional_quality_label.as_deref(),
+            Some("720p")
+        );
+        assert_eq!(
+            held_primary.problem_state,
+            Some(EpisodeMediaAvailabilityState::ReviewRequired)
+        );
+        let held_extra = held(&additional_only.id);
+        assert_eq!(
+            held_extra.additional_file_count, 2,
+            "a file held for review is not a usable additional file"
+        );
+        assert_eq!(
+            held_extra.problem_state,
+            Some(EpisodeMediaAvailabilityState::ReviewRequired)
+        );
+        assert_eq!(held_extra.additional_quality_label.as_deref(), Some("4K"));
+
+        let _ = std::fs::remove_file(db);
+    }
+
+    #[tokio::test]
+    async fn movie_media_availability_reads_a_movie_the_way_an_episode_is_read() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_movie_media_availability_{}.db",
+            chrono::Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("db should initialize");
+        let titles = title_store(&services);
+        let media_files = media_file_store(&services);
+
+        let movie = |id: &str, monitored: bool| {
+            let mut title = make_test_series_title(id);
+            title.facet = MediaFacet::Movie;
+            title.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+            title.root_folder_id = scryer_domain::root_folder_id_for_path("/data/movies");
+            title.monitored = monitored;
+            title
+        };
+        let ids = [
+            "movie-available",
+            "movie-pending",
+            "movie-failed",
+            "movie-held",
+            "movie-additional-only",
+            "movie-both",
+            "movie-failed-primary-usable-extra",
+            "movie-usable-primary-failed-extra",
+            "movie-extras-one-usable-one-failed",
+            "movie-several-problems-and-a-usable-file",
+            "movie-held-and-pending",
+            "movie-missing",
+            "movie-unmonitored",
+        ];
+        for id in ids {
+            titles
+                .create(movie(id, id != "movie-unmonitored"))
+                .await
+                .expect("movie should insert");
+        }
+        let series = make_test_series_title("series-with-a-file");
+        titles
+            .create(series.clone())
+            .await
+            .expect("series should insert");
+
+        let analysis = |width| MediaFileAnalysis {
+            details: Default::default(),
+            video_codec: None,
+            video_width: Some(width),
+            video_height: None,
+            video_bitrate_kbps: None,
+            video_bit_depth: None,
+            video_hdr_format: None,
+            dovi_profile: None,
+            dovi_bl_compat_id: None,
+            video_frame_rate: None,
+            video_profile: None,
+            audio_codec: None,
+            audio_profile: None,
+            audio_channels: None,
+            audio_bitrate_kbps: None,
+            audio_languages: vec![],
+            audio_streams: vec![],
+            subtitle_languages: vec![],
+            subtitle_codecs: vec![],
+            subtitle_streams: vec![],
+            has_multiaudio: false,
+            duration_seconds: None,
+            num_chapters: None,
+            container_format: None,
+        };
+        // (movie, file, role, scanned width, stored scan status)
+        let files = [
+            (
+                "movie-available",
+                "a",
+                MediaFileRole::Primary,
+                Some(1920),
+                None,
+            ),
+            ("movie-pending", "b", MediaFileRole::Primary, None, None),
+            (
+                "movie-failed",
+                "c",
+                MediaFileRole::Primary,
+                Some(1920),
+                Some("scan_failed"),
+            ),
+            (
+                "movie-held",
+                "d",
+                MediaFileRole::Primary,
+                Some(1920),
+                Some("review_required"),
+            ),
+            (
+                "movie-additional-only",
+                "e",
+                MediaFileRole::Additional,
+                Some(1280),
+                None,
+            ),
+            ("movie-both", "f", MediaFileRole::Primary, Some(1920), None),
+            (
+                "movie-both",
+                "g",
+                MediaFileRole::Additional,
+                Some(1280),
+                None,
+            ),
+            (
+                "series-with-a-file",
+                "h",
+                MediaFileRole::Primary,
+                Some(1920),
+                None,
+            ),
+            (
+                "movie-failed-primary-usable-extra",
+                "i",
+                MediaFileRole::Primary,
+                Some(1920),
+                Some("scan_failed"),
+            ),
+            (
+                "movie-failed-primary-usable-extra",
+                "j",
+                MediaFileRole::Additional,
+                Some(1280),
+                None,
+            ),
+            (
+                "movie-usable-primary-failed-extra",
+                "k",
+                MediaFileRole::Primary,
+                Some(1920),
+                None,
+            ),
+            (
+                "movie-usable-primary-failed-extra",
+                "l",
+                MediaFileRole::Additional,
+                Some(1280),
+                Some("scan_failed"),
+            ),
+            (
+                "movie-extras-one-usable-one-failed",
+                "m",
+                MediaFileRole::Additional,
+                Some(1280),
+                None,
+            ),
+            (
+                "movie-extras-one-usable-one-failed",
+                "n",
+                MediaFileRole::Additional,
+                Some(1920),
+                Some("scan_failed"),
+            ),
+            // Several kinds of problem beside one usable file.
+            (
+                "movie-several-problems-and-a-usable-file",
+                "o",
+                MediaFileRole::Primary,
+                Some(1920),
+                None,
+            ),
+            (
+                "movie-several-problems-and-a-usable-file",
+                "p",
+                MediaFileRole::Additional,
+                Some(1280),
+                Some("review_required"),
+            ),
+            (
+                "movie-several-problems-and-a-usable-file",
+                "q",
+                MediaFileRole::Additional,
+                Some(1280),
+                Some("scan_failed"),
+            ),
+            (
+                "movie-several-problems-and-a-usable-file",
+                "r",
+                MediaFileRole::Additional,
+                Some(1280),
+                Some("imported"),
+            ),
+            // Held for review and still to scan, and no usable file.
+            (
+                "movie-held-and-pending",
+                "s",
+                MediaFileRole::Additional,
+                Some(1280),
+                Some("imported"),
+            ),
+            (
+                "movie-held-and-pending",
+                "t",
+                MediaFileRole::Additional,
+                Some(1280),
+                Some("review_required"),
+            ),
+        ];
+        for (title_id, name, role, width, status) in files {
+            let file = media_files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title_id.to_string(),
+                    file_path: format!("/library/Movies/{title_id}-{name}.mkv"),
+                    size_bytes: 1_000,
+                    role,
+                    ..Default::default()
+                })
+                .await
+                .expect("file should insert");
+            if let Some(width) = width {
+                media_files
+                    .update_media_file_analysis(&file, analysis(width))
+                    .await
+                    .expect("file should scan");
+            }
+            if let Some(status) = status {
+                sqlx::query("UPDATE media_files SET scan_status = ? WHERE id = ?")
+                    .bind(status)
+                    .bind(&file)
+                    .execute(services.pool())
+                    .await
+                    .expect("scan status should update");
+            }
+        }
+
+        let requested = ids
+            .iter()
+            .chain(["series-with-a-file"].iter())
+            .map(|id| id.to_string())
+            .collect::<Vec<_>>();
+        let availability = media_files
+            .list_movie_media_availability(&requested)
+            .await
+            .expect("movie availability should load");
+        assert_eq!(
+            availability.len(),
+            ids.len(),
+            "one entry per movie and none for a series: {availability:?}"
+        );
+        let entry = |id: &str| {
+            availability
+                .iter()
+                .find(|entry| entry.episode_id == format!("movie:{id}"))
+                .unwrap_or_else(|| panic!("{id} should be listed"))
+        };
+
+        let available = entry("movie-available");
+        assert_eq!(available.title_id, "movie-available");
+        assert_eq!(available.state, EpisodeMediaAvailabilityState::Available);
+        assert_eq!(available.primary_quality_label.as_deref(), Some("1080p"));
+        assert!(available.has_primary_file);
+        assert_eq!(available.additional_file_count, 0);
+
+        assert_eq!(
+            entry("movie-pending").state,
+            EpisodeMediaAvailabilityState::PendingScan
+        );
+        assert!(
+            !entry("movie-pending").has_primary_file,
+            "a file waiting for its scan is not usable yet"
+        );
+        assert_eq!(
+            entry("movie-pending").problem_state,
+            Some(EpisodeMediaAvailabilityState::PendingScan)
+        );
+        assert_eq!(
+            entry("movie-failed").state,
+            EpisodeMediaAvailabilityState::ScanFailed
+        );
+        assert_eq!(
+            entry("movie-held").state,
+            EpisodeMediaAvailabilityState::ReviewRequired
+        );
+
+        let additional_only = entry("movie-additional-only");
+        assert_eq!(
+            additional_only.state,
+            EpisodeMediaAvailabilityState::Available
+        );
+        assert!(!additional_only.has_primary_file);
+        assert_eq!(additional_only.additional_file_count, 1);
+        assert_eq!(
+            additional_only.additional_quality_label.as_deref(),
+            Some("720p")
+        );
+
+        let both = entry("movie-both");
+        assert!(both.has_primary_file);
+        assert_eq!(both.primary_quality_label.as_deref(), Some("1080p"));
+        assert_eq!(both.additional_file_count, 1);
+        assert_eq!(both.problem_state, None);
+
+        // A problem file never hides a usable one, and a usable file never
+        // hides the problem: the usable files and the problem are read apart.
+        let failed_primary = entry("movie-failed-primary-usable-extra");
+        assert!(!failed_primary.has_primary_file);
+        assert_eq!(failed_primary.additional_file_count, 1);
+        assert_eq!(
+            failed_primary.additional_quality_label.as_deref(),
+            Some("720p")
+        );
+        assert_eq!(
+            failed_primary.problem_state,
+            Some(EpisodeMediaAvailabilityState::ScanFailed)
+        );
+        let failed_extra = entry("movie-usable-primary-failed-extra");
+        assert!(failed_extra.has_primary_file);
+        assert_eq!(failed_extra.primary_quality_label.as_deref(), Some("1080p"));
+        assert_eq!(
+            failed_extra.additional_file_count, 0,
+            "a failed additional file is not counted in +N"
+        );
+        assert_eq!(
+            failed_extra.problem_state,
+            Some(EpisodeMediaAvailabilityState::ScanFailed)
+        );
+        let mixed_extras = entry("movie-extras-one-usable-one-failed");
+        assert!(!mixed_extras.has_primary_file);
+        assert_eq!(mixed_extras.additional_file_count, 1);
+        assert_eq!(
+            mixed_extras.additional_quality_label.as_deref(),
+            Some("720p"),
+            "the larger failed file does not supply the usable label"
+        );
+        assert_eq!(
+            mixed_extras.problem_state,
+            Some(EpisodeMediaAvailabilityState::ScanFailed)
+        );
+
+        // With several kinds of problem the most serious one is named, and
+        // none of them is counted among the usable files.
+        let several = entry("movie-several-problems-and-a-usable-file");
+        assert!(several.has_primary_file);
+        assert_eq!(several.additional_file_count, 0);
+        assert_eq!(
+            several.problem_state,
+            Some(EpisodeMediaAvailabilityState::ScanFailed),
+            "a failed scan outranks a file held for review and one still to scan"
+        );
+        let held_and_pending = entry("movie-held-and-pending");
+        assert!(!held_and_pending.has_primary_file);
+        assert_eq!(held_and_pending.additional_file_count, 0);
+        assert_eq!(
+            held_and_pending.problem_state,
+            Some(EpisodeMediaAvailabilityState::ReviewRequired),
+            "a file held for review outranks one still to scan"
+        );
+
+        assert_eq!(
+            entry("movie-missing").state,
+            EpisodeMediaAvailabilityState::Missing
+        );
+        assert_eq!(
+            entry("movie-unmonitored").state,
+            EpisodeMediaAvailabilityState::Unmonitored
         );
 
         let _ = std::fs::remove_file(db);

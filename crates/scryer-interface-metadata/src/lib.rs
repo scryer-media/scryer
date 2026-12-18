@@ -557,9 +557,8 @@ impl MetadataQueries {
             .into_iter()
             .map(|availability| (availability.episode_id.clone(), availability))
             .collect::<HashMap<_, _>>();
-        // One read for every movie on the page: a movie with a usable primary
-        // file is available, and any other keeps the fallback for its
-        // monitoring.
+        // One read for every movie on the page, the way an episode's is read:
+        // a movie without a file keeps the fallback for its monitoring.
         let mut movie_title_ids = episodes
             .iter()
             .filter(|episode| wants_availability && episode.title_facet == "movie")
@@ -568,21 +567,12 @@ impl MetadataQueries {
         movie_title_ids.sort_unstable();
         movie_title_ids.dedup();
         if !movie_title_ids.is_empty() {
-            for summary in app
-                .list_title_movie_media_summaries(&actor, &movie_title_ids)
+            for availability in app
+                .list_movie_media_availability(&actor, &movie_title_ids)
                 .await
                 .map_err(to_gql_error)?
             {
-                let event_id = format!("movie:{}", summary.title_id);
-                availability_by_episode.insert(
-                    event_id.clone(),
-                    scryer_application::EpisodeMediaAvailability {
-                        title_id: summary.title_id,
-                        episode_id: event_id,
-                        state: scryer_application::EpisodeMediaAvailabilityState::Available,
-                        primary_quality_label: summary.resolution.map(calendar_movie_quality_label),
-                    },
-                );
+                availability_by_episode.insert(availability.episode_id.clone(), availability);
             }
         }
 
@@ -635,17 +625,6 @@ impl MetadataQueries {
             ));
         }
         Ok(payloads)
-    }
-}
-
-/// A movie's stored resolution as the calendar labels it: `1080P` reads
-/// `1080p`, as an episode's does; any other quality name is kept as stored.
-fn calendar_movie_quality_label(resolution: String) -> String {
-    match resolution.strip_suffix('P') {
-        Some(lines) if !lines.is_empty() && lines.bytes().all(|byte| byte.is_ascii_digit()) => {
-            format!("{lines}p")
-        }
-        _ => resolution,
     }
 }
 

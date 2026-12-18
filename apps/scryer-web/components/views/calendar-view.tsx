@@ -28,6 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
+import { useLocalDay } from "@/lib/hooks/use-local-day";
 import type { LibraryRecord } from "@/lib/types";
 import { artworkFallbackStyle } from "@/lib/utils/artwork-fallback";
 import { buildCalendarEventHref } from "@/lib/utils/calendar-event-href";
@@ -36,7 +37,9 @@ import {
   writeStoredCalendarViewMode,
 } from "@/lib/utils/calendar-view-mode";
 import {
-  episodeAvailabilityPill,
+  calendarAvailabilityPill,
+  episodeProblemPill,
+  saysAboutFiles,
   type EpisodeMediaAvailability,
 } from "@/lib/utils/episode-media-availability";
 import { episodeTitleOrTba } from "@/lib/utils/episode-title";
@@ -317,9 +320,22 @@ function formatDateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+function availabilityPillFor(
+  ep: CalendarEpisodeItem,
+  t: ReturnType<typeof useTranslate>,
+  today: string,
+) {
+  return calendarAvailabilityPill(ep.mediaAvailability, t, {
+    airDate: ep.airDate,
+    today,
+    isMovie: ep.titleFacet === "movie",
+  });
+}
+
 function formatTooltip(
   ep: CalendarEpisodeItem,
   t: ReturnType<typeof useTranslate>,
+  today: string,
 ): string {
   const lines: string[] = [ep.titleName];
   if (ep.seasonNumber && ep.episodeNumber) {
@@ -348,6 +364,10 @@ function formatTooltip(
   if (!ep.monitored) {
     lines.push(t("calendar.notMonitored"));
   }
+  // The label replaces the card's text for screen readers, badges included.
+  lines.push(availabilityPillFor(ep, t, today).label);
+  const problem = episodeProblemPill(ep.mediaAvailability, t);
+  if (problem) lines.push(problem.label);
   return lines.join("\n");
 }
 
@@ -389,6 +409,7 @@ export function CalendarEventHoverCard({
   onMouseLeave: () => void;
 }) {
   const t = useTranslate();
+  const today = useLocalDay();
   const { episode, anchor } = preview;
   const [failedImages, setFailedImages] = useState<string[]>([]);
   // The episode's own still first, then its title's background, then a poster.
@@ -431,10 +452,15 @@ export function CalendarEventHoverCard({
     ),
   );
   const badge = formatEpisodeBadge(episode, t);
-  const availabilityPill = episodeAvailabilityPill(
-    episode.mediaAvailability,
-    t,
-  );
+  // The history table builds its items without a file state: no badge for them.
+  const availabilityPill = saysAboutFiles(episode.mediaAvailability)
+    ? calendarAvailabilityPill(episode.mediaAvailability, t, {
+        airDate: episode.airDate,
+        today,
+        isMovie,
+      })
+    : null;
+  const problemPill = episodeProblemPill(episode.mediaAvailability, t);
   const airDate = formatAirDateLabel(episode.airDate, t);
 
   return createPortal(
@@ -478,8 +504,19 @@ export function CalendarEventHoverCard({
             <span className="fc-scryer-hover-card-meta-badge">{badge}</span>
           ) : null}
           {availabilityPill ? (
-            <span className="fc-scryer-hover-card-meta-badge">
+            <span
+              className={`fc-scryer-hover-card-meta-badge is-${availabilityPill.tone}${
+                availabilityPill.muted ? " is-muted" : ""
+              }`}
+            >
               {availabilityPill.label}
+            </span>
+          ) : null}
+          {problemPill ? (
+            <span
+              className={`fc-scryer-hover-card-meta-badge is-${problemPill.tone}`}
+            >
+              {problemPill.label}
             </span>
           ) : null}
           {!episode.monitored ? (
@@ -532,6 +569,8 @@ export function CalendarView({
 }: CalendarViewProps) {
   const t = useTranslate();
   const isMobile = useIsMobile();
+  // Moves on at local midnight; the badges and labels follow it.
+  const today = useLocalDay();
   const [initialCalendarView] = useState(readStoredCalendarViewMode);
   const [selectedFacetFilter, setFacetFilter] = useState<string[]>([
     ...FACET_ORDER,
@@ -700,20 +739,21 @@ export function CalendarView({
       const facetColor = FACET_COLORS[ep.titleFacet] ?? "#6b7280";
       const facetGradient = FACET_GRADIENTS[ep.titleFacet] ?? facetColor;
       const facetRgb = FACET_RGB[ep.titleFacet] ?? "107, 114, 128";
-      arg.el.setAttribute("aria-label", formatTooltip(ep, t));
+      arg.el.setAttribute("aria-label", formatTooltip(ep, t, today));
       arg.el.style.setProperty("--scryer-event-color", facetColor);
       arg.el.style.setProperty("--scryer-event-accent", facetColor);
       arg.el.style.setProperty("--scryer-event-gradient", facetGradient);
       arg.el.style.setProperty("--scryer-event-rgb", facetRgb);
     },
-    [t],
+    [t, today],
   );
 
   const renderEventContent = useCallback(
     (arg: EventDisplayInfo) => {
       const ep = arg.event.extendedProps as CalendarEpisodeItem;
       const badge = formatEpisodeBadge(ep, t);
-      const availabilityPill = episodeAvailabilityPill(ep.mediaAvailability, t);
+      const availabilityPill = availabilityPillFor(ep, t, today);
+      const problemPill = episodeProblemPill(ep.mediaAvailability, t);
       const time = formatAirTime(ep.airDate);
 
       return (
@@ -734,30 +774,33 @@ export function CalendarView({
             </span>
             <div className="fc-scryer-event-title">{ep.titleName}</div>
           </div>
-          {badge || availabilityPill || time ? (
-            <div className="fc-scryer-event-meta">
-              {badge ? (
-                <span className="fc-scryer-event-badge">{badge}</span>
-              ) : null}
-              {ep.airDateEstimated ? (
-                <span className="fc-scryer-event-badge">
-                  {t("settings.movieAvailability.estimated")}
-                </span>
-              ) : null}
-              {availabilityPill ? (
-                <span className="fc-scryer-event-badge">
-                  {availabilityPill.label}
-                </span>
-              ) : null}
-              {time ? (
-                <span className="fc-scryer-event-time">{time}</span>
-              ) : null}
-            </div>
-          ) : null}
+          <div className="fc-scryer-event-meta">
+            {badge ? (
+              <span className="fc-scryer-event-badge">{badge}</span>
+            ) : null}
+            {ep.airDateEstimated ? (
+              <span className="fc-scryer-event-badge">
+                {t("settings.movieAvailability.estimated")}
+              </span>
+            ) : null}
+            <span
+              className={`fc-scryer-event-badge is-${availabilityPill.tone}${
+                availabilityPill.muted ? " is-muted" : ""
+              }`}
+            >
+              {availabilityPill.label}
+            </span>
+            {problemPill ? (
+              <span className={`fc-scryer-event-badge is-${problemPill.tone}`}>
+                {problemPill.label}
+              </span>
+            ) : null}
+            {time ? <span className="fc-scryer-event-time">{time}</span> : null}
+          </div>
         </div>
       );
     },
-    [t],
+    [t, today],
   );
 
   const renderDayHeaderContent = useCallback(

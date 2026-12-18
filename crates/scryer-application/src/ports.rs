@@ -10817,6 +10817,16 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// [`Self::list_episode_media_availability`] for movies: one entry per movie,
+    /// keyed `movie:<title id>` as its calendar entry is, from the movie's own
+    /// files and read the way an episode's are.
+    async fn list_movie_media_availability(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<Vec<EpisodeMediaAvailability>> {
+        Ok(Vec::new())
+    }
+
     /// Episode progress per collection of these titles, counting aired
     /// episodes the way [`Self::list_title_episode_progress_summaries`] does.
     async fn list_collection_episode_progress_summaries(
