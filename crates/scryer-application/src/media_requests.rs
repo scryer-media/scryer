@@ -981,9 +981,10 @@ impl AppUseCase {
     }
 
     /// Monitor what an approval added to the selection of an `advanced` title
-    /// already in the library, the way a fresh approval monitors its picks.
-    /// The approval has committed by now, so a failure here is logged rather
-    /// than undoing it.
+    /// already in the library: the added seasons and their episodes, the way a
+    /// fresh approval monitors its picks. The title's own monitored flag stays
+    /// as it is. The approval has committed by now, so a failure here is
+    /// logged rather than undoing it.
     async fn monitor_seasons_approval_added(
         &self,
         outcome: &AddTitleOutcome,

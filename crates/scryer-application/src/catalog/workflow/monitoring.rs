@@ -2051,7 +2051,9 @@ impl AppUseCase {
     /// was already in the library: each added season's collection and every
     /// episode of it the skip policy keeps, plus the added series movies. This
     /// is what a fresh approval monitors for those picks. Nothing the title
-    /// already monitored, or left unmonitored, changes.
+    /// already monitored, or left unmonitored, changes, and the title's own
+    /// monitored flag is never touched: on an unmonitored title the added
+    /// seasons and episodes are monitored and the title stays unmonitored.
     pub(crate) async fn monitor_selection_added_to_existing_title(
         &self,
         title: &Title,
@@ -2130,16 +2132,12 @@ impl AppUseCase {
                 .await;
         }
         let enabled_any = !collections_to_enable.is_empty() || !episodes_to_enable.is_empty();
-        if enabled_any && !title.monitored {
-            // Persisting the title also reconciles its series movies.
-            self.persist_title_monitoring(&title.id, true).await?;
-        } else {
-            self.reconcile_series_movie_link_monitoring_for_title(title)
-                .await?;
-            if enabled_any {
-                self.runtime.acquisition.target_cache.mark_title(&title.id);
-                self.sync_title_for_immediate_acquisition(title).await;
-            }
+        self.reconcile_series_movie_link_monitoring_for_title(title)
+            .await?;
+        if enabled_any {
+            self.runtime.acquisition.target_cache.mark_title(&title.id);
+            // Wakes acquisition only for a monitored title.
+            self.sync_title_for_immediate_acquisition(title).await;
         }
         Ok(())
     }

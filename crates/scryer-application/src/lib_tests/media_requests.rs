@@ -2423,6 +2423,199 @@ async fn dismiss_advanced_season_request_leaves_another_season_approvable() {
     assert_eq!(requests[1].status, MediaRequestStatus::Approved);
 }
 
+/// Season 1 and season 2 Advanced requests for one series, the first
+/// approved, so the title exists with a season 1 episode monitored, another
+/// season 1 episode unmonitored by hand, and season 2 not monitored.
+/// Returns the season 2 request and the three episode ids in that order.
+async fn advanced_title_awaiting_a_second_season(
+    harness: &MediaRequestTestHarness,
+    tvdb_id: i64,
+) -> (String, String, [String; 3]) {
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let mut input = media_request_input(library_id, tvdb_id);
+    input.facet = MediaFacet::Series;
+    input.requested_monitor_type = Some("advanced".to_string());
+    input.requested_monitor_selection = Some(scryer_domain::MonitorSelection {
+        seasons: vec![1],
+        series_movies: vec![],
+    });
+    harness
+        .app
+        .submit_media_request(&harness.user, input.clone())
+        .await
+        .unwrap();
+    let mut other_requester = User::new_admin("other-requester");
+    other_requester.authorization = harness.user.authorization.clone();
+    input.requested_monitor_selection.as_mut().unwrap().seasons = vec![2];
+    harness
+        .app
+        .submit_media_request(&other_requester, input)
+        .await
+        .unwrap();
+    let requests = harness.media_requests.requests.lock().await.clone();
+    let outcome = harness
+        .app
+        .approve_media_request(
+            &harness.manager,
+            &requests[0].id,
+            "1080p",
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .expect("the season 1 approval creates the title");
+    let title_id = outcome.title_id;
+
+    let shows = &harness.app.services.catalog.shows;
+    let mut season_ids = Vec::new();
+    for season in ["1", "2"] {
+        let collection = harness
+            .app
+            .create_collection(
+                &harness.manager,
+                title_id.clone(),
+                "season".into(),
+                season.into(),
+                Some(format!("Season {season}")),
+                None,
+                Some(season.into()),
+                Some(season.into()),
+            )
+            .await
+            .expect("create season collection");
+        shows
+            .set_collections_monitored(&[collection.id.clone()], season == "1")
+            .await
+            .unwrap();
+        season_ids.push(collection.id);
+    }
+    let mut episode_ids = Vec::new();
+    for (collection, season, number, monitored) in [
+        (0, "1", "1", true),
+        (0, "1", "2", false),
+        (1, "2", "1", false),
+    ] {
+        let episode = harness
+            .app
+            .create_episode(
+                &harness.manager,
+                title_id.clone(),
+                Some(season_ids[collection].clone()),
+                "standard".into(),
+                Some(number.into()),
+                Some(season.into()),
+                Some(format!("S0{season}E0{number}")),
+                None,
+                None,
+                Some(1_500),
+                false,
+                false,
+            )
+            .await
+            .expect("create episode");
+        shows
+            .set_episodes_monitored(&[episode.id.clone()], monitored)
+            .await
+            .unwrap();
+        episode_ids.push(episode.id);
+    }
+    (
+        title_id,
+        requests[1].id.clone(),
+        episode_ids.try_into().unwrap(),
+    )
+}
+
+async fn episode_monitored(
+    harness: &MediaRequestTestHarness,
+    title_id: &str,
+) -> HashMap<String, bool> {
+    harness
+        .app
+        .services
+        .catalog
+        .shows
+        .list_episodes_for_title(title_id)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|episode| (episode.id, episode.monitored))
+        .collect()
+}
+
+async fn season_collections_monitored(
+    harness: &MediaRequestTestHarness,
+    title_id: &str,
+) -> HashMap<String, bool> {
+    harness
+        .app
+        .services
+        .catalog
+        .shows
+        .list_collections_for_title(title_id)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|collection| (collection.collection_index, collection.monitored))
+        .collect()
+}
+
+/// Approving a second Advanced season request on a title an earlier approval
+/// created monitors the added season and its episodes, and nothing else: the
+/// other season keeps an episode unmonitored by hand, and the title's own
+/// monitored flag is left as it was, also when the title is unmonitored and
+/// when its facet is turned off for the instance (approval does not refuse a
+/// turned-off facet; the background passes skip it).
+#[tokio::test]
+async fn approving_another_advanced_season_monitors_only_that_season() {
+    for (title_monitored, facet_disabled) in [(true, false), (false, false), (true, true)] {
+        let harness = bootstrap_media_request_app();
+        let (title_id, second_request, [kept, hand_unmonitored, added]) =
+            advanced_title_awaiting_a_second_season(&harness, 9066).await;
+        if !title_monitored {
+            let mut titles = harness.titles.store.lock().await;
+            let title = titles
+                .iter_mut()
+                .find(|title| title.id == title_id)
+                .unwrap();
+            title.monitored = false;
+        }
+        if facet_disabled {
+            super::facet_disabled_jobs::set_disabled_facets(&harness.app, &[MediaFacet::Series])
+                .await;
+        }
+
+        let outcome = harness
+            .app
+            .approve_media_request(
+                &harness.manager,
+                &second_request,
+                "1080p",
+                None,
+                None,
+                None,
+                None,
+            )
+            .await
+            .expect("the season 2 approval reuses the title");
+        assert_eq!(outcome.title_id, title_id);
+
+        let case = format!("title monitored {title_monitored}, facet disabled {facet_disabled}");
+        let episodes = episode_monitored(&harness, &title_id).await;
+        assert!(episodes[&added], "{case}");
+        assert!(episodes[&kept], "{case}");
+        assert!(!episodes[&hand_unmonitored], "{case}");
+        let seasons = season_collections_monitored(&harness, &title_id).await;
+        assert!(seasons["2"], "{case}");
+        assert!(seasons["1"], "{case}");
+        let titles = harness.titles.store.lock().await;
+        let title = titles.iter().find(|title| title.id == title_id).unwrap();
+        assert_eq!(title.monitored, title_monitored, "{case}");
+    }
+}
+
 #[tokio::test]
 async fn submit_advanced_series_request_persists_the_monitor_selection() {
     let harness = bootstrap_media_request_app();
