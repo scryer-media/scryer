@@ -1728,8 +1728,7 @@ fn words_after_episode_marker(
         metadata.extend(group.start_token..group.end_token);
     }
     let mut words = Vec::new();
-    for index in after..tokens.len() {
-        let token = &tokens[index];
+    for (index, token) in tokens.iter().enumerate().skip(after) {
         if token.bracket_depth > 0 {
             continue;
         }

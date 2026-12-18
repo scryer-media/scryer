@@ -334,7 +334,8 @@ pub(crate) enum ImportDecisionOutcome {
         better_library_copy: Option<BetterLibraryCopy>,
         /// The library file the archival cap kept this candidate from
         /// replacing. The library keeps that copy; see [`capped_library_copy`].
-        capped_library_copy: Option<BetterLibraryCopy>,
+        /// Boxed: it is rare, and keeps the variant small.
+        capped_library_copy: Option<Box<BetterLibraryCopy>>,
         /// A block on the release name, on every indexer, when a grab's file
         /// lost the comparison with the library: offered again, the same
         /// release would only be downloaded and refused again. Written by the
@@ -459,7 +460,7 @@ pub(crate) async fn decide_import(
                 rejection: refusal.rejection,
                 disposition: refusal.disposition,
                 better_library_copy: refusal.better_library_copy,
-                capped_library_copy: refusal.capped_library_copy,
+                capped_library_copy: refusal.capped_library_copy.map(Box::new),
                 blocklist,
             }
         }

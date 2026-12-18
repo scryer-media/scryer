@@ -3330,7 +3330,7 @@ fn closing_paren_of_untagged_episode_title(
     if last.bracket_depth != 1 || last.group_id.is_none() {
         return false;
     }
-    let Some(marker) = state.identity_token_mask.ones().last() else {
+    let Some(marker) = state.identity_token_mask.ones().next_back() else {
         return false;
     };
     // The closing parenthesis's own tokens, and the pick must be exactly them.
