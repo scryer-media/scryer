@@ -2356,8 +2356,12 @@ impl AppUseCase {
                 .await?;
         }
 
-        if let Some(entries) = settings.indexer_routing {
-            let payload = indexer_routing_payload(entries)?;
+        // An omitted routing field keeps the stored override; only an
+        // explicit null (or, for indexers, an empty list) clears it.
+        match settings.indexer_routing {
+            None => {}
+            Some(Some(entries)) if !entries.is_empty() => {
+                let payload = indexer_routing_payload(entries)?;
             self.upsert_scoped_system_setting_json(
                 INDEXER_ROUTING_SETTINGS_KEY,
                 &library.id,
@@ -2365,36 +2369,45 @@ impl AppUseCase {
                 Some(actor.id.clone()),
             )
             .await?;
-        } else {
-            self.delete_scoped_system_setting(INDEXER_ROUTING_SETTINGS_KEY, &library.id)
-                .await?;
+            }
+            Some(_) => {
+                self.delete_scoped_system_setting(INDEXER_ROUTING_SETTINGS_KEY, &library.id)
+                    .await?;
+            }
         }
 
-        if let Some(entries) = settings.download_client_routing {
-            let entries = self
-                .complete_library_download_client_routing_entries(entries)
+        match settings.download_client_routing {
+            None => {}
+            Some(Some(entries)) => {
+                let entries = self
+                    .complete_library_download_client_routing_entries(entries)
+                    .await?;
+                let payload = download_client_routing_payload(entries)?;
+                self.upsert_scoped_system_setting_json(
+                    DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY,
+                    &library.id,
+                    &serde_json::Value::Object(payload),
+                    Some(actor.id.clone()),
+                )
                 .await?;
-            let payload = download_client_routing_payload(entries)?;
-            self.upsert_scoped_system_setting_json(
-                DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY,
-                &library.id,
-                &serde_json::Value::Object(payload),
-                Some(actor.id.clone()),
-            )
-            .await?;
-            self.delete_scoped_system_setting(
-                LEGACY_NZBGET_CLIENT_ROUTING_SETTINGS_KEY,
-                &library.id,
-            )
-            .await?;
-        } else {
-            self.delete_scoped_system_setting(DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY, &library.id)
+                self.delete_scoped_system_setting(
+                    LEGACY_NZBGET_CLIENT_ROUTING_SETTINGS_KEY,
+                    &library.id,
+                )
                 .await?;
-            self.delete_scoped_system_setting(
-                LEGACY_NZBGET_CLIENT_ROUTING_SETTINGS_KEY,
-                &library.id,
-            )
-            .await?;
+            }
+            Some(None) => {
+                self.delete_scoped_system_setting(
+                    DOWNLOAD_CLIENT_ROUTING_SETTINGS_KEY,
+                    &library.id,
+                )
+                .await?;
+                self.delete_scoped_system_setting(
+                    LEGACY_NZBGET_CLIENT_ROUTING_SETTINGS_KEY,
+                    &library.id,
+                )
+                .await?;
+            }
         }
 
         let movie_availability_keys = if library.facet == MediaFacet::Movie {

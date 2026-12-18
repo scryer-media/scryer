@@ -52,7 +52,7 @@ async fn download_client_routing_order_survives_save_and_reload() {
         &user,
         &library_id,
         LibrarySettingsOverrideDraft {
-            download_client_routing: Some(entries.clone()),
+            download_client_routing: Some(Some(entries.clone())),
             ..empty_library_settings_override()
         },
     )
@@ -310,7 +310,7 @@ async fn library_settings_download_client_routing_override_normalizes_current_cl
         &user,
         &movie_library_id,
         LibrarySettingsOverrideDraft {
-            download_client_routing: Some(vec![DownloadClientRoutingSettingsEntry {
+            download_client_routing: Some(Some(vec![DownloadClientRoutingSettingsEntry {
                 seeding_profile_id: None,
                 client_id: primary.id.clone(),
                 enabled: true,
@@ -319,7 +319,7 @@ async fn library_settings_download_client_routing_override_normalizes_current_cl
                 older_queue_priority: Some("low".to_string()),
                 remove_completed: false,
                 remove_failed: true,
-            }]),
+            }])),
             ..empty_library_settings_override()
         },
     )
@@ -437,9 +437,16 @@ async fn library_settings_download_client_routing_override_reads_legacy_key_and_
         .expect("missing clients should hydrate as disabled");
     assert!(!secondary_entry.enabled);
 
-    app.update_library_settings(&user, &movie_library_id, empty_library_settings_override())
-        .await
-        .expect("resetting library settings should succeed");
+    app.update_library_settings(
+        &user,
+        &movie_library_id,
+        LibrarySettingsOverrideDraft {
+            download_client_routing: Some(None),
+            ..empty_library_settings_override()
+        },
+    )
+    .await
+    .expect("resetting library settings should succeed");
 
     assert!(
         settings
@@ -463,6 +470,122 @@ async fn library_settings_download_client_routing_override_reads_legacy_key_and_
             .is_none(),
         "resetting should remove the legacy library override too",
     );
+}
+
+#[tokio::test]
+async fn library_settings_save_without_routing_keeps_the_stored_routing_overrides() {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let (app, user) =
+        bootstrap_with_search_settings_and_indexer(settings.clone(), Arc::new(MockIndexerClient));
+    let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let client = create_enabled_download_client_config(&app, &user, "Primary", "weaver").await;
+
+    app.update_library_settings(
+        &user,
+        &movie_library_id,
+        LibrarySettingsOverrideDraft {
+            indexer_routing: Some(Some(vec![IndexerRoutingSettingsEntry {
+                indexer_id: "indexer-1".to_string(),
+                enabled: false,
+                categories: vec!["2000".to_string()],
+                priority: 1,
+            }])),
+            download_client_routing: Some(Some(vec![DownloadClientRoutingSettingsEntry {
+                seeding_profile_id: None,
+                client_id: client.id.clone(),
+                enabled: true,
+                category: Some("movies".to_string()),
+                recent_queue_priority: None,
+                older_queue_priority: None,
+                remove_completed: true,
+                remove_failed: true,
+            }])),
+            ..empty_library_settings_override()
+        },
+    )
+    .await
+    .expect("routing overrides should save");
+
+    // A save that leaves both routing fields out changes something else.
+    app.update_library_settings(
+        &user,
+        &movie_library_id,
+        LibrarySettingsOverrideDraft {
+            file_chmod: Some("644".to_string()),
+            ..empty_library_settings_override()
+        },
+    )
+    .await
+    .expect("a save without routing should succeed");
+
+    let reloaded = app
+        .get_library_settings(&user, &movie_library_id)
+        .await
+        .expect("library settings should reload");
+    let indexers = reloaded
+        .indexer_routing_override
+        .expect("an omitted indexerRouting keeps the stored override");
+    assert_eq!(indexers.len(), 1);
+    assert_eq!(indexers[0].indexer_id, "indexer-1");
+    assert!(!indexers[0].enabled);
+    let clients = reloaded
+        .download_client_routing_override
+        .expect("an omitted downloadClientRouting keeps the stored override");
+    let entry = clients
+        .iter()
+        .find(|entry| entry.client_id == client.id)
+        .expect("the routed client stays");
+    assert_eq!(entry.category.as_deref(), Some("movies"));
+    assert_eq!(reloaded.file_chmod_override.as_deref(), Some("644"));
+}
+
+#[tokio::test]
+async fn library_settings_null_or_empty_indexer_routing_clears_the_override() {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    let (app, user) =
+        bootstrap_with_search_settings_and_indexer(settings.clone(), Arc::new(MockIndexerClient));
+    let movie_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let entry = IndexerRoutingSettingsEntry {
+        indexer_id: "indexer-1".to_string(),
+        enabled: true,
+        categories: vec!["2000".to_string()],
+        priority: 1,
+    };
+
+    for clear in [None, Some(Vec::new())] {
+        app.update_library_settings(
+            &user,
+            &movie_library_id,
+            LibrarySettingsOverrideDraft {
+                indexer_routing: Some(Some(vec![entry.clone()])),
+                ..empty_library_settings_override()
+            },
+        )
+        .await
+        .expect("indexer routing override should save");
+        app.update_library_settings(
+            &user,
+            &movie_library_id,
+            LibrarySettingsOverrideDraft {
+                indexer_routing: Some(clear.clone()),
+                ..empty_library_settings_override()
+            },
+        )
+        .await
+        .expect("clearing the override should succeed");
+
+        assert!(
+            settings
+                .get_scoped_value(
+                    SETTINGS_SCOPE_SYSTEM,
+                    INDEXER_ROUTING_SETTINGS_KEY,
+                    &movie_library_id,
+                )
+                .await
+                .is_none(),
+            "{clear:?} should remove the stored library override",
+        );
+    }
 }
 
 #[tokio::test]

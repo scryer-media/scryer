@@ -1,4 +1,4 @@
-use async_graphql::{Context, ID, Object, Result as GqlResult};
+use async_graphql::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
 use scryer_application::{AppError, DeleteExecutionConfirmation};
 use scryer_domain::AppPermission;
 use std::collections::HashSet;
@@ -47,6 +47,15 @@ fn claim_rename_idempotency_key(scope: &str, key: Option<String>) -> GqlResult<O
     Ok(Some(composite))
 }
 
+/// `None` when the field was left out, `Some(None)` for an explicit null.
+fn maybe_undefined_to_patch<T>(value: MaybeUndefined<T>) -> Option<Option<T>> {
+    match value {
+        MaybeUndefined::Undefined => None,
+        MaybeUndefined::Null => Some(None),
+        MaybeUndefined::Value(value) => Some(Some(value)),
+    }
+}
+
 fn library_settings_draft(
     input: LibrarySettingsInput,
 ) -> GqlResult<scryer_application::LibrarySettingsOverrideDraft> {
@@ -85,34 +94,42 @@ fn library_settings_draft(
         file_chmod: input.file_chmod,
         folder_chmod: input.folder_chmod,
         chown_group: input.chown_group,
-        indexer_routing: input.indexer_routing.map(|entries| {
-            entries
-                .into_iter()
-                .map(|entry| scryer_application::IndexerRoutingSettingsEntry {
-                    indexer_id: entry.indexer_id.to_string(),
-                    enabled: entry.enabled,
-                    categories: entry.categories,
-                    priority: entry.priority,
-                })
-                .collect()
-        }),
-        download_client_routing: input.download_client_routing.map(|entries| {
-            entries
-                .into_iter()
-                .map(
-                    |entry| scryer_application::DownloadClientRoutingSettingsEntry {
-                        client_id: entry.client_id.to_string(),
+        indexer_routing: maybe_undefined_to_patch(input.indexer_routing).map(|entries| {
+            entries.map(|entries| {
+                entries
+                    .into_iter()
+                    .map(|entry| scryer_application::IndexerRoutingSettingsEntry {
+                        indexer_id: entry.indexer_id.to_string(),
                         enabled: entry.enabled,
-                        category: entry.category,
-                        recent_queue_priority: entry.recent_queue_priority,
-                        older_queue_priority: entry.older_queue_priority,
-                        remove_completed: entry.remove_completed,
-                        remove_failed: entry.remove_failed,
-                        seeding_profile_id: entry.seeding_profile_id.map(|value| value.to_string()),
-                    },
-                )
-                .collect()
+                        categories: entry.categories,
+                        priority: entry.priority,
+                    })
+                    .collect()
+            })
         }),
+        download_client_routing: maybe_undefined_to_patch(input.download_client_routing).map(
+            |entries| {
+                entries.map(|entries| {
+                    entries
+                        .into_iter()
+                        .map(
+                            |entry| scryer_application::DownloadClientRoutingSettingsEntry {
+                                client_id: entry.client_id.to_string(),
+                                enabled: entry.enabled,
+                                category: entry.category,
+                                recent_queue_priority: entry.recent_queue_priority,
+                                older_queue_priority: entry.older_queue_priority,
+                                remove_completed: entry.remove_completed,
+                                remove_failed: entry.remove_failed,
+                                seeding_profile_id: entry
+                                    .seeding_profile_id
+                                    .map(|value| value.to_string()),
+                            },
+                        )
+                        .collect()
+                })
+            },
+        ),
         movie_availability: scryer_application::MovieAvailabilityOverrides {
             default_availability: input.default_movie_availability,
             release_market: input.movie_release_market,

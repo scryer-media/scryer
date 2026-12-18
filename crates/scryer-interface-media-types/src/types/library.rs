@@ -1721,10 +1721,14 @@ pub struct LibrarySettingsInput {
     pub folder_chmod: Option<String>,
     /// Unix group name applied when permissions are set.
     pub chown_group: Option<String>,
-    /// Indexer routing rules for this library.
-    pub indexer_routing: Option<Vec<IndexerRoutingEntryInput>>,
-    /// Download-client routing rules for this library.
-    pub download_client_routing: Option<Vec<DownloadClientRoutingEntryInput>>,
+    /// Indexer routing rules for this library; omission keeps the stored
+    /// rules, and null or an empty list clears them so the library inherits
+    /// its catalog's.
+    pub indexer_routing: MaybeUndefined<Vec<IndexerRoutingEntryInput>>,
+    /// Download-client routing rules for this library; omission keeps the
+    /// stored rules, and null clears them so the library inherits its
+    /// catalog's.
+    pub download_client_routing: MaybeUndefined<Vec<DownloadClientRoutingEntryInput>>,
     /// Movie availability threshold override: `announced`, `in_cinemas` or
     /// `released`; null inherits the Movie facet. Movie libraries only.
     pub default_movie_availability: Option<String>,
