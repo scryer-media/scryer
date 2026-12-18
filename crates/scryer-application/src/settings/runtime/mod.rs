@@ -7,7 +7,10 @@ use super::*;
 use crate::location::model::VerificationDepth;
 use crate::ports::ImportFilePermissions;
 use crate::scoring_weights::ScoringPersona;
-use crate::subtitles::{normalize_subtitle_language_code, wanted::SubtitleLanguagePref};
+use crate::subtitles::{
+    normalize_subtitle_language_code,
+    wanted::{SubtitleHearingImpaired, SubtitleLanguagePref},
+};
 use crate::{
     AUDIO_PERSONA_MIGRATION_SENTINEL_KEY, AUTO_BACKUP_DAILY_TIME_LOCAL_KEY,
     AUTO_BACKUP_DISABLED_MISSING_KEY_NOTICE_KEY, AUTO_BACKUP_ENABLED_KEY, AUTO_BACKUP_KEY_KEY,

@@ -298,7 +298,10 @@ impl PreparedSubtitleSyncCommand {
             subtitle_spans: Vec::new(),
             max_offset_seconds: job.max_offset_seconds,
             sync_options: Some(job.sync_options),
-            selector: Some(AudioStreamSelector::Default),
+            selector: Some(match job.audio_language.clone() {
+                Some(language) => AudioStreamSelector::Language { language },
+                None => AudioStreamSelector::Default,
+            }),
             expected_codec: job.expected_codec,
         };
 
@@ -536,6 +539,7 @@ mod tests {
             sync_options: SubtitleSyncOptions::default(),
             expected_codec: None,
             media_metadata: None,
+            audio_language: None,
         }
     }
 
@@ -663,6 +667,25 @@ mod tests {
             panic!("prepared command is an align request");
         };
         request
+    }
+
+    /// A chosen audio language reaches the engine as its stream selector;
+    /// without one the engine takes the default track.
+    #[test]
+    fn a_chosen_audio_language_becomes_the_stream_selector() {
+        let prepared = PreparedSubtitleSyncCommand::new(sample_job()).expect("prepare command");
+        assert!(matches!(
+            align_request(&prepared).selector,
+            Some(AudioStreamSelector::Default)
+        ));
+
+        let mut job = sample_job();
+        job.audio_language = Some("jpn".to_string());
+        let prepared = PreparedSubtitleSyncCommand::new(job).expect("prepare command");
+        assert!(matches!(
+            &align_request(&prepared).selector,
+            Some(AudioStreamSelector::Language { language }) if language == "jpn"
+        ));
     }
 
     /// Every guest path in the align request is `/`-joined, even when the

@@ -624,6 +624,7 @@ fn map_candidate_to_match(
         uploader: candidate.uploader,
         download_count: candidate.download_count,
         hash_matched: matches.contains("hash"),
+        provider_config_id: None,
     }
 }
 

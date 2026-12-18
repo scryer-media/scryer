@@ -445,6 +445,7 @@ export const WANTED_SECTION_PATH: Record<WantedSection, string> = {
   waiting: "waiting",
   cutoff: "cutoff-unmet",
   pending: "pending",
+  subtitles: "subtitles",
 };
 
 export const ACTIVITY_SECTION_PATH: Record<ActivitySection, string> = {
@@ -720,6 +721,7 @@ const WANTED_SECTION_BY_SEGMENT: Record<string, WantedSection> = {
   "cutoff-unmet": "cutoff",
   cutoff: "cutoff",
   pending: "pending",
+  subtitles: "subtitles",
 };
 
 function parsedRoute(

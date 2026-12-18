@@ -2340,6 +2340,26 @@ pub trait TitleRepository: Send + Sync {
             .map(|title| title.id)
             .collect())
     }
+    /// Title ids after `after` in id order, of one library or all, at most
+    /// `limit`: a resumable walk of the catalog that reads only ids.
+    async fn list_title_ids_after(
+        &self,
+        library_id: Option<&str>,
+        after: &str,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        let mut ids = self
+            .list(None, None)
+            .await?
+            .into_iter()
+            .filter(|title| title.id.as_str() > after)
+            .filter(|title| library_id.is_none_or(|library| title.library_id == library))
+            .map(|title| title.id)
+            .collect::<Vec<_>>();
+        ids.sort();
+        ids.truncate(limit);
+        Ok(ids)
+    }
     /// Ids of the titles in `library_ids` that pass `filter`, the same titles
     /// [`Self::list_for_libraries_catalog`] lists under it, in no set order.
     /// A store splits a long `filter.title_ids` across statements to stay
@@ -5146,6 +5166,18 @@ pub trait ShowRepository: Send + Sync {
             .filter(|episode| !episode.monitored)
             .map(|episode| episode.id)
             .collect())
+    }
+    /// The ids of these titles' unmonitored episodes. SQL stores read them
+    /// together; the default reads each title's.
+    async fn list_unmonitored_episode_ids_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<String>> {
+        let mut ids = Vec::new();
+        for title_id in title_ids {
+            ids.extend(self.list_unmonitored_episode_ids(title_id).await?);
+        }
+        Ok(ids)
     }
     /// The community season layout stored for an anime title, or `None` when
     /// SMG has never sent one.
@@ -12064,6 +12096,17 @@ pub trait MediaFileRepository: Send + Sync {
 
     async fn get_media_file_by_id(&self, file_id: &str) -> AppResult<Option<TitleMediaFile>>;
 
+    /// The rows of `file_ids` that exist, as `get_media_file_by_id` reports
+    /// them. Order is not guaranteed. SQL stores read them in id chunks;
+    /// the default reads each row.
+    async fn list_media_files_by_ids(&self, file_ids: &[String]) -> AppResult<Vec<TitleMediaFile>> {
+        let mut files = Vec::with_capacity(file_ids.len());
+        for file_id in file_ids {
+            files.extend(self.get_media_file_by_id(file_id).await?);
+        }
+        Ok(files)
+    }
+
     /// `(file id, title id)` for each of `file_ids` that has a row, the
     /// owner `get_media_file_by_id` reports. Order is not guaranteed. SQL
     /// stores read only the two columns; the default reads each row.
@@ -15700,6 +15743,9 @@ pub struct SubtitleSyncJob {
     pub sync_options: SubtitleSyncOptions,
     pub expected_codec: Option<SubtitleSyncAudioCodec>,
     pub media_metadata: Option<SubtitleSyncMediaMetadataSnapshot>,
+    /// The language tag of the audio track to align against; `None` lets
+    /// the sync engine take the default track.
+    pub audio_language: Option<String>,
 }
 
 #[async_trait]
@@ -16915,11 +16961,36 @@ pub trait SubtitleDownloadRepository: Send + Sync {
         media_file_id: &str,
     ) -> AppResult<Vec<scryer_domain::SubtitleBlocklistEntry>>;
     async fn insert(&self, download: &scryer_domain::SubtitleDownload) -> AppResult<()>;
+    /// Record `download` in place of `replaced_id`, whose file an upgrade
+    /// has just replaced, and stop watching the replaced one for upgrades.
+    /// SQL stores do this in one transaction; the default writes in turn.
+    async fn replace_upgraded(
+        &self,
+        download: &scryer_domain::SubtitleDownload,
+        replaced_id: &str,
+    ) -> AppResult<()> {
+        self.insert(download).await?;
+        self.delete(replaced_id).await?;
+        Ok(())
+    }
     async fn upsert_probe_cache_entry(
         &self,
         entry: &crate::subtitles::ExternalSubtitleProbeCacheEntry,
     ) -> AppResult<()>;
     async fn set_synced(&self, id: &str, synced: bool) -> AppResult<()>;
+    /// Record that an operator re-timed subtitle `id` in place: set its
+    /// synced flag when `synced` is given, mark a downloaded subtitle
+    /// [`scryer_domain::ExternalSubtitleSourceKind::Adjusted`] so no later
+    /// download or upgrade overwrites it, and stop watching it for upgrades,
+    /// since the file no longer holds what Scryer downloaded. A discovered
+    /// subtitle stays discovered. SQL stores do this in one transaction; the
+    /// default sets the flag only.
+    async fn record_adjusted(&self, id: &str, synced: Option<bool>) -> AppResult<()> {
+        if let Some(synced) = synced {
+            self.set_synced(id, synced).await?;
+        }
+        Ok(())
+    }
     async fn delete(&self, id: &str) -> AppResult<Option<scryer_domain::SubtitleDownload>>;
     async fn delete_probe_cache_entry(&self, media_file_id: &str, file_path: &str)
     -> AppResult<()>;
@@ -16950,6 +17021,183 @@ pub trait SubtitleDownloadRepository: Send + Sync {
         upserts: &[crate::subtitles::SubtitleSearchBackoff],
         cleared: &[crate::subtitles::SubtitleSearchBackoffKey],
     ) -> AppResult<()>;
+    /// The subtitles recorded for these media files. SQL stores read them
+    /// together; the default reads each file's.
+    async fn list_for_media_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<scryer_domain::SubtitleDownload>> {
+        let mut downloads = Vec::new();
+        for media_file_id in media_file_ids {
+            downloads.extend(self.list_for_media_file(media_file_id).await?);
+        }
+        Ok(downloads)
+    }
+    /// The subtitles recorded at these paths, for any media file. SQL stores
+    /// read them by path; the default reads `title_id`'s, where the paths of
+    /// a title's own folder are recorded.
+    async fn list_for_file_paths(
+        &self,
+        title_id: &str,
+        file_paths: &[String],
+    ) -> AppResult<Vec<scryer_domain::SubtitleDownload>> {
+        if file_paths.is_empty() {
+            return Ok(Vec::new());
+        }
+        let wanted = file_paths.iter().collect::<std::collections::HashSet<_>>();
+        Ok(self
+            .list_for_title(title_id)
+            .await?
+            .into_iter()
+            .filter(|download| wanted.contains(&download.file_path))
+            .collect())
+    }
+}
+
+/// Subtitle language profiles, which profile each library and title uses,
+/// and the stored list of media files still missing a wanted subtitle.
+#[async_trait]
+pub trait SubtitleWantedRepository: Send + Sync {
+    /// Every profile, the default first, then by name.
+    async fn list_subtitle_profiles(
+        &self,
+    ) -> AppResult<Vec<crate::subtitles::profiles::SubtitleLanguageProfile>>;
+    /// One profile, when it exists.
+    async fn get_subtitle_profile(
+        &self,
+        profile_id: &str,
+    ) -> AppResult<Option<crate::subtitles::profiles::SubtitleLanguageProfile>>;
+    /// Insert or replace one profile.
+    async fn save_subtitle_profile(
+        &self,
+        profile: &crate::subtitles::profiles::SubtitleLanguageProfile,
+    ) -> AppResult<()>;
+    /// Delete a profile no library or title uses. Returns whether it existed.
+    async fn delete_subtitle_profile(&self, profile_id: &str) -> AppResult<bool>;
+    /// How many libraries and titles name this profile.
+    async fn count_subtitle_profile_users(&self, profile_id: &str) -> AppResult<i64>;
+    /// `(library_id, profile_id)` for every library that names a profile.
+    async fn list_library_subtitle_profiles(&self) -> AppResult<Vec<(String, String)>>;
+    /// Name a profile for a library, or `None` to use the default.
+    async fn set_library_subtitle_profile(
+        &self,
+        library_id: &str,
+        profile_id: Option<&str>,
+    ) -> AppResult<()>;
+    /// `(title_id, profile_id)` for those of these titles that name a profile.
+    async fn list_title_subtitle_profiles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>>;
+    /// Name a profile for a title, or `None` to use its library's.
+    async fn set_title_subtitle_profile(
+        &self,
+        title_id: &str,
+        profile_id: Option<&str>,
+    ) -> AppResult<()>;
+    /// The stored missing rows of these titles' files.
+    async fn list_subtitle_missing_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingRow>>;
+    /// Title ids that have stored missing rows, in id order, after `after`,
+    /// at most `limit`.
+    async fn list_subtitle_missing_title_ids_after(
+        &self,
+        after: &str,
+        limit: usize,
+    ) -> AppResult<Vec<String>>;
+    /// Write `upserts` and remove the rows of `removed` media files in one
+    /// transaction. Nothing is written when both are empty.
+    async fn apply_subtitle_missing_changes(
+        &self,
+        upserts: &[crate::subtitles::missing::SubtitleMissingRow],
+        removed: &[String],
+    ) -> AppResult<()>;
+    /// Monitored rows of `facet` due at `now`, by due time then media file
+    /// id, after `after`, at most `limit`.
+    async fn list_due_subtitle_missing(
+        &self,
+        facet: &str,
+        now: DateTime<Utc>,
+        after: Option<&crate::subtitles::missing::SubtitleMissingCursor>,
+        limit: usize,
+    ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingRow>>;
+    /// Monitored rows of `library_ids` in library, title and file order,
+    /// after `after`, at most `limit`, each with its title's name and its
+    /// file's path.
+    async fn list_subtitle_missing_page(
+        &self,
+        library_ids: &[String],
+        after: Option<&crate::subtitles::missing::SubtitleMissingPageCursor>,
+        limit: usize,
+    ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingPageRow>>;
+    /// The stored rows of these media files.
+    async fn list_subtitle_missing_for_files(
+        &self,
+        media_file_ids: &[String],
+    ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingRow>>;
+    /// How many monitored rows `library_ids` hold.
+    async fn count_subtitle_missing(&self, library_ids: &[String]) -> AppResult<i64>;
+    /// Move one row's due time, when the row exists.
+    async fn set_subtitle_missing_due_at(
+        &self,
+        media_file_id: &str,
+        due_at: DateTime<Utc>,
+    ) -> AppResult<()>;
+    /// Ask for these titles' rows to be worked out again. `version` orders
+    /// marks: a later mark replaces an earlier one.
+    async fn mark_subtitle_missing_titles(
+        &self,
+        title_ids: &[String],
+        version: i64,
+    ) -> AppResult<()>;
+    /// Up to `limit` marked titles with their mark versions.
+    async fn list_marked_subtitle_missing_titles(
+        &self,
+        limit: usize,
+    ) -> AppResult<Vec<(String, i64)>>;
+    /// Remove these marks, each only while it still has the version read.
+    async fn clear_subtitle_missing_marks(&self, marks: &[(String, i64)]) -> AppResult<()>;
+    /// Ask for every title's rows, or one library's, to be worked out again,
+    /// from the start.
+    async fn request_subtitle_missing_rebuild(
+        &self,
+        library_id: Option<&str>,
+        version: i64,
+    ) -> AppResult<()>;
+    /// The rebuilds asked for and not finished.
+    async fn list_subtitle_missing_rebuilds(
+        &self,
+    ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingRebuild>>;
+    /// Record a rebuild's progress, or its end with `None`, while it still
+    /// has the version read.
+    async fn advance_subtitle_missing_rebuild(
+        &self,
+        rebuild: &crate::subtitles::missing::SubtitleMissingRebuild,
+        after_title_id: Option<&str>,
+    ) -> AppResult<()>;
+    /// Insert or replace the upgrade row of one subtitle download.
+    async fn save_subtitle_upgrade(
+        &self,
+        row: &crate::subtitles::upgrade::SubtitleUpgradeRow,
+    ) -> AppResult<()>;
+    /// Up to `limit` upgrade rows due at `now`, in due order.
+    async fn list_due_subtitle_upgrades(
+        &self,
+        now: DateTime<Utc>,
+        limit: usize,
+    ) -> AppResult<Vec<crate::subtitles::upgrade::SubtitleUpgradeRow>>;
+    /// Move these rows to `due_at` and count one more attempt for each.
+    async fn reschedule_subtitle_upgrades(
+        &self,
+        subtitle_download_ids: &[String],
+        due_at: DateTime<Utc>,
+    ) -> AppResult<()>;
+    /// Remove these downloads' upgrade rows.
+    async fn delete_subtitle_upgrades(&self, subtitle_download_ids: &[String]) -> AppResult<()>;
+    /// Remove every upgrade row: upgrades were turned off.
+    async fn clear_subtitle_upgrades(&self) -> AppResult<()>;
 }
 
 // ── Lifecycle safety probes ─────────────────────────────────────────────

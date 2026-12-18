@@ -1,9 +1,34 @@
 import type { Facet } from "./titles";
 
+/** Which hearing-impaired subtitles satisfy a wanted language. */
+export type SubtitleHearingImpairedMode = "EXCLUDE" | "ACCEPT" | "REQUIRE";
+
 export type SubtitleLanguagePreference = {
   code: string;
-  hearingImpaired: boolean;
+  hearingImpairedMode: SubtitleHearingImpairedMode;
   forced: boolean;
+};
+
+/** When a profile's language is wanted, given the file's audio. */
+export type SubtitleAudioCondition =
+  "ANY" | "SKIP_WHEN_AUDIO_MATCHES" | "ONLY_WHEN_AUDIO_MATCHES";
+
+/** Where a profile stops wanting further languages. */
+export type SubtitleProfileCutoff = "NONE" | "ANY" | "ITEM";
+
+export type SubtitleProfileItem = {
+  language: SubtitleLanguagePreference;
+  audioCondition: SubtitleAudioCondition;
+};
+
+export type SubtitleLanguageProfile = {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  items: SubtitleProfileItem[];
+  cutoff: SubtitleProfileCutoff;
+  cutoffPosition: number | null;
+  libraryIds: string[];
 };
 
 export type SubtitleSettings = {
@@ -15,6 +40,9 @@ export type SubtitleSettings = {
   searchIntervalHours: number;
   includeAiTranslated: boolean;
   includeMachineTranslated: boolean;
+  countEmbeddedImageSubtitles: boolean;
+  upgradeEnabled: boolean;
+  upgradeWindowDays: number;
   syncEnabled: boolean;
   syncThresholdSeries: number;
   syncThresholdMovie: number;

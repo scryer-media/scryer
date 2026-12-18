@@ -230,7 +230,13 @@ impl AppUseCase {
         title: &Title,
     ) -> AppResult<usize> {
         let settings = self.subtitle_settings().await?;
-        if !settings.enabled || settings.languages.is_empty() {
+        if !settings.enabled
+            || self
+                .subtitle_profile_for_title(title)
+                .await?
+                .items
+                .is_empty()
+        {
             return Ok(0);
         }
         let mut files_by_title = self

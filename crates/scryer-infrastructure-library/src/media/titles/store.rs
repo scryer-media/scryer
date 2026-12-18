@@ -1803,6 +1803,34 @@ impl TitleRepository for TitleStore {
 
     /// Served by `idx_titles_library_name` (`library_id, lower(name), id`),
     /// which covers the filter, the order and the id.
+    async fn list_title_ids_after(
+        &self,
+        library_id: Option<&str>,
+        after: &str,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        let limit = SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX));
+        let (sql, args) = match library_id {
+            Some(library_id) => (
+                "SELECT id FROM titles WHERE id > {} AND library_id = {} ORDER BY id LIMIT {}",
+                vec![
+                    SqlArg::Text(after.to_string()),
+                    SqlArg::Text(library_id.to_string()),
+                    limit,
+                ],
+            ),
+            None => (
+                "SELECT id FROM titles WHERE id > {} ORDER BY id LIMIT {}",
+                vec![SqlArg::Text(after.to_string()), limit],
+            ),
+        };
+        SqlRuntime::fetch_all(self.datastore.read_exec(), sql, &args)
+            .await?
+            .iter()
+            .map(|row| row.text("id"))
+            .collect()
+    }
+
     async fn list_title_ids_for_libraries(
         &self,
         library_ids: &[String],

@@ -529,6 +529,22 @@ export function buildRouteCommands({
               "pending",
             ),
           } satisfies RouteCommand,
+          {
+            id: "wanted-subtitles",
+            label: `${t("nav.wanted")} / ${t("wanted.tabSubtitles")}`,
+            description: t("wanted.tabSubtitles"),
+            groupLabel: automationGroupLabel,
+            keywords: ["wanted", "subtitles", "missing", "captions"],
+            icon: ListChecks,
+            onSelect: buildNavigate(
+              onNavigate,
+              "wanted",
+              undefined,
+              undefined,
+              undefined,
+              "subtitles",
+            ),
+          } satisfies RouteCommand,
         ]
       : []),
     ...(canAccessActivity && activityImportCount > 0

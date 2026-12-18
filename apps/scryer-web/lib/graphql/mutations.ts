@@ -1023,6 +1023,28 @@ export const updateSubtitleSettingsMutation = `mutation UpdateSubtitleSettings($
   }
 }`;
 
+export const createSubtitleLanguageProfileMutation = `mutation CreateSubtitleLanguageProfile($input: SubtitleLanguageProfileInput!) {
+  createSubtitleLanguageProfile(input: $input) {
+    id
+  }
+}`;
+
+export const updateSubtitleLanguageProfileMutation = `mutation UpdateSubtitleLanguageProfile($id: ID!, $input: SubtitleLanguageProfileInput!) {
+  updateSubtitleLanguageProfile(id: $id, input: $input) {
+    id
+  }
+}`;
+
+export const deleteSubtitleLanguageProfileMutation = `mutation DeleteSubtitleLanguageProfile($id: ID!) {
+  deleteSubtitleLanguageProfile(id: $id)
+}`;
+
+export const setLibrarySubtitleLanguageProfileMutation = `mutation SetLibrarySubtitleLanguageProfile($libraryId: ID!, $profileId: ID) {
+  setLibrarySubtitleLanguageProfile(libraryId: $libraryId, profileId: $profileId) {
+    id
+  }
+}`;
+
 export const createSubtitleProviderConfigMutation = `mutation CreateSubtitleProviderConfig($input: CreateSubtitleProviderConfigInput!) {
   createSubtitleProviderConfig(input: $input) {${SUBTITLE_PROVIDER_CONFIG_FIELDS}
   }
@@ -3440,6 +3462,7 @@ export const searchSubtitlesMutation = `mutation SearchSubtitles($input: SearchS
       uploader
       downloadCount
       hashMatched
+      providerConfigId
     }
   }
 }`;
@@ -3648,6 +3671,7 @@ export type SubtitleSearchResult = {
   uploader: string | null;
   downloadCount: number | null;
   hashMatched: boolean;
+  providerConfigId: string | null;
 };
 
 export const setIndexerDownloadClientMappingMutation = `mutation SetIndexerDownloadClientMapping($input: SetIndexerDownloadClientMappingInput!) {
@@ -3937,5 +3961,19 @@ export const setTitleArtworkMutation = `mutation SetTitleArtwork($input: SetTitl
 export const clearTitleArtworkChoiceMutation = `mutation ClearTitleArtworkChoice($input: ClearTitleArtworkChoiceInput!) {
   clearTitleArtworkChoice(input: $input) {
     id
+  }
+}`;
+
+export const setTitleSubtitleLanguageProfileMutation = `mutation SetTitleSubtitleLanguageProfile($titleId: ID!, $profileId: ID) {
+  setTitleSubtitleLanguageProfile(titleId: $titleId, profileId: $profileId) {
+    assignedProfileId
+    effectiveProfileId
+  }
+}`;
+
+/** Queue a subtitle search for files of the Wanted subtitles list. */
+export const startSubtitleMissingSearchMutation = `mutation StartSubtitleMissingSearch($input: SubtitleMissingSearchInput!) {
+  startSubtitleMissingSearch(input: $input) {
+${JOB_RUN_FIELDS}
   }
 }`;

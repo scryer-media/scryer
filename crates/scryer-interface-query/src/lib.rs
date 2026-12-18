@@ -2663,6 +2663,69 @@ impl CatalogQueries {
         Ok(from_delete_preview(preview))
     }
 
+    /// Read an external subtitle's text. Needs Manage Subtitles on its library.
+    async fn subtitle_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "External subtitle to read.")] external_subtitle_id: ID,
+    ) -> GqlResult<SubtitleTextPreviewPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let preview = app
+            .preview_subtitle(&actor, external_subtitle_id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(SubtitleTextPreviewPayload::from_app(preview))
+    }
+
+    /// Work out an external subtitle with every cue moved by an offset,
+    /// without changing the file. Needs Manage Subtitles on its library.
+    async fn subtitle_shift_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "External subtitle to shift.")] external_subtitle_id: ID,
+        #[graphql(
+            desc = "Milliseconds to move every cue; negative is earlier. At most ten hours either way."
+        )]
+        offset_ms: i32,
+    ) -> GqlResult<SubtitleTextPreviewPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let preview = app
+            .preview_subtitle_shift(&actor, external_subtitle_id.as_str(), i64::from(offset_ms))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(SubtitleTextPreviewPayload::from_app(preview))
+    }
+
+    /// Re-sync an external subtitle against a chosen audio track or subtitle
+    /// and return the result, without changing the file. Needs the subtitle
+    /// sync plugin and Manage Subtitles on the subtitle's library.
+    async fn subtitle_resync_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Subtitle and what to align it against.")] input: SubtitleResyncInput,
+    ) -> GqlResult<SubtitleResyncPreviewPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let request = input.to_request().map_err(to_gql_error)?;
+        let preview = app
+            .preview_subtitle_resync(&actor, request)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(SubtitleResyncPreviewPayload {
+            external_subtitle_id: preview.subtitle_id.into(),
+            aligned: preview.aligned,
+            offset_ms: i32::try_from(preview.offset_ms).unwrap_or(if preview.offset_ms < 0 {
+                i32::MIN
+            } else {
+                i32::MAX
+            }),
+            skipped_reason: preview.skipped_reason,
+            preview: preview.preview.map(SubtitleTextPreviewPayload::from_app),
+        })
+    }
+
     /// Fetch one wanted item by ID, returning null when it is absent or inaccessible.
     async fn wanted_item(
         &self,

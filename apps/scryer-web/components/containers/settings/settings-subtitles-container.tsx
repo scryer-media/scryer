@@ -10,6 +10,7 @@ import { SETTINGS_REFERENCE_SLOT_ID } from "@/components/containers/settings/set
 import { FilteredPluginList } from "@/components/views/settings/filtered-plugin-list";
 import { SettingsSubtitleProvidersSection } from "@/components/views/settings/settings-subtitle-providers-section";
 import { SettingsSubtitlesSection } from "@/components/views/settings/settings-subtitles-section";
+import { SettingsSubtitleProfilesContainer } from "@/components/containers/settings/settings-subtitle-profiles-container";
 import type {
   PluginInstallProgressRecord,
   RegistryPluginRecord,
@@ -62,6 +63,9 @@ const DEFAULTS: SubtitleSettings = {
   searchIntervalHours: 6,
   includeAiTranslated: false,
   includeMachineTranslated: false,
+  countEmbeddedImageSubtitles: true,
+  upgradeEnabled: true,
+  upgradeWindowDays: 7,
   syncEnabled: true,
   syncThresholdSeries: 99,
   syncThresholdMovie: 98,
@@ -257,6 +261,9 @@ export function SettingsSubtitlesContainer({
   const [awaitingProviderBaselineSync, setAwaitingProviderBaselineSync] =
     React.useState(false);
   const [subtitlesExpanded, setSubtitlesExpanded] = React.useState(true);
+  // Bumped when saved settings change the default profile's languages, so
+  // the profile list shows them.
+  const [profilesReloadKey, setProfilesReloadKey] = React.useState(0);
   const loadedRef = React.useRef(false);
   const lastSubmittedSettingsRef = React.useRef<SubtitleSettings | null>(null);
   const providerCatalogVersionRef = React.useRef(providerCatalogVersion);
@@ -704,6 +711,9 @@ export function SettingsSubtitlesContainer({
       return;
     }
 
+    const languagesChanged =
+      lastSubmittedSettingsRef.current !== null &&
+      lastSubmittedSettingsRef.current.languages !== settings.languages;
     lastSubmittedSettingsRef.current = settings;
     setSaving(true);
     client
@@ -712,7 +722,7 @@ export function SettingsSubtitlesContainer({
           enabled: settings.enabled,
           languages: settings.languages.map((language) => ({
             code: language.code,
-            hearingImpaired: language.hearingImpaired,
+            hearingImpairedMode: language.hearingImpairedMode,
             forced: language.forced,
           })),
           autoDownloadOnImport: settings.autoDownloadOnImport,
@@ -721,6 +731,9 @@ export function SettingsSubtitlesContainer({
           searchIntervalHours: settings.searchIntervalHours,
           includeAiTranslated: settings.includeAiTranslated,
           includeMachineTranslated: settings.includeMachineTranslated,
+          countEmbeddedImageSubtitles: settings.countEmbeddedImageSubtitles,
+          upgradeEnabled: settings.upgradeEnabled,
+          upgradeWindowDays: settings.upgradeWindowDays,
           syncEnabled: settings.syncEnabled,
           syncThresholdSeries: settings.syncThresholdSeries,
           syncThresholdMovie: settings.syncThresholdMovie,
@@ -736,6 +749,8 @@ export function SettingsSubtitlesContainer({
             t,
           );
           setGlobalStatus(message, { level: "ERROR" });
+        } else if (languagesChanged) {
+          setProfilesReloadKey((key) => key + 1);
         }
       })
       .catch((error: unknown) => {
@@ -748,6 +763,19 @@ export function SettingsSubtitlesContainer({
       })
       .finally(() => setSaving(false));
   }, [client, setGlobalStatus, settings, t]);
+
+  // The default profile was saved in its editor: show its languages here
+  // without saving them again.
+  const applyDefaultProfileLanguages = React.useCallback(
+    (languages: SubtitleSettings["languages"]) => {
+      setSettings((current) => {
+        const next = { ...current, languages };
+        lastSubmittedSettingsRef.current = next;
+        return next;
+      });
+    },
+    [],
+  );
 
   // Throws when the provider rejects the values, so saving and the Test button
   // share one definition of "working".
@@ -1211,6 +1239,12 @@ export function SettingsSubtitlesContainer({
                 syncPluginProgress={syncPluginProgress}
                 onInstallSyncPlugin={installSyncPlugin}
               />
+              {!loading ? (
+                <SettingsSubtitleProfilesContainer
+                  reloadKey={profilesReloadKey}
+                  onDefaultLanguagesSaved={applyDefaultProfileLanguages}
+                />
+              ) : null}
               {!loading ? (
                 <SettingsSubtitleProvidersSection
                   editingProviderId={editingProviderId}

@@ -3995,7 +3995,7 @@ impl AppUseCase {
         mut items: Vec<RenamePlanItem>,
         planning: &mut RenamePlanningState,
     ) -> AppResult<Vec<RenamePlanItem>> {
-        let mut directory_cache: HashMap<PathBuf, Vec<String>> = HashMap::new();
+        let mut directory_cache: HashMap<PathBuf, RenameCompanionListing> = HashMap::new();
         let mut planned_sources: HashSet<String> = HashSet::new();
         let mut companions = Vec::new();
 
@@ -4027,29 +4027,77 @@ impl AppUseCase {
                 continue;
             }
 
-            let names = match directory_cache.get(source_dir) {
-                Some(names) => names.clone(),
-                None => {
-                    let names = rename_companion_directory_entries(source_dir).await;
-                    directory_cache.insert(source_dir.to_path_buf(), names.clone());
-                    names
-                }
-            };
-
-            for name in names {
-                if name == source_name {
+            // (current path, proposed path, proposed name) of each companion.
+            let mut moves = Vec::<(PathBuf, PathBuf, String)>::new();
+            let listing = rename_companion_listing(&mut directory_cache, source_dir).await;
+            let links_accepted = listing.links.contains(&source_name);
+            let only_video = listing.standalone_videos() == 1;
+            let subs_folders = listing
+                .folders
+                .iter()
+                .filter(|name| crate::subtitles::external::is_subtitle_folder_name(name))
+                .cloned()
+                .collect::<Vec<_>>();
+            for name in listing.companion_names(links_accepted) {
+                if *name == source_name {
                     continue;
                 }
-                let Some(new_name) = rename_companion_target_name(
-                    &name,
+                if let Some(new_name) = rename_companion_target_name(
+                    name,
                     &source_stem,
                     &target_stem,
                     directory_changed,
-                ) else {
-                    continue;
-                };
-                let companion_current = path_to_stored_string(source_dir.join(&name));
-                let companion_proposed = path_to_stored_string(target_dir.join(&new_name));
+                ) {
+                    moves.push((source_dir.join(name), target_dir.join(&new_name), new_name));
+                }
+            }
+
+            // Subtitles in the `Subs` folder beside the file: those named
+            // after it, those named by language alone when the file is the
+            // only one in its folder and the folder changes, and those in the
+            // folder named after it.
+            for subs_name in subs_folders {
+                let subs_dir = source_dir.join(&subs_name);
+                let target_subs = target_dir.join(&subs_name);
+                let subs = rename_companion_listing(&mut directory_cache, &subs_dir).await;
+                let own_folder = subs
+                    .folders
+                    .iter()
+                    .find(|name| name.eq_ignore_ascii_case(&source_stem))
+                    .cloned();
+                for name in subs.companion_names(links_accepted) {
+                    if let Some(new_name) =
+                        rename_companion_target_name(name, &source_stem, &target_stem, false)
+                    {
+                        moves.push((subs_dir.join(name), target_subs.join(&new_name), new_name));
+                    } else if directory_changed
+                        && only_video
+                        && crate::subtitles::external::is_language_named_subtitle(Path::new(name))
+                    {
+                        moves.push((subs_dir.join(name), target_subs.join(name), name.clone()));
+                    }
+                }
+                if let Some(own_folder) = own_folder {
+                    let stem_dir = subs_dir.join(&own_folder);
+                    let target_stem_dir = target_subs.join(&target_stem);
+                    let stem_listing =
+                        rename_companion_listing(&mut directory_cache, &stem_dir).await;
+                    for name in stem_listing.companion_names(links_accepted) {
+                        if crate::subtitles::external::path_has_subtitle_extension(Path::new(name))
+                        {
+                            moves.push((
+                                stem_dir.join(name),
+                                target_stem_dir.join(name),
+                                name.clone(),
+                            ));
+                        }
+                    }
+                }
+            }
+
+            for (current, proposed, new_name) in moves {
+                let companion_current = path_to_stored_string(current);
+                let companion_proposed = path_to_stored_string(proposed);
                 if crate::stored_paths::paths_match(&companion_current, &companion_proposed) {
                     continue;
                 }
@@ -5946,26 +5994,76 @@ fn path_file_stem(path: &Path) -> Option<String> {
         .map(str::to_string)
 }
 
-/// Every plain file name in `directory`, or an empty list when it cannot be
-/// read. Planning is otherwise database-only, but external subtitles have no
-/// catalog rows at all, so the source directory is the only place they exist.
-async fn rename_companion_directory_entries(directory: &Path) -> Vec<String> {
-    // Names read before an entry the listing failed on are kept.
+/// The entries of one folder that rename planning reads, each sorted by
+/// name. An unreadable folder lists nothing.
+#[derive(Debug, Default)]
+struct RenameCompanionListing {
+    files: Vec<String>,
+    links: Vec<String>,
+    folders: Vec<String>,
+}
+
+impl RenameCompanionListing {
+    /// The names a companion can have: plain files, and links too when the
+    /// media file is itself a link, as in a linked library. A link is moved
+    /// as a link; what it names is never touched.
+    fn companion_names(&self, links_accepted: bool) -> impl Iterator<Item = &String> {
+        self.files
+            .iter()
+            .chain(self.links.iter().filter(move |_| links_accepted))
+    }
+
+    /// How many standalone videos the folder holds, linked or not.
+    fn standalone_videos(&self) -> usize {
+        self.files
+            .iter()
+            .chain(&self.links)
+            .filter(|name| scryer_domain::is_standalone_video_file(Path::new(name)))
+            .count()
+    }
+}
+
+/// Plain files, links and folders in `directory`. Planning is otherwise
+/// database-only, but external subtitles have no catalog rows at all, so the
+/// folder is the only place they exist. Names read before an entry the
+/// listing failed on are kept.
+async fn rename_companion_directory_entries(directory: &Path) -> RenameCompanionListing {
     let disk = Disk::process();
-    let names = disk.visit(directory, Vec::new(), |names, entry| {
-        let Ok(entry) = entry else {
-            return ControlFlow::Break(());
-        };
-        if entry.kind().is_ok_and(|kind| kind == EntryKind::File)
-            && let Some(name) = entry.name().to_str()
-        {
-            names.push(name.to_string());
-        }
-        ControlFlow::Continue(())
-    });
-    let mut names = names.await.unwrap_or_default();
-    names.sort();
-    names
+    let listing = disk.visit(
+        directory,
+        RenameCompanionListing::default(),
+        |listing, entry| {
+            let Ok(entry) = entry else {
+                return ControlFlow::Break(());
+            };
+            if let Some(name) = entry.name().to_str() {
+                match entry.kind() {
+                    Ok(EntryKind::File) => listing.files.push(name.to_string()),
+                    Ok(EntryKind::Symlink) => listing.links.push(name.to_string()),
+                    Ok(EntryKind::Directory) => listing.folders.push(name.to_string()),
+                    _ => {}
+                }
+            }
+            ControlFlow::Continue(())
+        },
+    );
+    let mut listing = listing.await.unwrap_or_default();
+    listing.files.sort();
+    listing.links.sort();
+    listing.folders.sort();
+    listing
+}
+
+/// The cached listing of `directory`, read once per plan.
+async fn rename_companion_listing<'a>(
+    cache: &'a mut HashMap<PathBuf, RenameCompanionListing>,
+    directory: &Path,
+) -> &'a RenameCompanionListing {
+    if !cache.contains_key(directory) {
+        let listing = rename_companion_directory_entries(directory).await;
+        cache.insert(directory.to_path_buf(), listing);
+    }
+    &cache[directory]
 }
 
 /// The name `name` takes when the media file `<source_stem>.<ext>` becomes

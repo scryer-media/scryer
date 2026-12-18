@@ -1,4 +1,5 @@
-export type ExternalSubtitleSourceKind = "downloaded" | "discovered";
+export type ExternalSubtitleSourceKind =
+  "downloaded" | "discovered" | "adjusted";
 
 export type ExternalSubtitleRecord = {
   id: string;
@@ -30,4 +31,44 @@ export type ExternalSubtitleBlocklistEntryRecord = {
   language: string;
   reason: string | null;
   createdAt: string;
+};
+
+export type SubtitleTextPreview = {
+  externalSubtitleId: string;
+  format: string;
+  sizeBytes: number;
+  text: string;
+  truncated: boolean;
+  shiftedCues: number | null;
+  /** BLAKE3 of the whole previewed content; an apply sends it back. */
+  contentHash: string;
+};
+
+export type SubtitleResyncPreview = {
+  externalSubtitleId: string;
+  aligned: boolean;
+  offsetMs: number;
+  skippedReason: string | null;
+  preview: SubtitleTextPreview | null;
+};
+
+/** The streams of a media file the subtitle tools offer as sync targets. */
+export type SubtitleToolsMediaFile = {
+  id: string;
+  containerFormat?: string | null;
+  audioStreams?:
+    | {
+        codec: string | null;
+        language: string | null;
+        name?: string | null;
+      }[]
+    | null;
+  subtitleStreams?:
+    | {
+        codec: string | null;
+        language: string | null;
+        name: string | null;
+        forced: boolean | null;
+      }[]
+    | null;
 };

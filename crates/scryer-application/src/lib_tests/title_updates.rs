@@ -4766,3 +4766,60 @@ async fn one_titles_film_reconcile_failure_does_not_stop_the_others() {
         assert_eq!(title_updated_events(&app, title_id).await.len(), before + 1);
     }
 }
+
+/// Titles a monitor snapshot changes past the activity cap raise no
+/// `TitleUpdated`; the missing-subtitle list still hears of each one through
+/// a mark, and of no title the activity already announced.
+#[tokio::test]
+async fn monitor_snapshot_titles_past_the_activity_cap_are_marked_for_the_missing_list() {
+    let facet = MediaFacet::Movie;
+    let (app, user, _titles, snapshots) = snapshot_test_app();
+    let count = 203;
+    let mut ids = Vec::new();
+    let mut lines = Vec::new();
+    for index in 0..count {
+        let external = format!("{}", 880_000 + index);
+        ids.push(
+            snapshot_test_title(&app, &user, facet.clone(), &external)
+                .await
+                .id,
+        );
+        lines.push(snapshot_test_line(&facet, &external));
+    }
+    snapshot_test_chunk(&snapshots, &facet, 0, lines.join("\n")).await;
+
+    app.apply_pending_external_import_monitor_snapshot_for_library(
+        &facet,
+        &scryer_domain::default_library_id_for_facet(&facet),
+    )
+    .await
+    .expect("snapshot applies");
+
+    let mut announced = HashSet::new();
+    for id in &ids {
+        if !title_updated_events(&app, id).await.is_empty() {
+            announced.insert(id.clone());
+        }
+    }
+    let marked = app
+        .services
+        .workflow
+        .subtitle_wanted
+        .list_marked_subtitle_missing_titles(1_000)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect::<HashSet<_>>();
+    assert_eq!(announced.len(), 200, "the activity cap holds");
+    assert_eq!(
+        marked.len(),
+        count - 200,
+        "every title past the cap is marked"
+    );
+    assert!(marked.is_disjoint(&announced));
+    assert_eq!(
+        marked.union(&announced).cloned().collect::<HashSet<_>>(),
+        ids.into_iter().collect::<HashSet<_>>()
+    );
+}

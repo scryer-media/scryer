@@ -3868,6 +3868,9 @@ pub mod settings {
     /// Subtitle sync max offset cannot be negative.
     pub const SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE: &str =
         "SETTINGS_SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE";
+    /// The subtitle upgrade window is outside 1 to 30 days.
+    pub const SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE: &str =
+        "SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE";
     /// This setting value is invalid. A permissions mask takes a 3 or 4 digit octal number.
     pub const SETTING_VALUE_INVALID: &str = "SETTINGS_SETTING_VALUE_INVALID";
     /// The permissions group is invalid: its numeric group id is out of range.
@@ -4142,6 +4145,7 @@ pub mod settings {
         SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE,
         SUBTITLE_SYNC_THRESHOLD_PERCENTAGES_OUT_OF_RANGE,
         SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE,
+        SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE,
         SETTING_VALUE_INVALID,
         PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID,
         SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME,
@@ -5523,6 +5527,74 @@ pub mod subtitles {
     /// The subtitle artifact expands beyond the 128 MiB limit.
     pub const SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT: &str =
         "SUBTITLES_SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT";
+    /// A subtitle Scryer did not download already sits where the download
+    /// would be saved, and Scryer does not overwrite it.
+    pub const EXISTING_SUBTITLE_NOT_DOWNLOADED: &str = "SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED";
+    /// No subtitle language profile has this id.
+    pub const PROFILE_NOT_FOUND: &str = "SUBTITLES_PROFILE_NOT_FOUND";
+    /// A library or title uses the subtitle language profile, so it is not
+    /// deleted.
+    pub const PROFILE_IN_USE: &str = "SUBTITLES_PROFILE_IN_USE";
+    /// The default subtitle language profile cannot be deleted.
+    pub const PROFILE_DEFAULT_NOT_DELETABLE: &str = "SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE";
+    /// A subtitle language profile needs a name.
+    pub const PROFILE_NAME_REQUIRED: &str = "SUBTITLES_PROFILE_NAME_REQUIRED";
+    /// Another subtitle language profile already has this name.
+    pub const PROFILE_NAME_TAKEN: &str = "SUBTITLES_PROFILE_NAME_TAKEN";
+    /// The profile's cutoff names a language the profile does not list.
+    pub const PROFILE_CUTOFF_NOT_IN_PROFILE: &str = "SUBTITLES_PROFILE_CUTOFF_NOT_IN_PROFILE";
+    /// The cursor of a page of files missing a subtitle is not one the
+    /// server handed out.
+    pub const MISSING_CURSOR_INVALID: &str = "SUBTITLES_MISSING_CURSOR_INVALID";
+    /// No subtitle is recorded with this id.
+    pub const SUBTITLE_NOT_FOUND: &str = "SUBTITLES_SUBTITLE_NOT_FOUND";
+    /// An uploaded subtitle has no content.
+    pub const UPLOAD_EMPTY: &str = "SUBTITLES_UPLOAD_EMPTY";
+    /// The uploaded file could not be read from the request.
+    pub const UPLOAD_UNREADABLE: &str = "SUBTITLES_UPLOAD_UNREADABLE";
+    /// An uploaded subtitle could not be recorded; the file it wrote was
+    /// taken back out when nothing else had changed it.
+    pub const UPLOAD_NOT_RECORDED: &str = "SUBTITLES_UPLOAD_NOT_RECORDED";
+    /// Another subtitle operation is working on this media file; applying a
+    /// shift or re-sync waits for nothing and is refused.
+    pub const APPLY_BUSY: &str = "SUBTITLES_APPLY_BUSY";
+    /// Applying a shift or re-sync needs the recycle bin for the old file,
+    /// and it is off or cannot take files. Nothing was touched.
+    pub const APPLY_RECYCLE_BIN_UNAVAILABLE: &str = "SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE";
+    /// The subtitle file changed or went away while a shift or re-sync was
+    /// applied. Nothing was replaced.
+    pub const APPLY_FILE_CHANGED: &str = "SUBTITLES_APPLY_FILE_CHANGED";
+    /// The shift or re-sync would leave the subtitle exactly as it is.
+    pub const APPLY_UNCHANGED: &str = "SUBTITLES_APPLY_UNCHANGED";
+    /// The sync engine did not find a new timing, so there is nothing to
+    /// apply.
+    pub const APPLY_RESYNC_NOT_ALIGNED: &str = "SUBTITLES_APPLY_RESYNC_NOT_ALIGNED";
+    /// The result worked out for an apply differs from the one previewed.
+    pub const APPLY_PREVIEW_CHANGED: &str = "SUBTITLES_APPLY_PREVIEW_CHANGED";
+    /// An uploaded subtitle is larger than an upload may be.
+    pub const UPLOAD_TOO_LARGE: &str = "SUBTITLES_UPLOAD_TOO_LARGE";
+    /// An uploaded file is not a text subtitle Scryer reads (SRT, ASS, SSA
+    /// or WebVTT).
+    pub const UPLOAD_FORMAT_UNSUPPORTED: &str = "SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED";
+    /// A file already sits where the uploaded subtitle would be saved, and
+    /// an upload never replaces one.
+    pub const UPLOAD_DESTINATION_TAKEN: &str = "SUBTITLES_UPLOAD_DESTINATION_TAKEN";
+    /// The subtitle is not in a timing format Scryer can shift or re-sync.
+    pub const TIMING_FORMAT_UNSUPPORTED: &str = "SUBTITLES_TIMING_FORMAT_UNSUPPORTED";
+    /// A timing shift is larger than a shift may be.
+    pub const SHIFT_OUT_OF_RANGE: &str = "SUBTITLES_SHIFT_OUT_OF_RANGE";
+    /// A re-sync reference subtitle is the subtitle being re-synced, or
+    /// belongs to another media file.
+    pub const RESYNC_REFERENCE_INVALID: &str = "SUBTITLES_RESYNC_REFERENCE_INVALID";
+    /// The chosen audio track does not exist on the media file, or has no
+    /// language tag to pick it out by.
+    pub const RESYNC_AUDIO_TRACK_INVALID: &str = "SUBTITLES_RESYNC_AUDIO_TRACK_INVALID";
+    /// The chosen embedded subtitle track could not be read within the
+    /// part of the video a re-sync reads for a reference.
+    pub const RESYNC_EMBEDDED_READ_LIMIT: &str = "SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT";
+    /// The subtitle sync plugin is not installed, or too old, so nothing
+    /// can be re-synced.
+    pub const SYNC_PLUGIN_UNAVAILABLE: &str = "SUBTITLES_SYNC_PLUGIN_UNAVAILABLE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BATCH_SELECTION_INVALID,
@@ -5555,6 +5627,33 @@ pub mod subtitles {
         SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES,
         ARCHIVE_PLUGIN_OUTPUT_ESCAPED_OUTPUT_ROOT,
         SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT,
+        EXISTING_SUBTITLE_NOT_DOWNLOADED,
+        PROFILE_NOT_FOUND,
+        PROFILE_IN_USE,
+        PROFILE_DEFAULT_NOT_DELETABLE,
+        PROFILE_NAME_REQUIRED,
+        PROFILE_NAME_TAKEN,
+        PROFILE_CUTOFF_NOT_IN_PROFILE,
+        MISSING_CURSOR_INVALID,
+        SUBTITLE_NOT_FOUND,
+        UPLOAD_EMPTY,
+        UPLOAD_UNREADABLE,
+        UPLOAD_NOT_RECORDED,
+        UPLOAD_TOO_LARGE,
+        UPLOAD_FORMAT_UNSUPPORTED,
+        UPLOAD_DESTINATION_TAKEN,
+        TIMING_FORMAT_UNSUPPORTED,
+        SHIFT_OUT_OF_RANGE,
+        RESYNC_REFERENCE_INVALID,
+        RESYNC_AUDIO_TRACK_INVALID,
+        RESYNC_EMBEDDED_READ_LIMIT,
+        SYNC_PLUGIN_UNAVAILABLE,
+        APPLY_BUSY,
+        APPLY_RECYCLE_BIN_UNAVAILABLE,
+        APPLY_FILE_CHANGED,
+        APPLY_UNCHANGED,
+        APPLY_RESYNC_NOT_ALIGNED,
+        APPLY_PREVIEW_CHANGED,
     ];
 }
 

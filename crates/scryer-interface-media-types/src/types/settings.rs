@@ -7,15 +7,115 @@ use super::{
 use async_graphql::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Whether a wanted subtitle language takes hearing-impaired subtitles.
+pub enum SubtitleHearingImpairedModeValue {
+    /// Only subtitles that are not hearing-impaired.
+    Exclude,
+    /// Either kind; a normal subtitle is preferred and a hearing-impaired one
+    /// is taken when nothing else is found.
+    Accept,
+    /// Only hearing-impaired subtitles.
+    Require,
+}
+
+impl From<scryer_application::subtitles::wanted::SubtitleHearingImpaired>
+    for SubtitleHearingImpairedModeValue
+{
+    fn from(mode: scryer_application::subtitles::wanted::SubtitleHearingImpaired) -> Self {
+        use scryer_application::subtitles::wanted::SubtitleHearingImpaired as Mode;
+        match mode {
+            Mode::Exclude => Self::Exclude,
+            Mode::Accept => Self::Accept,
+            Mode::Require => Self::Require,
+        }
+    }
+}
+
+impl From<SubtitleHearingImpairedModeValue>
+    for scryer_application::subtitles::wanted::SubtitleHearingImpaired
+{
+    fn from(mode: SubtitleHearingImpairedModeValue) -> Self {
+        match mode {
+            SubtitleHearingImpairedModeValue::Exclude => Self::Exclude,
+            SubtitleHearingImpairedModeValue::Accept => Self::Accept,
+            SubtitleHearingImpairedModeValue::Require => Self::Require,
+        }
+    }
+}
+
 #[derive(SimpleObject, Clone)]
 /// Subtitle language preference with hearing-impaired and forced flags.
 pub struct SubtitleLanguagePreferencePayload {
     /// Language code.
     pub code: String,
-    /// Whether hearing-impaired subtitles are preferred.
+    /// Whether only hearing-impaired subtitles are wanted (the REQUIRE mode).
+    /// `hearingImpairedMode` also tells EXCLUDE from ACCEPT.
     pub hearing_impaired: bool,
+    /// Whether hearing-impaired subtitles are excluded, accepted or required.
+    pub hearing_impaired_mode: SubtitleHearingImpairedModeValue,
     /// Whether forced subtitles are preferred.
     pub forced: bool,
+}
+
+impl From<scryer_application::subtitles::wanted::SubtitleLanguagePref>
+    for SubtitleLanguagePreferencePayload
+{
+    fn from(language: scryer_application::subtitles::wanted::SubtitleLanguagePref) -> Self {
+        Self {
+            code: language.code,
+            hearing_impaired: language.hearing_impaired
+                == scryer_application::subtitles::wanted::SubtitleHearingImpaired::Require,
+            hearing_impaired_mode: language.hearing_impaired.into(),
+            forced: language.forced,
+        }
+    }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where a file missing a subtitle stands with the automatic search.
+pub enum SubtitleMissingStateValue {
+    /// The next automatic search looks for it.
+    SearchDue,
+    /// The last searches found nothing; the automatic search waits until
+    /// `nextSearchAt`. A search an operator starts does not wait.
+    NothingFound,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A monitored media file that misses a wanted subtitle language.
+pub struct SubtitleMissingFilePayload {
+    /// The media file.
+    pub media_file_id: ID,
+    /// The file's title.
+    pub title_id: ID,
+    /// The title's name.
+    pub title_name: String,
+    /// The title's library.
+    pub library_id: ID,
+    /// The title's facet.
+    pub facet: MediaFacetValue,
+    /// The file's name, without its folder.
+    pub file_name: String,
+    /// The wanted languages the file misses, in profile order.
+    pub missing: Vec<SubtitleLanguagePreferencePayload>,
+    /// Where the file stands with the automatic search.
+    pub state: SubtitleMissingStateValue,
+    /// When the automatic search next looks for the file, while it waits.
+    pub next_search_at: Option<DateTime<Utc>>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A page of the files missing a subtitle.
+pub struct SubtitleMissingFilesPayload {
+    /// The files of this page, by library, title and file.
+    pub items: Vec<SubtitleMissingFilePayload>,
+    /// The cursor of the next page; null on the last page.
+    pub next_cursor: Option<String>,
+    /// How many files match, counted only when selected.
+    pub total_count: Option<i64>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -45,6 +145,15 @@ pub struct SubtitleSettingsPayload {
     pub sync_threshold_movie: i32,
     /// Maximum subtitle offset correction in seconds.
     pub sync_max_offset_seconds: i32,
+    /// Whether image-based embedded tracks (PGS, VobSub) satisfy a wanted
+    /// language. Commentary tracks never do.
+    pub count_embedded_image_subtitles: bool,
+    /// Whether a subtitle Scryer chose below a full match is searched again,
+    /// every 12 hours, and replaced by a clearly better one.
+    pub upgrade_enabled: bool,
+    /// Days after its download during which such a subtitle is searched
+    /// again, 1 to 30.
+    pub upgrade_window_days: i32,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1548,10 +1657,216 @@ impl PublicUrlErrorCodeValue {
 pub struct SubtitleLanguagePreferenceInput {
     /// BCP 47 or provider language code.
     pub code: String,
-    /// Whether hearing-impaired subtitles are preferred.
+    /// Whether only hearing-impaired subtitles are wanted. Read only when
+    /// `hearingImpairedMode` is omitted: true is REQUIRE, false is EXCLUDE.
     pub hearing_impaired: Option<bool>,
+    /// Whether hearing-impaired subtitles are excluded, accepted or required.
+    pub hearing_impaired_mode: Option<SubtitleHearingImpairedModeValue>,
     /// Whether forced subtitles are preferred.
     pub forced: Option<bool>,
+}
+
+impl SubtitleLanguagePreferenceInput {
+    /// Whether this language came from a client that sent only the old
+    /// flag, set false (or omitted), and no mode: it reads as Exclude but
+    /// keeps a stored Accept.
+    pub fn is_legacy_exclude(&self) -> bool {
+        self.hearing_impaired_mode.is_none() && self.hearing_impaired != Some(true)
+    }
+}
+
+impl From<SubtitleLanguagePreferenceInput>
+    for scryer_application::subtitles::wanted::SubtitleLanguagePref
+{
+    fn from(language: SubtitleLanguagePreferenceInput) -> Self {
+        Self {
+            code: language.code,
+            hearing_impaired: language.hearing_impaired_mode.map(Into::into).unwrap_or_else(|| {
+                scryer_application::subtitles::wanted::SubtitleHearingImpaired::from_legacy_flag(
+                    language.hearing_impaired.unwrap_or(false),
+                )
+            }),
+            forced: language.forced.unwrap_or(false),
+        }
+    }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// When a language of a subtitle profile is wanted, given the file's audio.
+pub enum SubtitleAudioConditionValue {
+    /// Wanted whatever the audio.
+    Any,
+    /// Not wanted when the file has an audio track in this language.
+    SkipWhenAudioMatches,
+    /// Wanted only when the file has an audio track in this language.
+    OnlyWhenAudioMatches,
+}
+
+impl From<scryer_application::subtitles::profiles::SubtitleAudioCondition>
+    for SubtitleAudioConditionValue
+{
+    fn from(value: scryer_application::subtitles::profiles::SubtitleAudioCondition) -> Self {
+        use scryer_application::subtitles::profiles::SubtitleAudioCondition as App;
+        match value {
+            App::Any => Self::Any,
+            App::SkipWhenAudioMatches => Self::SkipWhenAudioMatches,
+            App::OnlyWhenAudioMatches => Self::OnlyWhenAudioMatches,
+        }
+    }
+}
+
+impl From<SubtitleAudioConditionValue>
+    for scryer_application::subtitles::profiles::SubtitleAudioCondition
+{
+    fn from(value: SubtitleAudioConditionValue) -> Self {
+        match value {
+            SubtitleAudioConditionValue::Any => Self::Any,
+            SubtitleAudioConditionValue::SkipWhenAudioMatches => Self::SkipWhenAudioMatches,
+            SubtitleAudioConditionValue::OnlyWhenAudioMatches => Self::OnlyWhenAudioMatches,
+        }
+    }
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where a subtitle profile stops wanting further languages.
+pub enum SubtitleProfileCutoffValue {
+    /// Every language of the profile is wanted.
+    None,
+    /// Once a file has any language of the profile, no other is wanted.
+    Any,
+    /// Once a file has the language at `cutoffPosition`, the languages after
+    /// it are not wanted.
+    Item,
+}
+
+#[derive(SimpleObject, Clone)]
+/// One language of a subtitle profile.
+pub struct SubtitleProfileItemPayload {
+    /// The language and its hearing-impaired and forced preferences.
+    pub language: SubtitleLanguagePreferencePayload,
+    /// When the language is wanted, given the file's audio.
+    pub audio_condition: SubtitleAudioConditionValue,
+}
+
+#[derive(SimpleObject, Clone)]
+/// An ordered list of wanted subtitle languages, used by libraries and titles.
+pub struct SubtitleLanguageProfilePayload {
+    /// Profile identity. The default profile's is `default`.
+    pub id: ID,
+    /// Display name.
+    pub name: String,
+    /// Whether this is the profile libraries use until they name another.
+    pub is_default: bool,
+    /// Wanted languages, in order.
+    pub items: Vec<SubtitleProfileItemPayload>,
+    /// Where the profile stops wanting further languages.
+    pub cutoff: SubtitleProfileCutoffValue,
+    /// Index into `items` of the cutoff language when `cutoff` is ITEM.
+    pub cutoff_position: Option<i32>,
+    /// Libraries that name this profile.
+    pub library_ids: Vec<ID>,
+}
+
+impl SubtitleLanguageProfilePayload {
+    pub fn from_profile(
+        profile: scryer_application::subtitles::profiles::SubtitleLanguageProfile,
+        library_ids: Vec<String>,
+    ) -> Self {
+        use scryer_application::subtitles::profiles::SubtitleProfileCutoff;
+        let (cutoff, cutoff_position) = match profile.cutoff {
+            SubtitleProfileCutoff::None => (SubtitleProfileCutoffValue::None, None),
+            SubtitleProfileCutoff::Any => (SubtitleProfileCutoffValue::Any, None),
+            SubtitleProfileCutoff::Item(position) => (
+                SubtitleProfileCutoffValue::Item,
+                i32::try_from(position).ok(),
+            ),
+        };
+        Self {
+            is_default: profile.is_default(),
+            id: ID::from(profile.id),
+            name: profile.name,
+            items: profile
+                .items
+                .into_iter()
+                .map(|item| SubtitleProfileItemPayload {
+                    language: item.language.into(),
+                    audio_condition: item.audio.into(),
+                })
+                .collect(),
+            cutoff,
+            cutoff_position,
+            library_ids: library_ids.into_iter().map(ID::from).collect(),
+        }
+    }
+}
+
+#[derive(InputObject, Clone)]
+/// One language of a subtitle profile.
+pub struct SubtitleProfileItemInput {
+    /// The language and its hearing-impaired and forced preferences.
+    pub language: SubtitleLanguagePreferenceInput,
+    /// When the language is wanted, given the file's audio. Omitted is ANY.
+    pub audio_condition: Option<SubtitleAudioConditionValue>,
+}
+
+#[derive(InputObject, Clone)]
+/// A subtitle profile's name, languages and cutoff.
+pub struct SubtitleLanguageProfileInput {
+    /// Display name; must be unique.
+    pub name: String,
+    /// Wanted languages, in order. A language listed twice is kept once.
+    pub items: Vec<SubtitleProfileItemInput>,
+    /// Where the profile stops wanting further languages. Omitted is NONE.
+    pub cutoff: Option<SubtitleProfileCutoffValue>,
+    /// Index into `items` of the cutoff language; read only when `cutoff`
+    /// is ITEM.
+    pub cutoff_position: Option<i32>,
+}
+
+impl From<SubtitleLanguageProfileInput>
+    for scryer_application::subtitles::profiles::SubtitleProfileInput
+{
+    fn from(input: SubtitleLanguageProfileInput) -> Self {
+        use scryer_application::subtitles::profiles::{SubtitleProfileCutoff, SubtitleProfileItem};
+        let cutoff = match input.cutoff.unwrap_or(SubtitleProfileCutoffValue::None) {
+            SubtitleProfileCutoffValue::None => SubtitleProfileCutoff::None,
+            SubtitleProfileCutoffValue::Any => SubtitleProfileCutoff::Any,
+            // A negative or missing position names no item; validation
+            // refuses it as outside the profile.
+            SubtitleProfileCutoffValue::Item => SubtitleProfileCutoff::Item(
+                input
+                    .cutoff_position
+                    .and_then(|position| usize::try_from(position).ok())
+                    .unwrap_or(usize::MAX),
+            ),
+        };
+        Self {
+            name: input.name,
+            items: input
+                .items
+                .into_iter()
+                .map(|item| SubtitleProfileItem {
+                    language: item.language.into(),
+                    audio: item.audio_condition.map(Into::into).unwrap_or_default(),
+                })
+                .collect(),
+            cutoff,
+        }
+    }
+}
+
+#[derive(SimpleObject, Clone)]
+/// The subtitle profile a title names, and the one it uses.
+pub struct TitleSubtitleProfilePayload {
+    /// Title identity.
+    pub title_id: ID,
+    /// The profile the title names; null when it uses its library's.
+    pub assigned_profile_id: Option<ID>,
+    /// The profile the title uses: its own, else its library's, else the
+    /// default.
+    pub effective_profile_id: ID,
 }
 
 #[derive(InputObject, Clone)]
@@ -1810,6 +2125,15 @@ pub struct UpdateSubtitleSettingsInput {
     pub sync_threshold_movie: i32,
     /// Maximum synchronization offset in seconds.
     pub sync_max_offset_seconds: i32,
+    /// Whether image-based embedded tracks (PGS, VobSub) satisfy a wanted
+    /// language. Omitted keeps the saved value.
+    pub count_embedded_image_subtitles: Option<bool>,
+    /// Whether subtitles Scryer chose below a full match are searched again.
+    /// Omitted keeps the saved value.
+    pub upgrade_enabled: Option<bool>,
+    /// Days after a download during which it is searched again, 1 to 30.
+    /// Omitted keeps the saved value.
+    pub upgrade_window_days: Option<i32>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

@@ -1229,6 +1229,12 @@ pub struct SubtitleStreamDetail {
     pub name: Option<String>,
     pub forced: bool,
     pub default: bool,
+    /// The container marks the stream as commentary.
+    #[serde(default)]
+    pub commentary: bool,
+    /// The container marks the stream for viewers with hearing impairments.
+    #[serde(default)]
+    pub hearing_impaired: bool,
 }
 
 /// Scryer's stored media summary: the parser's details plus the flat fields

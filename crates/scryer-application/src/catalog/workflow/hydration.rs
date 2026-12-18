@@ -2090,6 +2090,12 @@ impl AppUseCase {
                     .acquisition
                     .target_cache
                     .mark_title(&updated.id);
+                // The missing-subtitle list sorts by name; hydration reports
+                // no event of its own for a rename.
+                if updated.name != title.name {
+                    self.mark_subtitle_missing_titles(std::slice::from_ref(&updated.id))
+                        .await;
+                }
                 if movie_availability_metadata_changed {
                     self.runtime.acquisition.acquisition_wake.notify_one();
                 }

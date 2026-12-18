@@ -608,6 +608,7 @@ const WANTED_SUB_PAGES: Array<{
   { id: "waiting", labelKey: "wanted.tabWaiting", icon: CalendarClock },
   { id: "cutoff", labelKey: "wanted.tabCutoff", icon: Gauge },
   { id: "pending", labelKey: "wanted.tabPending", icon: Clock },
+  { id: "subtitles", labelKey: "wanted.tabSubtitles", icon: Captions },
 ];
 
 const SIDEBAR_COLLAPSED_GROUPS_STORAGE_KEY = "scryer:sidebar-collapsed-groups";

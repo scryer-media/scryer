@@ -127,6 +127,14 @@ const REASON_BADGES: Record<string, { labelKey: string; tone: BadgeTone }> = {
     labelKey: "settings.recycleBinReasonUpgrade",
     tone: "info",
   },
+  subtitle_upgrade_replaced: {
+    labelKey: "settings.recycleBinReasonSubtitleUpgrade",
+    tone: "info",
+  },
+  subtitle_adjusted_replaced: {
+    labelKey: "settings.recycleBinReasonSubtitleAdjusted",
+    tone: "info",
+  },
   restore_replaced: {
     labelKey: "settings.recycleBinReasonReplaced",
     tone: "info",

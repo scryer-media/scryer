@@ -68,6 +68,8 @@ mod schema_contract;
 mod schema_core_queue_import;
 #[path = "integration_graphql/security_settings.rs"]
 mod security_settings;
+#[path = "integration_graphql/subtitle_missing.rs"]
+mod subtitle_missing;
 #[path = "integration_graphql/title_catalog.rs"]
 mod title_catalog;
 #[path = "integration_graphql/title_credits.rs"]
@@ -1510,15 +1512,6 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
             SettingDefinitionSeed {
                 category: "subtitles".into(),
                 scope: "system".into(),
-                key_name: "subtitles.languages".into(),
-                data_type: "json".into(),
-                default_value_json: "[]".into(),
-                is_sensitive: false,
-                validation_json: None,
-            },
-            SettingDefinitionSeed {
-                category: "subtitles".into(),
-                scope: "system".into(),
                 key_name: "subtitles.auto_download_on_import".into(),
                 data_type: "boolean".into(),
                 default_value_json: "false".into(),
@@ -1603,6 +1596,33 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 key_name: "subtitles.sync_max_offset_seconds".into(),
                 data_type: "number".into(),
                 default_value_json: "60".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "subtitles".into(),
+                scope: "system".into(),
+                key_name: "subtitles.count_embedded_image_subtitles".into(),
+                data_type: "boolean".into(),
+                default_value_json: "true".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "subtitles".into(),
+                scope: "system".into(),
+                key_name: "subtitles.upgrade_enabled".into(),
+                data_type: "boolean".into(),
+                default_value_json: "true".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "subtitles".into(),
+                scope: "system".into(),
+                key_name: "subtitles.upgrade_window_days".into(),
+                data_type: "number".into(),
+                default_value_json: "7".into(),
                 is_sensitive: false,
                 validation_json: None,
             },

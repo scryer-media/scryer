@@ -538,6 +538,13 @@ impl ShowRepository for ShowStore {
         list_episodes_for_titles_query(self.read_target(), title_ids).await
     }
 
+    async fn list_unmonitored_episode_ids_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<String>> {
+        list_unmonitored_episode_ids_for_titles_query(self.read_target(), title_ids).await
+    }
+
     async fn get_anime_numbering_bridge(
         &self,
         title_id: &str,
@@ -1866,6 +1873,35 @@ async fn list_episodes_for_titles_query(
         }
     }
     Ok(episodes)
+}
+
+async fn list_unmonitored_episode_ids_for_titles_query(
+    target: SqlTarget<'_>,
+    title_ids: &[String],
+) -> AppResult<Vec<String>> {
+    if title_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (title_ids, per_statement) = id_list_statements(
+        title_ids,
+        1,
+        1,
+        max_binds_for_target(target),
+        SQL_BIND_CHUNK,
+    );
+    let mut ids = Vec::new();
+    for chunk in title_ids.chunks(per_statement) {
+        let placeholders = bind_placeholders(chunk.len());
+        let sql = format!(
+            "SELECT id FROM episodes WHERE title_id IN ({placeholders}) AND monitored = {{}}"
+        );
+        let mut args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+        args.push(SqlArg::Bool(false));
+        for row in SqlRuntime::fetch_all(SqlExec::Target(target), &sql, &args).await? {
+            ids.push(row.text("id")?);
+        }
+    }
+    Ok(ids)
 }
 
 async fn list_unmonitored_episode_ids_query(

@@ -1,5 +1,6 @@
 use std::{fmt, path::Path, sync::Arc};
 
+pub use super::sync_targets::{SyncAudioTrack, SyncPreview, SyncReference, SyncTargets};
 use crate::{AppResult, ports::SubtitleSyncClient};
 
 pub const ENHANCED_SUBTITLE_SYNC_PLUGIN_ID: &str = "enhanced-subtitle-sync";
@@ -119,7 +120,7 @@ pub async fn sync_subtitle_with_policy_and_plugin_sync(
     policy: SyncPolicy,
     _subtitle_sync_client: Option<Arc<dyn SubtitleSyncClient>>,
     _plugin_installed: bool,
-    _reference_subtitle_path: Option<&Path>,
+    _reference: Option<SyncReference>,
     _media_metadata: Option<scryer_plugin_sdk::SubtitleSyncMediaMetadataSnapshot>,
 ) -> AppResult<SyncResult> {
     Ok(SyncResult {
@@ -130,6 +131,31 @@ pub async fn sync_subtitle_with_policy_and_plugin_sync(
         nosplit_score: None,
         split_score: None,
         skipped_reason: Some(policy_skip_reason(policy).unwrap_or(SyncSkipReason::Disabled)),
+    })
+}
+
+/// Without media analysis there is no sync engine to ask.
+pub async fn preview_subtitle_sync(
+    _video_path: &Path,
+    _subtitle_path: &Path,
+    _subtitle_content: Vec<u8>,
+    _max_offset_seconds: i64,
+    _subtitle_sync_client: Option<Arc<dyn SubtitleSyncClient>>,
+    _plugin_installed: bool,
+    _targets: SyncTargets,
+    _media_metadata: Option<scryer_plugin_sdk::SubtitleSyncMediaMetadataSnapshot>,
+) -> AppResult<SyncPreview> {
+    Ok(SyncPreview {
+        result: SyncResult {
+            offset_ms: 0,
+            applied: false,
+            format: None,
+            consistency_ratio: None,
+            nosplit_score: None,
+            split_score: None,
+            skipped_reason: Some(SyncSkipReason::SubtitleSyncPluginNotInstalled),
+        },
+        rewritten: None,
     })
 }
 

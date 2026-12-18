@@ -66,7 +66,7 @@ use scryer_infrastructure_library::media::{
         scanner::FileSystemLibraryScanner,
         state_store::{
             BlocklistStore, HousekeepingStore, LibraryProbeStore, PendingReleaseStore,
-            SubtitleDownloadStore, WantedStore,
+            SubtitleDownloadStore, SubtitleWantedStore, WantedStore,
         },
         store::LibraryStore,
         title_merge_store::TitleMergeStore,
@@ -1360,6 +1360,8 @@ impl TestContext {
         .with_image_proxy(Arc::new(image_proxy_store))
         .with_housekeeping(Arc::new(housekeeping_store))
         .with_subtitle_downloads(Arc::new(subtitle_download_store))
+        // Profiles and the missing-subtitle list over the real schema.
+        .with_subtitle_wanted(Arc::new(SubtitleWantedStore::new(datastore.clone())))
         .with_libraries(Arc::new(library_store.clone()))
         .with_delay_profiles(Arc::new(DelayProfileStore::new(datastore.clone())))
         .with_transcode_profiles(Arc::new(

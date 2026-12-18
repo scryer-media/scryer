@@ -71,6 +71,7 @@ import {
 import { TitleFilesOnDiskRail } from "@/components/common/title-files-on-disk-rail";
 import { useQualityProfileMove } from "@/components/common/media-file-quality-profile-move";
 import { TitleQualityProfilesControl } from "@/components/common/title-quality-profiles-control";
+import { TitleSubtitleProfileControl } from "@/components/common/title-subtitle-profile-control";
 import { useQualityProfileSearchChoice } from "@/components/common/quality-profile-search-picker";
 import { MovieOverviewDownloadList } from "@/components/common/download-queue-overview";
 import { TitleHistoryModal } from "@/components/common/title-history-modal";
@@ -1875,6 +1876,10 @@ function TitleContextPanel({
               libraryId={title.libraryId ?? null}
               qualityProfiles={title.qualityProfiles}
               onChanged={reloadTitleAndDownloads}
+            />
+            <TitleSubtitleProfileControl
+              titleId={title.id}
+              libraryId={title.libraryId ?? null}
             />
             <MediaFilesOnDiskPanel
               emptyMessage={t("title.noFilesTracked")}

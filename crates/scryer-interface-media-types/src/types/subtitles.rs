@@ -8,6 +8,180 @@ use scryer_domain::TitleHistoryEventType;
 
 // ── Subtitle downloads ──────────────────────────────────────────────────────
 
+#[derive(SimpleObject)]
+/// The text of an external subtitle, or of a timing change worked out for
+/// it. Nothing is written.
+pub struct SubtitleTextPreviewPayload {
+    /// External subtitle the text belongs to.
+    pub external_subtitle_id: ID,
+    /// File extension, lower case.
+    pub format: String,
+    /// Size of the text in bytes before it was cut.
+    pub size_bytes: i32,
+    /// The text, cut to 256 KiB.
+    pub text: String,
+    /// Whether the text was cut.
+    pub truncated: bool,
+    /// Cues a shift moved; null for a plain preview.
+    pub shifted_cues: Option<i32>,
+    /// BLAKE3 of the whole content, not only the text shown. An apply sends
+    /// it back as `previewedContentHash`.
+    pub content_hash: String,
+}
+
+#[derive(InputObject)]
+/// What to re-sync an external subtitle against. With no audio stream and no
+/// reference, the default audio track is used. The sync engine tries the
+/// audio first and the reference subtitle when the audio does not align.
+pub struct SubtitleResyncInput {
+    /// External subtitle to re-sync.
+    pub external_subtitle_id: ID,
+    /// Position in the media file's `audioStreams`; the stream needs a language.
+    pub audio_stream: Option<i32>,
+    /// Another external subtitle of the same media file to align against.
+    pub reference_subtitle_id: Option<ID>,
+    /// Position in the media file's `subtitleStreams`: a text track of a
+    /// Matroska file to align against. Not with `referenceSubtitleId`.
+    pub embedded_subtitle_stream: Option<i32>,
+}
+
+#[derive(SimpleObject)]
+/// A re-sync worked out by the sync engine. Nothing is written.
+pub struct SubtitleResyncPreviewPayload {
+    /// External subtitle that was aligned.
+    pub external_subtitle_id: ID,
+    /// Whether the engine found a new timing.
+    pub aligned: bool,
+    /// Offset the engine found, in milliseconds.
+    pub offset_ms: i32,
+    /// Why the engine left the timing alone, such as `weak_alignment`.
+    pub skipped_reason: Option<String>,
+    /// The re-timed subtitle when the engine aligned it.
+    pub preview: Option<SubtitleTextPreviewPayload>,
+}
+
+#[derive(InputObject)]
+/// A subtitle to save beside a media file. The file goes in the `file`
+/// upload; it is saved under Scryer's subtitle name and never replaces a file.
+pub struct UploadSubtitleInput {
+    /// Media file the subtitle belongs to.
+    pub media_file_id: ID,
+    /// Subtitle language code.
+    pub language: String,
+    /// Whether the subtitle is forced.
+    #[graphql(default)]
+    pub forced: bool,
+    /// Whether the subtitle is for hearing-impaired viewers.
+    #[graphql(default)]
+    pub hearing_impaired: bool,
+}
+
+#[derive(SimpleObject)]
+/// An uploaded subtitle as saved and recorded.
+pub struct UploadSubtitlePayload {
+    /// External subtitle record ID.
+    pub external_subtitle_id: ID,
+    /// Media file the subtitle belongs to.
+    pub media_file_id: ID,
+    /// Normalized language code.
+    pub language: String,
+    /// Where the subtitle was saved.
+    pub file_path: String,
+}
+
+#[derive(InputObject)]
+/// A shift to put in place of an external subtitle. The old file goes to the
+/// recycle bin; with the bin off nothing is changed.
+pub struct ApplySubtitleShiftInput {
+    /// External subtitle to shift.
+    pub external_subtitle_id: ID,
+    /// Milliseconds to move every cue; negative is earlier. At most ten
+    /// hours either way.
+    pub offset_ms: i32,
+    /// `contentHash` of the shift preview this applies. The apply is
+    /// refused when the shift would now give anything else.
+    pub previewed_content_hash: String,
+}
+
+#[derive(InputObject)]
+/// A previewed re-sync to put in place.
+pub struct ApplySubtitleResyncInput {
+    /// The same inputs the preview took.
+    pub resync: SubtitleResyncInput,
+    /// `contentHash` of the re-sync preview this applies. The apply is
+    /// refused when the engine now gives anything else.
+    pub previewed_content_hash: String,
+}
+
+#[derive(SimpleObject)]
+/// An external subtitle after a shift or re-sync was put in place. The
+/// record, path and name are unchanged; the old file is in the recycle bin.
+pub struct AppliedSubtitlePayload {
+    /// External subtitle record ID.
+    pub external_subtitle_id: ID,
+    /// Where the subtitle is.
+    pub file_path: String,
+    /// Whether the subtitle's timing was set by the sync engine.
+    pub synced: bool,
+}
+
+impl AppliedSubtitlePayload {
+    pub fn from_record(record: scryer_domain::SubtitleDownload) -> Self {
+        Self {
+            external_subtitle_id: record.id.into(),
+            file_path: record.file_path,
+            synced: record.synced,
+        }
+    }
+}
+
+impl SubtitleResyncInput {
+    /// The application's request; a negative stream position is refused.
+    pub fn to_request(
+        &self,
+    ) -> Result<
+        scryer_application::subtitles::manual::SubtitleResyncRequest,
+        scryer_application::AppError,
+    > {
+        let position = |value: Option<i32>| {
+            value
+                .map(|value| {
+                    usize::try_from(value).map_err(|_| {
+                        scryer_application::AppError::validation_refused(
+                            scryer_application::error_reasons::subtitles::RESYNC_REFERENCE_INVALID,
+                            "a stream position cannot be negative",
+                        )
+                    })
+                })
+                .transpose()
+        };
+        Ok(
+            scryer_application::subtitles::manual::SubtitleResyncRequest {
+                subtitle_id: self.external_subtitle_id.to_string(),
+                audio_stream: position(self.audio_stream)?,
+                reference_subtitle_id: self.reference_subtitle_id.as_ref().map(|id| id.to_string()),
+                embedded_subtitle_stream: position(self.embedded_subtitle_stream)?,
+            },
+        )
+    }
+}
+
+impl SubtitleTextPreviewPayload {
+    pub fn from_app(preview: scryer_application::subtitles::manual::SubtitleTextPreview) -> Self {
+        Self {
+            external_subtitle_id: preview.subtitle_id.into(),
+            format: preview.format,
+            size_bytes: i32::try_from(preview.size_bytes).unwrap_or(i32::MAX),
+            text: preview.text,
+            truncated: preview.truncated,
+            shifted_cues: preview
+                .shifted_cues
+                .map(|cues| i32::try_from(cues).unwrap_or(i32::MAX)),
+            content_hash: preview.content_hash,
+        }
+    }
+}
+
 #[derive(async_graphql::SimpleObject)]
 /// Subtitle file downloaded for a media file.
 pub struct ExternalSubtitlePayload {
@@ -19,7 +193,9 @@ pub struct ExternalSubtitlePayload {
     pub title_id: ID,
     /// Episode ID, or null for movie or series-level subtitles.
     pub episode_id: Option<ID>,
-    /// Subtitle source category.
+    /// Subtitle source category: `downloaded` (saved from a provider),
+    /// `discovered` (found beside the video or uploaded) or `adjusted`
+    /// (downloaded, then shifted or re-synced by an operator).
     pub source_kind: String,
     /// Subtitle language code.
     pub language: String,

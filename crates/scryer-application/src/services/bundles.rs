@@ -154,6 +154,7 @@ pub struct AppWorkflowServices {
     pub(crate) pending_releases: Arc<dyn PendingReleaseRepository>,
     pub(crate) blocklist_repo: Arc<dyn BlocklistRepository>,
     pub(crate) subtitle_downloads: Arc<dyn SubtitleDownloadRepository>,
+    pub(crate) subtitle_wanted: Arc<dyn crate::SubtitleWantedRepository>,
     pub(crate) staged_nzb_store: Arc<dyn StagedNzbStore>,
     pub(crate) staged_nzb_pipeline_limit: Arc<Semaphore>,
 }
@@ -501,6 +502,9 @@ impl AppServices {
                 pending_releases: Arc::new(NullPendingReleaseRepository),
                 blocklist_repo: Arc::new(NullBlocklistRepository),
                 subtitle_downloads: Arc::new(null_repositories::NullSubtitleDownloadRepository),
+                subtitle_wanted: Arc::new(
+                    crate::subtitles::missing::InMemorySubtitleWantedRepository::default(),
+                ),
                 staged_nzb_store: Arc::new(null_repositories::NullStagedNzbStore),
                 staged_nzb_pipeline_limit: Arc::new(Semaphore::new(4)),
             },

@@ -52,11 +52,7 @@ fn from_subtitle_settings(
         languages: settings
             .languages
             .into_iter()
-            .map(|language| SubtitleLanguagePreferencePayload {
-                code: language.code,
-                hearing_impaired: language.hearing_impaired,
-                forced: language.forced,
-            })
+            .map(SubtitleLanguagePreferencePayload::from)
             .collect(),
         auto_download_on_import: settings.auto_download_on_import,
         minimum_score_series: settings.minimum_score_series,
@@ -68,6 +64,9 @@ fn from_subtitle_settings(
         sync_threshold_series: settings.sync_threshold_series,
         sync_threshold_movie: settings.sync_threshold_movie,
         sync_max_offset_seconds: settings.sync_max_offset_seconds,
+        count_embedded_image_subtitles: settings.count_embedded_image_subtitles,
+        upgrade_enabled: settings.upgrade_enabled,
+        upgrade_window_days: settings.upgrade_window_days,
     }
 }
 
@@ -1822,6 +1821,127 @@ impl SettingsQueries {
                 from_download_client_config_with_fields(config, fields, status)
             })
             .collect())
+    }
+
+    /// Lists subtitle language profiles, the default first, with the
+    /// libraries that name each. Needs the catalog-settings permission or the
+    /// manage-subtitles permission on a library.
+    async fn subtitle_language_profiles(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<SubtitleLanguageProfilePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        Ok(app
+            .list_subtitle_profiles(&actor)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(|listing| {
+                SubtitleLanguageProfilePayload::from_profile(listing.profile, listing.library_ids)
+            })
+            .collect())
+    }
+
+    /// The subtitle language profile a title names, and the one it uses.
+    async fn title_subtitle_language_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title to read.")] title_id: ID,
+    ) -> GqlResult<TitleSubtitleProfilePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let profile = app
+            .title_subtitle_profile(&actor, title_id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(TitleSubtitleProfilePayload {
+            title_id,
+            assigned_profile_id: profile.assigned_profile_id.map(ID::from),
+            effective_profile_id: ID::from(profile.effective_profile_id),
+        })
+    }
+
+    /// One page of the monitored files that miss a wanted subtitle language,
+    /// in the libraries the viewer may manage subtitles in: by library, then
+    /// title, then file.
+    async fn subtitle_missing_files(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Keep files of these facets; null or empty keeps every facet.")]
+        facets: Option<Vec<MediaFacetValue>>,
+        #[graphql(desc = "Keep files of these libraries; null or empty keeps every library.")]
+        library_ids: Option<Vec<ID>>,
+        #[graphql(desc = "The cursor of the page to read; null reads the first page.")]
+        after: Option<String>,
+        #[graphql(default = 50, desc = "Files to return, 1 to 200; defaults to 50.")] limit: i32,
+    ) -> GqlResult<SubtitleMissingFilesPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let facets = facets
+            .unwrap_or_default()
+            .into_iter()
+            .map(MediaFacetValue::into_domain)
+            .collect::<Vec<_>>();
+        let library_ids = library_ids
+            .unwrap_or_default()
+            .into_iter()
+            .map(|id| id.to_string())
+            .collect::<Vec<_>>();
+        // The libraries and the viewer's permissions are read once for the
+        // page and its count.
+        let libraries = app
+            .subtitle_managed_library_ids(&actor, &facets, &library_ids)
+            .await
+            .map_err(to_gql_error)?;
+        let page = app
+            .list_subtitle_missing_page_in(&libraries, after.as_deref(), limit.max(1) as usize)
+            .await
+            .map_err(to_gql_error)?;
+        let total_count = if ctx.look_ahead().field("totalCount").exists() {
+            Some(
+                app.count_subtitle_missing_in(&libraries)
+                    .await
+                    .map_err(to_gql_error)?,
+            )
+        } else {
+            None
+        };
+        let now = Utc::now();
+        let items = page
+            .rows
+            .into_iter()
+            .map(|entry| {
+                let row = entry.row;
+                let waiting = row.due_at > now;
+                SubtitleMissingFilePayload {
+                    media_file_id: ID::from(row.media_file_id),
+                    title_id: ID::from(row.title_id),
+                    title_name: entry.title_name,
+                    library_id: ID::from(row.library_id),
+                    facet: MediaFacetValue::from_domain(
+                        scryer_domain::MediaFacet::parse(&row.facet)
+                            .unwrap_or(scryer_domain::MediaFacet::Movie),
+                    ),
+                    file_name: std::path::Path::new(&entry.file_path)
+                        .file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    missing: row.missing.into_iter().map(Into::into).collect(),
+                    state: if waiting {
+                        SubtitleMissingStateValue::NothingFound
+                    } else {
+                        SubtitleMissingStateValue::SearchDue
+                    },
+                    next_search_at: waiting.then_some(row.due_at),
+                }
+            })
+            .collect();
+        Ok(SubtitleMissingFilesPayload {
+            items,
+            next_cursor: page.next_cursor,
+            total_count,
+        })
     }
 
     /// Lists subtitle-provider configurations, optionally filtered by provider type.

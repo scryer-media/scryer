@@ -3,6 +3,8 @@ pub(crate) mod film_link;
 pub(crate) mod job_run;
 mod sidecars;
 
+pub(crate) use sidecars::language_suffix as subtitle_language_suffix;
+
 use crate::disk::{Disk, EntryKind, PathReading, Removal, Remove, reason};
 use crate::helpers::parse_usable_release_title;
 use crate::import::srrdb::{crc32_iso_hdlc_of_file, srrdb_lookup_applies};

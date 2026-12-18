@@ -40,6 +40,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  Captions,
   CalendarClock,
   ChevronDown,
   ChevronRight,
@@ -55,6 +56,7 @@ import {
   X,
 } from "lucide-react";
 import { ConvergenceBadge } from "@/components/views/convergence-badge";
+import { SubtitleMissingView } from "@/components/views/subtitle-missing-view";
 import {
   CutoffUnmetHeaderActions,
   CutoffUnmetView,
@@ -579,12 +581,26 @@ export function WantedView({
       to: buildViewPath("wanted", undefined, undefined, undefined, "pending"),
       active: section === "pending",
     },
+    {
+      section: "subtitles",
+      label: t("wanted.tabSubtitles"),
+      count: null,
+      icon: Captions,
+      to: buildViewPath(
+        "wanted",
+        undefined,
+        undefined,
+        undefined,
+        "subtitles",
+      ),
+      active: section === "subtitles",
+    },
   ];
   const activeWantedNavItem =
     wantedNav.find((item) => item.active) ?? wantedNav[0]!;
   const ActiveWantedIcon = activeWantedNavItem.icon;
   const activeRefresh =
-    section === "cutoff"
+    section === "cutoff" || section === "subtitles"
       ? null
       : section === "pending"
         ? { run: pendingState.refreshItems, busy: pendingState.loading }
@@ -623,6 +639,11 @@ export function WantedView({
               <CutoffUnmetView state={cutoffState} />
             ) : section === "pending" ? (
               <PendingReleasesCard state={pendingState} />
+            ) : section === "subtitles" ? (
+              <SubtitleMissingView
+                libraries={cutoffState.libraries}
+                librariesLoading={cutoffState.librariesLoading}
+              />
             ) : (
               <WantedItemsCard
                 state={wantedState}

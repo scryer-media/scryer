@@ -71,11 +71,7 @@ fn from_subtitle_settings(
         languages: settings
             .languages
             .into_iter()
-            .map(|language| SubtitleLanguagePreferencePayload {
-                code: language.code,
-                hearing_impaired: language.hearing_impaired,
-                forced: language.forced,
-            })
+            .map(SubtitleLanguagePreferencePayload::from)
             .collect(),
         auto_download_on_import: settings.auto_download_on_import,
         minimum_score_series: settings.minimum_score_series,
@@ -87,6 +83,9 @@ fn from_subtitle_settings(
         sync_threshold_series: settings.sync_threshold_series,
         sync_threshold_movie: settings.sync_threshold_movie,
         sync_max_offset_seconds: settings.sync_max_offset_seconds,
+        count_embedded_image_subtitles: settings.count_embedded_image_subtitles,
+        upgrade_enabled: settings.upgrade_enabled,
+        upgrade_window_days: settings.upgrade_window_days,
     }
 }
 
@@ -1096,17 +1095,14 @@ impl SettingsMutations {
                 &actor,
                 AppUpdateSubtitleSettings {
                     enabled: input.enabled,
-                    languages: input
+                    legacy_exclude_positions: input
                         .languages
-                        .into_iter()
-                        .map(|language| {
-                            scryer_application::subtitles::wanted::SubtitleLanguagePref {
-                                code: language.code,
-                                hearing_impaired: language.hearing_impaired.unwrap_or(false),
-                                forced: language.forced.unwrap_or(false),
-                            }
-                        })
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, language)| language.is_legacy_exclude())
+                        .map(|(position, _)| position)
                         .collect(),
+                    languages: input.languages.into_iter().map(Into::into).collect(),
                     auto_download_on_import: input.auto_download_on_import,
                     minimum_score_series: input.minimum_score_series,
                     minimum_score_movie: input.minimum_score_movie,
@@ -1117,12 +1113,135 @@ impl SettingsMutations {
                     sync_threshold_series: input.sync_threshold_series,
                     sync_threshold_movie: input.sync_threshold_movie,
                     sync_max_offset_seconds: input.sync_max_offset_seconds,
+                    count_embedded_image_subtitles: input.count_embedded_image_subtitles,
+                    upgrade_enabled: input.upgrade_enabled,
+                    upgrade_window_days: input.upgrade_window_days,
                 },
             )
             .await
             .map_err(to_gql_error)?;
 
         Ok(from_subtitle_settings(settings))
+    }
+
+    /// Creates a subtitle language profile. Needs the catalog-settings permission.
+    async fn create_subtitle_language_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The profile's name, languages and cutoff.")]
+        input: SubtitleLanguageProfileInput,
+    ) -> GqlResult<SubtitleLanguageProfilePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let profile = app
+            .create_subtitle_profile(&actor, input.into())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(SubtitleLanguageProfilePayload::from_profile(
+            profile,
+            Vec::new(),
+        ))
+    }
+
+    /// Replaces a subtitle language profile's name, languages and cutoff.
+    /// Needs the catalog-settings permission. The titles that use it are
+    /// worked out again in the background.
+    async fn update_subtitle_language_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Profile to change; `default` is the default profile.")] id: ID,
+        #[graphql(desc = "The profile's new name, languages and cutoff.")]
+        input: SubtitleLanguageProfileInput,
+    ) -> GqlResult<SubtitleLanguageProfilePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.update_subtitle_profile(&actor, id.as_str(), input.into())
+            .await
+            .map_err(to_gql_error)?;
+        let listing = app
+            .list_subtitle_profiles(&actor)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .find(|listing| listing.profile.id == id.as_str())
+            .ok_or_else(|| Error::new("subtitle language profile not found"))?;
+        Ok(SubtitleLanguageProfilePayload::from_profile(
+            listing.profile,
+            listing.library_ids,
+        ))
+    }
+
+    /// Deletes a subtitle language profile. Needs the catalog-settings
+    /// permission. A profile a library or title names is refused with
+    /// `SUBTITLES_PROFILE_IN_USE`; the default profile with
+    /// `SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE`.
+    async fn delete_subtitle_language_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Profile to delete.")] id: ID,
+    ) -> GqlResult<ID> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.delete_subtitle_profile(&actor, id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(id)
+    }
+
+    /// Names the subtitle language profile a library uses, or the default
+    /// when `profileId` is null. Needs the catalog-settings permission.
+    async fn set_library_subtitle_language_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Library to change.")] library_id: ID,
+        #[graphql(desc = "Profile to use; null uses the default profile.")] profile_id: Option<ID>,
+    ) -> GqlResult<Vec<SubtitleLanguageProfilePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.set_library_subtitle_profile(
+            &actor,
+            library_id.as_str(),
+            profile_id.as_ref().map(|id| id.as_str()),
+        )
+        .await
+        .map_err(to_gql_error)?;
+        Ok(app
+            .list_subtitle_profiles(&actor)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(|listing| {
+                SubtitleLanguageProfilePayload::from_profile(listing.profile, listing.library_ids)
+            })
+            .collect())
+    }
+
+    /// Names the subtitle language profile a title uses, or its library's
+    /// when `profileId` is null. Needs the manage-subtitles permission on the
+    /// title's library.
+    async fn set_title_subtitle_language_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title to change.")] title_id: ID,
+        #[graphql(desc = "Profile to use; null uses the library's profile.")] profile_id: Option<
+            ID,
+        >,
+    ) -> GqlResult<TitleSubtitleProfilePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let profile = app
+            .set_title_subtitle_profile(
+                &actor,
+                title_id.as_str(),
+                profile_id.as_ref().map(|id| id.as_str()),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(TitleSubtitleProfilePayload {
+            title_id,
+            assigned_profile_id: profile.assigned_profile_id.map(ID::from),
+            effective_profile_id: ID::from(profile.effective_profile_id),
+        })
     }
 
     /// Saves acquisition thresholds and polling intervals after checking the catalog-settings permission.

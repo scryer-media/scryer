@@ -901,6 +901,61 @@ type ApplicationUpgradeStatusPayload {
 }
 
 """
+An external subtitle after a shift or re-sync was put in place. The
+record, path and name are unchanged; the old file is in the recycle bin.
+"""
+type AppliedSubtitlePayload {
+	"""
+	External subtitle record ID.
+	"""
+	externalSubtitleId: ID!
+	"""
+	Where the subtitle is.
+	"""
+	filePath: String!
+	"""
+	Whether the subtitle's timing was set by the sync engine.
+	"""
+	synced: Boolean!
+}
+
+"""
+A previewed re-sync to put in place.
+"""
+input ApplySubtitleResyncInput {
+	"""
+	The same inputs the preview took.
+	"""
+	resync: SubtitleResyncInput!
+	"""
+	`contentHash` of the re-sync preview this applies. The apply is
+	refused when the engine now gives anything else.
+	"""
+	previewedContentHash: String!
+}
+
+"""
+A shift to put in place of an external subtitle. The old file goes to the
+recycle bin; with the bin off nothing is changed.
+"""
+input ApplySubtitleShiftInput {
+	"""
+	External subtitle to shift.
+	"""
+	externalSubtitleId: ID!
+	"""
+	Milliseconds to move every cue; negative is earlier. At most ten
+	hours either way.
+	"""
+	offsetMs: Int!
+	"""
+	`contentHash` of the shift preview this applies. The apply is
+	refused when the shift would now give anything else.
+	"""
+	previewedContentHash: String!
+}
+
+"""
 Request applying a folder-match correction.
 """
 input ApplyTitleFolderChangeInput {
@@ -6982,6 +7037,13 @@ input DownloadSubtitleInput {
 	"""
 	provider: String
 	"""
+	Provider configuration whose search returned the result
+	(`SubtitleSearchResult.providerConfigId`). The download goes through
+	that configuration while it is enabled; null or an unusable one falls
+	back to the first enabled configuration of the provider.
+	"""
+	providerConfigId: ID
+	"""
 	Provider-specific subtitle file ID.
 	"""
 	providerFileId: String!
@@ -8649,7 +8711,9 @@ type ExternalSubtitlePayload {
 	"""
 	episodeId: ID
 	"""
-	Subtitle source category.
+	Subtitle source category: `downloaded` (saved from a provider),
+	`discovered` (found beside the video or uploaded) or `adjusted`
+	(downloaded, then shifted or re-synced by an operator).
 	"""
 	sourceKind: String!
 	"""
@@ -22932,6 +22996,71 @@ type MutationRoot {
 		input: UpdateSubtitleSettingsInput!
 	): SubtitleSettingsPayload!
 	"""
+	Creates a subtitle language profile. Needs the catalog-settings permission.
+	"""
+	createSubtitleLanguageProfile(
+		"""
+		The profile's name, languages and cutoff.
+		"""
+		input: SubtitleLanguageProfileInput!
+	): SubtitleLanguageProfilePayload!
+	"""
+	Replaces a subtitle language profile's name, languages and cutoff.
+	Needs the catalog-settings permission. The titles that use it are
+	worked out again in the background.
+	"""
+	updateSubtitleLanguageProfile(
+		"""
+		Profile to change; `default` is the default profile.
+		"""
+		id: ID!,
+		"""
+		The profile's new name, languages and cutoff.
+		"""
+		input: SubtitleLanguageProfileInput!
+	): SubtitleLanguageProfilePayload!
+	"""
+	Deletes a subtitle language profile. Needs the catalog-settings
+	permission. A profile a library or title names is refused with
+	`SUBTITLES_PROFILE_IN_USE`; the default profile with
+	`SUBTITLES_PROFILE_DEFAULT_NOT_DELETABLE`.
+	"""
+	deleteSubtitleLanguageProfile(
+		"""
+		Profile to delete.
+		"""
+		id: ID!
+	): ID!
+	"""
+	Names the subtitle language profile a library uses, or the default
+	when `profileId` is null. Needs the catalog-settings permission.
+	"""
+	setLibrarySubtitleLanguageProfile(
+		"""
+		Library to change.
+		"""
+		libraryId: ID!,
+		"""
+		Profile to use; null uses the default profile.
+		"""
+		profileId: ID
+	): [SubtitleLanguageProfilePayload!]!
+	"""
+	Names the subtitle language profile a title uses, or its library's
+	when `profileId` is null. Needs the manage-subtitles permission on the
+	title's library.
+	"""
+	setTitleSubtitleLanguageProfile(
+		"""
+		Title to change.
+		"""
+		titleId: ID!,
+		"""
+		Profile to use; null uses the library's profile.
+		"""
+		profileId: ID
+	): TitleSubtitleProfilePayload!
+	"""
 	Saves acquisition thresholds and polling intervals after checking the catalog-settings permission.
 	"""
 	updateAcquisitionSettings(
@@ -25019,6 +25148,16 @@ type MutationRoot {
 		input: EpisodeSubtitleSearchInput!
 	): JobRunPayload!
 	"""
+	Queue automatic subtitle search and download for files missing a
+	subtitle, the ones selected or the first 1000 of the list.
+	"""
+	startSubtitleMissingSearch(
+		"""
+		The files, or the facets and libraries, to search.
+		"""
+		input: SubtitleMissingSearchInput!
+	): JobRunPayload!
+	"""
 	Search configured providers for subtitles matching a media file, and
 	report why the search returned what it did.
 	"""
@@ -25037,6 +25176,50 @@ type MutationRoot {
 		"""
 		input: DownloadSubtitleInput!
 	): DownloadSubtitlePayload!
+	"""
+	Save an uploaded subtitle beside a media file. It is saved under
+	Scryer's subtitle name for its language and flags, never replaces a
+	file, and is never replaced by an upgrade. Accepts SRT, ASS, SSA and
+	WebVTT up to 8 MiB.
+	"""
+	uploadSubtitle(
+		"""
+		Media file, language and flags of the subtitle.
+		"""
+		input: UploadSubtitleInput!,
+		"""
+		The subtitle file, through GraphQL multipart upload.
+		"""
+		file: Upload!
+	): UploadSubtitlePayload!
+	"""
+	Shift every cue of an external subtitle and put the result in place
+	of the file, under the same name. The shift is worked out again from
+	the file as it is now, as `subtitleShiftPreview` does, and must give
+	the content that preview named. The old file
+	goes to the recycle bin; with the bin off nothing is changed. Needs
+	Manage Subtitles on the subtitle's library.
+	"""
+	applySubtitleShift(
+		"""
+		Subtitle and the shift to apply.
+		"""
+		input: ApplySubtitleShiftInput!
+	): AppliedSubtitlePayload!
+	"""
+	Re-sync an external subtitle and put the result in place of the file,
+	under the same name. The sync engine runs again on the file as it is
+	now, with the inputs `subtitleResyncPreview` takes, and must give the
+	content that preview named. The old file goes
+	to the recycle bin; with the bin off nothing is changed. Needs the
+	subtitle sync plugin and Manage Subtitles on the subtitle's library.
+	"""
+	applySubtitleResync(
+		"""
+		Subtitle, what to align it against, and the preview applied.
+		"""
+		input: ApplySubtitleResyncInput!
+	): AppliedSubtitlePayload!
 	"""
 	Delete an external subtitle file and its tracked record.
 	"""
@@ -30222,6 +30405,40 @@ type QueryRoot {
 		externalSubtitleId: ID!
 	): DeletePreviewPayload!
 	"""
+	Read an external subtitle's text. Needs Manage Subtitles on its library.
+	"""
+	subtitlePreview(
+		"""
+		External subtitle to read.
+		"""
+		externalSubtitleId: ID!
+	): SubtitleTextPreviewPayload!
+	"""
+	Work out an external subtitle with every cue moved by an offset,
+	without changing the file. Needs Manage Subtitles on its library.
+	"""
+	subtitleShiftPreview(
+		"""
+		External subtitle to shift.
+		"""
+		externalSubtitleId: ID!,
+		"""
+		Milliseconds to move every cue; negative is earlier. At most ten hours either way.
+		"""
+		offsetMs: Int!
+	): SubtitleTextPreviewPayload!
+	"""
+	Re-sync an external subtitle against a chosen audio track or subtitle
+	and return the result, without changing the file. Needs the subtitle
+	sync plugin and Manage Subtitles on the subtitle's library.
+	"""
+	subtitleResyncPreview(
+		"""
+		Subtitle and what to align it against.
+		"""
+		input: SubtitleResyncInput!
+	): SubtitleResyncPreviewPayload!
+	"""
 	Fetch one wanted item by ID, returning null when it is absent or inaccessible.
 	"""
 	wantedItem(
@@ -31042,6 +31259,44 @@ type QueryRoot {
 	Lists download-client configurations with provider field metadata and redacted secrets.
 	"""
 	downloadClientConfigs: [DownloadClientConfigPayload!]!
+	"""
+	Lists subtitle language profiles, the default first, with the
+	libraries that name each. Needs the catalog-settings permission or the
+	manage-subtitles permission on a library.
+	"""
+	subtitleLanguageProfiles: [SubtitleLanguageProfilePayload!]!
+	"""
+	The subtitle language profile a title names, and the one it uses.
+	"""
+	titleSubtitleLanguageProfile(
+		"""
+		Title to read.
+		"""
+		titleId: ID!
+	): TitleSubtitleProfilePayload!
+	"""
+	One page of the monitored files that miss a wanted subtitle language,
+	in the libraries the viewer may manage subtitles in: by library, then
+	title, then file.
+	"""
+	subtitleMissingFiles(
+		"""
+		Keep files of these facets; null or empty keeps every facet.
+		"""
+		facets: [MediaFacetValue!],
+		"""
+		Keep files of these libraries; null or empty keeps every library.
+		"""
+		libraryIds: [ID!],
+		"""
+		The cursor of the page to read; null reads the first page.
+		"""
+		after: String,
+		"""
+		Files to return, 1 to 200; defaults to 50.
+		"""
+		limit: Int! = 50
+	): SubtitleMissingFilesPayload!
 	"""
 	Lists subtitle-provider configurations, optionally filtered by provider type.
 	"""
@@ -37723,6 +37978,43 @@ type SubscriptionRoot {
 }
 
 """
+When a language of a subtitle profile is wanted, given the file's audio.
+"""
+enum SubtitleAudioConditionValue {
+	"""
+	Wanted whatever the audio.
+	"""
+	ANY
+	"""
+	Not wanted when the file has an audio track in this language.
+	"""
+	SKIP_WHEN_AUDIO_MATCHES
+	"""
+	Wanted only when the file has an audio track in this language.
+	"""
+	ONLY_WHEN_AUDIO_MATCHES
+}
+
+"""
+Whether a wanted subtitle language takes hearing-impaired subtitles.
+"""
+enum SubtitleHearingImpairedModeValue {
+	"""
+	Only subtitles that are not hearing-impaired.
+	"""
+	EXCLUDE
+	"""
+	Either kind; a normal subtitle is preferred and a hearing-impaired one
+	is taken when nothing else is found.
+	"""
+	ACCEPT
+	"""
+	Only hearing-impaired subtitles.
+	"""
+	REQUIRE
+}
+
+"""
 Subtitle language preference with optional hearing-impaired and forced flags.
 """
 input SubtitleLanguagePreferenceInput {
@@ -37731,9 +38023,14 @@ input SubtitleLanguagePreferenceInput {
 	"""
 	code: String!
 	"""
-	Whether hearing-impaired subtitles are preferred.
+	Whether only hearing-impaired subtitles are wanted. Read only when
+	`hearingImpairedMode` is omitted: true is REQUIRE, false is EXCLUDE.
 	"""
 	hearingImpaired: Boolean
+	"""
+	Whether hearing-impaired subtitles are excluded, accepted or required.
+	"""
+	hearingImpairedMode: SubtitleHearingImpairedModeValue
 	"""
 	Whether forced subtitles are preferred.
 	"""
@@ -37749,13 +38046,218 @@ type SubtitleLanguagePreferencePayload {
 	"""
 	code: String!
 	"""
-	Whether hearing-impaired subtitles are preferred.
+	Whether only hearing-impaired subtitles are wanted (the REQUIRE mode).
+	`hearingImpairedMode` also tells EXCLUDE from ACCEPT.
 	"""
 	hearingImpaired: Boolean!
+	"""
+	Whether hearing-impaired subtitles are excluded, accepted or required.
+	"""
+	hearingImpairedMode: SubtitleHearingImpairedModeValue!
 	"""
 	Whether forced subtitles are preferred.
 	"""
 	forced: Boolean!
+}
+
+"""
+A subtitle profile's name, languages and cutoff.
+"""
+input SubtitleLanguageProfileInput {
+	"""
+	Display name; must be unique.
+	"""
+	name: String!
+	"""
+	Wanted languages, in order. A language listed twice is kept once.
+	"""
+	items: [SubtitleProfileItemInput!]!
+	"""
+	Where the profile stops wanting further languages. Omitted is NONE.
+	"""
+	cutoff: SubtitleProfileCutoffValue
+	"""
+	Index into `items` of the cutoff language; read only when `cutoff`
+	is ITEM.
+	"""
+	cutoffPosition: Int
+}
+
+"""
+An ordered list of wanted subtitle languages, used by libraries and titles.
+"""
+type SubtitleLanguageProfilePayload {
+	"""
+	Profile identity. The default profile's is `default`.
+	"""
+	id: ID!
+	"""
+	Display name.
+	"""
+	name: String!
+	"""
+	Whether this is the profile libraries use until they name another.
+	"""
+	isDefault: Boolean!
+	"""
+	Wanted languages, in order.
+	"""
+	items: [SubtitleProfileItemPayload!]!
+	"""
+	Where the profile stops wanting further languages.
+	"""
+	cutoff: SubtitleProfileCutoffValue!
+	"""
+	Index into `items` of the cutoff language when `cutoff` is ITEM.
+	"""
+	cutoffPosition: Int
+	"""
+	Libraries that name this profile.
+	"""
+	libraryIds: [ID!]!
+}
+
+"""
+A monitored media file that misses a wanted subtitle language.
+"""
+type SubtitleMissingFilePayload {
+	"""
+	The media file.
+	"""
+	mediaFileId: ID!
+	"""
+	The file's title.
+	"""
+	titleId: ID!
+	"""
+	The title's name.
+	"""
+	titleName: String!
+	"""
+	The title's library.
+	"""
+	libraryId: ID!
+	"""
+	The title's facet.
+	"""
+	facet: MediaFacetValue!
+	"""
+	The file's name, without its folder.
+	"""
+	fileName: String!
+	"""
+	The wanted languages the file misses, in profile order.
+	"""
+	missing: [SubtitleLanguagePreferencePayload!]!
+	"""
+	Where the file stands with the automatic search.
+	"""
+	state: SubtitleMissingStateValue!
+	"""
+	When the automatic search next looks for the file, while it waits.
+	"""
+	nextSearchAt: DateTime
+}
+
+"""
+A page of the files missing a subtitle.
+"""
+type SubtitleMissingFilesPayload {
+	"""
+	The files of this page, by library, title and file.
+	"""
+	items: [SubtitleMissingFilePayload!]!
+	"""
+	The cursor of the next page; null on the last page.
+	"""
+	nextCursor: String
+	"""
+	How many files match, counted only when selected.
+	"""
+	totalCount: Int
+}
+
+"""
+Selects files missing a subtitle for a background automatic subtitle
+search.
+"""
+input SubtitleMissingSearchInput {
+	"""
+	Up to 1000 files from the missing list. Empty searches the first 1000
+	files of the list that the facet and library filters keep.
+	"""
+	mediaFileIds: [ID!]! = []
+	"""
+	Facets to search when no files are given; empty means every facet.
+	"""
+	facets: [MediaFacetValue!]! = []
+	"""
+	Libraries to search when no files are given; empty means every
+	library the viewer may manage subtitles in.
+	"""
+	libraryIds: [ID!]! = []
+}
+
+"""
+Where a file missing a subtitle stands with the automatic search.
+"""
+enum SubtitleMissingStateValue {
+	"""
+	The next automatic search looks for it.
+	"""
+	SEARCH_DUE
+	"""
+	The last searches found nothing; the automatic search waits until
+	`nextSearchAt`. A search an operator starts does not wait.
+	"""
+	NOTHING_FOUND
+}
+
+"""
+Where a subtitle profile stops wanting further languages.
+"""
+enum SubtitleProfileCutoffValue {
+	"""
+	Every language of the profile is wanted.
+	"""
+	NONE
+	"""
+	Once a file has any language of the profile, no other is wanted.
+	"""
+	ANY
+	"""
+	Once a file has the language at `cutoffPosition`, the languages after
+	it are not wanted.
+	"""
+	ITEM
+}
+
+"""
+One language of a subtitle profile.
+"""
+input SubtitleProfileItemInput {
+	"""
+	The language and its hearing-impaired and forced preferences.
+	"""
+	language: SubtitleLanguagePreferenceInput!
+	"""
+	When the language is wanted, given the file's audio. Omitted is ANY.
+	"""
+	audioCondition: SubtitleAudioConditionValue
+}
+
+"""
+One language of a subtitle profile.
+"""
+type SubtitleProfileItemPayload {
+	"""
+	The language and its hearing-impaired and forced preferences.
+	"""
+	language: SubtitleLanguagePreferencePayload!
+	"""
+	When the language is wanted, given the file's audio.
+	"""
+	audioCondition: SubtitleAudioConditionValue!
 }
 
 """
@@ -37814,6 +38316,57 @@ type SubtitleProviderConfigPayload {
 	UTC last-update time.
 	"""
 	updatedAt: DateTime!
+}
+
+"""
+What to re-sync an external subtitle against. With no audio stream and no
+reference, the default audio track is used. The sync engine tries the
+audio first and the reference subtitle when the audio does not align.
+"""
+input SubtitleResyncInput {
+	"""
+	External subtitle to re-sync.
+	"""
+	externalSubtitleId: ID!
+	"""
+	Position in the media file's `audioStreams`; the stream needs a language.
+	"""
+	audioStream: Int
+	"""
+	Another external subtitle of the same media file to align against.
+	"""
+	referenceSubtitleId: ID
+	"""
+	Position in the media file's `subtitleStreams`: a text track of a
+	Matroska file to align against. Not with `referenceSubtitleId`.
+	"""
+	embeddedSubtitleStream: Int
+}
+
+"""
+A re-sync worked out by the sync engine. Nothing is written.
+"""
+type SubtitleResyncPreviewPayload {
+	"""
+	External subtitle that was aligned.
+	"""
+	externalSubtitleId: ID!
+	"""
+	Whether the engine found a new timing.
+	"""
+	aligned: Boolean!
+	"""
+	Offset the engine found, in milliseconds.
+	"""
+	offsetMs: Int!
+	"""
+	Why the engine left the timing alone, such as `weak_alignment`.
+	"""
+	skippedReason: String
+	"""
+	The re-timed subtitle when the engine aligned it.
+	"""
+	preview: SubtitleTextPreviewPayload
 }
 
 """
@@ -37898,6 +38451,11 @@ type SubtitleSearchResult {
 	Whether the subtitle matched the media file hash.
 	"""
 	hashMatched: Boolean!
+	"""
+	Provider configuration whose search returned this result; pass it back
+	in `DownloadSubtitleInput.providerConfigId`.
+	"""
+	providerConfigId: ID
 }
 
 """
@@ -37975,6 +38533,21 @@ type SubtitleSettingsPayload {
 	Maximum subtitle offset correction in seconds.
 	"""
 	syncMaxOffsetSeconds: Int!
+	"""
+	Whether image-based embedded tracks (PGS, VobSub) satisfy a wanted
+	language. Commentary tracks never do.
+	"""
+	countEmbeddedImageSubtitles: Boolean!
+	"""
+	Whether a subtitle Scryer chose below a full match is searched again,
+	every 12 hours, and replaced by a clearly better one.
+	"""
+	upgradeEnabled: Boolean!
+	"""
+	Days after its download during which such a subtitle is searched
+	again, 1 to 30.
+	"""
+	upgradeWindowDays: Int!
 }
 
 """
@@ -38001,6 +38574,42 @@ type SubtitleStreamDetailPayload {
 	Whether the subtitle is the default stream.
 	"""
 	default: Boolean!
+}
+
+"""
+The text of an external subtitle, or of a timing change worked out for
+it. Nothing is written.
+"""
+type SubtitleTextPreviewPayload {
+	"""
+	External subtitle the text belongs to.
+	"""
+	externalSubtitleId: ID!
+	"""
+	File extension, lower case.
+	"""
+	format: String!
+	"""
+	Size of the text in bytes before it was cut.
+	"""
+	sizeBytes: Int!
+	"""
+	The text, cut to 256 KiB.
+	"""
+	text: String!
+	"""
+	Whether the text was cut.
+	"""
+	truncated: Boolean!
+	"""
+	Cues a shift moved; null for a plain preview.
+	"""
+	shiftedCues: Int
+	"""
+	BLAKE3 of the whole content, not only the text shown. An apply sends
+	it back as `previewedContentHash`.
+	"""
+	contentHash: String!
 }
 
 """
@@ -40654,6 +41263,25 @@ type TitleScopePayload {
 	Always true when this marker is emitted.
 	"""
 	wholeTitle: Boolean!
+}
+
+"""
+The subtitle profile a title names, and the one it uses.
+"""
+type TitleSubtitleProfilePayload {
+	"""
+	Title identity.
+	"""
+	titleId: ID!
+	"""
+	The profile the title names; null when it uses its library's.
+	"""
+	assignedProfileId: ID
+	"""
+	The profile the title uses: its own, else its library's, else the
+	default.
+	"""
+	effectiveProfileId: ID!
 }
 
 """
@@ -46377,6 +47005,21 @@ input UpdateSubtitleSettingsInput {
 	Maximum synchronization offset in seconds.
 	"""
 	syncMaxOffsetSeconds: Int!
+	"""
+	Whether image-based embedded tracks (PGS, VobSub) satisfy a wanted
+	language. Omitted keeps the saved value.
+	"""
+	countEmbeddedImageSubtitles: Boolean
+	"""
+	Whether subtitles Scryer chose below a full match are searched again.
+	Omitted keeps the saved value.
+	"""
+	upgradeEnabled: Boolean
+	"""
+	Days after a download during which it is searched again, 1 to 30.
+	Omitted keeps the saved value.
+	"""
+	upgradeWindowDays: Int
 }
 
 """
@@ -46470,6 +47113,51 @@ input UpdateVerificationSettingsInput {
 A multipart file upload
 """
 scalar Upload
+
+"""
+A subtitle to save beside a media file. The file goes in the `file`
+upload; it is saved under Scryer's subtitle name and never replaces a file.
+"""
+input UploadSubtitleInput {
+	"""
+	Media file the subtitle belongs to.
+	"""
+	mediaFileId: ID!
+	"""
+	Subtitle language code.
+	"""
+	language: String!
+	"""
+	Whether the subtitle is forced.
+	"""
+	forced: Boolean! = false
+	"""
+	Whether the subtitle is for hearing-impaired viewers.
+	"""
+	hearingImpaired: Boolean! = false
+}
+
+"""
+An uploaded subtitle as saved and recorded.
+"""
+type UploadSubtitlePayload {
+	"""
+	External subtitle record ID.
+	"""
+	externalSubtitleId: ID!
+	"""
+	Media file the subtitle belongs to.
+	"""
+	mediaFileId: ID!
+	"""
+	Normalized language code.
+	"""
+	language: String!
+	"""
+	Where the subtitle was saved.
+	"""
+	filePath: String!
+}
 
 """
 Account origin used for login and authorization behavior.

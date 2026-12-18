@@ -936,8 +936,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The script settings show which interpreters the host can run through
     // `scriptInterpreterAvailability`: 254.
     assert!(query_field_names.contains(&"scriptInterpreterAvailability"));
+    // Subtitle language profiles, the missing-subtitles list and the manual
+    // subtitle tools add `subtitleLanguageProfiles`,
+    // `titleSubtitleLanguageProfile`, `subtitleMissingFiles`,
+    // `subtitlePreview`, `subtitleShiftPreview` and `subtitleResyncPreview`:
+    // 254->260.
+    assert!(query_field_names.contains(&"subtitleMissingFiles"));
     assert_eq!(
-        query_field_count, 254,
+        query_field_count, 260,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1214,8 +1220,15 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Stopping a test of Expert arguments adds
     // `cancelTranscodeArgumentsTest`: 374->375.
     assert!(mutation_field_names.contains(&"cancelTranscodeArgumentsTest"));
+    // Subtitle language profiles add `createSubtitleLanguageProfile`,
+    // `updateSubtitleLanguageProfile`, `deleteSubtitleLanguageProfile`,
+    // `setLibrarySubtitleLanguageProfile` and
+    // `setTitleSubtitleLanguageProfile`; the missing-subtitles list adds
+    // `startSubtitleMissingSearch`; the manual tools add `uploadSubtitle`,
+    // `applySubtitleShift` and `applySubtitleResync`: 375->384.
+    assert!(mutation_field_names.contains(&"applySubtitleResync"));
     assert_eq!(
-        mutation_field_count, 375,
+        mutation_field_count, 384,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2087,9 +2100,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Clearing the recycle bin when free space runs low adds
     // RecycleBinFreeSpaceClearingPayload, RecycleBinFreeSpaceClearingInput
     // and RecycleBinFreeSpaceUnitValue: 1334.
+    // Subtitle language profiles, the missing-subtitles list, upgrades and
+    // the manual subtitle tools add nine payloads, seven inputs and four
+    // enums: 1354.
     assert_eq!(
         public_types.len(),
-        1334,
+        1354,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2251,7 +2267,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The artwork choice and the script interpreters add two objects each:
     // 697->701.
     // RecycleBinFreeSpaceClearingPayload: 701->702.
-    assert_eq!(kind_count("OBJECT"), 702);
+    assert_eq!(kind_count("OBJECT"), 711);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2293,7 +2309,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"TranscodeComparisonInput"));
     // SetTitleArtworkInput and ClearTitleArtworkChoiceInput: 306->308.
     // RecycleBinFreeSpaceClearingInput: 308->309.
-    assert_eq!(kind_count("INPUT_OBJECT"), 309);
+    assert_eq!(kind_count("INPUT_OBJECT"), 316);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2369,7 +2385,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"TranscodeComparisonState"));
     // TitleArtworkKindValue and ScriptInterpreterStatusValue: 308->310.
     // RecycleBinFreeSpaceUnitValue: 310->311.
-    assert_eq!(kind_count("ENUM"), 311);
+    assert_eq!(kind_count("ENUM"), 315);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

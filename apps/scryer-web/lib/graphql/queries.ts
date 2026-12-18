@@ -982,7 +982,7 @@ export const SUBTITLE_SETTINGS_FIELDS = `
     enabled
     languages {
       code
-      hearingImpaired
+      hearingImpairedMode
       forced
     }
     autoDownloadOnImport
@@ -991,6 +991,9 @@ export const SUBTITLE_SETTINGS_FIELDS = `
     searchIntervalHours
     includeAiTranslated
     includeMachineTranslated
+    countEmbeddedImageSubtitles
+    upgradeEnabled
+    upgradeWindowDays
     syncEnabled
     syncThresholdSeries
     syncThresholdMovie
@@ -1450,6 +1453,61 @@ export const deleteEpisodeFilesPreviewQuery = `query DeleteEpisodeFilesPreview($
 
 export const deleteExternalSubtitlePreviewQuery = `query DeleteExternalSubtitlePreview($externalSubtitleId: ID!) {
   deleteExternalSubtitlePreview(externalSubtitleId: $externalSubtitleId) {${DELETE_PREVIEW_FIELDS}
+  }
+}`;
+
+const SUBTITLE_TEXT_PREVIEW_FIELDS = `
+    externalSubtitleId
+    format
+    sizeBytes
+    text
+    truncated
+    shiftedCues
+    contentHash`;
+
+export const subtitlePreviewQuery = `query SubtitlePreview($externalSubtitleId: ID!) {
+  subtitlePreview(externalSubtitleId: $externalSubtitleId) {${SUBTITLE_TEXT_PREVIEW_FIELDS}
+  }
+}`;
+
+export const subtitleShiftPreviewQuery = `query SubtitleShiftPreview($externalSubtitleId: ID!, $offsetMs: Int!) {
+  subtitleShiftPreview(externalSubtitleId: $externalSubtitleId, offsetMs: $offsetMs) {${SUBTITLE_TEXT_PREVIEW_FIELDS}
+  }
+}`;
+
+export const subtitleResyncPreviewQuery = `query SubtitleResyncPreview($input: SubtitleResyncInput!) {
+  subtitleResyncPreview(input: $input) {
+    externalSubtitleId
+    aligned
+    offsetMs
+    skippedReason
+    preview {${SUBTITLE_TEXT_PREVIEW_FIELDS}
+    }
+  }
+}`;
+
+export const uploadSubtitleMutation = `mutation UploadSubtitle($input: UploadSubtitleInput!, $file: Upload!) {
+  uploadSubtitle(input: $input, file: $file) {
+    externalSubtitleId
+    mediaFileId
+    language
+    filePath
+  }
+}`;
+
+export const applySubtitleShiftMutation = `mutation ApplySubtitleShift($input: ApplySubtitleShiftInput!) {
+  applySubtitleShift(input: $input) {
+    externalSubtitleId
+    filePath
+    synced
+  }
+}`;
+
+export const applySubtitleResyncMutation = `mutation ApplySubtitleResync($input: ApplySubtitleResyncInput!) {
+  applySubtitleResync(input: $input) {
+    externalSubtitleId
+    filePath
+    synced
   }
 }`;
 
@@ -3894,6 +3952,67 @@ export const libraryPathsQuery = `query LibraryPaths {
 
 export const subtitleSettingsQuery = `query SubtitleSettings {
   subtitleSettings {${SUBTITLE_SETTINGS_FIELDS}
+  }
+}`;
+
+export const SUBTITLE_LANGUAGE_PROFILE_FIELDS = `
+    id
+    name
+    isDefault
+    items {
+      language {
+        code
+        hearingImpairedMode
+        forced
+      }
+      audioCondition
+    }
+    cutoff
+    cutoffPosition
+    libraryIds`;
+
+export const subtitleLanguageProfilesQuery = `query SubtitleLanguageProfiles {
+  subtitleLanguageProfiles {${SUBTITLE_LANGUAGE_PROFILE_FIELDS}
+  }
+  libraries {
+    id
+    name
+    facet
+  }
+}`;
+
+/** The profiles a title can pick from, and the one it names and uses. */
+export const titleSubtitleLanguageProfileQuery = `query TitleSubtitleLanguageProfile($titleId: ID!) {
+  subtitleLanguageProfiles {
+    id
+    name
+  }
+  titleSubtitleLanguageProfile(titleId: $titleId) {
+    assignedProfileId
+    effectiveProfileId
+  }
+}`;
+
+/** One page of the Wanted subtitles list. */
+export const subtitleMissingFilesQuery = `query SubtitleMissingFiles($facets: [MediaFacetValue!], $libraryIds: [ID!], $after: String, $limit: Int!, $withTotal: Boolean!) {
+  subtitleMissingFiles(facets: $facets, libraryIds: $libraryIds, after: $after, limit: $limit) {
+    items {
+      mediaFileId
+      titleId
+      titleName
+      libraryId
+      facet
+      fileName
+      missing {
+        code
+        hearingImpairedMode
+        forced
+      }
+      state
+      nextSearchAt
+    }
+    nextCursor
+    totalCount @include(if: $withTotal)
   }
 }`;
 

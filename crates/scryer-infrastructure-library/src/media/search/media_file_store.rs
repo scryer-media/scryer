@@ -3855,6 +3855,28 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
+    async fn list_media_files_by_ids(&self, file_ids: &[String]) -> AppResult<Vec<TitleMediaFile>> {
+        if file_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Same id space and no liveness filter, as `get_media_file_by_id`.
+        let dialect = dialect_for_datastore(&self.datastore);
+        let columns = media_file_select_columns(dialect, "NULL", "mf.role");
+        let (file_ids, per_statement) = self.title_id_statements(file_ids);
+        let mut files = Vec::with_capacity(file_ids.len());
+        for chunk in file_ids.chunks(per_statement) {
+            let sql = format!(
+                "SELECT {columns} FROM media_files mf WHERE mf.id IN ({})",
+                placeholders(chunk.len())
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            files.extend(
+                fetch_distinct_media_files(self.datastore.read_exec(), &sql, &args).await?,
+            );
+        }
+        Ok(files)
+    }
+
     async fn list_media_file_title_ids(
         &self,
         file_ids: &[String],
@@ -13098,6 +13120,8 @@ mod tests {
             name: Some("Synthetic".into()),
             forced: false,
             default: true,
+            commentary: false,
+            hearing_impaired: false,
         }];
         full.details.revision = 3;
         full.details.duration_seconds = Some(1799.5);

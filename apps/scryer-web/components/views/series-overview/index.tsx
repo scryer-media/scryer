@@ -48,6 +48,7 @@ import type {
 import type { DownloadQueueItem } from "@/lib/types/download-queue";
 import { TitleHistoryModal } from "@/components/common/title-history-modal";
 import { TitleQualityProfilesControl } from "@/components/common/title-quality-profiles-control";
+import { TitleSubtitleProfileControl } from "@/components/common/title-subtitle-profile-control";
 import { TitleSearchDownloadClientNotice } from "@/components/common/title-search-download-client-notice";
 import { TitleBlockedReleasesSection } from "@/components/common/title-blocked-releases-section";
 import {
@@ -1630,6 +1631,10 @@ function SeriesOverviewViewImpl({
           libraryId={title.libraryId ?? null}
           qualityProfiles={title.qualityProfiles}
           onChanged={() => onTitleChanged?.()}
+        />
+        <TitleSubtitleProfileControl
+          titleId={title.id}
+          libraryId={title.libraryId ?? null}
         />
         {canManageTitle ? searchQualityProfilePicker : null}
 

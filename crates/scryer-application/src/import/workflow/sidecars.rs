@@ -822,7 +822,9 @@ fn subtitle_suffix(
         .map(|suffix| format!(".{suffix}.{extension}"))
 }
 
-fn language_suffix(stem: &str) -> Option<String> {
+/// The language and flag tokens of a subtitle named without its video's
+/// name, such as `2_English.srt` or `eng.forced.srt`: `eng.forced`.
+pub(crate) fn language_suffix(stem: &str) -> Option<String> {
     let stem = stem.trim_start_matches(|character: char| {
         character.is_ascii_digit() || matches!(character, '_' | '-' | ' ')
     });

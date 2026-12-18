@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use super::encoding::utf8_subtitle_content;
 use super::extraction::{
     SubtitleExtractionContext, is_supported_subtitle_format,
     normalize_downloaded_subtitle_with_passwords,
@@ -18,6 +19,10 @@ pub struct SubtitleDownloadSelection {
     pub community_season: Option<i32>,
     pub community_episode: Option<i32>,
     pub archive_provider: Option<Arc<dyn ArchiveExtractorPluginProvider>>,
+    /// Subtitle paths Scryer downloaded for this video and may overwrite. Any
+    /// other file already at the destination is left alone and the download is
+    /// refused with `SUBTITLES_EXISTING_SUBTITLE_NOT_DOWNLOADED`.
+    pub replaceable_paths: Vec<PathBuf>,
 }
 
 impl std::fmt::Debug for SubtitleDownloadSelection {
@@ -29,6 +34,7 @@ impl std::fmt::Debug for SubtitleDownloadSelection {
             .field("community_season", &self.community_season)
             .field("community_episode", &self.community_episode)
             .field("archive_provider", &self.archive_provider.is_some())
+            .field("replaceable_paths", &self.replaceable_paths)
             .finish()
     }
 }
@@ -95,6 +101,18 @@ pub fn build_subtitle_path(
     };
 
     parent.join(format!("{stem}.{suffix}.{format}"))
+}
+
+/// The refusal for a download whose destination holds a subtitle Scryer did
+/// not download.
+pub(crate) fn existing_subtitle_refusal(dest: &Path) -> AppError {
+    AppError::validation_refused(
+        crate::error_reasons::subtitles::EXISTING_SUBTITLE_NOT_DOWNLOADED,
+        format!(
+            "a subtitle Scryer did not download already exists at {}",
+            dest.display()
+        ),
+    )
 }
 
 /// Download a subtitle from a provider and save it to disk.
@@ -175,8 +193,31 @@ pub async fn download_and_save_staged(
     language: &str,
     forced: bool,
     hearing_impaired: bool,
-    selection: SubtitleDownloadSelection,
+    mut selection: SubtitleDownloadSelection,
 ) -> Result<(PathBuf, SubtitleFile), SubtitleDownloadFailure> {
+    let replaceable_paths = std::mem::take(&mut selection.replaceable_paths);
+    let (language, file) =
+        fetch_subtitle_file(provider, provider_file_id, language, selection).await?;
+    save_subtitle_file(
+        provider,
+        video_path,
+        &language,
+        forced,
+        hearing_impaired,
+        file,
+        &replaceable_paths,
+    )
+    .map_err(SubtitleDownloadFailure::at(SubtitleDownloadStage::Save))
+}
+
+/// Download a subtitle and make it a supported UTF-8 subtitle file, without
+/// writing it anywhere. Returns the normalized language code with the file.
+pub(crate) async fn fetch_subtitle_file(
+    provider: &dyn SubtitleProvider,
+    provider_file_id: &str,
+    language: &str,
+    selection: SubtitleDownloadSelection,
+) -> Result<(String, SubtitleFile), SubtitleDownloadFailure> {
     let language = normalize_language(language)
         .map_err(SubtitleDownloadFailure::at(SubtitleDownloadStage::Save))?;
     let downloaded = provider
@@ -203,15 +244,16 @@ pub async fn download_and_save_staged(
     validate_format(&file.format).map_err(SubtitleDownloadFailure::at(
         SubtitleDownloadStage::Extraction,
     ))?;
-    save_subtitle_file(
-        provider,
-        video_path,
-        &language,
-        forced,
-        hearing_impaired,
-        file,
-    )
-    .map_err(SubtitleDownloadFailure::at(SubtitleDownloadStage::Save))
+    let mut file = file;
+    if let Some(utf8) = utf8_subtitle_content(&file.format, &language, &file.content) {
+        tracing::debug!(
+            language = %language,
+            format = %file.format,
+            "converted downloaded subtitle to UTF-8"
+        );
+        file.content = utf8;
+    }
+    Ok((language, file))
 }
 
 fn save_subtitle_file(
@@ -221,6 +263,7 @@ fn save_subtitle_file(
     forced: bool,
     hearing_impaired: bool,
     file: SubtitleFile,
+    replaceable_paths: &[PathBuf],
 ) -> AppResult<(PathBuf, SubtitleFile)> {
     let dest = build_subtitle_path(video_path, language, &file.format, forced, hearing_impaired);
 
@@ -235,8 +278,19 @@ fn save_subtitle_file(
             })?;
     }
 
-    disk.write_blocking(&dest, &file.content, Replace::Allowed, Access::Default)
+    // Only a subtitle Scryer downloaded is overwritten. Anything else at the
+    // destination (the operator's own file, one another tool wrote) is kept,
+    // and the write is refused instead.
+    let replace = if replaceable_paths.iter().any(|path| path == &dest) {
+        Replace::Allowed
+    } else {
+        Replace::Never
+    };
+    disk.write_blocking(&dest, &file.content, replace, Access::Default)
         .map_err(|e| {
+            if e.reason() == crate::disk::reason::DISK_DESTINATION_EXISTS {
+                return existing_subtitle_refusal(&dest);
+            }
             AppError::Repository(format!(
                 "cannot write subtitle file {}: {e}",
                 dest.display()
@@ -320,6 +374,106 @@ mod tests {
         );
         assert_eq!(file.format, "ass");
         assert_eq!(std::fs::read(dest).unwrap(), subtitle_content);
+    }
+
+    #[cfg(feature = "runtime-archives")]
+    fn srt_provider(content: &[u8]) -> StaticProvider {
+        StaticProvider {
+            content: content.to_vec(),
+            format: "srt".to_string(),
+            filename: Some("release.srt".to_string()),
+            content_type: Some("application/x-subrip".to_string()),
+        }
+    }
+
+    #[cfg(feature = "runtime-archives")]
+    const NEW_SRT: &[u8] = b"1\n00:00:01,000 --> 00:00:02,000\nNew line\n";
+
+    #[cfg(feature = "runtime-archives")]
+    #[tokio::test]
+    async fn download_refuses_to_overwrite_a_subtitle_scryer_did_not_download() {
+        let temp = tempfile::tempdir().unwrap();
+        let video_path = temp.path().join("Fixture Movie.mkv");
+        std::fs::write(&video_path, b"fake video").unwrap();
+        let operator_file = temp.path().join("Fixture Movie.eng.srt");
+        std::fs::write(&operator_file, b"operator subtitle").unwrap();
+        let neighbour = temp.path().join("Fixture Movie.fra.srt");
+        std::fs::write(&neighbour, b"neighbour subtitle").unwrap();
+
+        let failure = download_and_save_staged(
+            &srt_provider(NEW_SRT),
+            "provider-file",
+            &video_path,
+            "eng",
+            false,
+            false,
+            SubtitleDownloadSelection::default(),
+        )
+        .await
+        .unwrap_err();
+
+        assert_eq!(failure.stage, SubtitleDownloadStage::Save);
+        assert_eq!(
+            failure.error.validation_reason(),
+            Some(crate::error_reasons::subtitles::EXISTING_SUBTITLE_NOT_DOWNLOADED)
+        );
+        assert_eq!(std::fs::read(&operator_file).unwrap(), b"operator subtitle");
+        assert_eq!(std::fs::read(&neighbour).unwrap(), b"neighbour subtitle");
+        assert_eq!(std::fs::read(&video_path).unwrap(), b"fake video");
+    }
+
+    #[cfg(feature = "runtime-archives")]
+    #[tokio::test]
+    async fn download_overwrites_a_subtitle_scryer_downloaded() {
+        let temp = tempfile::tempdir().unwrap();
+        let video_path = temp.path().join("Fixture Movie.mkv");
+        std::fs::write(&video_path, b"fake video").unwrap();
+        let earlier_download = temp.path().join("Fixture Movie.eng.srt");
+        std::fs::write(&earlier_download, b"earlier download").unwrap();
+        let neighbour = temp.path().join("Fixture Movie.fra.srt");
+        std::fs::write(&neighbour, b"neighbour subtitle").unwrap();
+
+        let (dest, _) = download_and_save_staged(
+            &srt_provider(NEW_SRT),
+            "provider-file",
+            &video_path,
+            "eng",
+            false,
+            false,
+            SubtitleDownloadSelection {
+                replaceable_paths: vec![earlier_download.clone()],
+                ..SubtitleDownloadSelection::default()
+            },
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(dest, earlier_download);
+        assert_eq!(std::fs::read(&dest).unwrap(), NEW_SRT);
+        assert_eq!(std::fs::read(&neighbour).unwrap(), b"neighbour subtitle");
+    }
+
+    #[cfg(all(feature = "runtime-archives", feature = "runtime-media-analysis"))]
+    #[tokio::test]
+    async fn download_saves_legacy_code_page_subtitle_as_utf8() {
+        let text = "1\n00:00:01,000 --> 00:00:02,000\nПривет, как у тебя дела сегодня? Всё хорошо, спасибо.\n\n2\n00:00:03,000 --> 00:00:04,000\nМы встретимся завтра вечером у старого моста.\n";
+        let (bytes, _, _) = encoding_rs::WINDOWS_1251.encode(text);
+        let temp = tempfile::tempdir().unwrap();
+        let video_path = temp.path().join("Fixture Movie.mkv");
+        std::fs::write(&video_path, b"fake video").unwrap();
+
+        let (dest, _) = download_and_save(
+            &srt_provider(&bytes),
+            "provider-file",
+            &video_path,
+            "rus",
+            false,
+            false,
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(std::fs::read_to_string(dest).unwrap(), text);
     }
 
     #[test]

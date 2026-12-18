@@ -849,12 +849,12 @@ pub use ports::{
     STALLED_IMPORT_PASSES_TRACKED_STATE_REASON, ScopeCoverageRow, ScopeIndexerCoverageRepository,
     SeedingProfileRepository, SettingsRepository, ShowRepository, SrrdbFilenameLookup, SrrdbOutage,
     StagedMediaRequestMetadata, StagedNzbStore, SubtitleDownloadRepository, SubtitlePluginProvider,
-    SubtitleProviderClient, SubtitleProviderConfigRepository, SystemInfoProvider,
-    TitleCatalogMatch, TitleHistoryTitleScope, TitleImageProcessor, TitleImageRepository,
-    TitleListProjection, TitleNameBucketQuery, TitleNameCandidate, TitleRepository,
-    TitleRowProjection, TitleSqlPredicate, TotpRepository, UserExternalAccountRepository,
-    UserRepository, VerifiedExternalIdentity, WebauthnRepository, WorkflowOperationInfo,
-    WorkflowOperationRepository, disc_download_held,
+    SubtitleProviderClient, SubtitleProviderConfigRepository, SubtitleWantedRepository,
+    SystemInfoProvider, TitleCatalogMatch, TitleHistoryTitleScope, TitleImageProcessor,
+    TitleImageRepository, TitleListProjection, TitleNameBucketQuery, TitleNameCandidate,
+    TitleRepository, TitleRowProjection, TitleSqlPredicate, TotpRepository,
+    UserExternalAccountRepository, UserRepository, VerifiedExternalIdentity, WebauthnRepository,
+    WorkflowOperationInfo, WorkflowOperationRepository, disc_download_held,
 };
 pub use ports::{
     AudienceFavorite, AudienceFavoriteAccount, AudienceFavoriteAccountRead, AudienceFavoriteRead,

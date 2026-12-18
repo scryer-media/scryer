@@ -4832,3 +4832,20 @@ kind = "sql"
 file = "postgres/migrations/0387_indexer_search_learning_usable_index.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 388
+description = "subtitle language profiles"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0388_subtitle_language_profiles.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0388_subtitle_language_profiles.sql"
+engine = "postgres"
+scope = "all"
