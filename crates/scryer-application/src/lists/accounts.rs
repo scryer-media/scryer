@@ -997,9 +997,7 @@ impl AppUseCase {
         let challenge = if protocol_provider == "mal" {
             verifier.clone()
         } else {
-            URL_SAFE_NO_PAD.encode(
-                aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, verifier.as_bytes()).as_ref(),
-            )
+            scryer_oauth::pkce::s256_challenge(&verifier)
         };
         let id = Id::new().0;
         let now = Utc::now();

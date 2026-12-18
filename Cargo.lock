@@ -5981,6 +5981,7 @@ dependencies = [
  "scryer-logging",
  "scryer-matroska-join",
  "scryer-media-types",
+ "scryer-oauth",
  "scryer-outbound-http",
  "scryer-plugin-sdk",
  "scryer-release-parser",
@@ -6618,6 +6619,22 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "scryer-oauth"
+version = "0.23.3"
+dependencies = [
+ "aws-lc-rs",
+ "base64 0.23.1",
+ "jsonwebtoken",
+ "reqwest",
+ "scryer-outbound-http",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "wiremock",
 ]
 
 [[package]]

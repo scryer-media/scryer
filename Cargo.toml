@@ -8,6 +8,7 @@ members = [
     "crates/scryer-disk",
     "crates/scryer-application",
     "crates/scryer-webauthn",
+    "crates/scryer-oauth",
     "crates/scryer-outbound-http",
     "crates/scryer-release-parser",
     "crates/scryer-image-processing",
