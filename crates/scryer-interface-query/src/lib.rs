@@ -2663,6 +2663,26 @@ impl CatalogQueries {
         Ok(from_delete_preview(preview))
     }
 
+    /// The image subtitles (PGS, VobSub) of a media file that text
+    /// subtitles can be made from: tracks of a Matroska video, `.sup` files,
+    /// and `.idx` and `.sub` pairs. Needs Manage Subtitles on its library.
+    async fn image_subtitle_sources(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Media file to read.")] media_file_id: ID,
+    ) -> GqlResult<Vec<ImageSubtitleSourcePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let options = app
+            .image_subtitle_sources(&actor, media_file_id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(options
+            .into_iter()
+            .map(ImageSubtitleSourcePayload::from_app)
+            .collect())
+    }
+
     /// Read an external subtitle's text. Needs Manage Subtitles on its library.
     async fn subtitle_preview(
         &self,

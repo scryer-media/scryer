@@ -558,7 +558,7 @@ impl AppUseCase {
         Ok(sync::SyncTargets { reference, audio })
     }
 
-    async fn manual_media_file(
+    pub(crate) async fn manual_media_file(
         &self,
         actor: &User,
         media_file_id: &str,

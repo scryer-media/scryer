@@ -56,7 +56,8 @@ const STREAM: &str = "track.stream";
 const HEADER_VOBSUB: &str = "track.idx";
 
 /// An image subtitle codec the host stages.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ImageSubtitleCodec {
     Pgs,
     Vobsub,
@@ -294,21 +295,34 @@ fn stage_sup(dir: ScratchDir, path: &Path) -> AppResult<StagedImageInput> {
     })
 }
 
+fn read_idx(idx: &Path) -> AppResult<IdxFile> {
+    let mut text = Vec::new();
+    open_read(idx)?
+        .take(MAX_IDX_BYTES + 1)
+        .read_to_end(&mut text)
+        .map_err(unreadable)?;
+    if text.len() as u64 > MAX_IDX_BYTES {
+        return Err(unreadable("the .idx file is too large"));
+    }
+    Ok(parse_idx(&text))
+}
+
+/// The VobSub streams an `.idx` file names: index and language. Blocking.
+pub fn idx_streams_blocking(idx: &Path) -> AppResult<Vec<(u8, Option<String>)>> {
+    Ok(read_idx(idx)?
+        .streams
+        .into_iter()
+        .map(|stream| (stream.index, stream.language))
+        .collect())
+}
+
 fn stage_idx_sub(
     dir: ScratchDir,
     idx: &Path,
     sub: &Path,
     stream: u8,
 ) -> AppResult<StagedImageInput> {
-    let mut text = Vec::new();
-    open_read(idx)?
-        .take(MAX_IDX_BYTES + 1)
-        .read_to_end(&mut text)
-        .map_err(|error| unreadable(error))?;
-    if text.len() as u64 > MAX_IDX_BYTES {
-        return Err(unreadable("the .idx file is too large"));
-    }
-    let index = parse_idx(&text);
+    let index = read_idx(idx)?;
     let times = index
         .streams
         .iter()

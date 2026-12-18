@@ -251,6 +251,30 @@ impl SubtitleMutations {
         Ok(crate::mappers::from_job_run(run))
     }
 
+    /// Make a text subtitle from an image subtitle of a media file, in the
+    /// background, with an installed generator plugin. The result is saved
+    /// beside the video, never over a file, and recorded as generated. Needs
+    /// Manage Subtitles on the file's library.
+    async fn start_subtitle_generation(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The media file, the image subtitle and the language.")]
+        input: crate::types::StartSubtitleGenerationInput,
+    ) -> GqlResult<crate::types::JobRunPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let run = app
+            .start_subtitle_generation(
+                &actor,
+                input.media_file_id.as_str(),
+                &input.source_id,
+                input.language,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(crate::mappers::from_job_run(run))
+    }
+
     /// Queue automatic subtitle search and download for files missing a
     /// subtitle, the ones selected or the first 1000 of the list.
     async fn start_subtitle_missing_search(
