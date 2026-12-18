@@ -1488,9 +1488,12 @@ async fn prepare_replacement_before_old_removal(
         // A title folder still a link keeps its reason, so the import waits
         // for a scan to convert it instead of retrying.
         match err.reason() {
-            Some(reason @ crate::disk::reason::DISK_LINK_NOT_FOLLOWED) => {
-                AppError::RepositoryFailed { message, reason }
-            }
+            // A destination folder that moved under the import keeps its
+            // reason, so the hold names it.
+            Some(
+                reason @ (crate::disk::reason::DISK_LINK_NOT_FOLLOWED
+                | crate::error_reasons::import::DESTINATION_PARENT_CHANGED),
+            ) => AppError::RepositoryFailed { message, reason },
             _ => AppError::Repository(message),
         }
     })?;

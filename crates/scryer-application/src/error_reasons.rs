@@ -6311,6 +6311,8 @@ pub mod import {
     pub const INCUMBENT_PLACED_BY_THIS_DOWNLOAD: &str = "IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD";
     /// An extra video beside the download's episode names no episode; it was left in the download and not imported.
     pub const UNPARSEABLE_EPISODE_MEMBER: &str = "IMPORT_UNPARSEABLE_EPISODE_MEMBER";
+    /// The destination folder no longer resolved to the folder the import approved once the file was placed, so the placed file was not catalogued and the import is retried.
+    pub const DESTINATION_PARENT_CHANGED: &str = "IMPORT_DESTINATION_PARENT_CHANGED";
     /// Preparing to replace the library file failed, so the new file was not placed and the existing file was kept.
     pub const UPGRADE_PREPARATION_FAILED: &str = "IMPORT_UPGRADE_PREPARATION_FAILED";
     /// A manual-import verdict request named more files, or more episodes for one file, than one request may carry.
@@ -6386,6 +6388,7 @@ pub mod import {
         RETRY_LIMIT_REACHED,
         INCUMBENT_PLACED_BY_THIS_DOWNLOAD,
         UNPARSEABLE_EPISODE_MEMBER,
+        DESTINATION_PARENT_CHANGED,
         UPGRADE_PREPARATION_FAILED,
         MEDIA_ROOT_REQUIRED,
         PATH_OUTSIDE_LIBRARY_ROOT,

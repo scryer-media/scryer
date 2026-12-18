@@ -15569,6 +15569,8 @@ const it: LocaleDictionary = {
     "Il disco di questo download ha già messo un file del film nella libreria, quindi non ne viene copiato nessun altro titolo. Il file della libreria viene mantenuto.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "Questo download ha già messo questo film nella libreria, quindi il titolo copiato dal suo disco non è stato importato di nuovo. Il file della libreria è stato mantenuto.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "La cartella di destinazione è cambiata mentre il file veniva collocato, quindi non è stato aggiunto alla libreria. L'importazione verrà ritentata.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Questo titolo non ha quel profilo qualità, oppure è disattivato per questo titolo.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

@@ -13811,6 +13811,8 @@ const zh_CN: LocaleDictionary = {
     "此下载的光盘已将一个电影文件放入媒体库，因此不会再从中复制其他标题。媒体库中的文件会保留。",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "此下载已将这部电影放入媒体库，因此未再次导入从其光盘复制的标题。媒体库中的文件已保留。",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "放置文件时目标文件夹发生了变化，因此该文件未加入媒体库。导入将重试。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "此作品没有该质量配置文件，或该质量配置文件已对此作品关闭。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

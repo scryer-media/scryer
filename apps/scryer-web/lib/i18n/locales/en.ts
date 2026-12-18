@@ -15067,6 +15067,8 @@ const en: LocaleDictionary = {
     "This download's disc already placed a movie file in the library, so no other title is copied from it. The library file is kept.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "This download already placed this movie in the library, so the title copied from its disc was not imported again. The library file was kept.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "The destination folder changed while the file was being placed, so the file was not added to the library. The import is retried.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "This title does not have that quality profile, or it is switched off for this title.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

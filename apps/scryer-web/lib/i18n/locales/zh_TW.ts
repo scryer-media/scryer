@@ -13844,6 +13844,8 @@ const zh_TW: LocaleDictionary = {
     "此下載的光碟已將一個電影檔案放入媒體庫，因此不會再從中複製其他標題。媒體庫中的檔案會保留。",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "此下載已將這部電影放入媒體庫，因此未再次匯入從其光碟複製的標題。媒體庫中的檔案已保留。",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "放置檔案時目標資料夾發生了變化，因此該檔案未加入媒體庫。匯入將會重試。",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "此作品沒有該品質設定檔，或該品質設定檔已對此作品關閉。",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

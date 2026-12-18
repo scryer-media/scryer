@@ -774,6 +774,45 @@ fn title_folder_refusal_needs_operator(reason: &str) -> bool {
 mod poller_tests {
     use super::*;
 
+    /// A destination folder that changed while the file was placed is an
+    /// execution failure: the import keeps its code and is retried.
+    #[test]
+    fn a_destination_folder_that_changed_during_placement_is_retried() {
+        let changed = AppError::RepositoryFailed {
+            message: "the destination folder changed".into(),
+            reason: crate::error_reasons::import::DESTINATION_PARENT_CHANGED,
+        };
+        assert_eq!(completed_import_error_skip_reason(&changed), None);
+        let result = ImportResult {
+            decision: ImportDecision::Failed,
+            skip_reason: completed_import_error_skip_reason(&changed),
+            reason_code: changed.reason().map(str::to_string),
+            import_id: "import-1".into(),
+            title_id: None,
+            source_system: None,
+            source_ref: None,
+            source_title: None,
+            source_path: "/downloads/Sample.Show.S01E01.mkv".into(),
+            dest_path: None,
+            quality: None,
+            episode_ids: Vec::new(),
+            file_size_bytes: None,
+            link_type: None,
+            error_message: Some(changed.to_string()),
+            declared_extent: None,
+            needs_reconciliation: changed.requires_manual_reconciliation(),
+            disc_copy_end: None,
+            source_cleanup_failed: false,
+            release_burned: false,
+            release_refused: false,
+            started_at: Utc::now(),
+            completed_at: Utc::now(),
+            upgrade: false,
+            upgrade_previous_path: None,
+        };
+        assert!(crate::import_workflow::completed_import_result_is_retryable(&result));
+    }
+
     #[test]
     fn only_a_folder_refusal_the_operator_must_resolve_stops_retrying() {
         use crate::error_reasons::folder_ownership as folder;

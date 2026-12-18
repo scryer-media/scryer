@@ -14977,6 +14977,8 @@ const ko: LocaleDictionary = {
     "이 다운로드의 디스크가 이미 영화 파일을 라이브러리에 넣었으므로, 다른 타이틀은 복사하지 않습니다. 라이브러리 파일은 그대로 유지됩니다.",
   "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
     "이 다운로드가 이미 이 영화를 라이브러리에 넣었으므로, 디스크에서 복사한 타이틀은 다시 가져오지 않았습니다. 라이브러리 파일은 그대로 유지되었습니다.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "파일을 배치하는 동안 대상 폴더가 바뀌어 파일이 라이브러리에 추가되지 않았습니다. 가져오기를 다시 시도합니다.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "이 타이틀에는 해당 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":

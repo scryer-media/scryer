@@ -15411,6 +15411,8 @@ const sv: LocaleDictionary = {
     "Filmen på den här skivan har Dolby Vision, men Scryer kan inte avgöra vilken ström som bär det, så skivan kopierades inte. Granska den i Manuell import.",
   "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
     "Filmen på den här skivan har Dolby Vision, och titelns omkodningsprofil skulle förlora det: den konverterar bara ljudet, eller kodar videon med inställningar som inte kan bära Dolby Vision. Välj en omkodningsprofil som kodar 10-bitars AV1 med SVT-AV1 eller libaom eller 10-bitars HEVC med x265, eller en som bara kopierar, eller granska den i manuell import.",
+  "error.reason.IMPORT_DESTINATION_PARENT_CHANGED":
+    "Målmappen ändrades medan filen placerades, så filen lades inte till i biblioteket. Importen försöks igen.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Titeln har inte den kvalitetsprofilen, eller så är den avstängd för titeln.",
   "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
