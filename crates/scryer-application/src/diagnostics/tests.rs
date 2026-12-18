@@ -668,7 +668,10 @@ async fn bundle_contains_no_canary_and_keeps_types_counts_and_correlation() {
     app.services
         .identity
         .users
-        .create(scryer_domain::User::new_admin("canary-user-delta"))
+        .create(
+            scryer_domain::User::new_admin("canary-user-delta"),
+            scryer_domain::PermissionSet::default(),
+        )
         .await
         .expect("user");
     for (key, value) in [
