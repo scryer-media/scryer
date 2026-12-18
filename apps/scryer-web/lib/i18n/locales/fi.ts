@@ -16490,6 +16490,11 @@ const fi: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "Kirjaston profiili ({{name}})",
   "subtitle.titleProfileSaveFailed": "Tekstitysprofiilia ei voitu vaihtaa.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Tämä luettelo on vanhentunut. Lataa se uudelleen.",
+  "settings.sub.upgradeEnabled": "Paranna tekstityksiä, jotka eivät vastaa täysin",
+  "settings.sub.upgradeEnabledHelp": "Hakee 12 tunnin välein uudelleen parempaa tekstitystä niille, jotka Scryer valitsi ilman täyttä vastaavuutta, ja korvaa tekstityksen vain selvästi paremmalla. Vanha tiedosto siirtyy roskakoriin; kun roskakori on pois päältä, mitään ei korvata. Itse valitsemiisi, tuomiisi tai muokkaamiisi tekstityksiin ei kosketa.",
+  "settings.sub.upgradeWindowDays": "Hae parannuksia (päivää)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Tekstityksen parannus",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Tekstitysten parannusjakson on oltava 1–30 päivää.",
 };
 
 export default fi;

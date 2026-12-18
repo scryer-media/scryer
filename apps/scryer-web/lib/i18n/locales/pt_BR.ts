@@ -16709,6 +16709,11 @@ const pt_BR: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "Perfil da biblioteca ({{name}})",
   "subtitle.titleProfileSaveFailed": "Não foi possível alterar o perfil de legendas.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Esta lista está desatualizada. Recarregue-a.",
+  "settings.sub.upgradeEnabled": "Atualizar legendas sem correspondência completa",
+  "settings.sub.upgradeEnabledHelp": "A cada 12 horas, busca de novo uma legenda melhor para as que o Scryer escolheu sem correspondência completa e só a substitui por uma claramente melhor. O arquivo antigo vai para a lixeira; com a lixeira desativada, nada é substituído. Legendas que você escolheu, importou ou editou nunca são alteradas.",
+  "settings.sub.upgradeWindowDays": "Buscar atualizações por (dias)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Atualização de legenda",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "O período de atualização de legendas deve ser entre 1 e 30 dias.",
 };
 
 export default pt_BR;

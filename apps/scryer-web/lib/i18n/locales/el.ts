@@ -16895,6 +16895,11 @@ const el: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "Προφίλ της βιβλιοθήκης ({{name}})",
   "subtitle.titleProfileSaveFailed": "Δεν ήταν δυνατή η αλλαγή του προφίλ υποτίτλων.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Αυτή η λίστα δεν είναι ενημερωμένη. Φορτώστε την ξανά.",
+  "settings.sub.upgradeEnabled": "Αναβάθμιση υποτίτλων χωρίς πλήρη αντιστοίχιση",
+  "settings.sub.upgradeEnabledHelp": "Κάθε 12 ώρες αναζητά ξανά καλύτερο υπότιτλο για όσους επέλεξε το Scryer χωρίς πλήρη αντιστοίχιση και τον αντικαθιστά μόνο με σαφώς καλύτερο. Το παλιό αρχείο πηγαίνει στον κάδο ανακύκλωσης· με τον κάδο απενεργοποιημένο δεν αντικαθίσταται τίποτα. Υπότιτλοι που επιλέξατε, εισαγάγατε ή επεξεργαστήκατε δεν αγγίζονται ποτέ.",
+  "settings.sub.upgradeWindowDays": "Αναζήτηση αναβαθμίσεων για (ημέρες)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Αναβάθμιση υποτίτλου",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Το διάστημα αναβάθμισης υποτίτλων πρέπει να είναι από 1 έως 30 ημέρες.",
 };
 
 export default el;

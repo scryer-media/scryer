@@ -16129,6 +16129,11 @@ const ko: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "라이브러리 프로필 ({{name}})",
   "subtitle.titleProfileSaveFailed": "자막 프로필을 변경하지 못했습니다.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "이 목록은 오래되었습니다. 다시 불러오세요.",
+  "settings.sub.upgradeEnabled": "완전히 일치하지 않는 자막 업그레이드",
+  "settings.sub.upgradeEnabledHelp": "Scryer가 완전 일치 없이 선택한 자막에 대해 12시간마다 더 나은 자막을 다시 검색하고, 확실히 더 나은 자막으로만 교체합니다. 이전 파일은 휴지통으로 이동하며, 휴지통이 꺼져 있으면 아무것도 교체하지 않습니다. 직접 선택하거나 가져오거나 편집한 자막은 절대 건드리지 않습니다.",
+  "settings.sub.upgradeWindowDays": "업그레이드 검색 기간 (일)",
+  "settings.recycleBinReasonSubtitleUpgrade": "자막 업그레이드",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "자막 업그레이드 기간은 1일에서 30일 사이여야 합니다.",
 };
 
 export default ko;

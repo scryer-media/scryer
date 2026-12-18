@@ -16575,6 +16575,11 @@ const sv: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "Bibliotekets profil ({{name}})",
   "subtitle.titleProfileSaveFailed": "Det gick inte att ändra undertextprofilen.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Listan är inaktuell. Läs in den igen.",
+  "settings.sub.upgradeEnabled": "Uppgradera undertexter utan fullständig matchning",
+  "settings.sub.upgradeEnabledHelp": "Var 12:e timme söker Scryer på nytt efter en bättre undertext för dem som valdes utan fullständig matchning och ersätter den bara med en tydligt bättre. Den gamla filen flyttas till papperskorgen; är papperskorgen avstängd ersätts ingenting. Undertexter du själv har valt, importerat eller redigerat rörs aldrig.",
+  "settings.sub.upgradeWindowDays": "Sök efter uppgraderingar i (dagar)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Uppgradering av undertext",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Perioden för uppgradering av undertexter måste vara mellan 1 och 30 dagar.",
 };
 
 export default sv;

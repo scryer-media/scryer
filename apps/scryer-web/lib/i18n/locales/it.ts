@@ -16751,6 +16751,11 @@ const it: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "Profilo della libreria ({{name}})",
   "subtitle.titleProfileSaveFailed": "Impossibile cambiare il profilo sottotitoli.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Questo elenco non è aggiornato. Ricaricalo.",
+  "settings.sub.upgradeEnabled": "Migliora i sottotitoli senza corrispondenza completa",
+  "settings.sub.upgradeEnabledHelp": "Ogni 12 ore cerca di nuovo un sottotitolo migliore per quelli scelti da Scryer senza corrispondenza completa e lo sostituisce solo con uno nettamente migliore. Il vecchio file va nel cestino; con il cestino disattivato non viene sostituito nulla. I sottotitoli che hai scelto, importato o modificato non vengono mai toccati.",
+  "settings.sub.upgradeWindowDays": "Cerca miglioramenti per (giorni)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Miglioramento sottotitolo",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Il periodo di miglioramento dei sottotitoli deve essere compreso tra 1 e 30 giorni.",
 };
 
 export default it;

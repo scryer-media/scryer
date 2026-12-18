@@ -16561,6 +16561,11 @@ const uk: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "Профіль бібліотеки ({{name}})",
   "subtitle.titleProfileSaveFailed": "Не вдалося змінити профіль субтитрів.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Цей список застарів. Завантажте його знову.",
+  "settings.sub.upgradeEnabled": "Покращувати субтитри без повного збігу",
+  "settings.sub.upgradeEnabledHelp": "Кожні 12 годин знову шукає кращі субтитри для тих, що Scryer вибрав без повного збігу, і замінює їх лише явно кращими. Старий файл переміщується до кошика; коли кошик вимкнено, нічого не замінюється. Субтитри, які ви вибрали, імпортували або відредагували самі, ніколи не змінюються.",
+  "settings.sub.upgradeWindowDays": "Шукати покращення протягом (днів)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Покращення субтитрів",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Період покращення субтитрів має становити від 1 до 30 днів.",
 };
 
 export default uk;

@@ -16557,6 +16557,11 @@ const hu: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "A könyvtár profilja ({{name}})",
   "subtitle.titleProfileSaveFailed": "A feliratprofilt nem sikerült módosítani.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Ez a lista elavult. Töltse be újra.",
+  "settings.sub.upgradeEnabled": "Nem teljes egyezésű feliratok javítása",
+  "settings.sub.upgradeEnabledHelp": "12 óránként újra keres jobb feliratot azokhoz, amelyeket a Scryer teljes egyezés nélkül választott, és csak egyértelműen jobbra cseréli. A régi fájl a lomtárba kerül; kikapcsolt lomtárral semmi nem cserélődik. Az Ön által választott, importált vagy szerkesztett feliratokhoz soha nem nyúl.",
+  "settings.sub.upgradeWindowDays": "Javítások keresése ennyi ideig (nap)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Feliratjavítás",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "A feliratjavítási időszaknak 1 és 30 nap között kell lennie.",
 };
 
 export default hu;

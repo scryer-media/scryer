@@ -16599,6 +16599,11 @@ const nl: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "Profiel van de bibliotheek ({{name}})",
   "subtitle.titleProfileSaveFailed": "Het ondertitelprofiel kon niet worden gewijzigd.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Deze lijst is verouderd. Laad hem opnieuw.",
+  "settings.sub.upgradeEnabled": "Ondertitels zonder volledige match verbeteren",
+  "settings.sub.upgradeEnabledHelp": "Zoekt elke 12 uur opnieuw naar een betere ondertitel voor ondertitels die Scryer zonder volledige match koos, en vervangt die alleen door een duidelijk betere. Het oude bestand gaat naar de prullenbak; staat die uit, dan wordt niets vervangen. Ondertitels die je zelf koos, importeerde of bewerkte, worden nooit aangeraakt.",
+  "settings.sub.upgradeWindowDays": "Zoeken naar verbeteringen gedurende (dagen)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Ondertitel-upgrade",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "De periode voor ondertitel-upgrades moet tussen 1 en 30 dagen liggen.",
 };
 
 export default nl;

@@ -16551,6 +16551,11 @@ const nb: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "Bibliotekets profil ({{name}})",
   "subtitle.titleProfileSaveFailed": "Kunne ikke endre undertekstprofilen.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Denne listen er utdatert. Last den inn på nytt.",
+  "settings.sub.upgradeEnabled": "Oppgrader undertekster uten fullt treff",
+  "settings.sub.upgradeEnabledHelp": "Hver 12. time søker Scryer på nytt etter en bedre undertekst enn en den valgte uten fullt treff, og erstatter den bare med en tydelig bedre. Den gamle filen flyttes til papirkurven; er papirkurven slått av, erstattes ingenting. Undertekster du selv har valgt, importert eller redigert, røres aldri.",
+  "settings.sub.upgradeWindowDays": "Søk etter oppgraderinger i (dager)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Oppgradering av undertekst",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Perioden for oppgradering av undertekster må være mellom 1 og 30 dager.",
 };
 
 export default nb;

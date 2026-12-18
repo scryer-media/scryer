@@ -14878,6 +14878,11 @@ const zh_CN: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "媒体库的配置 ({{name}})",
   "subtitle.titleProfileSaveFailed": "无法更改字幕配置。",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "此列表已过期，请重新加载。",
+  "settings.sub.upgradeEnabled": "升级不完全匹配的字幕",
+  "settings.sub.upgradeEnabledHelp": "每 12 小时为 Scryer 在不完全匹配时选择的字幕重新搜索更好的字幕，只有找到明显更好的字幕时才替换。旧文件会移入回收站；回收站关闭时不会替换任何内容。您手动选择、导入或编辑过的字幕永远不会被改动。",
+  "settings.sub.upgradeWindowDays": "搜索升级的天数",
+  "settings.recycleBinReasonSubtitleUpgrade": "字幕升级",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "字幕升级期限必须在 1 到 30 天之间。",
 };
 
 export default zh_CN;

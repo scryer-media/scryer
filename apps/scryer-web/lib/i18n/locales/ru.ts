@@ -16692,6 +16692,11 @@ const ru: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "Профиль библиотеки ({{name}})",
   "subtitle.titleProfileSaveFailed": "Не удалось изменить профиль субтитров.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Этот список устарел. Загрузите его заново.",
+  "settings.sub.upgradeEnabled": "Улучшать субтитры без полного совпадения",
+  "settings.sub.upgradeEnabledHelp": "Каждые 12 часов заново ищет лучшие субтитры для тех, что Scryer выбрал без полного совпадения, и заменяет их только явно лучшими. Старый файл отправляется в корзину; при выключенной корзине ничего не заменяется. Субтитры, которые вы выбрали, импортировали или отредактировали сами, никогда не затрагиваются.",
+  "settings.sub.upgradeWindowDays": "Искать улучшения в течение (дней)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Улучшение субтитров",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Период улучшения субтитров должен составлять от 1 до 30 дней.",
 };
 
 export default ru;

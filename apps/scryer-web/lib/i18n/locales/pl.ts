@@ -16661,6 +16661,11 @@ const pl: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "Profil biblioteki ({{name}})",
   "subtitle.titleProfileSaveFailed": "Nie udało się zmienić profilu napisów.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Ta lista jest nieaktualna. Wczytaj ją ponownie.",
+  "settings.sub.upgradeEnabled": "Ulepszaj napisy bez pełnego dopasowania",
+  "settings.sub.upgradeEnabledHelp": "Co 12 godzin ponownie szuka lepszych napisów dla tych, które Scryer wybrał bez pełnego dopasowania, i zastępuje je tylko wyraźnie lepszymi. Stary plik trafia do kosza; przy wyłączonym koszu nic nie jest zastępowane. Napisy wybrane, zaimportowane lub edytowane przez Ciebie nigdy nie są zmieniane.",
+  "settings.sub.upgradeWindowDays": "Szukaj ulepszeń przez (dni)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Ulepszenie napisów",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Okres ulepszania napisów musi wynosić od 1 do 30 dni.",
 };
 
 export default pl;

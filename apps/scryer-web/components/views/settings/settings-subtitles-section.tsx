@@ -428,6 +428,34 @@ export function SettingsSubtitlesSection({
               {t("settings.sub.countImageSubtitlesHelp")}
             </p>
           </div>
+          <div className="space-y-1">
+            <Toggle
+              id="settings-subtitles-upgrade-enabled"
+              checked={settings.upgradeEnabled}
+              onChange={(v) => update({ upgradeEnabled: v })}
+              label={t("settings.sub.upgradeEnabled")}
+              disabled={disabled}
+            />
+            <p className={`text-xs ${SUBTITLES_MUTED_CLASS}`}>
+              {t("settings.sub.upgradeEnabledHelp")}
+            </p>
+          </div>
+          {settings.upgradeEnabled ? (
+            <div className="space-y-1">
+              <Label className={SUBTITLES_LABEL_CLASS}>
+                {t("settings.sub.upgradeWindowDays")}
+              </Label>
+              <BlurIntegerInput
+                id="settings-subtitles-upgrade-window-days"
+                value={settings.upgradeWindowDays}
+                onCommit={(v) =>
+                  update({ upgradeWindowDays: Math.min(30, Math.max(1, v)) })
+                }
+                max={30}
+                disabled={disabled}
+              />
+            </div>
+          ) : null}
         </div>
       </div>
 

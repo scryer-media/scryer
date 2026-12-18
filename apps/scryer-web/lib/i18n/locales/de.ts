@@ -16750,6 +16750,11 @@ const de: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "Profil der Bibliothek ({{name}})",
   "subtitle.titleProfileSaveFailed": "Das Untertitelprofil konnte nicht geändert werden.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Diese Liste ist veraltet. Lade sie neu.",
+  "settings.sub.upgradeEnabled": "Untertitel ohne vollständige Übereinstimmung verbessern",
+  "settings.sub.upgradeEnabledHelp": "Sucht alle 12 Stunden erneut nach einem besseren Untertitel für einen, den Scryer ohne vollständige Übereinstimmung gewählt hat, und ersetzt ihn nur durch einen deutlich besseren. Die alte Datei kommt in den Papierkorb; ist er aus, wird nichts ersetzt. Selbst gewählte, importierte oder bearbeitete Untertitel bleiben unberührt.",
+  "settings.sub.upgradeWindowDays": "Nach Verbesserungen suchen für (Tage)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Untertitel-Upgrade",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Der Zeitraum für Untertitel-Upgrades muss zwischen 1 und 30 Tagen liegen.",
 };
 
 export default de;

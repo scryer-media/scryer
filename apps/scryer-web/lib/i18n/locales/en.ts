@@ -16219,6 +16219,11 @@ const en: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "Library's profile ({{name}})",
   "subtitle.titleProfileSaveFailed": "Could not change the subtitle profile.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "This list is out of date. Reload it.",
+  "settings.sub.upgradeEnabled": "Upgrade subtitles that are not a full match",
+  "settings.sub.upgradeEnabledHelp": "Every 12 hours, searches again for a subtitle Scryer chose below a full match and replaces it only with a clearly better one. The old file goes to the recycle bin; with the bin off nothing is replaced. Subtitles you picked, imported or edited are never touched.",
+  "settings.sub.upgradeWindowDays": "Search for upgrades for (days)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Subtitle upgrade",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "The subtitle upgrade window must be between 1 and 30 days.",
 };
 
 export default en;

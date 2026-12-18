@@ -41,6 +41,8 @@ export type SubtitleSettings = {
   includeAiTranslated: boolean;
   includeMachineTranslated: boolean;
   countEmbeddedImageSubtitles: boolean;
+  upgradeEnabled: boolean;
+  upgradeWindowDays: number;
   syncEnabled: boolean;
   syncThresholdSeries: number;
   syncThresholdMovie: number;

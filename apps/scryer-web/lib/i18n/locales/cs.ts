@@ -16322,6 +16322,11 @@ const cs: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "Profil knihovny ({{name}})",
   "subtitle.titleProfileSaveFailed": "Profil titulků se nepodařilo změnit.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Tento seznam je zastaralý. Načtěte ho znovu.",
+  "settings.sub.upgradeEnabled": "Vylepšovat titulky bez plné shody",
+  "settings.sub.upgradeEnabledHelp": "Každých 12 hodin znovu hledá lepší titulky za ty, které Scryer vybral bez plné shody, a nahradí je jen zřetelně lepšími. Starý soubor jde do koše; s vypnutým košem se nic nenahrazuje. Titulky, které jste vybrali, importovali nebo upravili, se nikdy nemění.",
+  "settings.sub.upgradeWindowDays": "Hledat vylepšení po dobu (dny)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Vylepšení titulků",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Období pro vylepšení titulků musí být 1 až 30 dní.",
 };
 
 export default cs;

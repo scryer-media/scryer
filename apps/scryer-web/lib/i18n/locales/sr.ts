@@ -16538,6 +16538,11 @@ const sr: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "Профил библиотеке ({{name}})",
   "subtitle.titleProfileSaveFailed": "Профил титлова није могао да се промени.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Ова листа је застарела. Учитајте је поново.",
+  "settings.sub.upgradeEnabled": "Надогради титлове без потпуног подударања",
+  "settings.sub.upgradeEnabledHelp": "На сваких 12 сати поново тражи бољи титл за оне које је Scryer изабрао без потпуног подударања и замењује га само јасно бољим. Стара датотека иде у корпу за отпатке; када је корпа искључена, ништа се не замењује. Титлови које сте сами изабрали, увезли или изменили никада се не диразу.",
+  "settings.sub.upgradeWindowDays": "Тражи надоградње током (дана)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Надоградња титла",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Период надоградње титлова мора бити између 1 и 30 дана.",
 };
 
 export default sr;

@@ -16852,6 +16852,11 @@ const ro: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "Profilul bibliotecii ({{name}})",
   "subtitle.titleProfileSaveFailed": "Profilul de subtitrări nu a putut fi schimbat.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Această listă nu mai este actuală. Reîncarc-o.",
+  "settings.sub.upgradeEnabled": "Îmbunătățește subtitrările fără potrivire completă",
+  "settings.sub.upgradeEnabledHelp": "La fiecare 12 ore caută din nou o subtitrare mai bună pentru cele alese de Scryer fără potrivire completă și o înlocuiește doar cu una clar mai bună. Fișierul vechi merge în coșul de reciclare; cu coșul dezactivat nu se înlocuiește nimic. Subtitrările alese, importate sau editate de tine nu sunt atinse niciodată.",
+  "settings.sub.upgradeWindowDays": "Caută îmbunătățiri timp de (zile)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Îmbunătățire subtitrare",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Perioada de îmbunătățire a subtitrărilor trebuie să fie între 1 și 30 de zile.",
 };
 
 export default ro;

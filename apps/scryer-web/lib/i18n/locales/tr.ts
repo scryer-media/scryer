@@ -16270,6 +16270,11 @@ const tr: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "Kütüphanenin profili ({{name}})",
   "subtitle.titleProfileSaveFailed": "Altyazı profili değiştirilemedi.",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Bu liste güncel değil. Yeniden yükleyin.",
+  "settings.sub.upgradeEnabled": "Tam eşleşmeyen altyazıları yükselt",
+  "settings.sub.upgradeEnabledHelp": "Scryer'ın tam eşleşme olmadan seçtiği altyazılar için 12 saatte bir yeniden daha iyisini arar ve yalnızca açıkça daha iyi bir altyazıyla değiştirir. Eski dosya geri dönüşüm kutusuna gider; kutu kapalıyken hiçbir şey değiştirilmez. Sizin seçtiğiniz, içe aktardığınız veya düzenlediğiniz altyazılara asla dokunulmaz.",
+  "settings.sub.upgradeWindowDays": "Yükseltme arama süresi (gün)",
+  "settings.recycleBinReasonSubtitleUpgrade": "Altyazı yükseltmesi",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Altyazı yükseltme süresi 1 ile 30 gün arasında olmalıdır.",
 };
 
 export default tr;

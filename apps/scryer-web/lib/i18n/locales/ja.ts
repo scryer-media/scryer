@@ -16526,6 +16526,11 @@ const ja: LocaleDictionary = {
   "subtitle.titleProfileFromLibraryNamed": "ライブラリのプロファイル ({{name}})",
   "subtitle.titleProfileSaveFailed": "字幕プロファイルを変更できませんでした。",
   "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "このリストは古くなっています。再読み込みしてください。",
+  "settings.sub.upgradeEnabled": "完全一致でない字幕をアップグレード",
+  "settings.sub.upgradeEnabledHelp": "Scryer が完全一致でないまま選んだ字幕について、12 時間ごとにより良い字幕を再検索し、明らかに良いものが見つかった場合にのみ置き換えます。古いファイルはごみ箱に移動します。ごみ箱が無効の場合は何も置き換えません。手動で選んだ字幕、インポートした字幕、編集した字幕には一切触れません。",
+  "settings.sub.upgradeWindowDays": "アップグレードを検索する期間 (日)",
+  "settings.recycleBinReasonSubtitleUpgrade": "字幕のアップグレード",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "字幕のアップグレード期間は 1〜30 日の範囲で指定してください。",
 };
 
 export default ja;

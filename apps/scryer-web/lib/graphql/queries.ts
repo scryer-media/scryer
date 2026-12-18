@@ -992,6 +992,8 @@ export const SUBTITLE_SETTINGS_FIELDS = `
     includeAiTranslated
     includeMachineTranslated
     countEmbeddedImageSubtitles
+    upgradeEnabled
+    upgradeWindowDays
     syncEnabled
     syncThresholdSeries
     syncThresholdMovie
