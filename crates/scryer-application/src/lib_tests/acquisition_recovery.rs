@@ -18725,7 +18725,7 @@ async fn a_system_lifecycle_search_stores_no_actor_id_and_still_recovers() {
         wanted_item_id: None,
         profile_slot: None,
     };
-    app.start_lifecycle_acquisition_search_job(&User::system_execution_actor(), request, receipt)
+    app.start_lifecycle_acquisition_search_job(&crate::identity::scryer_caller(), request, receipt)
         .await
         .expect("the system actor dispatches a lifecycle Search");
     let view =
@@ -19160,7 +19160,7 @@ async fn an_operator_automatic_title_search_records_the_operator_on_its_grabs() 
 #[tokio::test]
 async fn a_search_run_as_the_system_execution_actor_still_grabs_and_records_the_system() {
     let (app, title, download_client) = seed_grabbing_season_pack_fixture().await;
-    let system = User::system_execution_actor();
+    let system = crate::identity::scryer_caller();
 
     let run = app
         .start_acquisition_search_job(

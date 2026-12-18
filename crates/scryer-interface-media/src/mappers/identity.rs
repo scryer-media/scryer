@@ -20,13 +20,13 @@ pub fn from_user_with_auth_factor_status(
     } = user;
 
     let app_permissions = authorization
-        .app
+        .app_permissions()
         .to_permissions()
         .into_iter()
         .map(AppPermissionValue::from_domain)
         .collect();
     let mut library_permissions = authorization
-        .libraries
+        .into_named_library_permissions()
         .into_iter()
         .map(
             |(library_id, permissions)| UserLibraryPermissionGrantPayload {

@@ -5,7 +5,7 @@ use crate::api_keys::{
 };
 use crate::error_reasons::indexer_clients as reasons;
 use crate::{AppError, AppResult, AppUseCase};
-use scryer_domain::{AppPermissionMask, User};
+use scryer_domain::User;
 
 pub const INDEXER_CLIENT_KEY_PREFIX: &str = "sck";
 const KEY_DOMAIN: &str = "indexer-client-key";
@@ -93,12 +93,9 @@ impl AppUseCase {
                 "Sign in to manage indexer clients; the local network login bypass and API keys cannot manage them",
             ));
         }
-        if !self
-            .authorization_for_actor(actor)
-            .await?
-            .app
-            .contains(AppPermissionMask::ALL)
-        {
+        if !crate::authorization::holds_every_app_permission(
+            &self.authorization_for_actor(actor).await?,
+        ) {
             return Err(AppError::unauthorized_reason(
                 reasons::ALL_PERMISSIONS_REQUIRED,
                 "Every application permission is required for indexer client management",
@@ -111,6 +108,7 @@ impl AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use scryer_domain::AppPermissionMask;
 
     #[tokio::test]
     async fn client_management_rejects_bypass_and_any_missing_permission() {

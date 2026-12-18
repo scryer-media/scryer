@@ -2658,7 +2658,7 @@ async fn a_move_the_system_actor_starts_stores_no_user_id() {
             &[("System.Subject.2018.mkv", 1024)],
         )
         .await;
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let request = RootMovePreviewRequest {
         title_ids: vec![title.id.clone()],
         destination: DestinationRequest::to_root(fixture.root_b_id.clone()),

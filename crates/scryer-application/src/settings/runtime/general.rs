@@ -399,8 +399,7 @@ impl AppUseCase {
         Ok(InstanceFeatures {
             api_explorer_enabled: actor
                 .authorization
-                .app
-                .contains(scryer_domain::AppPermissionMask::MANAGE_SYSTEM_SETTINGS)
+                .has_app_permission(scryer_domain::AppPermission::ManageSystemSettings)
                 && self.api_explorer_enabled().await?,
             experimental_features_enabled: self.experimental_features_enabled().await?,
             personalized_discovery_enabled: self.personalized_discovery_enabled().await?,

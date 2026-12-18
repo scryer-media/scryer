@@ -58,7 +58,7 @@ impl AppUseCase {
             installation.revision += 1;
             installation.last_updated = Utc::now();
             let engine = self.prospective_engine(&retired, &[]).await?;
-            let actor = User::system_execution_actor();
+            let actor = crate::identity::scryer_caller();
             let history = history_for(&retired, "builtin_policy_updated", &actor.id);
             if !self
                 .services
@@ -117,7 +117,7 @@ impl AppUseCase {
         )?);
 
         let engine = self.prospective_engine(&changed, &[]).await?;
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         let mut history = history_for(&changed, "builtin_trash_seeded", &actor.id);
         for change in &mut history {
             if adopted_ids.contains(change.rule_set_id.as_str()) {

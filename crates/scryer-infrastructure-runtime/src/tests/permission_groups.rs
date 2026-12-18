@@ -669,3 +669,105 @@ async fn creating_a_user_fails_as_a_whole_when_its_permissions_cannot_be_written
             .is_none()
     );
 }
+
+/// A change that would leave everything as it is writes nothing and
+/// reports nobody as affected; one that changes something reports exactly
+/// who it changed.
+#[tokio::test]
+async fn unchanged_access_changes_affect_nobody() {
+    let (_temp, _services, store) = group_store().await;
+    let ada = seed_user(&store, "unchanged-ada").await;
+    let bo = seed_user(&store, "unchanged-bo").await;
+    let apply = |change: AccessChange| {
+        let store = &store;
+        async move {
+            store
+                .apply_access_change(change, allow_all())
+                .await
+                .expect("apply change")
+                .affected_user_ids
+        }
+    };
+    let lists = PermissionSet {
+        app: AppPermissionMask::MANAGE_LISTS,
+        ..PermissionSet::default()
+    };
+    let set_lists = || AccessChange::SetUserPermissions {
+        user_id: ada.id.clone(),
+        permissions: lists.clone(),
+    };
+    assert_eq!(apply(set_lists()).await, vec![ada.id.clone()]);
+    assert!(apply(set_lists()).await.is_empty());
+    assert!(
+        apply(AccessChange::SetUserAppPermissions {
+            user_id: ada.id.clone(),
+            permissions: AppPermissionMask::MANAGE_LISTS,
+        })
+        .await
+        .is_empty()
+    );
+    assert!(
+        apply(AccessChange::SetUserPermissions {
+            user_id: bo.id.clone(),
+            permissions: PermissionSet::default(),
+        })
+        .await
+        .is_empty(),
+        "an empty set for a user holding nothing changes nothing"
+    );
+
+    let viewers = group(
+        "Unchanged viewers",
+        AppPermissionMask::NONE,
+        LibraryPermissionMask::from_permissions([scryer_domain::LibraryPermission::View]),
+        &[],
+    );
+    let group_id = create_group(&store, viewers.clone()).await;
+    assert_eq!(
+        apply(AccessChange::AddGroupMembers {
+            group_id: group_id.clone(),
+            user_ids: vec![ada.id.clone()],
+        })
+        .await,
+        vec![ada.id.clone()]
+    );
+    assert_eq!(
+        apply(AccessChange::AddGroupMembers {
+            group_id: group_id.clone(),
+            user_ids: vec![ada.id.clone(), bo.id.clone()],
+        })
+        .await,
+        vec![bo.id.clone()],
+        "only the member who was not in the group yet is affected"
+    );
+    let renamed = GroupDraft {
+        name: "Renamed viewers".to_string(),
+        description: "same permissions".to_string(),
+        ..viewers
+    };
+    assert!(
+        apply(AccessChange::UpdateGroup {
+            group_id: group_id.clone(),
+            group: renamed,
+        })
+        .await
+        .is_empty(),
+        "a new name changes nobody's access"
+    );
+    assert!(
+        apply(AccessChange::SetUserManualGroups {
+            user_id: ada.id.clone(),
+            group_ids: vec![group_id.clone()],
+        })
+        .await
+        .is_empty()
+    );
+    assert_eq!(
+        apply(AccessChange::SetUserManualGroups {
+            user_id: ada.id.clone(),
+            group_ids: Vec::new(),
+        })
+        .await,
+        vec![ada.id.clone()]
+    );
+}

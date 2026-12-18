@@ -29,7 +29,6 @@ use metrics::{Unit, describe_counter, describe_gauge, describe_histogram, gauge}
 use metrics_exporter_prometheus::{Matcher, PrometheusBuilder, PrometheusHandle};
 use metrics_util::MetricKindMask;
 use scryer_application::AppError;
-use scryer_domain::AppPermissionMask;
 use tokio::time::MissedTickBehavior;
 use tokio_util::sync::CancellationToken;
 
@@ -188,8 +187,7 @@ pub(crate) async fn metrics_endpoint(
     if !actor
         .user
         .authorization
-        .app
-        .contains(AppPermissionMask::MANAGE_SYSTEM_SETTINGS)
+        .has_app_permission(scryer_domain::AppPermission::ManageSystemSettings)
     {
         return StatusCode::FORBIDDEN.into_response();
     }
@@ -679,7 +677,7 @@ mod tests {
                 &admin,
                 "metrics-ordinary".into(),
                 "ordinary-password".into(),
-                AppPermissionMask::NONE,
+                scryer_domain::AppPermissionMask::NONE,
                 Vec::new(),
             )
             .await

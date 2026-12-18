@@ -102,6 +102,27 @@ pub enum OAuthAuthorizerRefusal {
 }
 
 impl AppUseCase {
+    /// Whether this caller may read the permissions and groups stored on an
+    /// account. An account manager may read anyone's. A person, or access
+    /// without login, may read their own. An API key, an OAuth client or an
+    /// indexer client sees only what checks use, never what is stored.
+    pub async fn may_read_stored_permissions(
+        &self,
+        caller: &User,
+        account_id: &str,
+    ) -> AppResult<bool> {
+        let authorization = self.authorization_for_actor(caller).await?;
+        if authorization.has_app_permission(scryer_domain::AppPermission::ManageUsers)
+            || authorization.has_app_permission(scryer_domain::AppPermission::ManagePermissions)
+        {
+            return Ok(true);
+        }
+        Ok(matches!(
+            caller.caller().kind,
+            CallerKind::Person | CallerKind::AccessWithoutLogin
+        ) && caller.id == account_id)
+    }
+
     /// Who is calling, given this credential and the facts of the request.
     /// `None` means nobody: the entry point decides whether that is allowed.
     pub async fn identify_caller(

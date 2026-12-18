@@ -538,7 +538,7 @@ impl AppUseCase {
                 Some(scope_id.to_string()),
                 serde_json::Value::Object(payload).to_string(),
                 SETTINGS_SOURCE_TYPED_GRAPHQL,
-                (!actor.is_system_execution_actor()).then(|| actor.id.clone()),
+                crate::WorkOwner::of(actor).user_id().map(str::to_string),
             )
             .await?;
 
@@ -593,7 +593,7 @@ impl AppUseCase {
                     Some(scope_id.to_string()),
                     serde_json::Value::Object(payload).to_string(),
                     "admin_graphql",
-                    (!actor.is_system_execution_actor()).then(|| actor.id.clone()),
+                    crate::WorkOwner::of(actor).user_id().map(str::to_string),
                 )
                 .await?;
             changed = true;
@@ -619,7 +619,7 @@ impl AppUseCase {
         self.ensure_indexer_routing_entry_for_indexer_internal(
             indexer_id,
             "admin_graphql",
-            (!actor.is_system_execution_actor()).then(|| actor.id.clone()),
+            crate::WorkOwner::of(actor).user_id().map(str::to_string),
         )
         .await
     }
@@ -829,7 +829,7 @@ impl AppUseCase {
                 Some(scope_id.to_string()),
                 serde_json::Value::Object(payload).to_string(),
                 SETTINGS_SOURCE_TYPED_GRAPHQL,
-                (!actor.is_system_execution_actor()).then(|| actor.id.clone()),
+                crate::WorkOwner::of(actor).user_id().map(str::to_string),
             )
             .await?;
 

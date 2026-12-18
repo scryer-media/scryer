@@ -1,7 +1,7 @@
 #[tokio::test]
 async fn tracked_pack_install_tracks_all_with_explicit_enable_and_no_automatic_updates() {
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let pack = tracked_fixture("1.0.0", &[("a", 200), ("b", 900)]);
     assert!(
         app.install_verified_rule_pack(&actor, &pack, &["unknown".into()])
@@ -183,7 +183,7 @@ fn tagged_score(app: &AppUseCase, tags: &[&str]) -> i32 {
 #[tokio::test]
 async fn tracked_pack_tag_filter_narrows_a_rule_and_survives_pack_updates() {
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let mut pack = tracked_fixture("1.0.0", &[("locale", 200)]);
     pack.templates[0].rego_source = TAG_SCOPED_RULE.into();
     let installed = app
@@ -297,7 +297,7 @@ fn tracked_score(app: &AppUseCase) -> i32 {
 #[tokio::test]
 async fn tracked_pack_update_keeps_ids_preferences_and_disables_removed_and_reappearing_rules() {
     let (app, repo, initial) = tracked_app().await;
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let updated = app
         .apply_verified_tracked_pack_update(
             &actor,
@@ -394,7 +394,7 @@ async fn tracked_pack_apply_normalizes_prefixed_catalog_and_installed_versions()
 
     let updated = app
         .apply_verified_tracked_pack_update(
-            &User::system_execution_actor(),
+            &crate::identity::scryer_caller(),
             &tracked_fixture("v1.0.1", &[("a", 400)]),
             1,
             false,
@@ -409,7 +409,7 @@ async fn tracked_pack_apply_normalizes_prefixed_catalog_and_installed_versions()
 #[tokio::test]
 async fn tracked_pack_failed_validation_commit_and_stale_updates_preserve_the_active_engine() {
     let (app, repo, initial) = tracked_app().await;
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let mut invalid = tracked_fixture("1.0.1", &[("a", 400), ("disabled", 900)]);
     invalid.templates[1].rego_source = "invalid rego !!!".into();
     assert!(
@@ -466,7 +466,7 @@ async fn tracked_pack_failed_validation_commit_and_stale_updates_preserve_the_ac
 #[tokio::test]
 async fn tracked_pack_copy_scores_once_and_survives_uninstall() {
     let (app, repo, initial) = tracked_app().await;
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     assert!(
         app.toggle_rule_set(&actor, "tracked_fixture", false)
             .await
@@ -532,7 +532,7 @@ async fn tracked_pack_copy_scores_once_and_survives_uninstall() {
 #[tokio::test]
 async fn locked_tracked_pack_copy_rejection_preserves_source_and_installation() {
     let (app, repo, initial) = tracked_app().await;
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let mut locked = initial.clone();
     locked.customizable = false;
     locked.revision += 1;
@@ -571,7 +571,7 @@ async fn locked_tracked_pack_copy_rejection_preserves_source_and_installation() 
 #[tokio::test]
 async fn tracked_pack_automatic_apply_rechecks_opt_in_and_version_boundary() {
     let (app, repo, initial) = tracked_app().await;
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     assert!(
         app.apply_verified_tracked_pack_update(
             &actor,
@@ -632,7 +632,7 @@ async fn builtin_trash_bootstrap_preserves_user_choices_and_rebuilds_after_resta
             .filter(|rule| rule.exclusive_group.is_some())
             .all(|rule| !rule.enabled)
     );
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let updated = app
         .set_tracked_rule_pack_settings(&actor, &first.pack_id, &[], &[], &[], true, first.revision)
         .await
@@ -693,7 +693,7 @@ async fn builtin_trash_uninstall_survives_restart_until_installed_again() {
     app.bootstrap_builtin_trash_rule_pack().await.unwrap();
     let installed = repo.list_rule_pack_installations().await.unwrap().remove(0);
     assert!(repo.list_rule_sets().await.unwrap().iter().any(|rule| rule.enabled));
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     app.uninstall_tracked_rule_pack(&actor, &installed.pack_id, installed.revision)
         .await
         .unwrap();
@@ -972,7 +972,7 @@ async fn builtin_trash_migration_disables_retired_sources_and_requires_repair_to
         assert_eq!(saved.priority, original.priority);
         assert_eq!(saved.applied_facets, original.applied_facets);
     }
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     assert!(
         app.toggle_rule_set(&actor, &affected.id, true)
             .await
@@ -1083,7 +1083,7 @@ async fn builtin_trash_adopts_locale_scope_and_preserves_it_through_copy() {
     check_scope(&adopted.id);
     let copied = app
         .copy_tracked_rule_pack_rule(
-            &User::system_execution_actor(),
+            &crate::identity::scryer_caller(),
             &adopted.id,
             "Custom German".into(),
             "My preferences".into(),
@@ -1125,7 +1125,7 @@ async fn builtin_trash_adopts_locale_scope_and_preserves_it_through_copy() {
 #[tokio::test]
 async fn tracked_pack_custom_baseline_keeps_phase_and_exclusive_group() {
     let (app, repo) = build_test_app_with_rule_repo(vec![], vec![]);
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let mut pack = tracked_fixture("1.0.0", &[("a", 200), ("b", 900)]);
     for template in &mut pack.templates {
         template.evaluation_phase = scryer_domain::RuleEvaluationPhase::Baseline;

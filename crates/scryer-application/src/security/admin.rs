@@ -19,10 +19,6 @@ impl AppUseCase {
         ))
     }
 
-    fn required_startup_admin_app_permissions() -> scryer_domain::AppPermissionMask {
-        scryer_domain::UserAuthorization::full_admin().app
-    }
-
     pub fn is_reserved_recovery_username(username: &str) -> bool {
         Self::normalize_local_username(username).eq_ignore_ascii_case(RECOVERY_ADMIN_USERNAME)
     }
@@ -51,42 +47,17 @@ impl AppUseCase {
         }
     }
 
-    /// Every app permission, and every library permission on every library
-    /// that exists now.
-    async fn full_admin_permission_set(&self) -> AppResult<scryer_domain::PermissionSet> {
-        let admin = scryer_domain::UserAuthorization::full_admin();
-        Ok(scryer_domain::PermissionSet {
-            app: admin.app,
-            all_libraries: scryer_domain::LibraryPermissionMask::NONE,
-            libraries: self
-                .services
-                .catalog
-                .libraries
-                .list(None)
-                .await?
-                .into_iter()
-                .map(|library| (library.id, admin.default_library))
-                .collect(),
-        }
-        .normalized_for_storage())
-    }
-
     async fn ensure_user_admin_permission_masks(&self, user: &User) -> AppResult<()> {
-        let permissions = self.full_admin_permission_set().await?;
-        self.apply_access_change(
-            None,
-            crate::identity::AccessChange::SetUserPermissions {
-                user_id: user.id.clone(),
-                permissions,
-            },
+        let permissions = self.administrator_permission_set().await?;
+        self.ensure_user_own_permissions(
+            &user.id,
+            permissions,
             Self::user_refusals((
                 crate::error_reasons::security::CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR,
                 "cannot demote the last full administrator",
             )),
-            false,
         )
-        .await?;
-        Ok(())
+        .await
     }
 
     pub async fn system_health(&self, actor: &User) -> AppResult<SystemHealth> {
@@ -294,7 +265,7 @@ impl AppUseCase {
             authorization: Default::default(),
         };
 
-        let permissions = self.full_admin_permission_set().await?;
+        let permissions = self.administrator_permission_set().await?;
         let user = self
             .services
             .identity
@@ -346,7 +317,7 @@ impl AppUseCase {
             authorization: Default::default(),
         };
 
-        let permissions = self.full_admin_permission_set().await?;
+        let permissions = self.administrator_permission_set().await?;
         let user = self
             .services
             .identity
@@ -393,10 +364,7 @@ impl AppUseCase {
             return Ok(false);
         }
         let user = self.attach_user_authorization(user.clone()).await?;
-        Ok(user
-            .authorization
-            .app
-            .contains(Self::required_startup_admin_app_permissions()))
+        Ok(crate::authorization::holds_every_administrator_app_permission(&user.authorization))
     }
 
     pub async fn configure_bootstrap_admin(
@@ -547,17 +515,16 @@ impl AppUseCase {
                     existing.clone()
                 }
             } else {
-                let user = User {
-                    id: existing
+                let user = crate::authorization::administrator_account(
+                    existing
                         .map(|user| user.id.clone())
                         .unwrap_or_else(|| Id::new().0),
-                    username: username.to_string(),
-                    password_hash: Some(self.hash_password(password.unwrap_or_default())?),
-                    password_change_required: true,
-                    account_kind: scryer_domain::UserAccountKind::Local,
-                    authorization: scryer_domain::UserAuthorization::full_admin(),
-                };
-                let permissions = self.full_admin_permission_set().await?;
+                    username.to_string(),
+                    Some(self.hash_password(password.unwrap_or_default())?),
+                    true,
+                    scryer_domain::UserAccountKind::Local,
+                );
+                let permissions = self.administrator_permission_set().await?;
                 let user = self
                     .services
                     .identity
@@ -651,7 +618,7 @@ impl AppUseCase {
                 account_kind: scryer_domain::UserAccountKind::Local,
                 authorization: Default::default(),
             };
-            let permissions = self.full_admin_permission_set().await?;
+            let permissions = self.administrator_permission_set().await?;
             let user = self
                 .services
                 .identity

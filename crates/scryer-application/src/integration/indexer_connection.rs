@@ -5718,7 +5718,7 @@ mod tests {
         let sync_app = app.clone();
         let sync_task = tokio::spawn(async move {
             sync_app
-                .sync_indexer_config(&scryer_domain::User::system_execution_actor(), "parent")
+                .sync_indexer_config(&crate::identity::scryer_caller(), "parent")
                 .await
         });
         barrier

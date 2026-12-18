@@ -89,7 +89,7 @@ pub(crate) async fn complete_disc_import(
         .release_title(None)
         .map(|name| format!("{name}.mkv"));
     let video = ImportVideoFile::working_file(output.to_path_buf(), logical_name);
-    let actor = User::system_execution_actor();
+    let actor = crate::identity::scryer_caller();
     let runtime_sample_mode = if source.operator_initiated {
         crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck
     } else {
@@ -808,8 +808,7 @@ pub(super) async fn start_disc_import(
                         },
                         &policy.transcode_profile_id,
                         crate::transcoding::jobs::TranscodeJobOrigin {
-                            queued_by: (!actor.is_system_execution_actor())
-                                .then(|| actor.id.clone()),
+                            queued_by: crate::WorkOwner::of(&actor).user_id().map(str::to_string),
                             original: Some(policy.original),
                             trigger: crate::JobTriggerSource::QualityProfile,
                             trigger_ref_id: Some(quality_profile_id.to_string()),

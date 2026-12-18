@@ -904,8 +904,9 @@ pub struct UserAuthorization {
     pub login_status: UserLoginStatus,
     pub loaded: bool,
     /// Who the caller is, set by the identity module; read through
-    /// `User::caller`.
-    #[serde(default)]
+    /// `User::caller`. Never stored or sent: a deserialized value always
+    /// starts as the default.
+    #[serde(skip)]
     pub caller: CallerIdentity,
 }
 
@@ -10186,6 +10187,32 @@ pub fn normalize_tags(tags: &[String]) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    mod caller_identity {
+        use super::super::{CallerAuthentication, CallerIdentity, CallerKind, User};
+
+        #[test]
+        fn a_deserialized_user_never_carries_a_caller_kind() {
+            let mut user = User::new_admin("stored-account");
+            user.set_caller(CallerIdentity::SCRYER);
+            let mut json = serde_json::to_value(&user).expect("serialize user");
+            assert!(
+                json["authorization"].get("caller").is_none(),
+                "the caller is never written out"
+            );
+            json["authorization"]["caller"] = serde_json::json!({
+                "kind": "scryer",
+                "authentication": "internal",
+            });
+            let read: User = serde_json::from_value(json).expect("deserialize user");
+            assert_eq!(read.caller(), CallerIdentity::default());
+            assert_eq!(read.caller().kind, CallerKind::Person);
+            assert_eq!(
+                read.caller().authentication,
+                CallerAuthentication::StoredAccount
+            );
+        }
+    }
+
     mod layout_evidence {
         use super::super::{
             LibraryLayoutEvidence, LibraryNumbering, judge_library_layout_evidence,

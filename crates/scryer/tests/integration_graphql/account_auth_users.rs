@@ -2177,7 +2177,7 @@ async fn permission_edits_and_deletion_revoke_only_the_edited_users_connections(
 
     let edits = [
         format!(
-            r#"mutation {{ setUserAppPermissions(input: {{ userId: "{}", permissions: [] }}) {{ id }} }}"#,
+            r#"mutation {{ setUserAppPermissions(input: {{ userId: "{}", permissions: [MANAGE_LISTS] }}) {{ id }} }}"#,
             users[0].id
         ),
         format!(

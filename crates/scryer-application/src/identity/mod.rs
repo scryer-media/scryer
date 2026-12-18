@@ -13,6 +13,9 @@ mod credentials;
 mod groups;
 mod guard;
 pub mod refusal;
+#[cfg(test)]
+mod source_check_tests;
+mod stored_work;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, RwLock};
@@ -32,6 +35,7 @@ pub use callers::{
 };
 pub use guard::{AccessGuard, AdminCensus, AdminCensusEntry};
 pub(crate) use guard::{GuardRefusals, admin_guard};
+pub use stored_work::{WorkOwner, is_scryer, scryer_caller};
 
 /// The most groups one page lists, and the default page size.
 pub const MAX_GROUP_PAGE: usize = 200;
@@ -368,6 +372,60 @@ impl AppUseCase {
             .connection_revocation
             .revoke(&outcome.affected_user_ids);
         Ok(outcome)
+    }
+
+    /// Every app permission, and every library permission on every library
+    /// that exists now.
+    pub(crate) async fn administrator_permission_set(&self) -> AppResult<PermissionSet> {
+        let admin = authorization::administrator_authorization();
+        Ok(PermissionSet {
+            app: admin.app,
+            all_libraries: scryer_domain::LibraryPermissionMask::NONE,
+            libraries: self
+                .services
+                .catalog
+                .libraries
+                .list(None)
+                .await?
+                .into_iter()
+                .map(|library| (library.id, admin.default_library))
+                .collect(),
+        }
+        .normalized_for_storage())
+    }
+
+    /// Make the user's own set exactly `permissions`. Reads first and
+    /// changes nothing, so revokes nothing, when it already is.
+    pub(crate) async fn ensure_user_own_permissions(
+        &self,
+        user_id: &str,
+        permissions: PermissionSet,
+        refusals: GuardRefusals,
+    ) -> AppResult<()> {
+        let permissions = permissions.normalized_for_storage();
+        let own = self
+            .services
+            .identity
+            .access
+            .permission_sets_for_users(&[user_id.to_string()])
+            .await?
+            .remove(user_id)
+            .map(|sets| sets.own)
+            .unwrap_or_default();
+        if own == permissions {
+            return Ok(());
+        }
+        self.apply_access_change(
+            None,
+            AccessChange::SetUserPermissions {
+                user_id: user_id.to_string(),
+                permissions,
+            },
+            refusals,
+            false,
+        )
+        .await?;
+        Ok(())
     }
 
     /// Whether an administrator holding every app permission can sign in

@@ -122,12 +122,22 @@ async fn read_set_tx(tx: &mut SqlTx<'_>, owner: SetOwner<'_>) -> AppResult<Permi
 }
 
 /// Replace the owner's whole set with `set`, normalized for storage.
+/// Writes nothing, and returns false, when the stored set is already that
+/// set, or when a user with no set would be given an empty one. A library
+/// deleted since the set was chosen is left out, as its deletion removes
+/// every row that names it.
 pub(crate) async fn write_set_tx(
     tx: &mut SqlTx<'_>,
     owner: SetOwner<'_>,
     set: &PermissionSet,
-) -> AppResult<()> {
-    let set = set.clone().normalized_for_storage();
+) -> AppResult<bool> {
+    let mut set = set.clone().normalized_for_storage();
+    if !set.libraries.is_empty() {
+        let chosen: Vec<String> = set.libraries.keys().cloned().collect();
+        for gone in missing_ids_tx(tx, "libraries", &chosen).await? {
+            set.libraries.remove(&gone);
+        }
+    }
     let column = owner.column();
     let now = Utc::now();
     let existing = SqlRuntime::fetch_optional(
@@ -139,6 +149,9 @@ pub(crate) async fn write_set_tx(
     let set_id = match existing {
         Some(row) => {
             let set_id = row.text("id")?;
+            if read_set_tx(tx, owner).await? == set {
+                return Ok(false);
+            }
             tx.execute(
                 "UPDATE permission_sets
                     SET app_permission_mask = {}, all_libraries_permission_mask = {}, updated_at = {}
@@ -157,6 +170,9 @@ pub(crate) async fn write_set_tx(
             )
             .await?;
             set_id
+        }
+        None if matches!(owner, SetOwner::User(_)) && set == PermissionSet::default() => {
+            return Ok(false);
         }
         None => {
             let set_id = Id::new().0;
@@ -197,7 +213,7 @@ pub(crate) async fn write_set_tx(
         "",
     )
     .await?;
-    Ok(())
+    Ok(true)
 }
 
 const GROUP_COLUMNS: &str = "g.id, g.name, g.description, g.created_at, g.updated_at, \
@@ -415,6 +431,19 @@ async fn insert_manual_memberships_tx(
     Ok(())
 }
 
+/// The outcome of writing one user's own set: they are affected only when
+/// it changed.
+fn user_set_outcome(user_id: &str, changed: bool) -> AccessChangeOutcome {
+    AccessChangeOutcome {
+        affected_user_ids: if changed {
+            vec![user_id.to_string()]
+        } else {
+            Vec::new()
+        },
+        user: None,
+    }
+}
+
 async fn apply_change_tx(
     tx: &mut SqlTx<'_>,
     change: &AccessChange,
@@ -456,9 +485,15 @@ async fn apply_change_tx(
                 ],
             )
             .await?;
-            write_set_tx(tx, SetOwner::Group(group_id), &group.permissions).await?;
+            // A new name or description changes nobody's access.
+            let affected_user_ids =
+                if write_set_tx(tx, SetOwner::Group(group_id), &group.permissions).await? {
+                    group_member_ids_tx(tx, group_id).await?
+                } else {
+                    Vec::new()
+                };
             Ok(AccessChangeOutcome {
-                affected_user_ids: group_member_ids_tx(tx, group_id).await?,
+                affected_user_ids,
                 user: None,
             })
         }
@@ -479,15 +514,35 @@ async fn apply_change_tx(
             require_group_tx(tx, group_id).await?;
             let user_ids = distinct_ids(user_ids);
             require_users_tx(tx, &user_ids).await?;
+            let mut already: BTreeSet<String> = BTreeSet::new();
+            for chunk in user_ids.chunks(USER_ID_BATCH) {
+                let sql = format!(
+                    "SELECT user_id FROM permission_group_members
+                      WHERE group_id = {{}} AND source_kind = {{}} AND user_id IN ({})",
+                    placeholders(chunk.len())
+                );
+                let mut args = vec![
+                    SqlArg::Text(group_id.clone()),
+                    SqlArg::Text(GroupMembershipSource::MANUAL_KIND.to_string()),
+                ];
+                args.extend(text_args(chunk));
+                for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await? {
+                    already.insert(row.text("user_id")?);
+                }
+            }
+            let added: Vec<String> = user_ids
+                .into_iter()
+                .filter(|user_id| !already.contains(user_id))
+                .collect();
             insert_manual_memberships_tx(
                 tx,
-                user_ids
+                added
                     .iter()
                     .map(|user_id| (group_id.clone(), user_id.clone())),
             )
             .await?;
             Ok(AccessChangeOutcome {
-                affected_user_ids: user_ids,
+                affected_user_ids: added,
                 user: None,
             })
         }
@@ -553,6 +608,22 @@ async fn apply_change_tx(
                     format!("group {group_id}"),
                 ));
             }
+            let current: BTreeSet<String> = SqlRuntime::fetch_all(
+                SqlExec::Tx(tx),
+                "SELECT group_id FROM permission_group_members
+                  WHERE user_id = {} AND source_kind = {}",
+                &[
+                    SqlArg::Text(user_id.clone()),
+                    SqlArg::Text(GroupMembershipSource::MANUAL_KIND.to_string()),
+                ],
+            )
+            .await?
+            .iter()
+            .map(|row| row.text("group_id"))
+            .collect::<AppResult<_>>()?;
+            if current == group_ids.iter().cloned().collect::<BTreeSet<_>>() {
+                return Ok(AccessChangeOutcome::default());
+            }
             tx.execute(
                 "DELETE FROM permission_group_members WHERE user_id = {} AND source_kind = {}",
                 &[
@@ -581,33 +652,28 @@ async fn apply_change_tx(
             require_users_tx(tx, std::slice::from_ref(user_id)).await?;
             let mut set = read_set_tx(tx, owner).await?;
             set.app = *permissions;
-            write_set_tx(tx, owner, &set).await?;
-            Ok(AccessChangeOutcome {
-                affected_user_ids: vec![user_id.clone()],
-                user: None,
-            })
+            Ok(user_set_outcome(
+                user_id,
+                write_set_tx(tx, owner, &set).await?,
+            ))
         }
         AccessChange::SetUserLibraryPermissions { user_id, libraries } => {
             let owner = SetOwner::User(user_id);
             require_users_tx(tx, std::slice::from_ref(user_id)).await?;
             let mut set = read_set_tx(tx, owner).await?;
             set.libraries = libraries.clone();
-            write_set_tx(tx, owner, &set).await?;
-            Ok(AccessChangeOutcome {
-                affected_user_ids: vec![user_id.clone()],
-                user: None,
-            })
+            Ok(user_set_outcome(
+                user_id,
+                write_set_tx(tx, owner, &set).await?,
+            ))
         }
         AccessChange::SetUserPermissions {
             user_id,
             permissions,
         } => {
             require_users_tx(tx, std::slice::from_ref(user_id)).await?;
-            write_set_tx(tx, SetOwner::User(user_id), permissions).await?;
-            Ok(AccessChangeOutcome {
-                affected_user_ids: vec![user_id.clone()],
-                user: None,
-            })
+            let changed = write_set_tx(tx, SetOwner::User(user_id), permissions).await?;
+            Ok(user_set_outcome(user_id, changed))
         }
         AccessChange::SetUserLoginStatus {
             user_id,

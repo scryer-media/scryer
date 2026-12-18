@@ -76,7 +76,7 @@ impl JobExecutionPrincipal {
     fn into_actor(self) -> User {
         match self {
             Self::User(actor) => actor,
-            Self::System => User::system_execution_actor(),
+            Self::System => crate::identity::scryer_caller(),
         }
     }
 }
@@ -1679,7 +1679,7 @@ impl AppUseCase {
             .await?;
         drop(artwork_start);
         drop(hash_start);
-        let system_actor = User::system_execution_actor();
+        let system_actor = crate::identity::scryer_caller();
         let log_span = job_log_span(handle.record(), &system_actor);
         self.run_job_run(handle, JobExecutionPrincipal::System)
             .instrument(log_span)
@@ -1701,7 +1701,7 @@ impl AppUseCase {
                 DomainEventActor::system(),
             ))
             .await?;
-        let system_actor = User::system_execution_actor();
+        let system_actor = crate::identity::scryer_caller();
         let log_span = job_log_span(handle.record(), &system_actor);
         self.run_job_run_with_auto_backup_outcome(handle, None)
             .instrument(log_span)

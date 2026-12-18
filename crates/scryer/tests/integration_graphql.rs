@@ -12,6 +12,8 @@ mod activity_history;
 mod auth_runtime_passkeys;
 #[path = "integration_graphql/backups.rs"]
 mod backups;
+#[path = "integration_graphql/caller_kinds.rs"]
+mod caller_kinds;
 #[path = "integration_graphql/dashboard.rs"]
 mod dashboard;
 #[path = "integration_graphql/dataloader_enrichment.rs"]

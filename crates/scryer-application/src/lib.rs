@@ -91,7 +91,7 @@ pub use identity::{
     CallerCredential, CallerRequestFacts, ConnectionRevoker, GroupDraft, GroupListEntry,
     GroupListParts, GroupMember, GroupMemberPage, GroupPage, IdentifiedCaller, MemberListParts,
     NullAccessRepository, OAuthAuthorizer, OAuthAuthorizerCredential, OAuthAuthorizerRefusal,
-    UserGroupMembership, UserPermissionSets, is_api_key_credential,
+    UserGroupMembership, UserPermissionSets, WorkOwner, is_api_key_credential,
     restrict_to_api_key_access, restrict_to_oauth_access, same_permissions,
 };
 mod health;

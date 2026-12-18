@@ -8,7 +8,7 @@
 //! verified copier places and verifies every file before the source is
 //! released.
 
-use scryer_domain::{LifecycleCandidate, LifecycleRuleSubjectKind as Scope, Title, User};
+use scryer_domain::{LifecycleCandidate, LifecycleRuleSubjectKind as Scope, Title};
 
 use super::action_execution::execution_reason;
 use crate::location::classify::DestinationRequest;
@@ -127,7 +127,7 @@ impl AppUseCase {
         rule_name: &str,
         context: LifecycleNotifyContext,
     ) {
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         let mut event = crate::events::domain_events::new_title_domain_event(
             &actor,
             &context.title,
@@ -166,7 +166,7 @@ impl AppUseCase {
         candidate: &LifecycleCandidate,
         title: &Title,
     ) -> AppResult<()> {
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         if candidate.subject_kind == Scope::Title.as_storage_str() {
             if !title.monitored {
                 self.set_title_monitored(&actor, &title.id, true).await?;
@@ -452,7 +452,7 @@ impl AppUseCase {
             library_id,
             root_id,
         } = planned;
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         let preview = match self
             .preview_root_move(
                 &actor,

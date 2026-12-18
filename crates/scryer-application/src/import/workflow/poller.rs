@@ -600,11 +600,13 @@ async fn execute_completed_import(
     request: CompletedImportRequest,
     preparation_permit: Option<tokio::sync::OwnedSemaphorePermit>,
 ) -> AppResult<ImportResult> {
-    let (trigger_source, owner_user_id) = if actor.is_system_execution_actor() {
-        (crate::JobTriggerSource::SystemInternal, None)
+    let owner = crate::WorkOwner::of(actor);
+    let trigger_source = if owner.is_scryer() {
+        crate::JobTriggerSource::SystemInternal
     } else {
-        (crate::JobTriggerSource::Manual, Some(actor.id.clone()))
+        crate::JobTriggerSource::Manual
     };
+    let owner_user_id = owner.user_id().map(str::to_string);
     let start = job_run::ImportRunStart {
         job_key: crate::JobKey::DownloadImport,
         trigger_source,

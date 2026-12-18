@@ -302,7 +302,7 @@ impl AppUseCase {
             None => (
                 JobExecutionPrincipal::System,
                 DomainEventActor::system(),
-                User::system_execution_actor(),
+                crate::identity::scryer_caller(),
             ),
         };
         // A child of the script shutdown token, so stopping Scryer still

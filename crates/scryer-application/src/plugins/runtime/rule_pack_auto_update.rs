@@ -7,7 +7,7 @@ pub(crate) struct RulePackAutoUpdateReport {
 impl AppUseCase {
     pub(crate) async fn run_scheduled_rule_pack_auto_update(&self) -> RulePackAutoUpdateReport {
         let mut report = RulePackAutoUpdateReport::default();
-        let actor = User::system_execution_actor();
+        let actor = crate::identity::scryer_caller();
         let installations = match self
             .services
             .customization

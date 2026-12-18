@@ -3261,36 +3261,42 @@ impl From<IdentifiedCaller> for ResolvedActor {
     }
 }
 
-/// Builds a caller the way the identity module admits one, for tests that
-/// need an actor of a given source without a credential.
 #[cfg(test)]
-async fn attach_resolved_actor(
-    app: &AppUseCase,
-    user: scryer_domain::User,
-    token_claims: AuthenticatedTokenClaims,
-    source: ResolvedActorSource,
-    api_key_id: Option<String>,
-) -> AppResult<ResolvedActor> {
-    use scryer_domain::{CallerAuthentication, CallerIdentity};
-    let caller = match source {
-        ResolvedActorSource::ApiKey => {
-            CallerIdentity::new(CallerKind::ApiKey, CallerAuthentication::ApiKey)
-        }
-        ResolvedActorSource::AuthlessDefault => CallerIdentity::new(
-            CallerKind::AccessWithoutLogin,
-            CallerAuthentication::LoginDisabled,
-        ),
-        ResolvedActorSource::AuthenticatedToken | ResolvedActorSource::Explorer(_) => {
-            CallerIdentity::new(CallerKind::Person, CallerAuthentication::SessionToken)
-        }
-    };
-    let mut actor = ResolvedActor::from(
-        app.admit_caller(user, token_claims, caller, api_key_id)
-            .await?,
-    );
-    actor.source = source;
-    Ok(actor)
+mod test_callers {
+    use super::*;
+
+    /// Builds a caller the way the identity module admits one, for tests that
+    /// need an actor of a given source without a credential.
+    pub(super) async fn attach_resolved_actor(
+        app: &AppUseCase,
+        user: scryer_domain::User,
+        token_claims: AuthenticatedTokenClaims,
+        source: ResolvedActorSource,
+        api_key_id: Option<String>,
+    ) -> AppResult<ResolvedActor> {
+        use scryer_domain::{CallerAuthentication, CallerIdentity};
+        let caller = match source {
+            ResolvedActorSource::ApiKey => {
+                CallerIdentity::new(CallerKind::ApiKey, CallerAuthentication::ApiKey)
+            }
+            ResolvedActorSource::AuthlessDefault => CallerIdentity::new(
+                CallerKind::AccessWithoutLogin,
+                CallerAuthentication::LoginDisabled,
+            ),
+            ResolvedActorSource::AuthenticatedToken | ResolvedActorSource::Explorer(_) => {
+                CallerIdentity::new(CallerKind::Person, CallerAuthentication::SessionToken)
+            }
+        };
+        let mut actor = ResolvedActor::from(
+            app.admit_caller(user, token_claims, caller, api_key_id)
+                .await?,
+        );
+        actor.source = source;
+        Ok(actor)
+    }
 }
+#[cfg(test)]
+use test_callers::attach_resolved_actor;
 
 fn authorization_token_from_headers(headers: &HeaderMap) -> Result<Option<&str>, AppError> {
     let Some(auth_header) = headers.get(header::AUTHORIZATION) else {

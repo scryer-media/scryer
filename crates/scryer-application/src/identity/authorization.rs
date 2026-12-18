@@ -133,6 +133,29 @@ pub(crate) fn administrator_authorization() -> UserAuthorization {
     UserAuthorization::full_admin()
 }
 
+/// A new administrator account, before it is stored.
+pub(crate) fn administrator_account(
+    id: String,
+    username: String,
+    password_hash: Option<String>,
+    password_change_required: bool,
+    account_kind: scryer_domain::UserAccountKind,
+) -> scryer_domain::User {
+    scryer_domain::User {
+        id,
+        username,
+        password_hash,
+        password_change_required,
+        account_kind,
+        authorization: administrator_authorization(),
+    }
+}
+
+/// True when the authorization holds every app permission there is.
+pub(crate) fn holds_every_app_permission(authorization: &UserAuthorization) -> bool {
+    authorization.app.contains(AppPermissionMask::ALL)
+}
+
 /// True when the authorization holds every app permission an administrator
 /// holds.
 pub(crate) fn holds_every_administrator_app_permission(authorization: &UserAuthorization) -> bool {

@@ -164,3 +164,42 @@ async fn groups_and_members_page_and_memberships_carry_group_permissions() {
         json!(["VIEW"])
     );
 }
+
+#[derive(Default)]
+struct CountingRevoker(std::sync::Mutex<Vec<String>>);
+
+impl scryer_application::ConnectionRevoker for CountingRevoker {
+    fn revoke_user_connections(&self, user_id: &str) {
+        self.0.lock().unwrap().push(user_id.to_string());
+    }
+}
+
+/// Finding the default administrator again, as every OAuth authorization
+/// with sign-in off does, leaves an already-correct account untouched.
+#[tokio::test]
+async fn ensuring_a_correct_default_administrator_writes_and_revokes_nothing() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let stamp = || async {
+        sqlx::query_scalar::<_, String>(
+            "SELECT CAST(updated_at AS TEXT) FROM permission_sets WHERE user_id = ?",
+        )
+        .bind(&admin.id)
+        .fetch_one(ctx.db.pool())
+        .await
+        .expect("administrator's set")
+    };
+    let before = stamp().await;
+    let revoker = std::sync::Arc::new(CountingRevoker::default());
+    ctx.app.set_connection_revoker(revoker.clone());
+
+    let again = ctx.app.find_or_create_default_user().await.unwrap();
+    ctx.app
+        .ensure_default_admin(&admin.username, "unchanged-admin-password")
+        .await
+        .unwrap();
+
+    assert_eq!(again.id, admin.id);
+    assert_eq!(stamp().await, before, "the set is not rewritten");
+    assert!(revoker.0.lock().unwrap().is_empty(), "nobody is revoked");
+}

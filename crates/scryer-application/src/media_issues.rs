@@ -554,18 +554,7 @@ fn can_report_in_library(
 /// Whether the actor can report a file in any library: one it is granted by
 /// name, or any other through its default library access.
 fn can_report_in_some_library(authorization: &scryer_domain::UserAuthorization) -> bool {
-    if authorization
-        .libraries
-        .keys()
-        .any(|library_id| can_report_in_library(authorization, library_id))
-    {
-        return true;
-    }
-    let unnamed = scryer_domain::UserAuthorization {
-        libraries: std::collections::HashMap::new(),
-        ..authorization.clone()
-    };
-    can_report_in_library(&unnamed, "")
+    crate::authorization::effective_library_access_anywhere(authorization, can_report_in_library)
 }
 
 impl AppUseCase {

@@ -517,12 +517,25 @@ impl UserGroupMembershipPayload {
     }
 }
 
+/// Whether the caller may see what is stored on this account rather than
+/// only what checks use.
+async fn stored_permissions_visible(ctx: &Context<'_>, account_id: &ID) -> GqlResult<bool> {
+    let actor = actor_from_ctx(ctx)?;
+    app_from_ctx(ctx)?
+        .may_read_stored_permissions(&actor, account_id.as_str())
+        .await
+        .map_err(to_gql_error)
+}
+
 #[ComplexObject]
 impl UserPayload {
     /// Application-wide permissions stored on the user's own account, without
     /// what their groups grant. The user editor reads and saves these;
     /// `appPermissions` is what checks use.
     async fn own_app_permissions(&self, ctx: &Context<'_>) -> GqlResult<Vec<AppPermissionValue>> {
+        if !stored_permissions_visible(ctx, &self.id).await? {
+            return Ok(Vec::new());
+        }
         Ok(user_own_permissions(ctx, &self.id)
             .await?
             .map(|permissions| crate::mappers::own_app_permission_values(&permissions))
@@ -536,6 +549,9 @@ impl UserPayload {
         &self,
         ctx: &Context<'_>,
     ) -> GqlResult<Vec<UserLibraryPermissionGrantPayload>> {
+        if !stored_permissions_visible(ctx, &self.id).await? {
+            return Ok(Vec::new());
+        }
         Ok(user_own_permissions(ctx, &self.id)
             .await?
             .map(|permissions| crate::mappers::own_library_permission_payloads(&permissions))
@@ -545,6 +561,9 @@ impl UserPayload {
     /// The groups the user belongs to, one entry per group and source,
     /// ordered by group name.
     async fn groups(&self, ctx: &Context<'_>) -> GqlResult<Vec<UserGroupMembershipPayload>> {
+        if !stored_permissions_visible(ctx, &self.id).await? {
+            return Ok(Vec::new());
+        }
         let memberships = match loaders_from_ctx(ctx) {
             Some(loaders) => {
                 loaders
