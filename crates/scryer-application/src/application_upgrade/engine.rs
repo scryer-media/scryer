@@ -1484,6 +1484,7 @@ mod tests {
     };
     #[cfg(unix)]
     use application_updater::pipeline::UPGRADE_STAGING_RESERVE_BYTES;
+    #[cfg(unix)]
     use scryer_domain::Id;
     #[cfg(unix)]
     use std::fs;

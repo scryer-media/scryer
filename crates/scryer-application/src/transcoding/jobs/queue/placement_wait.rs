@@ -342,7 +342,7 @@ impl AppUseCase {
 impl super::TranscodeQueue {
     /// Report `free` bytes free on every library volume from now on,
     /// without reading it.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn set_library_free(&self, free: u64) {
         *self
             .library_free
@@ -351,7 +351,7 @@ impl super::TranscodeQueue {
     }
 
     /// Wait `first` after a placement's first failed attempt from now on.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn set_placement_retry_first(&self, first: StdDuration) {
         *self
             .placement_retry_first
@@ -360,7 +360,7 @@ impl super::TranscodeQueue {
     }
 
     /// The jobs whose placements wait.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn placements_waiting(&self) -> Vec<String> {
         let mut jobs: Vec<String> = self.scratch_waits().placements.keys().cloned().collect();
         jobs.sort();
@@ -368,7 +368,7 @@ impl super::TranscodeQueue {
     }
 
     /// The placements not begun because a shutdown had begun.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn placements_stopped(&self) -> u64 {
         self.scratch_waits().placements_stopped
     }

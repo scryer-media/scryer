@@ -182,6 +182,7 @@ pub(crate) fn detect_on_this_host(pins: &InterpreterConfig) -> ScriptInterpreter
 mod tests {
     use super::*;
 
+    #[cfg(unix)]
     fn host<'a>(windows: bool, path: &str, is_file: &'a dyn Fn(&Path) -> bool) -> HostProbe<'a> {
         HostProbe {
             windows,

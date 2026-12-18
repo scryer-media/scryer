@@ -522,6 +522,7 @@ mod tests {
     use super::*;
     use scryer_plugin_sdk::SubtitleSyncOptions;
     use scryer_plugin_sdk::host::{PluginConfigGetRequest, PluginHostRequest, PluginHostResponse};
+    #[cfg(unix)]
     use std::assert_matches;
 
     fn sample_job() -> SubtitleSyncJob {

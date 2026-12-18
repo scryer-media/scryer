@@ -345,7 +345,7 @@ fn rgb_pair_mask(at: usize) -> [i8; 16] {
 /// `out` holds `O` samples per output.
 #[inline(always)]
 fn check_across<const O: usize>(taps: &PairedTaps, pairs: &[i16], out: &[i16]) {
-    assert!(taps.len % 4 == 0 && taps.weights.len() == taps.starts.len() * taps.len / 2);
+    assert!(taps.len.is_multiple_of(4) && taps.weights.len() == taps.starts.len() * taps.len / 2);
     assert!(
         taps.starts
             .iter()
@@ -792,7 +792,7 @@ mod avx2 {
         let count = taps.starts.len();
         assert!(out.len() >= count * 3);
         let len = taps.len;
-        if len % 4 != 0 {
+        if !len.is_multiple_of(4) {
             // Windows are padded to whole steps unless the source is
             // narrower than one: a few pixels a row.
             across_scalar::<3>(taps, source, out);
