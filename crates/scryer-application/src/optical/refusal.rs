@@ -93,6 +93,10 @@ pub const TITLE_NOT_RETRYABLE: &str = "OPTICAL_TITLE_NOT_RETRYABLE";
 pub const NO_TRANSCODE_POLICY: &str = "OPTICAL_NO_TRANSCODE_POLICY";
 /// The reader cannot read this disc: MakeMKV reads no DVD.
 pub const READER_UNSUITED: &str = "OPTICAL_READER_UNSUITED";
+/// The import's menu has no picture of that page, button and state.
+pub const MENU_PICTURE_NOT_FOUND: &str = "OPTICAL_MENU_PICTURE_NOT_FOUND";
+/// The import has no preview of that number, or it has not arrived.
+pub const PREVIEW_NOT_FOUND: &str = "OPTICAL_PREVIEW_NOT_FOUND";
 
 /// The fact naming the disc titles a code is about.
 pub const TITLE_IDS_FACT: &str = "titleIds";
@@ -141,6 +145,8 @@ pub const ALL: &[&str] = &[
     TITLE_NOT_RETRYABLE,
     NO_TRANSCODE_POLICY,
     READER_UNSUITED,
+    MENU_PICTURE_NOT_FOUND,
+    PREVIEW_NOT_FOUND,
 ];
 
 /// A successful pass has no refusal. A transport failure alone does not

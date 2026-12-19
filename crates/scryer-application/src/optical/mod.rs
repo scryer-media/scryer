@@ -6,6 +6,9 @@ pub mod folder;
 mod inspection;
 pub mod inventory;
 mod keys;
+pub mod menu;
+pub mod menu_targets;
+pub mod previews;
 #[cfg(feature = "runtime-media-analysis")]
 mod navigation;
 mod placement;
@@ -13,6 +16,8 @@ mod read;
 mod records;
 pub mod refusal;
 pub mod settings;
+#[cfg(test)]
+pub(crate) mod test_harness;
 #[cfg(feature = "runtime-media-analysis")]
 pub mod titles;
 
@@ -23,6 +28,16 @@ pub use access::{
     OpticalWorkerView, optical_attention_facts, optical_readers_tried,
 };
 pub use keys::{OpticalKeyFileView, valid_key_file_name};
+pub use menu::{
+    OpticalDiscMenu, OpticalMenuBackground, OpticalMenuButton, OpticalMenuButtonRef,
+    OpticalMenuButtonState, OpticalMenuPage, OpticalMenuPicture, OpticalMenuRect,
+    OpticalMenuStatus, OpticalMenuTarget, OpticalMenuTargetKind, OpticalMenuTitleButtons,
+};
+pub use menu_targets::ResolvedMenuTarget;
+pub use previews::{
+    OpticalPreview, OpticalPreviewFile, OpticalPreviewRequest, OpticalPreviewStart,
+    OpticalPreviewState, is_preview_job,
+};
 pub use scryer_domain::OpticalReaderKind;
 
 /// The import records of read discs name this as their source system and

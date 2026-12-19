@@ -35,6 +35,26 @@ pub fn probe_stored_navigation_blocking(
     Ok((listing, disc))
 }
 
+/// Run `read` over the stored navigation files, listed as
+/// [`probe_stored_navigation_blocking`] lists them: a stream file's read
+/// fails.
+pub(super) fn with_stored_navigation_blocking<T>(
+    scratch: &Path,
+    id: &str,
+    read: impl FnOnce(&mut dyn DiscFolder) -> T,
+) -> Result<T, &'static str> {
+    let listing = folder::read_listing_blocking(scratch, id)?;
+    let nav = folder::import_folder(scratch, id)
+        .ok_or(refusal::READ_INCOMPLETE)?
+        .join(folder::NAV_FOLDER);
+    let mut stored = StoredNavigation {
+        nav: &nav,
+        listing: &listing,
+        read: HashMap::new(),
+    };
+    Ok(read(&mut stored))
+}
+
 /// The disc as its assembled folder `tree/` describes it, stream files read.
 pub fn probe_tree_blocking(scratch: &Path, id: &str) -> Result<DiscMetadata, &'static str> {
     let tree = folder::import_folder(scratch, id)

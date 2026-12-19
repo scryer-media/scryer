@@ -2669,6 +2669,8 @@ pub struct AppRuntimeImportState {
     /// read again after each change; held while one is added or removed.
     pub(crate) optical_key_files:
         Arc<tokio::sync::Mutex<Option<Arc<Vec<scryer_transcode_link::keys::KeyFile>>>>>,
+    /// Optical previews waiting or running, and the menu drawing lock.
+    pub(crate) optical_previews: Arc<crate::optical::previews::OpticalPreviews>,
 }
 
 #[derive(Clone)]
@@ -3131,6 +3133,7 @@ impl AppRuntimeState {
                 optical_inspections: Default::default(),
                 optical_reservations: Default::default(),
                 optical_key_files: Default::default(),
+                optical_previews: Default::default(),
             },
             library: AppRuntimeLibraryState {
                 library_scan_tracker: LibraryScanTracker::new(),

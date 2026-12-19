@@ -4657,6 +4657,16 @@ impl AppUseCase {
         drop(state);
         for answer in &answers {
             if let TranscodeRunAnswer::Drop { job_id } = answer
+                && crate::optical::is_preview_job(job_id)
+            {
+                self.optical_preview_ended_early(
+                    worker_id,
+                    job_id,
+                    crate::optical::refusal::WORKER_DISCONNECTED,
+                )
+                .await;
+            }
+            if let TranscodeRunAnswer::Drop { job_id } = answer
                 && crate::transcoding::compare::is_compare_job(job_id)
             {
                 self.comparison_ended_early(
@@ -4821,6 +4831,11 @@ impl AppUseCase {
     ) -> AppResult<TranscodeRunAnswer> {
         if crate::transcoding::compare::is_compare_job(job_id) {
             return Ok(self.comparison_pass_ended(worker_id, job_id, &end));
+        }
+        if crate::optical::is_preview_job(job_id) {
+            return Ok(self
+                .optical_preview_pass_ended(worker_id, job_id, &end)
+                .await);
         }
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
@@ -5184,6 +5199,17 @@ impl AppUseCase {
             self.comparison_ended_early(worker_id, job_id, reason);
             return Ok(());
         }
+        if crate::optical::is_preview_job(job_id) {
+            let reason = match refused {
+                TranscodeWorkerRefusal::HoldsAnother(_) => crate::optical::refusal::PREVIEW_UNAVAILABLE,
+                TranscodeWorkerRefusal::SourceSizeOutOfRange | TranscodeWorkerRefusal::Other => {
+                    crate::optical::refusal::READ_INCOMPLETE
+                }
+            };
+            self.optical_preview_ended_early(worker_id, job_id, reason)
+                .await;
+            return Ok(());
+        }
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
@@ -5245,6 +5271,15 @@ impl AppUseCase {
                 job_id,
                 crate::transcode_profiles::arguments_test::refusal::SOURCE_CHANGED,
             );
+            return Ok(());
+        }
+        if crate::optical::is_preview_job(job_id) {
+            self.optical_preview_ended_early(
+                worker_id,
+                job_id,
+                crate::optical::refusal::READ_INCOMPLETE,
+            )
+            .await;
             return Ok(());
         }
         let queue = self.transcode_queue();
