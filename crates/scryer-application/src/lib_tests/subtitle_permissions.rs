@@ -2124,7 +2124,13 @@ async fn subtitle_batch_item_results_stay_the_same_with_reads_shared_by_the_batc
         .await
         .unwrap();
     let run = app
-        .start_subtitle_missing_search(&fixture.admin, vec![file_id.clone()], vec![], vec![])
+        .start_subtitle_missing_search(
+            &fixture.admin,
+            vec![file_id.clone()],
+            vec![],
+            vec![],
+            crate::subtitles::missing::SubtitleMissingOcrFilter::Any,
+        )
         .await
         .unwrap();
     let done = wait_subtitle_batch(&mut events, &run.id).await;

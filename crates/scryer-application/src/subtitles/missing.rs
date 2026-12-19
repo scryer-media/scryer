@@ -137,6 +137,29 @@ impl SubtitleOcrState {
     }
 }
 
+/// Which missing rows the Wanted page keeps by their OCR state.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum SubtitleMissingOcrFilter {
+    /// Every row.
+    #[default]
+    Any,
+    /// Rows in this OCR state.
+    State(SubtitleOcrState),
+    /// Rows OCR does not serve.
+    None,
+}
+
+impl SubtitleMissingOcrFilter {
+    /// Whether `state` passes the filter.
+    pub fn keeps(self, state: Option<SubtitleOcrState>) -> bool {
+        match self {
+            Self::Any => true,
+            Self::State(wanted) => state == Some(wanted),
+            Self::None => state.is_none(),
+        }
+    }
+}
+
 /// What named the titles a recompute works out, so a row OCR serves knows
 /// whether its file is new.
 #[derive(Clone, Debug, Default)]
@@ -1167,19 +1190,21 @@ impl AppUseCase {
     }
 
     /// A page of the files missing a subtitle in the libraries `actor` may
-    /// manage subtitles in: monitored files, by library, title and file.
+    /// manage subtitles in: monitored files that `ocr` keeps, by library,
+    /// title and file.
     pub async fn list_subtitle_missing_page(
         &self,
         actor: &scryer_domain::User,
         facets: &[scryer_domain::MediaFacet],
         library_ids: &[String],
+        ocr: SubtitleMissingOcrFilter,
         after: Option<&str>,
         limit: usize,
     ) -> AppResult<SubtitleMissingPage> {
         let libraries = self
             .subtitle_managed_library_ids(actor, facets, library_ids)
             .await?;
-        self.list_subtitle_missing_page_in(&libraries, after, limit)
+        self.list_subtitle_missing_page_in(&libraries, ocr, after, limit)
             .await
     }
 
@@ -1188,6 +1213,7 @@ impl AppUseCase {
     pub async fn list_subtitle_missing_page_in(
         &self,
         libraries: &SubtitleManagedLibraries,
+        ocr: SubtitleMissingOcrFilter,
         after: Option<&str>,
         limit: usize,
     ) -> AppResult<SubtitleMissingPage> {
@@ -1204,7 +1230,7 @@ impl AppUseCase {
             .services
             .workflow
             .subtitle_wanted
-            .list_subtitle_missing_page(libraries.ids(), after.as_ref(), limit + 1)
+            .list_subtitle_missing_page(libraries.ids(), ocr, after.as_ref(), limit + 1)
             .await?;
         let more = rows.len() > limit;
         rows.truncate(limit);
@@ -1214,18 +1240,19 @@ impl AppUseCase {
         Ok(SubtitleMissingPage { rows, next_cursor })
     }
 
-    /// How many monitored files miss a subtitle in the libraries `actor` may
-    /// manage subtitles in.
+    /// How many monitored files that `ocr` keeps miss a subtitle in the
+    /// libraries `actor` may manage subtitles in.
     pub async fn count_subtitle_missing(
         &self,
         actor: &scryer_domain::User,
         facets: &[scryer_domain::MediaFacet],
         library_ids: &[String],
+        ocr: SubtitleMissingOcrFilter,
     ) -> AppResult<i64> {
         let libraries = self
             .subtitle_managed_library_ids(actor, facets, library_ids)
             .await?;
-        self.count_subtitle_missing_in(&libraries).await
+        self.count_subtitle_missing_in(&libraries, ocr).await
     }
 
     /// [`Self::count_subtitle_missing`] over libraries already resolved by
@@ -1233,11 +1260,12 @@ impl AppUseCase {
     pub async fn count_subtitle_missing_in(
         &self,
         libraries: &SubtitleManagedLibraries,
+        ocr: SubtitleMissingOcrFilter,
     ) -> AppResult<i64> {
         self.services
             .workflow
             .subtitle_wanted
-            .count_subtitle_missing(libraries.ids())
+            .count_subtitle_missing(libraries.ids(), ocr)
             .await
     }
 }
@@ -1447,6 +1475,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
     async fn list_subtitle_missing_page(
         &self,
         library_ids: &[String],
+        ocr: SubtitleMissingOcrFilter,
         after: Option<&SubtitleMissingPageCursor>,
         limit: usize,
     ) -> AppResult<Vec<SubtitleMissingPageRow>> {
@@ -1462,6 +1491,7 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .missing
             .values()
             .filter(|row| row.monitored && library_ids.contains(&row.library_id))
+            .filter(|row| ocr.keeps(row.ocr_state))
             .filter(|row| {
                 after.is_none_or(|after| {
                     key(row)
@@ -1499,12 +1529,17 @@ impl SubtitleWantedRepository for InMemorySubtitleWantedRepository {
             .collect())
     }
 
-    async fn count_subtitle_missing(&self, library_ids: &[String]) -> AppResult<i64> {
+    async fn count_subtitle_missing(
+        &self,
+        library_ids: &[String],
+        ocr: SubtitleMissingOcrFilter,
+    ) -> AppResult<i64> {
         Ok(self
             .state()
             .missing
             .values()
             .filter(|row| row.monitored && library_ids.contains(&row.library_id))
+            .filter(|row| ocr.keeps(row.ocr_state))
             .count() as i64)
     }
 

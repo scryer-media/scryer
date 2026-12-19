@@ -4,8 +4,9 @@
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::subtitles::missing::{
-    SubtitleMissingCursor, SubtitleMissingPageCursor, SubtitleMissingPageRow,
-    SubtitleMissingRebuild, SubtitleMissingRow, SubtitleOcrState, rebuild_scope,
+    SubtitleMissingCursor, SubtitleMissingOcrFilter, SubtitleMissingPageCursor,
+    SubtitleMissingPageRow, SubtitleMissingRebuild, SubtitleMissingRow, SubtitleOcrState,
+    rebuild_scope,
 };
 use scryer_application::subtitles::profiles::{
     SubtitleLanguageProfile, SubtitleProfileCutoff, SubtitleProfileItem,
@@ -102,6 +103,19 @@ fn missing_from_row(row: &SqlRow) -> AppResult<SubtitleMissingRow> {
             .and_then(SubtitleOcrState::parse),
         ocr_failure_reason: row.opt_text("ocr_failure_reason")?,
     })
+}
+
+/// The condition that keeps the rows `filter` keeps, on `column`. The state
+/// is written into the statement, so a fixed value serves the index seek on
+/// both stores.
+fn ocr_filter_sql(filter: SubtitleMissingOcrFilter, column: &str) -> String {
+    match filter {
+        SubtitleMissingOcrFilter::Any => String::new(),
+        SubtitleMissingOcrFilter::State(state) => {
+            format!("AND {column} = '{}'", state.as_str())
+        }
+        SubtitleMissingOcrFilter::None => format!("AND {column} IS NULL"),
+    }
 }
 
 const MISSING_COLUMNS: &str = "media_file_id, title_id, library_id, facet, monitored, sort_title,
@@ -458,9 +472,11 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
     async fn list_subtitle_missing_page(
         &self,
         library_ids: &[String],
+        ocr: SubtitleMissingOcrFilter,
         after: Option<&SubtitleMissingPageCursor>,
         limit: usize,
     ) -> AppResult<Vec<SubtitleMissingPageRow>> {
+        let ocr = ocr_filter_sql(ocr, "m.ocr_state");
         let mut libraries = library_ids.to_vec();
         libraries.sort();
         libraries.dedup();
@@ -496,7 +512,7 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                    FROM subtitle_missing m
                    LEFT JOIN titles t ON t.id = m.title_id
                    LEFT JOIN media_files f ON f.id = m.media_file_id
-                  WHERE m.library_id = {{}} AND m.monitored = {{}} {keyset}
+                  WHERE m.library_id = {{}} AND m.monitored = {{}} {ocr} {keyset}
                   ORDER BY m.sort_title, m.media_file_id
                   LIMIT {{}}"
             );
@@ -526,10 +542,15 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
         .collect()
     }
 
-    async fn count_subtitle_missing(&self, library_ids: &[String]) -> AppResult<i64> {
+    async fn count_subtitle_missing(
+        &self,
+        library_ids: &[String],
+        ocr: SubtitleMissingOcrFilter,
+    ) -> AppResult<i64> {
         if library_ids.is_empty() {
             return Ok(0);
         }
+        let ocr = ocr_filter_sql(ocr, "ocr_state");
         let exec = self.datastore.read_exec();
         let limit = max_binds(&exec);
         // A list too long for one statement is deduplicated and counted in
@@ -541,7 +562,7 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
             args.push(SqlArg::Bool(true));
             let sql = format!(
                 "SELECT COUNT(*) AS total FROM subtitle_missing
-                  WHERE library_id IN ({}) AND monitored = {{}}",
+                  WHERE library_id IN ({}) AND monitored = {{}} {ocr}",
                 placeholders(chunk.len())
             );
             total += SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, &args)
