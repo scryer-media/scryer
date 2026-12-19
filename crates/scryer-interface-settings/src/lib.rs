@@ -1,5 +1,8 @@
 mod indexer_clients;
 mod mutation;
+mod optical;
+mod optical_imports;
+mod optical_menus;
 mod single_sign_on;
 mod transcode_executors;
 mod transcode_jobs;
@@ -27,6 +30,10 @@ use scryer_interface_media::types::*;
 
 pub use indexer_clients::{IndexerClientMutations, IndexerClientQueries};
 pub use mutation::SettingsMutations;
+pub use optical::{OpticalMutations, OpticalQueries};
+pub use optical_menus::{
+    OPTICAL_IMPORTS_PATH, optical_menu_picture_path, optical_preview_file_path,
+};
 pub use single_sign_on::{SingleSignOnMutations, SingleSignOnQueries};
 pub use transcode_executors::{TranscodeExecutorMutations, TranscodeExecutorQueries};
 pub use transcode_jobs::{TranscodeJobMutations, TranscodeJobQueries};

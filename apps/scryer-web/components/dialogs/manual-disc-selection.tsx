@@ -153,6 +153,11 @@ type FolderProps = {
   folder: ManualDiscFolder;
   value: ManualDiscSelection | null;
   onChange: (value: ManualDiscSelection | null) => void;
+  /**
+   * What the pick is for, in place of the Blu-ray folder sentence: a disc in
+   * a drive is a DVD as often as a Blu-ray, and was not downloaded.
+   */
+  intro?: string;
 };
 
 /**
@@ -164,6 +169,7 @@ export function ManualDiscFolderSelectionControl({
   folder,
   value,
   onChange,
+  intro,
 }: FolderProps) {
   const t = useTranslate();
   // A disc folder becomes a movie file through a transcode job, so its title
@@ -174,7 +180,7 @@ export function ManualDiscFolderSelectionControl({
     : null;
   return (
     <div className="min-w-64 space-y-2 text-xs">
-      <p>{t("mediaInfo.discFolderImport")}</p>
+      <p>{intro ?? t("mediaInfo.discFolderImport")}</p>
       {folder.holdReasonCode && (
         <p className="text-amber-600">
           {t("mediaInfo.discFolderHeld", {

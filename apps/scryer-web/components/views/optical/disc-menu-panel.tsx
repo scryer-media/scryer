@@ -1,0 +1,391 @@
+import { ArrowLeft, Disc3 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { LoadingMark } from "@/components/common/loading-mark";
+import { Button } from "@/components/ui/button";
+import type { Translate } from "@/components/root/types";
+import { useTranslate } from "@/lib/context/translate-context";
+import { useOpticalFileUrl } from "@/lib/hooks/use-optical-file-url";
+import { cn } from "@/lib/utils";
+import { selectorId } from "@/lib/utils/dom-ids";
+import {
+  type DiscMenu,
+  type MenuButton,
+  type MenuButtonChoice,
+  type MenuNavState,
+  type MenuPage,
+  type MenuRectPercent,
+  choicePages,
+  menuButtonChoice,
+  menuChoiceActive,
+  menuNavBack,
+  menuNavOpen,
+  menuNavReconcile,
+  menuNavStart,
+  menuPageByNumber,
+  menuPicture,
+  menuRectPercent,
+} from "@/lib/utils/optical-menu";
+
+/** A disc title the form offers, as the panel names it to the operator. */
+export type DiscMenuTitle = { id: string; label: string };
+
+/** A choice the panel acts on: a title the form offers, or a page. */
+function effectiveChoice(
+  choice: MenuButtonChoice,
+  offered: ReadonlySet<string>,
+): MenuButtonChoice | { kind: "NOT_OFFERED" } {
+  if (choice.kind === "TITLE" && !offered.has(choice.titleId)) {
+    return { kind: "NOT_OFFERED" };
+  }
+  return choice;
+}
+
+/** What a button would select, in words, for its tooltip and label. */
+function describeChoice(
+  choice: MenuButtonChoice | { kind: "NOT_OFFERED" },
+  labels: ReadonlyMap<string, string>,
+  pages: readonly Pick<MenuPage, "number">[],
+  t: Translate,
+): string {
+  switch (choice.kind) {
+    case "TITLE": {
+      const title = labels.get(choice.titleId) ?? "";
+      return choice.chapter !== null
+        ? t("optical.menu.selectsTitleChapter", {
+            title,
+            chapter: choice.chapter,
+          })
+        : t("optical.menu.selectsTitle", { title });
+    }
+    case "PLAY_ALL":
+      return t("optical.menu.playAll", { count: choice.titleIds.length });
+    case "PAGE": {
+      const index = pages.findIndex((page) => page.number === choice.page);
+      return t("optical.menu.opensPage", { number: index + 1 });
+    }
+    case "NOT_OFFERED":
+      return t("optical.menu.titleNotOffered");
+    case "NONE":
+      return t("optical.menu.selectsNothing");
+  }
+}
+
+/** The picture of a state: the button's own, or its place in the page's composite. */
+type ButtonPicture = { path: string; crop: MenuRectPercent | null };
+
+function buttonPicture(
+  button: MenuButton,
+  page: MenuPage,
+  state: "NORMAL" | "SELECTED",
+  place: MenuRectPercent,
+): ButtonPicture | null {
+  const own = menuPicture(button.pictures, state);
+  if (own) return { path: own.url, crop: null };
+  const composite = menuPicture(page.composites, state);
+  if (composite && place.width > 0 && place.height > 0) {
+    return { path: composite.url, crop: place };
+  }
+  return null;
+}
+
+function MenuImage({
+  path,
+  crop,
+  className,
+}: {
+  path: string;
+  crop: MenuRectPercent | null;
+  className?: string;
+}) {
+  const file = useOpticalFileUrl(path);
+  if (file.state !== "ready") return null;
+  return (
+    <img
+      src={file.url}
+      alt=""
+      draggable={false}
+      className={cn(
+        "pointer-events-none absolute object-fill",
+        !crop && "inset-0 h-full w-full",
+        className,
+      )}
+      style={
+        crop
+          ? {
+              width: `${(100 / crop.width) * 100}%`,
+              height: `${(100 / crop.height) * 100}%`,
+              left: `${(-crop.left / crop.width) * 100}%`,
+              top: `${(-crop.top / crop.height) * 100}%`,
+              maxWidth: "none",
+            }
+          : undefined
+      }
+    />
+  );
+}
+
+/**
+ * One menu page at any width: the frame it is drawn over, when there is
+ * one, with its buttons over it. A button shows its selected look on hover
+ * and focus, and while what it selects is selected in the form; its hot zone
+ * is outlined on hover, because the disc may draw a button's text into the
+ * video and leave its own picture empty. A button that selects nothing is
+ * drawn but inert, with a tooltip that says so.
+ */
+export function DiscMenuPageView({
+  page,
+  backgroundPath,
+  idPrefix,
+  choices,
+  describe,
+  active,
+  onChoose,
+}: {
+  page: MenuPage;
+  /** The page's background still, once its preview is ready. */
+  backgroundPath: string | null;
+  idPrefix: string;
+  choices: ReadonlyMap<number, MenuButtonChoice | { kind: "NOT_OFFERED" }>;
+  describe: (button: MenuButton) => string;
+  active: (button: MenuButton) => boolean;
+  onChoose: (button: MenuButton) => void;
+}) {
+  const t = useTranslate();
+  const normalComposite = menuPicture(page.composites, "NORMAL");
+  return (
+    <div
+      id={idPrefix}
+      className="relative w-full overflow-hidden rounded-md border border-[var(--scry-border2)] bg-black"
+      style={{ aspectRatio: `${page.width} / ${page.height}` }}
+    >
+      {backgroundPath ? <MenuImage path={backgroundPath} crop={null} /> : null}
+      {!backgroundPath && normalComposite ? (
+        <MenuImage path={normalComposite.url} crop={null} />
+      ) : null}
+      {page.buttons.map((button, index) => {
+        const place = menuRectPercent(button.rect, page);
+        const choice = choices.get(button.number) ?? { kind: "NONE" };
+        const acts = choice.kind === "TITLE" || choice.kind === "PAGE";
+        const isActive = active(button);
+        const label = describe(button);
+        const normal = buttonPicture(button, page, "NORMAL", place);
+        const selected = buttonPicture(button, page, "SELECTED", place);
+        // Without a background the composite is all that shows the page, so
+        // the normal pictures are drawn from it as a whole below.
+        const drawNormal = normal && !(normal.crop && !backgroundPath);
+        return (
+          <button
+            key={button.number}
+            id={selectorId(idPrefix, "button", index)}
+            type="button"
+            title={label}
+            aria-label={t("optical.menu.buttonLabel", {
+              number: index + 1,
+              action: label,
+            })}
+            aria-disabled={!acts || undefined}
+            aria-pressed={
+              acts && choice.kind === "TITLE" ? isActive : undefined
+            }
+            onClick={() => {
+              if (acts) onChoose(button);
+            }}
+            className={cn(
+              "group absolute overflow-hidden rounded-sm outline-none",
+              "hover:ring-1 hover:ring-white/80 focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]",
+              acts ? "cursor-pointer" : "cursor-not-allowed",
+              isActive && "ring-2 ring-[var(--scry-accent-ring)]",
+            )}
+            style={{
+              left: `${place.left}%`,
+              top: `${place.top}%`,
+              width: `${place.width}%`,
+              height: `${place.height}%`,
+            }}
+          >
+            {drawNormal ? (
+              <MenuImage
+                path={normal.path}
+                crop={normal.crop}
+                className={cn(
+                  selected &&
+                    acts &&
+                    "group-hover:opacity-0 group-focus-visible:opacity-0",
+                  selected && isActive && "opacity-0",
+                )}
+              />
+            ) : null}
+            {selected && acts ? (
+              <MenuImage
+                path={selected.path}
+                crop={selected.crop}
+                className={cn(
+                  "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
+                  isActive && "opacity-100",
+                )}
+              />
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** What the panel says when there is no menu page to show. */
+export function DiscMenuNotice({
+  menu,
+}: {
+  menu: Pick<DiscMenu, "status"> | null;
+}) {
+  const t = useTranslate();
+  if (menu === null || menu.status === "NOT_READY") {
+    return (
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <LoadingMark className="h-4 w-4" />
+        {t("optical.menu.pending")}
+      </div>
+    );
+  }
+  const key =
+    menu.status === "JAVA"
+      ? "optical.menu.java"
+      : menu.status === "UNREADABLE"
+        ? "optical.menu.unreadable"
+        : "optical.menu.none";
+  return (
+    <div className="flex items-start gap-2 text-sm text-muted-foreground">
+      <Disc3 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <p>{t(key)}</p>
+    </div>
+  );
+}
+
+/**
+ * The disc's menu beside the import form, as an aid to choosing its titles.
+ * Only pages that offer a choice are shown. Choosing a button that plays one
+ * title the form offers reports it, so the form can select or highlight it;
+ * a button that opens another page moves the panel there, with Back to
+ * return. `selected` names the titles the form has selected or highlighted,
+ * whose buttons are drawn in their selected look.
+ */
+export function DiscMenuPanel({
+  menu,
+  titles,
+  selected,
+  backgroundPath,
+  idPrefix = "optical-disc-menu",
+  onPageShown,
+  onChooseTitle,
+}: {
+  /** Null while it is first read. */
+  menu: DiscMenu | null;
+  titles: readonly DiscMenuTitle[];
+  selected: ReadonlySet<string>;
+  /** The background still of a page, once its preview is ready. */
+  backgroundPath: (page: MenuPage) => string | null;
+  idPrefix?: string;
+  /** A page is shown: its background can be asked for. */
+  onPageShown?: (page: MenuPage) => void;
+  onChooseTitle: (titleId: string, chapter: number | null) => void;
+}) {
+  const t = useTranslate();
+  const available = menu?.status === "AVAILABLE" ? menu : null;
+  const pages = useMemo(
+    () => (available ? choicePages(available) : []),
+    [available],
+  );
+  const [nav, setNav] = useState<MenuNavState>(() =>
+    menuNavStart(available ?? { pages: [] }),
+  );
+
+  useEffect(() => {
+    setNav((current) => menuNavReconcile(current, available ?? { pages: [] }));
+  }, [available]);
+
+  const labels = useMemo(
+    () => new Map(titles.map((title) => [title.id, title.label])),
+    [titles],
+  );
+  const offered = useMemo(() => new Set(labels.keys()), [labels]);
+  const page = available ? menuPageByNumber(available, nav.page) : null;
+
+  useEffect(() => {
+    if (page) onPageShown?.(page);
+  }, [page, onPageShown]);
+
+  const choices = useMemo(() => {
+    const map = new Map<number, MenuButtonChoice | { kind: "NOT_OFFERED" }>();
+    if (!page || !available) return map;
+    for (const button of page.buttons) {
+      map.set(
+        button.number,
+        effectiveChoice(menuButtonChoice(button, available), offered),
+      );
+    }
+    return map;
+  }, [page, available, offered]);
+
+  if (!available || !page || pages.length === 0) {
+    return (
+      <div id={idPrefix}>
+        <DiscMenuNotice menu={available ? { status: "NONE" } : menu} />
+      </div>
+    );
+  }
+
+  const pageIndex = pages.indexOf(page);
+  const choiceOf = (button: MenuButton) =>
+    choices.get(button.number) ?? { kind: "NONE" as const };
+
+  const choose = (button: MenuButton) => {
+    const choice = choiceOf(button);
+    if (choice.kind === "TITLE") {
+      onChooseTitle(choice.titleId, choice.chapter);
+    } else if (choice.kind === "PAGE") {
+      setNav((current) => menuNavOpen(current, available, choice.page));
+    }
+  };
+
+  return (
+    <div id={idPrefix} className="space-y-2 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs text-muted-foreground">
+          {t("optical.menu.page", {
+            number: pageIndex + 1,
+            count: pages.length,
+          })}
+        </span>
+        {nav.history.length > 0 ? (
+          <Button
+            id={selectorId(idPrefix, "back")}
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={() => setNav(menuNavBack)}
+          >
+            <ArrowLeft aria-hidden="true" />
+            {t("label.back")}
+          </Button>
+        ) : null}
+      </div>
+      <DiscMenuPageView
+        page={page}
+        backgroundPath={backgroundPath(page)}
+        idPrefix={selectorId(idPrefix, "page")}
+        choices={choices}
+        describe={(button) =>
+          describeChoice(choiceOf(button), labels, pages, t)
+        }
+        active={(button) => {
+          const choice = choiceOf(button);
+          return (
+            choice.kind !== "NOT_OFFERED" && menuChoiceActive(choice, selected)
+          );
+        }}
+        onChoose={choose}
+      />
+      <p className="text-xs text-muted-foreground">{t("optical.menu.hint")}</p>
+    </div>
+  );
+}

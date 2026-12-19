@@ -1751,37 +1751,40 @@ impl From<scryer_application::DiscFolderTitles> for ManualImportDiscFolderPayloa
             hold_reason_code: value.hold_reason.map(str::to_owned),
             automatic_title_id: value.automatic_title_id,
             title_count: count(value.title_count),
-            titles: value
-                .titles
+            titles: value.titles.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl From<scryer_application::DiscFolderTitle> for ManualImportDiscFolderTitlePayload {
+    fn from(title: scryer_application::DiscFolderTitle) -> Self {
+        let count = |n: usize| i32::try_from(n).unwrap_or(i32::MAX);
+        Self {
+            id: title.id,
+            duration_seconds: title.duration_seconds,
+            chapter_count: count(title.chapter_count),
+            clip_count: count(title.clip_count),
+            angle_count: i32::try_from(title.angle_count).unwrap_or(i32::MAX),
+            audio_tracks: title
+                .audio
                 .into_iter()
-                .map(|title| ManualImportDiscFolderTitlePayload {
-                    id: title.id,
-                    duration_seconds: title.duration_seconds,
-                    chapter_count: count(title.chapter_count),
-                    clip_count: count(title.clip_count),
-                    angle_count: i32::try_from(title.angle_count).unwrap_or(i32::MAX),
-                    audio_tracks: title
-                        .audio
-                        .into_iter()
-                        .map(|track| ManualImportDiscAudioTrackPayload {
-                            language: track.language,
-                            codec: track.codec.into(),
-                            channels: track.channels.map(i32::from),
-                            layout: track.layout.map(Into::into),
-                        })
-                        .collect(),
-                    subtitle_tracks: title
-                        .subtitles
-                        .into_iter()
-                        .map(|track| ManualImportDiscSubtitleTrackPayload {
-                            language: track.language,
-                        })
-                        .collect(),
-                    dolby_vision: title.dolby_vision,
-                    same_clips_as: title.same_clips_as,
-                    same_clips_copied_title_id: title.same_clips_copied_title_id,
+                .map(|track| ManualImportDiscAudioTrackPayload {
+                    language: track.language,
+                    codec: track.codec.into(),
+                    channels: track.channels.map(i32::from),
+                    layout: track.layout.map(Into::into),
                 })
                 .collect(),
+            subtitle_tracks: title
+                .subtitles
+                .into_iter()
+                .map(|track| ManualImportDiscSubtitleTrackPayload {
+                    language: track.language,
+                })
+                .collect(),
+            dolby_vision: title.dolby_vision,
+            same_clips_as: title.same_clips_as,
+            same_clips_copied_title_id: title.same_clips_copied_title_id,
         }
     }
 }

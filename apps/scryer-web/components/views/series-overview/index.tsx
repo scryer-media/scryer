@@ -1,3 +1,4 @@
+import { useTitleDiscImport } from "@/components/containers/optical-disc-import";
 import * as React from "react";
 import { RefreshScoresButton } from "@/components/common/refresh-scores-button";
 import { useAuth } from "@/lib/hooks/use-auth";
@@ -74,7 +75,10 @@ import {
   formatDate,
   formatFileSize,
 } from "./helpers";
-import { TitleOverviewActions } from "../title-overview-actions";
+import {
+  TitleDiscImportAction,
+  TitleOverviewActions,
+} from "../title-overview-actions";
 import { OverviewBackLink } from "../overview-back-link";
 import {
   TitleMoreLikeThisStrip,
@@ -534,6 +538,13 @@ function SeriesOverviewViewImpl({
   }, [onRequestDeleteEpisodeFiles, selectedEpisodeIds]);
 
   const { user } = useAuth();
+  // The series' import opens for its episodes to be mapped; it never starts
+  // a read on its own.
+  const discImport = useTitleDiscImport(
+    title
+      ? { id: title.id, facet: title.facet, libraryId: title.libraryId }
+      : null,
+  );
   const episodeActions = episodeSelectionActions(
     canManageTitle && Boolean(onRequestDeleteEpisodeFiles),
     canManageLibrarySubtitles(user, title?.libraryId),
@@ -1622,7 +1633,17 @@ function SeriesOverviewViewImpl({
               }
               deleteLoading={deleteLoading}
               onDelete={onRequestDeleteTitle}
+              discImport={
+                discImport.available ? { onClick: discImport.open } : null
+              }
             />
+            {discImport.dialogs}
+          </div>
+        ) : discImport.available ? (
+          // A viewer who may resolve imports here but not manage the title.
+          <div>
+            <TitleDiscImportAction onClick={discImport.open} />
+            {discImport.dialogs}
           </div>
         ) : null}
 

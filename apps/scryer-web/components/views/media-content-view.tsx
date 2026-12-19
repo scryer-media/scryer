@@ -1,3 +1,4 @@
+import { useTitleDiscImport } from "@/components/containers/optical-disc-import";
 import * as React from "react";
 import { PANEL_ICON_TILE_CLASS } from "@/lib/utils/panel-styles";
 import {
@@ -222,7 +223,10 @@ import {
   type GraphPagingState,
 } from "@/lib/utils/library-graph-paging";
 import { TitleSettingsPanel } from "./title-settings-panel";
-import { TitleOverviewActions } from "./title-overview-actions";
+import {
+  TitleDiscImportAction,
+  TitleOverviewActions,
+} from "./title-overview-actions";
 import { TitleOverviewPosterEdit } from "./title-overview-poster-edit";
 import { useTitleSettingsFocusRequest } from "@/lib/hooks/use-title-settings-focus";
 import { TitleBlockedReleasesSection } from "@/components/common/title-blocked-releases-section";
@@ -1258,6 +1262,13 @@ function TitleContextPanel({
   // on this title's library gets no bar rather than a row of failing buttons.
   const canManageThisTitle = useCanManageOverviewTitle(title?.libraryId);
   const titleId = title?.id ?? null;
+  // Offered to a viewer who may resolve imports in the title's library: in
+  // the action bar when it shows, on its own otherwise.
+  const discImport = useTitleDiscImport(
+    title
+      ? { id: title.id, facet: title.facet, libraryId: title.libraryId }
+      : null,
+  );
   const settingsFocus = useTitleSettingsFocusRequest(titleId ?? "");
   const hasDownloadClients = useDownloadClientsConfigured(titleId);
   const downloadFeedback = useTitleDownloadFeedback({
@@ -1795,9 +1806,15 @@ function TitleContextPanel({
             }
             deleteLoading={isDeleting}
             onDelete={() => onDelete(title)}
+            discImport={
+              discImport.available ? { onClick: discImport.open } : null
+            }
             busy={bulkActionBusy}
           />
+        ) : discImport.available ? (
+          <TitleDiscImportAction onClick={discImport.open} />
         ) : null}
+        {discImport.dialogs}
 
         <InteractiveSearchDialog
           id={releaseSearchPanelId}

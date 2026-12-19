@@ -394,10 +394,12 @@ export function indexerSettingsTabFromPath(
 export const TRANSCODING_SECTION_PATH: Record<TranscodingSection, string> = {
   settings: "",
   profiles: "profiles",
+  optical: "optical",
 };
 
 const TRANSCODING_SECTION_BY_SEGMENT: Record<string, TranscodingSection> = {
   profiles: "profiles",
+  optical: "optical",
 };
 
 export function buildTranscodingPath(section: TranscodingSection): string {
@@ -452,6 +454,7 @@ export const ACTIVITY_SECTION_PATH: Record<ActivitySection, string> = {
   activity: "activity",
   import: "import",
   history: "history",
+  optical: "optical",
 };
 
 /** Query parameters that open one history row: its title and its event. */
@@ -1057,7 +1060,7 @@ export function resolveAppRoute(
     const section = normalizedSegments[1] ?? "activity";
     if (
       rawSegments.length > 2 ||
-      !["activity", "import", "history"].includes(section)
+      !["activity", "import", "history", "optical"].includes(section)
     ) {
       return { kind: "not-found" };
     }
@@ -1130,7 +1133,7 @@ export function resolveAppRoute(
     }
 
     const settingsSection = AUTOMATION_SETTINGS_BY_SEGMENT[section];
-    // The Transcoding page carries its profiles pane as a third segment.
+    // The Transcoding page carries its other panes as a third segment.
     if (settingsSection === "transcoding" && rawSegments.length === 3) {
       const pane = TRANSCODING_SECTION_BY_SEGMENT[normalizedSegments[2] ?? ""];
       if (!pane) {
