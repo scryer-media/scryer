@@ -275,16 +275,6 @@ fn checked_artifact(
     }
     check_glibc(reasons, artifact.libc_min.as_deref(), host_glibc)?;
     if artifact.archive != version.archive_name(target) {
-        if artifact.archive.ends_with(".zip") {
-            // Scryer reads tar archives only.
-            return Err(refused(
-                reasons.platform_unsupported,
-                format!(
-                    "release {version} ships its {target} build as {:?}, a zip archive Scryer does not read",
-                    artifact.archive
-                ),
-            ));
-        }
         return Err(invalid(format!(
             "the release manifest names archive {:?} for {target}",
             artifact.archive
@@ -853,5 +843,65 @@ mod tests {
             unsupported.validation_reason(),
             Some(refusal::PLATFORM_UNSUPPORTED)
         );
+    }
+
+    /// A worker release for each Windows target, as the release workflow
+    /// publishes it: a tar.gz like every other target. The helper keeps this
+    /// host's name, which the check compares against.
+    fn windows_worker_manifest(archive: &str, target: &str) -> Vec<u8> {
+        serde_json::to_vec(&serde_json::json!({
+            "schema": "scryer.transcode.worker.release.v1",
+            "version": "0.2.4",
+            "tag": "v0.2.4",
+            "commit": "0123456789abcdef0123456789abcdef01234567",
+            "artifacts": [{
+                "target": target,
+                "archive": archive,
+                "size": 1024,
+                "blake3": "a".repeat(64),
+                "sha256": "b".repeat(64),
+                "binary": "scryer-transcode-worker.exe",
+                "binary_size": 512,
+                "binary_blake3": "c".repeat(64),
+                "helper": super::super::super::release::WORKER_OPTICAL_HELPER,
+                "helper_size": 256,
+                "helper_blake3": "d".repeat(64),
+                "notices": [],
+            }],
+        }))
+        .expect("manifest")
+    }
+
+    #[test]
+    fn a_windows_worker_is_read_from_its_tar_gz_archive() {
+        let version = super::super::super::release::Product::Worker.default_version();
+        for target in ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"] {
+            let archive = format!("scryer-transcode-worker-0.2.4-{target}.tar.gz");
+            assert_eq!(version.archive_name(target), archive, "{target}");
+            let artifact = checked_artifact(
+                &windows_worker_manifest(&archive, target),
+                &version,
+                target,
+                None,
+            )
+            .unwrap_or_else(|error| panic!("{target}: {error}"));
+            assert_eq!(artifact.archive, archive, "{target}");
+
+            // Any other archive, a zip among them, is not the release's.
+            let zip = format!("scryer-transcode-worker-0.2.4-{target}.zip");
+            let refused = checked_artifact(
+                &windows_worker_manifest(&zip, target),
+                &version,
+                target,
+                None,
+            )
+            .err()
+            .expect("a zip archive is refused");
+            assert_eq!(
+                refused.validation_reason(),
+                Some(refusal::worker::RELEASE_MANIFEST_INVALID),
+                "{target}"
+            );
+        }
     }
 }

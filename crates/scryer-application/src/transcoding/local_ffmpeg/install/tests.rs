@@ -1956,13 +1956,13 @@ async fn a_worker_release_without_its_helper_is_refused() {
 }
 
 #[tokio::test]
-async fn a_zip_worker_archive_is_refused() {
+async fn a_worker_archive_under_another_name_is_refused() {
     let mut broken = WorkerRelease::good("0.2.5");
     broken.artifact()["archive"] = serde_json::json!(format!(
         "scryer-transcode-worker-0.2.5-{}.zip",
         worker_target()
     ));
-    a_failed_worker_update_leaves_the_old_worker(broken, refusal::worker::PLATFORM_UNSUPPORTED)
+    a_failed_worker_update_leaves_the_old_worker(broken, refusal::worker::RELEASE_MANIFEST_INVALID)
         .await;
 }
 
