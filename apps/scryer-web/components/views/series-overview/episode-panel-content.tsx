@@ -8,6 +8,7 @@ import {
   ReleaseSearchSummary,
 } from "@/components/common/release-search-status";
 import { TitleSearchDownloadClientNotice } from "@/components/common/title-search-download-client-notice";
+import { distinctReleaseCount } from "@/lib/graphql/release-search-profiles";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { InteractiveSearchIndexerProgress } from "@/lib/graphql/release-search";
 import type { Release } from "@/lib/types";
@@ -187,13 +188,13 @@ export function EpisodeSearchResults({
       deriveInteractiveSearchPresentation({
         hasSnapshot: hasSearchResults,
         loading: episodeLoading,
-        resultCount: episodeResults.length,
+        resultCount: distinctReleaseCount(episodeResults),
         indexers: episodeIndexerProgress,
       }),
     [
       episodeIndexerProgress,
       episodeLoading,
-      episodeResults.length,
+      episodeResults,
       hasSearchResults,
     ],
   );

@@ -15434,16 +15434,24 @@ const fi: LocaleDictionary = {
     "Tällä nimikkeellä ei ole laatuprofiilia {{name}}, tai se on kytketty pois tältä nimikkeeltä.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Tällä nimikkeellä ei ole laatuprofiilia {{name}}, tai se on kytketty pois tältä nimikkeeltä.",
-  "qualityProfiles.search.label": "Haettava laatuprofiili",
-  "qualityProfiles.title.heading": "Laatuprofiilit",
   "qualityProfiles.title.help":
     "Valitse, mille lisätyille laatuprofiileille tämä nimike säilyttää tiedostoja. Pääasiallinen laatuprofiili on aina voimassa.",
   "qualityProfiles.title.keepFiles": "Säilytä tiedostot profiilille {{name}}",
-  "qualityProfiles.title.offConfirm": "Lopeta tiedostojen säilyttäminen",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Aina käytössä",
+  "qualityProfiles.newTitle.help":
+    "Nimike lisätään pääasiallisella laatuprofiilillaan ja jokaisella profiililla, jonka sen kirjasto lisää, ja se säilyttää tiedoston kullekin. Poista käytöstä ne, joille sen ei pidä säilyttää tiedostoja.",
+  "qualityProfiles.newTitle.heading":
+    "Laatuprofiilit, joille tämä nimike säilyttää tiedostoja",
+  "qualityProfiles.title.fromLibrary": "Kirjastosta",
+  "qualityProfiles.searchResults.filterLabel": "Tulokset profiilille",
+  "qualityProfiles.mainBadge": "Pää",
+  "qualityProfiles.autoSearch.forProfile": "Hae profiilille {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Mille laatuprofiilille haetaan",
+  "qualityProfiles.title.offConfirm": "Poista käytöstä",
   "qualityProfiles.title.offDescription":
-    "Tämä nimike lakkaa hakemasta profiilille {{name}}. Nimikkeen sille halutut kohteet ja odottavat julkaisut perutaan, ja sille vielä käynnissä oleva lataus odottaa manuaalista tuontia. Sille jo varatut tiedostot pysyvät levyllä; mitään ei poisteta.",
+    "Tämä nimike lakkaa hakemasta profiilille {{name}}. Sen sille halutut kohteet ja odottavat julkaisut perutaan, ja sille vielä käynnissä oleva lataus odottaa manuaalista tuontia. Voit ottaa sen uudelleen käyttöön milloin tahansa.",
   "qualityProfiles.title.offTitle":
-    "Lopetetaanko tiedostojen säilyttäminen profiilille {{name}}?",
+    "Poistetaanko {{name}} käytöstä tältä nimikkeeltä?",
   "qualityProfiles.title.ownChoice": "Aseta tälle nimikkeelle",
   "qualityProfiles.title.saveFailed":
     "Laatuprofiilin valintaa ei voitu tallentaa.",

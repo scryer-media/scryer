@@ -15544,16 +15544,23 @@ const nl: LocaleDictionary = {
     "Deze titel heeft het kwaliteitsprofiel {{name}} niet, of het staat uit voor deze titel.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Deze titel heeft het kwaliteitsprofiel {{name}} niet, of het staat uit voor deze titel.",
-  "qualityProfiles.search.label": "Te zoeken kwaliteitsprofiel",
-  "qualityProfiles.title.heading": "Kwaliteitsprofielen",
   "qualityProfiles.title.help":
     "Kies voor welke toegevoegde kwaliteitsprofielen deze titel bestanden bewaart. Het hoofdkwaliteitsprofiel geldt altijd.",
   "qualityProfiles.title.keepFiles": "Bestanden bewaren voor {{name}}",
-  "qualityProfiles.title.offConfirm": "Niet meer bewaren",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Altijd aan",
+  "qualityProfiles.newTitle.help":
+    "De titel wordt toegevoegd met zijn hoofdkwaliteitsprofiel en elk profiel dat zijn bibliotheek toevoegt, en bewaart voor elk een bestand. Schakel de profielen uit waarvoor hij geen bestanden moet bewaren.",
+  "qualityProfiles.newTitle.heading":
+    "Kwaliteitsprofielen waarvoor deze titel bestanden bewaart",
+  "qualityProfiles.title.fromLibrary": "Uit de bibliotheek",
+  "qualityProfiles.searchResults.filterLabel": "Resultaten voor",
+  "qualityProfiles.mainBadge": "Hoofd",
+  "qualityProfiles.autoSearch.forProfile": "Zoeken voor {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Zoeken voor welk kwaliteitsprofiel",
+  "qualityProfiles.title.offConfirm": "Uitschakelen",
   "qualityProfiles.title.offDescription":
-    "Deze titel zoekt niet meer naar {{name}}. De gezochte items en releases in afwachting van deze titel ervoor vervallen, en een download die er nog voor loopt, wacht op een handmatige import. Bestanden die er al voor bewaard zijn, blijven op de schijf; er wordt niets verwijderd.",
-  "qualityProfiles.title.offTitle":
-    "Geen bestanden meer bewaren voor {{name}}?",
+    "Deze titel zoekt niet meer naar {{name}}. De gezochte items en releases in afwachting van deze titel ervoor vervallen, en een download die er nog voor loopt, wacht op een handmatige import. Je kunt het op elk moment weer inschakelen.",
+  "qualityProfiles.title.offTitle": "{{name}} uitschakelen voor deze titel?",
   "qualityProfiles.title.ownChoice": "Ingesteld voor deze titel",
   "qualityProfiles.title.saveFailed":
     "Kan de keuze van het kwaliteitsprofiel niet opslaan.",

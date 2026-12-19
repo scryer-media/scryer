@@ -110,7 +110,7 @@ function cutoffItemKey(item: CutoffUnmetItem) {
   return profileKey ? `${scopeKey}:${profileKey}` : scopeKey;
 }
 
-/** The search input naming a row's added quality profile; empty for the main one. */
+/** The acquisition search input naming a row's added quality profile; empty for the main one. */
 function cutoffQualityProfileInput(item: CutoffUnmetItem): {
   qualityProfileKey?: string;
 } {
@@ -943,9 +943,12 @@ export const WantedContainer = memo(function WantedContainer({
               titleId: item.titleId,
               season,
               episode,
-              ...cutoffQualityProfileInput(item),
             },
-            { onUpdate, onError },
+            {
+              onUpdate,
+              onError,
+              qualityProfileKey: item.qualityProfile?.key ?? "",
+            },
           );
           setCutoffSearchResultsByItemId((current) => ({
             ...current,
@@ -958,8 +961,12 @@ export const WantedContainer = memo(function WantedContainer({
         } else {
           const results = await runIterativeReleaseSearch(
             client,
-            { titleId: item.titleId, ...cutoffQualityProfileInput(item) },
-            { onUpdate, onError },
+            { titleId: item.titleId },
+            {
+              onUpdate,
+              onError,
+              qualityProfileKey: item.qualityProfile?.key ?? "",
+            },
           );
           setCutoffSearchResultsByItemId((current) => ({
             ...current,

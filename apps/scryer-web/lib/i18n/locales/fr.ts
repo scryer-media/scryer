@@ -15805,16 +15805,24 @@ const fr: LocaleDictionary = {
     "Ce titre n'a pas le profil de qualité {{name}}, ou il est désactivé pour ce titre.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Ce titre n'a pas le profil de qualité {{name}}, ou il est désactivé pour ce titre.",
-  "qualityProfiles.search.label": "Profil de qualité à rechercher",
-  "qualityProfiles.title.heading": "Profils de qualité",
   "qualityProfiles.title.help":
     "Choisissez pour quels profils de qualité ajoutés ce titre garde des fichiers. Le profil de qualité principal s'applique toujours.",
   "qualityProfiles.title.keepFiles": "Garder des fichiers pour {{name}}",
-  "qualityProfiles.title.offConfirm": "Cesser de garder",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Toujours activé",
+  "qualityProfiles.newTitle.help":
+    "Le titre est ajouté avec son profil de qualité principal et chaque profil que sa bibliothèque ajoute, et garde un fichier pour chacun. Désactivez ceux pour lesquels il ne doit pas garder de fichiers.",
+  "qualityProfiles.newTitle.heading":
+    "Profils de qualité pour lesquels ce titre garde des fichiers",
+  "qualityProfiles.title.fromLibrary": "De la bibliothèque",
+  "qualityProfiles.searchResults.filterLabel": "Résultats pour",
+  "qualityProfiles.mainBadge": "Principal",
+  "qualityProfiles.autoSearch.forProfile": "Rechercher pour {{name}}",
+  "qualityProfiles.autoSearch.menuLabel":
+    "Rechercher pour quel profil de qualité",
+  "qualityProfiles.title.offConfirm": "Désactiver",
   "qualityProfiles.title.offDescription":
-    "Ce titre cesse de rechercher {{name}}. Ses éléments à rechercher et ses versions en attente pour ce profil sont abandonnés, et un téléchargement encore en cours pour lui attend une importation manuelle. Les fichiers déjà gardés pour lui restent sur le disque ; rien n'est supprimé.",
-  "qualityProfiles.title.offTitle":
-    "Cesser de garder des fichiers pour {{name}} ?",
+    "Ce titre cesse de rechercher {{name}}. Ses éléments à rechercher et ses versions en attente pour ce profil sont abandonnés, et un téléchargement encore en cours pour lui attend une importation manuelle. Vous pouvez le réactiver à tout moment.",
+  "qualityProfiles.title.offTitle": "Désactiver {{name}} pour ce titre ?",
   "qualityProfiles.title.ownChoice": "Défini pour ce titre",
   "qualityProfiles.title.saveFailed":
     "Impossible d'enregistrer le choix du profil de qualité.",

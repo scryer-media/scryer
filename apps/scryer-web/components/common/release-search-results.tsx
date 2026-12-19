@@ -39,6 +39,11 @@ import {
 import { DecidedByBadge } from "@/components/common/decided-by-badge";
 import type { Release } from "@/lib/types";
 import {
+  releasesForSearchQualityProfile,
+  searchQualityProfileOptions,
+} from "@/lib/graphql/release-search-profiles";
+import { qualityProfileDisplayName } from "@/lib/types/title-quality-profiles";
+import {
   runReleaseQueueAction,
   type ReleaseQueueState,
 } from "@/lib/utils/release-queue-request";
@@ -981,11 +986,57 @@ function SearchResultBucketsContent({
   const sortKey = controlledSortKey ?? localSortKey;
   const sortDirection = controlledSortDirection ?? localSortDirection;
 
+  // A title search judged for several quality profiles lists one profile at
+  // a time, the main one first; each row's token grabs for its profile.
+  const profileOptions = React.useMemo(
+    () => searchQualityProfileOptions(results),
+    [results],
+  );
+  const [chosenProfileKey, setChosenProfileKey] = React.useState("");
+  const activeProfileKey = profileOptions.some(
+    (profile) => profile.key === chosenProfileKey,
+  )
+    ? chosenProfileKey
+    : (profileOptions[0]?.key ?? "");
+  const visibleResults = React.useMemo(
+    () =>
+      profileOptions.length > 0
+        ? releasesForSearchQualityProfile(results, activeProfileKey)
+        : results,
+    [activeProfileKey, profileOptions.length, results],
+  );
+  const profileFilter =
+    profileOptions.length > 1 ? (
+      <div
+        role="group"
+        aria-label={t("qualityProfiles.searchResults.filterLabel")}
+        className="flex flex-wrap items-center gap-2"
+      >
+        <span className="text-xs font-medium text-muted-foreground">
+          {t("qualityProfiles.searchResults.filterLabel")}
+        </span>
+        {profileOptions.map((profile) => (
+          <Button
+            key={profile.key || "main"}
+            type="button"
+            size="xs"
+            variant={
+              profile.key === activeProfileKey ? "secondary" : "outline"
+            }
+            aria-pressed={profile.key === activeProfileKey}
+            onClick={() => setChosenProfileKey(profile.key)}
+          >
+            {qualityProfileDisplayName(profile, t)}
+          </Button>
+        ))}
+      </div>
+    ) : null;
+
   // Interactive releases are explicit operator choices. Score blocks remain
   // visible as diagnostics, but never prevent manual queueing.
   const sortedResults = React.useMemo(
-    () => sortBy(results, sortKey, sortDirection),
-    [results, sortDirection, sortKey],
+    () => sortBy(visibleResults, sortKey, sortDirection),
+    [visibleResults, sortDirection, sortKey],
   );
 
   const handleSort = React.useCallback(
@@ -1199,7 +1250,8 @@ function SearchResultBucketsContent({
   if (presentation === "selected-title") {
     return (
       <div>
-        {results.length === 0 ? (
+        {profileFilter ? <div className="px-4 pb-2">{profileFilter}</div> : null}
+        {visibleResults.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">
             {t("nzb.noConsideredResults")}
           </p>
@@ -1213,7 +1265,8 @@ function SearchResultBucketsContent({
   if (showBlockedInline) {
     return (
       <div className="space-y-3">
-        {results.length === 0 ? (
+        {profileFilter}
+        {visibleResults.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t("nzb.noConsideredResults")}
           </p>
@@ -1226,7 +1279,8 @@ function SearchResultBucketsContent({
 
   return (
     <div className="space-y-3">
-      {results.length === 0 ? (
+      {profileFilter}
+      {visibleResults.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {t("nzb.noConsideredResults")}
         </p>

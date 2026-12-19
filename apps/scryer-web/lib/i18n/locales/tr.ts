@@ -15231,15 +15231,23 @@ const tr: LocaleDictionary = {
     "Bu yapımda “{{name}}” kalite profili yok veya bu yapım için kapalı.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Bu yapımda “{{name}}” kalite profili yok veya bu yapım için kapalı.",
-  "qualityProfiles.search.label": "Aranacak kalite profili",
-  "qualityProfiles.title.heading": "Kalite profilleri",
   "qualityProfiles.title.help":
     "Bu yapımın hangi eklenmiş kalite profilleri için dosya tutacağını seçin. Ana kalite profili her zaman geçerlidir.",
   "qualityProfiles.title.keepFiles": "Dosya tut: {{name}}",
-  "qualityProfiles.title.offConfirm": "Dosya tutmayı bırak",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Her zaman açık",
+  "qualityProfiles.newTitle.help":
+    "Yapım ana kalite profiliyle ve kitaplığının eklediği her profille eklenir ve her biri için bir dosya tutar. Dosya tutmaması gerekenleri kapatın.",
+  "qualityProfiles.newTitle.heading":
+    "Bu yapımın dosya tuttuğu kalite profilleri",
+  "qualityProfiles.title.fromLibrary": "Kitaplıktan",
+  "qualityProfiles.searchResults.filterLabel": "Şunun sonuçları",
+  "qualityProfiles.mainBadge": "Ana",
+  "qualityProfiles.autoSearch.forProfile": "{{name}} için ara",
+  "qualityProfiles.autoSearch.menuLabel": "Hangi kalite profili için aransın",
+  "qualityProfiles.title.offConfirm": "Kapat",
   "qualityProfiles.title.offDescription":
-    "Bu yapım “{{name}}” profili için aramayı bırakır. Yapımın onun için aranan öğeleri ve bekleyen sürümleri iptal edilir ve onun için hâlâ süren bir indirme elle içe aktarmayı bekler. Onun için zaten tutulan dosyalar diskte kalır; hiçbir şey silinmez.",
-  "qualityProfiles.title.offTitle": "Dosya tutma bırakılsın mı: {{name}}?",
+    "Bu yapım “{{name}}” profili için aramayı bırakır. Yapımın onun için aranan öğeleri ve bekleyen sürümleri iptal edilir ve onun için hâlâ süren bir indirme elle içe aktarmayı bekler. İstediğiniz zaman yeniden açabilirsiniz.",
+  "qualityProfiles.title.offTitle": "Bu yapım için {{name}} kapatılsın mı?",
   "qualityProfiles.title.ownChoice": "Bu yapım için ayarla",
   "qualityProfiles.title.saveFailed": "Kalite profili seçimi kaydedilemedi.",
   "qualityProfiles.title.useLibrary": "Kitaplık ayarını kullan",

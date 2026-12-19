@@ -15686,15 +15686,23 @@ const it: LocaleDictionary = {
     "Questo titolo non ha il profilo qualità {{name}}, oppure è disattivato per questo titolo.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Questo titolo non ha il profilo qualità {{name}}, oppure è disattivato per questo titolo.",
-  "qualityProfiles.search.label": "Profilo qualità da cercare",
-  "qualityProfiles.title.heading": "Profili qualità",
   "qualityProfiles.title.help":
     "Scegli per quali profili qualità aggiunti questo titolo tiene i file. Il profilo qualità principale vale sempre.",
   "qualityProfiles.title.keepFiles": "Tieni i file per {{name}}",
-  "qualityProfiles.title.offConfirm": "Smetti di tenere",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Sempre attivo",
+  "qualityProfiles.newTitle.help":
+    "Il titolo viene aggiunto con il suo profilo qualità principale e ogni profilo aggiunto dalla sua libreria, e tiene un file per ciascuno. Disattiva quelli per cui non deve tenere file.",
+  "qualityProfiles.newTitle.heading":
+    "Profili qualità per cui questo titolo tiene i file",
+  "qualityProfiles.title.fromLibrary": "Dalla libreria",
+  "qualityProfiles.searchResults.filterLabel": "Risultati per",
+  "qualityProfiles.mainBadge": "Principale",
+  "qualityProfiles.autoSearch.forProfile": "Cerca per {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Cercare per quale profilo qualità",
+  "qualityProfiles.title.offConfirm": "Disattiva",
   "qualityProfiles.title.offDescription":
-    "Questo titolo smette di cercare {{name}}. I suoi elementi ricercati e le release in attesa per esso vengono scartati, e un download ancora in corso per esso attende un'importazione manuale. I file già tenuti per esso restano sul disco; non viene eliminato nulla.",
-  "qualityProfiles.title.offTitle": "Smettere di tenere i file per {{name}}?",
+    "Questo titolo smette di cercare {{name}}. I suoi elementi ricercati e le release in attesa per esso vengono scartati, e un download ancora in corso per esso attende un'importazione manuale. Puoi riattivarlo in qualsiasi momento.",
+  "qualityProfiles.title.offTitle": "Disattivare {{name}} per questo titolo?",
   "qualityProfiles.title.ownChoice": "Impostato per questo titolo",
   "qualityProfiles.title.saveFailed":
     "Impossibile salvare la scelta del profilo qualità.",

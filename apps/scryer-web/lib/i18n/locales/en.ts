@@ -15183,15 +15183,23 @@ const en: LocaleDictionary = {
     "This title does not have the quality profile {{name}}, or it is switched off for this title.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "This title does not have the quality profile {{name}}, or it is switched off for this title.",
-  "qualityProfiles.search.label": "Quality profile to search for",
-  "qualityProfiles.title.heading": "Quality profiles",
   "qualityProfiles.title.help":
     "Choose which added quality profiles this title keeps files for. The main quality profile always applies.",
   "qualityProfiles.title.keepFiles": "Keep files for {{name}}",
-  "qualityProfiles.title.offConfirm": "Stop keeping files",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Always on",
+  "qualityProfiles.newTitle.help":
+    "The title is added with its main quality profile and each one its library adds, and keeps a file for each. Switch off any it should not keep files for.",
+  "qualityProfiles.newTitle.heading":
+    "Quality profiles this title keeps files for",
+  "qualityProfiles.title.fromLibrary": "From the library",
+  "qualityProfiles.searchResults.filterLabel": "Results for",
+  "qualityProfiles.mainBadge": "Main",
+  "qualityProfiles.autoSearch.forProfile": "Search for {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Search for which quality profile",
+  "qualityProfiles.title.offConfirm": "Turn off",
   "qualityProfiles.title.offDescription":
-    "This title stops searching for {{name}}. The title's wanted items and pending releases for it are cancelled, and a download still in progress for it waits for manual import. Files already kept for it stay on disk; nothing is deleted.",
-  "qualityProfiles.title.offTitle": "Stop keeping files for {{name}}?",
+    "This title stops searching for {{name}}. Its wanted items and pending releases for it are cancelled, and a download still in progress for it waits for manual import. You can turn it back on at any time.",
+  "qualityProfiles.title.offTitle": "Turn off {{name}} for this title?",
   "qualityProfiles.title.ownChoice": "Set for this title",
   "qualityProfiles.title.saveFailed":
     "Could not save the quality profile choice.",

@@ -15533,15 +15533,23 @@ const sv: LocaleDictionary = {
     "Titeln har inte kvalitetsprofilen {{name}}, eller så är den avstängd för titeln.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Titeln har inte kvalitetsprofilen {{name}}, eller så är den avstängd för titeln.",
-  "qualityProfiles.search.label": "Kvalitetsprofil att söka efter",
-  "qualityProfiles.title.heading": "Kvalitetsprofiler",
   "qualityProfiles.title.help":
     "Välj vilka tillagda kvalitetsprofiler titeln håller filer för. Den huvudsakliga kvalitetsprofilen gäller alltid.",
   "qualityProfiles.title.keepFiles": "Håll filer för {{name}}",
-  "qualityProfiles.title.offConfirm": "Sluta hålla filer",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Alltid på",
+  "qualityProfiles.newTitle.help":
+    "Titeln läggs till med sin huvudsakliga kvalitetsprofil och varje profil som dess bibliotek lägger till, och behåller en fil för varje. Stäng av de som den inte ska behålla filer för.",
+  "qualityProfiles.newTitle.heading":
+    "Kvalitetsprofiler som titeln behåller filer för",
+  "qualityProfiles.title.fromLibrary": "Från biblioteket",
+  "qualityProfiles.searchResults.filterLabel": "Resultat för",
+  "qualityProfiles.mainBadge": "Huvud",
+  "qualityProfiles.autoSearch.forProfile": "Sök efter {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Sök efter vilken kvalitetsprofil",
+  "qualityProfiles.title.offConfirm": "Stäng av",
   "qualityProfiles.title.offDescription":
-    "Titeln slutar söka efter {{name}}. Titelns önskade objekt och väntande utgåvor för den avbryts, och en nedladdning som fortfarande pågår för den väntar på manuell import. Filer som redan hålls för den blir kvar på disken; inget raderas.",
-  "qualityProfiles.title.offTitle": "Sluta hålla filer för {{name}}?",
+    "Titeln slutar söka efter {{name}}. Titelns önskade objekt och väntande utgåvor för den avbryts, och en nedladdning som fortfarande pågår för den väntar på manuell import. Du kan slå på den igen när som helst.",
+  "qualityProfiles.title.offTitle": "Stäng av {{name}} för den här titeln?",
   "qualityProfiles.title.ownChoice": "Ange för den här titeln",
   "qualityProfiles.title.saveFailed":
     "Det gick inte att spara valet av kvalitetsprofil.",

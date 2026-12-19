@@ -12,6 +12,7 @@ import {
   MEDIA_SERVER_CONNECTION_FIELDS,
   POST_PROCESSING_SCRIPT_FIELDS,
   PROVIDER_CONFIG_VALUE_FIELDS,
+  QUALITY_PROFILE_SEARCH_RESULTS_SELECTION,
   RELEASE_SEARCH_RESULT_FIELDS,
   REQUEST_DECLARED_ACTIONS_FIELDS,
   REQUEST_RULE_DECISION_FIELDS,
@@ -2182,6 +2183,10 @@ export const indexerSearchStartInteractiveReleaseSearchMutation =
 function startInteractiveReleaseSearchMutationWith(
   extraResultFields = "",
 ): string {
+  // The Indexers › Search pane runs query searches, which judge no profile.
+  const profileResults = extraResultFields
+    ? ""
+    : QUALITY_PROFILE_SEARCH_RESULTS_SELECTION;
   return `mutation StartInteractiveReleaseSearch($input: SearchReleasesInput!) {
   startInteractiveReleaseSearch(input: $input) {
     id
@@ -2191,7 +2196,7 @@ function startInteractiveReleaseSearchMutationWith(
     failureReason
     failureReasonCode
     results {${RELEASE_SEARCH_RESULT_FIELDS}${extraResultFields}
-    }
+    }${profileResults}
     indexers {
       indexerId
       name

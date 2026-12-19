@@ -15284,15 +15284,23 @@ const cs: LocaleDictionary = {
     "Tento titul nemá profil kvality {{name}}, nebo je pro tento titul vypnutý.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Tento titul nemá profil kvality {{name}}, nebo je pro tento titul vypnutý.",
-  "qualityProfiles.search.label": "Profil kvality pro hledání",
-  "qualityProfiles.title.heading": "Profily kvality",
   "qualityProfiles.title.help":
     "Zvolte, pro které přidané profily kvality tento titul uchovává soubory. Hlavní profil kvality platí vždy.",
   "qualityProfiles.title.keepFiles": "Uchovávat soubory pro {{name}}",
-  "qualityProfiles.title.offConfirm": "Přestat uchovávat",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Vždy zapnuto",
+  "qualityProfiles.newTitle.help":
+    "Titul se přidá se svým hlavním profilem kvality a s každým profilem, který přidává jeho knihovna, a pro každý uchová soubor. Vypněte ty, pro které soubory uchovávat nemá.",
+  "qualityProfiles.newTitle.heading":
+    "Profily kvality, pro které tento titul uchovává soubory",
+  "qualityProfiles.title.fromLibrary": "Z knihovny",
+  "qualityProfiles.searchResults.filterLabel": "Výsledky pro",
+  "qualityProfiles.mainBadge": "Hlavní",
+  "qualityProfiles.autoSearch.forProfile": "Hledat pro {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Pro který profil kvality hledat",
+  "qualityProfiles.title.offConfirm": "Vypnout",
   "qualityProfiles.title.offDescription":
-    "Tento titul přestane hledat {{name}}. Jeho požadované položky a čekající vydání pro tento titul se zruší a stahování, které pro něj ještě probíhá, počká na ruční import. Soubory, které už pro něj jsou uložené, zůstanou na disku; nic se nesmaže.",
-  "qualityProfiles.title.offTitle": "Přestat uchovávat soubory pro {{name}}?",
+    "Tento titul přestane hledat {{name}}. Jeho požadované položky a čekající vydání pro tento profil se zruší a stahování, které pro něj ještě probíhá, počká na ruční import. Kdykoli ho můžete znovu zapnout.",
+  "qualityProfiles.title.offTitle": "Vypnout {{name}} pro tento titul?",
   "qualityProfiles.title.ownChoice": "Nastaveno pro tento titul",
   "qualityProfiles.title.saveFailed":
     "Volbu profilu kvality se nepodařilo uložit.",

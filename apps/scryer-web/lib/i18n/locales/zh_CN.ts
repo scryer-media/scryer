@@ -13923,15 +13923,22 @@ const zh_CN: LocaleDictionary = {
     "此作品没有质量配置文件 {{name}}，或该质量配置文件已对此作品关闭。",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "此作品没有质量配置文件 {{name}}，或该质量配置文件已对此作品关闭。",
-  "qualityProfiles.search.label": "要搜索的质量配置文件",
-  "qualityProfiles.title.heading": "质量配置文件",
   "qualityProfiles.title.help":
     "选择此作品为哪些已添加的质量配置文件保留文件。主质量配置文件始终适用。",
   "qualityProfiles.title.keepFiles": "为 {{name}} 保留文件",
-  "qualityProfiles.title.offConfirm": "停止保留",
+  "qualityProfiles.newTitle.mainAlwaysOn": "始终开启",
+  "qualityProfiles.newTitle.help":
+    "作品会以其主质量配置文件和媒体库添加的每个配置文件一起添加，并为每个配置文件保留一个文件。关闭不需要保留文件的配置文件。",
+  "qualityProfiles.newTitle.heading": "此作品保留文件的质量配置文件",
+  "qualityProfiles.title.fromLibrary": "来自媒体库",
+  "qualityProfiles.searchResults.filterLabel": "显示结果",
+  "qualityProfiles.mainBadge": "主",
+  "qualityProfiles.autoSearch.forProfile": "搜索 {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "选择要搜索的质量配置文件",
+  "qualityProfiles.title.offConfirm": "关闭",
   "qualityProfiles.title.offDescription":
-    "此作品将停止搜索 {{name}}。此作品针对它的待寻项目和待处理版本会被取消，仍在进行的下载会等待手动导入。已为它保留的文件仍留在磁盘上；不会删除任何内容。",
-  "qualityProfiles.title.offTitle": "停止为 {{name}} 保留文件？",
+    "此作品将停止搜索 {{name}}。此作品针对它的待寻项目和待处理版本会被取消，仍在进行的下载会等待手动导入。你可以随时重新开启。",
+  "qualityProfiles.title.offTitle": "要为此作品关闭 {{name}} 吗？",
   "qualityProfiles.title.ownChoice": "已为此作品设置",
   "qualityProfiles.title.saveFailed": "无法保存质量配置文件选择。",
   "qualityProfiles.title.useLibrary": "使用媒体库设置",

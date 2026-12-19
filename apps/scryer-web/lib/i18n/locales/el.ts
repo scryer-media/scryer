@@ -15822,15 +15822,25 @@ const el: LocaleDictionary = {
     "Αυτός ο τίτλος δεν έχει το προφίλ ποιότητας {{name}} ή είναι απενεργοποιημένο για αυτόν τον τίτλο.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Αυτός ο τίτλος δεν έχει το προφίλ ποιότητας {{name}} ή είναι απενεργοποιημένο για αυτόν τον τίτλο.",
-  "qualityProfiles.search.label": "Προφίλ ποιότητας για αναζήτηση",
-  "qualityProfiles.title.heading": "Προφίλ ποιότητας",
   "qualityProfiles.title.help":
     "Επιλέξτε για ποια πρόσθετα προφίλ ποιότητας διατηρεί αρχεία αυτός ο τίτλος. Το κύριο προφίλ ποιότητας ισχύει πάντα.",
   "qualityProfiles.title.keepFiles": "Διατήρηση αρχείων για {{name}}",
-  "qualityProfiles.title.offConfirm": "Διακοπή διατήρησης αρχείων",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Πάντα ενεργό",
+  "qualityProfiles.newTitle.help":
+    "Ο τίτλος προστίθεται με το κύριο προφίλ ποιότητάς του και κάθε προφίλ που προσθέτει η βιβλιοθήκη του, και διατηρεί ένα αρχείο για το καθένα. Απενεργοποιήστε όσα δεν πρέπει να διατηρεί αρχεία.",
+  "qualityProfiles.newTitle.heading":
+    "Προφίλ ποιότητας για τα οποία ο τίτλος διατηρεί αρχεία",
+  "qualityProfiles.title.fromLibrary": "Από τη βιβλιοθήκη",
+  "qualityProfiles.searchResults.filterLabel": "Αποτελέσματα για",
+  "qualityProfiles.mainBadge": "Κύριο",
+  "qualityProfiles.autoSearch.forProfile": "Αναζήτηση για {{name}}",
+  "qualityProfiles.autoSearch.menuLabel":
+    "Για ποιο προφίλ ποιότητας να γίνει αναζήτηση",
+  "qualityProfiles.title.offConfirm": "Απενεργοποίηση",
   "qualityProfiles.title.offDescription":
-    "Αυτός ο τίτλος σταματά την αναζήτηση για το προφίλ {{name}}. Τα ζητούμενα στοιχεία και οι εκκρεμείς κυκλοφορίες του τίτλου για αυτό ακυρώνονται, και μια λήψη σε εξέλιξη για αυτό περιμένει χειροκίνητη εισαγωγή. Τα αρχεία που διατηρούνται ήδη για αυτό μένουν στον δίσκο· δεν διαγράφεται τίποτα.",
-  "qualityProfiles.title.offTitle": "Διακοπή διατήρησης αρχείων για {{name}};",
+    "Αυτός ο τίτλος σταματά την αναζήτηση για το προφίλ {{name}}. Τα ζητούμενα στοιχεία και οι εκκρεμείς κυκλοφορίες του για αυτό ακυρώνονται, και μια λήψη σε εξέλιξη για αυτό περιμένει χειροκίνητη εισαγωγή. Μπορείτε να το ενεργοποιήσετε ξανά οποιαδήποτε στιγμή.",
+  "qualityProfiles.title.offTitle":
+    "Απενεργοποίηση του {{name}} για αυτόν τον τίτλο;",
   "qualityProfiles.title.ownChoice": "Ορισμός για αυτόν τον τίτλο",
   "qualityProfiles.title.saveFailed":
     "Δεν ήταν δυνατή η αποθήκευση της επιλογής προφίλ ποιότητας.",

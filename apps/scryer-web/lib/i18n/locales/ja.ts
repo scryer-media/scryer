@@ -15479,15 +15479,24 @@ const ja: LocaleDictionary = {
     "このタイトルには品質プロファイル {{name}} がないか、このタイトルではオフになっています。",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "このタイトルには品質プロファイル {{name}} がないか、このタイトルではオフになっています。",
-  "qualityProfiles.search.label": "検索する品質プロファイル",
-  "qualityProfiles.title.heading": "品質プロファイル",
   "qualityProfiles.title.help":
     "このタイトルがファイルを保持する追加の品質プロファイルを選んでください。メインの品質プロファイルは常に適用されます。",
   "qualityProfiles.title.keepFiles": "{{name}} のファイルを保持",
-  "qualityProfiles.title.offConfirm": "保持をやめる",
+  "qualityProfiles.newTitle.mainAlwaysOn": "常にオン",
+  "qualityProfiles.newTitle.help":
+    "タイトルはメインの品質プロファイルと、ライブラリが追加する各プロファイル付きで追加され、それぞれのファイルを保持します。ファイルを保持しないものはオフにしてください。",
+  "qualityProfiles.newTitle.heading":
+    "このタイトルがファイルを保持する品質プロファイル",
+  "qualityProfiles.title.fromLibrary": "ライブラリから",
+  "qualityProfiles.searchResults.filterLabel": "表示する結果",
+  "qualityProfiles.mainBadge": "メイン",
+  "qualityProfiles.autoSearch.forProfile": "{{name}} で検索",
+  "qualityProfiles.autoSearch.menuLabel": "検索する品質プロファイルを選択",
+  "qualityProfiles.title.offConfirm": "オフにする",
   "qualityProfiles.title.offDescription":
-    "このタイトルは {{name}} の検索をやめます。このタイトルのそのウォンテッド項目と保留中のリリースは破棄され、まだ進行中のダウンロードは手動インポートを待ちます。すでに保持しているファイルはディスクに残り、何も削除されません。",
-  "qualityProfiles.title.offTitle": "{{name}} のファイル保持をやめますか？",
+    "このタイトルは {{name}} の検索をやめます。このタイトルのそのウォンテッド項目と保留中のリリースは破棄され、まだ進行中のダウンロードは手動インポートを待ちます。いつでも再びオンにできます。",
+  "qualityProfiles.title.offTitle":
+    "このタイトルで {{name}} をオフにしますか？",
   "qualityProfiles.title.ownChoice": "このタイトルで設定済み",
   "qualityProfiles.title.saveFailed":
     "品質プロファイルの選択を保存できませんでした。",

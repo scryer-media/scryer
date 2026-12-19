@@ -15688,15 +15688,23 @@ const de: LocaleDictionary = {
     "Dieser Titel hat das Qualitätsprofil {{name}} nicht, oder es ist für diesen Titel ausgeschaltet.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Dieser Titel hat das Qualitätsprofil {{name}} nicht, oder es ist für diesen Titel ausgeschaltet.",
-  "qualityProfiles.search.label": "Zu suchendes Qualitätsprofil",
-  "qualityProfiles.title.heading": "Qualitätsprofile",
   "qualityProfiles.title.help":
     "Wähle, für welche hinzugefügten Qualitätsprofile dieser Titel Dateien behält. Das Hauptqualitätsprofil gilt immer.",
   "qualityProfiles.title.keepFiles": "Dateien für {{name}} behalten",
-  "qualityProfiles.title.offConfirm": "Nicht mehr behalten",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Immer an",
+  "qualityProfiles.newTitle.help":
+    "Der Titel wird mit seinem Hauptqualitätsprofil und jedem Profil hinzugefügt, das seine Bibliothek hinzufügt, und behält für jedes eine Datei. Schalten Sie die aus, für die er keine Dateien behalten soll.",
+  "qualityProfiles.newTitle.heading":
+    "Qualitätsprofile, für die dieser Titel Dateien behält",
+  "qualityProfiles.title.fromLibrary": "Aus der Bibliothek",
+  "qualityProfiles.searchResults.filterLabel": "Ergebnisse für",
+  "qualityProfiles.mainBadge": "Haupt",
+  "qualityProfiles.autoSearch.forProfile": "Nach {{name}} suchen",
+  "qualityProfiles.autoSearch.menuLabel": "Nach welchem Qualitätsprofil suchen",
+  "qualityProfiles.title.offConfirm": "Ausschalten",
   "qualityProfiles.title.offDescription":
-    "Dieser Titel sucht nicht mehr nach {{name}}. Die gesuchten Einträge und ausstehenden Releases des Titels dafür werden verworfen, und ein noch laufender Download dafür wartet auf einen manuellen Import. Bereits dafür behaltene Dateien bleiben auf dem Datenträger; nichts wird gelöscht.",
-  "qualityProfiles.title.offTitle": "Keine Dateien mehr für {{name}} behalten?",
+    "Dieser Titel sucht nicht mehr nach {{name}}. Seine gesuchten Einträge und ausstehenden Releases dafür werden verworfen, und ein noch laufender Download dafür wartet auf einen manuellen Import. Sie können es jederzeit wieder einschalten.",
+  "qualityProfiles.title.offTitle": "{{name}} für diesen Titel ausschalten?",
   "qualityProfiles.title.ownChoice": "Für diesen Titel festgelegt",
   "qualityProfiles.title.saveFailed":
     "Die Wahl des Qualitätsprofils konnte nicht gespeichert werden.",

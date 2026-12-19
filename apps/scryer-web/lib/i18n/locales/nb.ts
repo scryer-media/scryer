@@ -15506,15 +15506,23 @@ const nb: LocaleDictionary = {
     "Denne tittelen har ikke kvalitetsprofilen {{name}}, eller den er slått av for denne tittelen.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Denne tittelen har ikke kvalitetsprofilen {{name}}, eller den er slått av for denne tittelen.",
-  "qualityProfiles.search.label": "Kvalitetsprofil å søke etter",
-  "qualityProfiles.title.heading": "Kvalitetsprofiler",
   "qualityProfiles.title.help":
     "Velg hvilke tillagte kvalitetsprofiler denne tittelen skal ha filer for. Hovedkvalitetsprofilen gjelder alltid.",
   "qualityProfiles.title.keepFiles": "Behold filer for {{name}}",
-  "qualityProfiles.title.offConfirm": "Slutt å beholde filer",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Alltid på",
+  "qualityProfiles.newTitle.help":
+    "Tittelen legges til med hovedkvalitetsprofilen sin og hver profil biblioteket legger til, og beholder en fil for hver. Slå av dem den ikke skal beholde filer for.",
+  "qualityProfiles.newTitle.heading":
+    "Kvalitetsprofiler denne tittelen beholder filer for",
+  "qualityProfiles.title.fromLibrary": "Fra biblioteket",
+  "qualityProfiles.searchResults.filterLabel": "Resultater for",
+  "qualityProfiles.mainBadge": "Hoved",
+  "qualityProfiles.autoSearch.forProfile": "Søk etter {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Søk etter hvilken kvalitetsprofil",
+  "qualityProfiles.title.offConfirm": "Slå av",
   "qualityProfiles.title.offDescription":
-    "Denne tittelen slutter å søke etter {{name}}. Tittelens ønskede elementer og ventende utgivelser for den avbrytes, og en nedlasting som fortsatt pågår for den, venter på manuell import. Filer som allerede hører til den, blir liggende på disk; ingenting slettes.",
-  "qualityProfiles.title.offTitle": "Slutte å beholde filer for {{name}}?",
+    "Denne tittelen slutter å søke etter {{name}}. Dens ønskede elementer og ventende utgivelser for den avbrytes, og en nedlasting som fortsatt pågår for den, venter på manuell import. Du kan slå den på igjen når som helst.",
+  "qualityProfiles.title.offTitle": "Slå av {{name}} for denne tittelen?",
   "qualityProfiles.title.ownChoice": "Angitt for denne tittelen",
   "qualityProfiles.title.saveFailed":
     "Kunne ikke lagre valget av kvalitetsprofil.",

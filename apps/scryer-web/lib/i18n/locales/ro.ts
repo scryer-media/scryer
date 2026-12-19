@@ -15789,15 +15789,24 @@ const ro: LocaleDictionary = {
     "Acest titlu nu are profilul de calitate {{name}} sau acesta este dezactivat pentru acest titlu.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Acest titlu nu are profilul de calitate {{name}} sau acesta este dezactivat pentru acest titlu.",
-  "qualityProfiles.search.label": "Profilul de calitate pentru care se caută",
-  "qualityProfiles.title.heading": "Profiluri de calitate",
   "qualityProfiles.title.help":
     "Alegeți pentru ce profiluri de calitate adăugate păstrează acest titlu fișiere. Profilul de calitate principal se aplică întotdeauna.",
   "qualityProfiles.title.keepFiles": "Păstrează fișiere pentru {{name}}",
-  "qualityProfiles.title.offConfirm": "Nu mai păstra fișiere",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Mereu activ",
+  "qualityProfiles.newTitle.help":
+    "Titlul este adăugat cu profilul de calitate principal și cu fiecare profil pe care îl adaugă biblioteca lui, și păstrează câte un fișier pentru fiecare. Dezactivează-le pe cele pentru care nu trebuie să păstreze fișiere.",
+  "qualityProfiles.newTitle.heading":
+    "Profiluri de calitate pentru care acest titlu păstrează fișiere",
+  "qualityProfiles.title.fromLibrary": "Din bibliotecă",
+  "qualityProfiles.searchResults.filterLabel": "Rezultate pentru",
+  "qualityProfiles.mainBadge": "Principal",
+  "qualityProfiles.autoSearch.forProfile": "Caută pentru {{name}}",
+  "qualityProfiles.autoSearch.menuLabel":
+    "Pentru ce profil de calitate se caută",
+  "qualityProfiles.title.offConfirm": "Dezactivează",
   "qualityProfiles.title.offDescription":
-    "Acest titlu nu mai caută pentru {{name}}. Elementele dorite și lansările în așteptare ale titlului pentru el sunt anulate, iar o descărcare încă în curs pentru el așteaptă importul manual. Fișierele deja păstrate pentru el rămân pe disc; nu se șterge nimic.",
-  "qualityProfiles.title.offTitle": "Nu mai păstrați fișiere pentru {{name}}?",
+    "Acest titlu nu mai caută pentru {{name}}. Elementele dorite și lansările în așteptare ale titlului pentru el sunt anulate, iar o descărcare încă în curs pentru el așteaptă importul manual. Îl poți reactiva oricând.",
+  "qualityProfiles.title.offTitle": "Dezactivezi {{name}} pentru acest titlu?",
   "qualityProfiles.title.ownChoice": "Setat pentru acest titlu",
   "qualityProfiles.title.saveFailed":
     "Alegerea profilului de calitate nu a putut fi salvată.",

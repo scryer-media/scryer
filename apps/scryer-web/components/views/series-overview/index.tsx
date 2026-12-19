@@ -47,7 +47,6 @@ import type {
 } from "@/components/containers/series-overview-container";
 import type { DownloadQueueItem } from "@/lib/types/download-queue";
 import { TitleHistoryModal } from "@/components/common/title-history-modal";
-import { TitleQualityProfilesControl } from "@/components/common/title-quality-profiles-control";
 import { TitleSearchDownloadClientNotice } from "@/components/common/title-search-download-client-notice";
 import { TitleBlockedReleasesSection } from "@/components/common/title-blocked-releases-section";
 import {
@@ -171,10 +170,6 @@ type Props = {
   clearingReleaseBlocklistEntryId?: string | null;
   onClearReleaseBlocklistEntry?: (entryId: string) => Promise<void> | void;
   onTitleChanged?: () => Promise<void>;
-  /** Picks the quality profile searches look for; null for a main-only title. */
-  searchQualityProfilePicker?: React.ReactNode;
-  /** Key of the quality profile searches look for; omitted for the main one. */
-  searchQualityProfileKey?: string;
   onBackToList?: () => void;
   onSetCollectionMonitored?: (
     collectionId: string,
@@ -190,7 +185,8 @@ type Props = {
   ) => Promise<void>;
   onSeriesMovieTagsChanged?: () => Promise<void> | void;
   onSetTitleMonitored?: (monitored: boolean) => Promise<void>;
-  onSearchMonitored?: () => Promise<void> | void;
+  /** `qualityProfileKey` is undefined for the main quality profile. */
+  onSearchMonitored?: (qualityProfileKey?: string) => Promise<void> | void;
   onRefreshAndScan?: () => Promise<void> | void;
   onAutoSearchEpisode?: (episode: CollectionEpisode) => Promise<void> | void;
   onAutoSearchSeriesMovie?: (link: SeriesMovieLink) => Promise<void> | void;
@@ -208,7 +204,11 @@ type Props = {
   initialSeriesMovieLinkId?: string | null;
   seasonSearchResultsByCollection?: Record<string, Release[]>;
   seasonSearchLoadingByCollection?: Record<string, boolean>;
-  onRunSeasonSearch?: (collection: TitleCollection) => Promise<void> | void;
+  /** `qualityProfileKey` is undefined for the main quality profile. */
+  onRunSeasonSearch?: (
+    collection: TitleCollection,
+    qualityProfileKey?: string,
+  ) => Promise<void> | void;
   seasonInteractiveSearchLoadingByCollection?: Record<string, boolean>;
   seasonSearchIndexerProgressByCollection?: Record<
     string,
@@ -274,8 +274,6 @@ function SeriesOverviewViewImpl({
   clearingReleaseBlocklistEntryId,
   onClearReleaseBlocklistEntry,
   onTitleChanged,
-  searchQualityProfilePicker = null,
-  searchQualityProfileKey,
   onBackToList,
   onSetCollectionMonitored,
   onSetEpisodeMonitored,
@@ -812,10 +810,18 @@ function SeriesOverviewViewImpl({
   );
   const seasonActionsByKey = React.useCallback(
     (
-      run: ((collection: TitleCollection) => Promise<void> | void) | undefined,
+      run:
+        | ((
+            collection: TitleCollection,
+            qualityProfileKey?: string,
+          ) => Promise<void> | void)
+        | undefined,
       options: { expandOnRun?: boolean } = {},
     ) => {
-      const actions = new Map<string, (() => void) | undefined>();
+      const actions = new Map<
+        string,
+        ((qualityProfileKey?: string) => void) | undefined
+      >();
       for (const item of timelineItems) {
         if (item.kind === "seriesMovie") {
           continue;
@@ -824,7 +830,7 @@ function SeriesOverviewViewImpl({
         actions.set(
           item.key,
           canManageTitle && run
-            ? () => {
+            ? (qualityProfileKey?: string) => {
                 if (!hasDownloadClients) {
                   setSearchBlockedByCollection((previous) => ({
                     ...previous,
@@ -852,7 +858,7 @@ function SeriesOverviewViewImpl({
                     return next;
                   });
                 }
-                void run(collection);
+                void run(collection, qualityProfileKey);
               }
             : undefined,
         );
@@ -915,11 +921,11 @@ function SeriesOverviewViewImpl({
 
       runIterativeReleaseSearch(
         client,
-        titleReleaseSearchInput(
-          title.id,
-          { kind: "episode", season: seasonNum, episode: episodeNum },
-          searchQualityProfileKey,
-        ),
+        titleReleaseSearchInput(title.id, {
+          kind: "episode",
+          season: seasonNum,
+          episode: episodeNum,
+        }),
         {
           signal: abortController.signal,
           onUpdate: (snapshot) => {
@@ -950,7 +956,7 @@ function SeriesOverviewViewImpl({
           }
         });
     },
-    [client, hasDownloadClients, searchQualityProfileKey, title, collections],
+    [client, hasDownloadClients, title, collections],
   );
 
   const handleQueueFromEpisodeSearch = React.useCallback(
@@ -1578,7 +1584,10 @@ function SeriesOverviewViewImpl({
                   : undefined
               }
               searchLoading={searchMonitoredLoading}
-              onSearch={() => void onSearchMonitored?.()}
+              onSearch={(qualityProfileKey) =>
+                void onSearchMonitored?.(qualityProfileKey)
+              }
+              qualityProfiles={title.qualityProfiles}
               searchNotice={searchPrerequisiteNotice}
               refreshLoading={refreshAndScanLoading}
               onRefresh={() => void onRefreshAndScan?.()}
@@ -1621,14 +1630,6 @@ function SeriesOverviewViewImpl({
             />
           </div>
         ) : null}
-
-        <TitleQualityProfilesControl
-          titleId={title.id}
-          libraryId={title.libraryId ?? null}
-          qualityProfiles={title.qualityProfiles}
-          onChanged={() => onTitleChanged?.()}
-        />
-        {canManageTitle ? searchQualityProfilePicker : null}
 
         <div>
           <Card
@@ -1895,6 +1896,7 @@ function SeriesOverviewViewImpl({
                         onRunSeasonSearch={seasonSearchActionByKey.get(
                           item.key,
                         )}
+                        qualityProfiles={title.qualityProfiles}
                         seasonInteractiveSearchLoading={
                           seasonInteractiveSearchLoadingByCollection?.[
                             collection.id
