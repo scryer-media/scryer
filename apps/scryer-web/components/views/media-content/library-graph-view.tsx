@@ -174,6 +174,33 @@ const TITLE_NODE_SIZE = 12;
 const SPACIOUS_POSTER_HALF_HEIGHT = 15;
 
 /** How long nodes take to move between the overview and a focused node. */
+/**
+ * Paints the overlay once without the titles that stay in the next view and
+ * returns a copy of it, for the leaving titles to fade out from. Null when
+ * there is no overlay to copy.
+ */
+function captureAfterimage(
+  overlay: HTMLCanvasElement | null,
+  excludeRef: { current: ReadonlySet<string> | null },
+  staying: ReadonlySet<string>,
+  draw: () => void,
+): { canvas: HTMLCanvasElement; alpha: number } | null {
+  if (!overlay || overlay.width === 0 || overlay.height === 0) return null;
+  excludeRef.current = staying;
+  try {
+    draw();
+  } finally {
+    excludeRef.current = null;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = overlay.width;
+  canvas.height = overlay.height;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  context.drawImage(overlay, 0, 0);
+  return { canvas, alpha: 1 };
+}
+
 const FOCUS_TWEEN_MS = 450;
 // How long past the glide a picked title may wait to open if no glide ends.
 const SELECT_AFTER_GLIDE_SLACK_MS = 80;
@@ -450,13 +477,34 @@ function restCamera(sigma: Sigma<NodeAttributes, EdgeAttributes>) {
   return { x: origin.x, y: origin.y, ratio: 1, angle: 0 };
 }
 
+/**
+ * The strips of the graph's frame the legend covers, in pixels: its left
+ * strip where it stands as a column, its bottom strip where it lies as a row
+ * along the bottom on narrow screens.
+ */
+function legendCover(
+  sigma: Sigma<NodeAttributes, EdgeAttributes>,
+  legend: HTMLElement | null,
+): { left: number; bottom: number } {
+  if (!legend) return { left: 0, bottom: 0 };
+  const frame = sigma.getContainer().getBoundingClientRect();
+  const box = legend.getBoundingClientRect();
+  if (box.width === 0 || frame.width === 0) return { left: 0, bottom: 0 };
+  const row = box.width > frame.width / 2;
+  return row
+    ? { left: 0, bottom: Math.max(0, frame.bottom - box.top) }
+    : { left: Math.max(0, box.right - frame.left), bottom: 0 };
+}
+
 // The camera framing the nodes `include` keeps, with `padding` around them,
-// or null when it keeps none.
+// in the part of the frame the legend leaves open, or null when it keeps
+// none.
 function framingCamera(
   sigma: Sigma<NodeAttributes, EdgeAttributes>,
   graph: LibraryGraphStore,
   include: (attributes: NodeAttributes) => boolean,
   padding: number,
+  legend: HTMLElement | null,
 ) {
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
@@ -466,14 +514,17 @@ function framingCamera(
     if (!include(attributes)) {
       return;
     }
-    const point = sigma.graphToFramedGraph({
-      x: attributes.x as number,
-      y: attributes.y as number,
-    });
-    minX = Math.min(minX, point.x);
-    minY = Math.min(minY, point.y);
-    maxX = Math.max(maxX, point.x);
-    maxY = Math.max(maxY, point.y);
+    // A folded cluster sits at its centre but is drawn as its whole disc.
+    const outline = attributes.hull ?? [
+      { x: attributes.x as number, y: attributes.y as number },
+    ];
+    for (const graphPoint of outline) {
+      const point = sigma.graphToFramedGraph(graphPoint);
+      minX = Math.min(minX, point.x);
+      minY = Math.min(minY, point.y);
+      maxX = Math.max(maxX, point.x);
+      maxY = Math.max(maxY, point.y);
+    }
   });
   if (!Number.isFinite(minX)) {
     return null;
@@ -482,7 +533,14 @@ function framingCamera(
   const y = (minY + maxY) / 2;
   // Measure the titles' on-screen box with the camera on them at ratio 1,
   // so a wide view frames a wide graph by its width, not its larger side.
-  const { width, height } = sigma.getDimensions();
+  const dimensions = sigma.getDimensions();
+  const cover = legendCover(sigma, legend);
+  // A legend wider or taller than half the frame is scrolled past, not
+  // framed around.
+  const left = cover.left < dimensions.width / 2 ? cover.left : 0;
+  const bottom = cover.bottom < dimensions.height / 2 ? cover.bottom : 0;
+  const width = dimensions.width - left;
+  const height = dimensions.height - bottom;
   const cameraState = { x, y, ratio: 1, angle: 0 };
   const corner = sigma.framedGraphToViewport(
     { x: minX, y: minY },
@@ -499,10 +557,25 @@ function framingCamera(
           Math.abs(opposite.y - corner.y) / height,
         )
       : Math.max(maxX - minX, maxY - minY);
+  const ratio = Math.min(MAX_ZOOM_OUT_RATIO, Math.max(0.08, fit * padding));
+  if (left === 0 && bottom === 0) return { x, y, ratio };
+  // Move the box's centre from the frame's centre to the open part's.
+  const settled = { x, y, ratio, angle: 0 };
+  const centre = sigma.viewportToFramedGraph(
+    { x: dimensions.width / 2, y: dimensions.height / 2 },
+    { cameraState: settled },
+  );
+  const shifted = sigma.viewportToFramedGraph(
+    {
+      x: dimensions.width / 2 - left / 2,
+      y: dimensions.height / 2 + bottom / 2,
+    },
+    { cameraState: settled },
+  );
   return {
-    x,
-    y,
-    ratio: Math.min(MAX_ZOOM_OUT_RATIO, Math.max(0.08, fit * padding)),
+    x: x + shifted.x - centre.x,
+    y: y + shifted.y - centre.y,
+    ratio,
   };
 }
 
@@ -684,6 +757,9 @@ export default function LibraryGraphView({
   const t = useTranslate();
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const overlayRef = React.useRef<HTMLCanvasElement | null>(null);
+  const legendRef = React.useRef<HTMLUListElement | null>(null);
+  // The title the last layout drew at the centre, drawn 1.35 times larger.
+  const drawnCenterKeyRef = React.useRef<string | null>(null);
   const hullLabelRefs = React.useRef(new Map<number, HTMLButtonElement>());
   const sigmaRef = React.useRef<Sigma<NodeAttributes, EdgeAttributes> | null>(
     null,
@@ -693,6 +769,17 @@ export default function LibraryGraphView({
     null,
   );
   const tweenFrameRef = React.useRef<number | null>(null);
+  // Title names in a focused view fade in as the glide lands, so names do
+  // not pile up while the posters are still flying out.
+  const glideLabelAlphaRef = React.useRef(1);
+  // When the view changes centre, the titles leaving it fade out under the
+  // glide: the overlay is painted once without the titles that stay, and
+  // that picture is drawn beneath the scene at a falling opacity.
+  const afterimageRef = React.useRef<{
+    canvas: HTMLCanvasElement;
+    alpha: number;
+  } | null>(null);
+  const afterimageExcludeRef = React.useRef<ReadonlySet<string> | null>(null);
   // The overview frame's half-width in layout units; focused rings share it.
   const extentRef = React.useRef(220);
   // The focused node the camera last came to rest for; undefined before the
@@ -1211,12 +1298,32 @@ export default function LibraryGraphView({
   );
   // The picked node, while it is in the graph, is the one the view focuses
   // on: only it and what it links to are drawn. While its recommendations
-  // load the view stays where it is, so it moves once, with the library
-  // and discovery titles together; the request ending, found or not,
-  // clears the wait in the same render that adds what it found.
-  const focusCenterKey =
+  // load the view stays where it is (the overview, or the title focused
+  // before), so it moves once, with the library and discovery titles
+  // together; the request ending, found or not, clears the wait in the
+  // same render that adds what it found.
+  const waitingForFocus = selectedKey !== null && selectedKey === expandingKey;
+  const settledFocusKey =
     selectedKey !== null &&
-    selectedKey !== expandingKey &&
+    !waitingForFocus &&
+    exploredNodesByKey.has(selectedKey)
+      ? selectedKey
+      : null;
+  const [heldFocusKey, setHeldFocusKey] = React.useState<string | null>(null);
+  if (!waitingForFocus && heldFocusKey !== settledFocusKey) {
+    setHeldFocusKey(settledFocusKey);
+  }
+  const focusCenterKey = waitingForFocus
+    ? heldFocusKey !== null && exploredNodesByKey.has(heldFocusKey)
+      ? heldFocusKey
+      : null
+    : settledFocusKey;
+  // A title picked from a focused view slides to the centre at once, and
+  // its recommendations gather around it when they arrive.
+  const arrivingCenterKey =
+    waitingForFocus &&
+    focusCenterKey !== null &&
+    selectedKey !== focusCenterKey &&
     exploredNodesByKey.has(selectedKey)
       ? selectedKey
       : null;
@@ -1465,6 +1572,15 @@ export default function LibraryGraphView({
     const zoomResting = now - posterZoom.changedAt >= POSTER_UPGRADE_REST_MS;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, width, height);
+    const exclude = afterimageExcludeRef.current;
+    const afterimage = afterimageRef.current;
+    if (exclude === null && afterimage !== null && afterimage.alpha > 0) {
+      context.save();
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.globalAlpha = afterimage.alpha;
+      context.drawImage(afterimage.canvas, 0, 0);
+      context.restore();
+    }
 
     const { x0, y0, xx, xy, yx, yy, sizeScale } = viewportProjection(sigma);
     const project = (point: LayoutPoint): LayoutPoint => ({
@@ -1640,7 +1756,9 @@ export default function LibraryGraphView({
         pointsByCluster.set(clusterId, [point]);
       }
     };
-    graph.forEachNode(drawNode);
+    graph.forEachNode((key, attributes) => {
+      if (exclude === null || !exclude.has(key)) drawNode(key, attributes);
+    });
     const changedEdges = changedGraphViewportEdges(
       viewportNodesRef.current,
       viewportNodes,
@@ -2226,8 +2344,9 @@ export default function LibraryGraphView({
         "--scry-ink2",
         "#e6e8ef",
       );
+      const labelAlpha = focusCenter !== null ? glideLabelAlphaRef.current : 1;
       for (const key of order) {
-        context.globalAlpha = detailOpacity;
+        context.globalAlpha = detailOpacity * labelAlpha;
         const point = viewportByNode.get(key);
         const raw = graph.getNodeAttribute(key, "label");
         if (!point || !raw) {
@@ -2550,6 +2669,19 @@ export default function LibraryGraphView({
     if (!sigma || !graph || !displayed || !join || !largeLayout) {
       return;
     }
+    // The title drawn at the centre: the focused one, or the one arriving.
+    const centerKey = arrivingCenterKey ?? focusCenterKey;
+    const previousCenterKey = drawnCenterKeyRef.current;
+    drawnCenterKeyRef.current = centerKey;
+    // Painted as the view stands, before it learns of the new centre.
+    if (centerKey !== previousCenterKey) {
+      afterimageRef.current = captureAfterimage(
+        overlayRef.current,
+        afterimageExcludeRef,
+        new Set(displayed.nodes.map((node) => node.subjectKey)),
+        drawOverlay,
+      );
+    }
     titlesByIdRef.current = titlesById;
     focusCenterRef.current = focusCenterKey;
     selectedKeyRef.current = focusCenterKey;
@@ -2658,6 +2790,13 @@ export default function LibraryGraphView({
         outerPixels / pixelsPerUnit,
         FOCUS_RING_SPACING_PX / pixelsPerUnit,
       );
+      const arriving =
+        arrivingCenterKey !== null ? targets.get(arrivingCenterKey) : undefined;
+      const centre = targets.get(focusCenterKey);
+      if (arrivingCenterKey !== null && arriving && centre) {
+        targets.set(arrivingCenterKey, centre);
+        targets.set(focusCenterKey, arriving);
+      }
     } else {
       targets = new Map(
         displayed.nodes.map((node) => [
@@ -2671,6 +2810,16 @@ export default function LibraryGraphView({
         y: [-largeLayout.extent, largeLayout.extent],
       });
     }
+    // The centre keeps its drawn size while it stays the centre; a title
+    // taking the centre grows to the centre size as it glides in.
+    const keptCenterRadius =
+      centerKey !== null && centerKey === previousCenterKey
+        ? currentRadii.get(centerKey)
+        : undefined;
+    const centerSize =
+      (keptCenterRadius !== undefined
+        ? keptCenterRadius / 1.35
+        : FOCUS_CENTER_RADIUS_PX) / focusPixelsPerUnit;
     // A node new to the drawing starts where it goes, or in a focused view
     // at the focused node, so its neighbours fan out from it.
     const fanFrom =
@@ -2750,11 +2899,8 @@ export default function LibraryGraphView({
         const item = traversal.ghostItems.get(node.subjectKey);
         const ghostColor = withAlpha(color, 0.35);
         const size =
-          node.subjectKey === focusCenterKey
-            ? (currentRadii.get(node.subjectKey) ??
-                FOCUS_CENTER_RADIUS_PX * 1.35) /
-              1.35 /
-              focusPixelsPerUnit
+          node.subjectKey === centerKey
+            ? centerSize
             : focusing
               ? FOCUS_GHOST_RADIUS_PX / focusPixelsPerUnit
               : TITLE_NODE_SIZE;
@@ -2772,11 +2918,8 @@ export default function LibraryGraphView({
       } else {
         const title = join.titleBySubjectKey.get(node.subjectKey);
         const size =
-          node.subjectKey === focusCenterKey
-            ? (currentRadii.get(node.subjectKey) ??
-                FOCUS_CENTER_RADIUS_PX * 1.35) /
-              1.35 /
-              focusPixelsPerUnit
+          node.subjectKey === centerKey
+            ? centerSize
             : focusing
               ? FOCUS_NEIGHBOR_RADIUS_PX / focusPixelsPerUnit
               : TITLE_NODE_SIZE;
@@ -2808,7 +2951,7 @@ export default function LibraryGraphView({
         const startSize =
           previousRadius /
           sigma.scaleSize(1) /
-          (node.subjectKey === focusCenterKey ? 1.35 : 1);
+          (node.subjectKey === previousCenterKey ? 1.35 : 1);
         fromSizes.set(node.subjectKey, startSize);
         attributes.size = startSize;
       }
@@ -2892,6 +3035,12 @@ export default function LibraryGraphView({
         tweenFrameRef.current = null;
         started ??= now;
         const progress = Math.min(1, (now - started) / FOCUS_TWEEN_MS);
+        if (afterimageRef.current)
+          afterimageRef.current.alpha = 1 - easeOutCubic(progress);
+        glideLabelAlphaRef.current = Math.min(
+          1,
+          Math.max(0, (progress - 0.6) / 0.4),
+        );
         const positions = tweenPositions(from, targets, progress);
         graph.updateEachNodeAttributes(
           (key, attributes) => {
@@ -2906,7 +3055,7 @@ export default function LibraryGraphView({
               attributes.unselectedSize =
                 startSize + (targetSize - startSize) * easeOutCubic(progress);
               attributes.size =
-                attributes.unselectedSize * (key === focusCenterKey ? 1.35 : 1);
+                attributes.unselectedSize * (key === centerKey ? 1.35 : 1);
             }
             return attributes;
           },
@@ -2917,11 +3066,15 @@ export default function LibraryGraphView({
         if (progress < 1) {
           tweenFrameRef.current = window.requestAnimationFrame(glide);
         } else {
+          afterimageRef.current = null;
           flushPendingSelect();
         }
       };
+      glideLabelAlphaRef.current = 0;
       tweenFrameRef.current = window.requestAnimationFrame(glide);
     } else {
+      glideLabelAlphaRef.current = 1;
+      afterimageRef.current = null;
       flushPendingSelect();
     }
     // Entering, moving or leaving focus brings the camera back to rest on
@@ -2947,6 +3100,7 @@ export default function LibraryGraphView({
             graph,
             (attributes) => attributes.collapsedClusterId === undefined,
             SPACIOUS_FIT_PADDING,
+            legendRef.current,
           );
       sigma
         .getCamera()
@@ -2957,6 +3111,8 @@ export default function LibraryGraphView({
     collapsing,
     displayed,
     flushPendingSelect,
+    arrivingCenterKey,
+    drawOverlay,
     focusCenterKey,
     focusFrameVersion,
     focusRings,
@@ -3068,6 +3224,7 @@ export default function LibraryGraphView({
       graph,
       (attributes) => attributes.clusterId === clusterId,
       1.5,
+      legendRef.current,
     );
     if (camera) {
       void sigma.getCamera().animate(camera, { duration: 400 });
@@ -3088,6 +3245,7 @@ export default function LibraryGraphView({
           graph,
           (attributes) => next.size === 0 || next.has(attributes.clusterId),
           1.5,
+          legendRef.current,
         );
         if (camera) void sigma.getCamera().animate(camera, { duration: 300 });
         return;
@@ -3140,6 +3298,7 @@ export default function LibraryGraphView({
             graph,
             () => true,
             collapsingRef.current ? OVERVIEW_FIT_PADDING : SPACIOUS_FIT_PADDING,
+            legendRef.current,
           )
         : null;
     void sigma
@@ -3765,6 +3924,7 @@ export default function LibraryGraphView({
         />
         {neighborhoodLegend.length > 0 ? (
           <ul
+            ref={legendRef}
             aria-label={t(
               focusCenterKey !== null
                 ? "libraryGraph.recommendationGroupsLabel"
