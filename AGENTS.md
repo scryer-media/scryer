@@ -155,6 +155,45 @@ Fix a violation you touch when it is in scope. Otherwise report it.
 - **No large blob in a mixed table.** A blob lives in its own table linked by the owner's key, read one at a time and only when used. No list or scan selects it.
 - **No read inside a write transaction,** except the freshness check on the value being updated. Gather inputs before opening it.
 - **Enums are stored as their code** and decoded through the one conversion, unknown handled.
+- **Schema changes are migrations:** forward-only, safe on a full-size database (100,000 titles, 250,000 files) without a long write lock, backfilled in batches, never loading a table into memory. SQLite and Postgres both.
+- **An online migration shows its status.** A migration that runs while the instance waits (start-up or blocking, not a background backfill) reports what it is doing and how far along it is where the user can see it. No silent wait.
+- **Secrets at rest are encrypted** with the instance key and never logged. Deleting an owner deletes its rows and files.
+
+## Reliability
+
+- **No panics in product code.** No `unwrap`, `expect`, `panic!`, unchecked index or unchecked arithmetic on external values outside tests. An error is returned typed, never swallowed, never logged and dropped.
+- **Every remote call has a timeout.** Retries are bounded, with backoff and jitter, and only for idempotent operations.
+- **Concurrency is owned and bounded.** Every channel and queue has a bound and a backpressure answer. Every spawned task has an owner that cancels it on shutdown; no detached task. State cancel-safety for anything raced in a `select!`.
+- **Crash safe.** A multi-step operation survives a kill at any point and resumes or rolls back on restart. A file is written to a temporary name, synced, then renamed.
+- **Memory is bounded.** Stream, do not buffer. Every cache has a size bound and eviction. No collection sized by external input.
+- **Untrusted input is bounded before parsing:** indexer and provider responses, plugin output, NFO and sidecar files, images, archives.
+- **Time.** Store UTC. Measure durations with a monotonic clock. Inject the clock.
+- **A bug fix carries a regression test** that fails before the fix.
+
+## Paths
+
+Library paths are operator data on arbitrary filesystems.
+
+- Handle non-UTF-8 names, case-insensitive filesystems, Unicode normalization differences, symlinks, long paths and cross-device moves.
+- Never follow a path out of its managed root. Resolve and check before acting.
+- Compare paths the way the filesystem does, not as strings.
+
+## Compatibility and dependencies
+
+- **Released API is kept.** GraphQL fields, enum values, reason codes and their meanings: deprecate, never remove or repurpose. Additive changes only within a release line.
+- **A new dependency earns its place:** stated reason, licence checked, maintained. No `path` or `git` dependency on a crate outside the repository, and no `[patch]`, in a release.
+- **`unsafe` carries a written safety argument** at the block.
+
+## Authorization and plugins
+
+- **Every resolver and mutation checks permission.** Default deny. Check the object, not only the type.
+- **Plugins are untrusted.** A plugin gets only the host capabilities it declared, under resource limits, through a versioned interface.
+
+## Web
+
+- Every view has loading, empty and error states.
+- Accessible: keyboard reachable, labelled, sufficient contrast.
+- Design-system components only; no one-off control where one exists.
 
 ## Network
 
@@ -164,6 +203,7 @@ Fix a violation you touch when it is in scope. Otherwise report it.
 ## Logging
 
 - **No PII in logs:** no names, emails, addresses, account ids, tokens, credentials, or request bodies that carry them. Applies to errors, events, metrics and diagnostics too.
+- **Log volume is bounded.** No line per item in a hot loop. Repeated lines are throttled. New background work ships with metrics.
 
 ## Markdown
 
