@@ -364,6 +364,70 @@ pub(super) async fn expire(
     .await
 }
 
+/// An import whose read is queued or reading with no read job open.
+macro_rules! read_without_job {
+    () => {
+        "state = 'open' AND read_phase IN ('navigating', 'queued', 'reading')
+      AND read_phase <> 'navigating'
+      AND (read_job_id IS NULL OR NOT EXISTS (
+        SELECT 1 FROM transcode_jobs j
+        WHERE j.id = optical_imports.read_job_id
+          AND j.state IN ('queued', 'running', 'paused', 'assembling')))"
+    };
+}
+
+const READS_WITHOUT_JOB: &str = concat!(
+    "SELECT id FROM optical_imports WHERE ",
+    read_without_job!(),
+    " ORDER BY id LIMIT 500"
+);
+
+pub(super) async fn reads_without_job(db: &StoreDatastore) -> AppResult<Vec<String>> {
+    SqlRuntime::fetch_all(db.read_exec(), READS_WITHOUT_JOB, &[])
+        .await?
+        .into_iter()
+        .map(|row| row.text("id"))
+        .collect()
+}
+
+/// Fail the reads of `ids` that still have no read job open, with `code`,
+/// and end their reservations. Returns those it failed.
+pub(super) async fn fail_reads_without_job(
+    db: &StoreDatastore,
+    ids: &[String],
+    code: &str,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<Vec<String>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let marks = vec!["{}"; ids.len()].join(", ");
+    let sql = format!(
+        "UPDATE optical_imports
+         SET read_phase = 'failed', attention_code = {{}}, attention_facts_json = NULL,
+             reserved_bytes = 0, received_bytes = 0, updated_at = {{}}
+         WHERE id IN ({marks}) AND {}
+         RETURNING id",
+        read_without_job!()
+    );
+    let mut args = vec![SqlArg::Text(code.to_owned()), SqlArg::Timestamp(at)];
+    args.extend(ids.iter().cloned().map(SqlArg::Text));
+    let mut failed =
+        SqlRuntime::run_in_transaction(db, "fail_optical_reads_without_job", move |tx| {
+            let (sql, args) = (sql.clone(), args.clone());
+            Box::pin(async move {
+                SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args)
+                    .await?
+                    .into_iter()
+                    .map(|row| row.text("id"))
+                    .collect::<AppResult<Vec<String>>>()
+            })
+        })
+        .await?;
+    failed.sort();
+    Ok(failed)
+}
+
 pub(super) async fn ready(db: &StoreDatastore) -> AppResult<Vec<(String, Option<String>)>> {
     let mut ready = SqlRuntime::fetch_all(db.read_exec(), READY, &[])
         .await?
@@ -938,6 +1002,72 @@ mod tests {
                 store.optical_import("queued").await.unwrap().unwrap().state,
                 OpticalImportState::Open
             );
+        })
+        .await
+        .expect("bounded");
+    }
+
+    #[tokio::test]
+    async fn a_read_left_without_its_job_fails_and_frees_its_space() {
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+            sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)").execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_PROFILE).execute(&pool).await.unwrap();
+            sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
+            let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
+            let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+            // Each import with its read phase, its read job and that job's
+            // state.
+            for (id, phase, job) in [
+                ("queued-open", "queued", Some("queued")),
+                ("reading-open", "reading", Some("running")),
+                ("queued-ended", "queued", Some("failed")),
+                ("reading-lost", "reading", None),
+                ("queued-no-row", "queued", Some("")),
+                ("ready", "ready", None),
+            ] {
+                let row = OpticalImport::navigating(
+                    id.into(), "operator".into(), "worker".into(), format!("drive-{id}"), now,
+                );
+                assert!(store.create_optical_import(&row).await.unwrap());
+                let job_id = job.map(|_| format!("job-{id}"));
+                sqlx::query("UPDATE optical_imports SET read_phase = ?, read_job_id = ?, reserved_bytes = 100 WHERE id = ?")
+                    .bind(phase).bind(&job_id).bind(id).execute(&pool).await.unwrap();
+                if let (Some(job_id), Some(state)) = (job_id, job.filter(|state| !state.is_empty())) {
+                    sqlx::query("INSERT INTO transcode_jobs (id, state) VALUES (?, ?)")
+                        .bind(job_id).bind(state).execute(&pool).await.unwrap();
+                }
+            }
+            let mut orphaned = store.optical_reads_without_job().await.unwrap();
+            orphaned.sort();
+            assert_eq!(orphaned, ["queued-ended", "queued-no-row", "reading-lost"]);
+            let code = scryer_application::optical::refusal::READ_INCOMPLETE;
+            // An id that has its job again by now is left.
+            let mut asked = orphaned.clone();
+            asked.push("queued-open".into());
+            assert_eq!(
+                store.fail_optical_reads_without_job(&asked, code, now).await.unwrap(),
+                orphaned
+            );
+            for id in &orphaned {
+                let row = store.optical_import(id).await.unwrap().unwrap();
+                assert_eq!(
+                    (row.read_phase, row.attention_code.as_deref(), row.state),
+                    (OpticalReadPhase::Failed, Some(code), OpticalImportState::Open),
+                    "{id}"
+                );
+            }
+            let reserved: i64 = sqlx::query_scalar("SELECT SUM(reserved_bytes) FROM optical_imports WHERE read_phase = 'failed'")
+                .fetch_one(&pool).await.unwrap();
+            assert_eq!(reserved, 0);
+            assert_eq!(
+                store.optical_import("queued-open").await.unwrap().unwrap().read_phase,
+                OpticalReadPhase::Queued
+            );
+            assert!(store.optical_reads_without_job().await.unwrap().is_empty());
         })
         .await
         .expect("bounded");

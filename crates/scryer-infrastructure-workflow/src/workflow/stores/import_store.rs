@@ -165,6 +165,19 @@ impl ImportRepository for ImportStore {
         optical_import::expire(&self.datastore, now, code).await
     }
 
+    async fn optical_reads_without_job(&self) -> AppResult<Vec<String>> {
+        optical_import::reads_without_job(&self.datastore).await
+    }
+
+    async fn fail_optical_reads_without_job(
+        &self,
+        ids: &[String],
+        code: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<String>> {
+        optical_import::fail_reads_without_job(&self.datastore, ids, code, at).await
+    }
+
     async fn optical_import_summary(
         &self,
         id: &str,

@@ -10448,6 +10448,23 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// The open inspections whose read is queued or reading with no read
+    /// job open: one an earlier write left so. At most 500.
+    async fn optical_reads_without_job(&self) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    /// Fail the reads of `ids` that still have no read job open, with
+    /// `code`, ending their space reservations. Returns those it failed.
+    async fn fail_optical_reads_without_job(
+        &self,
+        _ids: &[String],
+        _code: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
     /// The open inspections whose read has ended well, with the id of the
     /// read that left each so.
     /// One optical import without its selection.

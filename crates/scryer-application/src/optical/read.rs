@@ -289,13 +289,17 @@ impl AppUseCase {
                 release_reservation: true,
                 at: Utc::now(),
             };
-            let _ = self
+            if let Err(rollback) = self
                 .services
                 .workflow
                 .imports
                 .change_optical_read(&change)
-                .await;
-            self.announce_optical_import(&row.id);
+                .await
+            {
+                // Start-up and the expiry pass end a read left with no job.
+                tracing::warn!(optical_import_id = %row.id, error = %rollback, "could not let go of a read that never queued");
+            }
+            self.announce_optical_import(&row.id).await;
             return Err(error);
         }
         Ok(job_id)

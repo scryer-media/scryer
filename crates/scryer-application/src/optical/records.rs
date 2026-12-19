@@ -78,6 +78,7 @@ impl AppUseCase {
     /// [`refusal::COPY_EXPIRED`], and remove their folders. A read that is
     /// queued or running holds its import open.
     pub(crate) async fn expire_optical_imports(&self) {
+        self.fail_optical_reads_without_job().await;
         let expired = self
             .services
             .workflow
@@ -93,6 +94,43 @@ impl AppUseCase {
                 }
             }
             Err(error) => warn!(error = %error, "could not expire optical imports"),
+        }
+    }
+
+    /// Fail the reads left queued or reading with no read job open, with
+    /// [`refusal::READ_INCOMPLETE`], so their drive and space go free and
+    /// they can be read again. At start-up and in each expiry pass. A read
+    /// being started holds its import's lock until its job is queued, so it
+    /// is not taken for one.
+    pub(crate) async fn fail_optical_reads_without_job(&self) {
+        let imports = &self.services.workflow.imports;
+        let ids = match imports.optical_reads_without_job().await {
+            Ok(ids) => ids,
+            Err(error) => {
+                warn!(error = %error, "could not read the optical reads without a job");
+                return;
+            }
+        };
+        if ids.is_empty() {
+            return;
+        }
+        let locks = &self.runtime.imports.optical_import_locks;
+        let mut held = Vec::with_capacity(ids.len());
+        for id in &ids {
+            held.push(locks.lock(id).await);
+        }
+        match imports
+            .fail_optical_reads_without_job(&ids, refusal::READ_INCOMPLETE, Utc::now())
+            .await
+        {
+            Ok(failed) => {
+                drop(held);
+                for id in failed {
+                    debug!(optical_import_id = %id, reason = refusal::READ_INCOMPLETE, "an optical read had no job; it can be started again");
+                    self.announce_optical_import(&id).await;
+                }
+            }
+            Err(error) => warn!(error = %error, "could not fail the optical reads without a job"),
         }
     }
 

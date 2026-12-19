@@ -3560,6 +3560,8 @@ impl AppUseCase {
         self.end_stale_optical_navigation(None).await;
         // A disc read's files must still be where a ready import says.
         self.reconcile_ready_optical_imports().await;
+        // A read an earlier write left queued or reading with no job.
+        self.fail_optical_reads_without_job().await;
         // While the host turned transcoding off, nothing is dispatched. The
         // open jobs are read once and not changed, so Activity shows that they
         // wait and can cancel them.
@@ -6210,7 +6212,9 @@ impl AppUseCase {
                 .await
             {
                 // A read disc has no download: its title placed is all.
-                Ok(Some(record)) if record.import_type == scryer_domain::ImportType::OpticalDisc => {
+                Ok(Some(record))
+                    if record.import_type == scryer_domain::ImportType::OpticalDisc =>
+                {
                     match crate::import::workflow::disc_import::disc_title_placed(
                         self,
                         import_id,
