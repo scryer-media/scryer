@@ -2347,3 +2347,79 @@ async fn nothing_installed_and_no_local_transcoding_does_nothing() {
     );
     assert!(!bench.managed.exists());
 }
+
+/// A repair whose binary fails its check leaves nothing of that release
+/// active or on disk: the active path is cleared, the local worker is not
+/// wanted, the failed files go by their built names, and the record stays so
+/// the status shows the binary missing and an install puts it back.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_worker_repair_that_fails_its_check_leaves_nothing_active() {
+    let bench = WorkerBench::new().await;
+    WorkerRelease::good(release::WORKER_DEFAULT_VERSION)
+        .publish(&bench.server)
+        .await;
+    bench.install().await;
+    bench.plant_neighbours();
+    std::fs::remove_file(bench.binary("0.2.4")).expect("binary gone");
+    // The same release, now serving a binary that reports another version.
+    bench.server.reset().await;
+    WorkerRelease::with_worker(release::WORKER_DEFAULT_VERSION, &worker_of(&w("0.2.3")))
+        .publish(&bench.server)
+        .await;
+
+    let status = bench.install().await;
+
+    let failure = status.last_failure.expect("failed");
+    assert_eq!(failure.code, refusal::worker::NEW_BINARY_CHECK_FAILED);
+    assert_eq!(failure.kept_version, None);
+    assert_eq!(bench.active(), None);
+    assert_eq!(bench.app.local_worker_wanted().await.expect("wanted"), None);
+    assert!(status.binary_missing);
+    assert_eq!(status.installed_version.as_deref(), Some("0.2.4"));
+    assert!(!bench.folder("0.2.4").exists(), "the failed files are gone");
+    bench.neighbours_survive();
+
+    // An install with a good release puts it back.
+    bench.server.reset().await;
+    WorkerRelease::good(release::WORKER_DEFAULT_VERSION)
+        .publish(&bench.server)
+        .await;
+    let status = bench.install().await;
+    assert_eq!(status.last_failure, None);
+    assert!(!status.binary_missing);
+    assert_eq!(
+        bench.active().as_deref(),
+        Some(bench.binary("0.2.4").as_path())
+    );
+}
+
+/// The same for ffmpeg: a repair that fails its check clears the active
+/// path and removes the failed binary, and nothing else.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_ffmpeg_repair_that_fails_its_check_leaves_nothing_active() {
+    let bench = Bench::new().await;
+    Release::good(release::FFMPEG_DEFAULT_VERSION)
+        .publish(&bench.server)
+        .await;
+    bench.install().await;
+    bench.plant_neighbours();
+    let binary = bench.binary("9.1-scryer.6");
+    std::fs::remove_file(&binary).expect("binary gone");
+    bench.server.reset().await;
+    Release::with_binary(release::FFMPEG_DEFAULT_VERSION, b"#!/bin/sh\nexit 1\n")
+        .publish(&bench.server)
+        .await;
+
+    let status = bench.install().await;
+
+    let failure = status.last_failure.expect("failed");
+    assert_eq!(failure.code, refusal::NEW_BINARY_CHECK_FAILED);
+    assert_eq!(failure.kept_version, None);
+    assert_eq!(bench.active(), None);
+    assert!(status.binary_missing);
+    assert!(!binary.exists(), "the failed binary is gone");
+    bench.neighbours_survive();
+}
+

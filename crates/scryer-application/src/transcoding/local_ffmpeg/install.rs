@@ -1129,7 +1129,22 @@ impl AppUseCase {
         // one that fails is not recorded or made active, and the installed
         // release stays as it is.
         if let Some(reason) = check_new_binary(&binary, version).await {
-            pipeline::sweep_leftovers(product, &dir, recorded.as_ref()).await;
+            // A repair wrote the installed release's own files again, so the
+            // files that failed are the ones the active path names: nothing
+            // of that release stays active, the local worker stops, and the
+            // release's files go by the names Scryer built. The record stays,
+            // and the status shows the binary missing, so an install puts the
+            // release back. Any other install leaves the installed release as
+            // it is.
+            let repair = recorded.as_ref() == Some(version);
+            if repair {
+                self.managed_binary(product).set_active(None);
+                if let Err(error) = self.restart_local_worker().await {
+                    warn!(error = %error, "could not stop the local transcode worker");
+                }
+            }
+            let keep = recorded.as_ref().filter(|_| !repair);
+            pipeline::sweep_leftovers(product, &dir, keep).await;
             // The installed release is named as staying in use only while
             // it is the active one: an outdated worker Scryer holds back is
             // installed but not in use.
