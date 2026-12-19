@@ -948,8 +948,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `singleSignOnSignOutUrl`: 260->267.
     assert!(query_field_names.contains(&"permissionGroups"));
     assert!(query_field_names.contains(&"oidcSettings"));
+    // The managed transcode worker adds `transcodeManagedWorker`: 267->268.
+    assert!(query_field_names.contains(&"transcodeManagedWorker"));
     assert_eq!(
-        query_field_count, 267,
+        query_field_count, 268,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1236,8 +1238,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Permission groups, API key permissions and single sign-on add eighteen
     // mutations: 384->402.
     assert!(mutation_field_names.contains(&"completeOidcSignIn"));
+    // The managed transcode worker adds its install, update check, update
+    // and auto-update mutations: 402->406.
+    assert!(mutation_field_names.contains(&"installTranscodeManagedWorker"));
     assert_eq!(
-        mutation_field_count, 402,
+        mutation_field_count, 406,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2114,9 +2119,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // enums: 1354.
     // Permission groups, API key permissions and single sign-on add fifteen
     // payloads, nine inputs and two enums: 1380.
+    // The managed transcode worker adds TranscodeManagedWorker: 1381.
     assert_eq!(
         public_types.len(),
-        1380,
+        1381,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2279,7 +2285,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 697->701.
     // RecycleBinFreeSpaceClearingPayload: 701->702.
     // Permission groups, API key permissions and single sign-on: 711->726.
-    assert_eq!(kind_count("OBJECT"), 726);
+    // TranscodeManagedWorker: 726->727.
+    assert!(public_type_names.contains(&"TranscodeManagedWorker"));
+    assert_eq!(kind_count("OBJECT"), 727);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

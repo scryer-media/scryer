@@ -2306,8 +2306,27 @@ async fn graphql_local_ffmpeg_switch_needs_system_settings_and_round_trips() {
     )
     .await;
     assert_graphql_field_denied(&denied, "setTranscodeLocalFfmpegEnabled");
-    let denied = schema_exec(&ctx, "{ transcodeManagedFfmpeg { enabled } }", Some(viewer)).await;
+    let denied = schema_exec(
+        &ctx,
+        "{ transcodeManagedFfmpeg { enabled } }",
+        Some(viewer.clone()),
+    )
+    .await;
     assert_graphql_field_denied(&denied, "transcodeManagedFfmpeg");
+    let denied = schema_exec(
+        &ctx,
+        "{ transcodeManagedWorker { installedVersion } }",
+        Some(viewer.clone()),
+    )
+    .await;
+    assert_graphql_field_denied(&denied, "transcodeManagedWorker");
+    let denied = schema_exec(
+        &ctx,
+        "mutation { installTranscodeManagedWorker { installedVersion } }",
+        Some(viewer),
+    )
+    .await;
+    assert_graphql_field_denied(&denied, "installTranscodeManagedWorker");
 
     let read = || async {
         let body = gql(
