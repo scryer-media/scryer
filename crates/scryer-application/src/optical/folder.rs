@@ -113,12 +113,23 @@ pub fn create_import_folder_blocking(scratch: &Path, id: &str) -> Result<PathBuf
     Ok(folder)
 }
 
-/// Make the folders `paths` sit in, under `base`, once each.
+/// Make the folders `paths` sit in, under `base`, once each. `base` must
+/// already be a directory: an import folder a cancel or an expiry removed
+/// is never made again.
 pub fn create_parents_blocking<'a>(
     base: &Path,
     paths: impl IntoIterator<Item = &'a str>,
 ) -> Result<(), &'static str> {
     let disk = Disk::process();
+    if !matches!(
+        disk.uncached_blocking(base),
+        PathReading::Known {
+            kind: EntryKind::Directory,
+            ..
+        }
+    ) {
+        return Err(refusal::READ_INCOMPLETE);
+    }
     let parents: BTreeSet<&str> = paths
         .into_iter()
         .filter_map(|path| path.rsplit_once('/').map(|(parent, _)| parent))
@@ -284,11 +295,21 @@ pub fn tree_holds_streams_blocking(scratch: &Path, id: &str) -> Result<bool, &'s
                 Some((entry.path.file_name()?, len))
             })
             .collect();
-        if wanted.iter().any(|(name, length)| {
-            !held
-                .get(std::ffi::OsStr::new(name))
-                .is_some_and(|held| held.is_none_or(|held| held == *length))
-        }) {
+        // A file's length must be known and match: a listing that gives
+        // none is answered by reading that file alone.
+        let holds = |name: &str, length: u64| match held.get(std::ffi::OsStr::new(name)) {
+            None => false,
+            Some(Some(held)) => *held == length,
+            Some(None) => matches!(
+                disk.uncached_blocking(&folder.join(name)),
+                PathReading::Known {
+                    kind: EntryKind::File,
+                    len: Some(held),
+                    ..
+                } if held == length
+            ),
+        };
+        if wanted.iter().any(|(name, length)| !holds(name, *length)) {
             return Ok(false);
         }
     }

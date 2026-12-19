@@ -186,6 +186,33 @@ fn a_ready_tree_holds_every_stream_file_of_its_listing() {
         !tree_holds_streams_blocking(scratch.path(), &id).unwrap(),
         "a folder of a near name does not count"
     );
+    std::fs::write(streams.join("00002.m2ts"), [1; 16]).unwrap();
+    assert!(
+        !tree_holds_streams_blocking(scratch.path(), &id).unwrap(),
+        "a truncated stream does not count"
+    );
     std::fs::write(streams.join("00002.m2ts"), [1; 17]).unwrap();
     assert!(tree_holds_streams_blocking(scratch.path(), &id).unwrap());
+}
+
+#[test]
+fn parents_are_made_only_under_a_folder_that_still_exists() {
+    let scratch = tempfile::tempdir().unwrap();
+    let id = Uuid::new_v4().to_string();
+    let folder = create_import_folder_blocking(scratch.path(), &id).unwrap();
+    let tree = folder.join(TREE_FOLDER);
+    create_parents_blocking(&tree, ["BDMV/STREAM/00001.m2ts"]).unwrap();
+    assert!(tree.join("BDMV/STREAM").is_dir());
+    std::fs::write(scratch.path().join("neighbour"), b"keep").unwrap();
+    remove_import_folder_blocking(scratch.path(), &id).unwrap();
+    assert_eq!(
+        create_parents_blocking(&tree, ["BDMV/STREAM/00001.m2ts"]),
+        Err(refusal::READ_INCOMPLETE),
+        "a removed import folder is not made again"
+    );
+    assert!(!folder.exists());
+    assert_eq!(
+        std::fs::read(scratch.path().join("neighbour")).unwrap(),
+        b"keep"
+    );
 }
