@@ -15088,8 +15088,6 @@ const en: LocaleDictionary = {
     "That wanted item belongs to another title. Reload the page and try again.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Cannot remove this quality profile because a library adds it beside its main quality profile, or a title keeps files under it.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "This search cannot choose a quality profile. Use interactive search instead.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "The rename template puts {quality_profile}, or the optional group holding it, directly after a dot. Put a space or a dash before it instead.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":

@@ -398,6 +398,24 @@ async fn resolve_update_title_options(
     resolved_title_options(facet, options, root_folder_id)
 }
 
+/// The added quality profiles a new title starts with switched off, or
+/// `None` when the client sent no choice.
+async fn switched_off_profiles_for_add(
+    app: &scryer_application::AppUseCase,
+    actor: &scryer_domain::User,
+    library_id: &str,
+    keys: Option<&[String]>,
+) -> GqlResult<Option<Vec<scryer_domain::ProfileSlot>>> {
+    match keys {
+        None => Ok(None),
+        Some(keys) => app
+            .switched_off_profiles_for_new_title(actor, library_id, keys)
+            .await
+            .map(Some)
+            .map_err(to_gql_error),
+    }
+}
+
 #[Object]
 impl TitleMutations {
     /// Create or reuse a title in an accessible library and return its hydration state.
@@ -412,6 +430,7 @@ impl TitleMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let facet = input.facet.into_domain();
+        let facet_for_default = facet.clone();
         let library_id = input.library_id.clone().map(String::from);
         let options = input.options.clone();
         let (library_id, resolved_options) =
@@ -419,30 +438,29 @@ impl TitleMutations {
         let metadata_language_override = resolved_options
             .as_ref()
             .and_then(|options| options.metadata_language.clone());
-        let options_patch = resolved_options
+        let mut options_patch = resolved_options
             .as_ref()
             .map_or_default(ResolvedTitleOptionsInput::to_application_patch);
+        let library_id = library_id
+            .unwrap_or_else(|| scryer_domain::default_library_id_for_facet(&facet_for_default));
+        options_patch.switched_off_profiles = switched_off_profiles_for_add(
+            &app,
+            &actor,
+            &library_id,
+            input.disabled_quality_profile_keys.as_deref(),
+        )
+        .await?;
         let link_same_film = input.link_same_film.clone().map(String::from);
         let request = map_add_input(input, resolved_options)?;
-        let result = if let Some(library_id) = library_id {
-            app.add_title_with_options_patch_outcome_in_library(
+        let result = app
+            .add_title_with_options_patch_outcome_in_library(
                 &actor,
                 request,
                 library_id,
                 options_patch,
             )
             .await
-        } else {
-            let library_id = scryer_domain::default_library_id_for_facet(&request.facet);
-            app.add_title_with_options_patch_outcome_in_library(
-                &actor,
-                request,
-                library_id,
-                options_patch,
-            )
-            .await
-        }
-        .map_err(to_gql_error)?;
+            .map_err(to_gql_error)?;
         if let Some(language) = metadata_language_override {
             app.set_title_metadata_language_override(&actor, &result.title.id, language)
                 .await
@@ -494,6 +512,7 @@ impl TitleMutations {
         let source_kind = parse_download_source_kind(input.source_kind);
         let source_title = input.source_title.clone();
         let facet = input.facet.into_domain();
+        let facet_for_default = facet.clone();
         let library_id = input.library_id.clone().map(String::from);
         let options = input.options.clone();
         let (library_id, resolved_options) =
@@ -501,9 +520,18 @@ impl TitleMutations {
         let metadata_language_override = resolved_options
             .as_ref()
             .and_then(|options| options.metadata_language.clone());
-        let options_patch = resolved_options
+        let mut options_patch = resolved_options
             .as_ref()
             .map_or_default(ResolvedTitleOptionsInput::to_application_patch);
+        let library_id = library_id
+            .unwrap_or_else(|| scryer_domain::default_library_id_for_facet(&facet_for_default));
+        options_patch.switched_off_profiles = switched_off_profiles_for_add(
+            &app,
+            &actor,
+            &library_id,
+            input.disabled_quality_profile_keys.as_deref(),
+        )
+        .await?;
         let request = map_add_input(input, resolved_options)?;
         let queued_release = QueuedReleaseSelection {
             indexer_id: None,
@@ -515,8 +543,8 @@ impl TitleMutations {
             size_bytes: None,
             seeders: None,
         };
-        let result = if let Some(library_id) = library_id {
-            app.add_title_and_queue_download_with_options_patch_outcome_in_library(
+        let result = app
+            .add_title_and_queue_download_with_options_patch_outcome_in_library(
                 &actor,
                 request,
                 library_id,
@@ -524,18 +552,7 @@ impl TitleMutations {
                 queued_release,
             )
             .await
-        } else {
-            let library_id = scryer_domain::default_library_id_for_facet(&request.facet);
-            app.add_title_and_queue_download_with_options_patch_outcome_in_library(
-                &actor,
-                request,
-                library_id,
-                options_patch,
-                queued_release,
-            )
-            .await
-        }
-        .map_err(to_gql_error)?;
+            .map_err(to_gql_error)?;
         if let Some(language) = metadata_language_override {
             app.set_title_metadata_language_override(&actor, &result.title.id, language)
                 .await

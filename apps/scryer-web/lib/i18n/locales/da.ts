@@ -15382,8 +15382,6 @@ const da: LocaleDictionary = {
     "Det ønskede element tilhører en anden titel. Genindlæs siden, og prøv igen.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Kan ikke fjerne denne kvalitetsprofil, fordi et bibliotek tilføjer den ved siden af sin hovedkvalitetsprofil, eller en titel har filer under den.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Denne søgning kan ikke vælge en kvalitetsprofil. Brug interaktiv søgning i stedet.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Omdøbningsskabelonen placerer {quality_profile}, eller den valgfrie gruppe, der indeholder den, lige efter et punktum. Sæt et mellemrum eller en bindestreg foran i stedet.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":

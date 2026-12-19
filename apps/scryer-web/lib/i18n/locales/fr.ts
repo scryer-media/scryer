@@ -15710,8 +15710,6 @@ const fr: LocaleDictionary = {
     "Cet élément à rechercher appartient à un autre titre. Rechargez la page et réessayez.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Impossible de supprimer ce profil de qualité, car une bibliothèque l'ajoute à côté de son profil de qualité principal ou un titre garde des fichiers pour lui.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Cette recherche ne peut pas choisir de profil de qualité. Utilisez plutôt la recherche interactive.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Le modèle de renommage place {quality_profile}, ou le groupe facultatif qui le contient, juste après un point. Placez plutôt une espace ou un tiret devant.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":

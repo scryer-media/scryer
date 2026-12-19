@@ -15438,8 +15438,6 @@ const sv: LocaleDictionary = {
     "Det önskade objektet hör till en annan titel. Läs in sidan igen och försök på nytt.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Kvalitetsprofilen kan inte tas bort eftersom ett bibliotek lägger till den bredvid sin huvudsakliga kvalitetsprofil, eller en titel håller filer under den.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Den här sökningen kan inte välja en kvalitetsprofil. Använd interaktiv sökning i stället.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Namnbytesmallen placerar {quality_profile}, eller den valfria grupp som innehåller den, direkt efter en punkt. Sätt ett mellanslag eller ett bindestreck före den i stället.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":

@@ -13832,8 +13832,6 @@ const zh_CN: LocaleDictionary = {
     "该待寻项目属于另一个作品。请重新加载页面后重试。",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "无法移除此质量配置文件，因为某个媒体库在其主质量配置文件之外添加了它，或某个作品为它保留了文件。",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "此搜索无法选择质量配置文件。请改用手动搜索。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "重命名模板把 {quality_profile} 或包含它的选用分组紧接在点号之后。请改为在它前面加空格或短横线。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":

@@ -15425,8 +15425,6 @@ const uk: LocaleDictionary = {
     "Цей бажаний елемент належить іншому тайтлу. Перезавантажте сторінку й спробуйте ще раз.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Неможливо вилучити цей профіль якості, бо бібліотека додає його поруч зі своїм основним профілем якості або тайтл зберігає під ним файли.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Цей пошук не може вибрати профіль якості. Використайте натомість інтерактивний пошук.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Шаблон перейменування ставить {quality_profile} або необов'язкову групу з ним одразу після крапки. Поставте перед ним пробіл або дефіс.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":

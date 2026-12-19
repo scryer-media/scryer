@@ -15408,8 +15408,6 @@ const sr: LocaleDictionary = {
     "Та тражена ставка припада другом наслову. Поново учитајте страницу и покушајте опет.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Овај профил квалитета не може да се уклони јер га нека библиотека додаје поред свог главног профила квалитета или неки наслов чува датотеке под њим.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Ова претрага не може да бира профил квалитета. Уместо тога користите интерактивну претрагу.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Шаблон преименовања ставља {quality_profile}, или опциону групу која га садржи, одмах после тачке. Уместо тога ставите размак или цртицу испред.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":

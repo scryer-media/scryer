@@ -15513,8 +15513,6 @@ const pl: LocaleDictionary = {
     "Ten poszukiwany element należy do innego tytułu. Odśwież stronę i spróbuj ponownie.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Nie można usunąć tego profilu jakości, ponieważ biblioteka dodaje go obok swojego głównego profilu jakości lub tytuł przechowuje w nim pliki.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "To wyszukiwanie nie może wybrać profilu jakości. Użyj wyszukiwania interaktywnego.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Szablon zmiany nazw umieszcza {quality_profile} lub zawierającą go grupę opcjonalną bezpośrednio po kropce. Wstaw przed nim spację lub myślnik.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":

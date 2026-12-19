@@ -15592,8 +15592,6 @@ const de: LocaleDictionary = {
     "Dieser gesuchte Eintrag gehört zu einem anderen Titel. Lade die Seite neu und versuche es erneut.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Dieses Qualitätsprofil kann nicht entfernt werden, weil eine Bibliothek es neben ihrem Hauptqualitätsprofil hinzufügt oder ein Titel Dateien dafür behält.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Diese Suche kann kein Qualitätsprofil wählen. Verwende stattdessen die interaktive Suche.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Die Umbenennungsvorlage setzt {quality_profile} oder die optionale Gruppe, die es enthält, direkt hinter einen Punkt. Setze stattdessen ein Leerzeichen oder einen Bindestrich davor.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":

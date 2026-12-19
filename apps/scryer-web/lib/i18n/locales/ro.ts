@@ -15693,8 +15693,6 @@ const ro: LocaleDictionary = {
     "Acel element dorit aparține altui titlu. Reîncărcați pagina și încercați din nou.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Acest profil de calitate nu poate fi eliminat deoarece o bibliotecă îl adaugă pe lângă profilul său de calitate principal sau un titlu păstrează fișiere sub el.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Această căutare nu poate alege un profil de calitate. Folosiți în schimb căutarea interactivă.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Șablonul de redenumire pune {quality_profile} sau grupul opțional care îl conține imediat după un punct. Puneți în schimb un spațiu sau o liniuță înaintea lui.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":

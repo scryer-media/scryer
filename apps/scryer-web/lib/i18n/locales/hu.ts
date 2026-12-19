@@ -15403,8 +15403,6 @@ const hu: LocaleDictionary = {
     "Ez a keresett elem egy másik címhez tartozik. Töltse be újra az oldalt, és próbálja újra.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Ez a minőségi profil nem távolítható el, mert egy könyvtár a fő minőségi profilja mellé hozzáadja, vagy egy cím fájlokat tart alatta.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Ez a keresés nem tud minőségi profilt választani. Használja helyette az interaktív keresést.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Az átnevezési sablon a {quality_profile} tokent, vagy az azt tartalmazó opcionális csoportot, közvetlenül egy pont után helyezi el. Tegyen elé inkább szóközt vagy kötőjelet.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":

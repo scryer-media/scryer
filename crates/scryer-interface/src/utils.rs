@@ -45,6 +45,8 @@ impl ResolvedTitleOptionsInput {
             monitor_selection: self.monitor_selection.clone(),
             required_audio_languages: self.required_audio_languages.clone(),
             preferred_audio_languages: self.preferred_audio_languages.clone(),
+            // Chosen apart from the title options, once the add's library is known.
+            switched_off_profiles: None,
         }
     }
 }
@@ -228,6 +230,7 @@ pub(crate) fn map_add_input(
         language,
         content_status,
         link_same_film: _,
+        disabled_quality_profile_keys: _,
     } = input;
 
     let parsed_facet = facet.into_domain();
@@ -327,6 +330,7 @@ mod tests {
             language: None,
             content_status: None,
             link_same_film: None,
+            disabled_quality_profile_keys: None,
         }
     }
 

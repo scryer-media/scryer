@@ -15547,8 +15547,6 @@ const ru: LocaleDictionary = {
     "Этот разыскиваемый элемент относится к другому тайтлу. Перезагрузите страницу и попробуйте снова.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Нельзя удалить этот профиль качества: библиотека добавляет его к своему основному профилю качества или тайтл хранит для него файлы.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Этот поиск не может выбрать профиль качества. Используйте интерактивный поиск.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Шаблон переименования ставит {quality_profile} или содержащую его необязательную группу сразу после точки. Поставьте перед ним пробел или дефис.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":

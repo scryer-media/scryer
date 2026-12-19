@@ -13865,8 +13865,6 @@ const zh_TW: LocaleDictionary = {
     "該待尋項目屬於另一個作品。請重新載入頁面後再試。",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "無法移除此品質設定檔，因為某個媒體庫在其主品質設定檔以外新增了它，或某個作品為它保留了檔案。",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "此搜尋無法選擇品質設定檔。請改用手動搜尋。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "重新命名模板把 {quality_profile} 或包含它的選用分組緊接在點號之後。請改為在它前面加空格或短橫線。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":

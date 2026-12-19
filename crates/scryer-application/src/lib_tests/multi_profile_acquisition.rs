@@ -2706,3 +2706,137 @@ async fn a_main_only_rss_season_pack_is_grabbed() {
         vec![pack.to_string()]
     );
 }
+
+/// An operator's search for a title with an added profile asks each indexer
+/// once and lists the answer judged for every profile, and a grab can name
+/// either profile.
+#[tokio::test]
+async fn an_interactive_search_judges_one_answer_for_every_profile() {
+    let fixture = multi_profile_fixture_with_profiles(
+        true,
+        "p720",
+        vec![
+            single_tier_profile("p720", "720P"),
+            single_tier_profile("p1080", "1080P"),
+        ],
+    )
+    .await;
+    let added = fixture.added.clone().expect("added profile");
+    let start = fixture
+        .app
+        .start_interactive_release_search(
+            &fixture.user,
+            crate::InteractiveReleaseSearchRequest {
+                title_id: Some(fixture.title.id.clone()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("start");
+    let done = crate::test_wait::wait_for("the interactive search to finish", || async {
+        let snapshot = fixture
+            .app
+            .interactive_release_search(&fixture.user, &start.id)
+            .await
+            .expect("poll")
+            .expect("job present");
+        (snapshot.state != crate::InteractiveReleaseSearchState::Running).then_some(snapshot)
+    })
+    .await;
+
+    assert_eq!(
+        fixture.indexer.requested_indexer_id_sets().await.len(),
+        1,
+        "one indexer answer serves both profiles"
+    );
+    let main = done
+        .results_for_profile(&ProfileSlot::main())
+        .expect("main");
+    let for_added = done.results_for_profile(&added).expect("added profile");
+    assert_eq!(done.profile_results.len(), 1);
+    assert_eq!(done.main_profile_name.as_deref(), Some("Profile p720"));
+    assert_eq!(
+        done.profile_results[0].quality_profile_name.as_deref(),
+        Some("Profile p1080")
+    );
+    let decision = |label: &str, results: &[IndexerSearchResult]| {
+        assert_eq!(results.len(), 1, "{label}: {results:?}");
+        assert_eq!(results[0].title, RELEASE, "{label}");
+        results[0]
+            .quality_profile_decision
+            .clone()
+            .unwrap_or_else(|| panic!("{label}: judged"))
+    };
+    // A 1080p release is judged by each profile's own rules: outside the
+    // 720P main profile, inside the 1080P added one.
+    let main_decision = decision("main", main);
+    let added_decision = decision("added", for_added);
+    assert!(!main_decision.allowed, "{main_decision:?}");
+    assert!(added_decision.allowed, "{added_decision:?}");
+
+    let download_url = for_added[0].download_url.clone().expect("download url");
+    for profile_slot in [ProfileSlot::main(), added] {
+        let issued = fixture
+            .app
+            .issue_interactive_release_candidate_token_for_profile(
+                &fixture.user,
+                &start.id,
+                &download_url,
+                &fixture.title.id,
+                None,
+                None,
+                &profile_slot,
+            )
+            .await
+            .unwrap_or_else(|error| panic!("token for {profile_slot:?}: {error:?}"));
+        assert_eq!(issued.title, RELEASE, "{profile_slot:?}");
+    }
+    let stray = ProfileSlot::parse_added("q00000000000000ff").expect("generated form");
+    let error = fixture
+        .app
+        .issue_interactive_release_candidate_token_for_profile(
+            &fixture.user,
+            &start.id,
+            &download_url,
+            &fixture.title.id,
+            None,
+            None,
+            &stray,
+        )
+        .await
+        .expect_err("a profile the search did not judge");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::profile_slots::UNKNOWN_KEY)
+    );
+}
+
+/// A title with no added profile lists main's results only.
+#[tokio::test]
+async fn an_interactive_search_of_a_main_only_title_lists_main_only() {
+    let fixture = multi_profile_fixture(false).await;
+    let start = fixture
+        .app
+        .start_interactive_release_search(
+            &fixture.user,
+            crate::InteractiveReleaseSearchRequest {
+                title_id: Some(fixture.title.id.clone()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("start");
+    let done = crate::test_wait::wait_for("the interactive search to finish", || async {
+        let snapshot = fixture
+            .app
+            .interactive_release_search(&fixture.user, &start.id)
+            .await
+            .expect("poll")
+            .expect("job present");
+        (snapshot.state != crate::InteractiveReleaseSearchState::Running).then_some(snapshot)
+    })
+    .await;
+    assert!(done.profile_results.is_empty());
+    assert_eq!(done.main_profile_name, None);
+    assert_eq!(done.results.len(), 1, "{:?}", done.results);
+}

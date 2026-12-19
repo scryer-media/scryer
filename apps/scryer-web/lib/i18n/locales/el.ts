@@ -15726,8 +15726,6 @@ const el: LocaleDictionary = {
     "Αυτό το ζητούμενο στοιχείο ανήκει σε άλλο τίτλο. Φορτώστε ξανά τη σελίδα και δοκιμάστε ξανά.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Αυτό το προφίλ ποιότητας δεν μπορεί να αφαιρεθεί, επειδή μια βιβλιοθήκη το προσθέτει δίπλα στο κύριο προφίλ ποιότητάς της ή ένας τίτλος διατηρεί αρχεία σε αυτό.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Αυτή η αναζήτηση δεν μπορεί να επιλέξει προφίλ ποιότητας. Χρησιμοποιήστε τη διαδραστική αναζήτηση.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Το πρότυπο μετονομασίας βάζει το {quality_profile}, ή την προαιρετική ομάδα που το περιέχει, αμέσως μετά από τελεία. Βάλτε κενό ή παύλα πριν από αυτό.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":

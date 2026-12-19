@@ -15138,8 +15138,6 @@ const tr: LocaleDictionary = {
     "Bu aranan öğe başka bir yapıma ait. Sayfayı yeniden yükleyip yeniden deneyin.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Bu kalite profili kaldırılamaz, çünkü bir kitaplık onu ana kalite profilinin yanına ekliyor veya bir yapım onun altında dosya tutuyor.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Bu arama bir kalite profili seçemez. Bunun yerine etkileşimli aramayı kullanın.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Yeniden adlandırma şablonu {quality_profile} belirtecini veya onu içeren isteğe bağlı grubu doğrudan bir noktanın arkasına koyuyor. Bunun yerine önüne bir boşluk veya tire koyun.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
