@@ -1052,6 +1052,32 @@ impl AppUseCase {
         self.run_managed_install(flight, next, platform).await;
     }
 
+    /// At startup, once the installed releases are loaded: remove what
+    /// earlier runs left in the managed ffmpeg and worker folders, staging
+    /// files, releases no record names and folders of installs that were cut
+    /// short, by the exact names Scryer builds. The recorded release stays,
+    /// a worker held back as outdated included: an install replaces it.
+    /// Skipped for a product while an install holds its flight, or when its
+    /// record cannot be read. A file that cannot be removed now, such as a
+    /// binary still running on Windows, is left for the next sweep. Reads
+    /// the settings and lists the folders; writes no setting.
+    pub async fn sweep_managed_installs(&self) {
+        for product in [Product::Ffmpeg, Product::Worker] {
+            let Ok(flight) = self.take_install_flight(product) else {
+                continue;
+            };
+            let keep = match self.installed_managed(product).await {
+                Ok(installed) => installed.map(|(version, _)| version),
+                Err(error) => {
+                    warn!(error = %error, product = product.label(), "could not read the installed managed release; its folder is not swept");
+                    continue;
+                }
+            };
+            pipeline::sweep_leftovers(product, &self.managed_dir(product), keep.as_ref()).await;
+            drop(flight);
+        }
+    }
+
     fn take_install_flight(&self, product: Product) -> AppResult<tokio::sync::OwnedMutexGuard<()>> {
         self.managed_state(product)
             .flight

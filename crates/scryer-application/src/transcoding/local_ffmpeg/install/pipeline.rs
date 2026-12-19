@@ -122,6 +122,8 @@ pub(super) async fn sweep_leftovers(product: Product, dir: &Path, keep: Option<&
     let disk = Disk::process();
     let listed = match disk.list(dir.to_path_buf()).await {
         Ok(listed) => listed,
+        // Nothing was ever installed here: nothing to sweep.
+        Err(error) if error.reason() == crate::disk::reason::DISK_PATH_MISSING => return,
         Err(error) => {
             warn!(dir = %dir.display(), error = %error, "could not list a managed install folder");
             return;

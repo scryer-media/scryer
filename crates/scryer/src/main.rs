@@ -2141,6 +2141,9 @@ async fn bootstrap_application(
     if let Err(error) = app_use_case.load_managed_worker().await {
         tracing::warn!(error = %error, "could not load the installed managed worker");
     }
+    // With the installed releases known and before any install starts: what
+    // earlier runs left in the managed folders goes, by Scryer's own names.
+    app_use_case.sweep_managed_installs().await;
     if !transcoding_disabled {
         // Once at startup: with "Transcode on this machine" on and the worker
         // Scryer needs not in place (none installed, an older release, or its

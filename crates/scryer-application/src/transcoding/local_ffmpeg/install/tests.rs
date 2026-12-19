@@ -2655,3 +2655,128 @@ async fn a_tick_with_nothing_held_makes_no_request_and_no_write() {
     }
 }
 
+/// The start-up sweep: staging files, releases no record names and folders
+/// of installs cut short go by Scryer's own names; the recorded release, the
+/// operator's files and look-alikes stay. Skipped while an install holds the
+/// flight.
+#[tokio::test]
+async fn the_startup_sweep_removes_only_what_earlier_runs_left() {
+    let bench = WorkerBench::new().await;
+    bench
+        .installed_by_an_earlier_build(release::WORKER_DEFAULT_VERSION)
+        .await;
+    bench.plant_neighbours();
+    // Left by runs cut short.
+    std::fs::write(bench.managed.join(".scryer-0123abcde.partial"), b"partial").expect("partial");
+    let cut_short = bench.folder("0.2.5");
+    std::fs::create_dir_all(&cut_short).expect("cut short");
+    std::fs::write(cut_short.join(".scryer-0123abcdf.partial"), b"partial").expect("partial");
+    std::fs::write(cut_short.join(WORKER_BINARY), b"partial").expect("partial binary");
+    let active = bench.folder("0.2.4");
+    std::fs::write(active.join(".scryer-0123abce0.partial"), b"partial").expect("partial");
+    // The managed ffmpeg's folder, with nothing recorded there.
+    let ffmpeg = bench
+        .managed
+        .parent()
+        .expect("config")
+        .join("managed-ffmpeg");
+    std::fs::create_dir_all(&ffmpeg).expect("ffmpeg dir");
+    std::fs::write(ffmpeg.join("ffmpeg-9.0-scryer.1"), b"orphan").expect("orphan");
+    std::fs::write(ffmpeg.join(".scryer-0123abcde.partial"), b"partial").expect("partial");
+    std::fs::write(ffmpeg.join("ffmpeg-9.0-scryer.1.bak"), b"keep").expect("lookalike");
+    std::fs::write(ffmpeg.join("operator-notes.txt"), b"keep").expect("notes");
+
+    // While an install holds a flight, its folder is left alone.
+    let before = names(&bench.managed);
+    {
+        let _flight = bench
+            .app
+            .take_install_flight(Product::Worker)
+            .expect("flight");
+        bench.app.sweep_managed_installs().await;
+    }
+    assert_eq!(names(&bench.managed), before);
+    assert_eq!(
+        names(&ffmpeg),
+        vec!["ffmpeg-9.0-scryer.1.bak", "operator-notes.txt"]
+    );
+
+    bench.app.sweep_managed_installs().await;
+
+    bench.neighbours_survive();
+    assert!(!cut_short.exists());
+    assert!(!bench.managed.join(".scryer-0123abcde.partial").exists());
+    assert_eq!(
+        names(&active),
+        vec![
+            release::WORKER_OPTICAL_HELPER.to_string(),
+            WORKER_BINARY.to_string()
+        ]
+    );
+    assert_eq!(
+        bench.active().as_deref(),
+        Some(bench.binary("0.2.4").as_path())
+    );
+    assert!(!bench.status().await.binary_missing);
+}
+
+/// The sweep keeps a worker held back as outdated: an install replaces it.
+#[tokio::test]
+async fn the_startup_sweep_keeps_a_held_worker() {
+    let bench = WorkerBench::new().await;
+    bench.installed_by_an_earlier_build("0.2.3").await;
+
+    bench.app.sweep_managed_installs().await;
+
+    assert_eq!(
+        std::fs::read(bench.binary("0.2.3")).expect("held worker kept"),
+        worker_of(&w("0.2.3"))
+    );
+    assert_eq!(
+        bench.status().await.held_reason,
+        Some(refusal::worker::OUTDATED)
+    );
+}
+
+/// For ffmpeg the sweep keeps the recorded binary and removes the others.
+#[tokio::test]
+async fn the_startup_sweep_keeps_the_recorded_ffmpeg() {
+    let bench = Bench::new().await;
+    Release::good(release::FFMPEG_DEFAULT_VERSION)
+        .publish(&bench.server)
+        .await;
+    bench.install().await;
+    bench.plant_neighbours();
+    std::fs::write(bench.binary("9.0-scryer.1"), b"orphan").expect("orphan");
+    std::fs::write(bench.managed.join(".scryer-0123abcde.partial"), b"partial").expect("partial");
+
+    bench.app.sweep_managed_installs().await;
+
+    bench.neighbours_survive();
+    assert!(!bench.binary("9.0-scryer.1").exists());
+    assert!(!bench.managed.join(".scryer-0123abcde.partial").exists());
+    assert_eq!(
+        std::fs::read(bench.binary("9.1-scryer.6")).expect("recorded binary"),
+        binary_of(&v("9.1-scryer.6"))
+    );
+    assert_eq!(
+        bench.active().as_deref(),
+        Some(bench.binary("9.1-scryer.6").as_path())
+    );
+}
+
+/// With nothing ever installed the sweep makes no folder.
+#[tokio::test]
+async fn the_startup_sweep_makes_nothing_when_nothing_is_installed() {
+    let bench = WorkerBench::new().await;
+    bench.app.sweep_managed_installs().await;
+    assert!(!bench.managed.exists());
+    assert!(
+        !bench
+            .managed
+            .parent()
+            .expect("config")
+            .join("managed-ffmpeg")
+            .exists()
+    );
+}
