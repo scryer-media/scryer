@@ -11,6 +11,9 @@
 use std::collections::{HashMap, HashSet};
 
 use super::{ARR_COMPAT_TITLE_PROJECTION, ArrCompatScope, ArrIdKind, arr_id_of};
+use crate::stored_paths::{
+    path_to_stored_string, stored_path_to_display_string, stored_path_to_path_buf,
+};
 use crate::{AppResult, AppUseCase};
 
 /// Records per page when the request names no page size, as in Sonarr.
@@ -118,6 +121,9 @@ pub struct ArrHistoryRow {
     pub source_title: Option<String>,
     pub date: String,
     pub file_id: Option<String>,
+    /// The folder the download client reported for an import's download.
+    pub download_folder: Option<String>,
+    /// An import's file path inside `download_folder`.
     pub dropped_path: Option<String>,
     pub imported_path: Option<String>,
 }
@@ -361,7 +367,10 @@ impl AppUseCase {
                         .as_deref()
                         .map(|id| arr_id_of(&file_ids, id))
                         .transpose()?,
-                    dropped_path: row.dropped_path,
+                    dropped_path: row
+                        .dropped_path
+                        .as_deref()
+                        .map(|path| dropped_path(row.download_folder.as_deref(), path)),
                     imported_path: row.imported_path,
                 })
             })
@@ -369,9 +378,35 @@ impl AppUseCase {
     }
 }
 
+/// The path an import took its file from, as an Arr reports `droppedPath`:
+/// the file's path inside the folder its download client reported, joined to
+/// that folder. Without the folder it is the file's path inside the download.
+fn dropped_path(download_folder: Option<&str>, relative_path: &str) -> String {
+    let Some(folder) = download_folder.filter(|folder| !folder.is_empty()) else {
+        return relative_path.to_owned();
+    };
+    stored_path_to_display_string(&path_to_stored_string(
+        stored_path_to_path_buf(folder).join(stored_path_to_path_buf(relative_path)),
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dropped_path_joins_the_client_folder() {
+        assert_eq!(
+            dropped_path(Some("/downloads/tv/Show.S01E01"), "Show.S01E01.mkv"),
+            "/downloads/tv/Show.S01E01/Show.S01E01.mkv"
+        );
+        assert_eq!(
+            dropped_path(Some("/downloads/tv/Show.S01"), "Season 1/Show.S01E02.mkv"),
+            "/downloads/tv/Show.S01/Season 1/Show.S01E02.mkv"
+        );
+        assert_eq!(dropped_path(None, "Show.S01E01.mkv"), "Show.S01E01.mkv");
+        assert_eq!(dropped_path(Some(""), "Show.S01E01.mkv"), "Show.S01E01.mkv");
+    }
 
     #[test]
     fn event_codes_round_trip_and_only_served_types_are_read() {

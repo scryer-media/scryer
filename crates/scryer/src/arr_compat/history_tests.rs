@@ -237,6 +237,21 @@ async fn fixture() -> Fixture {
         "2024-01-01T11:00:00Z",
     )
     .await;
+    // The import's run, with the folder the client reported.
+    exec(
+        &context,
+        r#"INSERT INTO imports (id, source_system, source_ref, import_type, status,
+                                payload_json, created_at, updated_at)
+           VALUES ('imp-ep1', 'sabnzbd', 'sab-ep1', 'tv_download', 'completed',
+                   '{"completed":{"dest_dir":"/fixture/downloads/tv/Release dl-ep1"}}',
+                   '2024-01-01T11:00:00Z', '2024-01-01T11:00:00Z')"#,
+    )
+    .await;
+    exec(
+        &context,
+        "UPDATE download_import_artifacts SET import_id = 'imp-ep1' WHERE id = 'art-ep1'",
+    )
+    .await;
     // A file the import passed over is no history.
     import(
         &context,
@@ -374,7 +389,11 @@ async fn history_answers_in_the_sonarr_envelope_newest_first() {
         assert_eq!(imported["sourceTitle"], "Release dl-ep1");
         assert_eq!(imported["date"], "2024-01-01T11:00:00Z");
         assert_eq!(imported["data"]["fileId"], fixture.episode_file.to_string());
-        assert_eq!(imported["data"]["droppedPath"], "dropped/art-ep1.mkv");
+        // Like an Arr, the dropped path is where the client put the file.
+        assert_eq!(
+            imported["data"]["droppedPath"],
+            "/fixture/downloads/tv/Release dl-ep1/dropped/art-ep1.mkv"
+        );
         assert_eq!(
             imported["data"]["importedPath"],
             format!(
@@ -392,7 +411,8 @@ async fn history_answers_in_the_sonarr_envelope_newest_first() {
         assert_eq!(failed["date"], "2024-01-02T12:00:00Z");
         // A pack read without an episode filter names no single episode.
         assert!(failed.get("episodeId").is_none());
-        // The foreign download's import has no file left to report.
+        // The foreign download's import has no file left to report, and
+        // without its run's folder only the file's path inside the download.
         assert_eq!(
             records[1]["data"],
             serde_json::json!({ "droppedPath": "dropped/art-foreign.mkv" })

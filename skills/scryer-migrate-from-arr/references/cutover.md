@@ -97,7 +97,8 @@ first, paged by `page` and `pageSize` (default 10, at most 1,000). Filters:
 `downloadId` (the download client's job id; only downloads Scryer grabbed),
 `eventType`, Sonarr `episodeId`, Radarr `movieIds`. Other event types return
 an empty page; other parameters are ignored. An import's `data` carries
-`fileId`, `droppedPath` and `importedPath` (the file's current path). Imports
+`fileId`, `droppedPath` (where the download client put the file, as the client
+reported it) and `importedPath` (the file's current path). Imports
 older than history retention are gone. `totalRecords` is exact with
 `downloadId`, `episodeId` or `movieIds`. Without one it is the records up to
 and on this page plus 1 when more follow, exact on the last page, and 0 for a

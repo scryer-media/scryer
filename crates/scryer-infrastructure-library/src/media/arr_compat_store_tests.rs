@@ -162,7 +162,7 @@ mod history {
     };
 
     use super::*;
-    use crate::media::arr_compat_history::history_statements;
+    use crate::media::arr_compat_history::{HistoryDialect, history_statements};
 
     fn query(events: &[ArrHistoryEvent], filter: ArrHistoryFilter) -> ArrHistoryQuery {
         ArrHistoryQuery {
@@ -194,7 +194,7 @@ mod history {
 
     /// Every statement of one shape, each line of their plans.
     async fn plans(pool: &sqlx::SqlitePool, query: &ArrHistoryQuery) -> Vec<String> {
-        let statements = history_statements(query);
+        let statements = history_statements(query, HistoryDialect::Sqlite);
         let (page, page_args) = statements.page;
         let mut lines = plan(pool, &page, page_args).await;
         if let Some((total, total_args)) = statements.total {
@@ -240,7 +240,8 @@ mod history {
             ..Default::default()
         };
         // A filtered read keeps its exact count.
-        let filtered = history_statements(&query(&all, by_download.clone()));
+        let filtered =
+            history_statements(&query(&all, by_download.clone()), HistoryDialect::Sqlite);
         assert!(filtered.total.is_some());
         assert_eq!(filtered.fetch, 10);
         let lines = plans(&pool, &query(&all, by_download)).await;
@@ -316,7 +317,7 @@ mod history {
             println!("unfiltered {event:?}: {lines:#?}");
             // The page walks the date index newest first and stops one row
             // past the page; nothing counts the event's rows.
-            let statements = history_statements(&unfiltered);
+            let statements = history_statements(&unfiltered, HistoryDialect::Sqlite);
             assert!(statements.total.is_none(), "{event:?} must not be counted");
             assert_eq!(statements.fetch, unfiltered.limit + 1);
             let (page, args) = statements.page;

@@ -48,7 +48,40 @@ use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, StoreDatastore};
 
 /// The columns every branch emits, in order.
 const COLUMNS: &str = "event_kind, source_id, download_id, episode_id, title_id, source_title,
-    event_at, file_id, dropped_path, imported_path";
+    event_at, file_id, download_folder, dropped_path, imported_path";
+
+/// The database a statement is written for. The statements differ only in
+/// how an import's download folder is read from its JSON payload.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum HistoryDialect {
+    Sqlite,
+    Postgres,
+}
+
+impl HistoryDialect {
+    pub(crate) fn of(datastore: &StoreDatastore) -> Self {
+        match datastore {
+            StoreDatastore::Sqlite { .. } => Self::Sqlite,
+            StoreDatastore::Postgres { .. } => Self::Postgres,
+        }
+    }
+
+    /// The folder the download client reported for the import of the
+    /// artifact aliased `a`, read by the imports primary key. It is a
+    /// subquery of the select, so the counts never read imports.
+    fn download_folder(self) -> &'static str {
+        match self {
+            Self::Sqlite => {
+                "(SELECT json_extract(i.payload_json, '$.completed.dest_dir')
+                    FROM imports i WHERE i.id = a.import_id)"
+            }
+            Self::Postgres => {
+                "(SELECT i.payload_json #>> '{completed,dest_dir}'
+                    FROM imports i WHERE i.id = a.import_id)"
+            }
+        }
+    }
+}
 
 /// One branch of the page: a select without its order, and its binds.
 struct Branch {
@@ -161,13 +194,14 @@ fn submission_branch(
                     s.download_client_item_id AS download_id, s.episode_id AS episode_id,
                     s.title_id AS title_id, s.source_title AS source_title,
                     {date} AS event_at, CAST(NULL AS TEXT) AS file_id,
+                    CAST(NULL AS TEXT) AS download_folder,
                     CAST(NULL AS TEXT) AS dropped_path, CAST(NULL AS TEXT) AS imported_path"
         ),
         args,
     }
 }
 
-fn import_branch(query: &ArrHistoryQuery) -> Branch {
+fn import_branch(query: &ArrHistoryQuery, dialect: HistoryDialect) -> Branch {
     let mut args = Vec::new();
     // `|| ''`: as for failures, a check on each artifact found, so SQLite
     // keeps to the branch's own index.
@@ -203,19 +237,23 @@ fn import_branch(query: &ArrHistoryQuery) -> Branch {
             clauses.join(" AND ")
         ),
         // `importedPath` is the file's current path, which a rename or move
-        // after the import changes.
-        select: "SELECT 'import' AS event_kind, a.id AS source_id,
-                        a.source_ref AS download_id, a.episode_id AS episode_id,
-                        a.title_id AS title_id,
-                        COALESCE(s.source_title, a.normalized_file_name) AS source_title,
-                        a.created_at AS event_at, a.imported_media_file_id AS file_id,
-                        a.relative_path AS dropped_path, mf.file_path AS imported_path"
-            .to_owned(),
+        // after the import changes. The dropped path is the file's path
+        // inside the folder the client reported, joined after the read.
+        select: format!(
+            "SELECT 'import' AS event_kind, a.id AS source_id,
+                    a.source_ref AS download_id, a.episode_id AS episode_id,
+                    a.title_id AS title_id,
+                    COALESCE(s.source_title, a.normalized_file_name) AS source_title,
+                    a.created_at AS event_at, a.imported_media_file_id AS file_id,
+                    {} AS download_folder,
+                    a.relative_path AS dropped_path, mf.file_path AS imported_path",
+            dialect.download_folder()
+        ),
         args,
     }
 }
 
-fn branches(query: &ArrHistoryQuery) -> Vec<Branch> {
+fn branches(query: &ArrHistoryQuery, dialect: HistoryDialect) -> Vec<Branch> {
     let mut branches = Vec::new();
     for event in &query.events {
         match event {
@@ -229,7 +267,7 @@ fn branches(query: &ArrHistoryQuery) -> Vec<Branch> {
                     branches.push(submission_branch(query, failed, None));
                 }
             }
-            ArrHistoryEvent::DownloadFolderImported => branches.push(import_branch(query)),
+            ArrHistoryEvent::DownloadFolderImported => branches.push(import_branch(query, dialect)),
         }
     }
     branches
@@ -247,18 +285,21 @@ pub(crate) struct HistoryStatements {
     pub(crate) fetch: i64,
 }
 
-pub(crate) fn history_statements(query: &ArrHistoryQuery) -> HistoryStatements {
+pub(crate) fn history_statements(
+    query: &ArrHistoryQuery,
+    dialect: HistoryDialect,
+) -> HistoryStatements {
     if query.filter.is_unfiltered() {
         let fetch = query.limit.saturating_add(1);
         HistoryStatements {
             total: None,
-            page: page_statement(query, fetch),
+            page: page_statement(query, dialect, fetch),
             fetch,
         }
     } else {
         HistoryStatements {
-            total: Some(total_statement(query)),
-            page: page_statement(query, query.limit),
+            total: Some(total_statement(query, dialect)),
+            page: page_statement(query, dialect, query.limit),
             fetch: query.limit,
         }
     }
@@ -266,11 +307,15 @@ pub(crate) fn history_statements(query: &ArrHistoryQuery) -> HistoryStatements {
 
 /// The page statement and its binds, returning at most `fetch` rows from the
 /// query's offset.
-fn page_statement(query: &ArrHistoryQuery, fetch: i64) -> (String, Vec<SqlArg>) {
+fn page_statement(
+    query: &ArrHistoryQuery,
+    dialect: HistoryDialect,
+    fetch: i64,
+) -> (String, Vec<SqlArg>) {
     let reach = query.offset.saturating_add(fetch);
     let mut args = Vec::new();
     let mut parts = Vec::new();
-    for (index, branch) in branches(query).into_iter().enumerate() {
+    for (index, branch) in branches(query, dialect).into_iter().enumerate() {
         parts.push(format!(
             "SELECT * FROM ({} {} ORDER BY event_at DESC, source_id DESC LIMIT {{}}) b{index}",
             branch.select, branch.from_where
@@ -292,9 +337,9 @@ fn page_statement(query: &ArrHistoryQuery, fetch: i64) -> (String, Vec<SqlArg>) 
 }
 
 /// The total statement and its binds.
-fn total_statement(query: &ArrHistoryQuery) -> (String, Vec<SqlArg>) {
+fn total_statement(query: &ArrHistoryQuery, dialect: HistoryDialect) -> (String, Vec<SqlArg>) {
     let mut args = Vec::new();
-    let counts: Vec<String> = branches(query)
+    let counts: Vec<String> = branches(query, dialect)
         .into_iter()
         .map(|branch| {
             args.extend(branch.args);
@@ -325,6 +370,7 @@ fn history_row(row: &SqlRow) -> AppResult<ArrHistoryRow> {
         source_title: row.opt_text("source_title")?,
         date: row.timestamp_text("event_at")?,
         file_id: row.opt_text("file_id")?,
+        download_folder: row.opt_text("download_folder")?,
         dropped_path: row.opt_text("dropped_path")?,
         imported_path: row.opt_text("imported_path")?,
     })
@@ -337,7 +383,7 @@ pub(crate) async fn history_page(
     if query.events.is_empty() || query.library_ids.is_empty() || query.facets.is_empty() {
         return Ok(ArrHistoryRows::default());
     }
-    let statements = history_statements(query);
+    let statements = history_statements(query, HistoryDialect::of(datastore));
     let counted = match &statements.total {
         Some((total_sql, total_args)) => {
             let total = SqlRuntime::fetch_optional(datastore.read_exec(), total_sql, total_args)
