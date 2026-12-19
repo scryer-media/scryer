@@ -2131,9 +2131,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Making text subtitles from image subtitles adds
     // ImageSubtitleSourcePayload, StartSubtitleGenerationInput,
     // ImageSubtitleCodecValue and ImageSubtitleSourceKindValue: 1387.
+    // The Wanted subtitles OCR filter adds SubtitleMissingOcrFilterValue:
+    // 1388.
     assert_eq!(
         public_types.len(),
-        1387,
+        1388,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2429,7 +2431,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"ImageSubtitleSourceKindValue"));
     // SubtitleOcrStateValue: 319->320.
     assert!(public_type_names.contains(&"SubtitleOcrStateValue"));
-    assert_eq!(kind_count("ENUM"), 320);
+    // SubtitleMissingOcrFilterValue: 320->321.
+    assert!(public_type_names.contains(&"SubtitleMissingOcrFilterValue"));
+    assert_eq!(kind_count("ENUM"), 321);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

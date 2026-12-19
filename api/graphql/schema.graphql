@@ -32035,6 +32035,10 @@ type QueryRoot {
 		"""
 		libraryIds: [ID!],
 		"""
+		Keep files by their image subtitle OCR state; defaults to ANY.
+		"""
+		ocrState: SubtitleMissingOcrFilterValue! = ANY,
+		"""
 		The cursor of the page to read; null reads the first page.
 		"""
 		after: String,
@@ -39091,6 +39095,33 @@ type SubtitleMissingFilesPayload {
 }
 
 """
+Which files missing a subtitle a list keeps by their image subtitle OCR
+state.
+"""
+enum SubtitleMissingOcrFilterValue {
+	"""
+	Every file.
+	"""
+	ANY
+	"""
+	Files OCR makes subtitles for now.
+	"""
+	IMMEDIATE
+	"""
+	Files waiting for the nightly OCR run.
+	"""
+	BACKLOG
+	"""
+	Files OCR could not make subtitles for.
+	"""
+	FAILED
+	"""
+	Files OCR does not serve.
+	"""
+	NONE
+}
+
+"""
 Selects files missing a subtitle for a background automatic subtitle
 search.
 """
@@ -39109,6 +39140,11 @@ input SubtitleMissingSearchInput {
 	library the viewer may manage subtitles in.
 	"""
 	libraryIds: [ID!]! = []
+	"""
+	The image subtitle OCR state of the files to search when no files
+	are given; ANY keeps every file.
+	"""
+	ocrState: SubtitleMissingOcrFilterValue! = ANY
 }
 
 """

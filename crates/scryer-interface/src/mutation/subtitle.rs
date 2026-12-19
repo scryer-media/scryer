@@ -58,6 +58,10 @@ pub struct SubtitleMissingSearchInput {
     /// library the viewer may manage subtitles in.
     #[graphql(default)]
     pub library_ids: Vec<ID>,
+    /// The image subtitle OCR state of the files to search when no files
+    /// are given; ANY keeps every file.
+    #[graphql(default)]
+    pub ocr_state: crate::types::SubtitleMissingOcrFilterValue,
 }
 
 #[derive(InputObject)]
@@ -295,6 +299,7 @@ impl SubtitleMutations {
                     .map(|facet| facet.into_domain())
                     .collect(),
                 input.library_ids.into_iter().map(String::from).collect(),
+                input.ocr_state.into_application(),
             )
             .await
             .map_err(to_gql_error)?;
