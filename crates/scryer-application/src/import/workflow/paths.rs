@@ -99,6 +99,15 @@ pub(crate) enum ReleaseEvidence {
         #[serde(default, skip_serializing_if = "scryer_domain::ProfileSlot::is_main")]
         profile_slot: scryer_domain::ProfileSlot,
     },
+    /// A title of a disc an operator read from a worker's drive for this
+    /// library title: the release name is built from the disc's own facts.
+    OpticalDisc {
+        release_name: String,
+        title_id: String,
+        facet: String,
+        #[serde(default, skip_serializing_if = "scryer_domain::ProfileSlot::is_main")]
+        profile_slot: scryer_domain::ProfileSlot,
+    },
 }
 
 /// The persisted indexer release title of a Scryer grab, or `None` when the
@@ -174,7 +183,8 @@ impl ReleaseEvidence {
     pub(crate) fn profile_slot(&self) -> &scryer_domain::ProfileSlot {
         match self {
             Self::ScryerSubmission { profile_slot, .. }
-            | Self::DownloaderObservation { profile_slot, .. } => profile_slot,
+            | Self::DownloaderObservation { profile_slot, .. }
+            | Self::OpticalDisc { profile_slot, .. } => profile_slot,
         }
     }
 
@@ -184,21 +194,24 @@ impl ReleaseEvidence {
         let mut evidence = self.clone();
         match &mut evidence {
             Self::ScryerSubmission { profile_slot, .. }
-            | Self::DownloaderObservation { profile_slot, .. } => *profile_slot = slot.clone(),
+            | Self::DownloaderObservation { profile_slot, .. }
+            | Self::OpticalDisc { profile_slot, .. } => *profile_slot = slot.clone(),
         }
         evidence
     }
 
     pub(crate) fn title_id(&self) -> Option<&str> {
         match self {
-            Self::ScryerSubmission { title_id, .. } => Some(title_id),
+            Self::ScryerSubmission { title_id, .. } | Self::OpticalDisc { title_id, .. } => {
+                Some(title_id)
+            }
             Self::DownloaderObservation { .. } => None,
         }
     }
 
     pub(crate) fn facet(&self) -> Option<&str> {
         match self {
-            Self::ScryerSubmission { facet, .. } => Some(facet),
+            Self::ScryerSubmission { facet, .. } | Self::OpticalDisc { facet, .. } => Some(facet),
             Self::DownloaderObservation { .. } => None,
         }
     }
@@ -206,7 +219,7 @@ impl ReleaseEvidence {
     pub(crate) fn scope(&self) -> Option<&SubmissionScope> {
         match self {
             Self::ScryerSubmission { scope, .. } => Some(scope),
-            Self::DownloaderObservation { .. } => None,
+            Self::DownloaderObservation { .. } | Self::OpticalDisc { .. } => None,
         }
     }
 
@@ -217,7 +230,7 @@ impl ReleaseEvidence {
             Self::ScryerSubmission {
                 release_size_bytes, ..
             } => *release_size_bytes,
-            Self::DownloaderObservation { .. } => None,
+            Self::DownloaderObservation { .. } | Self::OpticalDisc { .. } => None,
         }
     }
 
@@ -229,7 +242,7 @@ impl ReleaseEvidence {
                 release_listing_json,
                 ..
             } => release_listing_json.as_deref(),
-            Self::DownloaderObservation { .. } => None,
+            Self::DownloaderObservation { .. } | Self::OpticalDisc { .. } => None,
         }
     }
 
@@ -238,14 +251,16 @@ impl ReleaseEvidence {
     pub(crate) fn submission_source_title(&self) -> Option<&str> {
         match self {
             Self::ScryerSubmission { source_title, .. } => source_title.as_deref(),
-            Self::DownloaderObservation { .. } => None,
+            Self::DownloaderObservation { .. } | Self::OpticalDisc { .. } => None,
         }
     }
 
     pub(crate) fn purpose(&self) -> crate::DownloadSubmissionPurpose {
         match self {
             Self::ScryerSubmission { purpose, .. } => *purpose,
-            Self::DownloaderObservation { .. } => crate::DownloadSubmissionPurpose::Standard,
+            Self::DownloaderObservation { .. } | Self::OpticalDisc { .. } => {
+                crate::DownloadSubmissionPurpose::Standard
+            }
         }
     }
 
@@ -259,6 +274,8 @@ impl ReleaseEvidence {
             Self::DownloaderObservation { .. } => {
                 crate::import_decide::ImportOrigin::DownloaderObservation
             }
+            // The operator chose this disc for the title.
+            Self::OpticalDisc { .. } => crate::import_decide::ImportOrigin::OperatorChosen,
         }
     }
 
@@ -278,6 +295,7 @@ impl ReleaseEvidence {
             Self::DownloaderObservation { release_name, .. } => release_name
                 .clone()
                 .or_else(|| source_video_stem(source_video)),
+            Self::OpticalDisc { release_name, .. } => Some(release_name.clone()),
         }
     }
 }

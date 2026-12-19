@@ -8,6 +8,7 @@ pub mod inventory;
 mod keys;
 #[cfg(feature = "runtime-media-analysis")]
 mod navigation;
+mod placement;
 mod read;
 mod records;
 pub mod refusal;
@@ -23,6 +24,10 @@ pub use access::{
 };
 pub use keys::{OpticalKeyFileView, valid_key_file_name};
 pub use scryer_domain::OpticalReaderKind;
+
+/// The import records of read discs name this as their source system and
+/// their download client type.
+pub const OPTICAL_SOURCE_SYSTEM: &str = "optical";
 
 /// What every navigation job's id starts with, followed by a UUID.
 pub const NAVIGATION_JOB_PREFIX: &str = "optical-nav-";

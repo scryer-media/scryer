@@ -19,6 +19,10 @@ async fn store() -> (TranscodeJobStore, sqlx::SqlitePool) {
         crate::release_migration::section("transcode_jobs"),
         // The read jobs of optical imports.
         include_str!("../../../../scryer/src/db/migrations/0393_optical_read_jobs.sql"),
+        // The imports a disc import's titles join, as far as they read them.
+        "CREATE TABLE imports (id TEXT PRIMARY KEY, result_json TEXT)",
+        // The titles of disc imports, one open job per import and title.
+        include_str!("../../../../scryer/src/db/migrations/0395_disc_import_titles.sql"),
         // The runs' table, as far as a pruned job reaches it.
         "CREATE TABLE workflow_operations (id TEXT PRIMARY KEY, transcode_job_id TEXT)",
     ]
@@ -1153,6 +1157,7 @@ fn disc_job(id: &str, import_id: &str, minute: u32) -> TranscodeJob {
     let mut disc = job(id, "unused", minute);
     disc.subject = TranscodeSubject::DiscImport {
         import_id: import_id.to_string(),
+        disc_title_id: "00800".to_string(),
     };
     disc.source_path = "/synthetic-downloads/synthetic-disc".to_string();
     disc.job_run_id = None;
@@ -1242,7 +1247,8 @@ async fn a_disc_job_round_trips_and_its_import_holds_one_open_job() {
         open,
         [
             TranscodeSubject::DiscImport {
-                import_id: "import-synthetic".to_string()
+                import_id: "import-synthetic".to_string(),
+                disc_title_id: "00800".to_string(),
             },
             TranscodeSubject::media_file("file-1"),
         ]

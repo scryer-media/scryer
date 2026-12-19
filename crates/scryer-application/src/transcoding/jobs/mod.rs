@@ -399,9 +399,12 @@ impl TranscodeLedger {
 pub enum TranscodeSubject {
     /// A media file in the library, encoded into its replacement.
     MediaFile { media_file_id: String },
-    /// A held disc import, whose title is copied into one file that the
-    /// import then places.
-    DiscImport { import_id: String },
+    /// A disc import's title, copied into one file that the import then
+    /// places. One import may copy several titles, each by its own job.
+    DiscImport {
+        import_id: String,
+        disc_title_id: String,
+    },
     /// An inspected optical disc, read from its drive into Scryer's scratch.
     /// The job makes no file of its own: the disc folder it leaves is what
     /// the import's later jobs read.
@@ -424,7 +427,15 @@ impl TranscodeSubject {
 
     pub fn import_id(&self) -> Option<&str> {
         match self {
-            Self::DiscImport { import_id } => Some(import_id),
+            Self::DiscImport { import_id, .. } => Some(import_id),
+            Self::MediaFile { .. } | Self::OpticalDisc { .. } => None,
+        }
+    }
+
+    /// The disc title a disc import's job copies.
+    pub fn disc_title_id(&self) -> Option<&str> {
+        match self {
+            Self::DiscImport { disc_title_id, .. } => Some(disc_title_id),
             Self::MediaFile { .. } | Self::OpticalDisc { .. } => None,
         }
     }

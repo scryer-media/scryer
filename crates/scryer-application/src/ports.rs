@@ -10518,6 +10518,101 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// The titles of a disc import, by disc title id.
+    async fn disc_import_titles(
+        &self,
+        _import_id: &str,
+    ) -> AppResult<Vec<scryer_domain::DiscImportTitle>> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Store a disc import's title unless it has it already.
+    async fn insert_disc_import_title(
+        &self,
+        _title: &scryer_domain::DiscImportTitle,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Replace the chosen titles of an optical import and confirm its
+    /// selection. `false` when it is not open with that record, or one of
+    /// its titles already runs or was placed.
+    async fn confirm_optical_selection(
+        &self,
+        _optical_id: &str,
+        _import_id: &str,
+        _titles: &[scryer_domain::DiscImportTitle],
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Return a confirmed selection to review with a code and its facts.
+    async fn return_optical_selection(
+        &self,
+        _optical_id: &str,
+        _code: &str,
+        _facts_json: Option<String>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Write a change to one title of a disc import; `false` when the title
+    /// is not in a state the change is from, or is another job's.
+    async fn change_disc_import_title(
+        &self,
+        _change: &scryer_domain::DiscImportTitleChange,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Return the ended titles of a disc import that hold no file to
+    /// pending: `disc_title_id`'s, or every one. Returns how many.
+    async fn reset_disc_import_titles(
+        &self,
+        _import_id: &str,
+        _disc_title_id: Option<&str>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// Close an open optical import whose titles were all placed.
+    async fn complete_optical_import(
+        &self,
+        _optical_id: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
+    /// The import record of an optical import: the linked one, else
+    /// `record`, stored and linked. `None` when the optical import is gone.
+    async fn link_optical_import_record(
+        &self,
+        _optical_id: &str,
+        _record: &scryer_domain::ImportRecord,
+    ) -> AppResult<Option<String>> {
+        Err(AppError::Repository(
+            "disc import titles are unavailable".into(),
+        ))
+    }
+
     async fn ready_optical_imports(&self) -> AppResult<Vec<(String, Option<String>)>> {
         Err(AppError::Repository(
             "optical inspections are unavailable".into(),

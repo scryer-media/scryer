@@ -1683,6 +1683,8 @@ pub(super) struct TrackingImportRepo {
     pub(super) keep_disc_download_fails: Arc<std::sync::atomic::AtomicBool>,
     /// The operator's disc key files, oldest first.
     pub(super) optical_key_files: Arc<Mutex<Vec<scryer_domain::OpticalKeyFile>>>,
+    /// The titles of disc imports, as the store keeps them.
+    pub(super) disc_titles: Arc<Mutex<Vec<scryer_domain::DiscImportTitle>>>,
 }
 
 fn tracking_payload_has_hold(record: &ImportRecord) -> bool {
@@ -2404,6 +2406,70 @@ impl ImportRepository for TrackingImportRepo {
             *selection = None;
         }
         Ok(())
+    }
+
+    async fn disc_import_titles(
+        &self,
+        import_id: &str,
+    ) -> AppResult<Vec<scryer_domain::DiscImportTitle>> {
+        let mut titles: Vec<_> = self
+            .disc_titles
+            .lock()
+            .await
+            .iter()
+            .filter(|title| title.import_id == import_id)
+            .cloned()
+            .collect();
+        titles.sort_by(|a, b| a.disc_title_id.cmp(&b.disc_title_id));
+        Ok(titles)
+    }
+
+    async fn insert_disc_import_title(
+        &self,
+        title: &scryer_domain::DiscImportTitle,
+    ) -> AppResult<bool> {
+        let mut titles = self.disc_titles.lock().await;
+        if titles.iter().any(|kept| {
+            kept.import_id == title.import_id && kept.disc_title_id == title.disc_title_id
+        }) {
+            return Ok(false);
+        }
+        titles.push(title.clone());
+        Ok(true)
+    }
+
+    async fn change_disc_import_title(
+        &self,
+        change: &scryer_domain::DiscImportTitleChange,
+    ) -> AppResult<bool> {
+        let mut titles = self.disc_titles.lock().await;
+        let Some(title) = titles.iter_mut().find(|title| {
+            title.import_id == change.import_id && title.disc_title_id == change.disc_title_id
+        }) else {
+            return Ok(false);
+        };
+        if !change.from.contains(&title.state) {
+            return Ok(false);
+        }
+        if change.state == scryer_domain::DiscImportTitleState::Running {
+            title.job_id = change.job_id.clone();
+        } else {
+            if let (Some(bound), Some(job)) = (&title.job_id, &change.job_id)
+                && bound != job
+            {
+                return Ok(false);
+            }
+            if title.job_id.is_none() {
+                title.job_id = change.job_id.clone();
+            }
+        }
+        title.state = change.state;
+        title.reason_code = change.reason_code.clone();
+        if change.result_json.is_some() {
+            title.result_json = change.result_json.clone();
+        }
+        title.updated_at = change.at;
+        Ok(true)
     }
 }
 

@@ -5461,6 +5461,7 @@ async fn disc_fixture_using(
                 title_id: "title-synthetic".to_string(),
                 facet: None,
                 disc,
+                sole_copy: true,
             },
             &profile,
             crate::transcoding::jobs::TranscodeJobOrigin {
@@ -6847,6 +6848,7 @@ async fn an_import_settled_before_its_jobs_end_was_stored_follows_the_job_after_
         &d.f.app,
         &[crate::import::workflow::disc_import::EndedDiscCopy {
             import_id: "import-synthetic".to_string(),
+            disc_title_id: "00800".to_string(),
             end: scryer_domain::DiscCopyEnd {
                 job_id: d.job.id.clone(),
                 state: "cancelled".to_string(),

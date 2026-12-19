@@ -423,6 +423,14 @@ impl AppUseCase {
             true,
         )
         .await;
+        // This runs under the queue's lock; the titles' copies queue
+        // through it, so they are queued from their own task.
+        if phase == OpticalReadPhase::Ready
+            && let Some(id) = job.subject.optical_import_id()
+        {
+            let (app, id) = (self.clone(), id.to_string());
+            tokio::spawn(async move { app.queue_optical_titles_if_ready(&id).await });
+        }
     }
 
     /// Write a running read's phase and bytes to its import.

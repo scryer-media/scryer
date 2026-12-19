@@ -77,6 +77,25 @@ pub const KEY_FILE_LIMIT: &str = "OPTICAL_KEY_FILE_LIMIT";
 pub const KEY_FILE_NOT_FOUND: &str = "OPTICAL_KEY_FILE_NOT_FOUND";
 /// A key file name that is not a plain file name.
 pub const KEY_FILE_NAME_INVALID: &str = "OPTICAL_KEY_FILE_NAME_INVALID";
+/// A chosen title already runs or was placed: the selection stays as it
+/// is.
+pub const SELECTION_LOCKED: &str = "OPTICAL_SELECTION_LOCKED";
+/// A selection names no title, a title twice, more titles or episodes than
+/// one import places, or a title the disc does not have.
+pub const SELECTION_INVALID: &str = "OPTICAL_SELECTION_INVALID";
+/// A disc title chosen for a series' episodes; only films are placed from
+/// a read disc.
+pub const EPISODES_UNSUPPORTED: &str = "OPTICAL_EPISODES_UNSUPPORTED";
+/// The title, or every title, has not ended without a file: nothing to try
+/// again.
+pub const TITLE_NOT_RETRYABLE: &str = "OPTICAL_TITLE_NOT_RETRYABLE";
+/// The quality profile copies no disc title: it has no transcode policy.
+pub const NO_TRANSCODE_POLICY: &str = "OPTICAL_NO_TRANSCODE_POLICY";
+/// The reader cannot read this disc: MakeMKV reads no DVD.
+pub const READER_UNSUITED: &str = "OPTICAL_READER_UNSUITED";
+
+/// The fact naming the disc titles a code is about.
+pub const TITLE_IDS_FACT: &str = "titleIds";
 
 pub const ALL: &[&str] = &[
     DISABLED,
@@ -116,6 +135,12 @@ pub const ALL: &[&str] = &[
     KEY_FILE_LIMIT,
     KEY_FILE_NOT_FOUND,
     KEY_FILE_NAME_INVALID,
+    SELECTION_LOCKED,
+    SELECTION_INVALID,
+    EPISODES_UNSUPPORTED,
+    TITLE_NOT_RETRYABLE,
+    NO_TRANSCODE_POLICY,
+    READER_UNSUITED,
 ];
 
 /// A successful pass has no refusal. A transport failure alone does not

@@ -13,7 +13,7 @@ use scryer_domain::MediaFacet;
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore, repo_err};
 
-const JOB_COLUMNS: &str = "id, media_file_id, import_id, optical_import_id, title_id, facet, episode_id, profile_id, profile_revision, \
+const JOB_COLUMNS: &str = "id, media_file_id, import_id, disc_title_id, optical_import_id, title_id, facet, episode_id, profile_id, profile_revision, \
      executor, state, worker_id, run, failed_runs, confirmed_segments, plan_json, ledger_json, \
      disc_json, optical_json, source_path, source_size, output_path, output_size, output_blake3, reason, \
      reason_facts_json, detail, failure_pass_end, failure_exit_code, job_run_id, queued_by, \
@@ -116,13 +116,13 @@ fn mutable_args(job: &TranscodeJob) -> AppResult<Vec<SqlArg>> {
 /// ended: the unique indexes on open jobs per media file and per import
 /// refuse a second one, and the insert then writes nothing.
 const INSERT_IF_NONE_OPEN: &str = "INSERT INTO transcode_jobs (
-                 id, media_file_id, import_id, optical_import_id, queued_at, title_id, episode_id, profile_id,
+                 id, media_file_id, import_id, disc_title_id, optical_import_id, queued_at, title_id, episode_id, profile_id,
                  profile_revision, executor, state, worker_id, run, failed_runs,
                  confirmed_segments, plan_json, ledger_json, disc_json, optical_json, source_path, source_size,
                  output_path, output_size, output_blake3, reason, reason_facts_json, detail,
                  failure_pass_end, failure_exit_code, job_run_id, queued_by, started_at,
                  updated_at, finished_at, placement_settle, original_choice, started_by, started_by_ref_id, facet
-             ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+             ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
                        {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
                        {}, {}, {}, {})
              ON CONFLICT DO NOTHING";
@@ -134,6 +134,7 @@ fn insert_args(job: &TranscodeJob) -> AppResult<Vec<SqlArg>> {
         SqlArg::Text(job.id.clone()),
         SqlArg::OptText(job.subject.media_file_id().map(str::to_string)),
         SqlArg::OptText(job.subject.import_id().map(str::to_string)),
+        SqlArg::OptText(job.subject.disc_title_id().map(str::to_string)),
         SqlArg::OptText(job.subject.optical_import_id().map(str::to_string)),
         SqlArg::Timestamp(job.queued_at),
     ];
@@ -392,7 +393,7 @@ impl TranscodeJobRepository for TranscodeJobStore {
         SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             &format!(
-                "SELECT id, media_file_id, import_id, optical_import_id, title_id, episode_id, state, reason,
+                "SELECT id, media_file_id, import_id, disc_title_id, optical_import_id, title_id, episode_id, state, reason,
                         reason_facts_json, queued_by, queued_at, started_by
                  FROM transcode_jobs
                  WHERE job_run_id IS NULL AND state IN {WAITING_STATES} {by_user}
@@ -742,7 +743,10 @@ fn subject(row: &SqlRow) -> AppResult<TranscodeSubject> {
         row.opt_text("optical_import_id")?,
     ) {
         (Some(media_file_id), None, None) => Ok(TranscodeSubject::MediaFile { media_file_id }),
-        (None, Some(import_id), None) => Ok(TranscodeSubject::DiscImport { import_id }),
+        (None, Some(import_id), None) => Ok(TranscodeSubject::DiscImport {
+            import_id,
+            disc_title_id: disc_title_id(row)?,
+        }),
         (None, None, Some(optical_import_id)) => {
             Ok(TranscodeSubject::OpticalDisc { optical_import_id })
         }
@@ -750,6 +754,12 @@ fn subject(row: &SqlRow) -> AppResult<TranscodeSubject> {
             "a stored transcode job does not name exactly one of a media file, an import and an optical import",
         )),
     }
+}
+
+/// The disc title a disc import's job copies.
+fn disc_title_id(row: &SqlRow) -> AppResult<String> {
+    row.opt_text("disc_title_id")?
+        .ok_or_else(|| repo_err("a stored disc import job names no disc title"))
 }
 
 /// What queued a job, as the row stores it.

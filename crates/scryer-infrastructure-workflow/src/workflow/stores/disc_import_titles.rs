@@ -1,0 +1,705 @@
+//! The titles of a disc import, and the import record of a disc read from a
+//! worker's drive. A disc folder download has one title; a read disc has one
+//! per title the operator chose. Each is read by its import, in key order.
+
+use scryer_application::{AppError, AppResult};
+use scryer_domain::{
+    DiscImportTitle, DiscImportTitleChange, DiscImportTitleState, ImportStatus, ImportType,
+    MAX_OPTICAL_SELECTED_TITLES,
+};
+
+use super::core::import_request_insert_sql;
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
+
+const COLUMNS: &str = "import_id, disc_title_id, episode_ids_json, job_id, state, reason_code,
+    result_json, created_at, updated_at";
+
+fn list_sql() -> String {
+    format!(
+        "SELECT {COLUMNS} FROM disc_import_titles WHERE import_id = {{}}
+         ORDER BY disc_title_id LIMIT {}",
+        MAX_OPTICAL_SELECTED_TITLES + 1
+    )
+}
+
+const INSERT: &str = "INSERT INTO disc_import_titles
+    (import_id, disc_title_id, episode_ids_json, job_id, state, reason_code, result_json,
+     created_at, updated_at)
+    VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {})
+    ON CONFLICT (import_id, disc_title_id) DO NOTHING";
+
+/// A title that runs or was placed: a selection is then no longer replaced.
+const STARTED: &str = "SELECT disc_title_id FROM disc_import_titles
+    WHERE import_id = {} AND state IN ('running', 'placed') LIMIT 1";
+
+const CLEAR: &str = "DELETE FROM disc_import_titles WHERE import_id = {}";
+
+const CONFIRM: &str = "UPDATE optical_imports
+    SET selection_phase = 'confirmed', attention_code = NULL, attention_facts_json = NULL,
+        updated_at = {}
+    WHERE id = {} AND import_id = {} AND state = 'open'";
+
+const RETURN_TO_REVIEW: &str = "UPDATE optical_imports
+    SET selection_phase = 'awaiting', attention_code = {}, attention_facts_json = {},
+        updated_at = {}
+    WHERE id = {} AND state = 'open' AND selection_phase = 'confirmed'";
+
+const LINKED: &str = "SELECT import_id FROM optical_imports WHERE id = {}";
+
+const LINK: &str = "UPDATE optical_imports SET import_id = {}
+    WHERE id = {} AND import_id IS NULL";
+
+const RECORD_BY_SOURCE: &str = "SELECT id FROM imports
+    WHERE COALESCE(source_client_id, '') = {} AND source_system = {} AND source_ref = {}
+      AND import_type = {}";
+
+fn invalid(what: &str) -> AppError {
+    AppError::Repository(format!("invalid disc import title {what}"))
+}
+
+pub(super) async fn list(db: &StoreDatastore, import_id: &str) -> AppResult<Vec<DiscImportTitle>> {
+    SqlRuntime::fetch_all(
+        db.read_exec(),
+        &list_sql(),
+        &[SqlArg::Text(import_id.to_owned())],
+    )
+    .await?
+    .into_iter()
+    .map(decode)
+    .collect()
+}
+
+/// The arguments of [`INSERT`] for a title.
+fn insert_args(title: &DiscImportTitle) -> AppResult<Vec<SqlArg>> {
+    Ok(vec![
+        SqlArg::Text(title.import_id.clone()),
+        SqlArg::Text(title.disc_title_id.clone()),
+        SqlArg::Text(serde_json::to_string(&title.episode_ids).map_err(|_| invalid("episodes"))?),
+        SqlArg::OptText(title.job_id.clone()),
+        SqlArg::Text(title.state.as_str().to_owned()),
+        SqlArg::OptText(title.reason_code.clone()),
+        SqlArg::OptText(title.result_json.clone()),
+        SqlArg::Timestamp(title.created_at),
+        SqlArg::Timestamp(title.updated_at),
+    ])
+}
+
+/// Store the titles of a single-title import that has none yet; one that
+/// has its title keeps it.
+pub(super) async fn insert(db: &StoreDatastore, title: &DiscImportTitle) -> AppResult<bool> {
+    let inserted =
+        SqlRuntime::execute_write(db, "insert_disc_import_title", INSERT, insert_args(title)?)
+            .await?;
+    Ok(inserted == 1)
+}
+
+/// Replace the chosen titles of the optical import `optical_id`, whose
+/// import record is `import_id`, and mark its selection confirmed, in one
+/// transaction. `false`, changing nothing, when the optical import is not
+/// open with that record, or one of its titles already runs or was placed.
+pub(super) async fn confirm_selection(
+    db: &StoreDatastore,
+    optical_id: &str,
+    import_id: &str,
+    titles: &[DiscImportTitle],
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<bool> {
+    let rows: Vec<Vec<SqlArg>> = titles.iter().map(insert_args).collect::<AppResult<_>>()?;
+    let rows = std::sync::Arc::new(rows);
+    let (optical_id, import_id) = (optical_id.to_owned(), import_id.to_owned());
+    SqlRuntime::run_in_transaction(db, "confirm_optical_selection", move |tx| {
+        let rows = std::sync::Arc::clone(&rows);
+        let (optical_id, import_id) = (optical_id.clone(), import_id.clone());
+        Box::pin(async move {
+            let import = SqlArg::Text(import_id.clone());
+            if SqlRuntime::fetch_optional(SqlExec::Tx(tx), STARTED, std::slice::from_ref(&import))
+                .await?
+                .is_some()
+            {
+                return Ok(false);
+            }
+            let confirmed = SqlRuntime::execute(
+                SqlExec::Tx(tx),
+                CONFIRM,
+                &[
+                    SqlArg::Timestamp(at),
+                    SqlArg::Text(optical_id),
+                    SqlArg::Text(import_id),
+                ],
+            )
+            .await?;
+            if confirmed != 1 {
+                return Ok(false);
+            }
+            SqlRuntime::execute(SqlExec::Tx(tx), CLEAR, &[import]).await?;
+            for row in rows.iter() {
+                SqlRuntime::execute(SqlExec::Tx(tx), INSERT, row).await?;
+            }
+            Ok(true)
+        })
+    })
+    .await
+}
+
+/// Return a confirmed selection to review with `code` and its facts.
+pub(super) async fn return_to_review(
+    db: &StoreDatastore,
+    optical_id: &str,
+    code: &str,
+    facts_json: Option<String>,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<bool> {
+    let changed = SqlRuntime::execute_write(
+        db,
+        "return_optical_selection",
+        RETURN_TO_REVIEW,
+        vec![
+            SqlArg::Text(code.to_owned()),
+            SqlArg::OptText(facts_json),
+            SqlArg::Timestamp(at),
+            SqlArg::Text(optical_id.to_owned()),
+        ],
+    )
+    .await?;
+    Ok(changed == 1)
+}
+
+/// Write one title's change. A change to running binds the title to its
+/// job; any other change is written only for the job the title is bound
+/// to, or for a title bound to none.
+pub(super) async fn change(db: &StoreDatastore, change: &DiscImportTitleChange) -> AppResult<bool> {
+    if change.from.is_empty() {
+        return Ok(false);
+    }
+    // The states are written into the statement; they are this crate's own
+    // codes, never input.
+    let from = change
+        .from
+        .iter()
+        .map(|state| format!("'{}'", state.as_str()))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let binds = change.state == DiscImportTitleState::Running;
+    let (job, guard) = if binds {
+        ("job_id = {}", "")
+    } else {
+        (
+            "job_id = COALESCE(job_id, {})",
+            "AND (job_id IS NULL OR {} IS NULL OR job_id = {})",
+        )
+    };
+    let sql = format!(
+        "UPDATE disc_import_titles
+         SET state = {{}}, {job}, reason_code = {{}},
+             result_json = COALESCE({{}}, result_json), updated_at = {{}}
+         WHERE import_id = {{}} AND disc_title_id = {{}} AND state IN ({from}) {guard}"
+    );
+    let mut args = vec![
+        SqlArg::Text(change.state.as_str().to_owned()),
+        SqlArg::OptText(change.job_id.clone()),
+        SqlArg::OptText(change.reason_code.clone()),
+        SqlArg::OptText(change.result_json.clone()),
+        SqlArg::Timestamp(change.at),
+        SqlArg::Text(change.import_id.clone()),
+        SqlArg::Text(change.disc_title_id.clone()),
+    ];
+    if !binds {
+        args.push(SqlArg::OptText(change.job_id.clone()));
+        args.push(SqlArg::OptText(change.job_id.clone()));
+    }
+    let changed =
+        SqlRuntime::execute_write(db, "change_disc_import_title", &sql, args).await?;
+    Ok(changed == 1)
+}
+
+/// Return the ended titles of a disc import that hold no file to pending,
+/// unbound from their jobs: `disc_title_id`'s alone, or every one. Returns
+/// how many.
+pub(super) async fn reset(
+    db: &StoreDatastore,
+    import_id: &str,
+    disc_title_id: Option<&str>,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<u64> {
+    let mut args = vec![SqlArg::Timestamp(at), SqlArg::Text(import_id.to_owned())];
+    let one = match disc_title_id {
+        Some(id) => {
+            args.push(SqlArg::Text(id.to_owned()));
+            "AND disc_title_id = {}"
+        }
+        None => "",
+    };
+    SqlRuntime::execute_write(
+        db,
+        "reset_disc_import_titles",
+        &format!(
+            "UPDATE disc_import_titles
+             SET state = 'pending', job_id = NULL, reason_code = NULL, updated_at = {{}}
+             WHERE import_id = {{}} {one} AND state IN ('held', 'failed', 'cancelled')"
+        ),
+        args,
+    )
+    .await
+}
+
+/// Close an open optical import whose titles were all placed.
+pub(super) async fn complete_optical(
+    db: &StoreDatastore,
+    optical_id: &str,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<bool> {
+    let changed = SqlRuntime::execute_write(
+        db,
+        "complete_optical_import",
+        "UPDATE optical_imports SET state = 'completed', reserved_bytes = 0, updated_at = {}
+         WHERE id = {} AND state = 'open'",
+        vec![SqlArg::Timestamp(at), SqlArg::Text(optical_id.to_owned())],
+    )
+    .await?;
+    Ok(changed == 1)
+}
+
+/// The import record of the optical import `optical_id`: the one it is
+/// linked to, else `record`, inserted and linked in the same transaction.
+/// A second call returns the first call's record.
+pub(super) async fn link_record(
+    db: &StoreDatastore,
+    optical_id: &str,
+    record: &scryer_domain::ImportRecord,
+) -> AppResult<Option<String>> {
+    let (optical_id, record) = (optical_id.to_owned(), record.clone());
+    SqlRuntime::run_in_transaction(db, "link_optical_import_record", move |tx| {
+        let (optical_id, record) = (optical_id.clone(), record.clone());
+        Box::pin(async move {
+            let Some(row) = SqlRuntime::fetch_optional(
+                SqlExec::Tx(tx),
+                LINKED,
+                &[SqlArg::Text(optical_id.clone())],
+            )
+            .await?
+            else {
+                return Ok(None);
+            };
+            if let Some(linked) = row.opt_text("import_id")? {
+                return Ok(Some(linked));
+            }
+            let payload = super::core::json_arg_for_tx(tx, Some(&record.payload_json))?;
+            let empty = super::core::json_arg_for_tx(tx, None)?;
+            let now = chrono::Utc::now();
+            SqlRuntime::execute(
+                SqlExec::Tx(tx),
+                &format!("{} ON CONFLICT DO NOTHING", import_request_insert_sql()),
+                &[
+                    SqlArg::Text(record.id.clone()),
+                    SqlArg::OptText(record.source_client_id.clone()),
+                    SqlArg::Text(record.source_system.clone()),
+                    SqlArg::Text(record.source_ref.clone()),
+                    SqlArg::Text(ImportType::OpticalDisc.as_str().to_owned()),
+                    SqlArg::Text(ImportStatus::Running.as_str().to_owned()),
+                    payload,
+                    empty.clone(),
+                    empty,
+                    SqlArg::OptText(None),
+                    SqlArg::OptText(None),
+                    SqlArg::OptTimestamp(Some(now)),
+                    SqlArg::OptTimestamp(None),
+                    SqlArg::Timestamp(now),
+                    SqlArg::Timestamp(now),
+                ],
+            )
+            .await?;
+            let id = SqlRuntime::fetch_optional(
+                SqlExec::Tx(tx),
+                RECORD_BY_SOURCE,
+                &[
+                    SqlArg::Text(record.source_client_id.clone().unwrap_or_default()),
+                    SqlArg::Text(record.source_system.clone()),
+                    SqlArg::Text(record.source_ref.clone()),
+                    SqlArg::Text(ImportType::OpticalDisc.as_str().to_owned()),
+                ],
+            )
+            .await?
+            .map(|row| row.text("id"))
+            .transpose()?
+            .ok_or_else(|| AppError::Repository("the optical import record was not stored".into()))?;
+            SqlRuntime::execute(
+                SqlExec::Tx(tx),
+                LINK,
+                &[SqlArg::Text(id.clone()), SqlArg::Text(optical_id)],
+            )
+            .await?;
+            Ok(Some(id))
+        })
+    })
+    .await
+}
+
+fn decode(row: SqlRow) -> AppResult<DiscImportTitle> {
+    let state = row.text("state")?;
+    Ok(DiscImportTitle {
+        import_id: row.text("import_id")?,
+        disc_title_id: row.text("disc_title_id")?,
+        episode_ids: serde_json::from_str(&row.text("episode_ids_json")?)
+            .map_err(|_| invalid("episodes"))?,
+        job_id: row.opt_text("job_id")?,
+        state: DiscImportTitleState::parse(&state).ok_or_else(|| invalid("state"))?,
+        reason_code: row.opt_text("reason_code")?,
+        result_json: row.opt_text("result_json")?,
+        created_at: row.timestamp("created_at")?,
+        updated_at: row.timestamp("updated_at")?,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::workflow::stores::ImportStore;
+    use scryer_application::ImportRepository;
+    use scryer_domain::{ImportRecord, OpticalImport, OpticalSelectedTitle};
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    const SQLITE: &str =
+        include_str!("../../../../scryer/src/db/migrations/0395_disc_import_titles.sql");
+    const POSTGRES: &str =
+        include_str!("../../../../scryer/src/db/postgres/migrations/0395_disc_import_titles.sql");
+    const OPTICAL: &str =
+        include_str!("../../../../scryer/src/db/migrations/0392_optical_imports.sql");
+
+    #[test]
+    fn disc_import_titles_schema_is_the_same_on_both_engines() {
+        let translated = POSTGRES
+            .replace("timestamp with time zone", "TEXT")
+            .replace("text", "TEXT")
+            .replace(
+                "disc_json::jsonb ->> 'title_id'",
+                "json_extract(disc_json, '$.title_id')",
+            )
+            .replace("imports.result_json::TEXT", "imports.result_json");
+        assert_eq!(translated, SQLITE);
+    }
+
+    /// The tables 0395 reads, as far as it reads them, with one disc
+    /// import's copy in flight, one ended, and one read job.
+    async fn seeded() -> (ImportStore, sqlx::SqlitePool) {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        for statement in [
+            "CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL, source_client_id TEXT,
+                source_system TEXT NOT NULL, source_ref TEXT NOT NULL, import_type TEXT NOT NULL,
+                status TEXT NOT NULL, payload_json TEXT, rename_plan_json TEXT, result_json TEXT,
+                download_id TEXT, canonical_download_id TEXT, started_at TEXT, finished_at TEXT,
+                created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
+            "CREATE UNIQUE INDEX idx_imports_source ON imports
+                (COALESCE(source_client_id, ''), source_system, source_ref, import_type)",
+            "CREATE TABLE transcode_jobs (id TEXT PRIMARY KEY NOT NULL, import_id TEXT,
+                disc_json TEXT, state TEXT NOT NULL, queued_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL)",
+            "CREATE UNIQUE INDEX idx_transcode_jobs_open_import ON transcode_jobs(import_id)
+                WHERE state IN ('queued', 'running', 'paused', 'assembling')",
+            "INSERT INTO imports (id, source_system, source_ref, import_type, status, result_json,
+                created_at, updated_at)
+             VALUES ('import-flight', 'synthetic', 'item-1', 'movie', 'running', '{\"held\":true}',
+                '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+                    ('import-ended', 'synthetic', 'item-2', 'movie', 'failed', NULL,
+                '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            "INSERT INTO transcode_jobs (id, import_id, disc_json, state, queued_at, updated_at)
+             VALUES ('job-flight', 'import-flight', '{\"title_id\":\"00800\"}', 'running',
+                '2026-01-01T00:00:01Z', '2026-01-01T00:00:02Z'),
+                    ('job-ended', 'import-ended', '{\"title_id\":\"00801\"}', 'failed',
+                '2026-01-01T00:00:01Z', '2026-01-01T00:00:02Z'),
+                    ('job-read', NULL, NULL, 'queued',
+                '2026-01-01T00:00:01Z', '2026-01-01T00:00:02Z')",
+        ] {
+            sqlx::query(sqlx::AssertSqlSafe(statement.to_string()))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+        sqlx::raw_sql(OPTICAL).execute(&pool).await.unwrap();
+        sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
+        (
+            ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default())),
+            pool,
+        )
+    }
+
+    fn record(optical_id: &str) -> ImportRecord {
+        let now = "2026-01-01T00:00:00Z".to_string();
+        ImportRecord {
+            id: format!("record-{optical_id}"),
+            source_client_id: Some("worker".into()),
+            source_system: "optical".into(),
+            source_ref: optical_id.into(),
+            import_type: ImportType::OpticalDisc,
+            status: ImportStatus::Running,
+            payload_json: "{}".into(),
+            result_json: None,
+            download_id: None,
+            import_transfer_phase: None,
+            import_transfer_bytes: None,
+            import_transfer_total_bytes: None,
+            import_transfer_started_at: None,
+            import_transfer_updated_at: None,
+            started_at: Some(now.clone()),
+            finished_at: None,
+            created_at: now.clone(),
+            updated_at: now,
+        }
+    }
+
+    #[tokio::test]
+    async fn backfill_gives_an_in_flight_disc_import_its_running_title() {
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let (store, pool) = seeded().await;
+            let titles = store.disc_import_titles("import-flight").await.unwrap();
+            assert_eq!(titles.len(), 1);
+            let title = &titles[0];
+            assert_eq!(
+                (
+                    title.disc_title_id.as_str(),
+                    title.state,
+                    title.job_id.as_deref(),
+                    title.result_json.as_deref()
+                ),
+                (
+                    "00800",
+                    DiscImportTitleState::Running,
+                    Some("job-flight"),
+                    Some("{\"held\":true}")
+                )
+            );
+            assert!(title.episode_ids.is_empty());
+            // An ended copy gets no title, and every disc job its title id.
+            assert!(store.disc_import_titles("import-ended").await.unwrap().is_empty());
+            let named: Vec<(String, Option<String>)> =
+                sqlx::query_as("SELECT id, disc_title_id FROM transcode_jobs ORDER BY id")
+                    .fetch_all(&pool)
+                    .await
+                    .unwrap();
+            assert_eq!(
+                named,
+                [
+                    ("job-ended".to_string(), Some("00801".to_string())),
+                    ("job-flight".to_string(), Some("00800".to_string())),
+                    ("job-read".to_string(), None),
+                ]
+            );
+            // A second open copy of another title of the same import fits;
+            // a second of the same title does not.
+            let open = |id: &str, title: &str| {
+                format!(
+                    "INSERT INTO transcode_jobs (id, import_id, disc_json, disc_title_id, state, queued_at, updated_at)
+                     VALUES ('{id}', 'import-flight', NULL, '{title}', 'queued', 'x', 'x')"
+                )
+            };
+            sqlx::query(sqlx::AssertSqlSafe(open("job-other", "00900")))
+                .execute(&pool)
+                .await
+                .unwrap();
+            assert!(
+                sqlx::query(sqlx::AssertSqlSafe(open("job-twice", "00800")))
+                    .execute(&pool)
+                    .await
+                    .is_err()
+            );
+        })
+        .await
+        .expect("bounded disc import title fixture");
+    }
+
+    #[tokio::test]
+    async fn a_read_disc_links_one_record_and_its_titles_end_on_their_own() {
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let (store, _pool) = seeded().await;
+            let at = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+            let row = OpticalImport::navigating(
+                "optical-1".into(),
+                "operator".into(),
+                "worker".into(),
+                "drive".into(),
+                at,
+            );
+            assert!(store.create_optical_import(&row).await.unwrap());
+            let linked = store
+                .link_optical_import_record("optical-1", &record("optical-1"))
+                .await
+                .unwrap();
+            assert_eq!(linked.as_deref(), Some("record-optical-1"));
+            // A second start keeps the first record.
+            let mut again = record("optical-1");
+            again.id = "record-other".into();
+            assert_eq!(
+                store
+                    .link_optical_import_record("optical-1", &again)
+                    .await
+                    .unwrap()
+                    .as_deref(),
+                Some("record-optical-1")
+            );
+            assert_eq!(
+                store
+                    .link_optical_import_record("missing", &record("missing"))
+                    .await
+                    .unwrap(),
+                None
+            );
+
+            let import = "record-optical-1";
+            let pick = |id: &str| {
+                DiscImportTitle::pending(
+                    import.into(),
+                    OpticalSelectedTitle {
+                        disc_title_id: id.into(),
+                        episode_ids: Vec::new(),
+                    },
+                    at,
+                )
+            };
+            assert!(
+                !store
+                    .confirm_optical_selection("optical-1", "record-other", &[pick("00800")], at)
+                    .await
+                    .unwrap()
+            );
+            assert!(
+                store
+                    .confirm_optical_selection("optical-1", import, &[pick("00800"), pick("00801")], at)
+                    .await
+                    .unwrap()
+            );
+            // A new confirmation replaces a selection nothing started.
+            assert!(
+                store
+                    .confirm_optical_selection("optical-1", import, &[pick("00800"), pick("00802")], at)
+                    .await
+                    .unwrap()
+            );
+            let ids = |titles: Vec<DiscImportTitle>| {
+                titles
+                    .into_iter()
+                    .map(|title| (title.disc_title_id, title.state))
+                    .collect::<Vec<_>>()
+            };
+            let change = |title: &str, from: Vec<DiscImportTitleState>, state, job: Option<&str>| {
+                DiscImportTitleChange {
+                    import_id: import.into(),
+                    disc_title_id: title.into(),
+                    from,
+                    state,
+                    job_id: job.map(str::to_string),
+                    reason_code: None,
+                    result_json: None,
+                    at,
+                }
+            };
+            use DiscImportTitleState::*;
+            assert!(
+                store
+                    .change_disc_import_title(&change("00800", vec![Pending], Running, Some("job-a")))
+                    .await
+                    .unwrap()
+            );
+            assert!(
+                store
+                    .change_disc_import_title(&change("00802", vec![Pending], Running, Some("job-b")))
+                    .await
+                    .unwrap()
+            );
+            // Started, the selection stays.
+            assert!(
+                !store
+                    .confirm_optical_selection("optical-1", import, &[pick("00801")], at)
+                    .await
+                    .unwrap()
+            );
+            // Another job's end leaves the title; its own job's end ends it.
+            assert!(
+                !store
+                    .change_disc_import_title(&change("00800", vec![Running], Failed, Some("job-z")))
+                    .await
+                    .unwrap()
+            );
+            assert!(
+                store
+                    .change_disc_import_title(&change("00800", vec![Running], Failed, Some("job-a")))
+                    .await
+                    .unwrap()
+            );
+            assert!(
+                store
+                    .change_disc_import_title(&change("00802", vec![Pending, Running], Placed, None))
+                    .await
+                    .unwrap()
+            );
+            // A replayed placement writes nothing.
+            assert!(
+                !store
+                    .change_disc_import_title(&change("00802", vec![Pending, Running], Placed, None))
+                    .await
+                    .unwrap()
+            );
+            assert_eq!(
+                ids(store.disc_import_titles(import).await.unwrap()),
+                [("00800".to_string(), Failed), ("00802".to_string(), Placed)]
+            );
+            // A retry brings back the failed title alone, unbound.
+            assert_eq!(store.reset_disc_import_titles(import, None, at).await.unwrap(), 1);
+            assert_eq!(store.reset_disc_import_titles(import, None, at).await.unwrap(), 0);
+            let titles = store.disc_import_titles(import).await.unwrap();
+            assert_eq!(
+                (titles[0].state, titles[0].job_id.as_deref()),
+                (Pending, None)
+            );
+            assert_eq!(titles[1].state, Placed);
+
+            assert!(
+                store
+                    .return_optical_selection("optical-1", "OPTICAL_SELECTION_STALE", Some("{}".into()), at)
+                    .await
+                    .unwrap()
+            );
+            assert!(
+                !store
+                    .return_optical_selection("optical-1", "OPTICAL_SELECTION_STALE", None, at)
+                    .await
+                    .unwrap()
+            );
+            assert!(store.complete_optical_import("optical-1", at).await.unwrap());
+            assert!(!store.complete_optical_import("optical-1", at).await.unwrap());
+        })
+        .await
+        .expect("bounded disc import title fixture");
+    }
+
+    #[tokio::test]
+    async fn disc_import_title_reads_use_their_keys() {
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let (store, _pool) = seeded().await;
+            for (sql, index) in [
+                (list_sql(), "sqlite_autoindex_disc_import_titles"),
+                (STARTED.to_string(), "sqlite_autoindex_disc_import_titles"),
+                (
+                    "UPDATE disc_import_titles SET state = 'failed' WHERE import_id = {} AND disc_title_id = {} AND state IN ('running')".to_string(),
+                    "sqlite_autoindex_disc_import_titles",
+                ),
+            ] {
+                let plan = SqlRuntime::fetch_optional(
+                    store.datastore.read_exec(),
+                    &format!("EXPLAIN QUERY PLAN {sql}"),
+                    &vec![SqlArg::Text("value".into()); sql.matches("{}").count()],
+                )
+                .await
+                .unwrap()
+                .unwrap()
+                .text("detail")
+                .unwrap();
+                assert!(plan.contains(index), "{sql}: {plan}");
+            }
+        })
+        .await
+        .expect("bounded disc import title fixture");
+    }
+}

@@ -109,6 +109,8 @@ async fn active_binding_download_id(
 mod optical_import;
 #[path = "optical_key_files.rs"]
 mod optical_key_files;
+#[path = "disc_import_titles.rs"]
+mod disc_import_titles;
 
 #[async_trait]
 impl ImportRepository for ImportStore {
@@ -210,6 +212,74 @@ impl ImportRepository for ImportStore {
 
     async fn ready_optical_imports(&self) -> AppResult<Vec<(String, Option<String>)>> {
         optical_import::ready(&self.datastore).await
+    }
+
+    async fn disc_import_titles(
+        &self,
+        import_id: &str,
+    ) -> AppResult<Vec<scryer_domain::DiscImportTitle>> {
+        disc_import_titles::list(&self.datastore, import_id).await
+    }
+
+    async fn insert_disc_import_title(
+        &self,
+        title: &scryer_domain::DiscImportTitle,
+    ) -> AppResult<bool> {
+        disc_import_titles::insert(&self.datastore, title).await
+    }
+
+    async fn confirm_optical_selection(
+        &self,
+        optical_id: &str,
+        import_id: &str,
+        titles: &[scryer_domain::DiscImportTitle],
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        disc_import_titles::confirm_selection(&self.datastore, optical_id, import_id, titles, at)
+            .await
+    }
+
+    async fn return_optical_selection(
+        &self,
+        optical_id: &str,
+        code: &str,
+        facts_json: Option<String>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        disc_import_titles::return_to_review(&self.datastore, optical_id, code, facts_json, at)
+            .await
+    }
+
+    async fn change_disc_import_title(
+        &self,
+        change: &scryer_domain::DiscImportTitleChange,
+    ) -> AppResult<bool> {
+        disc_import_titles::change(&self.datastore, change).await
+    }
+
+    async fn reset_disc_import_titles(
+        &self,
+        import_id: &str,
+        disc_title_id: Option<&str>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<u64> {
+        disc_import_titles::reset(&self.datastore, import_id, disc_title_id, at).await
+    }
+
+    async fn complete_optical_import(
+        &self,
+        optical_id: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        disc_import_titles::complete_optical(&self.datastore, optical_id, at).await
+    }
+
+    async fn link_optical_import_record(
+        &self,
+        optical_id: &str,
+        record: &scryer_domain::ImportRecord,
+    ) -> AppResult<Option<String>> {
+        disc_import_titles::link_record(&self.datastore, optical_id, record).await
     }
 
     async fn set_archive_processing_pending(

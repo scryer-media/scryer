@@ -22,13 +22,17 @@ pub const AVAILABLE_BYTES_FACT: &str = "availableBytes";
 
 impl AppUseCase {
     /// Queue the read of the inspected disc `id`, for the library title
-    /// `title_id`, and return the read job's id. A start while the read is
-    /// queued or running returns that read's job.
+    /// `title_id` with the quality profile `quality_profile_id`, and return
+    /// the read job's id. The import's record is made with the first start.
+    /// A start while the read is queued or running returns that read's job.
+    /// Refuses with `OPTICAL_NO_TRANSCODE_POLICY` for a quality profile
+    /// that copies no disc title.
     pub async fn start_optical_import(
         &self,
         actor: &User,
         id: &str,
         title_id: &str,
+        quality_profile_id: &str,
     ) -> AppResult<String> {
         let library_id = self
             .services
@@ -75,6 +79,20 @@ impl AppUseCase {
             _ => return Err(not_ready()),
         }
         self.ensure_optical_worker_enabled(&row.worker_id).await?;
+        let has_policy = self
+            .services
+            .config
+            .transcode_profiles
+            .list_quality_profile_transcodings()
+            .await?
+            .iter()
+            .any(|choice| choice.quality_profile_id == quality_profile_id);
+        if !has_policy {
+            return Err(AppError::validation_refused(
+                refusal::NO_TRANSCODE_POLICY,
+                "The quality profile has no transcode policy to copy a disc title with.",
+            ));
+        }
         let (Some(fingerprint), Some(disc_type)) = (row.disc_fingerprint.clone(), row.disc_type)
         else {
             return Err(not_ready());
@@ -88,7 +106,20 @@ impl AppUseCase {
                     "Scryer has no transcode scratch folder for the disc.",
                 )
             })?;
-        let selected: Vec<String> = Vec::new();
+        // The titles a confirmed selection chose, when an earlier read
+        // was started.
+        let selected: Vec<String> = match row.import_id.as_deref() {
+            Some(import_id) => self
+                .services
+                .workflow
+                .imports
+                .disc_import_titles(import_id)
+                .await?
+                .into_iter()
+                .map(|title| title.disc_title_id)
+                .collect(),
+            None => Vec::new(),
+        };
         let (listing, titles_bytes) = {
             let scratch = scratch.clone();
             let id = row.id.clone();
@@ -234,7 +265,14 @@ impl AppUseCase {
         }
         self.announce_optical_import(&row.id);
         let job_id = job.id.clone();
-        if let Err(error) = self.queue_optical_read_job(job).await {
+        let queued = match self
+            .link_optical_import_record(&row, &title, quality_profile_id, &scratch)
+            .await
+        {
+            Ok(_) => self.queue_optical_read_job(job).await.map(drop),
+            Err(error) => Err(error),
+        };
+        if let Err(error) = queued {
             // The read never queued: its import waits for a start again.
             let change = scryer_domain::OpticalReadChange {
                 id: row.id.clone(),

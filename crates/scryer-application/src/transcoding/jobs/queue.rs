@@ -174,6 +174,10 @@ pub(crate) struct DiscImportJob {
     pub(crate) title_id: String,
     pub(crate) facet: Option<MediaFacet>,
     pub(crate) disc: super::disc::DiscRemux,
+    /// The import copies one title only, as a disc folder download does: a
+    /// copy of any title is refused while another has not ended. A disc
+    /// read from a drive copies each chosen title by its own job.
+    pub(crate) sole_copy: bool,
 }
 
 /// Who or what queues a job, and the original-file choice it carries.
@@ -2007,6 +2011,7 @@ impl AppUseCase {
                 plan.keep_languages = self.transcode_keep_languages(&title).await?;
             }
         }
+        let sole_copy = import.sole_copy;
         let mut disc = import.disc;
         let recorded = tokio::task::spawn_blocking(move || {
             let result = disc.record_clips_blocking(&crate::disk::Disk::process());
@@ -2029,6 +2034,7 @@ impl AppUseCase {
             id: scryer_domain::Id::new().0,
             subject: TranscodeSubject::DiscImport {
                 import_id: import.import_id,
+                disc_title_id: disc.title_id.clone(),
             },
             title_id: import.title_id,
             facet: import.facet,
@@ -2078,12 +2084,14 @@ impl AppUseCase {
                 )],
             ));
         }
-        if !self
-            .services
-            .config
-            .transcode_jobs
-            .insert_disc_if_none_open(&job)
-            .await?
+        let copying = |open: &TranscodeJob| open.subject.import_id() == job.subject.import_id();
+        if (sole_copy && state.jobs.values().any(copying))
+            || !self
+                .services
+                .config
+                .transcode_jobs
+                .insert_disc_if_none_open(&job)
+                .await?
         {
             return Err(AppError::validation_refused(
                 refusal::ALREADY_QUEUED,
@@ -3191,6 +3199,7 @@ impl AppUseCase {
             .filter_map(|(job, end, reason)| {
                 Some(EndedDiscCopy {
                     import_id: job.subject.import_id()?.to_string(),
+                    disc_title_id: job.subject.disc_title_id()?.to_string(),
                     end: scryer_domain::DiscCopyEnd {
                         job_id: job.id.clone(),
                         state: end.as_str().to_string(),
@@ -6184,6 +6193,7 @@ impl AppUseCase {
                 .then(|| job.started_by_ref_id.clone())
                 .flatten(),
         };
+        let disc_title_id = job.subject.disc_title_id().unwrap_or_default();
         if mode == PlacementMode::SettleDead {
             return match self
                 .services
@@ -6192,6 +6202,20 @@ impl AppUseCase {
                 .get_import_by_id(import_id)
                 .await
             {
+                // A read disc has no download: its title placed is all.
+                Ok(Some(record)) if record.import_type == scryer_domain::ImportType::OpticalDisc => {
+                    match crate::import::workflow::disc_import::disc_title_placed(
+                        self,
+                        import_id,
+                        disc_title_id,
+                    )
+                    .await
+                    {
+                        Ok(true) => Ok(facts(false)),
+                        Ok(false) => Err(died_while_placing(None)),
+                        Err(error) => Err(died_while_placing(Some(error.to_string()))),
+                    }
+                }
                 Ok(Some(record)) if record.status == scryer_domain::ImportStatus::Completed => {
                     // Scryer may have stopped before the download's row was
                     // told; telling it again changes nothing once it was.
@@ -6228,7 +6252,17 @@ impl AppUseCase {
                 super::place::dolby_vision_kept(Some(expected), analysis.dovi_profile)?;
             }
         }
-        match complete_disc_import(self, import_id, &job.title_id, &output, &original).await {
+        match complete_disc_import(
+            self,
+            import_id,
+            disc_title_id,
+            &job.title_id,
+            &output,
+            job.disc.as_ref(),
+            &original,
+        )
+        .await
+        {
             Ok(DiscImportPlacement::Placed { released }) => Ok(facts(released)),
             Ok(DiscImportPlacement::NotPlaced(result)) => Err(super::place::PlacementFailure {
                 // A copy that failed for want of space or on the volume may

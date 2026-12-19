@@ -31325,8 +31325,10 @@ async fn a_clear_disc_is_copied_by_a_job_and_its_title_placed_by_the_import() {
     let placed = crate::import_workflow::disc_import::complete_disc_import(
         &app,
         &result.import_id,
+        job.subject.disc_title_id().expect("a disc title"),
         &fixture.title.id,
         &title_file,
+        job.disc.as_ref(),
         &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
     )
     .await
@@ -32300,8 +32302,10 @@ async fn a_disc_placement_that_may_pass_keeps_its_import_open_until_the_job_ends
     let placed = crate::import_workflow::disc_import::complete_disc_import(
         &app,
         &queued.import_id,
+        job.subject.disc_title_id().expect("a disc title"),
         &fixture.title.id,
         &title_file,
+        job.disc.as_ref(),
         &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
     )
     .await;
@@ -32353,8 +32357,10 @@ async fn place_disc_copy(
     let placed = crate::import_workflow::disc_import::complete_disc_import(
         &app,
         import_id,
+        job.subject.disc_title_id().expect("a disc title"),
         &fixture.title.id,
         &title_file,
+        job.disc.as_ref(),
         &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
     )
     .await

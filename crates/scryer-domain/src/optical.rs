@@ -57,6 +57,22 @@ optical_codes!(OpticalSelectionPhase {
     Confirmed => "confirmed",
 });
 
+optical_codes!(DiscImportTitleState {
+    Pending => "pending",
+    Running => "running",
+    Placed => "placed",
+    Held => "held",
+    Failed => "failed",
+    Cancelled => "cancelled",
+});
+
+impl DiscImportTitleState {
+    /// Whether the title has ended: placed, held, failed or cancelled.
+    pub fn is_ended(self) -> bool {
+        !matches!(self, Self::Pending | Self::Running)
+    }
+}
+
 optical_codes!(OpticalReaderKind {
     FreeMkv => "free_mkv",
     MakeMkv => "make_mkv",
@@ -239,5 +255,73 @@ pub struct OpticalReadChange {
     pub received_bytes: u64,
     /// Whether the read's space reservation ends.
     pub release_reservation: bool,
+    pub at: DateTime<Utc>,
+}
+
+/// The most disc titles one optical import places.
+pub const MAX_OPTICAL_SELECTED_TITLES: usize = 64;
+
+/// The most episodes one disc title is placed for.
+pub const MAX_OPTICAL_TITLE_EPISODES: usize = 64;
+
+/// One disc title an operator chose to place, and the episodes it holds;
+/// none for a film.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpticalSelectedTitle {
+    pub disc_title_id: String,
+    #[serde(default)]
+    pub episode_ids: Vec<String>,
+}
+
+/// One chosen title of a disc import, and how far it has come. Each title
+/// is copied by its own job and placed or ends on its own.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiscImportTitle {
+    pub import_id: String,
+    pub disc_title_id: String,
+    pub episode_ids: Vec<String>,
+    /// The job that copies it, once one was queued.
+    pub job_id: Option<String>,
+    pub state: DiscImportTitleState,
+    /// Why it is held or failed.
+    pub reason_code: Option<String>,
+    /// The import's result for this title, as the import wrote it.
+    pub result_json: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl DiscImportTitle {
+    pub fn pending(
+        import_id: String,
+        selected: OpticalSelectedTitle,
+        at: DateTime<Utc>,
+    ) -> Self {
+        Self {
+            import_id,
+            disc_title_id: selected.disc_title_id,
+            episode_ids: selected.episode_ids,
+            job_id: None,
+            state: DiscImportTitleState::Pending,
+            reason_code: None,
+            result_json: None,
+            created_at: at,
+            updated_at: at,
+        }
+    }
+}
+
+/// A change to one title of a disc import. It is written only while the
+/// title is in one of `from`, and, when `job_id` is given with a title
+/// already bound to a job, only for that job.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiscImportTitleChange {
+    pub import_id: String,
+    pub disc_title_id: String,
+    pub from: Vec<DiscImportTitleState>,
+    pub state: DiscImportTitleState,
+    pub job_id: Option<String>,
+    pub reason_code: Option<String>,
+    pub result_json: Option<String>,
     pub at: DateTime<Utc>,
 }
