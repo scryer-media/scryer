@@ -2162,9 +2162,6 @@ export default function LibraryGraphView({
         return;
       }
       const alpha = context.globalAlpha;
-      if (attributes.ghost) {
-        context.globalAlpha = 0.55;
-      }
       const hoverFocus = hoverFocusRef.current;
       if (hoverFocus && !hoverFocus.near.has(key)) {
         context.globalAlpha = HOVER_FADE_ALPHA;
