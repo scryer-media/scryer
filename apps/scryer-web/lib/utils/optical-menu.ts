@@ -8,12 +8,31 @@
 /** Whether a disc's menu could be read, and why not. */
 export type DiscMenuStatus = "AVAILABLE" | "JAVA" | "NONE" | "UNREADABLE";
 
-export type MenuTargetKind = "PLAYLIST" | "TITLE" | "PAGE" | "OBJECT";
+/**
+ * What a button's target names: a Blu-ray playlist, a disc title, a chapter
+ * of a title, a DVD menu that was not read as a page, a menu page, or a
+ * movie object the reader did not follow further.
+ */
+export type MenuTargetKind =
+  "PLAYLIST" | "TITLE" | "CHAPTER" | "MENU" | "PAGE" | "OBJECT";
+
+/** The title number of a disc's top menu. */
+export const MENU_TITLE_TOP_MENU = 0;
+/** The title number of a disc's first play. */
+export const MENU_TITLE_FIRST_PLAY = 0xffff;
 
 /** One thing a button leads to. */
 export type MenuTarget = {
   kind: MenuTargetKind;
+  /**
+   * The playlist, title, page or object number. A chapter's title, and for
+   * a title 0 is the top menu and 0xffff the first play.
+   */
   number: number;
+  /** The chapter a CHAPTER target starts at. */
+  chapter: number | null;
+  /** The title set whose menu a MENU target opens; 0 for the disc's own. */
+  titleSet: number | null;
   /** The audio stream the button selects, if it selects one. */
   audio: number | null;
   /** The subtitle stream the button selects, if it selects one. */
@@ -25,12 +44,21 @@ export type MenuTarget = {
 /** A rectangle in page coordinates. */
 export type MenuRect = { x: number; y: number; width: number; height: number };
 
+/** A button's pictures: as drawn, while highlighted, and while pressed. */
 export type MenuButton = {
   id: number;
   rect: MenuRect;
   imageUrl: string | null;
   selectedImageUrl: string | null;
+  activatedImageUrl: string | null;
   targets: readonly MenuTarget[];
+};
+
+/** The whole page with every button drawn in one state. */
+export type MenuPageComposites = {
+  normal: string | null;
+  selected: string | null;
+  activated: string | null;
 };
 
 export type MenuPage = {
@@ -38,6 +66,9 @@ export type MenuPage = {
   width: number;
   height: number;
   backgroundUrl: string | null;
+  composites: MenuPageComposites;
+  /** The program chain the page belongs to (DVD). */
+  programChain: number | null;
   buttons: readonly MenuButton[];
 };
 
@@ -55,12 +86,22 @@ export type MenuDiscTitle = {
   titleNumber: number | null;
 };
 
+/** A menu a button opens that was not read as a page. */
+export type MenuLink =
+  | { kind: "TOP_MENU" }
+  | { kind: "FIRST_PLAY" }
+  | { kind: "MENU"; titleSet: number | null };
+
 /** A button's targets, sorted into what the panel and the table act on. */
 export type MenuButtonResolution = {
   /** The disc titles the button starts, in target order, without repeats. */
   titleIds: string[];
+  /** The chapter a title starts at, by title id, when a chapter target names it. */
+  chapters: Record<string, number>;
   /** The menu pages the button opens, that the menu has. */
   pageIds: number[];
+  /** The menus it opens that were not read as pages, in target order. */
+  menus: MenuLink[];
   /**
    * Targets that lead to no known title or page: computed ones, movie
    * objects the reader did not follow further, and numbers the disc does
@@ -123,8 +164,9 @@ export function scaleMenuRect(
 }
 
 /**
- * Sort a button's targets into the titles it starts, the pages it opens and
- * what stays unresolved. A computed target is never matched to a title.
+ * Sort a button's targets into the titles it starts, the pages and menus it
+ * opens and what stays unresolved. A computed target is never matched to a
+ * title. A chapter resolves to its title, with the chapter kept beside it.
  */
 export function resolveMenuButton(
   button: Pick<MenuButton, "targets">,
@@ -148,12 +190,26 @@ export function resolveMenuButton(
   const pageIds = new Set(pages.map((page) => page.id));
 
   const titleIds: string[] = [];
+  const chapters: Record<string, number> = {};
   const seenTitles = new Set<string>();
   const openedPages: number[] = [];
+  const menus: MenuLink[] = [];
   const unresolved: MenuTarget[] = [];
   for (const target of button.targets) {
     if (target.computed) {
       unresolved.push(target);
+      continue;
+    }
+    if (target.kind === "MENU") {
+      menus.push({ kind: "MENU", titleSet: target.titleSet });
+      continue;
+    }
+    if (target.kind === "TITLE" && target.number === MENU_TITLE_TOP_MENU) {
+      menus.push({ kind: "TOP_MENU" });
+      continue;
+    }
+    if (target.kind === "TITLE" && target.number === MENU_TITLE_FIRST_PLAY) {
+      menus.push({ kind: "FIRST_PLAY" });
       continue;
     }
     if (target.kind === "PAGE") {
@@ -169,7 +225,7 @@ export function resolveMenuButton(
     const matches =
       target.kind === "PLAYLIST"
         ? byPlaylist.get(target.number)
-        : target.kind === "TITLE"
+        : target.kind === "TITLE" || target.kind === "CHAPTER"
           ? byNumber.get(target.number)
           : undefined;
     if (!matches || matches.length === 0) {
@@ -177,12 +233,19 @@ export function resolveMenuButton(
       continue;
     }
     for (const id of matches) {
+      if (
+        target.kind === "CHAPTER" &&
+        target.chapter !== null &&
+        !(id in chapters)
+      ) {
+        chapters[id] = target.chapter;
+      }
       if (seenTitles.has(id)) continue;
       seenTitles.add(id);
       titleIds.push(id);
     }
   }
-  return { titleIds, pageIds: openedPages, unresolved };
+  return { titleIds, chapters, pageIds: openedPages, menus, unresolved };
 }
 
 /** Which menu page the panel shows, and the pages to go back through. */

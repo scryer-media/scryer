@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  MENU_TITLE_FIRST_PLAY,
+  MENU_TITLE_TOP_MENU,
   type DiscMenu,
   type MenuDiscTitle,
   type MenuTarget,
@@ -18,9 +20,21 @@ function target(
   kind: MenuTarget["kind"],
   number: number,
   computed = false,
+  extra: Partial<Pick<MenuTarget, "chapter" | "titleSet">> = {},
 ): MenuTarget {
-  return { kind, number, audio: null, subtitle: null, computed };
+  return {
+    kind,
+    number,
+    chapter: null,
+    titleSet: null,
+    audio: null,
+    subtitle: null,
+    computed,
+    ...extra,
+  };
 }
+
+const NO_COMPOSITES = { normal: null, selected: null, activated: null };
 
 /**
  * A synthetic two-page episode menu: page 10 has two episode buttons and a
@@ -35,12 +49,19 @@ const MENU: DiscMenu = {
       width: 1920,
       height: 1080,
       backgroundUrl: "bg-10.jpg",
+      composites: {
+        normal: "page-10.png",
+        selected: "page-10-selected.png",
+        activated: "page-10-activated.png",
+      },
+      programChain: null,
       buttons: [
         {
           id: 1,
           rect: { x: 192, y: 108, width: 384, height: 108 },
           imageUrl: "b1.png",
           selectedImageUrl: "b1s.png",
+          activatedImageUrl: "b1a.png",
           targets: [target("PLAYLIST", 801)],
         },
         {
@@ -48,6 +69,7 @@ const MENU: DiscMenu = {
           rect: { x: 192, y: 324, width: 384, height: 108 },
           imageUrl: "b2.png",
           selectedImageUrl: "b2s.png",
+          activatedImageUrl: "b2a.png",
           targets: [target("PLAYLIST", 802)],
         },
         {
@@ -55,6 +77,7 @@ const MENU: DiscMenu = {
           rect: { x: 1700, y: 1000, width: 400, height: 200 },
           imageUrl: "b3.png",
           selectedImageUrl: null,
+          activatedImageUrl: null,
           targets: [target("PAGE", 11)],
         },
       ],
@@ -64,12 +87,15 @@ const MENU: DiscMenu = {
       width: 1920,
       height: 1080,
       backgroundUrl: "bg-11.jpg",
+      composites: NO_COMPOSITES,
+      programChain: 2,
       buttons: [
         {
           id: 1,
           rect: { x: 192, y: 108, width: 384, height: 108 },
           imageUrl: "c1.png",
           selectedImageUrl: "c1s.png",
+          activatedImageUrl: "c1a.png",
           targets: [target("TITLE", 3)],
         },
         {
@@ -77,6 +103,7 @@ const MENU: DiscMenu = {
           rect: { x: 192, y: 324, width: 384, height: 108 },
           imageUrl: "c2.png",
           selectedImageUrl: "c2s.png",
+          activatedImageUrl: null,
           targets: [target("PLAYLIST", 803, true)],
         },
         {
@@ -84,6 +111,7 @@ const MENU: DiscMenu = {
           rect: { x: 0, y: 0, width: 100, height: 50 },
           imageUrl: null,
           selectedImageUrl: null,
+          activatedImageUrl: null,
           targets: [target("PAGE", 10)],
         },
       ],
@@ -218,4 +246,51 @@ test("a menu read again keeps the place it still has", () => {
     history: [],
   });
   assert.deepEqual(menuNavStart({ pages: [] }), { pageId: null, history: [] });
+});
+
+test("a chapter resolves to its title, with the chapter beside it", () => {
+  const resolution = resolveMenuButton(
+    {
+      targets: [
+        target("CHAPTER", 2, false, { chapter: 5 }),
+        target("TITLE", 2),
+        target("CHAPTER", 2, false, { chapter: 9 }),
+        target("CHAPTER", 9, false, { chapter: 1 }),
+      ],
+    },
+    TITLES,
+    MENU.pages,
+  );
+  assert.deepEqual(resolution.titleIds, ["ep2"]);
+  assert.deepEqual(resolution.chapters, { ep2: 5 });
+  assert.deepEqual(
+    resolution.unresolved.map((item) => [item.kind, item.number]),
+    [["CHAPTER", 9]],
+  );
+});
+
+test("the top menu, first play and unread menus are menus, not titles", () => {
+  const resolution = resolveMenuButton(
+    {
+      targets: [
+        target("TITLE", MENU_TITLE_TOP_MENU),
+        target("TITLE", MENU_TITLE_FIRST_PLAY),
+        target("MENU", 0, false, { titleSet: 3 }),
+        target("MENU", 0, true, { titleSet: 4 }),
+      ],
+    },
+    // A title numbered 0 would be the top menu, never this title.
+    [...TITLES, { id: "zero", playlist: null, titleNumber: 0 }],
+    MENU.pages,
+  );
+  assert.deepEqual(resolution.titleIds, []);
+  assert.deepEqual(resolution.menus, [
+    { kind: "TOP_MENU" },
+    { kind: "FIRST_PLAY" },
+    { kind: "MENU", titleSet: 3 },
+  ]);
+  assert.deepEqual(
+    resolution.unresolved.map((item) => item.kind),
+    ["MENU"],
+  );
 });

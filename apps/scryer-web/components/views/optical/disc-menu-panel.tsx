@@ -12,8 +12,10 @@ import {
   type MenuButton,
   type MenuButtonResolution,
   type MenuDiscTitle,
+  type MenuLink,
   type MenuNavState,
   type MenuPage,
+  type MenuRectPercent,
   menuNavBack,
   menuNavOpen,
   menuNavReconcile,
@@ -26,6 +28,19 @@ import {
 /** A disc title as the panel names it to the operator. */
 export type DiscMenuTitle = MenuDiscTitle & { label: string };
 
+function describeMenuLink(link: MenuLink, t: Translate): string {
+  switch (link.kind) {
+    case "TOP_MENU":
+      return t("optical.menu.opensTopMenu");
+    case "FIRST_PLAY":
+      return t("optical.menu.firstPlay");
+    case "MENU":
+      return link.titleSet
+        ? t("optical.menu.opensTitleSetMenu", { number: link.titleSet })
+        : t("optical.menu.opensDiscMenu");
+  }
+}
+
 /** What a button leads to, in words, for its label and the result line. */
 function describeResolution(
   resolution: MenuButtonResolution,
@@ -36,7 +51,13 @@ function describeResolution(
   if (resolution.titleIds.length > 0) {
     return t("optical.menu.playsTitles", {
       titles: resolution.titleIds
-        .map((id) => labels.get(id) ?? "")
+        .map((id) => {
+          const label = labels.get(id) ?? "";
+          const chapter = resolution.chapters[id];
+          return label && chapter !== undefined
+            ? t("optical.menu.titleChapter", { title: label, chapter })
+            : label;
+        })
         .filter(Boolean)
         .join(", "),
     });
@@ -45,15 +66,68 @@ function describeResolution(
     const index = pages.findIndex((page) => page.id === resolution.pageIds[0]);
     return t("optical.menu.opensPage", { number: index + 1 });
   }
+  if (resolution.menus.length > 0) {
+    return describeMenuLink(resolution.menus[0], t);
+  }
   if (resolution.unresolved.length > 0) return t("optical.menu.unresolved");
   return t("optical.menu.noTarget");
 }
 
 type ChosenButton = { pageId: number; buttonId: number };
 
+/** A button's picture: its own, or its place cut from a page composite. */
+type ButtonPicture = { src: string; crop: MenuRectPercent | null };
+
+function buttonPicture(
+  own: string | null,
+  composite: string | null,
+  place: MenuRectPercent,
+): ButtonPicture | null {
+  if (own) return { src: own, crop: null };
+  if (composite && place.width > 0 && place.height > 0) {
+    return { src: composite, crop: place };
+  }
+  return null;
+}
+
+function ButtonPictureImage({
+  picture,
+  className,
+}: {
+  picture: ButtonPicture;
+  className: string;
+}) {
+  const { crop } = picture;
+  return (
+    <img
+      src={picture.src}
+      alt=""
+      draggable={false}
+      className={cn(
+        "absolute object-fill",
+        !crop && "inset-0 h-full w-full",
+        className,
+      )}
+      style={
+        crop
+          ? {
+              width: `${(100 / crop.width) * 100}%`,
+              height: `${(100 / crop.height) * 100}%`,
+              left: `${(-crop.left / crop.width) * 100}%`,
+              top: `${(-crop.top / crop.height) * 100}%`,
+              maxWidth: "none",
+            }
+          : undefined
+      }
+    />
+  );
+}
+
 /**
  * One menu page drawn at any width: its background with its buttons over it,
- * each a hot zone that shows its selected picture on hover and focus.
+ * each a hot zone that shows its selected picture on hover and focus and its
+ * activated picture while pressed. A button without a picture of its own for
+ * a state shows its place in the page's composite for that state.
  */
 export function DiscMenuPageView({
   page,
@@ -75,9 +149,9 @@ export function DiscMenuPageView({
       className="relative w-full overflow-hidden rounded-md border border-[var(--scry-border2)] bg-black"
       style={{ aspectRatio: `${page.width} / ${page.height}` }}
     >
-      {page.backgroundUrl ? (
+      {(page.backgroundUrl ?? page.composites.normal) ? (
         <img
-          src={page.backgroundUrl}
+          src={page.backgroundUrl ?? page.composites.normal ?? undefined}
           alt=""
           className="absolute inset-0 h-full w-full object-fill"
           draggable={false}
@@ -86,6 +160,21 @@ export function DiscMenuPageView({
       {page.buttons.map((button, index) => {
         const place = menuRectPercent(button.rect, page);
         const chosen = chosenButtonId === button.id;
+        const normal = buttonPicture(
+          button.imageUrl,
+          page.backgroundUrl ? page.composites.normal : null,
+          place,
+        );
+        const selected = buttonPicture(
+          button.selectedImageUrl,
+          page.composites.selected,
+          place,
+        );
+        const activated = buttonPicture(
+          button.activatedImageUrl,
+          page.composites.activated,
+          place,
+        );
         return (
           <button
             key={button.id}
@@ -98,7 +187,7 @@ export function DiscMenuPageView({
             })}
             onClick={() => onChoose(button)}
             className={cn(
-              "group absolute rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]",
+              "group absolute overflow-hidden rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-accent-ring)]",
               chosen && "ring-2 ring-[var(--scry-accent-ring)]",
             )}
             style={{
@@ -108,28 +197,31 @@ export function DiscMenuPageView({
               height: `${place.height}%`,
             }}
           >
-            {button.imageUrl ? (
-              <img
-                src={button.imageUrl}
-                alt=""
-                draggable={false}
+            {normal ? (
+              <ButtonPictureImage
+                picture={normal}
                 className={cn(
-                  "absolute inset-0 h-full w-full object-fill",
-                  button.selectedImageUrl &&
+                  selected &&
                     "group-hover:opacity-0 group-focus-visible:opacity-0",
-                  button.selectedImageUrl && chosen && "opacity-0",
+                  selected && chosen && "opacity-0",
+                  activated && "group-active:opacity-0",
                 )}
               />
             ) : null}
-            {button.selectedImageUrl ? (
-              <img
-                src={button.selectedImageUrl}
-                alt=""
-                draggable={false}
+            {selected ? (
+              <ButtonPictureImage
+                picture={selected}
                 className={cn(
-                  "absolute inset-0 h-full w-full object-fill opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
+                  "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
                   chosen && "opacity-100",
+                  activated && "group-active:opacity-0",
                 )}
+              />
+            ) : null}
+            {activated ? (
+              <ButtonPictureImage
+                picture={activated}
+                className="opacity-0 group-active:opacity-100"
               />
             ) : null}
           </button>
@@ -278,7 +370,8 @@ export function DiscMenuPanel({
           <span>{describeResolution(chosenResolution, labels, pages, t)}</span>
           {chosenResolution.unresolved.length > 0 &&
           (chosenResolution.titleIds.length > 0 ||
-            chosenResolution.pageIds.length > 0) ? (
+            chosenResolution.pageIds.length > 0 ||
+            chosenResolution.menus.length > 0) ? (
             <Badge tone="warning">{t("optical.menu.unresolvedFlag")}</Badge>
           ) : null}
         </div>
