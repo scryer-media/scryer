@@ -15796,6 +15796,8 @@ const nl: LocaleDictionary = {
     "Transcodeertaken voor deze machine wachten tot de worker is geïnstalleerd.",
   "transcoding.managedWorker.unavailable":
     "Voor dit platform wordt geen build van de transcodeerworker gemaakt.",
+  "transcoding.managedWorker.outdated":
+    "Worker {{installed}} is ouder dan {{required}}, de release die deze versie van Scryer nodig heeft, en wordt daarom niet gestart. Installeer {{required}} om op deze machine te transcoderen.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "De transcodeerworker is niet geïnstalleerd.",
   "transcoding.refusal.managedWorkerInstallInProgress":

@@ -15749,6 +15749,8 @@ const sr: LocaleDictionary = {
     "Poslovi transkodovanja za ovu mašinu čekaju dok worker ne bude instaliran.",
   "transcoding.managedWorker.unavailable":
     "Za ovu platformu se ne pravi worker za transkodovanje.",
+  "transcoding.managedWorker.outdated":
+    "Worker {{installed}} je stariji od {{required}}, izdanja koje ova verzija Scryera zahteva, pa se ne pokreće. Instalirajte {{required}} da biste transkodovali na ovom računaru.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Worker za transkodovanje nije instaliran.",
   "transcoding.refusal.managedWorkerInstallInProgress":

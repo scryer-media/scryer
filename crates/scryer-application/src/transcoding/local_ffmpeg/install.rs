@@ -257,6 +257,10 @@ pub struct ManagedInstallStatus {
     /// When the newest release was last looked up successfully.
     pub last_checked_at: Option<DateTime<Utc>>,
     pub last_failure: Option<InstallFailure>,
+    /// Why the installed release is not started:
+    /// [`refusal::worker::OUTDATED`] for a worker older than the release
+    /// this build is made against. `None` for ffmpeg.
+    pub held_reason: Option<&'static str>,
     /// Whether "Transcode on this machine" is on. Installing never turns
     /// this on.
     pub enabled: bool,
@@ -426,6 +430,13 @@ fn refused(reason: &'static str, message: impl Into<String>) -> AppError {
     AppError::validation_refused(reason, message)
 }
 
+/// Whether `installed` is a worker older than the release this build of
+/// Scryer is made against: one Scryer does not start. Compared from the
+/// installed record alone; nothing is run.
+fn worker_outdated(installed: &ReleaseVersion) -> bool {
+    installed.product() == Product::Worker && *installed < Product::Worker.default_version()
+}
+
 /// The release an update moves to from `installed`: the newest of the newest
 /// published release and the default, when it is newer.
 fn update_target(
@@ -512,14 +523,19 @@ impl AppUseCase {
     }
 
     /// Make the stored managed worker the one Scryer runs on its own
-    /// machine. Called once at startup; it reads the settings only.
+    /// machine. Called once at startup; it reads the settings only. A worker
+    /// older than the release this build is made against is not made active,
+    /// so it is never started; [`Self::ensure_managed_worker`] installs that
+    /// release, which becomes active once it is in place.
     pub async fn load_managed_worker(&self) -> AppResult<()> {
         self.load_managed(Product::Worker).await
     }
 
     async fn load_managed(&self, product: Product) -> AppResult<()> {
         let installed = self.installed_managed(product).await?;
-        let path = installed.map(|(version, _)| binary_path(&self.managed_dir(product), &version));
+        let path = installed
+            .filter(|(version, _)| !worker_outdated(version))
+            .map(|(version, _)| binary_path(&self.managed_dir(product), &version));
         self.managed_binary(product).set_active(path);
         Ok(())
     }
@@ -564,8 +580,13 @@ impl AppUseCase {
                 live.last_failure.clone(),
             )
         });
+        let held_reason = installed
+            .as_ref()
+            .is_some_and(|(version, _)| worker_outdated(version))
+            .then_some(refusal::worker::OUTDATED);
         Ok(ManagedInstallStatus {
             target: product.this_target(),
+            held_reason,
             path: installed
                 .as_ref()
                 .map(|(version, _)| binary_path(&self.managed_dir(product), version)),
@@ -640,6 +661,8 @@ impl AppUseCase {
         let flight = self.take_install_flight(product)?;
         let version = match self.installed_managed(product).await? {
             None => product.default_version(),
+            // A worker older than this build's release is replaced by it.
+            Some((installed, _)) if worker_outdated(&installed) => product.default_version(),
             Some((installed, _)) if self.managed_binary_missing(&installed).await => {
                 installed.max(product.default_version())
             }
@@ -660,11 +683,13 @@ impl AppUseCase {
     /// Install the managed worker when Scryer transcodes on its own machine
     /// and the worker it needs is not in place: none is installed, the
     /// installed one is older than the release Scryer is built against, or
-    /// its binary is gone. Run at startup, by each auto-update pass, and
-    /// when the operator turns "Transcode on this machine" on: the operator
-    /// opted into local transcoding and the downloads it takes. Local jobs
-    /// wait while it is missing; the status shows the install's progress or
-    /// its failure. Returns whether an install was started.
+    /// its binary is gone. Run once at startup and when the operator turns
+    /// "Transcode on this machine" on, never on a timer: the operator opted
+    /// into local transcoding and the downloads it takes. Local jobs wait
+    /// while it is missing, and an older worker is not started in the
+    /// meantime; the status shows the install's progress or its failure, and
+    /// the operator's install retries it. Returns whether an install was
+    /// started.
     pub async fn ensure_managed_worker(&self) -> bool {
         if self.transcoding_disabled_by_environment()
             || !self
@@ -942,12 +967,10 @@ impl AppUseCase {
         self.managed_auto_update_pass(Product::Ffmpeg).await;
     }
 
-    /// One pass for the managed worker: first [`Self::ensure_managed_worker`],
-    /// then auto-update as for ffmpeg.
+    /// One pass of the managed worker's auto-update, as for ffmpeg. Putting
+    /// the release Scryer needs in place is [`Self::ensure_managed_worker`]'s,
+    /// at startup and when transcoding on this machine is turned on.
     pub async fn managed_worker_auto_update_pass(&self) {
-        if self.ensure_managed_worker().await {
-            return;
-        }
         self.managed_auto_update_pass(Product::Worker).await;
     }
 
@@ -1107,7 +1130,11 @@ impl AppUseCase {
         // release stays as it is.
         if let Some(reason) = check_new_binary(&binary, version).await {
             pipeline::sweep_leftovers(product, &dir, recorded.as_ref()).await;
-            return Err(new_binary_check_failed(version, recorded, reason));
+            // The installed release is named as staying in use only while
+            // it is the active one: an outdated worker Scryer holds back is
+            // installed but not in use.
+            let kept = recorded.filter(|_| self.managed_binary(product).active().is_some());
+            return Err(new_binary_check_failed(version, kept, reason));
         }
         self.record_managed_install(version, target)
             .await

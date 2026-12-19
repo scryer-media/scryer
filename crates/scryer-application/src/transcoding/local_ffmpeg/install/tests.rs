@@ -2144,3 +2144,206 @@ async fn an_unreachable_worker_release_leaves_a_clear_failure() {
         Some(refusal::worker::RELEASE_UNREACHABLE)
     );
 }
+
+impl WorkerBench {
+    /// Put `version` in place as an earlier build of Scryer left it, then
+    /// start again: the record is read from the settings anew and the
+    /// installed worker loaded as at startup.
+    async fn installed_by_an_earlier_build(&self, version: &str) {
+        WorkerRelease::good(version).publish(&self.server).await;
+        {
+            let _flight = self
+                .app
+                .take_install_flight(Product::Worker)
+                .expect("flight");
+            self.app
+                .install_managed_release(&w(version), worker_target())
+                .await
+                .expect("installed");
+        }
+        self.restart().await;
+    }
+
+    async fn restart(&self) {
+        self.app
+            .managed_state(Product::Worker)
+            .with(|live| *live = Live::default());
+        self.app.services.config.managed_worker.set_active(None);
+        self.app.load_managed_worker().await.expect("loaded");
+    }
+
+    async fn transcode_here(&self) {
+        let value = serde_json::to_string(&true).expect("value");
+        self.app
+            .services
+            .config
+            .settings
+            .upsert_global_settings_json(
+                crate::settings::keys::SETTINGS_SCOPE_SYSTEM,
+                &[(super::super::LOCAL_FFMPEG_ENABLED_KEY.to_string(), value)],
+                crate::settings::keys::SETTINGS_SOURCE_TYPED_GRAPHQL,
+                None,
+            )
+            .await
+            .expect("enabled");
+    }
+}
+
+/// A worker older than the release Scryer is built against is never made
+/// active: at startup the pinned release is installed, and only that one is
+/// started.
+#[tokio::test]
+async fn an_older_installed_worker_is_replaced_by_the_pinned_release_before_it_starts() {
+    let bench = WorkerBench::new().await;
+    bench.installed_by_an_earlier_build("0.2.3").await;
+    bench.transcode_here().await;
+
+    assert_eq!(bench.active(), None, "the older worker is not started");
+    let held = bench.status().await;
+    assert_eq!(held.installed_version.as_deref(), Some("0.2.3"));
+    assert_eq!(held.held_reason, Some(refusal::worker::OUTDATED));
+
+    WorkerRelease::good(release::WORKER_DEFAULT_VERSION)
+        .publish(&bench.server)
+        .await;
+    assert!(bench.app.ensure_managed_worker().await);
+    bench.settle().await;
+
+    let status = bench.status().await;
+    assert_eq!(status.last_failure, None);
+    assert_eq!(status.held_reason, None);
+    assert_eq!(status.installed_version.as_deref(), Some("0.2.4"));
+    assert_eq!(
+        bench.active().as_deref(),
+        Some(bench.binary("0.2.4").as_path())
+    );
+    assert!(!bench.folder("0.2.3").exists());
+}
+
+/// When the pinned release cannot be installed, the older worker stays
+/// installed but is not started, and the status says why; the operator's
+/// install retries it.
+#[tokio::test]
+async fn a_failed_pinned_install_does_not_start_the_older_worker() {
+    let bench = WorkerBench::new().await;
+    bench.installed_by_an_earlier_build("0.2.3").await;
+    bench.transcode_here().await;
+
+    // The pinned release is not published: the install fails.
+    assert!(bench.app.ensure_managed_worker().await);
+    bench.settle().await;
+
+    let status = bench.status().await;
+    assert_eq!(status.held_reason, Some(refusal::worker::OUTDATED));
+    assert_eq!(
+        status.last_failure.as_ref().map(|failure| failure.code),
+        Some(refusal::worker::RELEASE_UNREACHABLE)
+    );
+    assert_eq!(status.installed_version.as_deref(), Some("0.2.3"));
+    assert_eq!(bench.active(), None);
+    assert_eq!(bench.app.local_worker_wanted().await.expect("wanted"), None);
+    assert_eq!(
+        std::fs::read(bench.binary("0.2.3")).expect("older worker kept"),
+        worker_of(&w("0.2.3"))
+    );
+
+    // The retry the status offers: an install takes the pinned release.
+    WorkerRelease::good(release::WORKER_DEFAULT_VERSION)
+        .publish(&bench.server)
+        .await;
+    let status = bench.install().await;
+    assert_eq!(status.last_failure, None);
+    assert_eq!(status.held_reason, None);
+    assert_eq!(status.installed_version.as_deref(), Some("0.2.4"));
+    assert_eq!(
+        bench.active().as_deref(),
+        Some(bench.binary("0.2.4").as_path())
+    );
+}
+
+/// A pinned release that fails its own check while an older worker is held
+/// does not name the older one as staying in use: it is not started.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_pinned_release_that_fails_its_check_names_no_worker_in_use() {
+    let wrong = worker_of(&w("0.2.3"));
+    let broken = WorkerRelease::with_worker(release::WORKER_DEFAULT_VERSION, &wrong);
+    let bench = WorkerBench::new().await;
+    bench.installed_by_an_earlier_build("0.2.3").await;
+    broken.publish(&bench.server).await;
+
+    let status = bench.install().await;
+
+    let failure = status.last_failure.expect("failed");
+    assert_eq!(failure.code, refusal::worker::NEW_BINARY_CHECK_FAILED);
+    assert_eq!(failure.kept_version, None);
+    assert_eq!(status.held_reason, Some(refusal::worker::OUTDATED));
+    assert_eq!(status.installed_version.as_deref(), Some("0.2.3"));
+    assert_eq!(bench.active(), None);
+}
+
+/// A worker at the pinned release or newer is started as it is: nothing is
+/// installed or looked up.
+#[tokio::test]
+async fn a_worker_at_or_past_the_pin_is_used_as_is() {
+    for version in [release::WORKER_DEFAULT_VERSION, "0.2.5"] {
+        let bench = WorkerBench::new().await;
+        bench.installed_by_an_earlier_build(version).await;
+        bench.transcode_here().await;
+        let before = bench
+            .server
+            .received_requests()
+            .await
+            .expect("recorded")
+            .len();
+
+        assert!(!bench.app.ensure_managed_worker().await, "{version}");
+
+        let status = bench.status().await;
+        assert_eq!(status.held_reason, None, "{version}");
+        assert_eq!(status.last_failure, None, "{version}");
+        assert_eq!(status.installed_version.as_deref(), Some(version));
+        assert_eq!(
+            bench.active().as_deref(),
+            Some(bench.binary(version).as_path()),
+            "{version}"
+        );
+        assert_eq!(
+            bench
+                .server
+                .received_requests()
+                .await
+                .expect("recorded")
+                .len(),
+            before,
+            "{version}: no request"
+        );
+    }
+}
+
+/// With nothing installed and transcoding on this machine off, the startup
+/// check does nothing: no request, no record, nothing held.
+#[tokio::test]
+async fn nothing_installed_and_no_local_transcoding_does_nothing() {
+    let bench = WorkerBench::new().await;
+    bench.restart().await;
+
+    assert!(!bench.app.ensure_managed_worker().await);
+
+    let status = bench.status().await;
+    assert_eq!(status.installed_version, None);
+    assert_eq!(status.held_reason, None);
+    assert_eq!(status.last_failure, None);
+    assert_eq!(status.progress, None);
+    assert_eq!(bench.active(), None);
+    assert_eq!(
+        bench
+            .server
+            .received_requests()
+            .await
+            .expect("recorded")
+            .len(),
+        0
+    );
+    assert!(!bench.managed.exists());
+}

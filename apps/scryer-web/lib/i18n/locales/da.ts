@@ -15724,6 +15724,8 @@ const da: LocaleDictionary = {
     "Transkodningsjob til denne maskine venter, indtil workeren er installeret.",
   "transcoding.managedWorker.unavailable":
     "Der bygges ingen version af transkodningsworkeren til denne platform.",
+  "transcoding.managedWorker.outdated":
+    "Worker {{installed}} er ældre end {{required}}, den udgivelse denne version af Scryer kræver, så den startes ikke. Installer {{required}} for at transkode på denne maskine.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Transkodningsworkeren er ikke installeret.",
   "transcoding.refusal.managedWorkerInstallInProgress":

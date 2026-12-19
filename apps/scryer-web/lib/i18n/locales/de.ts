@@ -15939,6 +15939,8 @@ const de: LocaleDictionary = {
     "Transcode-Aufträge für diesen Rechner warten, bis der Worker installiert ist.",
   "transcoding.managedWorker.unavailable":
     "Für diese Plattform wird kein Build des Transcode-Workers erstellt.",
+  "transcoding.managedWorker.outdated":
+    "Worker {{installed}} ist älter als {{required}}, die Version, die diese Scryer-Version benötigt, und wird daher nicht gestartet. Installiere {{required}}, um auf diesem Rechner zu transkodieren.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Der Transcode-Worker ist nicht installiert.",
   "transcoding.refusal.managedWorkerInstallInProgress":

@@ -15765,6 +15765,8 @@ const uk: LocaleDictionary = {
     "Завдання перекодування для цієї машини чекають, доки воркер не буде встановлено.",
   "transcoding.managedWorker.unavailable":
     "Для цієї платформи воркер перекодування не збирається.",
+  "transcoding.managedWorker.outdated":
+    "Воркер {{installed}} старіший за {{required}} — випуск, потрібний цій версії Scryer, тому він не запускається. Встановіть {{required}}, щоб перекодовувати на цьому комп’ютері.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Воркер перекодування не встановлено.",
   "transcoding.refusal.managedWorkerInstallInProgress":

@@ -15479,6 +15479,8 @@ const tr: LocaleDictionary = {
     "Bu makinenin dönüştürme işleri worker yüklenene kadar bekler.",
   "transcoding.managedWorker.unavailable":
     "Bu platform için dönüştürme worker'ı derlenmiyor.",
+  "transcoding.managedWorker.outdated":
+    "{{installed}} worker'ı, Scryer'ın bu sürümünün ihtiyaç duyduğu {{required}} sürümünden eski olduğu için başlatılmıyor. Bu makinede dönüştürme yapmak için {{required}} sürümünü yükleyin.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Dönüştürme worker'ı yüklü değil.",
   "transcoding.refusal.managedWorkerInstallInProgress":

@@ -203,6 +203,10 @@ pub mod worker {
     /// The new worker's version banner names another release than the one
     /// installed.
     pub const NEW_BINARY_WRONG_VERSION: &str = "TRANSCODE_MANAGED_WORKER_NEW_BINARY_WRONG_VERSION";
+    /// The installed worker is older than the release this build of Scryer
+    /// is made against, so Scryer does not start it. It starts once that
+    /// release is installed; an install that failed is in the last failure.
+    pub const OUTDATED: &str = "TRANSCODE_MANAGED_WORKER_OUTDATED";
 
     /// Every reason owned by the managed worker's install.
     pub const ALL: &[&str] = &[
@@ -224,6 +228,7 @@ pub mod worker {
         NEW_BINARY_CHECK_FAILED,
         NEW_BINARY_DID_NOT_RUN,
         NEW_BINARY_WRONG_VERSION,
+        OUTDATED,
     ];
 
     /// The managed worker's install refusals.

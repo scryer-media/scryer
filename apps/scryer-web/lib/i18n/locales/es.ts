@@ -15993,6 +15993,8 @@ const es: LocaleDictionary = {
     "Las tareas de transcodificación de esta máquina esperan hasta que el worker esté instalado.",
   "transcoding.managedWorker.unavailable":
     "No se compila el worker de transcodificación para esta plataforma.",
+  "transcoding.managedWorker.outdated":
+    "El worker {{installed}} es anterior a {{required}}, la versión que necesita esta versión de Scryer, así que no se inicia. Instala {{required}} para transcodificar en este equipo.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "El worker de transcodificación no está instalado.",
   "transcoding.refusal.managedWorkerInstallInProgress":

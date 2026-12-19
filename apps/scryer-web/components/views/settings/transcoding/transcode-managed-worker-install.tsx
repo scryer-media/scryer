@@ -23,6 +23,7 @@ import { formatUiDateTime } from "@/lib/utils/date-format";
 import {
   transcodeErrorMessage,
   transcodeManagedFfmpegFailureMessage,
+  transcodeManagedWorkerHeldMessage,
 } from "@/lib/utils/transcode-error-message";
 
 /** How often a running install is followed while the tab is visible. */
@@ -252,6 +253,16 @@ export function TranscodeManagedWorkerInstall() {
                 : null}
             </p>
           ) : null}
+          {state.heldReason && !progress ? (
+            <p
+              id={`${ID}-held`}
+              data-code={state.heldReason}
+              className={cn("text-xs", STATUS_TONE_CLASS.bad)}
+              role="alert"
+            >
+              {transcodeManagedWorkerHeldMessage(state, t)}
+            </p>
+          ) : null}
           {state.installedVersion && state.binaryMissing ? (
             <p
               id={`${ID}-binary-missing`}
@@ -264,7 +275,7 @@ export function TranscodeManagedWorkerInstall() {
         </div>
         <div className="flex shrink-0 flex-col items-start gap-3 sm:items-end">
           <div className="flex flex-wrap gap-2 sm:justify-end">
-            {!state.installedVersion ? (
+            {!state.installedVersion || state.heldReason ? (
               installButton(
                 "transcoding.managedWorker.install",
                 state.defaultVersion,

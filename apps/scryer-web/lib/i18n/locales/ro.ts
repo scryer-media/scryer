@@ -16041,6 +16041,8 @@ const ro: LocaleDictionary = {
     "Sarcinile de transcodare pentru această mașină așteaptă până când workerul este instalat.",
   "transcoding.managedWorker.unavailable":
     "Pentru această platformă nu se compilează workerul de transcodare.",
+  "transcoding.managedWorker.outdated":
+    "Workerul {{installed}} este mai vechi decât {{required}}, versiunea de care are nevoie această versiune Scryer, așa că nu este pornit. Instalează {{required}} pentru a transcoda pe acest calculator.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Workerul de transcodare nu este instalat.",
   "transcoding.refusal.managedWorkerInstallInProgress":

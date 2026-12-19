@@ -15336,6 +15336,8 @@ const ko: LocaleDictionary = {
     "이 컴퓨터의 트랜스코딩 작업은 워커가 설치될 때까지 대기합니다.",
   "transcoding.managedWorker.unavailable":
     "이 플랫폼용 트랜스코딩 워커 빌드는 제공되지 않습니다.",
+  "transcoding.managedWorker.outdated":
+    "워커 {{installed}}은(는) 이 버전의 Scryer에 필요한 {{required}}보다 오래되어 시작되지 않습니다. 이 컴퓨터에서 트랜스코딩하려면 {{required}}을(를) 설치하세요.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "트랜스코딩 워커가 설치되어 있지 않습니다.",
   "transcoding.refusal.managedWorkerInstallInProgress":

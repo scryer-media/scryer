@@ -426,6 +426,11 @@ pub struct TranscodeManagedWorkerPayload {
     /// The release this build of Scryer is made against; an install takes
     /// it, and an older installed release is replaced by it.
     default_version: String,
+    /// Why the installed worker is not started, as a stable code:
+    /// `TRANSCODE_MANAGED_WORKER_OUTDATED` while it is older than
+    /// `defaultVersion`. Installing `defaultVersion` clears it. Null when the
+    /// installed worker is started.
+    held_reason: Option<String>,
     /// The newest published release, from the last lookup that succeeded.
     latest_version: Option<String>,
     /// The release an update would install; null when none is newer.
@@ -448,6 +453,7 @@ impl From<ManagedInstallStatus> for TranscodeManagedWorkerPayload {
             path: status.path.map(|path| path.display().to_string()),
             binary_missing: status.binary_missing,
             default_version: status.default_version,
+            held_reason: status.held_reason.map(str::to_string),
             latest_version: status.latest_version,
             update_version: status.update_version,
             auto_update: status.auto_update,

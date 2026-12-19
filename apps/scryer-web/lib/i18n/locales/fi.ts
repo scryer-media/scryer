@@ -15683,6 +15683,8 @@ const fi: LocaleDictionary = {
     "Tämän koneen transkoodaustyöt odottavat, kunnes työntekijä on asennettu.",
   "transcoding.managedWorker.unavailable":
     "Tälle alustalle ei tehdä transkoodaustyöntekijän koontiversiota.",
+  "transcoding.managedWorker.outdated":
+    "Työntekijä {{installed}} on vanhempi kuin {{required}}, jota tämä Scryerin versio tarvitsee, joten sitä ei käynnistetä. Asenna {{required}}, jotta voit transkoodata tällä koneella.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Transkoodaustyöntekijää ei ole asennettu.",
   "transcoding.refusal.managedWorkerInstallInProgress":

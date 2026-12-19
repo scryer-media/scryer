@@ -162,7 +162,13 @@ export type TranscodeManagedFfmpeg = {
 export type TranscodeManagedWorker = Omit<
   TranscodeManagedFfmpeg,
   "enabled" | "available"
->;
+> & {
+  /**
+   * Why the installed worker is not started (`TRANSCODE_MANAGED_WORKER_OUTDATED`
+   * while it is older than `defaultVersion`); null when it is started.
+   */
+  heldReason: string | null;
+};
 
 /** The last install, update or check of Scryer's ffmpeg that failed. */
 export type TranscodeManagedFfmpegFailure = {
@@ -715,6 +721,7 @@ const MANAGED_WORKER_FIELDS = `
     path
     binaryMissing
     defaultVersion
+    heldReason
     updateVersion
     autoUpdate
     progress {

@@ -16,6 +16,7 @@ import {
   transcodeFieldLabel,
   transcodeJobReasonMessage,
   transcodeManagedFfmpegFailureMessage,
+  transcodeManagedWorkerHeldMessage,
   transcodeParkedReasonMessage,
   transcodePlanNoticeMessage,
   transcodeRefusalField,
@@ -1073,5 +1074,25 @@ test("a managed worker failure follows its stored code", () => {
       t,
     ),
     en["transcoding.refusal.managedWorkerReleaseUnreachable"],
+  );
+});
+
+test("a managed worker Scryer does not start names both releases", () => {
+  const held = {
+    heldReason: "TRANSCODE_MANAGED_WORKER_OUTDATED",
+    installedVersion: "0.2.3",
+    defaultVersion: "0.2.4",
+  };
+  const expected = en["transcoding.managedWorker.outdated"]
+    .replace("{{installed}}", "0.2.3")
+    .replaceAll("{{required}}", "0.2.4");
+  assert.equal(transcodeManagedWorkerHeldMessage(held, t), expected);
+  // A code this client does not know still says the worker is held.
+  assert.equal(
+    transcodeManagedWorkerHeldMessage(
+      { ...held, heldReason: "TRANSCODE_MANAGED_WORKER_SOMETHING_NEW" },
+      t,
+    ),
+    expected,
   );
 });

@@ -692,6 +692,37 @@ export function transcodeManagedFfmpegFailureMessage(
 }
 
 /**
+ * Why the installed managed worker is not started, by its stable code
+ * (`TranscodeManagedWorker.heldReason`). A code this client does not know
+ * reads as the outdated one: the worker is not started either way.
+ */
+export const TRANSCODE_MANAGED_WORKER_HELD_KEYS: Readonly<
+  Record<string, string>
+> = {
+  TRANSCODE_MANAGED_WORKER_OUTDATED: "transcoding.managedWorker.outdated",
+};
+
+/** The sentence for a managed worker Scryer does not start. */
+export function transcodeManagedWorkerHeldMessage(
+  state: {
+    heldReason: string | null;
+    installedVersion: string | null;
+    defaultVersion: string;
+  },
+  t: Translate,
+): string {
+  const key =
+    (state.heldReason &&
+      Object.hasOwn(TRANSCODE_MANAGED_WORKER_HELD_KEYS, state.heldReason) &&
+      TRANSCODE_MANAGED_WORKER_HELD_KEYS[state.heldReason]) ||
+    "transcoding.managedWorker.outdated";
+  return t(key, {
+    installed: state.installedVersion ?? "?",
+    required: state.defaultVersion,
+  });
+}
+
+/**
  * Why a worker parked a job, by the worker's stable code
  * (`TranscodeWorkerParkedJob.reason`). A code this client does not know is
  * shown as sent.

@@ -15779,6 +15779,8 @@ const sv: LocaleDictionary = {
     "Omkodningsjobb för den här datorn väntar tills workern är installerad.",
   "transcoding.managedWorker.unavailable":
     "Ingen version av omkodningsworkern byggs för den här plattformen.",
+  "transcoding.managedWorker.outdated":
+    "Worker {{installed}} är äldre än {{required}}, den version som den här versionen av Scryer behöver, så den startas inte. Installera {{required}} för att omkoda på den här datorn.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Omkodningsworkern är inte installerad.",
   "transcoding.refusal.managedWorkerInstallInProgress":

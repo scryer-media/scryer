@@ -14169,6 +14169,8 @@ const zh_HK: LocaleDictionary = {
     "這部電腦的轉碼工作會等候，直至工作程序安裝完成。",
   "transcoding.managedWorker.unavailable":
     "此平台沒有轉碼工作程序的建置。",
+  "transcoding.managedWorker.outdated":
+    "工作程序 {{installed}} 比此版本 Scryer 所需的 {{required}} 舊，因此不會啟動。請安裝 {{required}} 以在本機轉碼。",
   "transcoding.refusal.managedWorkerNotInstalled":
     "轉碼工作程序尚未安裝。",
   "transcoding.refusal.managedWorkerInstallInProgress":

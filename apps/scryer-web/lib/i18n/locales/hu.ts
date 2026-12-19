@@ -15747,6 +15747,8 @@ const hu: LocaleDictionary = {
     "A gép átkódolási feladatai várnak, amíg a worker telepítve nincs.",
   "transcoding.managedWorker.unavailable":
     "Ehhez a platformhoz nem készül átkódoló worker.",
+  "transcoding.managedWorker.outdated":
+    "A(z) {{installed}} worker régebbi, mint a(z) {{required}}, amelyre a Scryer ezen verziójának szüksége van, ezért nem indul el. Telepítse a(z) {{required}} verziót az ezen a gépen történő átkódoláshoz.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Az átkódoló worker nincs telepítve.",
   "transcoding.refusal.managedWorkerInstallInProgress":

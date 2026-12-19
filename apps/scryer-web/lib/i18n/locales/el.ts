@@ -16073,6 +16073,8 @@ const el: LocaleDictionary = {
     "Οι εργασίες μετακωδικοποίησης αυτού του μηχανήματος περιμένουν μέχρι να εγκατασταθεί ο worker.",
   "transcoding.managedWorker.unavailable":
     "Δεν δημιουργείται έκδοση του worker μετακωδικοποίησης για αυτή την πλατφόρμα.",
+  "transcoding.managedWorker.outdated":
+    "Ο worker {{installed}} είναι παλαιότερος από την {{required}}, την έκδοση που χρειάζεται αυτή η έκδοση του Scryer, οπότε δεν εκκινείται. Εγκαταστήστε την {{required}} για μετακωδικοποίηση σε αυτό το μηχάνημα.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Ο worker μετακωδικοποίησης δεν είναι εγκατεστημένος.",
   "transcoding.refusal.managedWorkerInstallInProgress":

@@ -15726,6 +15726,8 @@ const ja: LocaleDictionary = {
     "このマシンのトランスコードジョブは、ワーカーがインストールされるまで待機します。",
   "transcoding.managedWorker.unavailable":
     "このプラットフォーム向けのトランスコードワーカーは作られていません。",
+  "transcoding.managedWorker.outdated":
+    "ワーカー {{installed}} は、このバージョンの Scryer が必要とする {{required}} より古いため、起動されません。このマシンでトランスコードするには {{required}} をインストールしてください。",
   "transcoding.refusal.managedWorkerNotInstalled":
     "トランスコードワーカーはインストールされていません。",
   "transcoding.refusal.managedWorkerInstallInProgress":

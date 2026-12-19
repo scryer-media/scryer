@@ -15427,6 +15427,8 @@ const en: LocaleDictionary = {
     "Transcode jobs for this machine wait until the worker is installed.",
   "transcoding.managedWorker.unavailable":
     "No build of the transcode worker is made for this platform.",
+  "transcoding.managedWorker.outdated":
+    "Worker {{installed}} is older than {{required}}, the release this version of Scryer needs, so it is not started. Install {{required}} to transcode on this machine.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "The transcode worker is not installed.",
   "transcoding.refusal.managedWorkerInstallInProgress":

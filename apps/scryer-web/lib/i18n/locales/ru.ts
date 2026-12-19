@@ -15890,6 +15890,8 @@ const ru: LocaleDictionary = {
     "Задания перекодирования для этой машины ждут, пока воркер не будет установлен.",
   "transcoding.managedWorker.unavailable":
     "Для этой платформы воркер перекодирования не собирается.",
+  "transcoding.managedWorker.outdated":
+    "Воркер {{installed}} старше {{required}} — версии, которая нужна этой версии Scryer, поэтому он не запускается. Установите {{required}}, чтобы перекодировать на этом компьютере.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Воркер перекодирования не установлен.",
   "transcoding.refusal.managedWorkerInstallInProgress":

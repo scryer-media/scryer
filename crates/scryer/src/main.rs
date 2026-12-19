@@ -2136,19 +2136,22 @@ async fn bootstrap_application(
     if let Err(error) = app_use_case.load_managed_ffmpeg().await {
         tracing::warn!(error = %error, "could not load the installed managed ffmpeg");
     }
-    // The installed managed worker, from the settings alone.
+    // The installed managed worker, from the settings alone. One older than
+    // the release this build is made against is not started.
     if let Err(error) = app_use_case.load_managed_worker().await {
         tracing::warn!(error = %error, "could not load the installed managed worker");
     }
     if !transcoding_disabled {
+        // Once at startup: with "Transcode on this machine" on and the worker
+        // Scryer needs not in place (none installed, an older release, or its
+        // binary gone), install it in the background. The worker starts once
+        // it is in place; a failure shows on its status, where the operator
+        // retries.
+        app_use_case.ensure_managed_worker().await;
         // Auto-update of the managed ffmpeg and worker. While it is off or
         // nothing is installed a pass makes no request and writes nothing;
         // while it is on the newest release is looked up at most once per
-        // freshness period. The first pass runs at once: with "Transcode on
-        // this machine" on and the worker Scryer needs not in place (an
-        // instance from before the worker was installed on its own), it
-        // installs that worker, and each later pass tries again until one
-        // succeeds.
+        // freshness period.
         let update_app = app_use_case.clone();
         let update_shutdown = restore_workers.shutdown_workers.child_token();
         restore_workers.spawn_worker(async move {

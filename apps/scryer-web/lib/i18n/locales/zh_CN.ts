@@ -14150,6 +14150,8 @@ const zh_CN: LocaleDictionary = {
     "本机的转码任务会等待，直到工作进程安装完成。",
   "transcoding.managedWorker.unavailable":
     "此平台没有转码工作进程的构建。",
+  "transcoding.managedWorker.outdated":
+    "工作进程 {{installed}} 早于此版本 Scryer 所需的 {{required}}，因此不会启动。请安装 {{required}} 以在本机转码。",
   "transcoding.refusal.managedWorkerNotInstalled":
     "转码工作进程未安装。",
   "transcoding.refusal.managedWorkerInstallInProgress":

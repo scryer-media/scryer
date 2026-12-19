@@ -15530,6 +15530,8 @@ const cs: LocaleDictionary = {
     "Transkódovací úlohy pro tento počítač čekají, dokud nebude worker nainstalován.",
   "transcoding.managedWorker.unavailable":
     "Pro tuto platformu se transkódovací worker nesestavuje.",
+  "transcoding.managedWorker.outdated":
+    "Worker {{installed}} je starší než {{required}}, verze, kterou tato verze Scryeru potřebuje, a proto se nespouští. Pro transkódování na tomto počítači nainstalujte {{required}}.",
   "transcoding.refusal.managedWorkerNotInstalled":
     "Transkódovací worker není nainstalován.",
   "transcoding.refusal.managedWorkerInstallInProgress":
