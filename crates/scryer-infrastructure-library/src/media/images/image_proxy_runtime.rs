@@ -44,6 +44,23 @@ pub struct ImageProxyBlob {
     pub bytes: Vec<u8>,
 }
 
+/// How the proxy answers a request for an image.
+#[derive(Clone, Debug)]
+pub enum ImageProxyAnswer {
+    /// Bytes the proxy holds: a title's stored artwork or a cached copy.
+    Image(ImageProxyBlob),
+    /// The image's address at its host, sized for the variant where the host
+    /// serves sizes. The proxy holds no usable copy yet; it fetches one in the
+    /// background, and the nightly artwork window re-encodes it.
+    Upstream(String),
+}
+
+/// What the proxy holds for a request, before any upstream fetch.
+enum ImageProxyLookup {
+    Held(ImageProxyBlob),
+    Missing(ImageProxySourceRecord),
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum CacheFreshness {
     Fresh,
@@ -79,6 +96,8 @@ pub struct ImageProxyRuntime {
     jpeg_source_reads: Arc<AtomicU64>,
     #[cfg(test)]
     stale_refreshes_started: Arc<AtomicU64>,
+    #[cfg(test)]
+    background_fetches_started: Arc<AtomicU64>,
 }
 
 /// Only in-flight conversions are tracked; no permanent per-cache-entry state.
@@ -170,6 +189,8 @@ impl ImageProxyRuntime {
             jpeg_source_reads: Arc::new(AtomicU64::new(0)),
             #[cfg(test)]
             stale_refreshes_started: Arc::new(AtomicU64::new(0)),
+            #[cfg(test)]
+            background_fetches_started: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -198,7 +219,64 @@ impl ImageProxyRuntime {
             .unwrap_or_else(|| self.configured_max_bytes())
     }
 
+    /// Answers a request without waiting on the image's host: the bytes the
+    /// proxy holds, or else the host's own address while a background fetch
+    /// caches a copy for later requests.
+    pub async fn answer(self: &Arc<Self>, token: &str, variant: &str) -> Option<ImageProxyAnswer> {
+        let source = match self.lookup(token, variant).await? {
+            ImageProxyLookup::Held(blob) => return Some(ImageProxyAnswer::Image(blob)),
+            ImageProxyLookup::Missing(source) => source,
+        };
+        let upstream_url = image_upstream_variant_url(
+            source.upstream_url.as_deref()?,
+            &source.image_kind,
+            variant,
+        )
+        .and_then(|url| approved_upstream_url(&url))?;
+        // With the cache turned off a fetch would keep nothing.
+        if self.effective_max_bytes() > 0 {
+            #[cfg(test)]
+            self.background_fetches_started
+                .fetch_add(1, Ordering::Relaxed);
+            let runtime = Arc::clone(self);
+            let token = token.to_string();
+            let variant = variant.to_string();
+            // Joins any fetch of this image already in flight, so repeated
+            // requests start one upstream fetch.
+            tokio::spawn(async move {
+                if let Err(error) = runtime.fetch_singleflight(&source, &token, &variant).await {
+                    tracing::debug!(
+                        error = %error,
+                        token,
+                        kind = %source.image_kind,
+                        variant,
+                        "background image proxy fetch failed"
+                    );
+                }
+            });
+        }
+        Some(ImageProxyAnswer::Upstream(upstream_url))
+    }
+
+    /// The held image, fetching it first on a miss.
+    #[cfg(test)]
     pub async fn resolve(self: &Arc<Self>, token: &str, variant: &str) -> Option<ImageProxyBlob> {
+        let source = match self.lookup(token, variant).await? {
+            ImageProxyLookup::Held(blob) => return Some(blob),
+            ImageProxyLookup::Missing(source) => source,
+        };
+        match self.fetch_singleflight(&source, token, variant).await {
+            Ok(blob) => blob,
+            Err(error) => {
+                tracing::debug!(error = %error, token, "image proxy fetch failed");
+                None
+            }
+        }
+    }
+
+    /// What the proxy holds for `variant` of `token`. A stale copy is held
+    /// and starts one refresh; an expired or absent one is missing.
+    async fn lookup(self: &Arc<Self>, token: &str, variant: &str) -> Option<ImageProxyLookup> {
         if !valid_token(token) {
             return None;
         }
@@ -217,7 +295,7 @@ impl ImageProxyRuntime {
         }
 
         if let Some(blob) = self.local_blob(&source, variant).await {
-            return Some(blob);
+            return Some(ImageProxyLookup::Held(blob));
         }
 
         let cached = {
@@ -226,7 +304,7 @@ impl ImageProxyRuntime {
         };
         if let Some((entry, bytes, freshness)) = cached {
             if freshness == CacheFreshness::Fresh {
-                return Some(cached_blob(&entry, bytes));
+                return Some(ImageProxyLookup::Held(cached_blob(&entry, bytes)));
             }
             if freshness == CacheFreshness::Stale {
                 // One refresh per image at a time: a stale hit while one is
@@ -256,23 +334,10 @@ impl ImageProxyRuntime {
                             .await;
                     });
                 }
-                return Some(cached_blob(&entry, bytes));
+                return Some(ImageProxyLookup::Held(cached_blob(&entry, bytes)));
             }
         }
-
-        match self.fetch_singleflight(&source, token, variant).await {
-            Ok(blob) => blob,
-            Err(error) => {
-                tracing::debug!(
-                    error = %error,
-                    token,
-                    kind = %source.image_kind,
-                    variant,
-                    "image proxy fetch failed; image unavailable"
-                );
-                None
-            }
-        }
+        Some(ImageProxyLookup::Missing(source))
     }
 
     pub async fn clear_cache(&self) -> AppResult<()> {
@@ -1398,9 +1463,9 @@ mod tests {
 
     use super::{
         DEFAULT_CACHE_BYTES, IMAGE_PROXY_HOST_RPS, IMAGE_PROXY_HOST_RPS_BURST,
-        IMAGE_PROXY_HOST_RPS_LANE, ImageProxyRuntime, conversion_width, image_fetch_policy,
-        image_outbound_http_client, image_upstream_variant_url, valid_raster_bytes, valid_token,
-        variant_allowed,
+        IMAGE_PROXY_HOST_RPS_LANE, ImageProxyAnswer, ImageProxyRuntime, conversion_width,
+        image_fetch_policy, image_outbound_http_client, image_upstream_variant_url,
+        valid_raster_bytes, valid_token, variant_allowed,
     };
     use super::{approved_upstream_url, gone_title_artwork};
     use async_trait::async_trait;
@@ -2658,6 +2723,141 @@ mod tests {
         );
         assert_eq!(image_repository.cache_clears.load(Ordering::Relaxed), 1);
         assert_eq!(image_repository.memory_clears.load(Ordering::Relaxed), 1);
+    }
+
+    fn uncached_discovery_poster_runtime(
+        token: &str,
+        upstream_url: &str,
+        cache_entries: Vec<ImageProxyCacheEntryRecord>,
+    ) -> (
+        tempfile::TempDir,
+        Arc<ImageProxyRuntime>,
+        Arc<TestTitleImageRepository>,
+    ) {
+        let image_repository = Arc::new(TestImageRepository {
+            source: ImageProxySourceRecord {
+                token: token.to_string(),
+                upstream_url: Some(upstream_url.to_string()),
+                owner_type: Some("discovery".to_string()),
+                owner_id: Some("run-1:item:0".to_string()),
+                image_kind: "poster".to_string(),
+                fallback_class: "portrait".to_string(),
+                last_seen_at: Utc::now(),
+            },
+            cache_entries: Mutex::new(cache_entries),
+            cache_reads: AtomicUsize::new(0),
+            cache_read_gate: None,
+            cache_write_started: None,
+            cache_write_release: None,
+            cache_deletes: AtomicUsize::new(0),
+            cache_clears: AtomicUsize::new(0),
+            memory_clears: AtomicUsize::new(0),
+            full_lru_lists: AtomicUsize::new(0),
+            usage_reads: AtomicUsize::new(0),
+            usage_pause: Mutex::new(None),
+            orphan_sweeps: AtomicUsize::new(0),
+        });
+        let title_images = Arc::new(TestTitleImageRepository {
+            blob: TitleImageBlob {
+                content_type: "image/avif".to_string(),
+                etag: "\"unused\"".to_string(),
+                bytes: Vec::new(),
+            },
+            reads: AtomicUsize::new(0),
+        });
+        let temp = tempfile::tempdir().expect("temporary image cache");
+        let mut runtime =
+            ImageProxyRuntime::new(image_repository, title_images.clone(), temp.path());
+        // A cache with no room keeps no fetch, so none starts and the test
+        // stays off the network.
+        runtime.environment_override_bytes = Some(0);
+        (temp, Arc::new(runtime), title_images)
+    }
+
+    #[tokio::test]
+    async fn an_uncached_image_answers_with_its_sized_host_address_at_once() {
+        let token = "e".repeat(64);
+        let (_temp, runtime, _) = uncached_discovery_poster_runtime(
+            &token,
+            "https://image.tmdb.org/t/p/original/fixture-poster.jpg",
+            Vec::new(),
+        );
+
+        let small = runtime.answer(&token, "w70").await;
+        let large = runtime.answer(&token, "w250").await;
+
+        assert!(matches!(
+            small,
+            Some(ImageProxyAnswer::Upstream(url))
+                if url == "https://image.tmdb.org/t/p/w92/fixture-poster.jpg"
+        ));
+        assert!(matches!(
+            large,
+            Some(ImageProxyAnswer::Upstream(url))
+                if url == "https://image.tmdb.org/t/p/w300/fixture-poster.jpg"
+        ));
+        assert_eq!(
+            runtime.background_fetches_started.load(Ordering::Relaxed),
+            0
+        );
+        // A variant the kind does not serve is still refused.
+        assert!(runtime.answer(&token, "w1280").await.is_none());
+    }
+
+    #[tokio::test]
+    async fn an_uncached_image_from_a_host_without_sizes_keeps_its_address() {
+        let token = "f".repeat(64);
+        let (_temp, runtime, _) = uncached_discovery_poster_runtime(
+            &token,
+            "http://artworks.thetvdb.com/banners/posters/fixture.jpg#frag",
+            Vec::new(),
+        );
+
+        let answer = runtime.answer(&token, "w250").await;
+
+        assert!(matches!(
+            answer,
+            Some(ImageProxyAnswer::Upstream(url))
+                if url == "https://artworks.thetvdb.com/banners/posters/fixture.jpg"
+        ));
+    }
+
+    #[tokio::test]
+    async fn a_cached_image_is_served_from_the_cache_not_its_host() {
+        let token = "9".repeat(64);
+        let bytes = b"cached-poster".to_vec();
+        let now = Utc::now();
+        let (_temp, runtime, _) = uncached_discovery_poster_runtime(
+            &token,
+            "https://image.tmdb.org/t/p/original/fixture-poster.jpg",
+            vec![ImageProxyCacheEntryRecord {
+                token: token.clone(),
+                variant: "w250".to_string(),
+                content_type: "image/webp".to_string(),
+                byte_size: bytes.len() as i64,
+                upstream_etag: None,
+                upstream_last_modified: None,
+                fetched_at: now,
+                last_accessed_at: now,
+            }],
+        );
+        tokio::fs::create_dir_all(&runtime.cache_dir)
+            .await
+            .expect("create image cache");
+        tokio::fs::write(runtime.cache_path(&token, "w250"), &bytes)
+            .await
+            .expect("write cached image");
+
+        let answer = runtime.answer(&token, "w250").await;
+
+        assert!(matches!(
+            answer,
+            Some(ImageProxyAnswer::Image(blob)) if blob.bytes == bytes
+        ));
+        assert_eq!(
+            runtime.background_fetches_started.load(Ordering::Relaxed),
+            0
+        );
     }
 
     #[tokio::test]
