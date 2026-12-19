@@ -139,7 +139,6 @@ mod support_library_show;
 mod support_settings_scan;
 pub(crate) use library_scan::{NestedDiscoveryGateway, bootstrap_nested_discovery_app};
 use support_acquisition_downloads::*;
-#[cfg(unix)]
 pub(crate) use support_bootstrap_fixtures::bootstrap_application_upgrade;
 use support_bootstrap_fixtures::*;
 #[cfg_attr(not(unix), allow(unused_imports))]

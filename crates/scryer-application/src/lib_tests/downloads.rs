@@ -18057,6 +18057,8 @@ struct DispositionFixture {
     blocklist_repo: Arc<MockBlocklistRepo>,
     download_submissions: Arc<TrackingDownloadSubmissionRepo>,
     import_repo: Arc<TrackingImportRepo>,
+    // Read only by the Unix-only transcode placement tests.
+    #[cfg_attr(not(unix), allow(dead_code))]
     media_files: Arc<MockMediaFileRepo>,
     scope_id: String,
     _library_dir: tempfile::TempDir,
@@ -31892,6 +31894,8 @@ async fn a_dolby_vision_disc_that_would_lose_its_layer_is_held() {
     }
 }
 
+// Every placement test reads Unix permissions, links or file numbers.
+#[cfg(unix)]
 #[path = "downloads/transcode_placement.rs"]
 mod transcode_placement;
 

@@ -90,7 +90,7 @@ mod scan_title_finalize;
 #[path = "scan/title_scan.rs"]
 mod scan_title_scan;
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) use scan_candidates::create_title_without_hydration_for_library_scan;
 use scan_candidates::{
     heal_scanned_title_root_folder_id, process_movie_full_scan_candidate,

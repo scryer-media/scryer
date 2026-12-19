@@ -75,7 +75,7 @@ pub(crate) struct LinkedFolder {
 }
 
 impl LinkedFolder {
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn unresolved(path: PathBuf) -> Self {
         Self {
             path,
@@ -310,7 +310,7 @@ impl Converting {
 
 /// Hold `folder` as being converted until the guard drops, as a conversion
 /// under way elsewhere in the process does.
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub(crate) fn hold_converting_for_test(folder: &Path) -> impl Drop {
     Converting::claim(&converting_key(&Disk::process(), folder)).expect("folder is free")
 }
