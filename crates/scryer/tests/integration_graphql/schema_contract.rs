@@ -951,8 +951,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Image subtitle sources add `imageSubtitleSources`: 268. Optical disc
     // import adds `opticalSettings` and `opticalDrives`: 268->270.
     assert!(query_field_names.contains(&"opticalDrives"));
+    // Reading optical imports adds `opticalImport`, `opticalImports` and
+    // `opticalDiscTitles`: 270->273.
+    assert!(query_field_names.contains(&"opticalImports"));
     assert_eq!(
-        query_field_count, 270,
+        query_field_count, 273,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1244,8 +1247,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `updateOpticalSettings`, `inspectOpticalDisc` and
     // `startOpticalImport`: 403->406.
     assert!(mutation_field_names.contains(&"startOpticalImport"));
+    // `cancelOpticalImport` and `ejectOpticalDisc`: 406->408.
+    assert!(mutation_field_names.contains(&"ejectOpticalDisc"));
     assert_eq!(
-        mutation_field_count, 406,
+        mutation_field_count, 408,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2128,10 +2133,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // StartSubtitleGenerationInput, ImageSubtitleCodecValue and
     // ImageSubtitleSourceKindValue: 1384. Optical disc import adds
     // OpticalSettings, OpticalDrive, UpdateOpticalSettingsInput,
-    // OpticalDriveState and OpticalDiscFormat: 1389.
+    // OpticalDriveState and OpticalDiscFormat: 1389. Reading optical
+    // imports adds four objects (OpticalImport, OpticalImportConnection,
+    // OpticalDiscTitleConnection, OpticalReaderTried) and five enums
+    // (OpticalImportState, OpticalReadPhase, OpticalSelectionPhase,
+    // OpticalReaderKind, OpticalDiscType): 1398.
     assert_eq!(
         public_types.len(),
-        1389,
+        1398,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2296,7 +2305,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Permission groups, API key permissions and single sign-on: 711->726.
     // ImageSubtitleSourcePayload: 727. OpticalSettings and OpticalDrive:
     // 727->729.
-    assert_eq!(kind_count("OBJECT"), 729);
+    // The optical import objects: 729->733.
+    assert!(public_type_names.contains(&"OpticalImport"));
+    assert_eq!(kind_count("OBJECT"), 733);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2420,7 +2431,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Permission groups and single sign-on: 315->317.
     // ImageSubtitleCodecValue and ImageSubtitleSourceKindValue: 319.
     // OpticalDriveState and OpticalDiscFormat: 319->321.
-    assert_eq!(kind_count("ENUM"), 321);
+    // The optical import enums: 321->326.
+    assert_eq!(kind_count("ENUM"), 326);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

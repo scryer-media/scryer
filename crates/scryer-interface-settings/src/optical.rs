@@ -3,6 +3,11 @@ use scryer_application::optical::{inventory::OpticalDrive, settings::OpticalSett
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_transcode_link::checkin::{DiscFormat, DriveState};
 
+use crate::optical_imports::{
+    OpticalDiscTitleConnectionPayload, OpticalImportConnectionPayload, OpticalImportPayload,
+    OpticalImportStateValue,
+};
+
 /// Optical import settings. Paths here reach only Scryer's own worker, as
 /// its launch arguments; a remote worker takes its own from its command line.
 #[derive(SimpleObject)]
@@ -208,6 +213,76 @@ impl OpticalQueries {
             .map(|drives| drives.into_iter().map(Into::into).collect())
             .map_err(to_gql_error)
     }
+
+    /// One optical import. Before its read starts it is visible to anyone
+    /// who may resolve imports in some library; after, only in its title's
+    /// library. Refused with `OPTICAL_IMPORT_NOT_FOUND` otherwise. Changes
+    /// ride on `opticalImportChanged`.
+    async fn optical_import(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] id: ID,
+    ) -> GqlResult<OpticalImportPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.optical_import(&actor, id.as_str())
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// The optical imports the caller may see, newest first. A cursor no
+    /// listing gave is refused with `OPTICAL_CURSOR_INVALID`.
+    async fn optical_imports(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "How many imports to list: 50 when omitted, at most 200.")] first: Option<
+            i32,
+        >,
+        #[graphql(desc = "The `endCursor` of the page before.")] after: Option<String>,
+        #[graphql(desc = "Only imports in this state; every state when omitted.")] state: Option<
+            OpticalImportStateValue,
+        >,
+    ) -> GqlResult<OpticalImportConnectionPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let filter = scryer_application::optical::OpticalImportsFilter {
+            state: state.map(Into::into),
+        };
+        app.optical_imports(
+            &actor,
+            first.map(|first| usize::try_from(first).unwrap_or(0)),
+            after.as_deref(),
+            &filter,
+        )
+        .await
+        .map(Into::into)
+        .map_err(to_gql_error)
+    }
+
+    /// The titles of an import's disc to pick from, from its navigation
+    /// files, or from the read once it is ready. Refused with
+    /// `OPTICAL_IMPORT_NOT_READY` before the disc is inspected.
+    async fn optical_disc_titles(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+        #[graphql(desc = "How many titles to list; every listed title when omitted.")]
+        first: Option<i32>,
+        #[graphql(desc = "The `endCursor` of the page before.")] after: Option<String>,
+    ) -> GqlResult<OpticalDiscTitleConnectionPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.optical_disc_titles(
+            &actor,
+            import_id.as_str(),
+            first.map(|first| usize::try_from(first).unwrap_or(0)),
+            after.as_deref(),
+        )
+        .await
+        .map(Into::into)
+        .map_err(to_gql_error)
+    }
 }
 
 #[derive(Default)]
@@ -267,6 +342,39 @@ impl OpticalMutations {
         app.start_optical_import(&actor, import_id.as_str(), title_id.as_str())
             .await
             .map(ID)
+            .map_err(to_gql_error)
+    }
+
+    /// Cancel an optical import: its read ends, it closes cancelled and its
+    /// copy is removed. Cancelling a cancelled import returns it as it is;
+    /// a completed or expired one is refused with `OPTICAL_IMPORT_ENDED`.
+    async fn cancel_optical_import(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] id: ID,
+    ) -> GqlResult<OpticalImportPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.cancel_optical_import(&actor, id.as_str())
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Open a drive's tray and return true once the worker says it opened.
+    /// While an import is open on the drive only its owner or an
+    /// administrator may, and no one while the disc is inspected or read
+    /// (`OPTICAL_DRIVE_BUSY`). Refusals carry `driveId`.
+    async fn eject_optical_disc(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The drive, as `opticalDrives` names it.")] drive_id: ID,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.eject_optical_disc(&actor, drive_id.as_str())
+            .await
+            .map(|()| true)
             .map_err(to_gql_error)
     }
 }

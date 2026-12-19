@@ -26080,6 +26080,29 @@ type MutationRoot {
 		titleId: ID!
 	): ID!
 	"""
+	Cancel an optical import: its read ends, it closes cancelled and its
+	copy is removed. Cancelling a cancelled import returns it as it is;
+	a completed or expired one is refused with `OPTICAL_IMPORT_ENDED`.
+	"""
+	cancelOpticalImport(
+		"""
+		The optical import.
+		"""
+		id: ID!
+	): OpticalImport!
+	"""
+	Open a drive's tray and return true once the worker says it opened.
+	While an import is open on the drive only its owner or an
+	administrator may, and no one while the disc is inspected or read
+	(`OPTICAL_DRIVE_BUSY`). Refusals carry `driveId`.
+	"""
+	ejectOpticalDisc(
+		"""
+		The drive, as `opticalDrives` names it.
+		"""
+		driveId: ID!
+	): Boolean!
+	"""
 	Checks and saves the single sign-on provider. The provider's discovery document and keys must load. A new issuer removes every account link and the memberships the provider set, and is refused when that would leave no administrator. Requires the manage-users and manage-permissions permissions.
 	"""
 	saveOidcProvider(
@@ -27094,6 +27117,55 @@ enum OpticalDiscFormat {
 }
 
 """
+A page of the titles an operator picks from on an inspected disc.
+"""
+type OpticalDiscTitleConnection {
+	"""
+	Why automatic selection holds the disc, as an import reason code;
+	null when the disc names its film on its own.
+	"""
+	holdReasonCode: String
+	"""
+	The title automatic selection chooses; null when it holds.
+	"""
+	automaticTitleId: String
+	"""
+	How many titles the disc has, listed or not.
+	"""
+	titleCount: Int!
+	"""
+	The listed titles of this page, longest first.
+	"""
+	titles: [ManualImportDiscFolderTitlePayload!]!
+	"""
+	The cursor to pass as `after` for the next page.
+	"""
+	endCursor: String
+	"""
+	Whether another page follows.
+	"""
+	hasNextPage: Boolean!
+}
+
+"""
+The kind of disc an import holds.
+"""
+enum OpticalDiscType {
+	"""
+	Blu-ray.
+	"""
+	BLU_RAY
+	"""
+	UHD Blu-ray.
+	"""
+	UHD
+	"""
+	DVD.
+	"""
+	DVD
+}
+
+"""
 An optical drive on a connected transcode worker. Holds no device path.
 """
 type OpticalDrive {
@@ -27159,6 +27231,222 @@ enum OpticalDriveState {
 	A state this Scryer does not know.
 	"""
 	UNKNOWN
+}
+
+"""
+An optical import: a disc inspected in a drive, its read, and where it
+stands. Carries no selection.
+"""
+type OpticalImport {
+	"""
+	Identifies the import to the queries and mutations; not for display.
+	"""
+	id: ID!
+	"""
+	The drive the disc is in, as `opticalDrives` names it; not for
+	display.
+	"""
+	driveId: ID!
+	"""
+	The worker the drive is attached to; not for display.
+	"""
+	workerId: ID!
+	"""
+	The disc's label, when it has one.
+	"""
+	discLabel: String
+	"""
+	The kind of disc; null until it is inspected.
+	"""
+	discType: OpticalDiscType
+	"""
+	Whether the import is still live.
+	"""
+	state: OpticalImportState!
+	"""
+	Where the read stands.
+	"""
+	readPhase: OpticalReadPhase!
+	"""
+	Whether the titles to import are confirmed.
+	"""
+	selectionPhase: OpticalSelectionPhase!
+	"""
+	How many times the read was started.
+	"""
+	attempt: Int!
+	"""
+	Why the import needs attention, as an `OPTICAL_*` code; null when it
+	needs none.
+	"""
+	attentionCode: String
+	"""
+	The facts beside `attentionCode`, as an object of fact name to a
+	string or a list of strings; null when there are none.
+	"""
+	attentionFacts: JSON
+	"""
+	The reader of the current or last read; null before one ran.
+	"""
+	readerKind: OpticalReaderKind
+	"""
+	The readers the read tried, in order.
+	"""
+	readersTried: [OpticalReaderTried!]!
+	"""
+	The disc's size in bytes; 0 while it is unknown.
+	"""
+	totalBytes: Long!
+	"""
+	Bytes read so far.
+	"""
+	receivedBytes: Long!
+	"""
+	The library title the read was started for; null until it starts.
+	"""
+	titleId: ID
+	"""
+	When the disc's copy is removed if nothing changes.
+	"""
+	expiresAt: DateTime!
+	"""
+	When the disc was first inspected.
+	"""
+	createdAt: DateTime!
+	"""
+	When the import last changed.
+	"""
+	updatedAt: DateTime!
+}
+
+"""
+A page of optical imports, newest first.
+"""
+type OpticalImportConnection {
+	"""
+	The imports of this page.
+	"""
+	items: [OpticalImport!]!
+	"""
+	The cursor to pass as `after` for the next page; null when the page
+	is empty.
+	"""
+	endCursor: String
+	"""
+	Whether another page follows.
+	"""
+	hasNextPage: Boolean!
+}
+
+"""
+Whether an optical import is still live.
+"""
+enum OpticalImportState {
+	"""
+	The import is inspected, read or waits for its titles to be picked.
+	"""
+	OPEN
+	"""
+	Every picked title was imported.
+	"""
+	COMPLETED
+	"""
+	Someone cancelled it.
+	"""
+	CANCELLED
+	"""
+	Its copy was idle for too long and was removed.
+	"""
+	EXPIRED
+	"""
+	It ended on a failure.
+	"""
+	FAILED
+}
+
+"""
+Where the disc's read stands.
+"""
+enum OpticalReadPhase {
+	"""
+	Inspected; no read was started.
+	"""
+	NONE
+	"""
+	The disc's navigation files are being read.
+	"""
+	NAVIGATING
+	"""
+	Reading the navigation files failed.
+	"""
+	NAVIGATION_FAILED
+	"""
+	The read waits for its turn.
+	"""
+	QUEUED
+	"""
+	The disc is being read.
+	"""
+	READING
+	"""
+	The read waits for the disc to be put back.
+	"""
+	HELD_FOR_DISC
+	"""
+	The read waits for its worker to connect.
+	"""
+	WAITING_FOR_WORKER
+	"""
+	The disc is read into Scryer's scratch.
+	"""
+	READY
+	"""
+	The read failed.
+	"""
+	FAILED
+}
+
+"""
+A program that reads a disc's streams.
+"""
+enum OpticalReaderKind {
+	"""
+	FreeMKV.
+	"""
+	FREE_MKV
+	"""
+	MakeMKV.
+	"""
+	MAKE_MKV
+}
+
+"""
+One reader a read tried, and how it ended.
+"""
+type OpticalReaderTried {
+	"""
+	The reader.
+	"""
+	reader: OpticalReaderKind!
+	"""
+	The code it ended with; null while it runs or when its files were
+	used.
+	"""
+	endCode: String
+}
+
+"""
+Whether the titles to import are confirmed.
+"""
+enum OpticalSelectionPhase {
+	"""
+	No titles are confirmed yet.
+	"""
+	AWAITING
+	"""
+	The titles to import are confirmed.
+	"""
+	CONFIRMED
 }
 
 """
@@ -32379,6 +32667,55 @@ type QueryRoot {
 	on `transcodeWorkersChanged`.
 	"""
 	opticalDrives: [OpticalDrive!]!
+	"""
+	One optical import. Before its read starts it is visible to anyone
+	who may resolve imports in some library; after, only in its title's
+	library. Refused with `OPTICAL_IMPORT_NOT_FOUND` otherwise. Changes
+	ride on `opticalImportChanged`.
+	"""
+	opticalImport(
+		"""
+		The optical import.
+		"""
+		id: ID!
+	): OpticalImport!
+	"""
+	The optical imports the caller may see, newest first. A cursor no
+	listing gave is refused with `OPTICAL_CURSOR_INVALID`.
+	"""
+	opticalImports(
+		"""
+		How many imports to list: 50 when omitted, at most 200.
+		"""
+		first: Int,
+		"""
+		The `endCursor` of the page before.
+		"""
+		after: String,
+		"""
+		Only imports in this state; every state when omitted.
+		"""
+		state: OpticalImportState
+	): OpticalImportConnection!
+	"""
+	The titles of an import's disc to pick from, from its navigation
+	files, or from the read once it is ready. Refused with
+	`OPTICAL_IMPORT_NOT_READY` before the disc is inspected.
+	"""
+	opticalDiscTitles(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		How many titles to list; every listed title when omitted.
+		"""
+		first: Int,
+		"""
+		The `endCursor` of the page before.
+		"""
+		after: String
+	): OpticalDiscTitleConnection!
 	"""
 	Whether the sign-in page offers single sign-on, and under which name. Null when it is not set up or turned off.
 	"""

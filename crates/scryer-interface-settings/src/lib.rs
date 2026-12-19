@@ -1,6 +1,7 @@
 mod indexer_clients;
 mod mutation;
 mod optical;
+mod optical_imports;
 mod single_sign_on;
 mod transcode_executors;
 mod transcode_jobs;
