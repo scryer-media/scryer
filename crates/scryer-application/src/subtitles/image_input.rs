@@ -76,8 +76,14 @@ impl ImageSubtitleCodec {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImageSubtitleSource {
     /// Subtitle track number `ordinal` of a Matroska video (counting only
-    /// subtitle tracks, from 0).
-    Embedded { video: PathBuf, ordinal: usize },
+    /// subtitle tracks, from 0). `expected_bytes` is the video's size when
+    /// its tracks were catalogued: a video of another size is refused before
+    /// it is read, because the ordinal names a track of the catalogued file.
+    Embedded {
+        video: PathBuf,
+        ordinal: usize,
+        expected_bytes: Option<u64>,
+    },
     /// A `.sup` file.
     Sup { path: PathBuf },
     /// An `.idx` and `.sub` pair, and the VobSub stream index in it.
@@ -113,7 +119,11 @@ pub fn stage_image_input_blocking(source: &ImageSubtitleSource) -> AppResult<Sta
         ))
     })?;
     match source {
-        ImageSubtitleSource::Embedded { video, ordinal } => stage_embedded(dir, video, *ordinal),
+        ImageSubtitleSource::Embedded {
+            video,
+            ordinal,
+            expected_bytes,
+        } => stage_embedded(dir, video, *ordinal, *expected_bytes),
         ImageSubtitleSource::Sup { path } => stage_sup(dir, path),
         ImageSubtitleSource::IdxSub { idx, sub, stream } => stage_idx_sub(dir, idx, sub, *stream),
     }
@@ -197,9 +207,28 @@ fn write_header(dir: &ScratchDir, header: &[u8]) -> AppResult<(PathBuf, u64)> {
     Ok((path, bytes))
 }
 
-fn stage_embedded(dir: ScratchDir, video: &Path, ordinal: usize) -> AppResult<StagedImageInput> {
+fn changed_since_scan() -> AppError {
+    AppError::validation_refused(
+        reasons::GENERATE_SOURCE_INVALID,
+        "the video is not the file that was last scanned; scan it again, then choose the track",
+    )
+}
+
+fn stage_embedded(
+    dir: ScratchDir,
+    video: &Path,
+    ordinal: usize,
+    expected_bytes: Option<u64>,
+) -> AppResult<StagedImageInput> {
     use scryer_matroska_join::{ImageCodec, ImageTrackError};
     let file = open_read(video)?;
+    // Asked of the open file, so it costs no second look at the path.
+    if let Some(expected) = expected_bytes {
+        let actual = file.metadata().map_err(unreadable)?.len();
+        if actual != expected {
+            return Err(changed_since_scan());
+        }
+    }
     let stream_path = dir.path().join(STREAM);
     let mut writer = StagedWriter::create(&stream_path)?;
     let read = scryer_matroska_join::image_track_stage(
@@ -835,6 +864,46 @@ timestamp: 00:02:00:000, filepos: 000000800\n";
             depacketise_sub(&sub[..], 0, None, u64::MAX, &mut out).unwrap(),
             1
         );
+    }
+
+    #[test]
+    fn an_embedded_track_is_read_only_from_the_video_that_was_catalogued() {
+        use scryer_matroska_join::synth::{SynthFile, SynthPacket, SynthTrack};
+        let mut pgs = SynthTrack::subtitles(1, 10);
+        pgs.codec_id = "S_HDMV/PGS".into();
+        let synth = SynthFile {
+            scale: 1_000_000,
+            tracks: vec![pgs],
+            ..SynthFile::default()
+        };
+        let segment = [0x80u8, 0, 0];
+        let bytes = synth.to_bytes(&[SynthPacket::simple(1, 1_000, true, segment.to_vec())]);
+        let fixtures = tempfile::tempdir().unwrap();
+        let video = fixtures.path().join("Synthetic Film.mkv");
+        std::fs::write(&video, &bytes).unwrap();
+        let source = |expected_bytes| ImageSubtitleSource::Embedded {
+            video: video.clone(),
+            ordinal: 0,
+            expected_bytes,
+        };
+
+        for expected in [None, Some(bytes.len() as u64)] {
+            let staged = stage_image_input_blocking(&source(expected)).unwrap();
+            assert_eq!(staged.codec, ImageSubtitleCodec::Pgs);
+            assert_eq!(staged.packets, 1);
+            let mut want = b"PG".to_vec();
+            want.extend_from_slice(&90_000u32.to_be_bytes());
+            want.extend_from_slice(&0u32.to_be_bytes());
+            want.extend_from_slice(&segment);
+            assert_eq!(std::fs::read(&staged.stream_path).unwrap(), want);
+        }
+
+        let error = stage_image_input_blocking(&source(Some(bytes.len() as u64 + 1))).unwrap_err();
+        assert_eq!(
+            error.validation_reason(),
+            Some(reasons::GENERATE_SOURCE_INVALID)
+        );
+        assert_eq!(std::fs::read(&video).unwrap(), bytes);
     }
 
     #[test]
