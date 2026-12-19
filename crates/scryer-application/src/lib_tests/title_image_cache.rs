@@ -14,7 +14,7 @@ impl GatedJpegCache {
             pending: Mutex::new(Vec::from_fn(8, |i| ImageProxyCacheEntryRecord {
                 token: format!("{i:064}"),
                 variant: "w250".into(),
-                content_type: "image/jpeg".into(),
+                content_type: crate::ImageFormat::Jpeg,
                 byte_size: 100,
                 upstream_etag: None,
                 upstream_last_modified: None,

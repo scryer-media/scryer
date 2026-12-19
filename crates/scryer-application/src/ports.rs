@@ -4755,6 +4755,8 @@ pub trait TitleImageRepository: Send + Sync {
     }
 }
 
+/// A kind of image the proxy serves. Its code is stored with each source and
+/// is part of the source's token.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ImageProxyKind {
     Poster,
@@ -4764,6 +4766,9 @@ pub enum ImageProxyKind {
 }
 
 impl ImageProxyKind {
+    pub const ALL: [Self; 4] = [Self::Poster, Self::Fanart, Self::EpisodeStill, Self::Person];
+
+    /// The kind's stored code.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Poster => "poster",
@@ -4772,15 +4777,104 @@ impl ImageProxyKind {
             Self::Person => "person",
         }
     }
+
+    /// The kind a stored code names; `None` for a code this version does not
+    /// know.
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.as_str() == code)
+    }
+
+    /// The shape of the placeholder shown when the image is missing.
+    pub fn fallback_class(self) -> ImageProxyFallbackClass {
+        match self {
+            Self::Poster | Self::Person => ImageProxyFallbackClass::Portrait,
+            Self::Fanart | Self::EpisodeStill => ImageProxyFallbackClass::Landscape,
+        }
+    }
+}
+
+/// The shape of a missing image's placeholder, which follows from its kind.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ImageProxyFallbackClass {
+    Portrait,
+    Landscape,
+}
+
+impl ImageProxyFallbackClass {
+    /// The class's stored code.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Portrait => "portrait",
+            Self::Landscape => "landscape",
+        }
+    }
+}
+
+/// What an image source belongs to. Its code is stored with each source and
+/// is part of the source's token, so a code never changes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub enum ImageProxyOwnerType {
+    /// A title in the library.
+    Title,
+    /// An episode in the library.
+    Episode,
+    /// A movie entity, for its credits.
+    Movie,
+    /// A discovery item not yet in the library.
+    Discovery,
+    /// A media request.
+    MediaRequest,
+    /// A metadata search result.
+    MetadataSearch,
+    /// A movie looked up in metadata.
+    MetadataMovie,
+    /// A series looked up in metadata.
+    MetadataSeries,
+    /// An episode of a series looked up in metadata.
+    MetadataEpisode,
+}
+
+impl ImageProxyOwnerType {
+    pub const ALL: [Self; 9] = [
+        Self::Title,
+        Self::Episode,
+        Self::Movie,
+        Self::Discovery,
+        Self::MediaRequest,
+        Self::MetadataSearch,
+        Self::MetadataMovie,
+        Self::MetadataSeries,
+        Self::MetadataEpisode,
+    ];
+
+    /// The owner type's stored code.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Title => "title",
+            Self::Episode => "episode",
+            Self::Movie => "movie",
+            Self::Discovery => "discovery",
+            Self::MediaRequest => "media_request",
+            Self::MetadataSearch => "metadata_search",
+            Self::MetadataMovie => "metadata_movie",
+            Self::MetadataSeries => "metadata_series",
+            Self::MetadataEpisode => "metadata_episode",
+        }
+    }
+
+    /// The owner type a stored code names; `None` for a code this version
+    /// does not know.
+    pub fn from_code(code: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|owner| owner.as_str() == code)
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ImageProxyRegistration {
     pub upstream_url: Option<String>,
-    pub owner_type: Option<String>,
+    pub owner_type: Option<ImageProxyOwnerType>,
     pub owner_id: Option<String>,
     pub image_kind: ImageProxyKind,
-    pub fallback_class: String,
     pub default_variant: String,
 }
 
@@ -4788,10 +4882,9 @@ pub struct ImageProxyRegistration {
 pub struct ImageProxySourceRecord {
     pub token: String,
     pub upstream_url: Option<String>,
-    pub owner_type: Option<String>,
+    pub owner_type: Option<ImageProxyOwnerType>,
     pub owner_id: Option<String>,
-    pub image_kind: String,
-    pub fallback_class: String,
+    pub image_kind: ImageProxyKind,
     pub last_seen_at: chrono::DateTime<chrono::Utc>,
 }
 
@@ -4799,7 +4892,7 @@ pub struct ImageProxySourceRecord {
 pub struct ImageProxyCacheEntryRecord {
     pub token: String,
     pub variant: String,
-    pub content_type: String,
+    pub content_type: crate::ImageFormat,
     pub byte_size: i64,
     pub upstream_etag: Option<String>,
     pub upstream_last_modified: Option<String>,

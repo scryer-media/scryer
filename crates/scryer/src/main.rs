@@ -3092,7 +3092,7 @@ fn image_proxy_response(headers: &HeaderMap, blob: Option<ImageProxyBlob>) -> Re
     let body_len = blob.bytes.len();
     let mut response = blob.bytes.into_response();
     let headers = response.headers_mut();
-    if let Ok(value) = HeaderValue::from_str(&blob.content_type) {
+    if let Ok(value) = HeaderValue::from_str(blob.content_type.content_type()) {
         headers.insert(header::CONTENT_TYPE, value);
     }
     if let Ok(value) = HeaderValue::from_str(&body_len.to_string()) {
@@ -5748,7 +5748,7 @@ mod tests {
     #[tokio::test]
     async fn media_image_real_bytes_preserve_headers_and_conditional_requests() {
         let blob = ImageProxyBlob {
-            content_type: "image/jpeg".to_string(),
+            content_type: scryer_application::ImageFormat::Jpeg,
             etag: "\"blake3:image\"".to_string(),
             bytes: vec![1, 2, 3],
         };

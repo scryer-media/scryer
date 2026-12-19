@@ -10,7 +10,7 @@ use scryer_application::{
     AppError, ExternalImportArrSourceKind as AppArrSourceKind, ExternalImportMonitorWarmupStatus,
     ExternalImportSetupSecretDraft as AppExternalImportSetupSecretDraft,
     ExternalImportSetupSecretDraftStatus, ExternalImportSetupSecretInstanceKind,
-    ExternalImportSetupSecretOverrideDraft, ImageProxyKind, JwtSessionScope,
+    ExternalImportSetupSecretOverrideDraft, ImageProxyKind, ImageProxyOwnerType, JwtSessionScope,
     OAuthAuthorizationSource, RenamePlan, RenameWriteAction, RulePackRegistryEntry,
     RuntimePathStyle, SCRYER_VERSION, SortDirection, TitleCatalogSort, TitleCatalogSortKey,
     TitleHistoryFilter, is_supported_title_history_event_type, supported_title_history_event_types,
@@ -75,7 +75,7 @@ fn from_metadata_search_item(
         .and_then(|url| {
             app.media_image_url(
                 Some(url),
-                Some("metadata_search"),
+                Some(ImageProxyOwnerType::MetadataSearch),
                 Some(&owner_id),
                 ImageProxyKind::Poster,
                 "w250",
