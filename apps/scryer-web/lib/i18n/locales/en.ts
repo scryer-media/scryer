@@ -7572,6 +7572,10 @@ const en: LocaleDictionary = {
     "Adding a part of the disc's film to the movie file failed. The disc was left as it was.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "The disc's film has Dolby Vision that could not be carried into the movie file: its layers could not be joined, or the transcode profile converts only the audio. No movie file was made. The disc was left as it was.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "A part of the DVD's title holds no video, so no file was made. The disc was left as it was.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "None of the DVD title's audio tracks is in its video files, so no file was made. The disc was left as it was.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "This file's Dolby Vision cannot be carried into this encode. Dolby Vision profiles 7 and 8 in HEVC can be carried into AV1 or HEVC, and profile 5 only into HEVC. Choose a transcode profile that keeps HDR and drops Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

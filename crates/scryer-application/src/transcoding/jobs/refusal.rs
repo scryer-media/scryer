@@ -200,6 +200,14 @@ pub const DISC_APPEND_FAILED: &str = "TRANSCODE_JOB_DISC_APPEND_FAILED";
 /// that may drop the enhancement layer's configuration. Nothing is written
 /// without it; the job is not run again.
 pub const DISC_DOLBY_VISION_NOT_CARRIED: &str = "TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED";
+/// A play item of a DVD title carries no video: its video objects hold no
+/// picture stream to copy. The `discItem` fact names the item. The job is
+/// not run again.
+pub const DISC_VIDEO_NOT_CARRIED: &str = "TRANSCODE_JOB_DISC_VIDEO_NOT_CARRIED";
+/// A DVD title's IFO names audio tracks, and no play item's video objects
+/// carry any of them, so the title would be written without sound. The job
+/// is not run again.
+pub const DISC_AUDIO_NOT_CARRIED: &str = "TRANSCODE_JOB_DISC_AUDIO_NOT_CARRIED";
 /// The source has Dolby Vision that an encode cannot carry: a profile or
 /// base layer other than an HDR10, HLG or SDR compatible one (profile 7 or
 /// 8 HEVC), or one whose colour tags do not say which, or profile 5 for an
@@ -344,6 +352,8 @@ pub const ALL: &[&str] = &[
     DISC_SOURCE_CHANGED,
     DISC_APPEND_FAILED,
     DISC_DOLBY_VISION_NOT_CARRIED,
+    DISC_VIDEO_NOT_CARRIED,
+    DISC_AUDIO_NOT_CARRIED,
     DOLBY_VISION_SOURCE_UNSUPPORTED,
     DOLBY_VISION_SETTING_UNSUPPORTED,
     DOLBY_VISION_LOST,

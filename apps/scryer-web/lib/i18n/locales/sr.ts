@@ -7710,6 +7710,10 @@ const sr: LocaleDictionary = {
     "Додавање дела филма са диска у датотеку филма није успело. Диск је остао какав је био.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Филм са диска има Dolby Vision који није могао да се пренесе у датотеку филма: његови слојеви нису могли да се споје или профил транскодирања претвара само звук. Датотека филма није направљена. Диск је остао какав је био.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "Део наслова DVD-а не садржи видео, па датотека није направљена. Диск је остављен какав је био.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Ниједна аудио нумера наслова DVD-а није у његовим видео датотекама, па датотека није направљена. Диск је остављен какав је био.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Dolby Vision ове датотеке не може да се пренесе у ово кодирање. Dolby Vision профили 7 и 8 у HEVC-у могу да се пренесу у AV1 или HEVC, а профил 5 само у HEVC. Изаберите профил транскодирања који задржава HDR и одбацује Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

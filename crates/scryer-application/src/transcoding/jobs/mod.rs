@@ -1048,6 +1048,10 @@ pub struct DiscAppendRequest {
     /// The piece; `None` when no piece of the item is held, which is
     /// right only when the title's file already holds the item.
     pub piece: Option<PathBuf>,
+    /// A DVD title's pieces, one per play item in order, appended together
+    /// once every item is copied; empty for a Blu-ray title, which adds
+    /// [`Self::piece`] alone.
+    pub title_pieces: Vec<PathBuf>,
     /// The title's file in Scryer's scratch; created when missing.
     pub output: PathBuf,
     /// The file's progress record beside it; created when missing.

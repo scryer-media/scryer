@@ -1192,6 +1192,7 @@ fn disc_job(id: &str, import_id: &str, minute: u32) -> TranscodeJob {
                 RemuxTrack::Copy { stream_id: 0x1011 },
                 RemuxTrack::Truehd { stream_id: 0x1100 },
             ],
+            carried: None,
         }],
         chapters: vec![DiscChapter {
             at_45k: 0,

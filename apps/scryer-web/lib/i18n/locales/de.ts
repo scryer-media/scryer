@@ -8054,6 +8054,10 @@ const de: LocaleDictionary = {
     "Das Anfügen eines Teils des Films der Disc an die Filmdatei ist fehlgeschlagen. Die Disc blieb unverändert.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Der Film der Disc hat Dolby Vision, das nicht in die Filmdatei übernommen werden konnte: Seine Ebenen ließen sich nicht zusammenführen, oder das Transkodierungsprofil wandelt nur das Audio um. Es wurde keine Filmdatei erstellt. Die Disc blieb unverändert.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "Ein Teil des DVD-Titels enthält kein Video, daher wurde keine Datei erstellt. Die Disc blieb unverändert.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Keine der Tonspuren des DVD-Titels ist in seinen Videodateien enthalten, daher wurde keine Datei erstellt. Die Disc blieb unverändert.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Das Dolby Vision dieser Datei kann nicht in diese Kodierung übernommen werden. Die Dolby-Vision-Profile 7 und 8 in HEVC lassen sich in AV1 oder HEVC übernehmen, Profil 5 nur in HEVC. Wählen Sie ein Transkodierungsprofil, das HDR behält und Dolby Vision verwirft.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

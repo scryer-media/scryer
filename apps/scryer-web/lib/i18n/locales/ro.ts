@@ -7853,6 +7853,10 @@ const ro: LocaleDictionary = {
     "Adăugarea unei părți a filmului de pe disc în fișierul film a eșuat. Discul a rămas neschimbat.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Filmul de pe disc are Dolby Vision care nu a putut fi transferat în fișierul film: straturile lui nu au putut fi unite sau profilul de transcodare convertește doar audio. Nu s-a creat niciun fișier film. Discul a rămas neschimbat.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "O parte a titlului DVD-ului nu conține video, așa că nu a fost creat niciun fișier. Discul a fost lăsat așa cum era.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Niciuna dintre pistele audio ale titlului DVD-ului nu se află în fișierele sale video, așa că nu a fost creat niciun fișier. Discul a fost lăsat așa cum era.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Dolby Vision din acest fișier nu poate fi transferat în această codificare. Profilurile Dolby Vision 7 și 8 din HEVC pot fi transferate în AV1 sau HEVC, iar profilul 5 doar în HEVC. Alege un profil de transcodare care păstrează HDR și renunță la Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

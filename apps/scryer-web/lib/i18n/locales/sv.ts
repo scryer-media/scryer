@@ -7705,6 +7705,10 @@ const sv: LocaleDictionary = {
     "Det gick inte att lägga till en del av skivans film i filmfilen. Skivan lämnades som den var.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Skivans film har Dolby Vision som inte kunde föras över till filmfilen: dess lager kunde inte fogas ihop, eller så konverterar omkodningsprofilen bara ljudet. Ingen filmfil skapades. Skivan lämnades som den var.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "En del av dvd:ns titel innehåller ingen video, så ingen fil skapades. Skivan lämnades som den var.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Inget av dvd-titelns ljudspår finns i dess videofiler, så ingen fil skapades. Skivan lämnades som den var.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Den här filens Dolby Vision kan inte föras över till den här kodningen. Dolby Vision-profil 7 och 8 i HEVC kan föras över till AV1 eller HEVC, och profil 5 bara till HEVC. Välj en omkodningsprofil som behåller HDR och tar bort Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

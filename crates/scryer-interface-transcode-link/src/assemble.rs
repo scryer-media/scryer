@@ -13,7 +13,7 @@ use std::path::PathBuf;
 
 use async_trait::async_trait;
 use scryer_application::disk::{Disk, Open};
-use scryer_application::transcoding::jobs::disc::{DiscRemux, DiscTrackKind};
+use scryer_application::transcoding::jobs::disc::{DiscItem, DiscRemux, DiscTrackKind};
 use scryer_application::transcoding::jobs::output_check::{
     CHECK_CONTENT, EdgeFormat, OutputTrackTiming, SourceEdges, TrackMismatch, Verdict,
 };
@@ -38,8 +38,8 @@ use scryer_matroska_join::{
     AppendPlan, Appender, Boundary, ChapterMark, Connection, CopyCheck, DolbyVisionLayers,
     EdgeLimits, InputSource, JoinError, JoinJob, JoinLimits, JoinReport, MetadataInput,
     OutputTrack, PlayItem, RangeSource, SeamTolerance, ServedCopy, ServedOutcome, SidePiece,
-    Ticks45k, TrackContinuation, join_checking_copies, join_without_digests, piece_tracks,
-    segment_span, side_piece_ends,
+    Ticks45k, TrackContinuation, append_all_layered, join_checking_copies, join_without_digests,
+    piece_tracks, segment_span, side_piece_ends,
 };
 
 /// The codec of the AC-3 core a TrueHD track's copy writes after it.
@@ -243,20 +243,61 @@ fn dolby_vision_layers(disc: &DiscRemux) -> Result<Option<DolbyVisionLayers>, Di
 /// The Matroska codec id of DVD subpictures.
 const VOBSUB_CODEC_ID: &str = "S_VOBSUB";
 
+/// The title's tracks the file is written with: for a DVD title whose items
+/// are copied, each track some item's piece carries, by its stream id; a
+/// track no item carries is left out of the file. Every track otherwise.
+fn written_tracks(disc: &DiscRemux) -> Vec<usize> {
+    (0..disc.tracks.len())
+        .filter(|&track| {
+            disc.items.iter().all(|item| item.carried.is_none())
+                || disc
+                    .items
+                    .iter()
+                    .any(|item| piece_number(item, track).is_some())
+        })
+        .collect()
+}
+
+/// The TrackNumber in a DVD item's piece of title track `track`: the
+/// streams the item carries are written in output order, from 1. `None`
+/// when the item does not carry it.
+fn piece_number(item: &DiscItem, track: usize) -> Option<u64> {
+    let carried = item.carried.as_deref()?;
+    let id = item.tracks.get(track)?.stream_id();
+    if !carried.contains(&id) {
+        return None;
+    }
+    let before = item.tracks[..track]
+        .iter()
+        .filter(|earlier| carried.contains(&earlier.stream_id()))
+        .count();
+    Some(before as u64 + 1)
+}
+
 /// The appender's plan for a disc title. Each piece numbers its tracks from
 /// 1 in output order, as the copy pass writes them; a title track is the
 /// first stream its copy gives, so a TrueHD track's AC-3 core is left out.
+/// A DVD item's piece holds only the tracks it carries, so each output
+/// track is found in it by stream id, and is absent from it when the item
+/// does not carry it.
 fn append_plan(disc: &DiscRemux) -> Result<AppendPlan, DiscAppendFailure> {
+    let written = written_tracks(disc);
     let items = disc
         .items
         .iter()
         .enumerate()
         .map(|(index, item)| {
-            let tracks = item_layout(disc, index)?
-                .iter()
-                .take(disc.tracks.len())
-                .map(|outputs| Some(u64::from(outputs.start) + 1))
-                .collect();
+            let tracks = match item.carried {
+                Some(_) => written
+                    .iter()
+                    .map(|&track| piece_number(item, track))
+                    .collect(),
+                None => item_layout(disc, index)?
+                    .iter()
+                    .take(disc.tracks.len())
+                    .map(|outputs| Some(u64::from(outputs.start) + 1))
+                    .collect(),
+            };
             let connection = match index {
                 0 => Some(Connection::Cut),
                 _ => Connection::from_condition(item.connection),
@@ -281,9 +322,9 @@ fn append_plan(disc: &DiscRemux) -> Result<AppendPlan, DiscAppendFailure> {
         .collect::<Result<Vec<_>, DiscAppendFailure>>()?;
     Ok(AppendPlan {
         items,
-        tracks: disc
-            .tracks
+        tracks: written
             .iter()
+            .map(|&track| &disc.tracks[track])
             .map(|track| OutputTrack {
                 language: track.language.clone().unwrap_or_else(|| "und".to_string()),
                 // A DVD's subpictures take their colours from the title's
@@ -303,7 +344,9 @@ fn append_plan(disc: &DiscRemux) -> Result<AppendPlan, DiscAppendFailure> {
                 name: chapter.name.clone(),
             })
             .collect(),
-        forced_subtitle: disc.forced_subtitle.map(|index| index as usize),
+        forced_subtitle: disc
+            .forced_subtitle
+            .and_then(|index| written.iter().position(|&track| track == index as usize)),
         title: None,
         tolerance: SeamTolerance::default(),
         limits: JoinLimits::default(),
@@ -319,10 +362,17 @@ fn check_piece_tracks(
     item: usize,
     piece: &DiskInput,
 ) -> Result<(), DiscAppendFailure> {
-    let layout = item_layout(disc, item)?;
     let mut found =
         piece_tracks(piece, &JoinLimits::default()).map_err(|error| join_failure(&error))?;
     found.sort_by_key(|track| track.number);
+    if let Some(copied) = disc
+        .items
+        .get(item)
+        .filter(|copied| copied.carried.is_some())
+    {
+        return check_dvd_piece_tracks(disc, copied, &found);
+    }
+    let layout = item_layout(disc, item)?;
     let streams = layout.last().map_or(0, |outputs| outputs.end as usize);
     if found.len() != streams {
         return Err(append_failure(
@@ -363,6 +413,45 @@ fn check_piece_tracks(
     Ok(())
 }
 
+/// [`check_piece_tracks`] for a DVD item's piece: it holds the title tracks
+/// the item carries, in output order, each with the codec the title writes
+/// in its place, and nothing else.
+fn check_dvd_piece_tracks(
+    disc: &DiscRemux,
+    item: &DiscItem,
+    found: &[scryer_matroska_join::PieceTrack],
+) -> Result<(), DiscAppendFailure> {
+    let wanted: Vec<&str> = (0..disc.tracks.len())
+        .filter(|&track| piece_number(item, track).is_some())
+        .map(|track| disc.tracks[track].codec_id.as_str())
+        .collect();
+    if found.len() != wanted.len() {
+        return Err(append_failure(
+            TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
+            None,
+            format!(
+                "the piece has {} tracks; the item carries {}",
+                found.len(),
+                wanted.len()
+            ),
+        ));
+    }
+    for (index, (piece_track, codec)) in found.iter().zip(wanted).enumerate() {
+        if piece_track.codec_id != codec {
+            let number = index as u32 + 1;
+            return Err(append_failure(
+                TRANSCODE_JOIN_APPEND_TRACK_MISMATCH,
+                Some(number),
+                format!(
+                    "track {number} is {}; the copy writes {codec}",
+                    piece_track.codec_id
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Open a working file of the title for reading and writing, creating it
 /// when it is missing and keeping what it holds.
 fn working_file(path: &std::path::Path, what: &str) -> Result<File, DiscAppendFailure> {
@@ -383,6 +472,32 @@ fn append_disc_blocking(request: &DiscAppendRequest) -> Result<DiscAppended, Dis
     let last = plan.items.len();
     let output = working_file(&request.output, "the title's file")?;
     let record = working_file(&request.record, "the title's progress record")?;
+    if !request.title_pieces.is_empty() {
+        // A DVD title: every item's piece is in, and they are appended
+        // together from where the record says the file goes on.
+        if request.title_pieces.len() != last {
+            return Err(append_failure(
+                TRANSCODE_JOIN_APPEND_PLAN_INVALID,
+                None,
+                format!(
+                    "the title has {last} play items and {} pieces",
+                    request.title_pieces.len()
+                ),
+            ));
+        }
+        let pieces: Vec<DiskInput> = request
+            .title_pieces
+            .iter()
+            .cloned()
+            .map(DiskInput)
+            .collect();
+        for (item, piece) in pieces.iter().enumerate() {
+            check_piece_tracks(&request.disc, item, piece)?;
+        }
+        append_all_layered(plan, layers, &pieces, output, record)
+            .map_err(|error| join_failure(&error))?;
+        return title_digest(request);
+    }
     let mut appender = Appender::open_layered(plan, layers, output, record)
         .map_err(|error| join_failure(&error))?;
     let next = appender.next_item().unwrap_or(last);
@@ -415,6 +530,11 @@ fn append_disc_blocking(request: &DiscAppendRequest) -> Result<DiscAppended, Dis
         return Ok(DiscAppended::Appended { next });
     }
     appender.finish().map_err(|error| join_failure(&error))?;
+    title_digest(request)
+}
+
+/// The finished title's file, digested.
+fn title_digest(request: &DiscAppendRequest) -> Result<DiscAppended, DiscAppendFailure> {
     let file = Disk::process()
         .open_blocking(&request.output, Open::read().sequentially())
         .map_err(|error| {
@@ -1480,6 +1600,7 @@ mod tests {
                             RemuxTrack::Copy { stream_id: 0x1011 },
                             RemuxTrack::Copy { stream_id: 0x1100 },
                         ],
+                        carried: None,
                     })
                     .collect(),
                 chapters: vec![],
@@ -1592,9 +1713,173 @@ mod tests {
                 disc: disc.clone(),
                 item,
                 piece,
+                title_pieces: Vec::new(),
                 output: dir.join("title.mkv"),
                 record: dir.join("title.mkv.append"),
             }
+        }
+
+        /// A DVD title like `disc`'s, each item's copy carrying `carried`.
+        fn dvd(items: usize, carried: &[&[u32]]) -> DiscRemux {
+            use scryer_application::transcoding::jobs::disc::{DvdPicture, DvdVideoCodec};
+            let mut dvd = disc(items);
+            dvd.dvd = Some(DvdPicture {
+                video: DvdVideoCodec::Mpeg2,
+                width: 720,
+                height: 480,
+                palette: vec![0; 16],
+            });
+            for (item, carried) in dvd.items.iter_mut().zip(carried) {
+                item.carried = Some(carried.to_vec());
+            }
+            dvd
+        }
+
+        /// `piece`'s item without its audio, as a DVD cell whose video
+        /// objects carry none writes it.
+        fn video_piece(item: usize) -> Vec<u8> {
+            let (in_ms, out_ms) = ITEMS[item];
+            let packets: Vec<SynthPacket> = (0..)
+                .map(|n| in_ms - 4 * FRAME + n * FRAME)
+                .take_while(|t| *t < out_ms + 4 * FRAME)
+                .map(|t| {
+                    let key = (t - in_ms).rem_euclid(12 * FRAME) == 0;
+                    SynthPacket::simple(1, t, key, packet_bytes(1, t as u64, 24))
+                })
+                .collect();
+            let mut video = SynthTrack::video(1, 0x100 * item as u64 + 1);
+            video.default_duration_ns = Some(FRAME as u64 * 1_000_000);
+            SynthFile {
+                scale: 1_000_000,
+                tracks: vec![video],
+                ..Default::default()
+            }
+            .to_bytes(&packets)
+        }
+
+        #[test]
+        fn a_dvd_items_tracks_are_found_by_stream_id_and_a_track_no_item_carries_is_left_out() {
+            let mut title = dvd(3, &[&[0x1011, 0x1100], &[0x1011], &[0x1011, 0x1100, 0x20]]);
+            // A French subpicture track only the last item carries, and a
+            // Spanish one none does, which is forced.
+            for (pid, language) in [(0x20, "fra"), (0x21, "spa")] {
+                title.tracks.push(DiscTrack {
+                    kind: DiscTrackKind::Subtitle,
+                    pid,
+                    coding_type: 0,
+                    codec_id: VOBSUB_CODEC_ID.into(),
+                    language: Some(language.into()),
+                });
+                for item in &mut title.items {
+                    item.tracks.push(RemuxTrack::Copy {
+                        stream_id: u32::from(pid),
+                    });
+                }
+            }
+            title.forced_subtitle = Some(3);
+            let plan = append_plan(&title).expect("plan");
+            let languages: Vec<&str> = plan
+                .tracks
+                .iter()
+                .map(|track| track.language.as_str())
+                .collect();
+            assert_eq!(
+                languages,
+                ["und", "eng", "fra"],
+                "the Spanish track is left out"
+            );
+            assert_eq!(plan.items[0].tracks, vec![Some(1), Some(2), None]);
+            assert_eq!(plan.items[1].tracks, vec![Some(1), None, None]);
+            assert_eq!(plan.items[2].tracks, vec![Some(1), Some(2), Some(3)]);
+            assert_eq!(
+                plan.forced_subtitle, None,
+                "the forced track is not written"
+            );
+            title.forced_subtitle = Some(2);
+            assert_eq!(append_plan(&title).expect("plan").forced_subtitle, Some(2));
+        }
+
+        #[tokio::test]
+        async fn a_dvd_titles_pieces_append_together_with_an_item_that_carries_no_audio() {
+            let dir = scratch("dvd-title");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let title = dvd(3, &[&[0x1011, 0x1100], &[0x1011], &[0x1011, 0x1100]]);
+            let pieces: Vec<PathBuf> = (0..3)
+                .map(|item| {
+                    let bytes = match item {
+                        1 => video_piece(item),
+                        _ => piece(item, ac3(item)),
+                    };
+                    write_piece(&dir, item, &bytes)
+                })
+                .collect();
+            let before: Vec<Vec<u8>> = pieces
+                .iter()
+                .map(|path| std::fs::read(path).unwrap())
+                .collect();
+            let mut asked = request(&dir, &title, 2, None);
+            asked.title_pieces = pieces.clone();
+            let appended = MatroskaJoinAssembler
+                .append_disc(asked.clone())
+                .await
+                .expect("appended");
+            let DiscAppended::Finished(file) = appended else {
+                panic!("every piece finishes the title: {appended:?}");
+            };
+            let bytes = std::fs::read(dir.join("title.mkv")).unwrap();
+            assert_eq!(file.blake3, blake3::hash(&bytes).to_hex().to_string());
+            let packets = scryer_matroska_join::synth::read_packets(&bytes).unwrap();
+            let on = |track: u64| -> Vec<i64> {
+                packets
+                    .iter()
+                    .filter(|packet| packet.track == track)
+                    .map(|packet| packet.ts)
+                    .collect()
+            };
+            let video = on(1);
+            assert_eq!(video.len(), 100, "every item's video");
+            let audio = on(2);
+            // The second item's 1000 ms, from 2000 to 3000 ms of the title,
+            // has no audio; the audio on either side is there.
+            assert!(!audio.is_empty());
+            assert!(
+                audio.iter().all(|&ts| !(2000..3000).contains(&ts)),
+                "{audio:?}"
+            );
+            assert!(audio.iter().any(|&ts| ts < 2000) && audio.iter().any(|&ts| ts >= 3000));
+            // The pieces are only read.
+            for (path, bytes) in pieces.iter().zip(before) {
+                assert_eq!(std::fs::read(path).unwrap(), bytes);
+            }
+            // Asked again after a stop, the finished title is not appended to.
+            let again = MatroskaJoinAssembler
+                .append_disc(asked)
+                .await
+                .expect("again");
+            assert!(matches!(again, DiscAppended::Finished(_)));
+            assert_eq!(std::fs::read(dir.join("title.mkv")).unwrap(), bytes);
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+
+        #[tokio::test]
+        async fn a_dvd_piece_that_holds_a_track_its_item_did_not_carry_is_refused() {
+            let dir = scratch("dvd-extra");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let title = dvd(2, &[&[0x1011, 0x1100], &[0x1011]]);
+            let pieces = vec![
+                write_piece(&dir, 0, &piece(0, ac3(0))),
+                write_piece(&dir, 1, &piece(1, ac3(1))),
+            ];
+            let mut asked = request(&dir, &title, 1, None);
+            asked.title_pieces = pieces;
+            let refused = MatroskaJoinAssembler
+                .append_disc(asked)
+                .await
+                .expect_err("the second piece has audio its item did not carry");
+            assert_eq!(refused.fault, DiscAppendFault::Tracks);
+            std::fs::remove_dir_all(&dir).unwrap();
         }
 
         fn write_piece(dir: &std::path::Path, item: usize, bytes: &[u8]) -> PathBuf {

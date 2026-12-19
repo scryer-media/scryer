@@ -7707,6 +7707,10 @@ const nb: LocaleDictionary = {
     "Det mislyktes å legge til en del av diskens film i filmfilen. Disken ble latt være som den var.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Diskens film har Dolby Vision som ikke kunne overføres til filmfilen: lagene kunne ikke slås sammen, eller omkodingsprofilen konverterer bare lyden. Ingen filmfil ble laget. Disken ble latt være som den var.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "En del av DVD-ens tittel inneholder ingen video, så ingen fil ble laget. Platen ble latt være som den var.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Ingen av DVD-tittelens lydspor finnes i videofilene, så ingen fil ble laget. Platen ble latt være som den var.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Dolby Vision i denne filen kan ikke overføres til denne kodingen. Dolby Vision-profil 7 og 8 i HEVC kan overføres til AV1 eller HEVC, og profil 5 bare til HEVC. Velg en omkodingsprofil som beholder HDR og dropper Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

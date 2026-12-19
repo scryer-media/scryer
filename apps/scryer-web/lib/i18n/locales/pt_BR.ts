@@ -8060,6 +8060,10 @@ const pt_BR: LocaleDictionary = {
     "Não foi possível adicionar uma parte do filme do disco ao arquivo de filme. O disco ficou como estava.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "O filme do disco tem Dolby Vision que não pôde ser levado para o arquivo de filme: suas camadas não puderam ser unidas, ou o perfil de transcodificação converte apenas o áudio. Nenhum arquivo de filme foi criado. O disco ficou como estava.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "Uma parte do título do DVD não tem vídeo, então nenhum arquivo foi criado. O disco foi deixado como estava.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Nenhuma das faixas de áudio do título do DVD está em seus arquivos de vídeo, então nenhum arquivo foi criado. O disco foi deixado como estava.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "O Dolby Vision deste arquivo não pode ser levado para esta codificação. Os perfis 7 e 8 de Dolby Vision em HEVC podem ser levados para AV1 ou HEVC, e o perfil 5 só para HEVC. Escolha um perfil de transcodificação que mantenha o HDR e descarte o Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

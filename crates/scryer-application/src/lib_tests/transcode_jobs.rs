@@ -687,6 +687,7 @@ fn pass_end(outcome: TranscodePassOutcome, code: &str) -> TranscodePassEnd {
         detail: "synthetic worker detail".to_string(),
         source: None,
         attachments: None,
+        carried: None,
         guard_filter: None,
         guard_stream: None,
         exit_code: None,
@@ -5263,7 +5264,12 @@ impl crate::transcoding::jobs::TranscodeAssembler for DiscAssembler {
         use crate::transcoding::jobs::{AssembledFile, DiscAppendFailure, DiscAppended};
         self.requests.lock().unwrap().push(request.clone());
         let mut title = std::fs::read(&request.output).unwrap_or_default();
-        title.push(request.item as u8);
+        if request.title_pieces.is_empty() {
+            title.push(request.item as u8);
+        } else {
+            // A DVD title's pieces, all at once.
+            title = (0..request.title_pieces.len() as u8).collect();
+        }
         std::fs::write(&request.output, &title).expect("title written");
         if let Some((fault, track)) = *self.fail.lock().unwrap() {
             return Err(DiscAppendFailure {
@@ -5274,7 +5280,7 @@ impl crate::transcoding::jobs::TranscodeAssembler for DiscAssembler {
             });
         }
         let next = request.item + 1;
-        if next < request.disc.items.len() {
+        if request.title_pieces.is_empty() && next < request.disc.items.len() {
             return Ok(DiscAppended::Appended { next });
         }
         Ok(DiscAppended::Finished(AssembledFile {
@@ -5315,6 +5321,7 @@ fn synthetic_disc(
                 RemuxTrack::Copy { stream_id: 0x1011 },
                 RemuxTrack::Copy { stream_id: 0x1100 },
             ],
+            carried: None,
         });
     }
     DiscRemux {
@@ -5519,6 +5526,16 @@ impl DiscFixture {
     /// Start the job's next run, check it reads `item`'s byte range, and
     /// hand in its piece; the pass ends done. The piece's path.
     async fn copy_item(&self, app: &AppUseCase, item: usize) -> std::path::PathBuf {
+        self.copy_item_carrying(app, item, None).await
+    }
+
+    /// [`Self::copy_item`] whose pass reports the streams it carried.
+    async fn copy_item_carrying(
+        &self,
+        app: &AppUseCase,
+        item: usize,
+        carried: Option<Vec<u32>>,
+    ) -> std::path::PathBuf {
         app.transcode_dispatch_pass().await.expect("dispatch pass");
         let job = self.f.job(&self.job.id).await;
         assert_eq!(job.state, TranscodeJobState::Running, "item {item} runs");
@@ -5554,7 +5571,10 @@ impl DiscFixture {
             &self.worker,
             &job.id,
             job.run,
-            pass_end(TranscodePassOutcome::Done, "PASS_DONE"),
+            TranscodePassEnd {
+                carried,
+                ..pass_end(TranscodePassOutcome::Done, "PASS_DONE")
+            },
         )
         .await
         .expect("answered");
@@ -5631,6 +5651,219 @@ async fn a_disc_title_is_copied_item_by_item_into_one_file() {
         before,
         "the disc is only read"
     );
+}
+
+/// `disc` as a DVD title of MPEG-2 video, its AC-3 audio and a French
+/// subpicture track.
+fn as_dvd(
+    mut disc: crate::transcoding::jobs::disc::DiscRemux,
+) -> crate::transcoding::jobs::disc::DiscRemux {
+    use crate::transcoding::jobs::disc::{
+        DiscTrack, DiscTrackKind, DvdPicture, DvdVideoCodec, RemuxTrack,
+    };
+    disc.dvd = Some(DvdPicture {
+        video: DvdVideoCodec::Mpeg2,
+        width: 720,
+        height: 480,
+        palette: vec![0; 16],
+    });
+    disc.tracks[0].pid = 0x1e0;
+    disc.tracks[0].codec_id = "V_MPEG2".to_string();
+    disc.tracks[1].pid = 0x80;
+    disc.tracks.push(DiscTrack {
+        kind: DiscTrackKind::Subtitle,
+        pid: 0x20,
+        coding_type: 0,
+        codec_id: "S_VOBSUB".to_string(),
+        language: Some("fra".to_string()),
+    });
+    for item in &mut disc.items {
+        item.tracks = vec![
+            RemuxTrack::Copy { stream_id: 0x1e0 },
+            RemuxTrack::Copy { stream_id: 0x80 },
+            RemuxTrack::Copy { stream_id: 0x20 },
+        ];
+    }
+    disc
+}
+
+/// A file of the operator's own beside a DVD job's pieces in its scratch
+/// folder, which no cleanup of the job may touch.
+fn neighbour_beside(d: &DiscFixture) -> std::path::PathBuf {
+    let dir = d.scratch.path().join(&d.job.id);
+    std::fs::create_dir_all(&dir).expect("job scratch");
+    let neighbour = dir.join("r1-side.mkv.keep");
+    std::fs::write(&neighbour, b"not the job's").expect("neighbour");
+    neighbour
+}
+
+#[tokio::test]
+async fn a_dvd_title_keeps_each_items_piece_and_appends_them_together() {
+    let mut d = disc_fixture_with(3, true, as_dvd).await;
+    d.f.app.services.library.media_analyzer = Arc::new(DiscTitleAnalyzer);
+    let neighbour = neighbour_beside(&d);
+    let mut pieces = Vec::new();
+    // The second item's video objects carry no subpictures.
+    let carried = [
+        vec![0x1e0, 0x80, 0x20],
+        vec![0x1e0, 0x80, 0xbd],
+        vec![0x1e0, 0x80, 0x20],
+    ];
+    for item in 0..2 {
+        pieces.push(
+            d.copy_item_carrying(&d.f.app, item, Some(carried[item].clone()))
+                .await,
+        );
+        let job = wait_for("the piece to be kept", || async {
+            let job = d.f.job(&d.job.id).await;
+            (job.state == TranscodeJobState::Queued).then_some(job)
+        })
+        .await;
+        scratch_tidied(&d.f.app).await;
+        let disc = job.disc.as_ref().expect("disc");
+        assert_eq!(disc.copied_items(), item + 1);
+        assert_eq!(
+            disc.appended, 0,
+            "nothing is appended before every item is in"
+        );
+        assert_eq!(job.ledger.pieces.len(), item + 1, "every piece is kept");
+        assert!(pieces.iter().all(|piece| piece.exists()));
+    }
+    let job = d.f.job(&d.job.id).await;
+    let disc = job.disc.as_ref().expect("disc");
+    assert_eq!(disc.items[0].carried, Some(vec![0x1e0, 0x80, 0x20]));
+    assert_eq!(
+        disc.items[1].carried,
+        Some(vec![0x1e0, 0x80]),
+        "only planned streams, by id"
+    );
+    assert!(d.assembler.requests.lock().unwrap().is_empty());
+    pieces.push(d.copy_item(&d.f.app, 2).await);
+    wait_for("the title to be copied", || async {
+        let job = d.f.job(&d.job.id).await;
+        job.disc
+            .as_ref()
+            .is_some_and(|disc| disc.stage == crate::transcoding::jobs::disc::DiscStage::Encode)
+            .then_some(job)
+    })
+    .await;
+    scratch_tidied(&d.f.app).await;
+    let requests = d.assembler.requests.lock().unwrap().clone();
+    assert_eq!(requests.len(), 1, "the pieces are appended together");
+    assert_eq!(requests[0].title_pieces, pieces);
+    assert!(
+        pieces.iter().all(|piece| !piece.exists()),
+        "the pieces are removed once the title is copied"
+    );
+    assert_eq!(
+        std::fs::read(&neighbour).expect("neighbour"),
+        b"not the job's"
+    );
+}
+
+#[tokio::test]
+async fn a_dvd_title_resumed_after_a_restart_keeps_the_pieces_it_copied() {
+    let d = disc_fixture_with(3, true, as_dvd).await;
+    let first = d.copy_item(&d.f.app, 0).await;
+    wait_for("the piece to be kept", || async {
+        let job = d.f.job(&d.job.id).await;
+        (job.state == TranscodeJobState::Queued).then_some(job)
+    })
+    .await;
+    scratch_tidied(&d.f.app).await;
+    let app = restarted(&d.f);
+    let second = d.copy_item(&app, 1).await;
+    let job = wait_for("the second piece to be kept", || async {
+        let job = d.f.job(&d.job.id).await;
+        (job.state == TranscodeJobState::Queued).then_some(job)
+    })
+    .await;
+    scratch_tidied(&app).await;
+    assert!(
+        first.exists() && second.exists(),
+        "the first item is not copied again"
+    );
+    let items: Vec<Option<u32>> = job.ledger.pieces.iter().map(|piece| piece.item).collect();
+    assert_eq!(items, vec![Some(0), Some(1)]);
+    assert_eq!(job.disc.as_ref().map(|disc| disc.copied_items()), Some(2));
+}
+
+#[tokio::test]
+async fn a_dvd_item_without_video_ends_the_job_and_removes_only_its_pieces() {
+    let d = disc_fixture_with(2, true, as_dvd).await;
+    let neighbour = neighbour_beside(&d);
+    let first = d.copy_item(&d.f.app, 0).await;
+    wait_for("the piece to be kept", || async {
+        let job = d.f.job(&d.job.id).await;
+        (job.state == TranscodeJobState::Queued).then_some(job)
+    })
+    .await;
+    let second = d.copy_item_carrying(&d.f.app, 1, Some(vec![0x80])).await;
+    let job = d.ended().await;
+    assert_eq!(job.reason.as_deref(), Some(refusal::DISC_VIDEO_NOT_CARRIED));
+    assert!(
+        job.reason_facts
+            .contains(&RefusalFact::new(refusal::DISC_ITEM_FACT, "1"))
+    );
+    scratch_tidied(&d.f.app).await;
+    assert!(!first.exists() && !second.exists());
+    assert_eq!(
+        std::fs::read(&neighbour).expect("neighbour"),
+        b"not the job's"
+    );
+    assert!(d.assembler.requests.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_dvd_title_whose_items_carry_none_of_its_audio_fails_before_it_is_written() {
+    let d = disc_fixture_with(2, true, as_dvd).await;
+    let neighbour = neighbour_beside(&d);
+    let mut pieces = Vec::new();
+    for item in 0..2 {
+        pieces.push(
+            d.copy_item_carrying(&d.f.app, item, Some(vec![0x1e0, 0x20]))
+                .await,
+        );
+        if item == 0 {
+            wait_for("the piece to be kept", || async {
+                let job = d.f.job(&d.job.id).await;
+                (job.state == TranscodeJobState::Queued).then_some(job)
+            })
+            .await;
+        }
+    }
+    let job = d.ended().await;
+    assert_eq!(job.reason.as_deref(), Some(refusal::DISC_AUDIO_NOT_CARRIED));
+    scratch_tidied(&d.f.app).await;
+    assert!(pieces.iter().all(|piece| !piece.exists()));
+    assert!(!d.scratch.path().join(&d.job.id).join("title.mkv").exists());
+    assert_eq!(
+        std::fs::read(&neighbour).expect("neighbour"),
+        b"not the job's"
+    );
+    assert!(d.assembler.requests.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_dvd_title_waits_to_start_until_scratch_holds_its_pieces_and_its_file() {
+    let d = disc_fixture_with(2, true, as_dvd).await;
+    // Two items of 768 bytes: the pieces and the title's file need 3072.
+    let queue = d.f.app.transcode_queue();
+    queue.set_scratch_recheck_every(SCRATCH_RECHECK_NEVER);
+    queue.set_scratch_free(3071);
+    d.f.pass().await;
+    let job = d.f.job(&d.job.id).await;
+    assert_eq!(job.state, TranscodeJobState::Queued);
+    assert_eq!(
+        job.reason.as_deref(),
+        Some(refusal::WAITING_FOR_SCRATCH_SPACE)
+    );
+    assert_eq!(
+        fact(&job, refusal::REQUIRED_BYTES_FACT),
+        Some("3072"),
+        "both items' pieces and the title's file"
+    );
+    assert!(d.f.started().is_empty(), "no copy starts");
 }
 
 /// A disc job's copied title is planned from the profile as it stood when

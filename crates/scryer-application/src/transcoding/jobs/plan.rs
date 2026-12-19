@@ -4177,6 +4177,7 @@ mod tests {
         use super::super::disc::{DiscItem, DiscRemux, DiscStage, RemuxTrack};
         use scryer_transcode_command::fields;
         let item = |in_45k: u32, out_45k: u32, tracks: Vec<RemuxTrack>| DiscItem {
+            carried: None,
             clip_path: "BDMV/STREAM/00001.m2ts".into(),
             offset: 0,
             length: 6144,

@@ -515,7 +515,16 @@ async fn decide(
             .collect();
     }
     if pass.remux.is_some() {
-        drop_pieces(job, remove);
+        // A DVD title keeps the pieces of the items it copied; the item this
+        // run copies is copied from its start.
+        let kept = job.disc.as_ref().map_or(0, |disc| disc.copied_items());
+        let (keep, drop): (Vec<TranscodePiece>, Vec<TranscodePiece>) =
+            std::mem::take(&mut job.ledger.pieces)
+                .into_iter()
+                .partition(|piece| piece.item.is_some_and(|item| (item as usize) < kept));
+        remove.extend(drop.into_iter().map(|piece| piece.path));
+        job.ledger.pieces = keep;
+        job.confirmed_segments = 0;
         if let Some(root) = scratch {
             remove.push(
                 side_part(root, &job.id, prev)

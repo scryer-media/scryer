@@ -7715,6 +7715,10 @@ const uk: LocaleDictionary = {
     "Не вдалося додати частину фільму з диска до файлу фільму. Диск залишено без змін.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Фільм із диска має Dolby Vision, який не вдалося перенести у файл фільму: його шари не вдалося об'єднати або профіль перекодування перетворює лише аудіо. Файл фільму не створено. Диск залишено без змін.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "Частина заголовка DVD не містить відео, тому файл не створено. Диск залишено як був.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Жодної звукової доріжки заголовка DVD немає в його відеофайлах, тому файл не створено. Диск залишено як був.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Dolby Vision цього файлу не можна перенести в це кодування. Профілі Dolby Vision 7 і 8 у HEVC можна перенести в AV1 або HEVC, а профіль 5 — лише в HEVC. Виберіть профіль перекодування, який зберігає HDR і відкидає Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

@@ -4515,6 +4515,10 @@ const zh_HK: LocaleDictionary = {
     "將光碟正片的一部分加入影片檔案失敗。光碟保持不變。",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "光碟正片的杜比視界無法帶入影片檔案：其圖層無法合併，或轉碼配置只轉換音訊。沒有製作影片檔案。光碟保持不變。",
+  "transcoding.job.reason.discVideoNotCarried":
+    "DVD 標題的某一部分沒有影片，因此沒有建立檔案。光碟保持原狀。",
+  "transcoding.job.reason.discAudioNotCarried":
+    "DVD 標題的音軌都不在其影片檔案中，因此沒有建立檔案。光碟保持原狀。",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "此檔案的杜比視界無法帶入此編碼。HEVC 中的杜比視界 Profile 7 和 8 可以帶入 AV1 或 HEVC，Profile 5 只能帶入 HEVC。請選擇保留 HDR 並捨棄杜比視界的轉碼配置。",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

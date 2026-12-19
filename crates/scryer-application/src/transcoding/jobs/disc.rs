@@ -158,9 +158,55 @@ impl DiscRemux {
     }
 
     /// The play item copied next: the first the title's file does not
-    /// hold; past the last when every one is appended.
+    /// hold; past the last when every one is appended. A DVD title keeps
+    /// every item's piece and appends them together, so until every item is
+    /// copied it is the first item with no piece kept.
     pub fn next_item(&self) -> usize {
+        let copied = self.copied_items();
+        if self.dvd.is_some() && copied < self.items.len() {
+            return copied;
+        }
         self.appended as usize
+    }
+
+    /// How many play items, from the first, have their piece kept for the
+    /// title: a DVD title's items whose copy recorded the streams it
+    /// carried. A Blu-ray title keeps none.
+    pub fn copied_items(&self) -> usize {
+        if self.dvd.is_none() {
+            return 0;
+        }
+        self.items
+            .iter()
+            .take_while(|item| item.carried.is_some())
+            .count()
+    }
+
+    /// Whether every play item of a DVD title has its piece kept, so the
+    /// pieces are appended together.
+    pub fn every_item_copied(&self) -> bool {
+        self.dvd.is_some() && self.copied_items() == self.items.len()
+    }
+
+    /// The bytes of the items whose piece is not kept yet.
+    pub fn uncopied_bytes(&self) -> u64 {
+        self.items
+            .iter()
+            .skip(self.copied_items())
+            .fold(0u64, |sum, item| sum.saturating_add(item.bytes()))
+    }
+
+    /// The room in scratch the title still needs: a Blu-ray title the bytes
+    /// it has still to add and the largest item's piece; a DVD title the
+    /// pieces it has still to copy and the whole title's file beside them.
+    pub fn scratch_need(&self) -> u64 {
+        if self.dvd.is_some() {
+            return self
+                .uncopied_bytes()
+                .saturating_add(self.unappended_bytes());
+        }
+        self.unappended_bytes()
+            .saturating_add(self.largest_item_bytes())
     }
 
     /// The byte ranges the item's copy reads, in order: its clip's, then
@@ -303,6 +349,12 @@ pub struct DiscItem {
     /// with a Dolby Vision enhancement layer has one more, last: the
     /// layer's copy, which is not an output track of its own.
     pub tracks: Vec<RemuxTrack>,
+    /// A DVD item whose piece is kept: the stream ids of [`Self::tracks`]
+    /// its video objects carry, as the copy pass found them. Its piece holds
+    /// those streams, in output order, and no others. `None` for an item not
+    /// copied yet and for every Blu-ray item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carried: Option<Vec<u32>>,
 }
 
 impl DiscItem {

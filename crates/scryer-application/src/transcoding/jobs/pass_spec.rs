@@ -789,6 +789,7 @@ pub(crate) mod tests {
             out_45k: 45_000,
             connection: 1,
             tracks,
+            carried: None,
         };
         super::super::plan::remux_pass(&plan, &item)
     }

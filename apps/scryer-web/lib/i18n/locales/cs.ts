@@ -4816,6 +4816,10 @@ const cs: LocaleDictionary = {
     "Přidání části filmu z disku do souboru filmu selhalo. Disk zůstal beze změny.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Film z disku má Dolby Vision, které nebylo možné přenést do souboru filmu: jeho vrstvy nešlo spojit, nebo profil překódování převádí jen zvuk. Soubor filmu nevznikl. Disk zůstal beze změny.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "Část titulu DVD neobsahuje žádné video, proto nebyl vytvořen žádný soubor. Disk zůstal beze změny.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Žádná ze zvukových stop titulu DVD není v jeho video souborech, proto nebyl vytvořen žádný soubor. Disk zůstal beze změny.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Dolby Vision tohoto souboru nelze přenést do tohoto kódování. Profily Dolby Vision 7 a 8 v HEVC lze přenést do AV1 i HEVC, profil 5 jen do HEVC. Vyberte profil překódování, který zachová HDR a Dolby Vision vynechá.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

@@ -7925,6 +7925,10 @@ const nl: LocaleDictionary = {
     "Het toevoegen van een deel van de film op de schijf aan het filmbestand is mislukt. De schijf is gebleven zoals hij was.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "De film op de schijf heeft Dolby Vision dat niet in het filmbestand kon worden meegenomen: de lagen konden niet worden samengevoegd, of het transcodeerprofiel zet alleen de audio om. Er is geen filmbestand gemaakt. De schijf is gebleven zoals hij was.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "Een deel van de titel van de dvd bevat geen video, dus er is geen bestand gemaakt. De schijf is gelaten zoals hij was.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Geen van de audiosporen van de dvd-titel staat in de videobestanden, dus er is geen bestand gemaakt. De schijf is gelaten zoals hij was.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "De Dolby Vision van dit bestand kan niet in deze codering worden meegenomen. Dolby Vision-profielen 7 en 8 in HEVC kunnen in AV1 of HEVC worden meegenomen, profiel 5 alleen in HEVC. Kies een transcodeerprofiel dat HDR behoudt en Dolby Vision weglaat.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

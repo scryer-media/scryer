@@ -153,10 +153,19 @@ impl AppUseCase {
     /// removal of their files. Only the exact paths recorded are removed,
     /// and only inside scratch.
     pub(super) fn discard_pieces(&self, job: &mut TranscodeJob, keep_run: Option<u32>) {
+        self.discard_pieces_where(job, |piece| Some(piece.run) == keep_run);
+    }
+
+    /// [`Self::discard_pieces`] for the pieces `keep` does not keep.
+    pub(super) fn discard_pieces_where(
+        &self,
+        job: &mut TranscodeJob,
+        keep: impl Fn(&TranscodePiece) -> bool,
+    ) {
         let (keep, drop): (Vec<TranscodePiece>, Vec<TranscodePiece>) =
             std::mem::take(&mut job.ledger.pieces)
                 .into_iter()
-                .partition(|piece| Some(piece.run) == keep_run);
+                .partition(|piece| keep(piece));
         for piece in drop {
             self.tidy_scratch(Tidy::File {
                 job_id: job.id.clone(),

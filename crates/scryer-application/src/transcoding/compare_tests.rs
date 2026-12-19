@@ -31,6 +31,7 @@ fn end(outcome: TranscodePassOutcome, code: &str, guard: Option<&str>) -> Transc
         detail: "ffmpeg said no".to_string(),
         source: None,
         attachments: None,
+        carried: None,
         guard_filter: None,
         guard_stream: None,
         exit_code: None,

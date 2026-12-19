@@ -7574,6 +7574,10 @@ const tr: LocaleDictionary = {
     "Diskteki filmin bir kısmı film dosyasına eklenemedi. Disk olduğu gibi bırakıldı.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Diskteki filmde film dosyasına aktarılamayan Dolby Vision var: katmanları birleştirilemedi ya da dönüştürme profili yalnızca sesi dönüştürüyor. Film dosyası oluşturulmadı. Disk olduğu gibi bırakıldı.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "DVD başlığının bir bölümünde video yok, bu yüzden dosya oluşturulmadı. Disk olduğu gibi bırakıldı.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "DVD başlığının ses parçalarından hiçbiri video dosyalarında yok, bu yüzden dosya oluşturulmadı. Disk olduğu gibi bırakıldı.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Bu dosyanın Dolby Vision'ı bu kodlamaya aktarılamaz. HEVC'deki Dolby Vision profil 7 ve 8, AV1'e veya HEVC'ye aktarılabilir; profil 5 yalnızca HEVC'ye aktarılabilir. HDR'yi koruyup Dolby Vision'ı bırakan bir dönüştürme profili seçin.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

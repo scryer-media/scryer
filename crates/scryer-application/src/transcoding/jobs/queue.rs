@@ -516,12 +516,11 @@ impl TranscodeQueue {
             self.release_disc_scratch(&job.id);
             return;
         }
-        if disc.appended == 0 {
+        // A DVD title's first piece is kept before its first space check.
+        if disc.appended == 0 && disc.copied_items() <= 1 {
             return;
         }
-        let room = disc
-            .unappended_bytes()
-            .saturating_add(disc.largest_item_bytes());
+        let room = disc.scratch_need();
         let held = self.scratch_waits().disc.insert(job.id.clone(), room);
         if held.is_some_and(|held| room < held) {
             self.recheck_scratch();
@@ -1079,6 +1078,10 @@ pub struct TranscodePassEnd {
     /// With [`TranscodePassOutcome::Done`] of a pass that carried
     /// attachments: how many its side stream holds, when it was read.
     pub attachments: Option<u32>,
+    /// With [`TranscodePassOutcome::Done`] of a DVD title's copy pass: the
+    /// planned streams its video objects carry, by stream id, which are the
+    /// ones it copied.
+    pub carried: Option<Vec<u32>>,
     /// With the guard code for a missing filter: the filter.
     pub guard_filter: Option<String>,
     /// The stream the guard is about: its container id when the pass named
@@ -1380,6 +1383,76 @@ fn remux_item(job: &TranscodeJob) -> Option<&super::disc::DiscItem> {
         .as_ref()
         .filter(|disc| disc.stage == DiscStage::Remux)?;
     disc.items.get(disc.next_item())
+}
+
+/// Keep the piece a DVD title's copy pass just made: record on its play item
+/// the planned streams the pass found its video objects carry. A pass that
+/// reported none copied every planned stream, as it would have failed on
+/// one its source lacks. `Err` is the item when it carries no video. A
+/// Blu-ray title, or a job past its copy, is left as it is.
+fn keep_dvd_item(job: &mut TranscodeJob, carried: Option<&[u32]>) -> Result<(), usize> {
+    if !in_remux_stage(job) {
+        return Ok(());
+    }
+    let Some(disc) = job.disc.as_mut().filter(|disc| disc.dvd.is_some()) else {
+        return Ok(());
+    };
+    let index = disc.next_item();
+    let video = disc
+        .tracks
+        .iter()
+        .position(|track| track.kind == super::disc::DiscTrackKind::Video);
+    let Some(item) = disc.items.get_mut(index) else {
+        return Ok(());
+    };
+    let planned: Vec<u32> = item.tracks.iter().map(|track| track.stream_id()).collect();
+    let kept: Vec<u32> = match carried {
+        Some(carried) => planned
+            .iter()
+            .copied()
+            .filter(|id| carried.contains(id))
+            .collect(),
+        None => planned.clone(),
+    };
+    let video_id = video.and_then(|video| planned.get(video).copied());
+    if video_id.is_none_or(|id| !kept.contains(&id)) {
+        return Err(index);
+    }
+    item.carried = Some(kept);
+    Ok(())
+}
+
+/// Whether a DVD title whose items are all copied still has sound: it plans
+/// no audio, or some item carries a planned audio track.
+fn dvd_audio_carried(disc: &super::disc::DiscRemux) -> bool {
+    let audio: Vec<usize> = disc
+        .tracks
+        .iter()
+        .enumerate()
+        .filter(|(_, track)| track.kind == super::disc::DiscTrackKind::Audio)
+        .map(|(index, _)| index)
+        .collect();
+    audio.is_empty()
+        || disc.items.iter().any(|item| {
+            let carried = item.carried.as_deref().unwrap_or_default();
+            audio.iter().any(|&index| {
+                item.tracks
+                    .get(index)
+                    .is_some_and(|track| carried.contains(&track.stream_id()))
+            })
+        })
+}
+
+/// A DVD title's kept pieces, one per play item in order; `None` when an
+/// item has none.
+fn dvd_title_pieces(job: &TranscodeJob, items: usize) -> Option<Vec<PathBuf>> {
+    let mut pieces: Vec<Option<PathBuf>> = vec![None; items];
+    for piece in &job.ledger.pieces {
+        if let Some(slot) = piece.item.and_then(|item| pieces.get_mut(item as usize)) {
+            *slot = Some(PathBuf::from(&piece.path));
+        }
+    }
+    pieces.into_iter().collect()
 }
 
 /// Whether the job is a disc job copying its title.
@@ -5065,6 +5138,22 @@ impl AppUseCase {
         match end.outcome {
             TranscodePassOutcome::Done if self.transcode_pieces_complete(&job) => {
                 queue.clear_failed_passes(worker_id);
+                let mut job = job;
+                if let Err(item) = keep_dvd_item(&mut job, end.carried.as_deref()) {
+                    self.end_transcode_job(
+                        &mut state,
+                        job_id,
+                        TranscodeJobState::Failed,
+                        Some(refusal::DISC_VIDEO_NOT_CARRIED),
+                        vec![RefusalFact::new(refusal::DISC_ITEM_FACT, item.to_string())],
+                        detail,
+                        "a play item of the DVD title carries no video",
+                    )
+                    .await?;
+                    return Ok(TranscodeRunAnswer::Drop {
+                        job_id: job_id.to_string(),
+                    });
+                }
                 self.assemble_transcode_job_later(&mut state, job).await?;
                 Ok(TranscodeRunAnswer::Drop {
                     job_id: job_id.to_string(),
@@ -5428,9 +5517,14 @@ impl AppUseCase {
         let run = job.run;
         let appends = in_remux_stage(&job);
         // A disc job's copy pieces of earlier runs are not part of the
-        // append; a transcode's held pieces are part of its join.
+        // append, except the pieces a DVD title keeps of the items before
+        // this run's; a transcode's held pieces are part of its join.
         if appends {
-            self.discard_pieces(&mut job, Some(run));
+            let kept = job.disc.as_ref().map_or(0, |disc| disc.copied_items());
+            let before = kept.saturating_sub(1);
+            self.discard_pieces_where(&mut job, |piece| {
+                piece.run == run || piece.item.is_some_and(|item| (item as usize) < before)
+            });
         }
         job.state = TranscodeJobState::Assembling;
         job.reason = None;
@@ -5933,6 +6027,8 @@ impl AppUseCase {
     /// item waits for scratch room for the whole title, which the job holds
     /// until its title is copied or it ends. After an item the
     /// job queues for the next one; after the last the title is copied.
+    /// A DVD title keeps each item's piece instead, and once every item is
+    /// copied appends them all, the tracks each carries by stream id.
     /// Each item's clip is held to its record once: a clip that is gone or
     /// another file ends the job. Nothing here writes the disc.
     async fn append_disc_piece(&self, job_id: &str) -> AppResult<()> {
@@ -5970,12 +6066,11 @@ impl AppUseCase {
             return Ok(());
         };
         // The first append takes room for the rest of the title and the
-        // largest item's piece; the job holds it from then on, as
+        // largest item's piece, or for a DVD title the pieces still to copy
+        // and the whole title's file; the job holds it from then on, as
         // `note_disc_scratch` keeps it.
         if !queue.holds_disc_scratch(job_id) && assembler.available() {
-            let need = disc
-                .unappended_bytes()
-                .saturating_add(disc.largest_item_bytes());
+            let need = disc.scratch_need();
             let (short, freed) = {
                 let _check = queue.scratch_check.lock().await;
                 let freed = queue.scratch_waits().freed;
@@ -6006,7 +6101,25 @@ impl AppUseCase {
                 return Ok(());
             }
         }
-        let item = disc.next_item();
+        let dvd = disc.dvd.is_some();
+        let item = match dvd {
+            true => disc.copied_items().saturating_sub(1),
+            false => disc.next_item(),
+        };
+        if disc.every_item_copied() && !dvd_audio_carried(&disc) {
+            let mut state = queue.state.lock().await;
+            return self
+                .end_transcode_job(
+                    &mut state,
+                    job_id,
+                    TranscodeJobState::Failed,
+                    Some(refusal::DISC_AUDIO_NOT_CARRIED),
+                    Vec::new(),
+                    None,
+                    "no play item of the DVD title carries any of its audio",
+                )
+                .await;
+        }
         let request =
             {
                 let mut state = queue.state.lock().await;
@@ -6029,12 +6142,32 @@ impl AppUseCase {
                     job.output_path = Some(output_text);
                     self.store_transcode_job(&mut state, job.clone()).await?;
                 }
+                let title_pieces = match disc.every_item_copied() {
+                    true => match dvd_title_pieces(&job, disc.items.len()) {
+                        Some(pieces) => pieces,
+                        None => {
+                            return self
+                                .end_transcode_job(
+                                    &mut state,
+                                    job_id,
+                                    TranscodeJobState::Failed,
+                                    Some(refusal::DISC_APPEND_FAILED),
+                                    Vec::new(),
+                                    None,
+                                    "a play item of the DVD title has no piece kept",
+                                )
+                                .await;
+                        }
+                    },
+                    false => Vec::new(),
+                };
                 DiscAppendRequest {
                     job_id: job_id.to_string(),
                     piece: job
                         .ledger
                         .side(job.run)
                         .map(|piece| PathBuf::from(&piece.path)),
+                    title_pieces,
                     disc,
                     item,
                     output,
@@ -6049,6 +6182,19 @@ impl AppUseCase {
         })
         .await
         .unwrap_or_else(|error| crate::disk::Fit::Unread(error.to_string()));
+        if dvd && !request.disc.every_item_copied() && matches!(fit, crate::disk::Fit::Fits) {
+            // The piece is kept for the title; the next item is copied.
+            let mut state = queue.state.lock().await;
+            if !state.jobs.get(job_id).is_some_and(|job| {
+                job.state == TranscodeJobState::Assembling && in_remux_stage(job)
+            }) {
+                return Ok(());
+            }
+            info!(job_id, item, "kept the piece of a DVD title's play item");
+            return self
+                .requeue_transcode_job_for(&mut state, job_id, false, None)
+                .await;
+        }
         let result = match fit {
             crate::disk::Fit::Fits => Some(assembler.append_disc(request).await),
             crate::disk::Fit::Moved | crate::disk::Fit::Gone => None,

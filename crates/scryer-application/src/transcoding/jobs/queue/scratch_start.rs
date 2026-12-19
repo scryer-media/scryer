@@ -46,10 +46,16 @@ pub(super) enum StartRoom {
 
 /// The bytes a run of `job` may write to scratch: its pieces and its join's
 /// output, each at most the source's size. A disc job holds the room for
-/// its title through its own reservation, so it needs none here.
+/// its title through its own reservation, so it needs none here, except a
+/// DVD title's first copy: it keeps every item's piece beside the title's
+/// file, so its start waits until scratch has room for all of them.
 pub(super) fn run_scratch_need(job: &TranscodeJob) -> Option<u64> {
-    if job.disc.is_some() {
-        return None;
+    if let Some(disc) = job.disc.as_ref() {
+        let first_dvd_copy = disc.dvd.is_some()
+            && disc.stage == super::super::disc::DiscStage::Remux
+            && disc.copied_items() == 0
+            && disc.appended == 0;
+        return first_dvd_copy.then(|| disc.scratch_need());
     }
     Some(job.source_size.saturating_mul(2))
 }

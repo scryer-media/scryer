@@ -7470,6 +7470,10 @@ const zh_CN: LocaleDictionary = {
     "将光盘正片的一部分添加到影片文件失败。光盘保持不变。",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "光盘正片的杜比视界无法带入影片文件：其图层无法合并，或转码配置只转换音频。未生成影片文件。光盘保持不变。",
+  "transcoding.job.reason.discVideoNotCarried":
+    "DVD 标题的某一部分没有视频，因此未生成文件。光盘保持原样。",
+  "transcoding.job.reason.discAudioNotCarried":
+    "DVD 标题的音轨都不在其视频文件中，因此未生成文件。光盘保持原样。",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "此文件的杜比视界无法带入此编码。HEVC 中的杜比视界 Profile 7 和 8 可以带入 AV1 或 HEVC，Profile 5 只能带入 HEVC。请选择保留 HDR 并舍弃杜比视界的转码配置。",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

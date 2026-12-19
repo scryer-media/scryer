@@ -692,6 +692,10 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_DISC_APPEND_FAILED: "transcoding.job.reason.discAppendFailed",
   TRANSCODE_JOB_DISC_DOLBY_VISION_NOT_CARRIED:
     "transcoding.job.reason.discDolbyVisionNotCarried",
+  TRANSCODE_JOB_DISC_VIDEO_NOT_CARRIED:
+    "transcoding.job.reason.discVideoNotCarried",
+  TRANSCODE_JOB_DISC_AUDIO_NOT_CARRIED:
+    "transcoding.job.reason.discAudioNotCarried",
   TRANSCODE_JOB_DOLBY_VISION_SOURCE_UNSUPPORTED:
     "transcoding.job.reason.dolbyVisionSourceUnsupported",
   TRANSCODE_JOB_DOLBY_VISION_SETTING_UNSUPPORTED:

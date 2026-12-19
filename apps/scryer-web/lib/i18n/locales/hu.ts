@@ -7734,6 +7734,10 @@ const hu: LocaleDictionary = {
     "Nem sikerült a lemez filmjének egy részét hozzáadni a filmfájlhoz. A lemez változatlan maradt.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "A lemez filmje Dolby Visiont tartalmaz, amelyet nem lehetett átvinni a filmfájlba: a rétegeit nem lehetett egyesíteni, vagy az átkódolási profil csak a hangot alakítja át. Nem készült filmfájl. A lemez változatlan maradt.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "A DVD címének egy része nem tartalmaz videót, ezért nem készült fájl. A lemez változatlan maradt.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "A DVD-cím egyik hangsávja sincs benne a videofájljaiban, ezért nem készült fájl. A lemez változatlan maradt.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Ennek a fájlnak a Dolby Visionje nem vihető át ebbe a kódolásba. A HEVC-ben lévő 7-es és 8-as Dolby Vision profil AV1-be vagy HEVC-be vihető át, az 5-ös profil csak HEVC-be. Válasszon olyan átkódolási profilt, amely megtartja a HDR-t, és elhagyja a Dolby Visiont.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

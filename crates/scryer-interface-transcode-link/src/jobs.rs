@@ -580,6 +580,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         guard_filter: report.guard_filter,
         guard_stream: report.guard_stream,
         attachments: report.attachments,
+        carried: report.carried,
         exit_code: report.exit_code,
         ran: report.ran.map(|ran| {
             ReportedRun::bounded(

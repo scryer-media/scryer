@@ -560,6 +560,7 @@ pub(crate) fn remux(
             out_45k: play.out_time_45k,
             connection: play.connection_condition,
             tracks: item_tracks,
+            carried: None,
         });
     }
     // The enhancement layer is copied last, so the title's own tracks keep
@@ -1041,6 +1042,7 @@ fn dvd_remux(
             out_45k: end_90k / 2,
             connection,
             tracks: item_tracks.clone(),
+            carried: None,
         });
     }
     // A chapter starts a program, which starts at a cell; one that matches

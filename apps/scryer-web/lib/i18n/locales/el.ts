@@ -7870,6 +7870,10 @@ const el: LocaleDictionary = {
     "Η προσθήκη ενός μέρους της ταινίας του δίσκου στο αρχείο ταινίας απέτυχε. Ο δίσκος έμεινε όπως ήταν.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Η ταινία του δίσκου έχει Dolby Vision που δεν ήταν δυνατό να μεταφερθεί στο αρχείο ταινίας: τα επίπεδά του δεν ενώθηκαν ή το προφίλ διακωδικοποίησης μετατρέπει μόνο τον ήχο. Δεν δημιουργήθηκε αρχείο ταινίας. Ο δίσκος έμεινε όπως ήταν.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "Ένα μέρος του τίτλου του DVD δεν περιέχει βίντεο, οπότε δεν δημιουργήθηκε αρχείο. Ο δίσκος έμεινε όπως ήταν.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Κανένα από τα κομμάτια ήχου του τίτλου του DVD δεν υπάρχει στα αρχεία βίντεό του, οπότε δεν δημιουργήθηκε αρχείο. Ο δίσκος έμεινε όπως ήταν.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Το Dolby Vision αυτού του αρχείου δεν μπορεί να μεταφερθεί σε αυτή την κωδικοποίηση. Τα προφίλ Dolby Vision 7 και 8 σε HEVC μεταφέρονται σε AV1 ή HEVC, και το προφίλ 5 μόνο σε HEVC. Επιλέξτε προφίλ διακωδικοποίησης που διατηρεί το HDR και αφαιρεί το Dolby Vision.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

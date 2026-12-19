@@ -7996,6 +7996,10 @@ const ja: LocaleDictionary = {
     "ディスクの本編の一部を動画ファイルに追加できませんでした。ディスクはそのままです。",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "ディスクの本編の Dolby Vision を動画ファイルに引き継げませんでした。レイヤーを結合できなかったか、トランスコードプロファイルが音声のみを変換します。動画ファイルは作成されませんでした。ディスクはそのままです。",
+  "transcoding.job.reason.discVideoNotCarried":
+    "DVD のタイトルの一部に映像がないため、ファイルは作成されませんでした。ディスクはそのままです。",
+  "transcoding.job.reason.discAudioNotCarried":
+    "DVD のタイトルの音声トラックがどれも映像ファイルに含まれていないため、ファイルは作成されませんでした。ディスクはそのままです。",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "このファイルの Dolby Vision はこのエンコードに引き継げません。HEVC の Dolby Vision プロファイル 7 と 8 は AV1 にも HEVC にも引き継げますが、プロファイル 5 は HEVC にのみ引き継げます。HDR を保持して Dolby Vision を破棄するトランスコードプロファイルを選んでください。",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

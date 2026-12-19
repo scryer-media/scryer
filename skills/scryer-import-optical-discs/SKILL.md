@@ -174,6 +174,11 @@ come beside the code.
   `OPTICAL_MENU_PICTURE_NOT_FOUND`, `OPTICAL_PREVIEW_TICKET_INVALID` and
   `OPTICAL_PREVIEW_TICKET_EXPIRED` (the web player's short-lived access to
   a clip; reopening the clip asks for a new one).
+- Copying a title (`reasonCode` on its transcode job): a DVD title whose
+  play item has no video fails with `TRANSCODE_JOB_DISC_VIDEO_NOT_CARRIED`
+  (`discItem` names the item); one whose audio tracks no play item carries
+  fails with `TRANSCODE_JOB_DISC_AUDIO_NOT_CARRIED`. A track only some
+  play items carry is kept, silent where it is missing.
 - Key files: `OPTICAL_KEY_FILE_NAME_INVALID`, `OPTICAL_KEY_FILE_EMPTY`,
   `OPTICAL_KEY_FILE_TOO_LARGE`, `OPTICAL_KEY_FILE_LIMIT`,
   `OPTICAL_KEY_FILE_NOT_FOUND`, `OPTICAL_KEY_FILE_UPLOAD_BUSY` (another

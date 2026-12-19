@@ -7834,6 +7834,10 @@ const ko: LocaleDictionary = {
     "디스크 본편의 한 부분을 영화 파일에 추가하지 못했습니다. 디스크는 그대로 두었습니다.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "디스크 본편의 Dolby Vision을 영화 파일로 옮기지 못했습니다. 레이어를 합치지 못했거나 트랜스코딩 프로필이 오디오만 변환합니다. 영화 파일을 만들지 않았습니다. 디스크는 그대로 두었습니다.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "DVD 타이틀의 일부에 영상이 없어 파일을 만들지 않았습니다. 디스크는 그대로 두었습니다.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "DVD 타이틀의 오디오 트랙이 영상 파일에 하나도 없어 파일을 만들지 않았습니다. 디스크는 그대로 두었습니다.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "이 파일의 Dolby Vision은 이 인코딩으로 옮길 수 없습니다. HEVC의 Dolby Vision 프로필 7과 8은 AV1이나 HEVC로 옮길 수 있고, 프로필 5는 HEVC로만 옮길 수 있습니다. HDR은 유지하고 Dolby Vision은 버리는 트랜스코딩 프로필을 선택하세요.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":

@@ -7680,6 +7680,10 @@ const fi: LocaleDictionary = {
     "Levyn elokuvan osan lisääminen elokuvatiedostoon epäonnistui. Levy jätettiin ennalleen.",
   "transcoding.job.reason.discDolbyVisionNotCarried":
     "Levyn elokuvassa on Dolby Vision, jota ei voitu siirtää elokuvatiedostoon: sen kerroksia ei voitu yhdistää, tai transkoodausprofiili muuntaa vain äänen. Elokuvatiedostoa ei tehty. Levy jätettiin ennalleen.",
+  "transcoding.job.reason.discVideoNotCarried":
+    "DVD:n nimikkeen yksi osa ei sisällä videota, joten tiedostoa ei tehty. Levy jätettiin ennalleen.",
+  "transcoding.job.reason.discAudioNotCarried":
+    "Mikään DVD-nimikkeen ääniraidoista ei ole sen videotiedostoissa, joten tiedostoa ei tehty. Levy jätettiin ennalleen.",
   "transcoding.job.reason.dolbyVisionSourceUnsupported":
     "Tämän tiedoston Dolby Visionia ei voi siirtää tähän koodaukseen. HEVC:n Dolby Vision -profiilit 7 ja 8 voi siirtää AV1- tai HEVC-koodaukseen, profiilin 5 vain HEVC-koodaukseen. Valitse transkoodausprofiili, joka säilyttää HDR:n ja jättää Dolby Visionin pois.",
   "transcoding.job.reason.dolbyVisionSettingUnsupported":
