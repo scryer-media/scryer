@@ -1412,6 +1412,7 @@ ${fields}
 
 export const deleteMediaFilePreviewQuery = `query DeleteMediaFilePreview($fileId: ID!) {
   deleteMediaFilePreview(fileId: $fileId) {${DELETE_PREVIEW_FIELDS}${LINKED_FILM_PREVIEW_FIELDS}
+    recycleBinEnabled
   }
 }`;
 

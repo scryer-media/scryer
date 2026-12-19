@@ -4,18 +4,25 @@ use axum::{
     extract::{DefaultBodyLimit, State, rejection::JsonRejection},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 use futures_util::stream;
+use scryer_application::arr_compat::{ARR_COMPAT_TITLE_PROJECTION, ArrTitleView};
 use scryer_application::{
     AppError, ExternalReleaseInput, ExternalReleaseProtocol, ExternalReleaseStatus,
-    IndexerResponseAttributes, TitleListProjection,
+    IndexerResponseAttributes,
 };
-use scryer_domain::{MediaFacet, Title, User};
+use scryer_domain::{Library, MediaFacet, User};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::middleware::{AuthState, map_app_error, resolve_actor};
+
+mod commands;
+mod deletes;
+mod history;
+mod queue;
+mod repair;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Flavor {
@@ -28,38 +35,69 @@ struct CompatState {
     auth: AuthState,
     flavor: Flavor,
     scoped: bool,
+    commands: commands::CommandIndex,
 }
 
 pub(crate) fn router(auth: AuthState) -> Router {
-    let routes = |flavor, list_path, scoped| {
-        Router::new()
+    let commands = commands::CommandIndex::default();
+    let routes = |flavor, scoped| {
+        let router = Router::new()
             .route("/api/v3/system/status", get(status))
             .route("/api/v3/release/push", post(push))
             .route("/api/v3/tag", get(tags))
-            .route(list_path, get(titles))
+            .route("/api/v3/rootfolder", get(repair::root_folders))
+            .route("/api/v3/rootFolder", get(repair::root_folders))
+            .route("/api/v3/command", get(commands::list).post(commands::start))
+            .route("/api/v3/command/{id}", get(commands::get_one))
+            .route("/api/v3/history", get(history::list))
+            .route("/api/v3/history/failed/{id}", post(history::failed))
+            .route("/api/v3/queue", get(queue::list))
+            .route("/api/v3/queue/details", get(queue::details));
+        let router = match flavor {
+            Flavor::Sonarr => router
+                .route("/api/v3/series", get(titles))
+                .route("/api/v3/series/{id}", get(repair::title))
+                .route("/api/v3/episodefile", get(repair::title_files))
+                .route("/api/v3/episodeFile", get(repair::title_files))
+                .route(
+                    "/api/v3/episodefile/{id}",
+                    get(repair::file).delete(deletes::one),
+                )
+                .route(
+                    "/api/v3/episodeFile/{id}",
+                    get(repair::file).delete(deletes::one),
+                )
+                .route("/api/v3/episode", get(repair::episodes))
+                .route("/api/v3/episode/{id}", get(repair::episode)),
+            Flavor::Radarr => router
+                .route("/api/v3/movie", get(titles))
+                .route("/api/v3/movie/{id}", get(repair::title))
+                .route("/api/v3/moviefile", get(repair::title_files))
+                .route("/api/v3/moviefile/bulk", delete(deletes::bulk))
+                .route(
+                    "/api/v3/moviefile/{id}",
+                    get(repair::file).delete(deletes::one),
+                ),
+        };
+        router
             .layer(DefaultBodyLimit::max(64 * 1024))
             .with_state(CompatState {
                 auth: auth.clone(),
                 flavor,
                 scoped,
+                commands: commands.clone(),
             })
     };
     Router::new()
-        .nest(
-            "/compat/sonarr",
-            routes(Flavor::Sonarr, "/api/v3/series", false),
-        )
-        .nest(
-            "/compat/radarr",
-            routes(Flavor::Radarr, "/api/v3/movie", false),
-        )
+        .nest("/compat/sonarr", routes(Flavor::Sonarr, false))
+        .nest("/compat/radarr", routes(Flavor::Radarr, false))
         .nest(
             "/compat/sonarr/library/{library_id}",
-            routes(Flavor::Sonarr, "/api/v3/series", true),
+            routes(Flavor::Sonarr, true),
         )
         .nest(
             "/compat/radarr/library/{library_id}",
-            routes(Flavor::Radarr, "/api/v3/movie", true),
+            routes(Flavor::Radarr, true),
         )
 }
 
@@ -86,26 +124,46 @@ async fn library_scope(
     if !state.scoped {
         return Ok(None);
     }
-    let id = path
-        .ok()
-        .and_then(|mut path| path.remove("library_id"))
-        .ok_or_else(|| validation("libraryId", "Invalid library scope"))?;
-    let libraries = state
+    scoped_libraries(state, actor, path, permission)
+        .await
+        .map(|(id, _)| id)
+}
+
+/// The libraries this endpoint may read for `actor`: the selected library on
+/// a library-scoped endpoint, otherwise every library of the flavor's facets
+/// the actor holds `permission` on.
+async fn scoped_libraries(
+    state: &CompatState,
+    actor: &User,
+    path: LibraryPath,
+    permission: scryer_domain::LibraryPermission,
+) -> Result<(Option<String>, Vec<Library>), Box<Response>> {
+    let id = if state.scoped {
+        Some(
+            path.ok()
+                .and_then(|mut path| path.remove("library_id"))
+                .ok_or_else(|| validation("libraryId", "Invalid library scope"))?,
+        )
+    } else {
+        None
+    };
+    let libraries: Vec<Library> = state
         .auth
         .app
         .list_libraries_for_permission(actor, None, permission)
         .await
-        .map_err(map_app_error)?;
-    if !libraries
-        .iter()
-        .any(|library| library.id == id && state.flavor.facets().contains(&library.facet))
-    {
+        .map_err(map_app_error)?
+        .into_iter()
+        .filter(|library| state.flavor.facets().contains(&library.facet))
+        .filter(|library| id.as_ref().is_none_or(|id| *id == library.id))
+        .collect();
+    if id.is_some() && libraries.is_empty() {
         return Err(Box::new(validation(
             "libraryId",
             "The selected library is unavailable or incompatible with this endpoint",
         )));
     }
-    Ok(Some(id))
+    Ok((id, libraries))
 }
 
 async fn actor(state: &CompatState, headers: &HeaderMap) -> Result<User, Box<Response>> {
@@ -147,7 +205,12 @@ async fn status(
     {
         return *error;
     }
-    Json(json!({ "version": crate::VERSION })).into_response()
+    // Clients check `appName` to confirm which Arr they are talking to.
+    let app_name = match state.flavor {
+        Flavor::Sonarr => "Sonarr",
+        Flavor::Radarr => "Radarr",
+    };
+    Json(json!({ "appName": app_name, "version": crate::VERSION })).into_response()
 }
 
 async fn tags(State(state): State<CompatState>, path: LibraryPath, headers: HeaderMap) -> Response {
@@ -363,7 +426,12 @@ async fn push(
     }
 }
 
-fn title_json(title: Title) -> Value {
+fn title_json(view: ArrTitleView, flavor: Flavor) -> Value {
+    let ArrTitleView {
+        arr_id,
+        title,
+        movie_file,
+    } = view;
     let external = |source: &str| {
         title
             .external_ids
@@ -371,12 +439,22 @@ fn title_json(title: Title) -> Value {
             .find(|id| id.source == source)
             .and_then(|id| id.value.parse::<u64>().ok())
     };
-    json!({
+    let mut value = json!({
+        "id": arr_id,
         "title": title.name, "monitored": title.monitored,
         "alternateTitles": title.aliases.iter().map(|alias| json!({"title": alias})).collect::<Vec<_>>(),
         "tvdbId": external("tvdb"), "tmdbId": external("tmdb"), "imdbId": title.imdb_id,
+        "path": title.folder_path,
         "tags": [],
-    })
+    });
+    if flavor == Flavor::Radarr {
+        value["hasFile"] = json!(movie_file.is_some());
+        value["movieFileId"] = json!(movie_file.as_ref().map_or(0, |file| file.arr_id));
+        if let Some(file) = movie_file {
+            value["movieFile"] = repair::file_json(&file, flavor);
+        }
+    }
+    value
 }
 
 async fn titles(
@@ -388,11 +466,24 @@ async fn titles(
         Ok(actor) => actor,
         Err(error) => return *error,
     };
-    let library_ids =
-        match library_scope(&state, &actor, path, scryer_domain::LibraryPermission::View).await {
-            Ok(id) => id.map(|id| vec![id]),
-            Err(error) => return *error,
-        };
+    let library_ids = match scoped_libraries(
+        &state,
+        &actor,
+        path,
+        scryer_domain::LibraryPermission::View,
+    )
+    .await
+    {
+        Ok((_, libraries)) => libraries
+            .into_iter()
+            .map(|library| library.id)
+            .collect::<Vec<_>>(),
+        Err(error) => return *error,
+    };
+    if library_ids.is_empty() {
+        return Json(json!([])).into_response();
+    }
+    let library_ids = Some(library_ids);
     // Each body chunk contains at most one bounded catalog page. A read error
     // aborts the stream rather than returning a silently truncated JSON array.
     let pages = stream::try_unfold(
@@ -406,20 +497,28 @@ async fn titles(
                 .app
                 .list_titles(
                     &actor,
-                    None,
+                    (state.flavor == Flavor::Radarr).then_some(MediaFacet::Movie),
                     library_ids.clone(),
                     None,
                     Default::default(),
                     Default::default(),
                     300,
                     offset,
-                    TitleListProjection {
-                        include_external_ids: true,
-                        include_canonical_tags: false,
-                        ..Default::default()
-                    },
+                    ARR_COMPAT_TITLE_PROJECTION,
                     Default::default(),
                 )
+                .await
+                .map_err(|error| std::io::Error::other(error.to_string()))?;
+            let has_more = page.has_more;
+            let items = page
+                .items
+                .into_iter()
+                .filter(|title| state.flavor.facets().contains(&title.facet))
+                .collect();
+            let views = state
+                .auth
+                .app
+                .arr_compat_titles(items, state.flavor == Flavor::Radarr)
                 .await
                 .map_err(|error| std::io::Error::other(error.to_string()))?;
             let mut chunk = if offset == 0 {
@@ -428,33 +527,19 @@ async fn titles(
                 String::new()
             };
             let mut started = started;
-            for title in page.items {
-                let included = match state.flavor {
-                    Flavor::Sonarr => matches!(title.facet, MediaFacet::Series | MediaFacet::Anime),
-                    Flavor::Radarr => title.facet == MediaFacet::Movie,
-                };
-                if !included {
-                    continue;
-                }
+            for view in views {
                 if started {
                     chunk.push(',');
                 }
-                chunk.push_str(&title_json(title).to_string());
+                chunk.push_str(&title_json(view, state.flavor).to_string());
                 started = true;
             }
-            if !page.has_more {
+            if !has_more {
                 chunk.push(']');
             }
             Ok(Some((
                 chunk,
-                (
-                    state,
-                    actor,
-                    library_ids,
-                    offset + 300,
-                    started,
-                    !page.has_more,
-                ),
+                (state, actor, library_ids, offset + 300, started, !has_more),
             )))
         },
     );
@@ -579,6 +664,18 @@ mod tests {
                 serde_json::from_slice(&to_bytes(response.into_body(), 4096).await.unwrap())
                     .unwrap();
             assert_eq!(value["version"], crate::VERSION);
+            assert_eq!(value["appName"], "Sonarr");
+            let radarr = Request::builder()
+                .uri("/compat/radarr/api/v3/system/status")
+                .header("X-Api-Key", &key.raw_key)
+                .body(Body::empty())
+                .unwrap();
+            let response = router.clone().oneshot(radarr).await.unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            let value: Value =
+                serde_json::from_slice(&to_bytes(response.into_body(), 4096).await.unwrap())
+                    .unwrap();
+            assert_eq!(value["appName"], "Radarr");
             context
                 .app
                 .revoke_api_key(&admin, &key.api_key.id)
@@ -664,7 +761,10 @@ mod tests {
         }).await.expect("bounded scope fixture");
     }
 
-    async fn duplicate_library_fixture(context: &TestContext, admin: &User) -> (Value, Vec<Title>) {
+    async fn duplicate_library_fixture(
+        context: &TestContext,
+        admin: &User,
+    ) -> (Value, Vec<scryer_domain::Title>) {
         let mut scopes = serde_json::Map::new();
         let mut copies = Vec::new();
         for (flavor, facet, name) in [
@@ -878,7 +978,11 @@ mod tests {
             let values: Vec<Value> = serde_json::from_slice(&to_bytes(response.into_body(), 1_000_000).await.unwrap()).unwrap();
             assert_eq!(values.len(), 301);
             assert_eq!(values.iter().filter(|value| value["monitored"] == true).count(), 151);
-            assert!(values.iter().all(|value| value.get("id").is_none()));
+            let ids: Vec<i64> = values.iter().map(|value| value["id"].as_i64().unwrap()).collect();
+            assert_eq!(ids.iter().collect::<std::collections::HashSet<_>>().len(), 301);
+            let response = router.clone().oneshot(Request::builder().uri("/compat/radarr/api/v3/movie").header("X-Api-Key", &key.raw_key).body(Body::empty()).unwrap()).await.unwrap();
+            let again: Vec<Value> = serde_json::from_slice(&to_bytes(response.into_body(), 1_000_000).await.unwrap()).unwrap();
+            assert_eq!(again.iter().map(|value| value["id"].as_i64().unwrap()).collect::<Vec<_>>(), ids);
             let response = router.clone().oneshot(Request::builder().method("POST").uri("/compat/radarr/api/v3/release/push").header("X-Api-Key", &key.raw_key).header(header::CONTENT_TYPE, "application/json").body(Body::from(json!({"title":"Unknown.2024.1080p.WEB-DL", "downloadUrl":"https://releases.invalid/unknown.nzb", "indexer":"Fixture", "protocol":"usenet"}).to_string())).unwrap()).await.unwrap();
             assert_eq!(response.status(), StatusCode::OK);
             let value: Value = serde_json::from_slice(&to_bytes(response.into_body(), 8192).await.unwrap()).unwrap();

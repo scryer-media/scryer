@@ -1455,6 +1455,43 @@ async fn deleting_a_paired_file_needs_a_choice_and_removes_nothing_without_one()
 }
 
 #[tokio::test]
+async fn a_file_only_delete_of_a_paired_file_is_refused_and_changes_nothing() {
+    let fixture = PairFixture::new().await;
+    let (series_id, series_path, movie_id, movie_path) = linked_pair(&fixture).await;
+
+    let error = fixture
+        .app
+        .start_remove_media_file_only_job(&fixture.user, &movie_id)
+        .await
+        .expect_err("a shared film file is refused");
+    assert_eq!(
+        refusal_code(&error),
+        Some(reason::FILE_ONLY_DELETE_SHARED_FILE)
+    );
+    assert!(movie_path.exists());
+    assert_eq!(std::fs::read(&series_path).expect("read"), b"one film");
+    assert_eq!(
+        fixture
+            .files(&fixture.movie)
+            .await
+            .iter()
+            .map(|f| &f.id)
+            .collect::<Vec<_>>(),
+        vec![&movie_id]
+    );
+    assert_eq!(
+        fixture
+            .files(&fixture.series)
+            .await
+            .iter()
+            .map(|f| &f.id)
+            .collect::<Vec<_>>(),
+        vec![&series_id]
+    );
+    assert!(fixture.record().await.is_some(), "the pair is kept");
+}
+
+#[tokio::test]
 async fn deleting_one_paired_file_this_name_only_leaves_the_bytes_under_the_other_name() {
     let fixture = PairFixture::new().await;
     let (series_id, series_path, movie_id, movie_path) = linked_pair(&fixture).await;

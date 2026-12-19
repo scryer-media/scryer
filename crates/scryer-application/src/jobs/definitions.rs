@@ -1405,6 +1405,11 @@ impl JobRunTracker {
             .any(|run| run.job_key == job_key && run.operation_type == operation_type)
     }
 
+    /// Whether the run `run_id` is active.
+    pub async fn is_run_active(&self, run_id: &str) -> bool {
+        self.state.lock().await.active_runs.contains_key(run_id)
+    }
+
     pub async fn active_run_for_job(&self, job_key: JobKey) -> Option<JobRun> {
         let state = self.state.lock().await;
         state

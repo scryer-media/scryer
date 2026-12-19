@@ -136,6 +136,10 @@ const ru: LocaleDictionary = {
     "Название удалено, но некоторые записи корзины не удалось очистить.",
   "titleDelete.refusal.retry":
     "Очистка каталога не удалась. Получите новый предварительный просмотр перед повтором.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Корзина была включена или выключена. Снова откройте предпросмотр и подтвердите.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Корзина выключена, поэтому ничего не удалено. Снова откройте предпросмотр.",
   "settings.downloadClientHttpDownloadDir": "Папка загрузок",
   "settings.downloadClientHttpDownloadDirHelp":
     "Куда записываются готовые файлы и их части (путь, как его видит Scryer). Очередь этого загрузчика хранится во вложенной папке .scryer-http.",
@@ -149,6 +153,8 @@ const ru: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Ограничивает загрузку на этот компьютер; общее для всех загрузок этого клиента. Пусто или 0 — без ограничения.",
   "settings.downloadClientTorboxApiKey": "API-токен",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Скопируйте хост, порт и ключ API в InfiniDysk: Настройки → Клиент загрузки. Scryer должен видеть папку завершённых загрузок и точку монтирования InfiniDysk по тем же путям или через сопоставление путей. Удаление задания из InfiniDysk никогда не удаляет его файлы из точки монтирования.",
   "settings.downloadClientTorboxApiKeyHelp": "API-токен учётной записи TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Только из кэша",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -3413,6 +3419,9 @@ const ru: LocaleDictionary = {
   "mediaFile.audioCount": "{{count}} аудиодорожек",
   "mediaFile.subtitleCount": "{{count}} субтитров",
   "mediaFile.delete": "Удалить файл",
+  "mediaFile.deletePermanently": "Удалить навсегда",
+  "mediaFile.deleteRecycleHint":
+    "При удалении файл перемещается в корзину, откуда его можно восстановить. Файлы .nfo и субтитров остаются на месте.",
   "mediaFile.markBad": "Пометить как плохое",
   "mediaFile.markBadFile": "Пометить файл {{file}}",
   "mediaFile.numberedVersion": "Версия {{number}}",
@@ -7667,6 +7676,8 @@ const ru: LocaleDictionary = {
     "Получены некорректные байты NZB.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Не удалось найти клиент загрузки, выбранный маршрутизацией.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "Для InfiniDysk нужен ключ API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd требует ключ API или имя пользователя и пароль.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":

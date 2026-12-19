@@ -1141,6 +1141,22 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "file_series_movie_link_map",
         classification: BackupTableClassification::Export,
     },
+    // Arr compatibility ids travel with the records they name, so a client
+    // that stored an id keeps reaching the same record after a restore.
+    BackupTableCatalogEntry {
+        table: "arr_compat_ids",
+        classification: BackupTableClassification::Export,
+    },
+    // Commands travel with the job runs they report, and keep their ids from
+    // being issued again after a restore.
+    BackupTableCatalogEntry {
+        table: "arr_compat_commands",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "arr_compat_command_runs",
+        classification: BackupTableClassification::Export,
+    },
     BackupTableCatalogEntry {
         table: "media_server_connections",
         classification: BackupTableClassification::Export,
@@ -1763,6 +1779,9 @@ pub fn validate_restore_manifest_table_set(
                     "user_saved_filter_defaults" => number < 383,
                     "library_quality_profile_slots" | "title_quality_profile_slots" => number < 384,
                     "title_artwork_choices" => number < 382,
+                    "arr_compat_ids" | "arr_compat_commands" | "arr_compat_command_runs" => {
+                        number < 384
+                    }
                     _ => false,
                 })
             })

@@ -17,7 +17,10 @@ use crate::mappers::{
 use crate::types::*;
 
 fn should_seed_download_client_routing(client_type: &str) -> bool {
-    matches!(client_type, "nzbget" | "sabnzbd" | "weaver" | "torbox")
+    matches!(
+        client_type,
+        "nzbget" | "sabnzbd" | "weaver" | "torbox" | "infinidysk"
+    )
 }
 
 fn optional_long_input(value: MaybeUndefined<Long>) -> Option<Option<i64>> {

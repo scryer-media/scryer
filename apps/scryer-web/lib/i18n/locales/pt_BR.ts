@@ -35,6 +35,8 @@ const pt_BR: LocaleDictionary = {
     "Os bytes do NZB resolvido são inválidos.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Não foi possível encontrar o cliente de download roteado.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "O InfiniDysk exige uma chave de API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "O SABnzbd exige uma chave de API ou usuário/senha.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4096,6 +4098,10 @@ const pt_BR: LocaleDictionary = {
     "O título foi excluído, mas algumas entradas da lixeira não puderam ser removidas.",
   "titleDelete.refusal.retry":
     "A limpeza do catálogo falhou. Obtenha uma nova prévia antes de tentar novamente.",
+  "titleDelete.refusal.recycleBinChanged":
+    "A lixeira foi ativada ou desativada. Veja a prévia novamente e confirme.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "A lixeira está desativada, então nada foi excluído. Veja a prévia novamente.",
   "settings.downloadClientHttpDownloadDir": "Pasta de downloads",
   "settings.downloadClientHttpDownloadDirHelp":
     "Onde os arquivos concluídos e suas partes são gravados, como o Scryer vê o caminho. O Scryer mantém a fila deste downloader em uma pasta .scryer-http dentro dela.",
@@ -4109,6 +4115,8 @@ const pt_BR: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Limita o download para esta máquina, compartilhado por todos os downloads deste cliente. Vazio ou 0 significa ilimitado.",
   "settings.downloadClientTorboxApiKey": "Token de API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Copie o host, a porta e a chave de API em Configurações → Cliente de download no InfiniDysk. O Scryer precisa ver a pasta de concluídos e a montagem do InfiniDysk nos mesmos caminhos, ou por um mapeamento de caminhos. Remover um trabalho do InfiniDysk nunca apaga os arquivos dele da montagem.",
   "settings.downloadClientTorboxApiKeyHelp": "O token de API da conta TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Somente em cache",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -9445,6 +9453,9 @@ const pt_BR: LocaleDictionary = {
     "Alguns intervalos ou avisos foram omitidos porque o limite do relatório foi atingido.",
   "mediaFile.subtitleCount": "{{count}} Legendas",
   "mediaFile.delete": "Excluir arquivo",
+  "mediaFile.deletePermanently": "Excluir permanentemente",
+  "mediaFile.deleteRecycleHint":
+    "Excluir move o arquivo para a lixeira, de onde ele pode ser restaurado. Os arquivos .nfo e de legendas permanecem no lugar.",
   "mediaFile.markBad": "Marcar como ruim",
   "mediaFile.markBadFile": "Marcar como ruim: {{file}}",
   "mediaFile.numberedVersion": "Versão do arquivo {{number}}",

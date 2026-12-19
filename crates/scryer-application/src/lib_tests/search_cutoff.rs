@@ -1659,6 +1659,195 @@ async fn interactive_search_blocklist_is_per_title_and_removal_reallows_the_rele
     );
 }
 
+/// A compatibility store holding one grab history record, Arr id 1, for
+/// `grab`.
+struct OneGrabArrCompat {
+    grab: crate::arr_compat::ArrHistoryGrab,
+}
+
+#[async_trait]
+impl crate::arr_compat::ArrCompatRepository for OneGrabArrCompat {
+    async fn arr_ids(
+        &self,
+        _: crate::arr_compat::ArrIdKind,
+        _: &[String],
+    ) -> AppResult<HashMap<String, i64>> {
+        unreachable!("not read when marking a record failed")
+    }
+    async fn scryer_id(
+        &self,
+        _: crate::arr_compat::ArrIdKind,
+        _: i64,
+    ) -> AppResult<Option<String>> {
+        unreachable!("not read when marking a record failed")
+    }
+    async fn scryer_ids(
+        &self,
+        _: crate::arr_compat::ArrIdKind,
+        _: &[i64],
+    ) -> AppResult<HashMap<i64, String>> {
+        unreachable!("not read when marking a record failed")
+    }
+    async fn episodes_by_ids(
+        &self,
+        _: &[String],
+    ) -> AppResult<Vec<crate::arr_compat::ArrCompatEpisodeRow>> {
+        unreachable!("not read when marking a record failed")
+    }
+    async fn create_command(&self, _: &str, _: &[String]) -> AppResult<i64> {
+        unreachable!("not read when marking a record failed")
+    }
+    async fn command(&self, _: i64) -> AppResult<Option<crate::arr_compat::ArrCommandRecord>> {
+        unreachable!("not read when marking a record failed")
+    }
+    async fn command_runs(
+        &self,
+        _: &[String],
+    ) -> AppResult<Vec<crate::arr_compat::ArrCommandRunRow>> {
+        unreachable!("not read when marking a record failed")
+    }
+    async fn live_files_for_titles(
+        &self,
+        _: &[String],
+    ) -> AppResult<Vec<crate::arr_compat::ArrCompatFileRow>> {
+        unreachable!("not read when marking a record failed")
+    }
+    async fn live_file(&self, _: &str) -> AppResult<Option<crate::arr_compat::ArrCompatFileRow>> {
+        unreachable!("not read when marking a record failed")
+    }
+    async fn live_files(
+        &self,
+        _: &[String],
+    ) -> AppResult<Vec<crate::arr_compat::ArrCompatFileRow>> {
+        unreachable!("not read when marking a record failed")
+    }
+    async fn title_episodes(
+        &self,
+        _: &str,
+    ) -> AppResult<Vec<crate::arr_compat::ArrCompatEpisodeRow>> {
+        unreachable!("not read when marking a record failed")
+    }
+    async fn episode_links(
+        &self,
+        _: crate::arr_compat::ArrEpisodeLinkScope<'_>,
+    ) -> AppResult<Vec<crate::arr_compat::ArrCompatEpisodeLink>> {
+        unreachable!("not read when marking a record failed")
+    }
+    async fn history_page(
+        &self,
+        _: &crate::arr_compat::ArrHistoryQuery,
+    ) -> AppResult<crate::arr_compat::ArrHistoryRows> {
+        unreachable!("not read when marking a record failed")
+    }
+    async fn history_record_id(
+        &self,
+        arr_id: i64,
+    ) -> AppResult<Option<(crate::arr_compat::ArrIdKind, String)>> {
+        Ok((arr_id == 1).then(|| {
+            (
+                crate::arr_compat::ArrIdKind::HistoryGrab,
+                "grab-1".to_owned(),
+            )
+        }))
+    }
+    async fn history_grab(
+        &self,
+        _: crate::arr_compat::ArrIdKind,
+        scryer_id: &str,
+    ) -> AppResult<Option<crate::arr_compat::ArrHistoryGrabRecord>> {
+        Ok(
+            (scryer_id == "grab-1").then(|| crate::arr_compat::ArrHistoryGrabRecord {
+                title: self.grab.title.clone(),
+                grab: Some(self.grab.clone()),
+            }),
+        )
+    }
+    async fn arr_id_records_after(
+        &self,
+        _: crate::arr_compat::ArrIdKind,
+        _: Option<&str>,
+        _: usize,
+    ) -> AppResult<Vec<String>> {
+        unreachable!("not read when marking a record failed")
+    }
+    async fn delete_arr_ids(
+        &self,
+        _: crate::arr_compat::ArrIdKind,
+        _: &[String],
+    ) -> AppResult<u64> {
+        unreachable!("not written when marking a record failed")
+    }
+}
+
+#[tokio::test]
+async fn a_history_record_marked_failed_keeps_its_release_out_of_search() {
+    let release_title = "Lantern.Cove.2024.1080p.WEB-DL-GRP";
+    let (app, user, blocklist) = bootstrap_interactive_search_with_blocklist(release_title).await;
+    let blocked = add_movie_title_for_search(&app, &user, "Lantern Cove").await;
+    let other = add_movie_title_for_search(&app, &user, "Other Cove").await;
+    let grab = crate::arr_compat::ArrHistoryGrab {
+        title: crate::arr_compat::ArrHistoryTitleRef {
+            title_id: blocked.id.clone(),
+            library_id: blocked.library_id.clone(),
+            facet: blocked.facet.as_str().to_owned(),
+        },
+        source_title: Some(release_title.to_owned()),
+        // The indexer the fixed search result names.
+        indexer_id: Some("indexer-a".to_owned()),
+        info_hash: None,
+    };
+    let app = app.with_test_overrides(|services| {
+        services.with_arr_compat_repository(Arc::new(OneGrabArrCompat { grab }))
+    });
+    let scope = crate::arr_compat::ArrCompatScope {
+        library_ids: [blocked.library_id.clone()].into_iter().collect(),
+        facets: vec![MediaFacet::Movie],
+    };
+    assert_eq!(
+        interactive_search_titles(&app, &user, &blocked.id).await,
+        vec![release_title.to_string()],
+        "the release is offered before the record is marked failed"
+    );
+
+    assert!(
+        app.arr_compat_mark_history_failed(&user, 1, &scope)
+            .await
+            .expect("mark failed")
+    );
+    let entries = blocklist.entries.lock().await.clone();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].title_id, blocked.id);
+    assert_eq!(entries[0].indexer_id, "indexer-a");
+    assert!(entries[0].content.is_none(), "no file content is blocked");
+    assert!(
+        interactive_search_titles(&app, &user, &blocked.id)
+            .await
+            .is_empty(),
+        "a release marked failed is not offered for its title"
+    );
+    assert_eq!(
+        interactive_search_titles(&app, &user, &other.id).await,
+        vec![release_title.to_string()],
+        "another title is not affected"
+    );
+
+    // A second mark finds the entry and writes nothing.
+    blocklist
+        .fail_writes
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    assert!(
+        app.arr_compat_mark_history_failed(&user, 1, &scope)
+            .await
+            .expect("repeat mark is a no-op")
+    );
+    assert_eq!(blocklist.entries.lock().await.len(), 1);
+    assert!(
+        !app.arr_compat_mark_history_failed(&user, 2, &scope)
+            .await
+            .expect("unknown id")
+    );
+}
+
 #[tokio::test]
 async fn interactive_search_excludes_a_block_older_than_a_thousand_newer_ones() {
     let release_title = "Lantern.Cove.2024.1080p.WEB-DL-GRP";

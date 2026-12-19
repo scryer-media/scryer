@@ -30,6 +30,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.ACQUISITION_RESOLVED_NZB_INVALID": "解析出的 NZB 字节无效。",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "找不到路由指定的下载客户端。",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk 需要 API 密钥。",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd 需要 API 密钥或用户名／密码。",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND": "找不到此待寻项目。请刷新页面。",
@@ -3601,6 +3603,10 @@ const zh_CN: LocaleDictionary = {
     "下载密码重试正在等待核对。如果客户端已不再有该任务，请移除此下载。",
   "titleDelete.refusal.recycle": "标题已删除，但部分回收站条目无法清除。",
   "titleDelete.refusal.retry": "目录清理失败。请获取新的预览后再重试。",
+  "titleDelete.refusal.recycleBinChanged":
+    "回收站已被开启或关闭。请重新预览并确认。",
+  "titleDelete.refusal.recycleBinDisabled":
+    "回收站已关闭，因此未删除任何内容。请重新预览。",
   "settings.downloadClientHttpDownloadDir": "下载文件夹",
   "settings.downloadClientHttpDownloadDirHelp":
     "完成的文件及其部分文件的写入位置（Scryer 看到的路径）。此下载器的队列保存在其中的 .scryer-http 文件夹里。",
@@ -3614,6 +3620,8 @@ const zh_CN: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "限制下载到本机的速度，由此客户端的所有下载共享。留空或 0 表示不限制。",
   "settings.downloadClientTorboxApiKey": "API 令牌",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "从 InfiniDysk 的“设置 → 下载客户端”复制主机、端口和 API 密钥。Scryer 必须能以相同路径（或通过路径映射）看到 InfiniDysk 的完成文件夹及其挂载。从 InfiniDysk 移除任务绝不会删除挂载中的文件。",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox 账户的 API 令牌。",
   "settings.downloadClientTorboxCachedOnly": "仅限已缓存",
   "settings.downloadClientTorboxCachedOnlyHelp": "拒绝 TorBox 尚未缓存的下载。",
@@ -8331,6 +8339,9 @@ const zh_CN: LocaleDictionary = {
   "mediaFile.diagnosticsTruncated": "由于达到报告上限，省略了部分范围或警告。",
   "mediaFile.subtitleCount": "{{count}} 个字幕",
   "mediaFile.delete": "删除文件",
+  "mediaFile.deletePermanently": "永久删除",
+  "mediaFile.deleteRecycleHint":
+    "删除会将文件移到回收站，可从回收站恢复。其 .nfo 和字幕文件保留在原处。",
   "mediaFile.markBad": "标记为不良",
   "mediaFile.markBadFile": "标记为不良：{{file}}",
   "mediaFile.numberedVersion": "文件版本 {{number}}",

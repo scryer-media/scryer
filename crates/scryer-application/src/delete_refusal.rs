@@ -8,12 +8,18 @@ pub const TYPED_CONFIRMATION_REQUIRED: &str = "DELETE_TYPED_CONFIRMATION_REQUIRE
 pub const ROOT_UNAVAILABLE: &str = "DELETE_ROOT_UNAVAILABLE";
 /// A path lies outside every configured library root.
 pub const PATH_OUTSIDE_ROOTS: &str = "DELETE_PATH_OUTSIDE_ROOTS";
+/// The recycle bin was turned on or off after the preview was shown.
+pub const RECYCLE_BIN_CHANGED: &str = "DELETE_RECYCLE_BIN_CHANGED";
+/// Recycling was chosen while the recycle bin is turned off.
+pub const RECYCLE_BIN_DISABLED: &str = "DELETE_RECYCLE_BIN_DISABLED";
 /// Every shared deletion refusal.
 pub const ALL: &[&str] = &[
     PREVIEW_STALE,
     TYPED_CONFIRMATION_REQUIRED,
     ROOT_UNAVAILABLE,
     PATH_OUTSIDE_ROOTS,
+    RECYCLE_BIN_CHANGED,
+    RECYCLE_BIN_DISABLED,
 ];
 
 /// Give root availability faults the deletion boundary's existing reason; retain other codes and error classes.

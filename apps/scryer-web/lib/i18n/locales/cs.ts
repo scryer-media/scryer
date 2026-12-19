@@ -35,6 +35,8 @@ const cs: LocaleDictionary = {
     "Přeložená data NZB jsou neplatná.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Klienta pro stahování určeného směrováním se nepodařilo najít.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk vyžaduje klíč API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd vyžaduje klíč API nebo uživatelské jméno a heslo.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -1531,6 +1533,10 @@ const cs: LocaleDictionary = {
     "Titul byl smazán, ale některé záznamy v koši se nepodařilo vyprázdnit.",
   "titleDelete.refusal.retry":
     "Vyčištění katalogu selhalo. Před dalším pokusem vytvořte nový náhled.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Koš byl zapnut nebo vypnut. Znovu zobrazte náhled a potvrďte.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Koš je vypnutý, proto nebylo nic smazáno. Znovu zobrazte náhled.",
   "settings.downloadClientHttpDownloadDir": "Složka pro stahování",
   "settings.downloadClientHttpDownloadDirHelp":
     "Kam se zapisují dokončené soubory a jejich rozpracované části, jak je vidí Scryer. Scryer si frontu tohoto downloaderu ukládá ve složce .scryer-http uvnitř této složky.",
@@ -1545,6 +1551,8 @@ const cs: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Omezuje stahování do tohoto počítače a sdílí ho všechna stahování tohoto klienta. Prázdné nebo 0 znamená bez omezení.",
   "settings.downloadClientTorboxApiKey": "Token API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Hostitele, port a klíč API zkopírujte v InfiniDysk z Nastavení → Klient pro stahování. Scryer musí vidět složku dokončených stahování a připojení InfiniDysk na stejných cestách, nebo přes mapování cest. Odebrání úlohy z InfiniDysk nikdy nesmaže její soubory z připojení.",
   "settings.downloadClientTorboxApiKeyHelp": "API token účtu TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Jen z mezipaměti",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -6239,6 +6247,9 @@ const cs: LocaleDictionary = {
     "Některé rozsahy nebo upozornění byly vynechány, protože byl dosažen limit hlášení.",
   "mediaFile.subtitleCount": "Titulky: {{count}}",
   "mediaFile.delete": "Smazat soubor",
+  "mediaFile.deletePermanently": "Smazat trvale",
+  "mediaFile.deleteRecycleHint":
+    "Smazání přesune soubor do koše, odkud jej lze obnovit. Jeho soubor .nfo a titulky zůstanou na místě.",
   "mediaFile.markBad": "Označit jako vadné",
   "mediaFile.markBadFile": "Označit jako vadné: {{file}}",
   "mediaFile.numberedVersion": "Verze souboru {{number}}",

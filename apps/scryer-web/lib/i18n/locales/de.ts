@@ -35,6 +35,8 @@ const de: LocaleDictionary = {
     "Die aufgelösten NZB-Bytes sind ungültig.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Der zugewiesene Download-Client wurde nicht gefunden.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk benötigt einen API-Schlüssel.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd benötigt einen API-Schlüssel oder Benutzername und Passwort.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4102,6 +4104,10 @@ const de: LocaleDictionary = {
     "Der Titel wurde gelöscht, aber einige Papierkorbeinträge konnten nicht entfernt werden.",
   "titleDelete.refusal.retry":
     "Katalogbereinigung fehlgeschlagen. Vor dem erneuten Versuch eine neue Vorschau laden.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Der Papierkorb wurde ein- oder ausgeschaltet. Vorschau erneut anzeigen und bestätigen.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Der Papierkorb ist ausgeschaltet, daher wurde nichts gelöscht. Vorschau erneut anzeigen.",
   "settings.downloadClientHttpDownloadDir": "Download-Ordner",
   "settings.downloadClientHttpDownloadDirHelp":
     "Hier werden fertige Dateien und Teildownloads abgelegt, so wie Scryer den Pfad sieht. Scryer führt die Warteschlange dieses Downloaders im Unterordner .scryer-http.",
@@ -4116,6 +4122,8 @@ const de: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Begrenzt den Download auf diesen Rechner und gilt gemeinsam für alle Downloads dieses Clients. Leer oder 0 bedeutet unbegrenzt.",
   "settings.downloadClientTorboxApiKey": "API-Token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Host, Port und API-Schlüssel stehen in InfiniDysk unter Einstellungen → Download-Client. Scryer muss den Ordner für fertige Downloads und das Mount von InfiniDysk unter denselben Pfaden sehen oder über eine Pfadzuordnung. Das Entfernen eines Auftrags in InfiniDysk löscht nie dessen Dateien im Mount.",
   "settings.downloadClientTorboxApiKeyHelp": "Das API-Token des TorBox-Kontos.",
   "settings.downloadClientTorboxCachedOnly": "Nur zwischengespeicherte",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -9437,6 +9445,9 @@ const de: LocaleDictionary = {
     "Einige Bereiche oder Warnungen wurden weggelassen, weil das Berichtslimit erreicht war.",
   "mediaFile.subtitleCount": "{{count}} Untertitel",
   "mediaFile.delete": "Datei löschen",
+  "mediaFile.deletePermanently": "Endgültig löschen",
+  "mediaFile.deleteRecycleHint":
+    "Löschen verschiebt die Datei in den Papierkorb, aus dem sie wiederhergestellt werden kann. Ihre .nfo- und Untertiteldateien bleiben erhalten.",
   "mediaFile.markBad": "Als fehlerhaft markieren",
   "mediaFile.markBadFile": "Als fehlerhaft markieren: {{file}}",
   "mediaFile.numberedVersion": "Dateiversion {{number}}",

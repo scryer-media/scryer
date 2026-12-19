@@ -892,6 +892,9 @@ mod tests {
             ("user_saved_filter_defaults", 383),
             ("library_quality_profile_slots", 384),
             ("title_quality_profile_slots", 384),
+            ("arr_compat_ids", 384),
+            ("arr_compat_commands", 384),
+            ("arr_compat_command_runs", 384),
         ];
         let mut export_tables = vec!["titles".to_string()];
         export_tables.extend(introduced.iter().map(|(table, _)| table.to_string()));

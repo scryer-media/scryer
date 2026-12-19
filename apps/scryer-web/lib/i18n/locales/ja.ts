@@ -35,6 +35,8 @@ const ja: LocaleDictionary = {
     "解決された NZB のバイト列が無効です。",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "ルーティング先のダウンロードクライアントが見つかりませんでした。",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk には API キーが必要です。",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd には API キー、またはユーザー名とパスワードが必要です。",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4088,6 +4090,10 @@ const ja: LocaleDictionary = {
     "タイトルは削除されましたが、一部のごみ箱項目を完全に削除できませんでした。",
   "titleDelete.refusal.retry":
     "カタログのクリーンアップに失敗しました。新しいプレビューを取得してから再試行してください。",
+  "titleDelete.refusal.recycleBinChanged":
+    "ごみ箱がオンまたはオフに切り替えられました。もう一度プレビューして確認してください。",
+  "titleDelete.refusal.recycleBinDisabled":
+    "ごみ箱がオフのため、何も削除されませんでした。もう一度プレビューしてください。",
   "settings.downloadClientHttpDownloadDir": "ダウンロードフォルダー",
   "settings.downloadClientHttpDownloadDirHelp":
     "完了したファイルと途中のファイルを書き込む場所（Scryer から見たパス）。このダウンローダーのキューは中の .scryer-http フォルダーに保存されます。",
@@ -4101,6 +4107,8 @@ const ja: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "このマシンへのダウンロードを制限し、このクライアントのすべてのダウンロードで共有されます。空欄または 0 で無制限。",
   "settings.downloadClientTorboxApiKey": "API トークン",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "InfiniDysk の「設定 → ダウンロードクライアント」からホスト、ポート、API キーをコピーしてください。Scryer からは、InfiniDysk の完了フォルダーとマウントが同じパスで、またはパスマッピング経由で見える必要があります。InfiniDysk からジョブを削除しても、マウント上のファイルは削除されません。",
   "settings.downloadClientTorboxApiKeyHelp":
     "TorBox アカウントの API トークンです。",
   "settings.downloadClientTorboxCachedOnly": "キャッシュ済みのみ",
@@ -9360,6 +9368,9 @@ const ja: LocaleDictionary = {
     "レポートの上限に達したため、一部の範囲や警告は省略されました。",
   "mediaFile.subtitleCount": "{{count}}字幕",
   "mediaFile.delete": "ファイルを削除",
+  "mediaFile.deletePermanently": "完全に削除",
+  "mediaFile.deleteRecycleHint":
+    "削除するとファイルはごみ箱に移動し、そこから復元できます。.nfo と字幕ファイルはそのまま残ります。",
   "mediaFile.markBad": "不良としてマーク",
   "mediaFile.markBadFile": "不良としてマーク: {{file}}",
   "mediaFile.numberedVersion": "ファイルのバージョン {{number}}",

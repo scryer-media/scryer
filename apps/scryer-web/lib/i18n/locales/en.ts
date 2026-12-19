@@ -564,6 +564,8 @@ const en: LocaleDictionary = {
     "Resolved invalid NZB bytes.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "The routed download client could not be found.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk requires an API key.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd requires an API key or username/password.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4582,6 +4584,10 @@ const en: LocaleDictionary = {
     "The title was deleted, but some recycle entries could not be purged.",
   "titleDelete.refusal.retry":
     "Catalog cleanup failed. Get a fresh preview before retrying.",
+  "titleDelete.refusal.recycleBinChanged":
+    "The recycle bin was turned on or off. Preview again and confirm.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "The recycle bin is turned off, so nothing was deleted. Preview again.",
   "settings.downloadClientHttpDownloadDir": "Download folder",
   "settings.downloadClientHttpDownloadDirHelp":
     "Where finished files and their partials are written, as seen by Scryer. Scryer keeps this downloader's queue in a .scryer-http folder inside it.",
@@ -4595,6 +4601,8 @@ const en: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Limits the download to this machine, shared by all downloads of this client. Empty or 0 means unlimited.",
   "settings.downloadClientTorboxApiKey": "API token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Copy the host, port and API key from Settings → Download client in InfiniDysk. Scryer must see InfiniDysk's completed folder and its mount at the same paths, or through a path mapping. Removing a job from InfiniDysk never deletes its files from the mount.",
   "settings.downloadClientTorboxApiKeyHelp":
     "The API token of the TorBox account.",
   "settings.downloadClientTorboxCachedOnly": "Cached only",
@@ -9223,6 +9231,9 @@ const en: LocaleDictionary = {
     "Some ranges or warnings were omitted because the report limit was reached.",
   "mediaFile.subtitleCount": "{{count}} Subs",
   "mediaFile.delete": "Delete file",
+  "mediaFile.deletePermanently": "Delete permanently",
+  "mediaFile.deleteRecycleHint":
+    "Delete moves the file to the recycle bin, where it can be restored. Its .nfo and subtitle files stay in place.",
   "mediaFile.markBad": "Mark bad",
   "mediaFile.markBadFile": "Mark bad: {{file}}",
   "mediaFile.numberedVersion": "File version {{number}}",

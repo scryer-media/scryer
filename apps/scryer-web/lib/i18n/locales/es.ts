@@ -36,6 +36,8 @@ const es: LocaleDictionary = {
     "Los bytes del NZB resuelto no son válidos.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "No se encontró el cliente de descarga enrutado.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk requiere una clave de API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd requiere una clave de API o un usuario y contraseña.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4101,6 +4103,10 @@ const es: LocaleDictionary = {
     "Se eliminó el título, pero no se pudieron purgar algunas entradas de la papelera.",
   "titleDelete.refusal.retry":
     "Falló la limpieza del catálogo. Obtén otra vista previa antes de reintentar.",
+  "titleDelete.refusal.recycleBinChanged":
+    "La papelera de reciclaje se activó o desactivó. Vuelve a ver la vista previa y confirma.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "La papelera de reciclaje está desactivada, así que no se eliminó nada. Vuelve a ver la vista previa.",
   "settings.downloadClientHttpDownloadDir": "Carpeta de descargas",
   "settings.downloadClientHttpDownloadDirHelp":
     "Donde se escriben los archivos terminados y sus partes, tal como Scryer ve la ruta. Scryer guarda la cola de este descargador en una carpeta .scryer-http dentro de ella.",
@@ -4115,6 +4121,8 @@ const es: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Limita la descarga a este equipo, compartido por todas las descargas de este cliente. Vacío o 0 significa sin límite.",
   "settings.downloadClientTorboxApiKey": "Token de API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Copia el host, el puerto y la clave de API desde Ajustes → Cliente de descargas en InfiniDysk. Scryer debe ver la carpeta de completados y el montaje de InfiniDysk en las mismas rutas, o mediante una asignación de rutas. Quitar un trabajo de InfiniDysk nunca borra sus archivos del montaje.",
   "settings.downloadClientTorboxApiKeyHelp":
     "El token de API de la cuenta de TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Solo en caché",
@@ -9484,6 +9492,9 @@ const es: LocaleDictionary = {
     "Se omitieron algunos rangos o advertencias porque se alcanzó el límite del informe.",
   "mediaFile.subtitleCount": "{{count}} subtítulos",
   "mediaFile.delete": "Eliminar archivo",
+  "mediaFile.deletePermanently": "Eliminar permanentemente",
+  "mediaFile.deleteRecycleHint":
+    "Eliminar mueve el archivo a la papelera de reciclaje, desde donde se puede restaurar. Sus archivos .nfo y de subtítulos se quedan en su lugar.",
   "mediaFile.markBad": "Marcar como defectuoso",
   "mediaFile.markBadFile": "Marcar como defectuoso: {{file}}",
   "mediaFile.numberedVersion": "Versión de archivo {{number}}",

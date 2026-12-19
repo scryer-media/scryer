@@ -2087,9 +2087,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Clearing the recycle bin when free space runs low adds
     // RecycleBinFreeSpaceClearingPayload, RecycleBinFreeSpaceClearingInput
     // and RecycleBinFreeSpaceUnitValue: 1334.
+    // Sending a single media-file delete to the recycle bin adds
+    // MediaFileDisposalValue: 1335.
     assert_eq!(
         public_types.len(),
-        1334,
+        1335,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2369,7 +2371,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"TranscodeComparisonState"));
     // TitleArtworkKindValue and ScriptInterpreterStatusValue: 308->310.
     // RecycleBinFreeSpaceUnitValue: 310->311.
-    assert_eq!(kind_count("ENUM"), 311);
+    // MediaFileDisposalValue: 311->312.
+    assert_eq!(kind_count("ENUM"), 312);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
@@ -5142,7 +5145,8 @@ async fn graphql_introspection_media_file_delete_uses_payload_result() {
             "previewFingerprint",
             "typedConfirmation",
             "linkedFilmChoice",
-            "linkedFilmOthers"
+            "linkedFilmOthers",
+            "disposal"
         ]
     );
 

@@ -3981,6 +3981,10 @@ input DeleteMediaFileInput {
 	For `BOTH_NAMES`: each other side and its confirmed preview fingerprint.
 	"""
 	linkedFilmOthers: [LinkedFilmOtherInput!]
+	"""
+	What a delete from disk does with the file. Omitted means `PERMANENT`.
+	"""
+	disposal: MediaFileDisposalValue
 }
 
 """
@@ -4114,6 +4118,12 @@ type DeletePreviewPayload {
 	title. A delete from disk then needs a `linkedFilmChoice`.
 	"""
 	linkedFilm: LinkedFilmPreviewPayload
+	"""
+	Whether the recycle bin of the file's library root is turned on, so a
+	delete may choose `RECYCLE`. Set only by `deleteMediaFilePreview`;
+	null for every other preview.
+	"""
+	recycleBinEnabled: Boolean
 }
 
 """
@@ -19391,6 +19401,22 @@ enum MediaFacetValue {
 	Anime content.
 	"""
 	ANIME
+}
+
+"""
+What a single media-file delete does with the file on disk.
+"""
+enum MediaFileDisposalValue {
+	"""
+	Remove the file, its `.nfo` and its recorded subtitles for good.
+	"""
+	PERMANENT
+	"""
+	Move the file into its library root's recycle bin, where it can be
+	restored. Its `.nfo` and subtitles stay in place. Refused while the
+	recycle bin is turned off.
+	"""
+	RECYCLE
 }
 
 """

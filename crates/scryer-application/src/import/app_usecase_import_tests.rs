@@ -2088,6 +2088,49 @@ fn find_video_files_follows_symlinked_directories() {
     assert!(files[0].ends_with("linked-season1/ep1.mkv"));
 }
 
+/// A streaming client's link handoff: each named link points at an
+/// extensionless file named by id in its mount. Discovery returns the link,
+/// whose name carries the extension and the release, never the mount file.
+#[cfg(unix)]
+#[test]
+fn find_video_files_returns_handoff_links_not_their_extensionless_targets() {
+    use std::os::unix::fs::symlink;
+
+    let root = tempfile::tempdir().expect("tempdir");
+    let shard = root.path().join("mount/.ids/7/a/2/e/9");
+    std::fs::create_dir_all(&shard).expect("mkdir shard");
+    let mount_file = shard.join("7a2e9c41-5b3d-4e6f-8a1b-2c3d4e5f6a7b");
+    std::fs::write(&mount_file, b"synthetic streamed video").expect("write mount file");
+    let job = root
+        .path()
+        .join("mount/completed-symlinks/tv/Example.Show.S01E01.1080p.WEB-DL");
+    std::fs::create_dir_all(&job).expect("mkdir job");
+    let link = job.join("Example.Show.S01E01.1080p.WEB-DL.mkv");
+    symlink(&mount_file, &link).expect("symlink");
+
+    assert_eq!(find_video_files(&job, true).expect("find"), vec![link]);
+}
+
+/// A streaming client's STRM handoff names each pointer after the video's
+/// stem; discovery takes it as video.
+#[test]
+fn find_video_files_takes_a_stem_named_strm_handoff_file() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let pointer = dir.path().join("Example.Show.S01E01.1080p.WEB-DL.strm");
+    std::fs::write(
+        &pointer,
+        b"https://stream.example.invalid/view/.ids/7/a/2/e/9/item?extension=mkv",
+    )
+    .expect("write strm");
+    std::fs::write(
+        dir.path().join("Example.Show.S01E01.1080p.WEB-DL.en.srt"),
+        b"1\n00:00:01,000 --> 00:00:02,000\nline\n",
+    )
+    .expect("write subtitle");
+
+    assert_eq!(find_video_files(dir.path(), true).expect("find"), vec![pointer]);
+}
+
 // ── missing_audio_languages ───────────────────────────────────────────────────
 
 #[test]

@@ -59,6 +59,7 @@ use scryer_infrastructure_identity::{
     users::{store::UserStore, totp_store::TotpStore, webauthn_store::WebauthnStore},
 };
 use scryer_infrastructure_library::media::{
+    arr_compat_store::ArrCompatStore,
     images::{image_proxy_store::ImageProxyStore, title_image_store::TitleImageStore},
     libraries::{
         location_operation_store::LocationOperationStore,
@@ -135,6 +136,8 @@ pub struct TestContext {
     pub auth_runtime: AuthRuntimeStateHandle,
     pub app: AppUseCase,
     pub plugin_install_orchestrator: scryer_application::PluginInstallOrchestrator,
+    /// The download queue the app serves, so tests can stage client items.
+    pub download_queue_snapshot: scryer_application::DownloadQueueSnapshotCache,
     pub titles: TitleStore,
     pub shows: ShowStore,
     pub libraries: LibraryStore,
@@ -1356,6 +1359,7 @@ impl TestContext {
         // same real schema, so a US7 preview sees the destination title the
         // test seeded rather than the null repository's refusal.
         .with_title_merge_repository(Arc::new(TitleMergeStore::new(datastore.clone())))
+        .with_arr_compat_repository(Arc::new(ArrCompatStore::new(datastore.clone())))
         .with_title_images(Arc::new(title_image_store))
         .with_image_proxy(Arc::new(image_proxy_store))
         .with_housekeeping(Arc::new(housekeeping_store))
@@ -1448,6 +1452,7 @@ impl TestContext {
 
         let plugin_install_orchestrator =
             services.runtime.plugins.plugin_install_orchestrator.clone();
+        let download_queue_snapshot = services.runtime.acquisition.download_queue_snapshot.clone();
 
         // Facet registry with all built-in facets
         let mut registry = FacetRegistry::new();
@@ -1497,6 +1502,7 @@ impl TestContext {
             auth_runtime,
             app,
             plugin_install_orchestrator,
+            download_queue_snapshot,
             titles: title_store,
             shows: show_store,
             libraries: library_store,
