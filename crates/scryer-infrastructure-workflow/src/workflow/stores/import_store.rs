@@ -111,6 +111,8 @@ mod disc_import_titles;
 mod optical_import;
 #[path = "optical_key_files.rs"]
 mod optical_key_files;
+#[path = "optical_previews.rs"]
+mod optical_previews;
 
 #[async_trait]
 impl ImportRepository for ImportStore {
@@ -176,6 +178,43 @@ impl ImportRepository for ImportStore {
         at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<Vec<String>> {
         optical_import::fail_reads_without_job(&self.datastore, ids, code, at).await
+    }
+
+    async fn insert_optical_preview(
+        &self,
+        preview: &scryer_application::optical::previews::OpticalPreviewRecord,
+    ) -> AppResult<()> {
+        optical_previews::insert(&self.datastore, preview).await
+    }
+
+    async fn change_optical_previews(
+        &self,
+        changes: &[scryer_application::optical::previews::OpticalPreviewChange],
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<usize> {
+        optical_previews::change(&self.datastore, changes, at).await
+    }
+
+    async fn delete_optical_preview(&self, job_id: &str) -> AppResult<()> {
+        optical_previews::delete(&self.datastore, job_id).await
+    }
+
+    async fn delete_optical_previews_of(&self, import_id: &str) -> AppResult<()> {
+        optical_previews::delete_of(&self.datastore, import_id).await
+    }
+
+    async fn end_open_optical_previews(
+        &self,
+        code: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<scryer_application::optical::previews::OpticalPreviewRecord>> {
+        optical_previews::end_open(&self.datastore, code, at).await
+    }
+
+    async fn optical_previews(
+        &self,
+    ) -> AppResult<Vec<scryer_application::optical::previews::OpticalPreviewRecord>> {
+        optical_previews::list(&self.datastore).await
     }
 
     async fn optical_import_summary(

@@ -453,6 +453,24 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         false
     }
 
+    /// Workers with an open connection whose check-in says they make
+    /// previews, by worker id.
+    fn preview_workers(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Give the worker an optical preview on its latest connection, holding
+    /// its `preview` resource. Returns whether the connection took it; a
+    /// preview is never given again later.
+    fn start_optical_preview(
+        &self,
+        worker_id: &str,
+        start: &crate::optical::OpticalPreviewStart,
+    ) -> bool {
+        let _ = (worker_id, start);
+        false
+    }
+
     /// Tell the worker, if it is connected, to stop and drop a job, and end
     /// the job's lease.
     fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {

@@ -70,7 +70,8 @@ pub const IMPORT_NOT_FOUND: &str = "OPTICAL_IMPORT_NOT_FOUND";
 pub const IMPORT_NOT_READY: &str = "OPTICAL_IMPORT_NOT_READY";
 /// Scryer reads no disc on this worker: an administrator turned it off.
 pub const WORKER_DISABLED: &str = "OPTICAL_WORKER_DISABLED";
-/// The import completed or expired; it cannot be cancelled or changed.
+/// The import completed, expired or was cancelled; it cannot be cancelled
+/// or changed, and nothing more is drawn or previewed in its folder.
 pub const IMPORT_ENDED: &str = "OPTICAL_IMPORT_ENDED";
 /// A page cursor that no listing gave.
 pub const CURSOR_INVALID: &str = "OPTICAL_CURSOR_INVALID";
@@ -116,6 +117,14 @@ pub const IMPORT_CANCELLED: &str = "OPTICAL_IMPORT_CANCELLED";
 pub const NO_TRANSCODE_POLICY: &str = "OPTICAL_NO_TRANSCODE_POLICY";
 /// The reader cannot read this disc: MakeMKV reads no DVD.
 pub const READER_UNSUITED: &str = "OPTICAL_READER_UNSUITED";
+/// The import's menu has no picture of that page, button and state.
+pub const MENU_PICTURE_NOT_FOUND: &str = "OPTICAL_MENU_PICTURE_NOT_FOUND";
+/// The import has no preview of that number, or it has not arrived.
+pub const PREVIEW_NOT_FOUND: &str = "OPTICAL_PREVIEW_NOT_FOUND";
+/// The preview was not done by its deadline.
+pub const PREVIEW_TIMED_OUT: &str = "OPTICAL_PREVIEW_TIMED_OUT";
+/// The menu was not drawn by its deadline.
+pub const MENU_TIMED_OUT: &str = "OPTICAL_MENU_TIMED_OUT";
 
 /// The fact naming the disc titles a code is about.
 pub const TITLE_IDS_FACT: &str = "titleIds";
@@ -176,6 +185,10 @@ pub const ALL: &[&str] = &[
     DRIVE_READ_ERROR,
     READ_HASH_MISMATCH,
     READER_AUTH_REFUSED,
+    MENU_PICTURE_NOT_FOUND,
+    PREVIEW_NOT_FOUND,
+    PREVIEW_TIMED_OUT,
+    MENU_TIMED_OUT,
 ];
 
 /// A successful pass has no refusal. A transport failure alone does not

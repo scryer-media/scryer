@@ -480,12 +480,15 @@ impl AppUseCase {
         )
         .await;
         // This runs under the queue's lock; the titles' copies queue
-        // through it, so they are queued from their own task.
+        // through it, so they are queued from their own task. The menu is
+        // drawn on another, off every request.
         if phase == OpticalReadPhase::Ready
             && let Some(id) = job.subject.optical_import_id()
         {
             let (app, id) = (self.clone(), id.to_string());
+            let (menu_app, menu_id) = (app.clone(), id.clone());
             tokio::spawn(async move { app.queue_optical_titles_if_ready(&id).await });
+            tokio::spawn(async move { menu_app.draw_optical_menu_after_read(&menu_id).await });
         }
     }
 

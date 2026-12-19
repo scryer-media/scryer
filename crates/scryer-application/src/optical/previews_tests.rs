@@ -1,0 +1,1374 @@
+use super::*;
+use crate::optical::folder::{LISTING_FILE, ListedFile, Listing, NAV_FOLDER};
+use crate::optical::test_harness::{Harness, IMPORT_ID, stranger};
+
+const STREAM: &str = "BDMV/STREAM/00001.m2ts";
+const WORKER: &str = "worker-previews";
+
+fn store_listing(harness: &Harness) -> PathBuf {
+    let folder = harness.import_folder();
+    let listing = Listing {
+        files: vec![ListedFile {
+            path: STREAM.into(),
+            length: 4096,
+            navigation: false,
+        }],
+    };
+    std::fs::write(
+        folder.join(NAV_FOLDER).join(LISTING_FILE),
+        serde_json::to_vec(&listing).unwrap(),
+    )
+    .unwrap();
+    folder
+}
+
+fn kept(harness: &Harness) -> KeptPreviews {
+    KeptPreviews::clone(
+        &read_kept_blocking(&harness.previews(), harness.scratch(), IMPORT_ID).unwrap(),
+    )
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+fn pass_end(outcome: TranscodePassOutcome) -> TranscodePassEnd {
+    TranscodePassEnd {
+        outcome,
+        code: "DONE".into(),
+        facts: vec![],
+        guard: None,
+        detail: String::new(),
+        source: None,
+        attachments: None,
+        guard_filter: None,
+        guard_stream: None,
+        exit_code: None,
+        ran: None,
+    }
+}
+
+#[test]
+fn preview_job_ids_are_recognised_exactly() {
+    assert!(is_preview_job(&format!(
+        "{PREVIEW_JOB_PREFIX}{}",
+        uuid::Uuid::new_v4()
+    )));
+    assert!(!is_preview_job(PREVIEW_JOB_PREFIX));
+    assert!(!is_preview_job("optical-preview-../x"));
+    assert!(!is_preview_job(&uuid::Uuid::new_v4().to_string()));
+}
+
+#[test]
+fn a_scrub_strip_covers_the_head_and_tail_within_the_frame_bound() {
+    let long = scrub_strip_frames(2 * 3600 * SECOND_US);
+    assert_eq!(long.len(), command::MAX_STILL_FRAMES);
+    assert_eq!(long[0], 0);
+    assert!(long.windows(2).all(|pair| pair[0] < pair[1]));
+    assert_eq!(long[119], 238 * SECOND_US);
+    assert_eq!(long[120], 2 * 3600 * SECOND_US - STRIP_TAIL_US);
+    let short = scrub_strip_frames(10 * SECOND_US);
+    assert_eq!(short, (0..5).map(|n| n * 2 * SECOND_US).collect::<Vec<_>>());
+    assert!(scrub_strip_frames(0).is_empty());
+}
+
+#[test]
+fn chapter_frames_follow_each_mark_rising_and_inside_the_title() {
+    let frames = chapter_frames(&[10 * SECOND_US, 0, 10 * SECOND_US], Some(12 * SECOND_US));
+    assert_eq!(
+        frames,
+        vec![
+            500_000, 1_500_000, 2_500_000, 3_500_000, 10_500_000, 11_500_000
+        ]
+    );
+    let many: Vec<u64> = (0..100).map(|n| n * 60 * SECOND_US).collect();
+    assert_eq!(chapter_frames(&many, None).len(), command::MAX_STILL_FRAMES);
+}
+
+#[tokio::test]
+async fn no_worker_that_makes_previews_refuses_the_request() {
+    let harness = Harness::new(OpticalReadPhase::Ready);
+    store_listing(&harness);
+    let error = harness
+        .app
+        .request_optical_title_preview(
+            &harness.admin,
+            IMPORT_ID,
+            OpticalPreviewRequest::Clip {
+                title_id: "00001".into(),
+                start_ms: 0,
+            },
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::PREVIEW_UNAVAILABLE)
+    );
+    assert!(harness.link.started.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn a_preview_before_the_read_ends_is_refused() {
+    let harness = Harness::new(OpticalReadPhase::Reading);
+    harness.link.workers.lock().unwrap().push(WORKER.into());
+    store_listing(&harness);
+    let error = harness
+        .app
+        .request_optical_title_preview(
+            &harness.admin,
+            IMPORT_ID,
+            OpticalPreviewRequest::Background { page: 0 },
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.validation_reason(), Some(refusal::IMPORT_NOT_READY));
+}
+
+#[tokio::test]
+async fn a_caller_without_import_permission_is_refused() {
+    let harness = Harness::new(OpticalReadPhase::Ready);
+    harness.link.workers.lock().unwrap().push(WORKER.into());
+    store_listing(&harness);
+    for error in [
+        harness
+            .app
+            .request_optical_title_preview(
+                &stranger(),
+                IMPORT_ID,
+                OpticalPreviewRequest::Background { page: 0 },
+            )
+            .await
+            .unwrap_err(),
+        harness
+            .app
+            .optical_previews(&stranger(), IMPORT_ID)
+            .await
+            .unwrap_err(),
+        harness
+            .app
+            .optical_preview_file(&stranger(), IMPORT_ID, 0, 0)
+            .await
+            .unwrap_err(),
+    ] {
+        assert_eq!(
+            error.reason(),
+            Some(crate::error_reasons::integration::LIBRARY_ACCESS_DENIED)
+        );
+    }
+    assert!(harness.link.started.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn kept_previews_are_served_from_memory_until_the_import_folder_goes() {
+    let harness = Harness::new(OpticalReadPhase::Ready);
+    let folder = store_listing(&harness);
+    let previews = folder.join(PREVIEWS_FOLDER);
+    std::fs::create_dir_all(&previews).unwrap();
+    std::fs::write(previews.join(preview_file_name(0, 0, false)), b"jpeg").unwrap();
+    keep_finished_blocking(
+        &harness.previews(),
+        harness.scratch(),
+        IMPORT_ID,
+        KeptPreview {
+            number: 0,
+            request: OpticalPreviewRequest::ScrubStrip {
+                title_id: "00001".into(),
+            },
+            files: vec![4],
+        },
+    )
+    .unwrap();
+    let serve = || {
+        harness
+            .app
+            .optical_preview_file(&harness.admin, IMPORT_ID, 0, 0)
+    };
+    let first = serve().await.unwrap();
+    let listed = harness
+        .app
+        .optical_previews(&harness.admin, IMPORT_ID)
+        .await
+        .unwrap();
+    // The index on disk is not read again while the import is held.
+    std::fs::write(previews.join(PREVIEW_INDEX_FILE), b"not json").unwrap();
+    let again = serve().await.unwrap();
+    assert_eq!(
+        (again.path.clone(), again.size, again.media_type),
+        (first.path.clone(), first.size, first.media_type)
+    );
+    assert_eq!(
+        harness
+            .app
+            .optical_previews(&harness.admin, IMPORT_ID)
+            .await
+            .unwrap(),
+        listed
+    );
+    // With the folder gone nothing of it is answered.
+    harness.app.remove_optical_folder(IMPORT_ID).await;
+    assert!(!folder.exists());
+    assert_eq!(
+        serve().await.unwrap_err().reason(),
+        Some(refusal::PREVIEW_NOT_FOUND)
+    );
+}
+
+#[test]
+fn only_names_scryer_builds_for_previews_are_recognised() {
+    for built in ["0-0.jpg", "12-119.jpg", "7.mp4", "4294967295.mp4"] {
+        assert!(is_preview_file_name(built), "{built}");
+    }
+    for other in [
+        "07-0.jpg",
+        "7-01.jpg",
+        "+7.mp4",
+        "7.jpg",
+        "7-0.mp4",
+        "7-0-1.jpg",
+        "-0.jpg",
+        "4294967296.mp4",
+        "previews.json",
+        "menu",
+        "p0-normal.png",
+        "unrelated.jpg",
+    ] {
+        assert!(!is_preview_file_name(other), "{other}");
+    }
+}
+
+#[test]
+fn a_kept_clip_past_the_bound_drops_the_oldest_and_its_file_only() {
+    let harness = Harness::new(OpticalReadPhase::Ready);
+    let folder = store_listing(&harness);
+    let previews = folder.join(PREVIEWS_FOLDER);
+    std::fs::create_dir_all(&previews).unwrap();
+    let still = KeptPreview {
+        number: 0,
+        request: OpticalPreviewRequest::ScrubStrip {
+            title_id: "00001".into(),
+        },
+        files: vec![4],
+    };
+    std::fs::write(previews.join(preview_file_name(0, 0, false)), b"jpeg").unwrap();
+    keep_finished_blocking(&harness.previews(), harness.scratch(), IMPORT_ID, still).unwrap();
+    for number in 1..=(MAX_PREVIEW_CLIPS as u32 + 1) {
+        std::fs::write(previews.join(preview_file_name(number, 0, true)), b"mp4").unwrap();
+        let clip = KeptPreview {
+            number,
+            request: OpticalPreviewRequest::Clip {
+                title_id: "00001".into(),
+                start_ms: u64::from(number) * 1000,
+            },
+            files: vec![3],
+        };
+        keep_finished_blocking(&harness.previews(), harness.scratch(), IMPORT_ID, clip).unwrap();
+    }
+    let kept = kept(&harness);
+    let clips: Vec<u32> = kept
+        .ready
+        .iter()
+        .filter(|kept| kept.request.is_clip())
+        .map(|kept| kept.number)
+        .collect();
+    assert_eq!(clips.len(), MAX_PREVIEW_CLIPS);
+    assert_eq!(clips[0], 2);
+    assert!(!previews.join(preview_file_name(1, 0, true)).exists());
+    assert!(previews.join(preview_file_name(2, 0, true)).exists());
+    // The still and its file stay.
+    assert!(kept.ready.iter().any(|kept| kept.number == 0));
+    assert_eq!(
+        std::fs::read(previews.join(preview_file_name(0, 0, false))).unwrap(),
+        b"jpeg"
+    );
+    assert_eq!(kept.next, MAX_PREVIEW_CLIPS as u32 + 2);
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+mod made {
+    use super::*;
+    use scryer_media_types::{DiscMenu, DiscMenuStatus, DiscMetadata, MenuBackground, MenuPage};
+
+    /// Keep a menu of `pages` pages, each over the stream file.
+    fn keep_menu(harness: &Harness, pages: u8) {
+        let menu = DiscMenu {
+            status: DiscMenuStatus::Available,
+            pages: (0..pages)
+                .map(|id| MenuPage {
+                    id,
+                    width: 32,
+                    height: 16,
+                    background: MenuBackground {
+                        clip: STREAM.into(),
+                        time: f64::from(id),
+                        frame: f64::from(id),
+                    },
+                    ..Default::default()
+                })
+                .collect(),
+        };
+        crate::optical::menu::cache_menu_blocking(
+            &harness.previews(),
+            harness.scratch(),
+            IMPORT_ID,
+            &menu,
+            &DiscMetadata::default(),
+            None,
+        )
+        .unwrap();
+    }
+
+    fn background(page: u32) -> OpticalPreviewRequest {
+        OpticalPreviewRequest::Background { page }
+    }
+
+    #[tokio::test]
+    async fn a_background_is_made_received_and_served_by_number() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        let folder = store_listing(&harness);
+        keep_menu(&harness, 1);
+        let asked = harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .await
+            .unwrap();
+        assert_eq!(asked.state, OpticalPreviewState::Running);
+        let (worker, start) = harness.link.started.lock().unwrap()[0].clone();
+        assert_eq!(worker, WORKER);
+        assert!(is_preview_job(&start.job_id));
+        assert_eq!(start.spec.kind, command::PassKind::Stills);
+        assert_eq!(start.spec.stills.as_ref().unwrap().frames, vec![0]);
+        assert!(start.spec.validate().is_ok());
+        assert_eq!(
+            start.source,
+            TranscodeSource::File {
+                path: folder.join("tree").join(STREAM),
+                size: 4096,
+            }
+        );
+        // Asked again while it runs, the same preview answers.
+        let again = harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .await
+            .unwrap();
+        assert_eq!(again.number, asked.number);
+        assert_eq!(harness.link.started.lock().unwrap().len(), 1);
+
+        let uploads = harness.scratch().join(&start.job_id);
+        std::fs::create_dir_all(&uploads).unwrap();
+        let target = Target::Still {
+            run: PREVIEW_RUN,
+            index: 0,
+        };
+        // Not a JPEG: refused, and left for the link to remove.
+        let bad = uploads.join("r1-s0.jpg");
+        std::fs::write(&bad, b"not a picture").unwrap();
+        assert!(
+            !harness
+                .app
+                .record_optical_preview_file(WORKER, &start.job_id, target, &bad, 13)
+                .await
+        );
+        // Another worker's upload is not wanted.
+        let jpeg = b"\xff\xd8\xff\xe0 synthetic";
+        std::fs::write(&bad, jpeg).unwrap();
+        assert!(
+            !harness
+                .app
+                .record_optical_preview_file("other", &start.job_id, target, &bad, 13)
+                .await
+        );
+        // A target the pass does not write is not wanted.
+        assert!(
+            !harness
+                .app
+                .record_optical_preview_file(
+                    WORKER,
+                    &start.job_id,
+                    Target::Still {
+                        run: PREVIEW_RUN,
+                        index: 1,
+                    },
+                    &bad,
+                    13,
+                )
+                .await
+        );
+        assert!(
+            harness
+                .app
+                .record_optical_preview_file(WORKER, &start.job_id, target, &bad, jpeg.len() as u64)
+                .await
+        );
+        let answer = harness
+            .app
+            .optical_preview_pass_ended(
+                WORKER,
+                &start.job_id,
+                &pass_end(TranscodePassOutcome::Done),
+            )
+            .await;
+        assert_eq!(
+            answer,
+            TranscodeRunAnswer::Drop {
+                job_id: start.job_id.clone()
+            }
+        );
+        assert!(!uploads.exists());
+
+        let previews = harness
+            .app
+            .optical_previews(&harness.admin, IMPORT_ID)
+            .await
+            .unwrap();
+        assert_eq!(previews.len(), 1);
+        assert_eq!(previews[0].state, OpticalPreviewState::Ready);
+        assert_eq!(previews[0].files, vec![jpeg.len() as u64]);
+        let file = harness
+            .app
+            .optical_preview_file(&harness.admin, IMPORT_ID, asked.number, 0)
+            .await
+            .unwrap();
+        assert_eq!(file.media_type, "image/jpeg");
+        assert_eq!(std::fs::read(&file.path).unwrap(), jpeg);
+        assert!(file.path.starts_with(folder.join(PREVIEWS_FOLDER)));
+        for (number, index) in [
+            (asked.number, 1),
+            (asked.number + 1, 0),
+            (u32::MAX, u32::MAX),
+        ] {
+            let error = harness
+                .app
+                .optical_preview_file(&harness.admin, IMPORT_ID, number, index)
+                .await
+                .unwrap_err();
+            assert_eq!(error.reason(), Some(refusal::PREVIEW_NOT_FOUND));
+        }
+        // Kept, it is answered without another pass.
+        let kept = harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .await
+            .unwrap();
+        assert_eq!(kept.state, OpticalPreviewState::Ready);
+        assert_eq!(harness.link.started.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn one_import_has_at_most_four_previews_open_and_one_runs_per_worker() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        store_listing(&harness);
+        keep_menu(&harness, 6);
+        let mut states = Vec::new();
+        for page in 0..MAX_OPEN_PREVIEWS_PER_IMPORT as u32 {
+            states.push(
+                harness
+                    .app
+                    .request_optical_title_preview(&harness.admin, IMPORT_ID, background(page))
+                    .await
+                    .unwrap()
+                    .state,
+            );
+        }
+        assert_eq!(states[0], OpticalPreviewState::Running);
+        assert!(
+            states[1..]
+                .iter()
+                .all(|state| *state == OpticalPreviewState::Waiting)
+        );
+        assert_eq!(harness.link.started.lock().unwrap().len(), 1);
+        let error = harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(5))
+            .await
+            .unwrap_err();
+        assert_eq!(error.validation_reason(), Some(refusal::PREVIEW_LIMIT));
+
+        // The running one fails on its worker; the next starts there.
+        let first = harness.link.started.lock().unwrap()[0].1.job_id.clone();
+        harness
+            .app
+            .optical_preview_pass_ended(WORKER, &first, &pass_end(TranscodePassOutcome::Failed))
+            .await;
+        assert_eq!(harness.link.started.lock().unwrap().len(), 2);
+        let previews = harness
+            .app
+            .optical_previews(&harness.admin, IMPORT_ID)
+            .await
+            .unwrap();
+        let failed: Vec<_> = previews
+            .iter()
+            .filter(|preview| preview.state == OpticalPreviewState::Failed)
+            .collect();
+        assert_eq!(failed.len(), 1);
+        assert_eq!(failed[0].reason.as_deref(), Some("DONE"));
+        // A failed preview no longer counts against the import.
+        harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(5))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn waiting_previews_fail_when_no_worker_makes_previews_any_more() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        store_listing(&harness);
+        keep_menu(&harness, 2);
+        for page in 0..2 {
+            harness
+                .app
+                .request_optical_title_preview(&harness.admin, IMPORT_ID, background(page))
+                .await
+                .unwrap();
+        }
+        harness.link.workers.lock().unwrap().clear();
+        harness.app.dispatch_optical_previews().await;
+        let previews = harness
+            .app
+            .optical_previews(&harness.admin, IMPORT_ID)
+            .await
+            .unwrap();
+        let reasons: Vec<_> = previews
+            .iter()
+            .map(|preview| (preview.state, preview.reason.as_deref()))
+            .collect();
+        assert_eq!(
+            reasons,
+            vec![
+                (
+                    OpticalPreviewState::Failed,
+                    Some(refusal::WORKER_DISCONNECTED)
+                ),
+                (
+                    OpticalPreviewState::Failed,
+                    Some(refusal::PREVIEW_UNAVAILABLE)
+                ),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn the_previews_go_with_the_import_folder_and_neighbours_stay() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        let folder = store_listing(&harness);
+        keep_menu(&harness, 1);
+        keep_finished_blocking(
+            &harness.previews(),
+            harness.scratch(),
+            IMPORT_ID,
+            KeptPreview {
+                number: 0,
+                request: background(0),
+                files: vec![4],
+            },
+        )
+        .unwrap();
+        std::fs::write(folder.join(PREVIEWS_FOLDER).join("0-0.jpg"), b"jpeg").unwrap();
+        let neighbour_id = "5a6b7c8d-1e2f-4a3b-9c4d-5e6f7a8b9c0d";
+        let neighbour =
+            folder::create_import_folder_blocking(harness.scratch(), neighbour_id).unwrap();
+        std::fs::create_dir_all(neighbour.join(PREVIEWS_FOLDER)).unwrap();
+        std::fs::write(neighbour.join(PREVIEWS_FOLDER).join("0-0.jpg"), b"kept").unwrap();
+        // A job folder of the transcode scratch beside the optical folder.
+        let job = harness
+            .scratch()
+            .join(format!("{PREVIEW_JOB_PREFIX}{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&job).unwrap();
+        std::fs::write(job.join("unrelated.bin"), b"kept").unwrap();
+
+        folder::remove_import_folder_blocking(harness.scratch(), IMPORT_ID).unwrap();
+        assert!(!folder.exists());
+        assert_eq!(
+            std::fs::read(neighbour.join(PREVIEWS_FOLDER).join("0-0.jpg")).unwrap(),
+            b"kept"
+        );
+
+        // A job's own cleanup removes only the names the link builds there.
+        std::fs::write(job.join("r1-s0.jpg"), b"jpeg").unwrap();
+        std::fs::write(job.join("r1-s1.part"), b"part").unwrap();
+        remove_job_files_blocking(
+            harness.scratch(),
+            job.file_name().unwrap().to_str().unwrap(),
+            2,
+            false,
+        );
+        assert!(!job.join("r1-s0.jpg").exists());
+        assert!(!job.join("r1-s1.part").exists());
+        assert_eq!(std::fs::read(job.join("unrelated.bin")).unwrap(), b"kept");
+    }
+
+    /// The stored state of each preview, in request order.
+    fn stored(harness: &Harness) -> Vec<(OpticalPreviewState, Option<String>)> {
+        harness
+            .imports
+            .previews
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|preview| (preview.state, preview.reason.clone()))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn previews_open_at_a_restart_end_and_what_their_uploads_left_goes() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        store_listing(&harness);
+        keep_menu(&harness, 2);
+        let mut asked = Vec::new();
+        for page in 0..2 {
+            asked.push(
+                harness
+                    .app
+                    .request_optical_title_preview(&harness.admin, IMPORT_ID, background(page))
+                    .await
+                    .unwrap(),
+            );
+        }
+        assert_eq!(
+            asked
+                .iter()
+                .map(|preview| preview.state)
+                .collect::<Vec<_>>(),
+            [OpticalPreviewState::Running, OpticalPreviewState::Waiting]
+        );
+        assert_eq!(
+            stored(&harness),
+            [
+                (OpticalPreviewState::Running, None),
+                (OpticalPreviewState::Waiting, None)
+            ]
+        );
+        let (_, start) = harness.link.started.lock().unwrap()[0].clone();
+        let uploads = harness.scratch().join(&start.job_id);
+        std::fs::create_dir_all(&uploads).unwrap();
+        std::fs::write(uploads.join("r1-s0.part"), b"part").unwrap();
+        std::fs::write(uploads.join("unrelated.bin"), b"kept").unwrap();
+
+        // A new process holds nothing in memory.
+        harness.app.optical_previews_state().lock().clear();
+        harness.app.restore_optical_previews().await;
+
+        let disconnected = Some(refusal::WORKER_DISCONNECTED.to_owned());
+        assert_eq!(
+            stored(&harness),
+            [
+                (OpticalPreviewState::Failed, disconnected.clone()),
+                (OpticalPreviewState::Failed, disconnected.clone())
+            ]
+        );
+        let previews = harness
+            .app
+            .optical_previews(&harness.admin, IMPORT_ID)
+            .await
+            .unwrap();
+        assert_eq!(
+            previews
+                .iter()
+                .map(|preview| (preview.number, preview.state, preview.reason.clone()))
+                .collect::<Vec<_>>(),
+            [
+                (
+                    asked[0].number,
+                    OpticalPreviewState::Failed,
+                    disconnected.clone()
+                ),
+                (asked[1].number, OpticalPreviewState::Failed, disconnected)
+            ]
+        );
+        assert!(!uploads.join("r1-s0.part").exists());
+        assert_eq!(
+            std::fs::read(uploads.join("unrelated.bin")).unwrap(),
+            b"kept"
+        );
+
+        // Asked again, a preview starts afresh and its failure is forgotten.
+        let again = harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .await
+            .unwrap();
+        assert_eq!(again.state, OpticalPreviewState::Running);
+        assert_eq!(harness.imports.previews.lock().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_preview_not_done_by_its_deadline_ends_and_no_open_preview_means_no_wake() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        store_listing(&harness);
+        keep_menu(&harness, 1);
+        assert_eq!(
+            harness
+                .app
+                .end_lapsed_optical_previews(chrono::Utc::now())
+                .await,
+            None
+        );
+        let before = chrono::Utc::now();
+        harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .await
+            .unwrap();
+        let deadline = harness
+            .app
+            .end_lapsed_optical_previews(before)
+            .await
+            .expect("the open preview's deadline");
+        let lifetime = chrono::Duration::from_std(PREVIEW_DEADLINE).unwrap();
+        assert!(deadline >= before + lifetime);
+        assert_eq!(stored(&harness), [(OpticalPreviewState::Running, None)]);
+
+        assert_eq!(
+            harness.app.end_lapsed_optical_previews(deadline).await,
+            None
+        );
+        // The deadline has its own reason.
+        assert_eq!(
+            stored(&harness),
+            [(
+                OpticalPreviewState::Failed,
+                Some(refusal::PREVIEW_TIMED_OUT.to_owned())
+            )]
+        );
+        let previews = harness
+            .app
+            .optical_previews(&harness.admin, IMPORT_ID)
+            .await
+            .unwrap();
+        assert_eq!(previews[0].state, OpticalPreviewState::Failed);
+        assert_eq!(
+            previews[0].reason.as_deref(),
+            Some(refusal::PREVIEW_TIMED_OUT)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_finished_preview_leaves_the_store_and_the_import_folder_takes_the_rest() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        store_listing(&harness);
+        keep_menu(&harness, 2);
+        for page in 0..2 {
+            harness
+                .app
+                .request_optical_title_preview(&harness.admin, IMPORT_ID, background(page))
+                .await
+                .unwrap();
+        }
+        let (_, start) = harness.link.started.lock().unwrap()[0].clone();
+        let uploads = harness.scratch().join(&start.job_id);
+        std::fs::create_dir_all(&uploads).unwrap();
+        let file = uploads.join("r1-s0.jpg");
+        std::fs::write(&file, b"\xff\xd8\xff\xe0 synthetic").unwrap();
+        let target = Target::Still {
+            run: PREVIEW_RUN,
+            index: 0,
+        };
+        assert!(
+            harness
+                .app
+                .record_optical_preview_file(WORKER, &start.job_id, target, &file, 15)
+                .await
+        );
+        harness
+            .app
+            .optical_preview_pass_ended(
+                WORKER,
+                &start.job_id,
+                &pass_end(TranscodePassOutcome::Done),
+            )
+            .await;
+        // The finished one went to previews.json; the second now runs.
+        assert_eq!(stored(&harness), [(OpticalPreviewState::Running, None)]);
+
+        harness.app.remove_optical_folder(IMPORT_ID).await;
+        assert!(harness.imports.previews.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_new_preview_drops_the_oldest_kept_ones_and_their_files_to_fit() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        let folder = store_listing(&harness);
+        keep_menu(&harness, 1);
+        let previews = folder.join(PREVIEWS_FOLDER);
+        let strip = |number: u32, size: u64| KeptPreview {
+            number,
+            request: OpticalPreviewRequest::ScrubStrip {
+                title_id: format!("0000{number}"),
+            },
+            files: vec![size],
+        };
+        // The oldest alone leaves no room for a new preview's budget.
+        for (number, size) in [(0, MAX_IMPORT_PREVIEW_BYTES - STILLS_BUDGET + 1), (1, 4)] {
+            std::fs::write(previews.join(preview_file_name(number, 0, false)), b"jpeg").unwrap();
+            keep_finished_blocking(
+                &harness.previews(),
+                harness.scratch(),
+                IMPORT_ID,
+                strip(number, size),
+            )
+            .unwrap();
+        }
+        std::fs::write(previews.join("unrelated.jpg"), b"kept").unwrap();
+
+        let asked = harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .await
+            .unwrap();
+        assert_eq!(asked.state, OpticalPreviewState::Running);
+        assert_eq!(asked.number, 2);
+        let kept = kept(&harness);
+        assert_eq!(
+            kept.ready
+                .iter()
+                .map(|kept| kept.number)
+                .collect::<Vec<_>>(),
+            [1]
+        );
+        assert!(!previews.join(preview_file_name(0, 0, false)).exists());
+        assert_eq!(
+            std::fs::read(previews.join(preview_file_name(1, 0, false))).unwrap(),
+            b"jpeg"
+        );
+        assert_eq!(
+            std::fs::read(previews.join("unrelated.jpg")).unwrap(),
+            b"kept"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_pass_done_without_all_its_files_fails_and_its_files_go() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        let folder = store_listing(&harness);
+        keep_menu(&harness, 1);
+        let previews = folder.join(PREVIEWS_FOLDER);
+        std::fs::write(previews.join("unrelated.jpg"), b"kept").unwrap();
+        let asked = harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .await
+            .unwrap();
+        let (_, start) = harness.link.started.lock().unwrap()[0].clone();
+        // A pass that writes two files, of which one arrives.
+        harness
+            .app
+            .optical_previews_state()
+            .lock()
+            .iter_mut()
+            .find(|open| open.job_id == start.job_id)
+            .unwrap()
+            .expected = 2;
+        let uploads = harness.scratch().join(&start.job_id);
+        std::fs::create_dir_all(&uploads).unwrap();
+        let jpeg = b"\xff\xd8\xff\xe0 synthetic";
+        let file = uploads.join("r1-s0.jpg");
+        std::fs::write(&file, jpeg).unwrap();
+        let target = Target::Still {
+            run: PREVIEW_RUN,
+            index: 0,
+        };
+        assert!(
+            harness
+                .app
+                .record_optical_preview_file(
+                    WORKER,
+                    &start.job_id,
+                    target,
+                    &file,
+                    jpeg.len() as u64
+                )
+                .await
+        );
+        let moved = previews.join(preview_file_name(asked.number, 0, false));
+        assert!(moved.exists());
+        harness
+            .app
+            .optical_preview_pass_ended(
+                WORKER,
+                &start.job_id,
+                &pass_end(TranscodePassOutcome::Done),
+            )
+            .await;
+
+        assert_eq!(
+            stored(&harness),
+            [(
+                OpticalPreviewState::Failed,
+                Some(refusal::READ_INCOMPLETE.to_owned())
+            )]
+        );
+        assert!(kept(&harness).ready.is_empty());
+        assert!(!moved.exists());
+        assert_eq!(
+            std::fs::read(previews.join("unrelated.jpg")).unwrap(),
+            b"kept"
+        );
+        assert!(
+            harness
+                .app
+                .optical_preview_file(&harness.admin, IMPORT_ID, asked.number, 0)
+                .await
+                .is_err()
+        );
+        // Asked again, it is made afresh under a new number.
+        let again = harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .await
+            .unwrap();
+        assert_eq!(again.state, OpticalPreviewState::Running);
+        assert_ne!(again.number, asked.number);
+        assert_eq!(harness.link.started.lock().unwrap().len(), 2);
+    }
+
+    /// Ask for two previews, the first running on the worker with a partial
+    /// upload beside an unrelated file; returns the running job's id.
+    async fn two_open(harness: &Harness) -> String {
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        store_listing(harness);
+        keep_menu(harness, 2);
+        for page in 0..2 {
+            harness
+                .app
+                .request_optical_title_preview(&harness.admin, IMPORT_ID, background(page))
+                .await
+                .unwrap();
+        }
+        let job_id = harness.link.started.lock().unwrap()[0].1.job_id.clone();
+        let uploads = harness.scratch().join(&job_id);
+        std::fs::create_dir_all(&uploads).unwrap();
+        std::fs::write(uploads.join("r1-s0.part"), b"part").unwrap();
+        std::fs::write(uploads.join("unrelated.bin"), b"kept").unwrap();
+        job_id
+    }
+
+    /// The running pass was stopped on its worker, what its upload left
+    /// went, and nothing of the import is open or started after it.
+    fn ended(harness: &Harness, job_id: &str) {
+        assert_eq!(
+            *harness.link.stopped.lock().unwrap(),
+            [(WORKER.to_owned(), job_id.to_owned())]
+        );
+        let uploads = harness.scratch().join(job_id);
+        assert!(!uploads.join("r1-s0.part").exists());
+        assert_eq!(
+            std::fs::read(uploads.join("unrelated.bin")).unwrap(),
+            b"kept"
+        );
+        assert!(
+            !harness
+                .app
+                .optical_previews_state()
+                .lock()
+                .iter()
+                .any(|open| open.is_open())
+        );
+        assert_eq!(harness.link.started.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn an_ending_import_ends_its_previews_with_its_reason() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        let job_id = two_open(&harness).await;
+        harness
+            .app
+            .end_optical_previews_of(IMPORT_ID, refusal::COPY_EXPIRED)
+            .await;
+        let expired = Some(refusal::COPY_EXPIRED.to_owned());
+        assert_eq!(
+            stored(&harness),
+            [
+                (OpticalPreviewState::Failed, expired.clone()),
+                (OpticalPreviewState::Failed, expired)
+            ]
+        );
+        ended(&harness, &job_id);
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_import_ends_its_previews() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        let job_id = two_open(&harness).await;
+        harness
+            .app
+            .cancel_optical_import(&harness.admin, IMPORT_ID)
+            .await
+            .unwrap();
+        ended(&harness, &job_id);
+        assert!(harness.imports.previews.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_expired_import_ends_its_previews() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        let job_id = two_open(&harness).await;
+        harness
+            .imports
+            .lapsed
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        harness.app.expire_optical_imports().await;
+        ended(&harness, &job_id);
+        assert!(harness.imports.previews.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_restart_removes_the_files_running_previews_moved_and_keeps_the_rest() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        let job_id = two_open(&harness).await;
+        let folder = folder::import_folder(harness.scratch(), IMPORT_ID).unwrap();
+        let previews = folder.join(PREVIEWS_FOLDER);
+        // The running preview had moved its first file in.
+        let jpeg = b"\xff\xd8\xff\xe0 synthetic";
+        let upload = harness.scratch().join(&job_id).join("r1-s0.jpg");
+        std::fs::write(&upload, jpeg).unwrap();
+        let target = Target::Still {
+            run: PREVIEW_RUN,
+            index: 0,
+        };
+        assert!(
+            harness
+                .app
+                .record_optical_preview_file(WORKER, &job_id, target, &upload, jpeg.len() as u64)
+                .await
+        );
+        let running = harness.app.optical_previews_state().lock()[0].number;
+        let moved = previews.join(preview_file_name(running, 0, false));
+        assert!(moved.is_file());
+        // A kept still and a kept clip, a built name no preview has, and
+        // names Scryer does not build.
+        let strip = KeptPreview {
+            number: 40,
+            request: OpticalPreviewRequest::ScrubStrip {
+                title_id: "00001".into(),
+            },
+            files: vec![4, 4],
+        };
+        let clip = KeptPreview {
+            number: 41,
+            request: OpticalPreviewRequest::Clip {
+                title_id: "00001".into(),
+                start_ms: 0,
+            },
+            files: vec![3],
+        };
+        let kept_names = [
+            preview_file_name(40, 0, false),
+            preview_file_name(40, 1, false),
+            preview_file_name(41, 0, true),
+        ];
+        for name in &kept_names {
+            std::fs::write(previews.join(name), b"kept").unwrap();
+        }
+        for kept in [strip, clip] {
+            keep_finished_blocking(&harness.previews(), harness.scratch(), IMPORT_ID, kept)
+                .unwrap();
+        }
+        let orphan = previews.join(preview_file_name(90, 2, false));
+        std::fs::write(&orphan, b"left").unwrap();
+        let neighbours = ["unrelated.jpg", "07-0.jpg", "40-0.jpg.part", "90.mp4.bak"];
+        for name in neighbours {
+            std::fs::write(previews.join(name), b"kept").unwrap();
+        }
+        let menu_pictures = previews.join(crate::optical::menu::MENU_FOLDER);
+        let index_before = std::fs::read(previews.join(PREVIEW_INDEX_FILE)).unwrap();
+
+        // A new process holds nothing in memory.
+        harness.app.optical_previews_state().lock().clear();
+        harness.previews().kept.forget(IMPORT_ID);
+        harness.app.restore_optical_previews().await;
+
+        assert!(!moved.exists());
+        assert!(!orphan.exists());
+        for name in kept_names.iter().map(String::as_str).chain(neighbours) {
+            assert_eq!(
+                std::fs::read(previews.join(name)).unwrap(),
+                b"kept",
+                "{name}"
+            );
+        }
+        assert!(menu_pictures.is_dir());
+        assert_eq!(
+            std::fs::read(previews.join(PREVIEW_INDEX_FILE)).unwrap(),
+            index_before
+        );
+        assert_eq!(
+            kept(&harness)
+                .ready
+                .iter()
+                .map(|kept| kept.number)
+                .collect::<Vec<_>>(),
+            [40, 41]
+        );
+    }
+
+    fn writes(harness: &Harness) -> usize {
+        harness
+            .imports
+            .writes
+            .load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    #[tokio::test]
+    async fn the_previews_an_import_ends_are_stored_in_one_write() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        two_open(&harness).await;
+        let before = writes(&harness);
+        harness
+            .app
+            .end_optical_previews_of(IMPORT_ID, refusal::COPY_EXPIRED)
+            .await;
+        // Both ends in one write; the dispatch after has nothing to start.
+        assert_eq!(writes(&harness), before + 1);
+    }
+
+    /// Close the import's row, as a cancel, an expiry or a completion does
+    /// before its folder goes.
+    fn close_row(harness: &Harness) {
+        harness.imports.row.lock().unwrap().as_mut().unwrap().state =
+            scryer_domain::OpticalImportState::Cancelled;
+    }
+
+    #[tokio::test]
+    async fn a_closed_import_takes_no_preview_and_its_folder_is_left_alone() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        let folder = store_listing(&harness);
+        keep_menu(&harness, 1);
+        let index = std::fs::read(folder.join(PREVIEWS_FOLDER).join(PREVIEW_INDEX_FILE)).ok();
+        close_row(&harness);
+        let error = harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .await
+            .unwrap_err();
+        assert_eq!(error.reason(), Some(refusal::IMPORT_ENDED));
+        assert!(harness.link.started.lock().unwrap().is_empty());
+        assert!(harness.imports.previews.lock().unwrap().is_empty());
+        assert_eq!(
+            std::fs::read(folder.join(PREVIEWS_FOLDER).join(PREVIEW_INDEX_FILE)).ok(),
+            index
+        );
+        assert_eq!(harness.previews().folders.held(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_request_waiting_on_a_removal_finds_the_import_closed() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        store_listing(&harness);
+        keep_menu(&harness, 1);
+        // A removal holds the import's folder while the request comes.
+        let removing = harness.previews().folders.lock(IMPORT_ID).await;
+        let (app, admin) = (harness.app.clone(), harness.admin.clone());
+        let request = tokio::spawn(async move {
+            app.request_optical_title_preview(&admin, IMPORT_ID, background(0))
+                .await
+        });
+        close_row(&harness);
+        drop(removing);
+        let error = tokio::time::timeout(std::time::Duration::from_secs(60), request)
+            .await
+            .expect("the request ends once the removal lets go")
+            .unwrap()
+            .unwrap_err();
+        assert_eq!(error.reason(), Some(refusal::IMPORT_ENDED));
+        assert!(harness.link.started.lock().unwrap().is_empty());
+        assert!(harness.imports.previews.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_removed_folder_leaves_nothing_of_its_previews_in_memory() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        two_open(&harness).await;
+        close_row(&harness);
+        harness.app.remove_optical_folder(IMPORT_ID).await;
+        assert!(harness.app.optical_previews_state().lock().is_empty());
+        assert!(harness.imports.previews.lock().unwrap().is_empty());
+        assert_eq!(harness.previews().folders.held(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_menu_drawn_elsewhere_does_not_hold_up_a_removal() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        two_open(&harness).await;
+        close_row(&harness);
+        // Another import's draw holds its folder and the drawing lock.
+        let previews = harness.previews();
+        let _other = previews
+            .folders
+            .lock("5a6b7c8d-1e2f-4a3b-9c4d-5e6f7a8b9c0d")
+            .await;
+        let _drawing = previews.drawing.clone().lock_owned().await;
+        tokio::time::timeout(
+            std::time::Duration::from_secs(60),
+            harness.app.remove_optical_folder(IMPORT_ID),
+        )
+        .await
+        .expect("the removal does not wait on another import's draw");
+        assert!(
+            !folder::import_folder(harness.scratch(), IMPORT_ID)
+                .unwrap()
+                .exists()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_file_that_arrives_as_its_preview_ends_is_not_kept() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        let folder = store_listing(&harness);
+        keep_menu(&harness, 1);
+        let previews = folder.join(PREVIEWS_FOLDER);
+        std::fs::write(previews.join("unrelated.jpg"), b"kept").unwrap();
+        let asked = harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .await
+            .unwrap();
+        let (_, start) = harness.link.started.lock().unwrap()[0].clone();
+        let neighbour = previews.join(preview_file_name(asked.number + 1, 0, false));
+        std::fs::write(&neighbour, b"kept").unwrap();
+        let uploads = harness.scratch().join(&start.job_id);
+        std::fs::create_dir_all(&uploads).unwrap();
+        let jpeg = b"\xff\xd8\xff\xe0 synthetic";
+        let file = uploads.join("r1-s0.jpg");
+        std::fs::write(&file, jpeg).unwrap();
+        // The deadline ends the preview while its file moves in.
+        let state = harness.app.optical_previews_state();
+        let job_id = start.job_id.clone();
+        *state.after_file_moved.lock().unwrap() = Some(Box::new({
+            let state = state.clone();
+            move || {
+                state.fail(&job_id, refusal::PREVIEW_TIMED_OUT);
+            }
+        }));
+        assert!(
+            !harness
+                .app
+                .record_optical_preview_file(
+                    WORKER,
+                    &start.job_id,
+                    Target::Still {
+                        run: PREVIEW_RUN,
+                        index: 0,
+                    },
+                    &file,
+                    jpeg.len() as u64
+                )
+                .await
+        );
+        assert!(
+            !previews
+                .join(preview_file_name(asked.number, 0, false))
+                .exists()
+        );
+        assert!(!file.exists());
+        assert_eq!(std::fs::read(&neighbour).unwrap(), b"kept");
+        assert_eq!(
+            std::fs::read(previews.join("unrelated.jpg")).unwrap(),
+            b"kept"
+        );
+        assert_eq!(harness.previews().folders.held(), 0);
+    }
+
+    #[tokio::test]
+    async fn no_preview_is_asked_for_before_the_restore_has_run() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        store_listing(&harness);
+        keep_menu(&harness, 1);
+        harness
+            .previews()
+            .restored
+            .store(false, std::sync::atomic::Ordering::SeqCst);
+        let error = harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .await
+            .unwrap_err();
+        assert_eq!(error.reason(), Some(refusal::PREVIEW_UNAVAILABLE));
+        assert!(harness.imports.previews.lock().unwrap().is_empty());
+        harness.app.restore_optical_previews().await;
+        let asked = harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .await
+            .unwrap();
+        assert_eq!(asked.state, OpticalPreviewState::Running);
+    }
+
+    #[tokio::test]
+    async fn no_preview_is_asked_for_while_the_host_turned_transcoding_off() {
+        let mut harness = Harness::new(OpticalReadPhase::Ready);
+        harness.link.workers.lock().unwrap().push(WORKER.into());
+        store_listing(&harness);
+        keep_menu(&harness, 1);
+        harness.app = harness.app.with_test_overrides(|services| {
+            services.with_transcoding_disabled_by_environment(true)
+        });
+        let error = harness
+            .app
+            .request_optical_title_preview(&harness.admin, IMPORT_ID, background(0))
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.reason(),
+            Some(crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT)
+        );
+        assert!(harness.link.started.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_serve_read_that_a_removal_overtakes_leaves_nothing_held() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        store_listing(&harness);
+        keep_finished_blocking(
+            &harness.previews(),
+            harness.scratch(),
+            IMPORT_ID,
+            KeptPreview {
+                number: 0,
+                request: background(0),
+                files: vec![4],
+            },
+        )
+        .unwrap();
+        let state = harness.app.optical_previews_state();
+        // A new process holds nothing in memory.
+        state.kept.forget(IMPORT_ID);
+        // The folder goes and is forgotten while the serve reads its index.
+        let scratch = harness.scratch().to_path_buf();
+        *state.during_kept_read.lock().unwrap() = Some(Box::new({
+            let state = state.clone();
+            move || {
+                folder::remove_import_folder_blocking(&scratch, IMPORT_ID).unwrap();
+                state.kept.forget(IMPORT_ID);
+                state.menus.forget(IMPORT_ID);
+                state.navigation.forget(IMPORT_ID);
+            }
+        }));
+        let error = harness
+            .app
+            .optical_preview_file(&harness.admin, IMPORT_ID, 0, 0)
+            .await
+            .unwrap_err();
+        assert_eq!(error.reason(), Some(refusal::PREVIEW_NOT_FOUND));
+        assert!(state.kept.get(IMPORT_ID).is_none());
+        // A serve after the folder went holds nothing either.
+        assert!(
+            harness
+                .app
+                .optical_preview_file(&harness.admin, IMPORT_ID, 0, 0)
+                .await
+                .is_err()
+        );
+        assert!(state.kept.get(IMPORT_ID).is_none());
+    }
+}

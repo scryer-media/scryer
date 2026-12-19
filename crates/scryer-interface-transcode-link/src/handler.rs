@@ -270,6 +270,7 @@ impl LinkHandler {
         let check_in = CheckIn::decode_for(&bytes, who)?;
         self.registry
             .note_optical(id, check_in.optical_off, check_in.optical.clone());
+        self.registry.note_previews(id, &check_in);
         self.offer_key_files(id).await;
         // The key files the worker already holds, so a reconnect knows them
         // before its next notice.

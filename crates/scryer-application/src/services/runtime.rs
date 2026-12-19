@@ -2698,6 +2698,8 @@ pub struct AppRuntimeImportState {
     /// each change of the optical settings; held while one is stored.
     pub(crate) optical_key_access:
         Arc<tokio::sync::Mutex<Option<Arc<crate::optical::settings::OpticalKeyAccess>>>>,
+    /// Optical previews waiting or running, and the menu drawing lock.
+    pub(crate) optical_previews: Arc<crate::optical::previews::OpticalPreviews>,
 }
 
 #[derive(Clone)]
@@ -3163,6 +3165,7 @@ impl AppRuntimeState {
                 optical_import_locks: Default::default(),
                 optical_key_files: Default::default(),
                 optical_key_access: Default::default(),
+                optical_previews: Default::default(),
             },
             library: AppRuntimeLibraryState {
                 library_scan_tracker: LibraryScanTracker::new(),

@@ -327,6 +327,20 @@ impl TranscodeWorkerConnections for TranscodeLink {
         self.jobs.stop(worker_id, job_id);
     }
 
+    fn preview_workers(&self) -> Vec<String> {
+        let mut workers: Vec<String> = self.registry.preview_check_ins().into_keys().collect();
+        workers.sort_unstable();
+        workers
+    }
+
+    fn start_optical_preview(
+        &self,
+        worker_id: &str,
+        start: &scryer_application::optical::OpticalPreviewStart,
+    ) -> bool {
+        self.jobs.start_optical_preview(worker_id, start)
+    }
+
     fn start_transcode_compare(
         &self,
         worker_id: &str,
