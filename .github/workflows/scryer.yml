@@ -207,6 +207,9 @@ jobs:
           retention-days: 14
 
   winget-xtask-build:
+    environment:
+      name: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success' && 'release-build' || 'ci' }}
+      deployment: false
     name: winget-xtask-build
     runs-on: ubuntu-26.04
     timeout-minutes: 50
@@ -263,9 +266,9 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         uses: ./.github/actions/configure-sccache-r2
         with:
-          endpoint: ${{ secrets.SCCACHE_ENDPOINT }}
-          access-key-id: ${{ secrets.SCCACHE_S3_ACCESS_ID }}
-          secret-access-key: ${{ secrets.SCCACHE_S3_SECRET }}
+          endpoint: ${{ secrets.TRUSTED_SCCACHE_ENDPOINT }}
+          access-key-id: ${{ secrets.TRUSTED_SCCACHE_S3_ACCESS_ID }}
+          secret-access-key: ${{ secrets.TRUSTED_SCCACHE_S3_SECRET }}
           key-prefix: scryer/trusted-release/v1/rust-1.100.1/x86_64-unknown-linux-gnu/
 
       - name: Prime sccache server
@@ -831,6 +834,9 @@ jobs:
         run: python3 .github/scripts/nextest_matrix.py verify nextest-artifacts
 
   launcher-build:
+    environment:
+      name: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success' && 'release-build' || 'ci' }}
+      deployment: false
     name: launcher-${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 50
@@ -968,9 +974,9 @@ jobs:
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v')) }}
         uses: ./.github/actions/configure-sccache-r2
         with:
-          endpoint: ${{ secrets.SCCACHE_ENDPOINT }}
-          access-key-id: ${{ secrets.SCCACHE_S3_ACCESS_ID }}
-          secret-access-key: ${{ secrets.SCCACHE_S3_SECRET }}
+          endpoint: ${{ secrets.TRUSTED_SCCACHE_ENDPOINT }}
+          access-key-id: ${{ secrets.TRUSTED_SCCACHE_S3_ACCESS_ID }}
+          secret-access-key: ${{ secrets.TRUSTED_SCCACHE_S3_SECRET }}
           key-prefix: scryer/trusted-release/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Prime sccache server
@@ -1062,6 +1068,9 @@ jobs:
           retention-days: 14
 
   linux-build:
+    environment:
+      name: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success' && 'release-build' || 'ci' }}
+      deployment: false
     name: linux-${{ matrix.arch }}-${{ matrix.variant }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
     timeout-minutes: 90
@@ -1214,9 +1223,9 @@ jobs:
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v')) }}
         uses: ./.github/actions/configure-sccache-r2
         with:
-          endpoint: ${{ secrets.SCCACHE_ENDPOINT }}
-          access-key-id: ${{ secrets.SCCACHE_S3_ACCESS_ID }}
-          secret-access-key: ${{ secrets.SCCACHE_S3_SECRET }}
+          endpoint: ${{ secrets.TRUSTED_SCCACHE_ENDPOINT }}
+          access-key-id: ${{ secrets.TRUSTED_SCCACHE_S3_ACCESS_ID }}
+          secret-access-key: ${{ secrets.TRUSTED_SCCACHE_S3_SECRET }}
           key-prefix: scryer/trusted-release/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Download embedded web artifact
@@ -1392,6 +1401,9 @@ jobs:
           retention-days: 14
 
   macos-build:
+    environment:
+      name: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success' && 'macos-signing' || 'ci' }}
+      deployment: false
     name: macos-${{ matrix.arch }}-${{ matrix.variant }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
     timeout-minutes: 120
@@ -1524,9 +1536,9 @@ jobs:
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v')) }}
         uses: ./.github/actions/configure-sccache-r2
         with:
-          endpoint: ${{ secrets.SCCACHE_ENDPOINT }}
-          access-key-id: ${{ secrets.SCCACHE_S3_ACCESS_ID }}
-          secret-access-key: ${{ secrets.SCCACHE_S3_SECRET }}
+          endpoint: ${{ secrets.TRUSTED_SCCACHE_ENDPOINT }}
+          access-key-id: ${{ secrets.TRUSTED_SCCACHE_S3_ACCESS_ID }}
+          secret-access-key: ${{ secrets.TRUSTED_SCCACHE_S3_SECRET }}
           key-prefix: scryer/trusted-release/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Download embedded web artifact
@@ -1691,9 +1703,9 @@ jobs:
       - name: Sign and notarize macOS artifacts
         if: steps.scope.outputs.run == 'true' && github.event_name == 'push'
         env:
-          APPLE_SIGNING_CERT_P12: ${{ secrets.APPLE_SIGNING_CERT_P12 }}
-          APPLE_SIGNING_CERT_PASSWORD: ${{ secrets.APPLE_SIGNING_CERT_PASSWORD }}
-          APPLE_NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+          APPLE_SIGNING_CERT_P12: ${{ secrets.RELEASE_APPLE_SIGNING_CERT_P12 }}
+          APPLE_SIGNING_CERT_PASSWORD: ${{ secrets.RELEASE_APPLE_SIGNING_CERT_PASSWORD }}
+          APPLE_NOTARY_KEY: ${{ secrets.RELEASE_APPLE_NOTARY_KEY }}
           APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
           APPLE_NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
         run: python3 packaging/macos/sign-macos.py "$CARGO_TARGET_DIR/${{ matrix.target }}/${SCRYER_CARGO_PROFILE}/scryer" scryer-darwin-${{ matrix.arch }}.dmg
@@ -1815,6 +1827,9 @@ jobs:
           retention-days: 14
 
   windows-build:
+    environment:
+      name: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v') && needs.release-trust.result == 'success' && 'release-build' || 'ci' }}
+      deployment: false
     name: windows-${{ matrix.arch }}
     runs-on: ${{ github.event_name == 'pull_request' && matrix.runner || matrix.release_runner }}
     timeout-minutes: 120
@@ -1955,9 +1970,9 @@ jobs:
         if: ${{ steps.scope.outputs.run == 'true' && (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/scryer-v')) }}
         uses: ./.github/actions/configure-sccache-r2
         with:
-          endpoint: ${{ secrets.SCCACHE_ENDPOINT }}
-          access-key-id: ${{ secrets.SCCACHE_S3_ACCESS_ID }}
-          secret-access-key: ${{ secrets.SCCACHE_S3_SECRET }}
+          endpoint: ${{ secrets.TRUSTED_SCCACHE_ENDPOINT }}
+          access-key-id: ${{ secrets.TRUSTED_SCCACHE_S3_ACCESS_ID }}
+          secret-access-key: ${{ secrets.TRUSTED_SCCACHE_S3_SECRET }}
           key-prefix: scryer/trusted-release/v1/rust-1.100.1/${{ matrix.target }}/
 
       - name: Download embedded web artifact
@@ -3162,7 +3177,7 @@ jobs:
 
       - name: Update Homebrew tap
         env:
-          TAP_TOKEN: ${{ secrets.TAP_PUSH_TOKEN }}
+          TAP_TOKEN: ${{ secrets.RELEASE_TAP_PUSH_TOKEN }}
         run: |
           if [ -z "$TAP_TOKEN" ]; then
             echo "::error::TAP_PUSH_TOKEN is not set; the Homebrew tap was not updated."
@@ -3290,31 +3305,24 @@ jobs:
         if: ${{ !cancelled() && steps.publish_release.outcome == 'success' }}
         continue-on-error: true
         env:
-          WEB_TOKEN: ${{ secrets.WEB_DISPATCH_TOKEN }}
+          WEB_DEPLOY_HOOK: ${{ secrets.RELEASE_WEB_DEPLOY_HOOK }}
+        shell: bash
         run: |
-          if [ -z "$WEB_TOKEN" ]; then
-            echo "WEB_DISPATCH_TOKEN not set; skipping site rebuild."
+          set -euo pipefail
+          if [[ -z "$WEB_DEPLOY_HOOK" ]]; then
+            echo "::notice::WEB_DEPLOY_HOOK is unset. Skipping site rebuild."
             exit 0
           fi
-          git clone "https://${WEB_TOKEN}@github.com/scryer-media/web.git" web-repo
-          cd web-repo
-          git config user.name "github-actions[bot]"
-          git config user.email "133935777+NZBMan@users.noreply.github.com"
-          git commit --allow-empty -m "rebuild: ${{ github.ref_name }}"
-          for attempt in 1 2 3; do
-            if git push origin HEAD:main; then
-              echo "Website rebuild commit pushed for ${{ github.ref_name }}."
-              exit 0
-            fi
-
-            if [ "$attempt" -eq 3 ]; then
-              echo "Unable to push website rebuild commit after ${attempt} attempts." >&2
-              exit 1
-            fi
-
-            echo "Website main advanced; rebasing rebuild commit before retrying." >&2
-            git pull --rebase origin main
-          done
+          if [[ ! "$WEB_DEPLOY_HOOK" =~ ^https://api\.cloudflare\.com/client/v4/workers/builds/deploy_hooks/[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ ]]; then
+            echo "::error::Invalid website deploy hook."
+            exit 1
+          fi
+          if ! printf 'url = "%s"\n' "$WEB_DEPLOY_HOOK" |
+            curl -q --silent --fail --max-time 30 --request POST --config - |
+            jq -e '.success == true' >/dev/null 2>&1; then
+            echo "::error::Cloudflare did not confirm the website rebuild."
+            exit 1
+          fi
 
   winget-prep:
     name: winget-prep
@@ -3479,7 +3487,7 @@ jobs:
 
       - name: Submit WinGet manifest pull request
         env:
-          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_WINGET_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
