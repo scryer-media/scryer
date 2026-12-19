@@ -3290,31 +3290,24 @@ jobs:
         if: ${{ !cancelled() && steps.publish_release.outcome == 'success' }}
         continue-on-error: true
         env:
-          WEB_TOKEN: ${{ secrets.WEB_DISPATCH_TOKEN }}
+          WEB_DEPLOY_HOOK: ${{ secrets.WEB_DEPLOY_HOOK }}
+        shell: bash
         run: |
-          if [ -z "$WEB_TOKEN" ]; then
-            echo "WEB_DISPATCH_TOKEN not set; skipping site rebuild."
+          set -euo pipefail
+          if [[ -z "$WEB_DEPLOY_HOOK" ]]; then
+            echo "::notice::WEB_DEPLOY_HOOK is unset. Skipping site rebuild."
             exit 0
           fi
-          git clone "https://${WEB_TOKEN}@github.com/scryer-media/web.git" web-repo
-          cd web-repo
-          git config user.name "github-actions[bot]"
-          git config user.email "133935777+NZBMan@users.noreply.github.com"
-          git commit --allow-empty -m "rebuild: ${{ github.ref_name }}"
-          for attempt in 1 2 3; do
-            if git push origin HEAD:main; then
-              echo "Website rebuild commit pushed for ${{ github.ref_name }}."
-              exit 0
-            fi
-
-            if [ "$attempt" -eq 3 ]; then
-              echo "Unable to push website rebuild commit after ${attempt} attempts." >&2
-              exit 1
-            fi
-
-            echo "Website main advanced; rebasing rebuild commit before retrying." >&2
-            git pull --rebase origin main
-          done
+          if [[ ! "$WEB_DEPLOY_HOOK" =~ ^https://api\.cloudflare\.com/client/v4/workers/builds/deploy_hooks/[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ ]]; then
+            echo "::error::Invalid website deploy hook."
+            exit 1
+          fi
+          if ! printf 'url = "%s"\n' "$WEB_DEPLOY_HOOK" |
+            curl -q --silent --fail --max-time 30 --request POST --config - |
+            jq -e '.success == true' >/dev/null 2>&1; then
+            echo "::error::Cloudflare did not confirm the website rebuild."
+            exit 1
+          fi
 
   winget-prep:
     name: winget-prep
