@@ -1,7 +1,8 @@
 //! A real Blu-ray folder imported end to end, by hand: the completed
 //! download's import reads the disc and queues its disc job, the dispatcher
-//! gives the job to Scryer's own worker (this package's binary, started as
-//! "transcode on this machine" starts it, with Scryer's own ffmpeg), each
+//! gives the job to Scryer's own worker (the real worker, run by this test
+//! binary as "transcode on this machine" starts the managed worker, with
+//! Scryer's own ffmpeg), each
 //! play item's copy is joined into the title's file with the shipped join,
 //! and the import places it. Ignored, and skipped unless these are set:
 //!
@@ -46,7 +47,7 @@ use scryer_application::transcoding::jobs::{
     AssembledFile, AssemblyFailure, AssemblyRequest, DiscAppendFailure, DiscAppendRequest,
     DiscAppended, TranscodeAssembler, TranscodeJob, TranscodeJobQuery, TranscodeJobState,
 };
-use scryer_application::transcoding::local_ffmpeg::{LOCAL_FFMPEG_ENABLED_KEY, ManagedFfmpeg};
+use scryer_application::transcoding::local_ffmpeg::{LOCAL_FFMPEG_ENABLED_KEY, ManagedBinary};
 use scryer_application::{
     AcquisitionScopeState, AcquisitionScopeStateRepository, AcquisitionScopeStatus, AppError,
     AppResult, ClientJobLocator, DownloadClient, DownloadClientAddRequest, DownloadGrabResult,
@@ -763,8 +764,11 @@ async fn a_real_disc_is_imported_through_its_disc_job() {
     )
     .await
     .expect("the policy");
-    ctx.managed_ffmpeg
-        .set_active_ffmpeg(Some(env.ffmpeg.clone()));
+    let worker_dir = env.out.join("worker");
+    std::fs::create_dir_all(&worker_dir).expect("the worker folder");
+    ctx.managed_worker
+        .set_active(Some(super::local_worker_script(&worker_dir)));
+    ctx.managed_ffmpeg.set_active(Some(env.ffmpeg.clone()));
     app.set_transcode_local_ffmpeg_enabled(&user, true)
         .await
         .expect("Scryer's own worker turned on");

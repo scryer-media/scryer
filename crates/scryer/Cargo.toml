@@ -20,9 +20,6 @@ jemalloc-prof = ["dep:tikv-jemalloc-ctl"]
 [dependencies]
 application-updater = { git = "https://github.com/scryer-media/application-updater.git", tag = "v0.1.4" }
 scryer-application = { path = "../scryer-application", features = ["runtime"] }
-# The transcode worker Scryer runs as its own child for "Transcode on this
-# machine" (`__transcode-worker`); tests also start it over SSH.
-scryer-transcode-worker = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-interface = { path = "../scryer-interface" }
 scryer-infrastructure-acquisition = { path = "../scryer-infrastructure-acquisition" }
@@ -103,6 +100,9 @@ tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"] }
 
 [dev-dependencies]
 async-trait = { workspace = true }
+# The transcode worker, which tests start as Scryer's own worker and over
+# SSH. Scryer itself installs the worker's release and does not link it.
+scryer-transcode-worker = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "c3fd34e97399c50139d7bfe1ffbf70d43eaaf7bb" }
 # Synthetic Matroska pieces a test worker uploads for the join.
 scryer-matroska-join = { path = "../scryer-matroska-join", features = ["test-support"] }
 # The in-process SSH server the worker is started through.

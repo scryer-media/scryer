@@ -2116,6 +2116,27 @@ fn ssh_host_files(dir: &Path) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
     (scratch, ffmpeg, worker, hold)
 }
 
+/// The managed worker Scryer starts as its own worker, in `dir`: the real
+/// worker, run by this test binary's [`ssh_worker_entry`] with the arguments
+/// Scryer gives it. Scryer starts it with a cleared environment, so the
+/// script sets what the entry reads itself.
+#[cfg(unix)]
+pub(crate) fn local_worker_script(dir: &std::path::Path) -> std::path::PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let me = std::env::current_exe().expect("this test binary");
+    let worker = dir.join("scryer-transcode-worker-local");
+    std::fs::write(
+        &worker,
+        format!(
+            "#!/bin/sh\nexec 3>&1 1>&2\n{SSH_WORKER_ARGS_ENV}=\"$*\" exec '{}' --exact ssh_worker_entry --nocapture --test-threads 1\n",
+            me.display()
+        ),
+    )
+    .expect("script written");
+    std::fs::set_permissions(&worker, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    worker
+}
+
 /// The worker an SSH host runs, as its host shows it.
 #[cfg(unix)]
 async fn host_worker(
@@ -2639,8 +2660,9 @@ async fn a_worker_the_host_cannot_run_ends_with_why() {
     rig.finish().await;
 }
 
-// "Transcode on this machine": Scryer starts its own executable as a
-// transcode worker, with the link on the child's standard streams.
+// "Transcode on this machine": Scryer starts the managed worker as a child,
+// with the link on the child's standard streams. Here the managed worker is
+// [`local_worker_script`], which runs the real worker.
 
 /// Scryer's own worker as listed, once it has a record.
 #[cfg(unix)]
@@ -2659,7 +2681,7 @@ async fn local_worker(
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
     use scryer_application::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID;
-    use scryer_application::transcoding::local_ffmpeg::ManagedFfmpeg;
+    use scryer_application::transcoding::local_ffmpeg::ManagedBinary;
     use scryer_application::transcoding::local_worker::local_worker_scratch;
     use scryer_interface_transcode_link::command::{TrialEnd, TrialSpec};
 
@@ -2703,7 +2725,9 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
 
     // Installed, then switched on: the worker starts and checks in under
     // the local id.
-    ctx.managed_ffmpeg.set_active_ffmpeg(Some(ffmpeg.clone()));
+    ctx.managed_worker
+        .set_active(Some(local_worker_script(tools.path())));
+    ctx.managed_ffmpeg.set_active(Some(ffmpeg.clone()));
     let mut changed = ctx.app.subscribe_local_transcode_worker();
     changed.borrow_and_update();
     ctx.app
@@ -2941,7 +2965,7 @@ async fn scryer_runs_its_own_worker_while_transcoding_on_this_machine_is_on() {
         .expect("stand-in")
         .replace("ffmpeg version 8.1.1", "ffmpeg version 8.1.2");
     std::fs::write(&moved, body).expect("stand-in written");
-    ctx.managed_ffmpeg.set_active_ffmpeg(Some(moved));
+    ctx.managed_ffmpeg.set_active(Some(moved));
     ctx.app
         .set_transcode_local_ffmpeg_enabled(&admin, true)
         .await
@@ -2976,7 +3000,7 @@ async fn a_comparison_runs_on_scryers_own_worker_and_the_next_one_replaces_it() 
     use scryer_application::transcoding::compare::{
         CompareHalf, ComparisonRequest, ComparisonState,
     };
-    use scryer_application::transcoding::local_ffmpeg::ManagedFfmpeg;
+    use scryer_application::transcoding::local_ffmpeg::ManagedBinary;
 
     let ctx = TestContext::new().await;
     ctx.settings_store
@@ -3029,7 +3053,9 @@ async fn a_comparison_runs_on_scryers_own_worker_and_the_next_one_replaces_it() 
             "  E  matroska        Matroska\\n  E  mp4             MP4\\n",
         );
     std::fs::write(&ffmpeg, body).expect("stand-in written");
-    ctx.managed_ffmpeg.set_active_ffmpeg(Some(ffmpeg.clone()));
+    ctx.managed_worker
+        .set_active(Some(local_worker_script(tools.path())));
+    ctx.managed_ffmpeg.set_active(Some(ffmpeg.clone()));
     ctx.app
         .set_transcode_local_ffmpeg_enabled(&admin, true)
         .await
