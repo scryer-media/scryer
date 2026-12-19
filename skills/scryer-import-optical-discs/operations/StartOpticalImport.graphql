@@ -1,0 +1,5 @@
+# Queue the read of an inspected disc for a library title. Needs the
+# operator's yes. Variables: {"importId": "...", "titleId": "...", "qualityProfileId": "..."}
+mutation StartOpticalImport($importId: ID!, $titleId: ID!, $qualityProfileId: ID!) {
+  startOpticalImport(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId)
+}

@@ -1,0 +1,27 @@
+# The disc's titles to choose from, one page at a time.
+# Variables: {"importId": "...", "first": 50, "after": null}
+query OpticalDiscTitles($importId: ID!, $first: Int, $after: String) {
+  opticalDiscTitles(importId: $importId, first: $first, after: $after) {
+    holdReasonCode
+    automaticTitleId
+    titleCount
+    titles {
+      id
+      durationSeconds
+      chapterCount
+      clipCount
+      angleCount
+      audioTracks {
+        language
+        codec
+        channels
+      }
+      subtitleTracks {
+        language
+      }
+      sameClipsAs
+    }
+    endCursor
+    hasNextPage
+  }
+}

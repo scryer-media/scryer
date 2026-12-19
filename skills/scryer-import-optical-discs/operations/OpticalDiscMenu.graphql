@@ -1,0 +1,29 @@
+# Which disc titles the disc's menu buttons play, and play-all buttons.
+# Variables: {"importId": "..."}
+query OpticalDiscMenu($importId: ID!) {
+  opticalDiscMenu(importId: $importId) {
+    status
+    language
+    titles {
+      titleId
+      buttons {
+        page
+        button
+      }
+    }
+    pages {
+      number
+      buttons {
+        number
+        targets {
+          kind
+          resolved {
+            kind
+            titleIds
+            playAll
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,194 @@
+---
+name: scryer-import-optical-discs
+description: Imports films and episodes from a Blu-ray or DVD in a transcode worker's drive through the Scryer API - turning disc reading on for a worker, checking the operator's own key files and readers, inspecting and reading a disc, choosing its titles for a film or for a series' episodes, using previews and the disc menu to tell titles apart, confirming, following the copies, and cancelling - showing every change before it is made. Use when an operator wants to read a disc into their library, set up a worker's drive for it, or understand why a disc import stopped.
+---
+
+# Import optical discs
+
+Exact, reviewed writes. Reads are safe. Every mutation below is shown to
+the operator first and waits for a yes.
+
+## Prerequisites
+
+- Complete `scryer-connect` first (sets `SCRYER_URL`, `SCRYER_API_KEY`;
+  provides `../scryer-connect/scripts/gql.sh`, below
+  `G="$S"/../scryer-connect/scripts/gql.sh`).
+- `S` = this skill's directory (absolute). Work in a separate directory the
+  operator agrees to, so output never lands inside the skill.
+- Needs **Manage system settings** for the settings, workers and key files
+  (steps 1 and 2), and the library permission `resolve_imports` in the
+  library of the title the disc is read for (steps 3 to 9).
+- Local tools: `jq`.
+
+## Rules
+
+- No schema or source reads. Files in `operations/` are complete for this
+  skill.
+- Every response to a file; read with jq.
+- Branch on `extensions.reason`, `attentionCode`, `endCode` and
+  `reasonCode`, never the error sentence (codes below).
+- Scryer never supplies, downloads or fetches disc keys or a reader
+  registration. It sends workers only the key files the operator added
+  themselves. Never look for, suggest or fetch keys, and never handle the
+  contents of a key file.
+- Ids and codes are for you; show the operator names, labels, durations
+  and plain words.
+- Never cancels, removes a key file or ejects without its own explicit yes.
+
+## Readers
+
+A worker reads discs with **FreeMKV** or **MakeMKV**, whichever it has.
+`OpticalWorkers` lists each worker's readers: `ready` and what each
+`missing` (`KEYS`, `REGISTRATION`, `EXECUTABLE`). A MakeMKV registration
+belongs to the operator and is set up in MakeMKV on the worker's host.
+MakeMKV reads no DVD.
+
+**MakeMKV contacts its vendor over the network when it runs, and Scryer
+cannot turn that off.** Say this whenever the operator chooses MakeMKV,
+turns on the fallback to it, or asks about it.
+
+## Procedure
+
+1. **Settings and workers.**
+   `sh "$G" "$S"/operations/OpticalSettings.graphql > settings.json` and
+   `sh "$G" "$S"/operations/OpticalWorkers.graphql > workers.json`.
+   - `enabled: false`: nothing is read anywhere. `autoFallback`: when
+     FreeMKV cannot read a Blu-ray, MakeMKV tries on a worker registered
+     for it. `ejectAfterRead`: the tray opens after a successful read.
+     Changes go through `UpdateOpticalSettings.graphql` with all three
+     fields.
+   - A worker's `enabled` is Scryer's own switch for it
+     (`SetOpticalWorkerEnabled.graphql`). Its `reading` is what the worker
+     reports: `OFF` means disc reading is off in the worker's own
+     configuration, which the operator changes on that host;
+     `NOT_UNDERSTOOD` means the worker reports it in a form this Scryer does
+     not read;
+     `DISCONNECTED` means it is not connected.
+
+2. **Key files (optional).** `OpticalKeyFiles.graphql` lists the files the
+   operator added and `heldBy`, how many workers hold each. The operator
+   adds a file in the web UI: **Settings → Transcoding → Optical discs →
+   Your key files → Add key file**. You do not upload, open or read key
+   files. Removing one is `RemoveOpticalKeyFile.graphql`.
+
+3. **Pick the drive.** `OpticalDrives.graphql`. A drive is usable when
+   `state` is `READY`. Show worker name, label and formats.
+
+4. **Inspect the disc.** `InspectOpticalDisc.graphql` with `driveId`
+   returns the import id at once. Re-read `OpticalImport.graphql` every 15
+   seconds or so until `readPhase` leaves `NAVIGATING`. `NAVIGATION_FAILED`
+   carries `attentionCode`.
+
+5. **Know the disc's titles.**
+   - `OpticalDiscTitles.graphql` pages the titles (50 a page, follow
+     `endCursor`). `automaticTitleId` is the main title Scryer picked;
+     `sameClipsAs` names titles that play the same clips.
+   - `OpticalDiscMenu.graphql` (when `status` is `AVAILABLE`) says which
+     titles the menu's buttons play. A target with `playAll: true` plays
+     several titles in a row; do not choose it beside the titles it plays.
+   - Find the library title: `FindTitle.graphql`. Its `qualityProfileId`
+     is the one the read uses. For a series, `OpticalTitleEpisodes.graphql`
+     lists its episodes.
+
+6. **Start the read.** `StartOpticalImport.graphql` with the import, the
+   library title and its quality profile. To force one reader for this
+   read, `SelectOpticalReader.graphql` first (`null` returns to the default
+   order: FreeMKV, then MakeMKV for a Blu-ray when `autoFallback` is on).
+   Follow `readPhase` (`QUEUED`, `READING`, then `READY`) and
+   `receivedBytes` of `totalBytes`. `readersTried` lists each reader's
+   `endCode`. `hashesUnverified: true` means the disc's checksums could not
+   be checked on this read.
+
+7. **Previews and menus, to tell titles apart.** Once the read is `READY`,
+   `RequestOpticalPreview.graphql` asks a worker for `chapterFrames` or
+   `scrubStrip` of a title, a `clip` from `startMs`, or a menu page's
+   `background`. `OpticalPreviews.graphql` shows when each is `READY`.
+   Pictures and clips are for the operator's eyes: point them to the
+   import in the web UI, where the disc dialog shows them. Previews are a
+   selection aid only; they change nothing.
+
+8. **Choose and confirm.** Agree on the titles in plain terms, then
+   `ConfirmOpticalImport.graphql`:
+   - **Film:** each chosen title (the film, or each version wanted) with
+     `episodeIds: []`.
+   - **Series:** each chosen title with the episodes it holds, all from one
+     season, and no episode in two titles.
+   Confirming copies nothing at once; copies queue once the read is ready.
+
+9. **Follow the copies.** `OpticalImportTitles.graphql` gives each chosen
+   title's `state` (`PENDING`, `RUNNING`, `PLACED`, `HELD`, `FAILED`,
+   `CANCELLED`) and `reasonCode`. `OpticalImportTitleProgress.graphql`
+   gives progress of titles copying now. An import that ended has `state`
+   `COMPLETED`, `CANCELLED`, `EXPIRED` or `FAILED`. A held, failed or cancelled title can
+   be tried again with `RetryOpticalTitles.graphql` (`discTitleId: null`
+   for all of them).
+
+10. **Cancel** (only on request): `CancelOpticalImport.graphql`. The read
+    ends, the import closes `CANCELLED` and Scryer's copy of the disc is
+    removed.
+    `EjectOpticalDisc.graphql` opens the tray.
+
+## Codes
+
+`extensions.reason` on a refusal, or `attentionCode`, `endCode` or
+`reasonCode` on the import, its titles or previews. Facts such as
+`titleIds`, `episodeIds`, `driveId`, `requiredBytes` and `availableBytes`
+come beside the code.
+
+- Setup: `OPTICAL_DISABLED` (turn on in step 1), `OPTICAL_WORKER_DISABLED`
+  (Scryer's switch for the worker is off), `OPTICAL_SETTING_INVALID`.
+- Drive and disc: `OPTICAL_DRIVE_NOT_FOUND`, `OPTICAL_DRIVE_BUSY` (another
+  job holds it), `OPTICAL_DRIVE_PERMISSION_DENIED` (the worker cannot open
+  the device; fix on its host), `OPTICAL_DISC_CHANGED`,
+  `OPTICAL_DISC_REMOVED`, `OPTICAL_DISC_UNREADABLE`,
+  `OPTICAL_DISC_FORMAT_UNSUPPORTED`, `OPTICAL_NAVIGATION_TOO_LARGE`,
+  `OPTICAL_NAVIGATION_TIMED_OUT`, `OPTICAL_EJECT_FAILED`.
+- Readers: `OPTICAL_READER_UNAVAILABLE`, `OPTICAL_READER_KEYS_MISSING`
+  (the reader lacks keys; see step 2), `OPTICAL_READER_REGISTRATION_REQUIRED`
+  (MakeMKV is not registered on that worker), `OPTICAL_READER_UNSUITED`
+  (MakeMKV and a DVD), `OPTICAL_READER_CANNOT_OPEN`, `OPTICAL_READER_FAILED`,
+  `OPTICAL_READER_AUTH_REFUSED` (the drive refused the reader; may be
+  started again).
+- Reading: `OPTICAL_DRIVE_READ_ERROR` (scratch, dirt or drive fault; clean
+  the disc and start again), `OPTICAL_READ_HASH_MISMATCH` (start again),
+  `OPTICAL_READ_INCOMPLETE`, `OPTICAL_UPLOAD_VERIFICATION_FAILED`,
+  `OPTICAL_WORKER_DISCONNECTED`, `OPTICAL_WORKER_SCRATCH_INSUFFICIENT` and
+  `OPTICAL_SCRATCH_INSUFFICIENT` (not enough space on the worker or on
+  Scryer), `OPTICAL_NO_TRANSCODE_POLICY` (the title's quality profile has no
+  transcode policy, so nothing is copied).
+- Import: `OPTICAL_IMPORT_NOT_FOUND`, `OPTICAL_IMPORT_NOT_READY` (too early
+  for this step, or a read is already queued or running),
+  `OPTICAL_IMPORT_ENDED` (completed, expired or cancelled),
+  `OPTICAL_IMPORT_CANCELLED`, `OPTICAL_COPY_EXPIRED` (Scryer's copy of the
+  disc expired; read it again), `OPTICAL_CURSOR_INVALID`.
+- Selection: `OPTICAL_SELECTION_INVALID`, `OPTICAL_SELECTION_TOO_LARGE`,
+  `OPTICAL_SELECTION_STALE`, `OPTICAL_SELECTION_LOCKED` (a chosen title
+  already runs or was placed), `OPTICAL_EPISODES_REQUIRED`,
+  `OPTICAL_EPISODE_CHOSEN_TWICE`, `OPTICAL_EPISODE_NOT_IN_TITLE`,
+  `OPTICAL_EPISODE_SEASONS_MIXED`, `OPTICAL_TITLE_PLAY_ALL`,
+  `OPTICAL_TITLE_DUPLICATE`, `OPTICAL_TITLE_NOT_RETRYABLE`,
+  `OPTICAL_TITLE_DELETED` (the library title was deleted first).
+- Previews and menus: `OPTICAL_PREVIEW_UNAVAILABLE` (no connected worker
+  makes previews), `OPTICAL_PREVIEW_LIMIT`, `OPTICAL_PREVIEW_NOT_FOUND`,
+  `OPTICAL_PREVIEW_TIMED_OUT` (ask again), `OPTICAL_MENU_TIMED_OUT`,
+  `OPTICAL_MENU_PICTURE_NOT_FOUND`, `OPTICAL_PREVIEW_TICKET_INVALID` and
+  `OPTICAL_PREVIEW_TICKET_EXPIRED` (the web player's short-lived access to
+  a clip; reopening the clip asks for a new one).
+- Key files: `OPTICAL_KEY_FILE_NAME_INVALID`, `OPTICAL_KEY_FILE_EMPTY`,
+  `OPTICAL_KEY_FILE_TOO_LARGE`, `OPTICAL_KEY_FILE_LIMIT`,
+  `OPTICAL_KEY_FILE_NOT_FOUND`, `OPTICAL_KEY_FILE_UPLOAD_BUSY` (another
+  upload is running; try again after it).
+
+A code not listed here: report it with the step it came from through
+`scryer-report-bug`.
+
+## Stop and ask
+
+- Before every mutation.
+- Before choosing MakeMKV or turning on `autoFallback` (give the network
+  note first).
+- When the operator asks for keys, a registration, or help reading a disc
+  their readers cannot read: Scryer uses only the readers the worker has
+  and the key files the operator added. Do not go further.
+- When the choice of titles is unclear: show durations, chapters, tracks,
+  `sameClipsAs` and the menu's buttons, and let the operator decide.

@@ -1,0 +1,31 @@
+# Name the reader of the next read, or null for the default order. Needs
+# the operator's yes. Variables: {"importId": "...", "reader": "FREE_MKV"}
+mutation SelectOpticalReader($importId: ID!, $reader: OpticalReaderKind) {
+  selectOpticalReader(importId: $importId, reader: $reader) {
+    id
+    driveId
+    discLabel
+    discType
+    state
+    readPhase
+    selectionPhase
+    attempt
+    attentionCode
+    attentionFacts
+    readerKind
+    readersTried {
+      reader
+      endCode
+    }
+    readerChoice
+    hashesUnverified
+    totalBytes
+    receivedBytes
+    titleId
+    titleName
+    titleFacet
+    qualityProfileName
+    expiresAt
+    viewerCanCancel
+  }
+}

@@ -1,0 +1,31 @@
+# Confirm the chosen disc titles and the episodes each holds. Needs the
+# operator's yes. Variables: {"importId": "...", "titles": [{"discTitleId": "...", "episodeIds": []}]}
+mutation ConfirmOpticalImport($importId: ID!, $titles: [OpticalSelectedTitleInput!]!) {
+  confirmOpticalImport(importId: $importId, titles: $titles) {
+    id
+    driveId
+    discLabel
+    discType
+    state
+    readPhase
+    selectionPhase
+    attempt
+    attentionCode
+    attentionFacts
+    readerKind
+    readersTried {
+      reader
+      endCode
+    }
+    readerChoice
+    hashesUnverified
+    totalBytes
+    receivedBytes
+    titleId
+    titleName
+    titleFacet
+    qualityProfileName
+    expiresAt
+    viewerCanCancel
+  }
+}

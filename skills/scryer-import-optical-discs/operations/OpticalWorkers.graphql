@@ -1,0 +1,16 @@
+# Each worker's disc reading and its readers. Variables: none.
+query OpticalWorkers {
+  opticalWorkers {
+    workerId
+    name
+    own
+    enabled
+    reading
+    readers {
+      kind
+      version
+      ready
+      missing
+    }
+  }
+}

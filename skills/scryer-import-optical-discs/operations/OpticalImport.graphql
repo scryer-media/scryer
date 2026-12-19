@@ -1,0 +1,31 @@
+# One optical import: its read, selection and attention code.
+# Variables: {"id": "..."}
+query OpticalImport($id: ID!) {
+  opticalImport(id: $id) {
+    id
+    driveId
+    discLabel
+    discType
+    state
+    readPhase
+    selectionPhase
+    attempt
+    attentionCode
+    attentionFacts
+    readerKind
+    readersTried {
+      reader
+      endCode
+    }
+    readerChoice
+    hashesUnverified
+    totalBytes
+    receivedBytes
+    titleId
+    titleName
+    titleFacet
+    qualityProfileName
+    expiresAt
+    viewerCanCancel
+  }
+}

@@ -1,0 +1,5 @@
+# Turn disc reading on or off for one worker. Needs the operator's yes.
+# Variables: {"workerId": "...", "enabled": true}
+mutation SetOpticalWorkerEnabled($workerId: ID!, $enabled: Boolean!) {
+  setOpticalWorkerEnabled(workerId: $workerId, enabled: $enabled)
+}

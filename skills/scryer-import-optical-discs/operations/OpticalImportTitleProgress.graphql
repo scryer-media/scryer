@@ -1,0 +1,13 @@
+# Progress of each disc title being copied now. Variables: {"importId": "..."}
+query OpticalImportTitleProgress($importId: ID!) {
+  opticalImportTitleProgress(importId: $importId) {
+    discTitleId
+    progress {
+      done
+      total
+      unit
+      estimatedFinishAt
+      phase
+    }
+  }
+}

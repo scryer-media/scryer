@@ -1,0 +1,8 @@
+# The instance's optical disc settings. Variables: none.
+query OpticalSettings {
+  opticalSettings {
+    enabled
+    autoFallback
+    ejectAfterRead
+  }
+}

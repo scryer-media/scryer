@@ -1,0 +1,11 @@
+# The key files the operator added, and how many workers hold each.
+# Variables: none.
+query OpticalKeyFiles {
+  opticalKeyFiles {
+    id
+    name
+    sizeBytes
+    createdAt
+    heldBy
+  }
+}

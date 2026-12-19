@@ -1,0 +1,11 @@
+# Ask a worker for a preview of a read disc. Needs the operator's yes.
+# Variables: {"importId": "...", "request": {"chapterFrames": {"titleId": "..."}}}
+mutation RequestOpticalPreview($importId: ID!, $request: OpticalPreviewRequestInput!) {
+  requestOpticalPreview(importId: $importId, request: $request) {
+    number
+    kind
+    titleId
+    state
+    reasonCode
+  }
+}

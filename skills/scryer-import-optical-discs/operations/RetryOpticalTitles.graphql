@@ -1,0 +1,31 @@
+# Try again a held, failed or cancelled chosen title, or all of them.
+# Needs the operator's yes. Variables: {"importId": "...", "discTitleId": null}
+mutation RetryOpticalTitles($importId: ID!, $discTitleId: ID) {
+  retryOpticalTitles(importId: $importId, discTitleId: $discTitleId) {
+    id
+    driveId
+    discLabel
+    discType
+    state
+    readPhase
+    selectionPhase
+    attempt
+    attentionCode
+    attentionFacts
+    readerKind
+    readersTried {
+      reader
+      endCode
+    }
+    readerChoice
+    hashesUnverified
+    totalBytes
+    receivedBytes
+    titleId
+    titleName
+    titleFacet
+    qualityProfileName
+    expiresAt
+    viewerCanCancel
+  }
+}
