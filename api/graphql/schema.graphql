@@ -26049,6 +26049,32 @@ type MutationRoot {
 		input: UpdateOpticalSettingsInput!
 	): OpticalSettings!
 	"""
+	Turn disc reading on or off for one worker, Scryer's own included.
+	Off, none of its drives is listed, inspected or read. Needs the
+	system settings permission; refused with `OPTICAL_SETTING_INVALID`
+	for an id no worker can have.
+	"""
+	setOpticalWorkerEnabled(
+		"""
+		The worker.
+		"""
+		workerId: ID!,
+		"""
+		Whether Scryer reads discs on it.
+		"""
+		enabled: Boolean!
+	): Boolean!
+	"""
+	Stop keeping a key file; every worker is told to drop it. Needs the
+	system settings permission. Refused with `OPTICAL_KEY_FILE_NOT_FOUND`.
+	"""
+	removeOpticalKeyFile(
+		"""
+		The key file.
+		"""
+		id: ID!
+	): Boolean!
+	"""
 	Start inspecting the disc in a drive: its navigation files are read
 	and the disc recorded, without reading its streams. Returns the
 	optical import's id at once; `opticalImportChanged` names it when
@@ -27365,6 +27391,32 @@ enum OpticalImportState {
 }
 
 """
+One of the operator's own disc key files: never its bytes.
+"""
+type OpticalKeyFile {
+	"""
+	The key file, for removing it.
+	"""
+	id: ID!
+	"""
+	What the operator named the file.
+	"""
+	name: String!
+	"""
+	Its size in bytes.
+	"""
+	sizeBytes: Long!
+	"""
+	When it was added.
+	"""
+	createdAt: DateTime!
+	"""
+	Connected workers that hold the file and use it.
+	"""
+	heldBy: Int!
+}
+
+"""
 Where the disc's read stands.
 """
 enum OpticalReadPhase {
@@ -27421,6 +27473,32 @@ enum OpticalReaderKind {
 }
 
 """
+What a worker's reader misses before it can read.
+"""
+enum OpticalReaderMissing {
+	"""
+	Nothing: the reader is ready.
+	"""
+	NONE
+	"""
+	The disc keys it needs.
+	"""
+	KEYS
+	"""
+	A registration.
+	"""
+	REGISTRATION
+	"""
+	Its executable.
+	"""
+	EXECUTABLE
+	"""
+	Something this build does not name.
+	"""
+	UNKNOWN
+}
+
+"""
 One reader a read tried, and how it ended.
 """
 type OpticalReaderTried {
@@ -27450,8 +27528,9 @@ enum OpticalSelectionPhase {
 }
 
 """
-Optical import settings. Paths here reach only Scryer's own worker, as
-its launch arguments; a remote worker takes its own from its command line.
+Optical import settings. A reader's own files and paths are the
+worker's: each worker takes them from its command line, Scryer's own
+included.
 """
 type OpticalSettings {
 	"""
@@ -27468,30 +27547,72 @@ type OpticalSettings {
 	Whether the tray opens once a read ends well.
 	"""
 	ejectAfterRead: Boolean!
+}
+
+"""
+One worker's disc reading, for its detail screen.
+"""
+type OpticalWorker {
 	"""
-	Whether Scryer's own worker reads discs. It does so only while
-	optical imports are on as well.
+	The worker.
 	"""
-	localWorkerEnabled: Boolean!
+	workerId: ID!
 	"""
-	Drives Scryer's own worker is limited to, as device paths; empty for
-	every optical drive it finds.
+	Scryer's own switch: whether it reads discs on this worker.
 	"""
-	localWorkerDrives: [String!]!
+	enabled: Boolean!
 	"""
-	FreeMKV's key file for Scryer's own worker.
+	Whether the worker reads discs, as it reports it.
 	"""
-	freemkvKeydbPath: String
+	reading: OpticalWorkerReading!
 	"""
-	The MakeMKV executable for Scryer's own worker; without it MakeMKV is
-	never run there.
+	The worker's readers. Empty unless `reading` is `ON`.
 	"""
-	makemkvPath: String
+	readers: [OpticalWorkerReader!]!
+}
+
+"""
+One reader a worker has.
+"""
+type OpticalWorkerReader {
 	"""
-	Whether a MakeMKV registration is present on Scryer's host, for a
-	host where the worker cannot detect one.
+	Which reader it is.
 	"""
-	makemkvRegistered: Boolean!
+	kind: OpticalReaderKind!
+	"""
+	The version the worker reports, when it reports one.
+	"""
+	version: String
+	"""
+	Whether it can read a disc now.
+	"""
+	ready: Boolean!
+	"""
+	What it misses before it can, `NONE` when ready.
+	"""
+	missing: OpticalReaderMissing!
+}
+
+"""
+Whether a worker reads discs, as the worker reports it.
+"""
+enum OpticalWorkerReading {
+	"""
+	The worker reads discs.
+	"""
+	ON
+	"""
+	The worker understands disc reading and has it turned off.
+	"""
+	OFF
+	"""
+	The worker does not report disc reading in a form this build reads.
+	"""
+	NOT_UNDERSTOOD
+	"""
+	The worker is not connected.
+	"""
+	DISCONNECTED
 }
 
 """
@@ -32661,6 +32782,21 @@ type QueryRoot {
 	The optical import settings. Needs the system settings permission.
 	"""
 	opticalSettings: OpticalSettings!
+	"""
+	The operator's own key files, oldest first, each with how many
+	connected workers hold it. Needs the system settings permission.
+	"""
+	opticalKeyFiles: [OpticalKeyFile!]!
+	"""
+	One worker's disc reading: Scryer's switch and what the worker
+	reports. Needs the transcode worker admin permission.
+	"""
+	opticalWorker(
+		"""
+		The worker.
+		"""
+		workerId: ID!
+	): OpticalWorker!
 	"""
 	Every optical drive on every connected worker that reads discs, by
 	worker and drive. Empty while optical imports are off. Changes ride
@@ -47819,26 +47955,6 @@ input UpdateOpticalSettingsInput {
 	Whether the tray opens once a read ends well.
 	"""
 	ejectAfterRead: Boolean!
-	"""
-	Whether Scryer's own worker reads discs.
-	"""
-	localWorkerEnabled: Boolean!
-	"""
-	Device paths Scryer's own worker is limited to; empty for every drive.
-	"""
-	localWorkerDrives: [String!]!
-	"""
-	FreeMKV's key file for Scryer's own worker; null for none.
-	"""
-	freemkvKeydbPath: String
-	"""
-	The MakeMKV executable for Scryer's own worker; null for none.
-	"""
-	makemkvPath: String
-	"""
-	Whether a MakeMKV registration is present on Scryer's host.
-	"""
-	makemkvRegistered: Boolean!
 }
 
 """

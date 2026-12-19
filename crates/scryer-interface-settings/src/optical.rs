@@ -1,15 +1,22 @@
 use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
-use scryer_application::optical::{inventory::OpticalDrive, settings::OpticalSettings};
+use chrono::{DateTime, Utc};
+use scryer_application::optical::{
+    OpticalKeyFileView, OpticalWorkerReading, OpticalWorkerView, inventory::OpticalDrive,
+    settings::OpticalSettings,
+};
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
-use scryer_transcode_link::checkin::{DiscFormat, DriveState};
+use scryer_interface_media::types::Long;
+use scryer_transcode_link::checkin::{DiscFormat, DriveState, Reader, ReaderMissing};
+use scryer_transcode_link::messages::ReaderKind;
 
 use crate::optical_imports::{
     OpticalDiscTitleConnectionPayload, OpticalImportConnectionPayload, OpticalImportPayload,
-    OpticalImportStateValue,
+    OpticalImportStateValue, OpticalReaderKindValue,
 };
 
-/// Optical import settings. Paths here reach only Scryer's own worker, as
-/// its launch arguments; a remote worker takes its own from its command line.
+/// Optical import settings. A reader's own files and paths are the
+/// worker's: each worker takes them from its command line, Scryer's own
+/// included.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalSettings")]
 pub struct OpticalSettingsPayload {
@@ -21,20 +28,6 @@ pub struct OpticalSettingsPayload {
     auto_fallback: bool,
     /// Whether the tray opens once a read ends well.
     eject_after_read: bool,
-    /// Whether Scryer's own worker reads discs. It does so only while
-    /// optical imports are on as well.
-    local_worker_enabled: bool,
-    /// Drives Scryer's own worker is limited to, as device paths; empty for
-    /// every optical drive it finds.
-    local_worker_drives: Vec<String>,
-    /// FreeMKV's key file for Scryer's own worker.
-    freemkv_keydb_path: Option<String>,
-    /// The MakeMKV executable for Scryer's own worker; without it MakeMKV is
-    /// never run there.
-    makemkv_path: Option<String>,
-    /// Whether a MakeMKV registration is present on Scryer's host, for a
-    /// host where the worker cannot detect one.
-    makemkv_registered: bool,
 }
 
 impl From<OpticalSettings> for OpticalSettingsPayload {
@@ -43,11 +36,6 @@ impl From<OpticalSettings> for OpticalSettingsPayload {
             enabled: value.enabled,
             auto_fallback: value.auto_fallback,
             eject_after_read: value.eject_after_read,
-            local_worker_enabled: value.local_worker_enabled,
-            local_worker_drives: value.local_worker_drives,
-            freemkv_keydb_path: value.freemkv_keydb_path,
-            makemkv_path: value.makemkv_path,
-            makemkv_registered: value.makemkv_registered,
         }
     }
 }
@@ -61,36 +49,150 @@ pub struct UpdateOpticalSettingsInput {
     auto_fallback: bool,
     /// Whether the tray opens once a read ends well.
     eject_after_read: bool,
-    /// Whether Scryer's own worker reads discs.
-    local_worker_enabled: bool,
-    /// Device paths Scryer's own worker is limited to; empty for every drive.
-    local_worker_drives: Vec<String>,
-    /// FreeMKV's key file for Scryer's own worker; null for none.
-    freemkv_keydb_path: Option<String>,
-    /// The MakeMKV executable for Scryer's own worker; null for none.
-    makemkv_path: Option<String>,
-    /// Whether a MakeMKV registration is present on Scryer's host.
-    makemkv_registered: bool,
 }
 
 impl From<UpdateOpticalSettingsInput> for OpticalSettings {
     fn from(value: UpdateOpticalSettingsInput) -> Self {
-        // A blank text field means no path, not a path of spaces.
-        let path = |value: Option<String>| value.filter(|path| !path.trim().is_empty());
         Self {
             enabled: value.enabled,
             auto_fallback: value.auto_fallback,
             eject_after_read: value.eject_after_read,
-            local_worker_enabled: value.local_worker_enabled,
-            local_worker_drives: value
-                .local_worker_drives
-                .into_iter()
-                .filter(|drive| !drive.trim().is_empty())
-                .collect(),
-            freemkv_keydb_path: path(value.freemkv_keydb_path),
-            makemkv_path: path(value.makemkv_path),
-            makemkv_registered: value.makemkv_registered,
         }
+    }
+}
+
+/// One of the operator's own disc key files: never its bytes.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalKeyFile")]
+pub struct OpticalKeyFilePayload {
+    /// The key file, for removing it.
+    id: ID,
+    /// What the operator named the file.
+    name: String,
+    /// Its size in bytes.
+    size_bytes: Long,
+    /// When it was added.
+    created_at: DateTime<Utc>,
+    /// Connected workers that hold the file and use it.
+    held_by: i32,
+}
+
+impl From<OpticalKeyFileView> for OpticalKeyFilePayload {
+    fn from(value: OpticalKeyFileView) -> Self {
+        Self {
+            id: ID(value.file.id),
+            name: value.file.name,
+            size_bytes: Long(i64::try_from(value.file.size_bytes).unwrap_or(i64::MAX)),
+            created_at: value.file.created_at,
+            held_by: i32::try_from(value.held_by).unwrap_or(i32::MAX),
+        }
+    }
+}
+
+/// Whether a worker reads discs, as the worker reports it.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalWorkerReading", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalWorkerReadingValue {
+    /// The worker reads discs.
+    On,
+    /// The worker understands disc reading and has it turned off.
+    Off,
+    /// The worker does not report disc reading in a form this build reads.
+    NotUnderstood,
+    /// The worker is not connected.
+    Disconnected,
+}
+
+impl From<OpticalWorkerReading> for OpticalWorkerReadingValue {
+    fn from(value: OpticalWorkerReading) -> Self {
+        match value {
+            OpticalWorkerReading::On => Self::On,
+            OpticalWorkerReading::Off => Self::Off,
+            OpticalWorkerReading::NotUnderstood => Self::NotUnderstood,
+            OpticalWorkerReading::Disconnected => Self::Disconnected,
+        }
+    }
+}
+
+/// One worker's disc reading, for its detail screen.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalWorker")]
+pub struct OpticalWorkerPayload {
+    /// The worker.
+    worker_id: ID,
+    /// Scryer's own switch: whether it reads discs on this worker.
+    enabled: bool,
+    /// Whether the worker reads discs, as it reports it.
+    reading: OpticalWorkerReadingValue,
+    /// The worker's readers. Empty unless `reading` is `ON`.
+    readers: Vec<OpticalWorkerReaderPayload>,
+}
+
+impl From<OpticalWorkerView> for OpticalWorkerPayload {
+    fn from(value: OpticalWorkerView) -> Self {
+        Self {
+            worker_id: ID(value.worker_id),
+            enabled: value.enabled,
+            reading: value.reading.into(),
+            // A reader this build does not know is not listed.
+            readers: value
+                .readers
+                .into_iter()
+                .filter_map(OpticalWorkerReaderPayload::from_reader)
+                .collect(),
+        }
+    }
+}
+
+/// What a worker's reader misses before it can read.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(name = "OpticalReaderMissing", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum OpticalReaderMissingValue {
+    /// Nothing: the reader is ready.
+    None,
+    /// The disc keys it needs.
+    Keys,
+    /// A registration.
+    Registration,
+    /// Its executable.
+    Executable,
+    /// Something this build does not name.
+    Unknown,
+}
+
+/// One reader a worker has.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalWorkerReader")]
+pub struct OpticalWorkerReaderPayload {
+    /// Which reader it is.
+    kind: OpticalReaderKindValue,
+    /// The version the worker reports, when it reports one.
+    version: Option<String>,
+    /// Whether it can read a disc now.
+    ready: bool,
+    /// What it misses before it can, `NONE` when ready.
+    missing: OpticalReaderMissingValue,
+}
+
+impl OpticalWorkerReaderPayload {
+    fn from_reader(reader: Reader) -> Option<Self> {
+        let kind = match reader.kind {
+            ReaderKind::FreeMkv => OpticalReaderKindValue::FreeMkv,
+            ReaderKind::MakeMkv => OpticalReaderKindValue::MakeMkv,
+            _ => return None,
+        };
+        Some(Self {
+            kind,
+            version: reader.version,
+            ready: reader.ready,
+            missing: match reader.missing {
+                ReaderMissing::None => OpticalReaderMissingValue::None,
+                ReaderMissing::Keys => OpticalReaderMissingValue::Keys,
+                ReaderMissing::Registration => OpticalReaderMissingValue::Registration,
+                ReaderMissing::Executable => OpticalReaderMissingValue::Executable,
+                ReaderMissing::Unknown => OpticalReaderMissingValue::Unknown,
+            },
+        })
     }
 }
 
@@ -202,6 +304,32 @@ impl OpticalQueries {
             .map_err(to_gql_error)
     }
 
+    /// The operator's own key files, oldest first, each with how many
+    /// connected workers hold it. Needs the system settings permission.
+    async fn optical_key_files(&self, ctx: &Context<'_>) -> GqlResult<Vec<OpticalKeyFilePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.optical_key_files(&actor)
+            .await
+            .map(|files| files.into_iter().map(Into::into).collect())
+            .map_err(to_gql_error)
+    }
+
+    /// One worker's disc reading: Scryer's switch and what the worker
+    /// reports. Needs the transcode worker admin permission.
+    async fn optical_worker(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The worker.")] worker_id: ID,
+    ) -> GqlResult<OpticalWorkerPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.optical_worker(&actor, &worker_id)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
     /// Every optical drive on every connected worker that reads discs, by
     /// worker and drive. Empty while optical imports are off. Changes ride
     /// on `transcodeWorkersChanged`.
@@ -307,6 +435,38 @@ impl OpticalMutations {
             .map_err(to_gql_error)
     }
 
+    /// Turn disc reading on or off for one worker, Scryer's own included.
+    /// Off, none of its drives is listed, inspected or read. Needs the
+    /// system settings permission; refused with `OPTICAL_SETTING_INVALID`
+    /// for an id no worker can have.
+    async fn set_optical_worker_enabled(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The worker.")] worker_id: ID,
+        #[graphql(desc = "Whether Scryer reads discs on it.")] enabled: bool,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.set_optical_worker_enabled(&actor, &worker_id, enabled)
+            .await
+            .map_err(to_gql_error)
+    }
+
+    /// Stop keeping a key file; every worker is told to drop it. Needs the
+    /// system settings permission. Refused with `OPTICAL_KEY_FILE_NOT_FOUND`.
+    async fn remove_optical_key_file(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The key file.")] id: ID,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.remove_optical_key_file(&actor, &id)
+            .await
+            .map(|()| true)
+            .map_err(to_gql_error)
+    }
+
     /// Start inspecting the disc in a drive: its navigation files are read
     /// and the disc recorded, without reading its streams. Returns the
     /// optical import's id at once; `opticalImportChanged` names it when
@@ -376,29 +536,5 @@ impl OpticalMutations {
             .await
             .map(|()| true)
             .map_err(to_gql_error)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn blank_paths_save_as_none_and_blank_drives_drop() {
-        let settings: OpticalSettings = UpdateOpticalSettingsInput {
-            enabled: true,
-            auto_fallback: false,
-            eject_after_read: true,
-            local_worker_enabled: true,
-            local_worker_drives: vec!["  ".into(), "/dev/sr0".into(), String::new()],
-            freemkv_keydb_path: Some("   ".into()),
-            makemkv_path: Some(String::new()),
-            makemkv_registered: true,
-        }
-        .into();
-        assert_eq!(settings.local_worker_drives, vec!["/dev/sr0".to_string()]);
-        assert_eq!(settings.freemkv_keydb_path, None);
-        assert_eq!(settings.makemkv_path, None);
-        assert!(settings.enabled && settings.eject_after_read && !settings.auto_fallback);
     }
 }

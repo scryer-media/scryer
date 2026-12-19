@@ -954,8 +954,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Reading optical imports adds `opticalImport`, `opticalImports` and
     // `opticalDiscTitles`: 270->273.
     assert!(query_field_names.contains(&"opticalImports"));
+    // The operator's key files and one worker's disc reading add
+    // `opticalKeyFiles` and `opticalWorker`: 273->275.
+    assert!(query_field_names.contains(&"opticalKeyFiles"));
+    assert!(query_field_names.contains(&"opticalWorker"));
     assert_eq!(
-        query_field_count, 273,
+        query_field_count, 275,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1249,8 +1253,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(mutation_field_names.contains(&"startOpticalImport"));
     // `cancelOpticalImport` and `ejectOpticalDisc`: 406->408.
     assert!(mutation_field_names.contains(&"ejectOpticalDisc"));
+    // `setOpticalWorkerEnabled` and `removeOpticalKeyFile`: 408->410. Key
+    // files are added through their own upload route, not GraphQL.
+    assert!(mutation_field_names.contains(&"setOpticalWorkerEnabled"));
+    assert!(!mutation_field_names.contains(&"addOpticalKeyFile"));
     assert_eq!(
-        mutation_field_count, 408,
+        mutation_field_count, 410,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2137,10 +2145,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // imports adds four objects (OpticalImport, OpticalImportConnection,
     // OpticalDiscTitleConnection, OpticalReaderTried) and five enums
     // (OpticalImportState, OpticalReadPhase, OpticalSelectionPhase,
-    // OpticalReaderKind, OpticalDiscType): 1398.
+    // OpticalReaderKind, OpticalDiscType): 1398. Key files and worker
+    // reading add three objects (OpticalKeyFile, OpticalWorker,
+    // OpticalWorkerReader) and two enums (OpticalWorkerReading,
+    // OpticalReaderMissing): 1403.
     assert_eq!(
         public_types.len(),
-        1398,
+        1403,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2307,7 +2318,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 727->729.
     // The optical import objects: 729->733.
     assert!(public_type_names.contains(&"OpticalImport"));
-    assert_eq!(kind_count("OBJECT"), 733);
+    // OpticalKeyFile, OpticalWorker and OpticalWorkerReader: 733->736.
+    assert!(public_type_names.contains(&"OpticalWorkerReader"));
+    assert_eq!(kind_count("OBJECT"), 736);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2432,7 +2445,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // ImageSubtitleCodecValue and ImageSubtitleSourceKindValue: 319.
     // OpticalDriveState and OpticalDiscFormat: 319->321.
     // The optical import enums: 321->326.
-    assert_eq!(kind_count("ENUM"), 326);
+    // OpticalWorkerReading and OpticalReaderMissing: 326->328.
+    assert_eq!(kind_count("ENUM"), 328);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
