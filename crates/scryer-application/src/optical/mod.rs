@@ -10,6 +10,8 @@ mod read;
 mod records;
 pub mod refusal;
 pub mod settings;
+#[cfg(feature = "runtime-media-analysis")]
+pub mod titles;
 
 use std::time::Duration;
 

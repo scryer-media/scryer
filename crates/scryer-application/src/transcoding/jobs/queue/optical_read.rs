@@ -1,7 +1,8 @@
 //! The read of an optical disc as a queue job. It runs only on the drive's
 //! own worker and holds that drive's resource there. Its pieces are the
 //! disc's stream files; when the pass ends well they move, by rename, into
-//! the import's `tree/` folder, and the job ends placed.
+//! the import's `tree/` folder, the navigation files are copied beside
+//! them, and the job ends placed.
 //!
 //! The operator starts the first run. Scryer starts at most
 //! [`OpticalRead::MOST_AUTOMATIC_RUNS`] more by itself, after the worker
@@ -503,5 +504,8 @@ fn promote_blocking(
         disk.move_replacing_blocking(&from, &to)
             .map_err(|_| optical_refusal::READ_INCOMPLETE)?;
     }
-    Ok(())
+    // The navigation files join the streams, so `tree/` is the disc folder
+    // the title jobs read.
+    let listing = folder::read_listing_blocking(scratch, optical_import_id)?;
+    folder::copy_navigation_into_tree_blocking(scratch, optical_import_id, &listing)
 }

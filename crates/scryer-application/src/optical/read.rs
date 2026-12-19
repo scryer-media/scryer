@@ -84,10 +84,11 @@ impl AppUseCase {
                     "Scryer has no transcode scratch folder for the disc.",
                 )
             })?;
-        let listing = {
+        let selected: Vec<String> = Vec::new();
+        let (listing, titles_bytes) = {
             let scratch = scratch.clone();
             let id = row.id.clone();
-            tokio::task::spawn_blocking(move || folder::read_listing_blocking(&scratch, &id))
+            tokio::task::spawn_blocking(move || listing_and_titles_bytes(&scratch, &id, &selected))
                 .await
                 .map_err(|error| AppError::Repository(format!("reading a disc listing: {error}")))?
                 .map_err(|reason| {
@@ -130,12 +131,12 @@ impl AppUseCase {
         self.ensure_facet_enabled(&title.facet, "Importing a disc")
             .await?;
 
-        // The disc once, its largest title once more (bounded here by the
-        // disc's own streams until a title is selected), and the disc once
-        // more when Scryer's own worker reads it into the same volume.
+        // The disc once, the titles copied from it once more (the largest
+        // title until a selection is confirmed), and the disc once more when
+        // Scryer's own worker reads it into the same volume.
         let local = local_ffmpeg::is_local(&row.worker_id);
         let required = disc_bytes
-            .saturating_mul(2)
+            .saturating_add(titles_bytes)
             .saturating_add(if local { disc_bytes } else { 0 });
         let free = crate::transcoding::jobs::scratch_free_bytes(
             &scratch,
@@ -278,6 +279,32 @@ pub(crate) fn default_readers(disc: OpticalDiscType, auto_fallback: bool) -> Vec
         _ if auto_fallback => vec![OpticalReaderKind::FreeMkv, OpticalReaderKind::MakeMkv],
         _ => vec![OpticalReaderKind::FreeMkv],
     }
+}
+
+/// The disc's listing, and the bytes its titles copied from the read need:
+/// the selected titles', or the largest title's when none is selected.
+#[cfg(feature = "runtime-media-analysis")]
+fn listing_and_titles_bytes(
+    scratch: &std::path::Path,
+    id: &str,
+    selected: &[String],
+) -> Result<(folder::Listing, u64), &'static str> {
+    let (listing, disc) = super::titles::probe_stored_navigation_blocking(scratch, id)?;
+    let bytes = super::titles::titles_bytes(&disc, &listing, selected);
+    Ok((listing, bytes))
+}
+
+/// Without the disc reader no title is known: the whole disc stands in for
+/// the titles copied from it.
+#[cfg(not(feature = "runtime-media-analysis"))]
+fn listing_and_titles_bytes(
+    scratch: &std::path::Path,
+    id: &str,
+    _selected: &[String],
+) -> Result<(folder::Listing, u64), &'static str> {
+    let listing = folder::read_listing_blocking(scratch, id)?;
+    let bytes = listing.stream_bytes();
+    Ok((listing, bytes))
 }
 
 fn not_ready() -> AppError {

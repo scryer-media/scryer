@@ -207,6 +207,37 @@ pub fn read_listing_blocking(scratch: &Path, id: &str) -> Result<Listing, &'stat
     Ok(listing)
 }
 
+/// Copy every navigation file of the listing from `nav/` into `tree/`, so
+/// `tree/` is a whole disc folder beside the stream files a read moved
+/// there. A copy an earlier read left is replaced. `nav/` keeps its own.
+pub fn copy_navigation_into_tree_blocking(
+    scratch: &Path,
+    id: &str,
+    listing: &Listing,
+) -> Result<(), &'static str> {
+    let folder = import_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
+    let (nav, tree) = (folder.join(NAV_FOLDER), folder.join(TREE_FOLDER));
+    let navigation: Vec<&ListedFile> = listing.files.iter().filter(|file| file.navigation).collect();
+    if navigation.iter().any(|file| !valid_disc_path(&file.path)) {
+        return Err(refusal::READ_INCOMPLETE);
+    }
+    create_parents_blocking(&tree, navigation.iter().map(|file| file.path.as_str()))?;
+    let disk = Disk::process();
+    for file in navigation {
+        let bytes = disk
+            .read_blocking(&nav.join(&file.path))
+            .map_err(|_| refusal::READ_INCOMPLETE)?;
+        disk.write_durable_blocking(
+            &tree.join(&file.path),
+            &bytes,
+            Replace::Allowed,
+            Access::OwnerOnly,
+        )
+        .map_err(|_| refusal::READ_INCOMPLETE)?;
+    }
+    Ok(())
+}
+
 /// Whether an import's `tree/` still holds every stream file of its
 /// listing. One listing per folder the stream files are in; no file is
 /// opened or probed. Where the listing carries a length it must match;
