@@ -1689,6 +1689,8 @@ pub(super) struct TrackingImportRepo {
     pub(super) optical_reads: Arc<Mutex<Vec<scryer_domain::OpticalReadChange>>>,
     /// Optical imports, as the store keeps them.
     pub(super) optical_rows: Arc<Mutex<Vec<scryer_domain::OpticalImport>>>,
+    /// Each read report kept, with its read job.
+    pub(super) read_reports: Arc<Mutex<Vec<(String, scryer_domain::OpticalReadReport)>>>,
 }
 
 fn tracking_payload_has_hold(record: &ImportRecord) -> bool {
@@ -2439,6 +2441,19 @@ impl ImportRepository for TrackingImportRepo {
             .iter()
             .find(|row| row.id == id)
             .cloned())
+    }
+
+    async fn note_optical_read_report(
+        &self,
+        job_id: &str,
+        report: &scryer_domain::OpticalReadReport,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        self.read_reports
+            .lock()
+            .await
+            .push((job_id.to_string(), report.clone()));
+        Ok(true)
     }
 
     async fn select_optical_reader(

@@ -8150,6 +8150,14 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
                 1,
                 pass_end(TranscodePassOutcome::Failed, code),
                 Some(reason),
+                &scryer_domain::OpticalReadReport {
+                    reader: None,
+                    tried: vec![scryer_domain::OpticalReaderTried {
+                        reader: scryer_domain::OpticalReaderKind::MakeMkv,
+                        end: Some(reason.into()),
+                    }],
+                    hashes_unverified: true,
+                },
             )
             .await
             .expect("answered");
@@ -8160,6 +8168,11 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
             (TranscodeJobState::Failed, Some(reason)),
             "{code}"
         );
+        let reports = imports.read_reports.lock().await.clone();
+        assert_eq!(reports.len(), 1, "{code}");
+        assert_eq!(reports[0].0, "read-job");
+        assert!(reports[0].1.hashes_unverified, "{code}");
+        assert_eq!(reports[0].1.tried[0].end.as_deref(), Some(reason));
         f.pass().await;
         assert_eq!(disc_read_runs(&f, &worker).len(), 1, "{code}: no run of Scryer's own");
         let last = imports

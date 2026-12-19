@@ -10481,6 +10481,19 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// Keep what the worker said of the read job `job_id`'s pass on the
+    /// open import it reads. Returns whether an import took it.
+    async fn note_optical_read_report(
+        &self,
+        _job_id: &str,
+        _report: &scryer_domain::OpticalReadReport,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     /// Name the reader of the open import `id`'s next read, or clear it
     /// with `None`, while no read is queued or running. Returns whether the
     /// import took it.

@@ -34,6 +34,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use async_trait::async_trait;
 use bytes::Bytes;
 use scryer_application::disk::{Disk, Open, Parents, ReadAt, Remove};
+use scryer_application::optical::{OpticalReadReport, OpticalReaderKind, OpticalReaderTried};
 use scryer_application::transcoding::compare::{COMPARE_RUN, CompareHalf, CompareStart};
 use scryer_application::transcoding::jobs::served_taps::ServedTaps;
 use scryer_application::transcoding::jobs::{
@@ -97,7 +98,8 @@ pub trait JobSink: Send + Sync {
     /// Whether Scryer's scratch has room for a new upload of the job.
     async fn scratch_room(&self, job_id: &str) -> bool;
     /// A disc read's pass ended; `reason` is the import's code for how,
-    /// `None` when it ended well.
+    /// `None` when it ended well, and `report` what the worker said of its
+    /// readers.
     async fn optical_read_ended(
         &self,
         worker_id: &str,
@@ -105,8 +107,9 @@ pub trait JobSink: Send + Sync {
         run: u32,
         end: TranscodePassEnd,
         reason: Option<&'static str>,
+        report: OpticalReadReport,
     ) -> AppResult<TranscodeRunAnswer> {
-        let _ = reason;
+        let _ = (reason, report);
         self.pass_ended(worker_id, job_id, run, end).await
     }
     /// A half of a comparison arrived at `path`. Returns false when the
@@ -165,8 +168,9 @@ impl JobSink for AppUseCase {
         run: u32,
         end: TranscodePassEnd,
         reason: Option<&'static str>,
+        report: OpticalReadReport,
     ) -> AppResult<TranscodeRunAnswer> {
-        self.optical_read_pass_ended(worker_id, job_id, run, end, reason)
+        self.optical_read_pass_ended(worker_id, job_id, run, end, reason, &report)
             .await
     }
 
@@ -490,6 +494,33 @@ fn mapped_source(source: &MappedSource) -> link_mapped::MappedSource {
 /// How a pass ended, as the job queue acts on it. A pass whose mapped
 /// source read failed is told apart, so the job goes on over the link
 /// without the failure counting against it.
+/// The readers a disc read's report names, in Scryer's terms: each tried
+/// reader with the import's code for its end, `None` for the one whose
+/// files were used. A reader this build does not know is left out.
+fn optical_read_report(report: &PassReport) -> OpticalReadReport {
+    use scryer_transcode_command::ReaderKind;
+    let kind = |reader: ReaderKind| match reader {
+        ReaderKind::FreeMkv => Some(OpticalReaderKind::FreeMkv),
+        ReaderKind::MakeMkv => Some(OpticalReaderKind::MakeMkv),
+        ReaderKind::Unknown => None,
+    };
+    OpticalReadReport {
+        reader: report.reader.and_then(kind),
+        tried: report
+            .tried
+            .iter()
+            .filter_map(|attempt| {
+                Some(OpticalReaderTried {
+                    reader: kind(attempt.reader)?,
+                    end: scryer_application::optical::refusal::pass_reason(attempt.end)
+                        .map(str::to_owned),
+                })
+            })
+            .collect(),
+        hashes_unverified: false,
+    }
+}
+
 pub fn pass_end(report: PassReport) -> TranscodePassEnd {
     let mapped_read_failed = report.end == PassEnd::PassSourceFailed
         && report
@@ -1514,7 +1545,8 @@ impl LinkJobs {
             .is_some_and(|served| served.worker == worker_id && served.drive.is_some());
         let answer = if drive_read {
             let reason = scryer_application::optical::refusal::pass_reason(report.end);
-            sink.optical_read_ended(worker_id, pass.job(), pass.run(), pass_end(report), reason)
+            let read = optical_read_report(&report);
+            sink.optical_read_ended(worker_id, pass.job(), pass.run(), pass_end(report), reason, read)
                 .await
         } else {
             sink.pass_ended(worker_id, pass.job(), pass.run(), pass_end(report))

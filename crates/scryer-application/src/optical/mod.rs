@@ -23,7 +23,7 @@ pub use access::{
     OpticalWorkerView, optical_attention_facts, optical_readers_tried,
 };
 pub use keys::{OpticalKeyFileView, valid_key_file_name};
-pub use scryer_domain::OpticalReaderKind;
+pub use scryer_domain::{OpticalReadReport, OpticalReaderKind, OpticalReaderTried};
 
 /// The import records of read discs name this as their source system and
 /// their download client type.

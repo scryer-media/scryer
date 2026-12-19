@@ -99,6 +99,9 @@ pub struct OpticalImport {
     /// alone; `None` reads with the default order.
     pub reader_choice: Option<OpticalReaderKind>,
     pub readers_tried_json: String,
+    /// The last read's reader could not check the disc's hashes; its files
+    /// were read without that check. Not a failure.
+    pub hashes_unverified: bool,
     pub total_bytes: u64,
     pub reserved_bytes: u64,
     pub received_bytes: u64,
@@ -155,6 +158,7 @@ impl OpticalImport {
             reader_kind: None,
             reader_choice: None,
             readers_tried_json: "[]".into(),
+            hashes_unverified: false,
             total_bytes: 0,
             reserved_bytes: 0,
             received_bytes: 0,
@@ -243,6 +247,16 @@ pub enum OpticalReadQueued {
         required: u64,
         available: u64,
     },
+}
+
+/// What a worker said of a disc read's pass: the reader whose files it
+/// produced, each reader tried with its end, and whether the hashes went
+/// unchecked.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OpticalReadReport {
+    pub reader: Option<OpticalReaderKind>,
+    pub tried: Vec<OpticalReaderTried>,
+    pub hashes_unverified: bool,
 }
 
 /// A change to a read, kept on its inspection.

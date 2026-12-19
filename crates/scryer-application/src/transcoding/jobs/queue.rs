@@ -4799,6 +4799,7 @@ impl AppUseCase {
 
     /// [`Self::transcode_pass_ended`] for a disc read's pass, with the
     /// import's reason for how it ended: `None` for a read that ended well.
+    /// What `report` says of the readers is kept on the import first.
     pub async fn optical_read_pass_ended(
         &self,
         worker_id: &str,
@@ -4806,7 +4807,13 @@ impl AppUseCase {
         run: u32,
         end: TranscodePassEnd,
         reason: Option<&'static str>,
+        report: &scryer_domain::OpticalReadReport,
     ) -> AppResult<TranscodeRunAnswer> {
+        self.services
+            .workflow
+            .imports
+            .note_optical_read_report(job_id, report, chrono::Utc::now())
+            .await?;
         self.transcode_pass_ended_as(worker_id, job_id, run, end, Some(reason))
             .await
     }

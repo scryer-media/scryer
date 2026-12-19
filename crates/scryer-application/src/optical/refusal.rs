@@ -36,6 +36,9 @@ pub const DRIVE_READ_ERROR: &str = "OPTICAL_DRIVE_READ_ERROR";
 /// The reader found that what it read does not match the disc's own
 /// hashes. The read may be started again.
 pub const READ_HASH_MISMATCH: &str = "OPTICAL_READ_HASH_MISMATCH";
+/// The drive refused the reader the disc's volume id, and no other
+/// reader was left to try. The read may be started again.
+pub const READER_AUTH_REFUSED: &str = "OPTICAL_READER_AUTH_REFUSED";
 /// The worker lacks scratch space for this disc.
 pub const WORKER_SCRATCH_INSUFFICIENT: &str = "OPTICAL_WORKER_SCRATCH_INSUFFICIENT";
 /// The core lacks scratch space for this import.
@@ -150,6 +153,7 @@ pub const ALL: &[&str] = &[
     READER_UNSUITED,
     DRIVE_READ_ERROR,
     READ_HASH_MISMATCH,
+    READER_AUTH_REFUSED,
 ];
 
 /// A successful pass has no refusal. A transport failure alone does not

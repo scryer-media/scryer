@@ -195,6 +195,15 @@ impl ImportRepository for ImportStore {
         optical_import::cancel(&self.datastore, id, at).await
     }
 
+    async fn note_optical_read_report(
+        &self,
+        job_id: &str,
+        report: &scryer_domain::OpticalReadReport,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::note_read_report(&self.datastore, job_id, report, at).await
+    }
+
     async fn select_optical_reader(
         &self,
         id: &str,

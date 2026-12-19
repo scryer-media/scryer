@@ -4985,3 +4985,20 @@ kind = "sql"
 file = "postgres/migrations/0396_optical_reader_choice.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 397
+description = "optical hashes unverified"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0397_optical_hashes_unverified.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0397_optical_hashes_unverified.sql"
+engine = "postgres"
+scope = "all"

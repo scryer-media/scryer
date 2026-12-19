@@ -4,8 +4,8 @@ use scryer_application::{AppError, AppResult};
 use scryer_domain::{
     MAX_OPTICAL_IMPORTS_PAGE, MAX_OPTICAL_SELECTION_BYTES, OpticalDiscType, OpticalImport,
     OpticalImportListing, OpticalImportState, OpticalReadChange, OpticalReadPhase,
-    OpticalReadQueued, OpticalReadReservation, OpticalReaderKind, OpticalSelectionPhase,
-    optical_copy_expires_at,
+    OpticalReadQueued, OpticalReadReport, OpticalReadReservation, OpticalReaderKind,
+    OpticalSelectionPhase, optical_copy_expires_at,
 };
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
@@ -32,7 +32,7 @@ const FINISH: &str = "UPDATE optical_imports
 /// Every column but the selection, which alone can be large.
 const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     disc_fingerprint, disc_label, disc_type, state, read_phase, attempt, read_job_id,
-    selection_phase, attention_code, reader_kind, reader_choice, readers_tried_json, total_bytes,
+    selection_phase, attention_code, reader_kind, reader_choice, readers_tried_json, hashes_unverified, total_bytes,
     reserved_bytes, received_bytes, expires_at, title_id, library_id,
     attention_facts_json, created_at, updated_at";
 
@@ -268,6 +268,36 @@ pub(super) async fn change_read(
             SqlArg::Timestamp(change.at),
             SqlArg::Text(change.id.clone()),
             SqlArg::Text(change.job_id.clone()),
+        ],
+    )
+    .await?;
+    Ok(changed == 1)
+}
+
+/// Keep what the worker said of the read job's pass on the open import it
+/// reads.
+const NOTE_REPORT: &str = "UPDATE optical_imports SET reader_kind = {},
+    readers_tried_json = {}, hashes_unverified = {}, updated_at = {}
+    WHERE read_job_id = {} AND state = 'open'";
+
+pub(super) async fn note_read_report(
+    db: &StoreDatastore,
+    job_id: &str,
+    report: &OpticalReadReport,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<bool> {
+    let tried = serde_json::to_string(&report.tried)
+        .map_err(|error| AppError::Repository(format!("encoding readers tried: {error}")))?;
+    let changed = SqlRuntime::execute_write(
+        db,
+        "note_optical_read_report",
+        NOTE_REPORT,
+        vec![
+            SqlArg::OptText(report.reader.map(|reader| reader.as_str().to_owned())),
+            SqlArg::Text(tried),
+            SqlArg::Bool(report.hashes_unverified),
+            SqlArg::Timestamp(at),
+            SqlArg::Text(job_id.into()),
         ],
     )
     .await?;
@@ -639,6 +669,7 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
             .map(|v| OpticalReaderKind::parse(&v).ok_or_else(|| invalid("reader choice")))
             .transpose()?,
         readers_tried_json: row.text("readers_tried_json")?,
+        hashes_unverified: row.bool("hashes_unverified")?,
         total_bytes: bytes("total_bytes")?,
         reserved_bytes: bytes("reserved_bytes")?,
         received_bytes: bytes("received_bytes")?,
@@ -674,10 +705,19 @@ mod tests {
     const POSTGRES_READER_CHOICE: &str = include_str!(
         "../../../../scryer/src/db/postgres/migrations/0396_optical_reader_choice.sql"
     );
+    const SQLITE_HASHES: &str =
+        include_str!("../../../../scryer/src/db/migrations/0397_optical_hashes_unverified.sql");
+    const POSTGRES_HASHES: &str = include_str!(
+        "../../../../scryer/src/db/postgres/migrations/0397_optical_hashes_unverified.sql"
+    );
 
     #[test]
     fn optical_reader_choice_is_the_same_on_both_engines() {
         assert_eq!(POSTGRES_READER_CHOICE.replace("text", "TEXT"), SQLITE_READER_CHOICE);
+        assert_eq!(
+            POSTGRES_HASHES.replace("boolean NOT NULL DEFAULT false", "INTEGER NOT NULL DEFAULT 0"),
+            SQLITE_HASHES
+        );
     }
 
     #[test]
@@ -700,6 +740,7 @@ mod tests {
             sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)").execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
@@ -762,6 +803,60 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_read_keeps_its_reader_choice_and_its_report() {
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+            sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)").execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
+            let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
+            let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+            let row = OpticalImport::navigating(
+                "disc".into(), "operator".into(), "worker".into(), "drive".into(), now,
+            );
+            assert!(store.create_optical_import(&row).await.unwrap());
+            let read = store.optical_import("disc").await.unwrap().unwrap();
+            assert_eq!((read.reader_choice, read.hashes_unverified), (None, false));
+
+            // A disc still being inspected names no reader yet.
+            assert!(!store.select_optical_reader("disc", Some(OpticalReaderKind::MakeMkv), now).await.unwrap());
+            sqlx::query("UPDATE optical_imports SET read_phase = 'none' WHERE id = 'disc'")
+                .execute(&pool).await.unwrap();
+            assert!(store.select_optical_reader("disc", Some(OpticalReaderKind::MakeMkv), now).await.unwrap());
+            let read = store.optical_import("disc").await.unwrap().unwrap();
+            assert_eq!(read.reader_choice, Some(OpticalReaderKind::MakeMkv));
+            assert!(store.select_optical_reader("disc", None, now).await.unwrap());
+            assert_eq!(store.optical_import("disc").await.unwrap().unwrap().reader_choice, None);
+
+            sqlx::query("UPDATE optical_imports SET read_phase = 'reading', read_job_id = 'job-1' WHERE id = 'disc'")
+                .execute(&pool).await.unwrap();
+            assert!(!store.select_optical_reader("disc", Some(OpticalReaderKind::FreeMkv), now).await.unwrap());
+            let report = OpticalReadReport {
+                reader: Some(OpticalReaderKind::MakeMkv),
+                tried: vec![
+                    scryer_domain::OpticalReaderTried {
+                        reader: OpticalReaderKind::FreeMkv,
+                        end: Some("OPTICAL_READER_CANNOT_OPEN".into()),
+                    },
+                    scryer_domain::OpticalReaderTried { reader: OpticalReaderKind::MakeMkv, end: None },
+                ],
+                hashes_unverified: true,
+            };
+            assert!(!store.note_optical_read_report("job-0", &report, now).await.unwrap());
+            assert!(store.note_optical_read_report("job-1", &report, now).await.unwrap());
+            let read = store.optical_import("disc").await.unwrap().unwrap();
+            assert_eq!(read.reader_kind, Some(OpticalReaderKind::MakeMkv));
+            assert!(read.hashes_unverified);
+            let tried: Vec<scryer_domain::OpticalReaderTried> =
+                serde_json::from_str(&read.readers_tried_json).unwrap();
+            assert_eq!(tried, report.tried);
+        })
+        .await
+        .expect("bounded");
+    }
+
+    #[tokio::test]
     async fn reads_reserve_space_together_and_expire_only_when_idle() {
         tokio::time::timeout(std::time::Duration::from_secs(60), async {
             let pool = SqlitePoolOptions::new()
@@ -775,6 +870,7 @@ mod tests {
                 .unwrap();
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
@@ -942,6 +1038,7 @@ mod tests {
                 .unwrap();
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let base = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
@@ -1122,6 +1219,7 @@ mod tests {
                 .unwrap();
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
@@ -1227,6 +1325,10 @@ mod tests {
             .await
             .unwrap();
         sqlx::raw_sql(sqlx::AssertSqlSafe(POSTGRES_READER_CHOICE))
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(POSTGRES_HASHES))
             .execute(&mut *tx)
             .await
             .unwrap();

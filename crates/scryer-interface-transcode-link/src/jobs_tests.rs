@@ -49,6 +49,7 @@ struct Sink {
     piece_jobs: Mutex<Vec<String>>,
     /// Disc read ends: job, run and the import's reason.
     reads: Mutex<Vec<(String, u32, Option<&'static str>)>>,
+    read_reports: Mutex<Vec<scryer_application::optical::OpticalReadReport>>,
 }
 
 #[async_trait]
@@ -101,7 +102,9 @@ impl JobSink for Sink {
         run: u32,
         _end: TranscodePassEnd,
         reason: Option<&'static str>,
+        report: scryer_application::optical::OpticalReadReport,
     ) -> AppResult<TranscodeRunAnswer> {
+        self.read_reports.lock().unwrap().push(report);
         self.reads
             .lock()
             .unwrap()

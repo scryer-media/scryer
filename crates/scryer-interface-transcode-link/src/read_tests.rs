@@ -340,6 +340,45 @@ async fn a_disc_file_that_fails_its_digest_is_refused_and_a_reader_end_keeps_its
     );
 }
 
+#[test]
+fn a_read_report_names_its_readers_in_scryer_terms() {
+    use scryer_application::optical::{OpticalReaderKind, OpticalReaderTried};
+    use scryer_transcode_command::ReaderKind;
+    use scryer_transcode_link::messages::ReaderAttempt;
+    let mut report = report(PassEnd::PassDone);
+    report.reader = Some(ReaderKind::MakeMkv);
+    report.tried = vec![
+        ReaderAttempt {
+            reader: ReaderKind::FreeMkv,
+            end: PassEnd::PassReaderCannotOpen,
+        },
+        ReaderAttempt {
+            reader: ReaderKind::Unknown,
+            end: PassEnd::PassReaderFailed,
+        },
+        ReaderAttempt {
+            reader: ReaderKind::MakeMkv,
+            end: PassEnd::PassDone,
+        },
+    ];
+    let read = super::super::optical_read_report(&report);
+    assert_eq!(read.reader, Some(OpticalReaderKind::MakeMkv));
+    assert_eq!(
+        read.tried,
+        [
+            OpticalReaderTried {
+                reader: OpticalReaderKind::FreeMkv,
+                end: Some(optical::READER_CANNOT_OPEN.into()),
+            },
+            OpticalReaderTried {
+                reader: OpticalReaderKind::MakeMkv,
+                end: None,
+            },
+        ]
+    );
+    assert!(!read.hashes_unverified);
+}
+
 #[tokio::test]
 async fn a_dropped_link_resumes_a_disc_file_where_it_stopped() {
     let mut drives = Drives::new("disc-resume", 1);
