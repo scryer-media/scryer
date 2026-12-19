@@ -64,6 +64,7 @@ import {
   egoRingGroups,
   toggleClusterExpanded,
   type GraphNode,
+  type GraphState,
 } from "@/lib/utils/library-graph-merge";
 import { GraphAdjacency } from "@/lib/utils/library-graph-adjacency";
 import {
@@ -175,6 +176,57 @@ const SPACIOUS_POSTER_HALF_HEIGHT = 15;
 
 /** How long nodes take to move between the overview and a focused node. */
 /**
+ * How much a focused view's posters may grow: as far as the closest pair of
+ * titles on its rings allows, within `FOCUS_POSTER_MAX_SCALE`, and never
+ * below their base size. The centre counts only as far as the inner ring.
+ * A focused view holds one title and its neighbours, a few dozen at most,
+ * so comparing every pair stays small.
+ */
+function focusPosterScaleFor(
+  targets: ReadonlyMap<string, LayoutPoint>,
+  center: string,
+  pixelsPerUnit: number,
+): number {
+  const points = [...targets]
+    .filter(([key]) => key !== center)
+    .map(([, point]) => point);
+  if (points.length === 0) return 1;
+  let closest = Infinity;
+  for (let i = 0; i < points.length; i += 1) {
+    const a = points[i];
+    // The centre poster is larger, so its gap is weighed against both radii.
+    closest = Math.min(
+      closest,
+      (Math.hypot(a.x, a.y) * 2 * FOCUS_GHOST_RADIUS_PX) /
+        (FOCUS_GHOST_RADIUS_PX + FOCUS_CENTER_RADIUS_PX),
+    );
+    for (let j = i + 1; j < points.length; j += 1) {
+      const b = points[j];
+      closest = Math.min(closest, Math.hypot(a.x - b.x, a.y - b.y));
+    }
+  }
+  const roomRadius = (closest * pixelsPerUnit) / FOCUS_POSTER_GAP_RADII;
+  return Math.min(
+    FOCUS_POSTER_MAX_SCALE,
+    Math.max(1, roomRadius / FOCUS_GHOST_RADIUS_PX),
+  );
+}
+
+/** The graph holding only `key`, drawn alone while its neighbours load. */
+function soloGraphState(graph: GraphState, key: string): GraphState {
+  return {
+    nodes: graph.nodes.filter((node) => node.subjectKey === key),
+    edges: [],
+    clusters: graph.clusters,
+  };
+}
+
+/**
+ * The leaving titles as last drawn, fading over `span` of the glide.
+ */
+type Afterimage = { canvas: HTMLCanvasElement; alpha: number; span: number };
+
+/**
  * Paints the overlay once without the titles that stay in the next view and
  * returns a copy of it, for the leaving titles to fade out from. Null when
  * there is no overlay to copy.
@@ -184,7 +236,7 @@ function captureAfterimage(
   excludeRef: { current: ReadonlySet<string> | null },
   staying: ReadonlySet<string>,
   draw: () => void,
-): { canvas: HTMLCanvasElement; alpha: number } | null {
+): Afterimage | null {
   if (!overlay || overlay.width === 0 || overlay.height === 0) return null;
   excludeRef.current = staying;
   try {
@@ -198,7 +250,7 @@ function captureAfterimage(
   const context = canvas.getContext("2d");
   if (!context) return null;
   context.drawImage(overlay, 0, 0);
-  return { canvas, alpha: 1 };
+  return { canvas, alpha: 1, span: 1 };
 }
 
 const FOCUS_TWEEN_MS = 450;
@@ -218,6 +270,15 @@ const FOCUS_CENTER_RADIUS_PX = 28;
 const FOCUS_GHOST_RADIUS_PX = 26;
 /** A focused neighbour's radius. */
 const FOCUS_NEIGHBOR_RADIUS_PX = 20;
+/**
+ * How far focused-view posters may grow when the rings leave room: a large
+ * canvas or a sparse view draws them up to this many times their base size.
+ */
+const FOCUS_POSTER_MAX_SCALE = 2.4;
+/** The canvas side at which the focused centre poster is its base size. */
+const FOCUS_BASE_CANVAS_PX = 560;
+/** The gap between two posters' centres, in poster radii, they keep. */
+const FOCUS_POSTER_GAP_RADII = 2.8;
 /** Focused-view labels longer than this are cut short. */
 const FOCUS_LABEL_MAX_CHARS = 28;
 
@@ -777,10 +838,7 @@ export default function LibraryGraphView({
   // When the view changes centre, the titles leaving it fade out under the
   // glide: the overlay is painted once without the titles that stay, and
   // that picture is drawn beneath the scene at a falling opacity.
-  const afterimageRef = React.useRef<{
-    canvas: HTMLCanvasElement;
-    alpha: number;
-  } | null>(null);
+  const afterimageRef = React.useRef<Afterimage | null>(null);
   const afterimageExcludeRef = React.useRef<ReadonlySet<string> | null>(null);
   // The overview frame's half-width in layout units; focused rings share it.
   const extentRef = React.useRef(220);
@@ -1300,11 +1358,12 @@ export default function LibraryGraphView({
   );
   // The picked node, while it is in the graph, is the one the view focuses
   // on: only it and what it links to are drawn. While its recommendations
-  // load the view stays where it is (the overview, or the title focused
-  // before), so it moves once, with the library and discovery titles
-  // together; the request ending, found or not, clears the wait in the
-  // same render that adds what it found.
+  // load it is drawn alone, sliding to the centre; the request ending,
+  // found or not, clears the wait in the same render that adds what it
+  // found, and everything else is drawn around it.
   const waitingForFocus = selectedKey !== null && selectedKey === expandingKey;
+  const soloKey =
+    waitingForFocus && exploredNodesByKey.has(selectedKey) ? selectedKey : null;
   const settledFocusKey =
     selectedKey !== null &&
     !waitingForFocus &&
@@ -1315,20 +1374,13 @@ export default function LibraryGraphView({
   if (!waitingForFocus && heldFocusKey !== settledFocusKey) {
     setHeldFocusKey(settledFocusKey);
   }
-  const focusCenterKey = waitingForFocus
-    ? heldFocusKey !== null && exploredNodesByKey.has(heldFocusKey)
-      ? heldFocusKey
-      : null
-    : settledFocusKey;
-  // A title picked from a focused view slides to the centre at once, and
-  // its recommendations gather around it when they arrive.
-  const arrivingCenterKey =
-    waitingForFocus &&
-    focusCenterKey !== null &&
-    selectedKey !== focusCenterKey &&
-    exploredNodesByKey.has(selectedKey)
-      ? selectedKey
-      : null;
+  const focusCenterKey =
+    soloKey ??
+    (waitingForFocus
+      ? heldFocusKey !== null && exploredNodesByKey.has(heldFocusKey)
+        ? heldFocusKey
+        : null
+      : settledFocusKey);
   // Every library size uses the packed neighbourhood layout; collapsing
   // follows the library's own size, and explored ghosts never tip it.
   const largeLayout = React.useMemo(
@@ -1356,10 +1408,12 @@ export default function LibraryGraphView({
   );
   const displayed = React.useMemo(
     () =>
-      explored && focusCenterKey !== null
-        ? (egoGraphState(explored, focusCenterKey) ?? overview)
-        : overview,
-    [explored, focusCenterKey, overview],
+      explored && soloKey !== null
+        ? soloGraphState(explored, soloKey)
+        : explored && focusCenterKey !== null
+          ? (egoGraphState(explored, focusCenterKey) ?? overview)
+          : overview,
+    [explored, focusCenterKey, overview, soloKey],
   );
   // A focused view's rings, inner first, each as sections around the circle:
   // library titles as one, recommendations by the neighbourhoods the server
@@ -2133,11 +2187,15 @@ export default function LibraryGraphView({
         hoverableNodes.add(key);
       }
       context.globalAlpha = alpha;
+      // The title at the centre of a focused view needs no selection ring.
+      const atCentre =
+        focusCenterRef.current !== null && key === drawnCenterKeyRef.current;
       if (
-        selectedKeyRef.current !== null
+        !atCentre &&
+        (selectedKeyRef.current !== null
           ? key === selectedKeyRef.current
           : attributes.titleId &&
-            attributes.titleId === selectedTitleIdRef.current
+            attributes.titleId === selectedTitleIdRef.current)
       ) {
         traceGraphPoster(context, point, radius, 2);
         context.lineWidth = 3;
@@ -2677,12 +2735,12 @@ export default function LibraryGraphView({
     if (!sigma || !graph || !displayed || !join || !largeLayout) {
       return;
     }
-    // The title drawn at the centre: the focused one, or the one arriving.
-    const centerKey = arrivingCenterKey ?? focusCenterKey;
+    const centerKey = focusCenterKey;
     const previousCenterKey = drawnCenterKeyRef.current;
     drawnCenterKeyRef.current = centerKey;
     // Titles leaving the drawing fade out from where they stood: painted as
-    // the view stands, before it learns of the new layout.
+    // the view stands, before it learns of the new layout. Beside a picked
+    // title drawn alone while it loads, they clear quickly.
     const staying = new Set(displayed.nodes.map((node) => node.subjectKey));
     if (
       centerKey !== previousCenterKey ||
@@ -2694,6 +2752,8 @@ export default function LibraryGraphView({
         staying,
         drawOverlay,
       );
+      if (afterimageRef.current)
+        afterimageRef.current.span = soloKey !== null ? 1 / 3 : 1;
     }
     titlesByIdRef.current = titlesById;
     focusCenterRef.current = focusCenterKey;
@@ -2760,6 +2820,10 @@ export default function LibraryGraphView({
     // Node sizes are in graph units; a focused view sizes its nodes in
     // screen pixels through this.
     let focusPixelsPerUnit = 1;
+    // Focused-view posters grow into the room the rings leave; the centre
+    // grows with the canvas alone, so it keeps its size while the rings load.
+    let focusPosterScale = 1;
+    let focusCenterScale = 1;
     if (focusCenterKey !== null) {
       // The rings share the overview's frame, so nodes glide in one space.
       // They are sized in screen pixels for the camera at rest on the
@@ -2803,13 +2867,15 @@ export default function LibraryGraphView({
         outerPixels / pixelsPerUnit,
         FOCUS_RING_SPACING_PX / pixelsPerUnit,
       );
-      const arriving =
-        arrivingCenterKey !== null ? targets.get(arrivingCenterKey) : undefined;
-      const centre = targets.get(focusCenterKey);
-      if (arrivingCenterKey !== null && arriving && centre) {
-        targets.set(arrivingCenterKey, centre);
-        targets.set(focusCenterKey, arriving);
-      }
+      focusCenterScale = Math.min(
+        FOCUS_POSTER_MAX_SCALE,
+        Math.max(1, Math.min(width, height) / FOCUS_BASE_CANVAS_PX),
+      );
+      focusPosterScale = focusPosterScaleFor(
+        targets,
+        focusCenterKey,
+        pixelsPerUnit,
+      );
     } else {
       targets = new Map(
         displayed.nodes.map((node) => [
@@ -2823,16 +2889,11 @@ export default function LibraryGraphView({
         y: [-largeLayout.extent, largeLayout.extent],
       });
     }
-    // The centre keeps its drawn size while it stays the centre; a title
-    // taking the centre grows to the centre size as it glides in.
-    const keptCenterRadius =
-      centerKey !== null && centerKey === previousCenterKey
-        ? currentRadii.get(centerKey)
-        : undefined;
+    // The centre always lands at the centre size, growing from wherever it
+    // is drawn now, so a layout that runs again mid-glide does not keep a
+    // size it was passing through.
     const centerSize =
-      (keptCenterRadius !== undefined
-        ? keptCenterRadius / 1.35
-        : FOCUS_CENTER_RADIUS_PX) / focusPixelsPerUnit;
+      (FOCUS_CENTER_RADIUS_PX * focusCenterScale) / focusPixelsPerUnit;
     // A node new to the drawing starts where it goes, or in a focused view
     // at the focused node, so its neighbours fan out from it.
     const fanFrom =
@@ -2915,7 +2976,7 @@ export default function LibraryGraphView({
           node.subjectKey === centerKey
             ? centerSize
             : focusing
-              ? FOCUS_GHOST_RADIUS_PX / focusPixelsPerUnit
+              ? (FOCUS_GHOST_RADIUS_PX * focusPosterScale) / focusPixelsPerUnit
               : TITLE_NODE_SIZE;
         attributes = {
           ...position,
@@ -2934,7 +2995,8 @@ export default function LibraryGraphView({
           node.subjectKey === centerKey
             ? centerSize
             : focusing
-              ? FOCUS_NEIGHBOR_RADIUS_PX / focusPixelsPerUnit
+              ? (FOCUS_NEIGHBOR_RADIUS_PX * focusPosterScale) /
+                focusPixelsPerUnit
               : TITLE_NODE_SIZE;
         attributes = {
           ...position,
@@ -3049,7 +3111,9 @@ export default function LibraryGraphView({
         started ??= now;
         const progress = Math.min(1, (now - started) / FOCUS_TWEEN_MS);
         if (afterimageRef.current)
-          afterimageRef.current.alpha = 1 - easeOutCubic(progress);
+          afterimageRef.current.alpha =
+            1 -
+            easeOutCubic(Math.min(1, progress / afterimageRef.current.span));
         glideLabelAlphaRef.current = Math.min(
           1,
           Math.max(0, (progress - 0.6) / 0.4),
@@ -3128,7 +3192,7 @@ export default function LibraryGraphView({
     collapsing,
     displayed,
     flushPendingSelect,
-    arrivingCenterKey,
+    soloKey,
     drawOverlay,
     focusCenterKey,
     focusFrameVersion,
