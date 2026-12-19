@@ -494,6 +494,31 @@ impl AppUseCase {
             return Ok(());
         };
         let root = std::path::PathBuf::from(&payload.folder_root);
+        // The tree's stream folder is listed once for every title it holds.
+        let folder = {
+            let root = root.clone();
+            tokio::task::spawn_blocking(move || {
+                crate::media::disc_folder::stream_folder_blocking(&root)
+            })
+            .await
+            .ok()
+            .map_or(Err(refusal::READ_INCOMPLETE), |listed| match listed {
+                Ok(Some(folder)) => Ok(folder),
+                // A read tree with no stream folder holds no title a copy
+                // can read.
+                Ok(None) => Err(crate::error_reasons::import::DISC_NAVIGATION_INCOMPLETE),
+                Err(_) => Err(refusal::READ_INCOMPLETE),
+            })
+        };
+        let folder = match folder {
+            Ok(folder) => folder,
+            Err(reason) => {
+                self.hold_optical_titles(&import_id, &pending, reason).await;
+                self.announce_optical_import(&row.id).await;
+                crate::import::workflow::disc_import::finish_optical_import(self, &import_id).await;
+                return Ok(());
+            }
+        };
         let mut running = Vec::new();
         let mut held = Vec::new();
         for pending_title in &pending {
@@ -503,6 +528,7 @@ impl AppUseCase {
                     &title,
                     &after,
                     &root,
+                    &folder,
                     &pending_title.disc_title_id,
                     &policy,
                 )
@@ -563,21 +589,11 @@ impl AppUseCase {
         title: &scryer_domain::Title,
         disc: &scryer_media_types::DiscMetadata,
         root: &std::path::Path,
+        folder: &crate::media::disc_folder::StreamFolder,
         disc_title_id: &str,
         policy: &crate::transcode_profiles::QualityProfileTranscoding,
     ) -> Result<String, &'static str> {
         use crate::media::disc_selection::{self, DiscEvidence};
-        let folder = {
-            let root = root.to_path_buf();
-            tokio::task::spawn_blocking(move || {
-                crate::media::disc_folder::stream_folder_blocking(&root)
-            })
-            .await
-            .ok()
-            .and_then(Result::ok)
-            .flatten()
-            .ok_or(refusal::READ_INCOMPLETE)?
-        };
         // A film's runtime checks its title; an episode's title is the one
         // the operator assigned, and no runtime judges it.
         let evidence = DiscEvidence {
