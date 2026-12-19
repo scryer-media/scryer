@@ -440,6 +440,8 @@ pub enum JobKey {
     ProwlarrSync,
     RssSync,
     SubtitleSearch,
+    /// The nightly OCR of image subtitles for files that waited for it.
+    SubtitleOcrBacklog,
     PluginRegistryRefresh,
     Housekeeping,
     HealthChecks,
@@ -542,6 +544,7 @@ impl JobKey {
             Self::ProwlarrSync => "prowlarr_sync",
             Self::RssSync => "rss_sync",
             Self::SubtitleSearch => "subtitle_search",
+            Self::SubtitleOcrBacklog => "subtitle_ocr_backlog",
             Self::PluginRegistryRefresh => "plugin_registry_refresh",
             Self::Housekeeping => "housekeeping",
             Self::HealthChecks => "health_checks",
@@ -593,6 +596,7 @@ impl JobKey {
             "prowlarr_sync" => Some(Self::ProwlarrSync),
             "rss_sync" => Some(Self::RssSync),
             "subtitle_search" => Some(Self::SubtitleSearch),
+            "subtitle_ocr_backlog" => Some(Self::SubtitleOcrBacklog),
             "plugin_registry_refresh" => Some(Self::PluginRegistryRefresh),
             "housekeeping" => Some(Self::Housekeeping),
             "health_checks" => Some(Self::HealthChecks),
@@ -645,6 +649,7 @@ impl JobKey {
             Self::ProwlarrSync => "Prowlarr Sync",
             Self::RssSync => "RSS Sync",
             Self::SubtitleSearch => "Subtitle Search",
+            Self::SubtitleOcrBacklog => "Image Subtitle OCR",
             Self::PluginRegistryRefresh => "Plugin Catalog Refresh",
             Self::Housekeeping => "Housekeeping",
             Self::HealthChecks => "Health Checks",
@@ -704,6 +709,9 @@ impl JobKey {
             }
             Self::RssSync => "Fetch RSS feeds from enabled indexers and evaluate new releases.",
             Self::SubtitleSearch => "Search for missing subtitles for monitored media.",
+            Self::SubtitleOcrBacklog => {
+                "Make text subtitles from the image subtitle tracks of files that wait for OCR, one at a time, until the run length ends."
+            }
             Self::PluginRegistryRefresh => "Refresh the installed plugin catalog metadata.",
             Self::Housekeeping => "Clean stale records and purge expired artifacts.",
             Self::HealthChecks => "Run configured system health checks.",
@@ -793,7 +801,7 @@ impl JobKey {
             Self::ProwlarrSync | Self::RssSync | Self::AcquisitionSearch | Self::ReleaseGrab => {
                 JobCategory::Acquisition
             }
-            Self::SubtitleSearch => JobCategory::Subtitles,
+            Self::SubtitleSearch | Self::SubtitleOcrBacklog => JobCategory::Subtitles,
             Self::PluginRegistryRefresh
             | Self::HealthChecks
             | Self::AutoBackup
@@ -858,7 +866,9 @@ impl JobKey {
             | Self::ListSync
             | Self::PosterOverlayReconcile => JobScheduleKind::Interval,
             Self::DiscoverySync => JobScheduleKind::StartupAndInterval,
-            Self::AutoBackup | Self::ArtworkEncoding => JobScheduleKind::DailyAtTime,
+            Self::AutoBackup | Self::ArtworkEncoding | Self::SubtitleOcrBacklog => {
+                JobScheduleKind::DailyAtTime
+            }
             Self::LibraryScanMovies
             | Self::LibraryScanSeries
             | Self::LibraryScanAnime
@@ -898,6 +908,7 @@ impl JobKey {
             Self::ProwlarrSync => "Every 5 minutes",
             Self::RssSync => "Scheduler-paced per indexer (15-minute target)",
             Self::SubtitleSearch => "Based on subtitle settings interval",
+            Self::SubtitleOcrBacklog => "Daily at the OCR start time, for the OCR run length",
             Self::PluginRegistryRefresh => "Every hour",
             Self::Housekeeping => "Every 24 hours",
             Self::HealthChecks => "Every 6 hours",
@@ -1050,7 +1061,7 @@ impl JobKey {
     }
 }
 
-pub const ALL_JOB_KEYS: [JobKey; 22] = [
+pub const ALL_JOB_KEYS: [JobKey; 23] = [
     JobKey::LibraryScanMovies,
     JobKey::LibraryScanSeries,
     JobKey::LibraryScanAnime,
@@ -1059,6 +1070,7 @@ pub const ALL_JOB_KEYS: [JobKey; 22] = [
     JobKey::BackgroundLibraryRefreshAnime,
     JobKey::RssSync,
     JobKey::SubtitleSearch,
+    JobKey::SubtitleOcrBacklog,
     JobKey::PluginRegistryRefresh,
     JobKey::Housekeeping,
     JobKey::HealthChecks,

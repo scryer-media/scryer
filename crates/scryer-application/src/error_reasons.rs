@@ -5717,6 +5717,11 @@ pub mod subtitles {
     pub const CLEANUP_FORMAT_UNSUPPORTED: &str = "SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED";
     /// The text correction plugin failed.
     pub const CLEANUP_FAILED: &str = "SUBTITLES_CLEANUP_FAILED";
+    /// The nightly OCR run stopped at the end of its run length with files
+    /// still waiting.
+    pub const OCR_BACKLOG_WINDOW_ENDED: &str = "SUBTITLES_OCR_BACKLOG_WINDOW_ENDED";
+    /// The nightly OCR run could not make a subtitle for some files.
+    pub const OCR_BACKLOG_FILES_FAILED: &str = "SUBTITLES_OCR_BACKLOG_FILES_FAILED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BATCH_SELECTION_INVALID,
@@ -5790,6 +5795,8 @@ pub mod subtitles {
         CLEANUP_LANGUAGE_UNSUPPORTED,
         CLEANUP_FORMAT_UNSUPPORTED,
         CLEANUP_FAILED,
+        OCR_BACKLOG_WINDOW_ENDED,
+        OCR_BACKLOG_FILES_FAILED,
         APPLY_BUSY,
         APPLY_RECYCLE_BIN_UNAVAILABLE,
         APPLY_FILE_CHANGED,
