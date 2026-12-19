@@ -238,6 +238,7 @@ impl AppUseCase {
             job_id: job.id.clone(),
             title_id: title.id.clone(),
             library_id,
+            quality_profile_id: quality_profile_id.to_string(),
             required_bytes: required,
             free_bytes: free,
             at: now,

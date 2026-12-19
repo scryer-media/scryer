@@ -33,7 +33,7 @@ const FINISH: &str = "UPDATE optical_imports
 const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     disc_fingerprint, disc_label, disc_type, state, read_phase, attempt, read_job_id,
     selection_phase, attention_code, reader_kind, reader_choice, readers_tried_json, hashes_unverified, total_bytes,
-    reserved_bytes, received_bytes, expires_at, title_id, library_id,
+    reserved_bytes, received_bytes, expires_at, title_id, library_id, quality_profile_id,
     attention_facts_json, created_at, updated_at";
 
 /// [`COLUMNS`] of `optical_imports o`, with the library title's name and
@@ -45,12 +45,14 @@ fn joined_columns() -> String {
         .collect();
     columns.push("t.name AS title_name".to_string());
     columns.push("t.facet AS title_facet".to_string());
+    columns.push("qp.name AS quality_profile_name".to_string());
     columns.join(", ")
 }
 
-/// The import and its title, if it has one, in one statement: by the
-/// title's primary key.
-const TITLE_JOIN: &str = "optical_imports o LEFT JOIN titles t ON t.id = o.title_id";
+/// The import, its title and its quality profile, if it has them, in one
+/// statement: each by its primary key.
+const TITLE_JOIN: &str = "optical_imports o LEFT JOIN titles t ON t.id = o.title_id
+    LEFT JOIN quality_profiles qp ON qp.id = o.quality_profile_id";
 
 fn read_sql(selection: bool) -> String {
     let selection = if selection { ", selection_json" } else { "" };
@@ -157,7 +159,7 @@ const RESERVED: &str = "SELECT CAST(COALESCE(SUM(
 const QUEUE: &str = "UPDATE optical_imports
     SET read_phase = 'queued', read_job_id = {}, reserved_bytes = {}, received_bytes = 0,
         attention_code = NULL, attention_facts_json = NULL, attempt = 0,
-        title_id = {}, library_id = {}, expires_at = {}, updated_at = {}
+        title_id = {}, library_id = {}, quality_profile_id = {}, expires_at = {}, updated_at = {}
     WHERE id = {} AND state = 'open' AND read_phase IN ('none', 'failed')";
 
 const CHANGE: &str = "UPDATE optical_imports
@@ -250,6 +252,7 @@ pub(super) async fn queue_read(
                     required,
                     SqlArg::Text(reservation.title_id.clone()),
                     SqlArg::Text(reservation.library_id.clone()),
+                    SqlArg::Text(reservation.quality_profile_id.clone()),
                     SqlArg::Timestamp(optical_copy_expires_at(reservation.at)),
                     SqlArg::Timestamp(reservation.at),
                     id,
@@ -483,9 +486,11 @@ pub(super) async fn summary(db: &StoreDatastore, id: &str) -> AppResult<Option<O
 fn decode_titled(row: SqlRow) -> AppResult<OpticalImport> {
     let title_name = row.opt_text("title_name")?;
     let title_facet = row.opt_text("title_facet")?;
+    let quality_profile_name = row.opt_text("quality_profile_name")?;
     Ok(OpticalImport {
         title_name,
         title_facet,
+        quality_profile_name,
         ..decode(row, false)?
     })
 }
@@ -704,11 +709,13 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
         },
         title_id: row.opt_text("title_id")?,
         library_id: row.opt_text("library_id")?,
+        quality_profile_id: row.opt_text("quality_profile_id")?,
         attention_facts_json: row.opt_text("attention_facts_json")?,
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
         title_name: None,
         title_facet: None,
+        quality_profile_name: None,
     })
 }
 
@@ -750,6 +757,11 @@ mod tests {
         "../../../../scryer/src/db/postgres/migrations/0397_optical_hashes_unverified.sql"
     );
 
+    const SQLITE_PROFILE: &str =
+        include_str!("../../../../scryer/src/db/migrations/0398_optical_quality_profile.sql");
+    const POSTGRES_PROFILE: &str = include_str!(
+        "../../../../scryer/src/db/postgres/migrations/0398_optical_quality_profile.sql"
+    );
     const SQLITE_BY_TITLE: &str =
         include_str!("../../../../scryer/src/db/migrations/0399_disc_titles_by_title.sql");
     const POSTGRES_BY_TITLE: &str =
@@ -757,9 +769,17 @@ mod tests {
 
     #[test]
     fn optical_reader_choice_is_the_same_on_both_engines() {
-        assert_eq!(POSTGRES_READER_CHOICE.replace("text", "TEXT"), SQLITE_READER_CHOICE);
         assert_eq!(
-            POSTGRES_HASHES.replace("boolean NOT NULL DEFAULT false", "INTEGER NOT NULL DEFAULT 0"),
+            POSTGRES_READER_CHOICE.replace("text", "TEXT"),
+            SQLITE_READER_CHOICE
+        );
+        assert_eq!(POSTGRES_PROFILE.replace("text", "TEXT"), SQLITE_PROFILE);
+        assert_eq!(POSTGRES_BY_TITLE, SQLITE_BY_TITLE);
+        assert_eq!(
+            POSTGRES_HASHES.replace(
+                "boolean NOT NULL DEFAULT false",
+                "INTEGER NOT NULL DEFAULT 0"
+            ),
             SQLITE_HASHES
         );
     }
@@ -785,8 +805,10 @@ mod tests {
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_PROFILE).execute(&pool).await.unwrap();
             sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
+            sqlx::query("CREATE TABLE quality_profiles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
             let inspection = |id: &str, drive: &str| OpticalImport::navigating(
@@ -929,6 +951,7 @@ mod tests {
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_PROFILE).execute(&pool).await.unwrap();
             sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
@@ -991,8 +1014,10 @@ mod tests {
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_PROFILE).execute(&pool).await.unwrap();
             sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
+            sqlx::query("CREATE TABLE quality_profiles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
             for (id, drive) in [("first", "a"), ("second", "b"), ("third", "a")] {
@@ -1015,6 +1040,7 @@ mod tests {
                 job_id: format!("job-{id}"),
                 title_id: "title".into(),
                 library_id: "library".into(),
+                quality_profile_id: "profile".into(),
                 required_bytes: required,
                 free_bytes: free,
                 at: now,
@@ -1160,8 +1186,10 @@ mod tests {
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_PROFILE).execute(&pool).await.unwrap();
             sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
+            sqlx::query("CREATE TABLE quality_profiles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let base = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
             for (at, (id, drive)) in [("a", "1"), ("b", "2"), ("c", "3"), ("d", "4")]
@@ -1189,6 +1217,7 @@ mod tests {
                     job_id: format!("job-{id}"),
                     title_id: format!("title-{id}"),
                     library_id: library.into(),
+                    quality_profile_id: format!("profile-{id}"),
                     required_bytes: 1,
                     free_bytes: 100,
                     at: base,
@@ -1248,7 +1277,20 @@ mod tests {
                 .execute(&pool)
                 .await
                 .unwrap();
+            sqlx::query("INSERT INTO quality_profiles (id, name) VALUES ('profile-b', 'Synthetic Profile')")
+                .execute(&pool)
+                .await
+                .unwrap();
             let summary = store.optical_import_summary("b").await.unwrap().unwrap();
+            assert_eq!(
+                (summary.quality_profile_id.as_deref(), summary.quality_profile_name.as_deref()),
+                (Some("profile-b"), Some("Synthetic Profile"))
+            );
+            let unnamed = store.optical_import_summary("c").await.unwrap().unwrap();
+            assert_eq!(
+                (unnamed.quality_profile_id.as_deref(), unnamed.quality_profile_name),
+                (Some("profile-c"), None)
+            );
             assert_eq!(
                 (summary.title_id.as_deref(), summary.library_id.as_deref()),
                 (Some("title-b"), Some("one"))
@@ -1342,8 +1384,10 @@ mod tests {
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_PROFILE).execute(&pool).await.unwrap();
             sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
+            sqlx::query("CREATE TABLE quality_profiles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
             let navigating = |id: &str, worker: &str, drive: &str| {
@@ -1452,6 +1496,10 @@ mod tests {
             .await
             .unwrap();
         sqlx::raw_sql(sqlx::AssertSqlSafe(POSTGRES_HASHES))
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(POSTGRES_PROFILE))
             .execute(&mut *tx)
             .await
             .unwrap();

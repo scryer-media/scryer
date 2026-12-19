@@ -112,6 +112,8 @@ pub struct OpticalImport {
     /// That title's library, which decides who may see the import once
     /// started.
     pub library_id: Option<String>,
+    /// The quality profile the read was started with.
+    pub quality_profile_id: Option<String>,
     /// The facts beside `attention_code`, as a JSON object of fact name to
     /// a string or a list of strings.
     pub attention_facts_json: Option<String>,
@@ -121,6 +123,8 @@ pub struct OpticalImport {
     /// has a title; not stored on the import.
     pub title_name: Option<String>,
     pub title_facet: Option<String>,
+    /// The quality profile's name, read the same way.
+    pub quality_profile_name: Option<String>,
 }
 
 /// One reader a read tried, and how it ended: `None` while it runs or when
@@ -166,11 +170,13 @@ impl OpticalImport {
             selection_json: None,
             title_id: None,
             library_id: None,
+            quality_profile_id: None,
             attention_facts_json: None,
             created_at: now,
             updated_at: now,
             title_name: None,
             title_facet: None,
+            quality_profile_name: None,
         }
     }
 }
@@ -226,6 +232,8 @@ pub struct OpticalReadReservation {
     /// The library title the read is started for, and its library.
     pub title_id: String,
     pub library_id: String,
+    /// The quality profile the read is started with.
+    pub quality_profile_id: String,
     /// Bytes the read needs on Scryer's scratch volume.
     pub required_bytes: u64,
     /// Bytes free on that volume now.
@@ -310,11 +318,7 @@ pub struct DiscImportTitle {
 }
 
 impl DiscImportTitle {
-    pub fn pending(
-        import_id: String,
-        selected: OpticalSelectedTitle,
-        at: DateTime<Utc>,
-    ) -> Self {
+    pub fn pending(import_id: String, selected: OpticalSelectedTitle, at: DateTime<Utc>) -> Self {
         Self {
             import_id,
             disc_title_id: selected.disc_title_id,

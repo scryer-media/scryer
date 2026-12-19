@@ -5004,6 +5004,23 @@ engine = "postgres"
 scope = "all"
 
 [[migration]]
+version = 398
+description = "optical quality profile"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0398_optical_quality_profile.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0398_optical_quality_profile.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
 version = 399
 description = "disc titles by title"
 checksum_algo = "blake3"
