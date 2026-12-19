@@ -605,6 +605,35 @@ export const IMAGE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Why a run that made text subtitles from image subtitles fell short: the
+ * nightly run's outcome, or the reason one file failed
+ * (`crates/scryer-application/src/error_reasons.rs`, `subtitles`).
+ */
+export const SUBTITLE_OCR_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
+  SUBTITLES_OCR_BACKLOG_WINDOW_ENDED:
+    "activity.jobs.subtitleOcrOutcome.windowEnded",
+  SUBTITLES_OCR_BACKLOG_FILES_FAILED:
+    "activity.jobs.subtitleOcrOutcome.filesFailed",
+  SUBTITLES_GENERATE_SOURCE_INVALID: "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID",
+  SUBTITLES_GENERATE_TRACK_UNSUPPORTED: "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED",
+  SUBTITLES_GENERATE_INPUT_UNREADABLE: "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE",
+  SUBTITLES_GENERATE_INPUT_EMPTY: "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY",
+  SUBTITLES_GENERATE_INPUT_TOO_LARGE: "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE",
+  SUBTITLES_GENERATE_READ_LIMIT: "error.reason.SUBTITLES_GENERATE_READ_LIMIT",
+  SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE: "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE",
+  SUBTITLES_GENERATE_ALREADY_RUNNING: "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING",
+  SUBTITLES_GENERATE_DESTINATION_TAKEN: "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN",
+  SUBTITLES_GENERATE_NOT_RECORDED: "error.reason.SUBTITLES_GENERATE_NOT_RECORDED",
+  SUBTITLES_GENERATE_LANGUAGE_REQUIRED: "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED",
+  SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE: "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE",
+  SUBTITLES_GENERATE_DISABLED: "error.reason.SUBTITLES_GENERATE_DISABLED",
+  SUBTITLES_GENERATE_NO_TEXT: "error.reason.SUBTITLES_GENERATE_NO_TEXT",
+  SUBTITLES_GENERATE_OUTPUT_TOO_LARGE: "error.reason.SUBTITLES_GENERATE_OUTPUT_TOO_LARGE",
+  SUBTITLES_GENERATE_TIMED_OUT: "error.reason.SUBTITLES_GENERATE_TIMED_OUT",
+  SUBTITLES_GENERATE_FAILED: "error.reason.SUBTITLES_GENERATE_FAILED",
+};
+
+/**
  * What a transcode job waits for, why it is held, or why it ended, by the
  * reason code the server records
  * (`crates/scryer-application/src/transcoding/jobs/refusal.rs`).
@@ -784,6 +813,7 @@ export function jobRunOutcomeKey(reason: string | null): string | null {
   return (
     keyFor(JOB_RUN_OUTCOME_KEYS, reason) ??
     keyFor(IMAGE_JOB_REASON_KEYS, reason) ??
+    keyFor(SUBTITLE_OCR_JOB_REASON_KEYS, reason) ??
     keyFor(TRANSCODE_JOB_REASON_KEYS, reason)
   );
 }

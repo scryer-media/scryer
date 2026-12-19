@@ -87,6 +87,9 @@ fn from_subtitle_settings(
         upgrade_enabled: settings.upgrade_enabled,
         upgrade_window_days: settings.upgrade_window_days,
         clean_downloaded_subtitles: settings.clean_downloaded_subtitles,
+        ocr_enabled: settings.ocr_enabled,
+        ocr_backlog_time: settings.ocr_backlog_time,
+        ocr_backlog_hours: settings.ocr_backlog_hours,
     }
 }
 
@@ -1119,6 +1122,9 @@ impl SettingsMutations {
                     upgrade_enabled: input.upgrade_enabled,
                     upgrade_window_days: input.upgrade_window_days,
                     clean_downloaded_subtitles: input.clean_downloaded_subtitles,
+                    ocr_enabled: input.ocr_enabled,
+                    ocr_backlog_time: input.ocr_backlog_time,
+                    ocr_backlog_hours: input.ocr_backlog_hours,
                 },
             )
             .await

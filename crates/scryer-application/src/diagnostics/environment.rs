@@ -182,6 +182,9 @@ impl AppUseCase {
                         "upgrade_enabled": subtitles.upgrade_enabled,
                         "upgrade_window_days": subtitles.upgrade_window_days,
                         "clean_downloaded_subtitles": subtitles.clean_downloaded_subtitles,
+                        "ocr_enabled": subtitles.ocr_enabled,
+                        "ocr_backlog_time": subtitles.ocr_backlog_time,
+                        "ocr_backlog_hours": subtitles.ocr_backlog_hours,
                     }),
                 );
             }

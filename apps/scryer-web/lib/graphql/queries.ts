@@ -995,6 +995,9 @@ export const SUBTITLE_SETTINGS_FIELDS = `
     upgradeEnabled
     upgradeWindowDays
     cleanDownloadedSubtitles
+    ocrEnabled
+    ocrBacklogTime
+    ocrBacklogHours
     syncEnabled
     syncThresholdSeries
     syncThresholdMovie
@@ -1464,6 +1467,7 @@ const SUBTITLE_TEXT_PREVIEW_FIELDS = `
     text
     truncated
     shiftedCues
+    cleanupChanges
     contentHash`;
 
 export const subtitlePreviewQuery = `query SubtitlePreview($externalSubtitleId: ID!) {
@@ -1476,6 +1480,11 @@ export const subtitleShiftPreviewQuery = `query SubtitleShiftPreview($externalSu
   }
 }`;
 
+export const subtitleCleanupPreviewQuery = `query SubtitleCleanupPreview($externalSubtitleId: ID!) {
+  subtitleCleanupPreview(externalSubtitleId: $externalSubtitleId) {${SUBTITLE_TEXT_PREVIEW_FIELDS}
+  }
+}`;
+
 export const subtitleResyncPreviewQuery = `query SubtitleResyncPreview($input: SubtitleResyncInput!) {
   subtitleResyncPreview(input: $input) {
     externalSubtitleId
@@ -1485,6 +1494,10 @@ export const subtitleResyncPreviewQuery = `query SubtitleResyncPreview($input: S
     preview {${SUBTITLE_TEXT_PREVIEW_FIELDS}
     }
   }
+}`;
+
+export const subtitleGenerationAvailableQuery = `query SubtitleGenerationAvailable {
+  subtitleGenerationAvailable
 }`;
 
 export const imageSubtitleSourcesQuery = `query ImageSubtitleSources($mediaFileId: ID!) {
@@ -1511,6 +1524,14 @@ export const uploadSubtitleMutation = `mutation UploadSubtitle($input: UploadSub
 
 export const applySubtitleShiftMutation = `mutation ApplySubtitleShift($input: ApplySubtitleShiftInput!) {
   applySubtitleShift(input: $input) {
+    externalSubtitleId
+    filePath
+    synced
+  }
+}`;
+
+export const applySubtitleCleanupMutation = `mutation ApplySubtitleCleanup($input: ApplySubtitleCleanupInput!) {
+  applySubtitleCleanup(input: $input) {
     externalSubtitleId
     filePath
     synced
@@ -4096,6 +4117,8 @@ export const subtitleMissingFilesQuery = `query SubtitleMissingFiles($facets: [M
       }
       state
       nextSearchAt
+      ocrState
+      ocrFailureReason
     }
     nextCursor
     totalCount @include(if: $withTotal)
@@ -4112,8 +4135,19 @@ export const subtitleProviderConfigsQuery = `query SubtitleProviderConfigs($prov
   }
 }`;
 
+const SUBTITLE_OCR_GENERATOR_FIELDS = `
+    providerType
+    languages`;
+
+export const subtitleOcrGeneratorsQuery = `query SubtitleOcrGenerators {
+  subtitleOcrGenerators {${SUBTITLE_OCR_GENERATOR_FIELDS}
+  }
+}`;
+
 export const subtitleSettingsInitQuery = `query SubtitleSettingsInit {
   subtitleSettings {${SUBTITLE_SETTINGS_FIELDS}
+  }
+  subtitleOcrGenerators {${SUBTITLE_OCR_GENERATOR_FIELDS}
   }
   subtitleProviderTypes {${PROVIDER_TYPE_FIELDS}
   }

@@ -2664,6 +2664,17 @@ impl CatalogQueries {
         Ok(from_delete_preview(preview))
     }
 
+    /// Whether text subtitles can be made from image subtitles: OCR is
+    /// turned on in the subtitle settings and a plugin that does it is
+    /// installed.
+    async fn subtitle_generation_available(&self, ctx: &Context<'_>) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        actor_from_ctx(ctx)?;
+        app.subtitle_generation_available()
+            .await
+            .map_err(to_gql_error)
+    }
+
     /// The image subtitles (PGS, VobSub) of a media file that text
     /// subtitles can be made from: tracks of a Matroska video, `.sup` files,
     /// and `.idx` and `.sub` pairs. Needs Manage Subtitles on its library.
@@ -2714,6 +2725,24 @@ impl CatalogQueries {
         let actor = actor_from_ctx(ctx)?;
         let preview = app
             .preview_subtitle_shift(&actor, external_subtitle_id.as_str(), i64::from(offset_ms))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(SubtitleTextPreviewPayload::from_app(preview))
+    }
+
+    /// Run an external SRT subtitle through the cleanup rules a plugin has
+    /// for its language and return the result, without changing the file.
+    /// Needs a cleanup plugin with rules for the language and Manage
+    /// Subtitles on the subtitle's library.
+    async fn subtitle_cleanup_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "External subtitle to clean.")] external_subtitle_id: ID,
+    ) -> GqlResult<SubtitleTextPreviewPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let preview = app
+            .preview_subtitle_cleanup(&actor, external_subtitle_id.as_str())
             .await
             .map_err(to_gql_error)?;
         Ok(SubtitleTextPreviewPayload::from_app(preview))

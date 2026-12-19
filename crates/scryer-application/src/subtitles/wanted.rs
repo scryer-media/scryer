@@ -232,6 +232,19 @@ fn is_image_subtitle_codec(codec: &str) -> bool {
     )
 }
 
+/// Whether text made from this image track would be the wanted subtitle:
+/// a track that is not commentary, in the wanted language, with the wanted
+/// forced and hearing-impaired kind.
+pub(crate) fn image_stream_serves(
+    stream: &crate::SubtitleStreamDetail,
+    wanted: &SubtitleLanguagePref,
+) -> bool {
+    !stream.commentary
+        && !stream_name_is_commentary(stream.name.as_deref())
+        && stream.codec.as_deref().is_some_and(is_image_subtitle_codec)
+        && embedded_stream_satisfies(stream, wanted)
+}
+
 fn embedded_stream_satisfies(
     stream: &crate::SubtitleStreamDetail,
     wanted: &SubtitleLanguagePref,

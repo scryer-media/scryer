@@ -22,6 +22,7 @@ pub mod extraction;
 #[path = "extraction_stub.rs"]
 pub mod extraction;
 pub mod generation;
+pub mod generation_auto;
 pub mod image_input;
 pub mod language;
 pub mod manual;

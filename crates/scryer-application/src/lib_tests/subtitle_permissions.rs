@@ -331,12 +331,22 @@ struct StubSearchControl {
     /// When set, an image subtitle generator is installed that answers these
     /// bytes, as SRT, for any staged stream.
     generator_output: Arc<std::sync::Mutex<Option<Vec<u8>>>>,
+    /// The only languages the installed generator reads; every language
+    /// when empty.
+    generator_languages: Arc<std::sync::Mutex<Vec<String>>>,
     /// When set, a cleanup plugin is installed that answers these bytes.
     cleanup_output: Arc<std::sync::Mutex<Option<Vec<u8>>>>,
     /// The staged stream of every generate call, and where it was staged.
     generated_from: Arc<std::sync::Mutex<Vec<(std::path::PathBuf, Vec<u8>)>>>,
     /// The content of every cleanup call.
     cleaned: Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
+    /// When set, every generate call waits for a permit of this gate.
+    generate_gate: Arc<std::sync::Mutex<Option<Arc<tokio::sync::Semaphore>>>>,
+    /// Rung each time a generate call starts.
+    generate_entered: Arc<tokio::sync::Notify>,
+    /// Generate calls running now, and the most that ever ran at once.
+    generating: Arc<std::sync::atomic::AtomicUsize>,
+    most_generating: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl StubSearchControl {
@@ -495,6 +505,17 @@ impl crate::SubtitleProviderClient for StubGeneratorClient {
     }
 
     async fn generate(&self, request: &crate::SubtitleGenerationInput) -> AppResult<SubtitleFile> {
+        use std::sync::atomic::Ordering;
+        let running = self.control.generating.fetch_add(1, Ordering::SeqCst) + 1;
+        self.control
+            .most_generating
+            .fetch_max(running, Ordering::SeqCst);
+        self.control.generate_entered.notify_one();
+        let gate = self.control.generate_gate.lock().unwrap().clone();
+        if let Some(gate) = gate {
+            gate.acquire().await.expect("gate open").forget();
+        }
+        self.control.generating.fetch_sub(1, Ordering::SeqCst);
         let staged = std::fs::read(&request.input_path).expect("the staged stream is readable");
         self.control
             .generated_from
@@ -558,7 +579,7 @@ impl crate::SubtitlePluginProvider for StubSubtitlePluginProvider {
         vec![crate::ImageSubtitleGenerator {
             provider_type: STUB_OCR_TYPE.to_string(),
             codecs: vec![ImageSubtitleCodec::Pgs, ImageSubtitleCodec::Vobsub],
-            languages: Vec::new(),
+            languages: self.control.generator_languages.lock().unwrap().clone(),
         }]
     }
 
@@ -763,6 +784,8 @@ struct SubtitleFixture {
     subtitle_downloads: Arc<StubSubtitleDownloadRepo>,
     /// What the ready stub provider finds, and what it was asked.
     search_control: StubSearchControl,
+    /// The catalog's media files, to change what analysis recorded.
+    media_files: Arc<MockMediaFileRepo>,
     _tempdir: tempfile::TempDir,
 }
 
@@ -856,6 +879,9 @@ async fn seed_fixture(subtitles_enabled: bool, providers: StubProviders) -> Subt
             upgrade_enabled: None,
             upgrade_window_days: None,
             clean_downloaded_subtitles: None,
+            ocr_enabled: None,
+            ocr_backlog_time: None,
+            ocr_backlog_hours: None,
         },
     )
     .await
@@ -955,6 +981,7 @@ async fn seed_fixture(subtitles_enabled: bool, providers: StubProviders) -> Subt
         series_subtitle_id,
         subtitle_downloads,
         search_control,
+        media_files,
         _tempdir: tempdir,
     }
 }
@@ -1496,6 +1523,9 @@ async fn search_falls_back_to_english_when_no_language_is_configured() {
                 upgrade_enabled: None,
                 upgrade_window_days: None,
                 clean_downloaded_subtitles: None,
+                ocr_enabled: None,
+                ocr_backlog_time: None,
+                ocr_backlog_hours: None,
             },
         )
         .await
@@ -2083,6 +2113,8 @@ async fn subtitle_batch_item_results_stay_the_same_with_reads_shared_by_the_batc
                 sort_title: title.name.clone(),
                 missing: vec![wanted("swe")],
                 due_at: crate::subtitles::missing::due_now(),
+                ocr_state: None,
+                ocr_failure_reason: None,
             }],
             &[],
         )
@@ -3153,6 +3185,9 @@ fn subtitle_settings_with(languages: &[&str]) -> UpdateSubtitleSettings {
         upgrade_enabled: None,
         upgrade_window_days: None,
         clean_downloaded_subtitles: None,
+        ocr_enabled: None,
+        ocr_backlog_time: None,
+        ocr_backlog_hours: None,
     }
 }
 
@@ -3424,6 +3459,8 @@ async fn the_repair_pass_removes_rows_of_a_title_that_is_gone() {
         sort_title: "gone".to_string(),
         missing: vec![wanted("swe")],
         due_at: crate::subtitles::missing::due_now(),
+        ocr_state: None,
+        ocr_failure_reason: None,
     };
     let repo = app.services.workflow.subtitle_wanted.clone();
     repo.apply_subtitle_missing_changes(&[orphan], &[])
@@ -4413,6 +4450,11 @@ async fn seed_image_subtitle() -> (SubtitleFixture, std::path::PathBuf, std::pat
     let sup = video.with_extension("sup");
     std::fs::write(&sup, SYNTHETIC_SUP).unwrap();
     *fixture.search_control.generator_output.lock().unwrap() = Some(RECOGNISED_SRT.to_vec());
+    fixture
+        .app
+        .upsert_system_setting_json("subtitles.ocr_enabled", &true, None)
+        .await
+        .expect("turn OCR on");
     (fixture, video, sup)
 }
 
@@ -4689,3 +4731,6 @@ async fn generation_requires_manage_subtitles_and_an_installed_generator() {
             .is_empty()
     );
 }
+
+mod cleanup;
+mod ocr;

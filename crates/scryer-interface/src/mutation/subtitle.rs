@@ -448,6 +448,31 @@ impl SubtitleMutations {
         Ok(crate::types::AppliedSubtitlePayload::from_record(record))
     }
 
+    /// Run an external SRT subtitle through the cleanup rules for its
+    /// language and put the result in place of the file, under the same
+    /// name. The rules run again on the file as it is now, as
+    /// `subtitleCleanupPreview` does, and must give the content that preview
+    /// named. The old file goes to the recycle bin; with the bin off nothing
+    /// is changed. Needs Manage Subtitles on the subtitle's library.
+    async fn apply_subtitle_cleanup(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Subtitle and the cleanup preview applied.")]
+        input: crate::types::ApplySubtitleCleanupInput,
+    ) -> GqlResult<crate::types::AppliedSubtitlePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let record = app
+            .apply_subtitle_cleanup(
+                &actor,
+                input.external_subtitle_id.as_str(),
+                &input.previewed_content_hash,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(crate::types::AppliedSubtitlePayload::from_record(record))
+    }
+
     /// Re-sync an external subtitle and put the result in place of the file,
     /// under the same name. The sync engine runs again on the file as it is
     /// now, with the inputs `subtitleResyncPreview` takes, and must give the

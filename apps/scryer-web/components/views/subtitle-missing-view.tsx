@@ -31,7 +31,9 @@ import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { FacetGate, useFacets } from "@/lib/facets/use-facets";
 import { startSubtitleMissingSearchMutation } from "@/lib/graphql/mutations";
 import { subtitleMissingFilesQuery } from "@/lib/graphql/queries";
+import { PUBLIC_ERROR_REASON_KEYS } from "@/lib/graphql/public-error-reason-keys";
 import type { Facet, LibraryRecord } from "@/lib/types";
+import type { SubtitleOcrState } from "@/lib/types/subtitles";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { normalizeJobRun } from "@/lib/utils/job-runs";
 import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
@@ -56,6 +58,16 @@ type SubtitleMissingFile = {
   missing: MissingLanguage[];
   state: "SEARCH_DUE" | "NOTHING_FOUND";
   nextSearchAt: string | null;
+  /** How OCR of an image subtitle track serves the file, if it does. */
+  ocrState: SubtitleOcrState | null;
+  /** The subtitle reason code of the last OCR failure. */
+  ocrFailureReason: string | null;
+};
+
+const OCR_STATE_KEYS: Readonly<Record<SubtitleOcrState, string>> = {
+  IMMEDIATE: "subtitleMissing.ocrImmediate",
+  BACKLOG: "subtitleMissing.ocrBacklog",
+  FAILED: "subtitleMissing.ocrFailed",
 };
 
 type SubtitleMissingPage = {
@@ -390,14 +402,42 @@ export function SubtitleMissingView({
                         </div>
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        {item.state === "NOTHING_FOUND" && item.nextSearchAt
-                          ? t("subtitleMissing.stateNothingFound", {
-                              time: formatUiDateTime(
-                                item.nextSearchAt,
-                                dateTimeFormat,
-                              ),
-                            })
-                          : t("subtitleMissing.stateSearchDue")}
+                        {item.ocrState ? (
+                          <span
+                            className="mb-1 inline-block rounded bg-[var(--scry-inset)] px-1.5 py-0.5 font-medium"
+                            title={
+                              item.ocrState === "FAILED" &&
+                              item.ocrFailureReason &&
+                              Object.hasOwn(
+                                PUBLIC_ERROR_REASON_KEYS,
+                                item.ocrFailureReason,
+                              )
+                                ? t(
+                                    PUBLIC_ERROR_REASON_KEYS[
+                                      item.ocrFailureReason
+                                    ],
+                                  )
+                                : undefined
+                            }
+                          >
+                            {t(OCR_STATE_KEYS[item.ocrState])}
+                          </span>
+                        ) : null}
+                        {/* A file waiting for OCR is not searched. */}
+                        {item.ocrState === "IMMEDIATE" ||
+                        item.ocrState === "BACKLOG" ? null : (
+                          <div>
+                            {item.state === "NOTHING_FOUND" &&
+                            item.nextSearchAt
+                              ? t("subtitleMissing.stateNothingFound", {
+                                  time: formatUiDateTime(
+                                    item.nextSearchAt,
+                                    dateTimeFormat,
+                                  ),
+                                })
+                              : t("subtitleMissing.stateSearchDue")}
+                          </div>
+                        )}
                       </TableCell>
                     </TableRow>
                   );

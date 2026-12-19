@@ -2602,6 +2602,11 @@ struct AutomaticSubtitleSearch {
     circuit: SubtitleProviderCircuit,
     unusable_files: HashSet<(String, String)>,
     backoffs: SubtitleSearchBackoffCache,
+    /// The OCR state of each due row of the current page, so a cycle reads
+    /// no row again; `None` outside a cycle, where the file's row is read.
+    ocr_states: Option<HashMap<String, crate::subtitles::missing::SubtitleOcrState>>,
+    /// The installed image subtitle generators, read once.
+    ocr_generators: Option<Vec<crate::ImageSubtitleGenerator>>,
 }
 
 impl AutomaticSubtitleSearch {
@@ -2877,6 +2882,43 @@ async fn search_automatic_subtitles_for_file(
         .into_iter()
         .filter(|pref| applying_row(pref).is_none_or(|row| !row.holds_search_at(now)))
         .collect::<Vec<_>>();
+    if missing.is_empty() {
+        return Ok(outcome);
+    }
+    // A language OCR is to make from the file's own image track is left to
+    // OCR. Once OCR has failed for the file, providers are searched again.
+    // Outside a cycle, a file with no row yet is one just imported, whose
+    // row the missing list is still writing: it is left to OCR too.
+    let missing = if automatic && settings.ocr_enabled {
+        use crate::subtitles::missing::SubtitleOcrState;
+        let waits_for_ocr = match &search.ocr_states {
+            Some(states) => states
+                .get(&mf.id)
+                .is_some_and(|state| state.waits_for_ocr()),
+            None => app
+                .services
+                .workflow
+                .subtitle_wanted
+                .list_subtitle_missing_for_files(std::slice::from_ref(&mf.id))
+                .await?
+                .first()
+                .is_none_or(|row| row.ocr_state.is_some_and(SubtitleOcrState::waits_for_ocr)),
+        };
+        if waits_for_ocr {
+            let generators = search
+                .ocr_generators
+                .get_or_insert_with(|| app.image_generators());
+            let generators = generators.clone();
+            missing
+                .into_iter()
+                .filter(|pref| !app.ocr_generator_serves(&generators, mf, pref))
+                .collect::<Vec<_>>()
+        } else {
+            missing
+        }
+    } else {
+        missing
+    };
     if missing.is_empty() {
         return Ok(outcome);
     }
@@ -3481,6 +3523,11 @@ async fn walk_due_subtitle_rows(
             search
                 .backoffs
                 .start_title(rows.iter().map(|row| row.media_file_id.clone()).collect());
+            search.ocr_states = Some(
+                rows.iter()
+                    .filter_map(|row| Some((row.media_file_id.clone(), row.ocr_state?)))
+                    .collect(),
+            );
             let mut stopped = false;
             for row in &rows {
                 if app.restore_coordinator().shutdown_workers.is_cancelled() {

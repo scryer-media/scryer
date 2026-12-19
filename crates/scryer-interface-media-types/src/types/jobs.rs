@@ -27,6 +27,8 @@ pub enum JobKeyValue {
     RssSync,
     /// Subtitle search.
     SubtitleSearch,
+    /// The nightly OCR of image subtitles for files waiting for it.
+    SubtitleOcrBacklog,
     /// Plugin registry refresh.
     PluginRegistryRefresh,
     /// Housekeeping work.
@@ -319,6 +321,8 @@ pub enum ServiceKeyValue {
     SubtitleSchedule,
     /// Starts the automatic backup when it is due.
     AutoBackupSchedule,
+    /// Starts the nightly image subtitle OCR when it is due.
+    SubtitleOcrSchedule,
     /// Starts scheduled user scripts.
     CustomJobSchedule,
     /// Runs queued manual imports.

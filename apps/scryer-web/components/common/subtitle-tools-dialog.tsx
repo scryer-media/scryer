@@ -20,9 +20,11 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { startSubtitleGenerationMutation } from "@/lib/graphql/mutations";
 import {
+  applySubtitleCleanupMutation,
   applySubtitleResyncMutation,
   imageSubtitleSourcesQuery,
   applySubtitleShiftMutation,
+  subtitleCleanupPreviewQuery,
   subtitlePreviewQuery,
   subtitleResyncPreviewQuery,
   subtitleShiftPreviewQuery,
@@ -69,7 +71,12 @@ function isEmbeddedTextReference(
   );
 }
 
-type ToolMode = "view" | "shift" | "resync";
+type ToolMode = "view" | "shift" | "resync" | "cleanup";
+
+/** Cleanup rules read SRT only. */
+function isSrt(subtitle: ExternalSubtitleRecord): boolean {
+  return subtitle.filePath.toLowerCase().endsWith(".srt");
+}
 
 type ResyncInput = {
   externalSubtitleId: string;
@@ -84,7 +91,8 @@ type ResyncInput = {
  */
 type PreviewedChange =
   | { kind: "shift"; offsetMs: number; contentHash: string }
-  | { kind: "resync"; input: ResyncInput; contentHash: string };
+  | { kind: "resync"; input: ResyncInput; contentHash: string }
+  | { kind: "cleanup"; contentHash: string };
 
 export function SubtitleToolsDialog({
   subtitle,
@@ -205,6 +213,22 @@ export function SubtitleToolsDialog({
           }
           return;
         }
+        if (nextMode === "cleanup") {
+          const { data, error: queryError } = await client
+            .query<{ subtitleCleanupPreview: SubtitleTextPreview }>(
+              subtitleCleanupPreviewQuery,
+              { externalSubtitleId: subtitle.id },
+              { requestPolicy: "network-only" },
+            )
+            .toPromise();
+          if (queryError) throw queryError;
+          const result = data?.subtitleCleanupPreview ?? null;
+          setPreview(result);
+          if (result && (result.cleanupChanges ?? 0) > 0) {
+            setPreviewed({ kind: "cleanup", contentHash: result.contentHash });
+          }
+          return;
+        }
         const shift = nextMode === "shift";
         const shiftMs = Math.trunc(Number(offsetMs) || 0);
         const { data, error: queryError } = await client
@@ -254,7 +278,16 @@ export function SubtitleToolsDialog({
     setError(null);
     try {
       const { error: mutationError } =
-        previewed.kind === "shift"
+        previewed.kind === "cleanup"
+          ? await client
+              .mutation(applySubtitleCleanupMutation, {
+                input: {
+                  externalSubtitleId: subtitle.id,
+                  previewedContentHash: previewed.contentHash,
+                },
+              })
+              .toPromise()
+          : previewed.kind === "shift"
           ? await client
               .mutation(applySubtitleShiftMutation, {
                 input: {
@@ -306,7 +339,10 @@ export function SubtitleToolsDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap gap-2">
-          {(["view", "shift", "resync"] as const).map((entry) => (
+          {(isSrt(subtitle)
+            ? (["view", "shift", "resync", "cleanup"] as const)
+            : (["view", "shift", "resync"] as const)
+          ).map((entry) => (
             <Button
               key={entry}
               id={`subtitle-tools-mode-${entry}`}
@@ -374,6 +410,21 @@ export function SubtitleToolsDialog({
             </Button>
           </div>
         ) : null}
+        {mode === "cleanup" ? (
+          <div className="flex flex-wrap items-end gap-2">
+            <p className="text-sm text-[var(--scry-ink2)]">
+              {t("subtitle.tools.cleanupHelp")}
+            </p>
+            <Button
+              id="subtitle-tools-cleanup-preview"
+              size="sm"
+              disabled={loading}
+              onClick={() => void run("cleanup")}
+            >
+              {t("subtitle.tools.runPreview")}
+            </Button>
+          </div>
+        ) : null}
         <p className="text-xs text-muted-foreground">
           {t("subtitle.tools.previewOnly")}
         </p>
@@ -406,6 +457,13 @@ export function SubtitleToolsDialog({
               <p className="text-xs text-muted-foreground">
                 {t("subtitle.tools.shiftedCues", {
                   count: preview.shiftedCues,
+                })}
+              </p>
+            ) : null}
+            {preview.cleanupChanges != null ? (
+              <p className="text-xs text-muted-foreground">
+                {t("subtitle.tools.cleanupChanges", {
+                  count: preview.cleanupChanges,
                 })}
               </p>
             ) : null}

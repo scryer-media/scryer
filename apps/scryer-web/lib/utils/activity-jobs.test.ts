@@ -7,6 +7,7 @@ import {
   EMPTY_RUNNING_JOBS,
   formatMediaTime,
   IMAGE_JOB_REASON_KEYS,
+  SUBTITLE_OCR_JOB_REASON_KEYS,
   isUnknownRunningJob,
   JOB_RUN_OUTCOME_KEYS,
   JOB_RUN_PHASE_KEYS,
@@ -406,6 +407,7 @@ test("every key the section uses has English text", () => {
     JOB_RUN_SOURCE_FALLBACK_KEYS,
     JOB_RUN_OUTCOME_KEYS,
     IMAGE_JOB_REASON_KEYS,
+    SUBTITLE_OCR_JOB_REASON_KEYS,
     JOB_RUN_STATUS_KEYS,
     JOB_TRIGGER_SOURCE_KEYS,
   ]) {

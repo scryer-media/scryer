@@ -84,6 +84,29 @@ pub enum SubtitleMissingStateValue {
     NothingFound,
 }
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where a file missing a subtitle stands with image subtitle OCR.
+pub enum SubtitleOcrStateValue {
+    /// The file just arrived; OCR makes its subtitles now.
+    Immediate,
+    /// The nightly OCR run makes its subtitles.
+    Backlog,
+    /// OCR could not make its subtitles; providers are searched instead.
+    Failed,
+}
+
+impl From<scryer_application::subtitles::missing::SubtitleOcrState> for SubtitleOcrStateValue {
+    fn from(state: scryer_application::subtitles::missing::SubtitleOcrState) -> Self {
+        use scryer_application::subtitles::missing::SubtitleOcrState;
+        match state {
+            SubtitleOcrState::Immediate => Self::Immediate,
+            SubtitleOcrState::Backlog => Self::Backlog,
+            SubtitleOcrState::Failed => Self::Failed,
+        }
+    }
+}
+
 #[derive(SimpleObject, Clone)]
 /// A monitored media file that misses a wanted subtitle language.
 pub struct SubtitleMissingFilePayload {
@@ -105,6 +128,11 @@ pub struct SubtitleMissingFilePayload {
     pub state: SubtitleMissingStateValue,
     /// When the automatic search next looks for the file, while it waits.
     pub next_search_at: Option<DateTime<Utc>>,
+    /// Where the file stands with image subtitle OCR; null when OCR does not
+    /// serve it.
+    pub ocr_state: Option<SubtitleOcrStateValue>,
+    /// Why OCR failed, as a stable reason code, when it did.
+    pub ocr_failure_reason: Option<String>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -154,9 +182,18 @@ pub struct SubtitleSettingsPayload {
     /// Days after its download during which such a subtitle is searched
     /// again, 1 to 30.
     pub upgrade_window_days: i32,
-    /// Whether downloaded text subtitles go through an installed plugin's
-    /// cleanup rules before they are written. Off by default.
+    /// Whether downloaded and uploaded text subtitles go through an
+    /// installed plugin's cleanup rules before they are written. Off by
+    /// default.
     pub clean_downloaded_subtitles: bool,
+    /// Whether text subtitles are made from image subtitles (PGS, VobSub)
+    /// without an operator asking. Off by default; while off, generation is
+    /// refused.
+    pub ocr_enabled: bool,
+    /// Local 24-hour `HH:MM` time the nightly OCR run starts.
+    pub ocr_backlog_time: String,
+    /// Hours the nightly OCR run may work, 1 to 24.
+    pub ocr_backlog_hours: i32,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -2137,9 +2174,18 @@ pub struct UpdateSubtitleSettingsInput {
     /// Days after a download during which it is searched again, 1 to 30.
     /// Omitted keeps the saved value.
     pub upgrade_window_days: Option<i32>,
-    /// Whether downloaded text subtitles are cleaned before they are
-    /// written. Omitted keeps the saved value.
+    /// Whether downloaded and uploaded text subtitles are cleaned before
+    /// they are written. Omitted keeps the saved value.
     pub clean_downloaded_subtitles: Option<bool>,
+    /// Whether text subtitles are made from image subtitles automatically.
+    /// Omitted keeps the saved value.
+    pub ocr_enabled: Option<bool>,
+    /// Local 24-hour `HH:MM` the nightly OCR run starts. Omitted keeps the
+    /// saved value.
+    pub ocr_backlog_time: Option<String>,
+    /// Hours the nightly OCR run may work, 1 to 24. Omitted keeps the saved
+    /// value.
+    pub ocr_backlog_hours: Option<i32>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

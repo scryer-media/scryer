@@ -472,6 +472,9 @@ pub(super) async fn circuit_fixture_with_stores(
             upgrade_enabled: None,
             upgrade_window_days: None,
             clean_downloaded_subtitles: None,
+            ocr_enabled: None,
+            ocr_backlog_time: None,
+            ocr_backlog_hours: None,
         },
     )
     .await
