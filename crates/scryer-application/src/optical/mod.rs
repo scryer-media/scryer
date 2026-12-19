@@ -8,10 +8,10 @@ pub mod inventory;
 mod keys;
 pub mod menu;
 pub mod menu_targets;
-pub mod previews;
 #[cfg(feature = "runtime-media-analysis")]
 mod navigation;
 mod placement;
+pub mod previews;
 mod read;
 mod records;
 pub mod refusal;

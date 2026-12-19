@@ -95,7 +95,10 @@ async fn no_worker_that_makes_previews_refuses_the_request() {
         )
         .await
         .unwrap_err();
-    assert_eq!(error.validation_reason(), Some(refusal::PREVIEW_UNAVAILABLE));
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::PREVIEW_UNAVAILABLE)
+    );
     assert!(harness.link.started.lock().unwrap().is_empty());
 }
 
@@ -349,7 +352,11 @@ mod made {
         );
         let answer = harness
             .app
-            .optical_preview_pass_ended(WORKER, &start.job_id, &pass_end(TranscodePassOutcome::Done))
+            .optical_preview_pass_ended(
+                WORKER,
+                &start.job_id,
+                &pass_end(TranscodePassOutcome::Done),
+            )
             .await;
         assert_eq!(
             answer,
@@ -375,7 +382,11 @@ mod made {
         assert_eq!(file.media_type, "image/jpeg");
         assert_eq!(std::fs::read(&file.path).unwrap(), jpeg);
         assert!(file.path.starts_with(folder.join(PREVIEWS_FOLDER)));
-        for (number, index) in [(asked.number, 1), (asked.number + 1, 0), (u32::MAX, u32::MAX)] {
+        for (number, index) in [
+            (asked.number, 1),
+            (asked.number + 1, 0),
+            (u32::MAX, u32::MAX),
+        ] {
             let error = harness
                 .app
                 .optical_preview_file(&harness.admin, IMPORT_ID, number, index)
@@ -411,7 +422,11 @@ mod made {
             );
         }
         assert_eq!(states[0], OpticalPreviewState::Running);
-        assert!(states[1..].iter().all(|state| *state == OpticalPreviewState::Waiting));
+        assert!(
+            states[1..]
+                .iter()
+                .all(|state| *state == OpticalPreviewState::Waiting)
+        );
         assert_eq!(harness.link.started.lock().unwrap().len(), 1);
         let error = harness
             .app
@@ -507,7 +522,9 @@ mod made {
         std::fs::create_dir_all(neighbour.join(PREVIEWS_FOLDER)).unwrap();
         std::fs::write(neighbour.join(PREVIEWS_FOLDER).join("0-0.jpg"), b"kept").unwrap();
         // A job folder of the transcode scratch beside the optical folder.
-        let job = harness.scratch().join(format!("{PREVIEW_JOB_PREFIX}{}", uuid::Uuid::new_v4()));
+        let job = harness
+            .scratch()
+            .join(format!("{PREVIEW_JOB_PREFIX}{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&job).unwrap();
         std::fs::write(job.join("unrelated.bin"), b"kept").unwrap();
 
@@ -521,7 +538,12 @@ mod made {
         // A job's own cleanup removes only the names the link builds there.
         std::fs::write(job.join("r1-s0.jpg"), b"jpeg").unwrap();
         std::fs::write(job.join("r1-s1.part"), b"part").unwrap();
-        remove_job_files_blocking(harness.scratch(), job.file_name().unwrap().to_str().unwrap(), 2, false);
+        remove_job_files_blocking(
+            harness.scratch(),
+            job.file_name().unwrap().to_str().unwrap(),
+            2,
+            false,
+        );
         assert!(!job.join("r1-s0.jpg").exists());
         assert!(!job.join("r1-s1.part").exists());
         assert_eq!(std::fs::read(job.join("unrelated.bin")).unwrap(), b"kept");

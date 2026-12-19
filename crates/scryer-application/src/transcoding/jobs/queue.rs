@@ -5201,7 +5201,9 @@ impl AppUseCase {
         }
         if crate::optical::is_preview_job(job_id) {
             let reason = match refused {
-                TranscodeWorkerRefusal::HoldsAnother(_) => crate::optical::refusal::PREVIEW_UNAVAILABLE,
+                TranscodeWorkerRefusal::HoldsAnother(_) => {
+                    crate::optical::refusal::PREVIEW_UNAVAILABLE
+                }
                 TranscodeWorkerRefusal::SourceSizeOutOfRange | TranscodeWorkerRefusal::Other => {
                     crate::optical::refusal::READ_INCOMPLETE
                 }

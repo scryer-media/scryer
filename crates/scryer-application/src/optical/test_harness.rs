@@ -76,12 +76,7 @@ impl crate::ImportRepository for OneImport {
         Ok(vec![])
     }
     async fn optical_import_summary(&self, id: &str) -> AppResult<Option<OpticalImport>> {
-        Ok(self
-            .row
-            .lock()
-            .unwrap()
-            .clone()
-            .filter(|row| row.id == id))
+        Ok(self.row.lock().unwrap().clone().filter(|row| row.id == id))
     }
 }
 

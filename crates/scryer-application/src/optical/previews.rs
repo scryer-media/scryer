@@ -351,10 +351,17 @@ fn keep_finished_blocking(
 ) -> Result<(), &'static str> {
     let mut kept = read_kept_blocking(scratch, id)?;
     kept.next = kept.next.max(preview.number.saturating_add(1));
-    kept.ready.retain(|earlier| earlier.request != preview.request);
+    kept.ready
+        .retain(|earlier| earlier.request != preview.request);
     kept.ready.push(preview);
     let mut dropped = Vec::new();
-    while kept.ready.iter().filter(|kept| kept.request.is_clip()).count() > MAX_PREVIEW_CLIPS {
+    while kept
+        .ready
+        .iter()
+        .filter(|kept| kept.request.is_clip())
+        .count()
+        > MAX_PREVIEW_CLIPS
+    {
         let Some(oldest) = kept.ready.iter().position(|kept| kept.request.is_clip()) else {
             break;
         };
@@ -811,7 +818,9 @@ impl AppUseCase {
             let expected = open
                 .iter()
                 .filter(|open| open.import_id == row.id && open.is_open())
-                .fold(kept.bytes(), |sum, open| sum.saturating_add(open.start.output_budget));
+                .fold(kept.bytes(), |sum, open| {
+                    sum.saturating_add(open.start.output_budget)
+                });
             if expected.saturating_add(request.budget()) > MAX_IMPORT_PREVIEW_BYTES {
                 return Err(limit_refused("bytes", MAX_IMPORT_PREVIEW_BYTES));
             }
@@ -1007,14 +1016,20 @@ impl AppUseCase {
                 return Err(refusal::UPLOAD_VERIFICATION_FAILED);
             }
             let previews = ensure_previews_folder_blocking(&scratch, &import_id)?;
-            disk.move_replacing_blocking(&from, &previews.join(preview_file_name(number, index, clip)))
-                .map(|_| ())
-                .map_err(|_| refusal::READ_INCOMPLETE)
+            disk.move_replacing_blocking(
+                &from,
+                &previews.join(preview_file_name(number, index, clip)),
+            )
+            .map(|_| ())
+            .map_err(|_| refusal::READ_INCOMPLETE)
         })
         .await
         .unwrap_or(Err(refusal::READ_INCOMPLETE));
         if let Err(reason) = moved {
-            warn!(job_id, worker_id, reason, "an optical preview's file was not kept");
+            warn!(
+                job_id,
+                worker_id, reason, "an optical preview's file was not kept"
+            );
             return false;
         }
         let mut open = state.lock();
