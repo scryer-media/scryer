@@ -15199,7 +15199,7 @@ const zh_CN: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
-  "optical.refusal.navigationTimedOut": "工作节点未能及时读完光盘菜单。",
+  "optical.refusal.navigationTimedOut": "工作节点未能及时读完光盘的导航文件。",
   "optical.refusal.importNotFound": "此光盘导入已不存在。",
   "optical.refusal.importNotReady": "光盘尚未检查，或其读取已经开始。",
 };

@@ -17022,7 +17022,7 @@ const ru: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
-  "optical.refusal.navigationTimedOut": "Воркер не успел прочитать меню диска.",
+  "optical.refusal.navigationTimedOut": "Воркер не успел прочитать навигационные файлы диска.",
   "optical.refusal.importNotFound": "Этот импорт с диска больше не существует.",
   "optical.refusal.importNotReady": "Диск ещё не проверен, или его чтение уже началось.",
 };

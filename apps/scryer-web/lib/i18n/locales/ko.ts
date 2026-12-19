@@ -16456,7 +16456,7 @@ const ko: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
-  "optical.refusal.navigationTimedOut": "워커가 디스크 메뉴를 제시간에 읽지 못했습니다.",
+  "optical.refusal.navigationTimedOut": "워커가 디스크의 탐색 파일을 제시간에 읽지 못했습니다.",
   "optical.refusal.importNotFound": "이 디스크 가져오기가 더 이상 존재하지 않습니다.",
   "optical.refusal.importNotReady": "디스크가 아직 검사되지 않았거나 읽기가 이미 시작되었습니다.",
 };

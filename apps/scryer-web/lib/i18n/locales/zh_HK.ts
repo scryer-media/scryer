@@ -15219,7 +15219,7 @@ const zh_HK: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
-  "optical.refusal.navigationTimedOut": "工作節點未能及時讀完光碟選單。",
+  "optical.refusal.navigationTimedOut": "工作節點未能及時讀完光碟的導覽檔案。",
   "optical.refusal.importNotFound": "此光碟匯入已不存在。",
   "optical.refusal.importNotReady": "光碟尚未檢查，或其讀取已經開始。",
 };

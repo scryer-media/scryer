@@ -16890,7 +16890,7 @@ const uk: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
-  "optical.refusal.navigationTimedOut": "Воркер не встиг прочитати меню диска.",
+  "optical.refusal.navigationTimedOut": "Воркер не встиг прочитати навігаційні файли диска.",
   "optical.refusal.importNotFound": "Цього імпорту з диска більше не існує.",
   "optical.refusal.importNotReady": "Диск ще не перевірено, або його читання вже почалося.",
 };

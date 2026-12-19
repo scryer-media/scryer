@@ -16868,7 +16868,7 @@ const sr: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
-  "optical.refusal.navigationTimedOut": "Воркер није на време прочитао меније диска.",
+  "optical.refusal.navigationTimedOut": "Воркер није на време прочитао навигационе датотеке диска.",
   "optical.refusal.importNotFound": "Овај увоз са диска више не постоји.",
   "optical.refusal.importNotReady": "Диск још није прегледан или је његово читање већ почело.",
 };

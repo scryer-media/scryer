@@ -17184,7 +17184,7 @@ const ro: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
-  "optical.refusal.navigationTimedOut": "Workerul nu a terminat la timp citirea meniurilor discului.",
+  "optical.refusal.navigationTimedOut": "Workerul nu a terminat la timp citirea fișierelor de navigare ale discului.",
   "optical.refusal.importNotFound": "Acest import de pe disc nu mai există.",
   "optical.refusal.importNotReady": "Discul nu a fost încă inspectat sau citirea lui a început deja.",
 };

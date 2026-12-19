@@ -17204,7 +17204,7 @@ const fr: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
-  "optical.refusal.navigationTimedOut": "Le worker n'a pas fini de lire les menus du disque à temps.",
+  "optical.refusal.navigationTimedOut": "Le worker n'a pas fini de lire à temps les fichiers de navigation du disque.",
   "optical.refusal.importNotFound": "Cette importation de disque n'existe plus.",
   "optical.refusal.importNotReady": "Le disque n'est pas encore inspecté, ou sa lecture a déjà commencé.",
 };
