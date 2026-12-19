@@ -145,6 +145,23 @@ impl OpticalImport {
     }
 }
 
+/// One of the operator's own disc key files. Its bytes are kept in Scryer's
+/// key folder under a name built from `id`; `name` is what the operator
+/// called it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpticalKeyFile {
+    pub id: String,
+    pub name: String,
+    pub size_bytes: u64,
+    /// BLAKE3 of the whole file, 64 lowercase hex digits.
+    pub blake3: String,
+    pub created_by: String,
+    pub created_at: DateTime<Utc>,
+}
+
+/// The most key files Scryer keeps.
+pub const MAX_OPTICAL_KEY_FILES: usize = 16;
+
 /// The most optical imports one page lists, and the default.
 pub const MAX_OPTICAL_IMPORTS_PAGE: usize = 200;
 pub const DEFAULT_OPTICAL_IMPORTS_PAGE: usize = 50;

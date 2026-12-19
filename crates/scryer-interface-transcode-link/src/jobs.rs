@@ -900,22 +900,24 @@ impl LinkJobs {
         }
     }
 
-    /// Allow the disc read's run on its lease, from the check-in of the
-    /// worker's control connection.
+    /// Allow the disc read's run on its lease, from the optical section of
+    /// the worker's control connection's last check-in.
     fn allow_drive_read(&self, worker_id: &str, start: &OpticalReadStart) -> bool {
-        let Some(check_in) = self
+        let Some(optical) = self
             .registry
-            .with_optical_control(worker_id, |conn| conn.check_in.cloned())
+            .with_optical_control(worker_id, |conn| {
+                conn.worker.optical.clone().filter(|_| !conn.worker.off)
+            })
             .flatten()
         else {
             return false;
         };
-        self.leases.allow_pass(
+        self.leases.allow_disc_read(
             worker_id,
             &start.job_id,
             start.run,
             &convert::disc_read_spec(start),
-            &check_in,
+            &optical,
         )
     }
 

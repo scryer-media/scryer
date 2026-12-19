@@ -193,6 +193,7 @@ impl AppUseCase {
             )
             .await?;
         self.ring_transcode_queue();
+        self.announce_optical_key_files().await;
         self.emit_configuration_changed_event(
             actor,
             "optical_settings",

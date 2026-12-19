@@ -4934,3 +4934,21 @@ kind = "sql"
 file = "postgres/migrations/0393_optical_read_jobs.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 394
+description = "optical disc key files"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0394_optical_key_files.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0394_optical_key_files.sql"
+engine = "postgres"
+scope = "all"
+

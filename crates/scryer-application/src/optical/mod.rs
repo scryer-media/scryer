@@ -5,6 +5,7 @@ pub mod folder;
 #[cfg(feature = "runtime-media-analysis")]
 mod inspection;
 pub mod inventory;
+mod keys;
 #[cfg(feature = "runtime-media-analysis")]
 mod navigation;
 mod read;
@@ -20,6 +21,7 @@ pub use access::{
     OpticalDiscTitlePage, OpticalImportPage, OpticalImportsFilter, OpticalWorkerReading,
     OpticalWorkerView, optical_attention_facts, optical_readers_tried,
 };
+pub use keys::{OpticalKeyFileView, valid_key_file_name};
 pub use scryer_domain::OpticalReaderKind;
 
 /// What every navigation job's id starts with, followed by a UUID.

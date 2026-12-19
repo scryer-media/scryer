@@ -178,7 +178,8 @@ impl Handler for LinkHandler {
                 | Route::UploadBlock { .. }
                 | Route::UploadFinish { .. }
                 | Route::Crcs { .. }
-                | Route::Report { .. } => {
+                | Route::Report { .. }
+                | Route::KeyFile { .. } => {
                     match self.jobs.leases().authorize(&worker.worker_id, route) {
                         Ok(authorized) => {
                             let job = match &authorized {
@@ -269,8 +270,7 @@ impl LinkHandler {
         let check_in = CheckIn::decode_for(&bytes, who)?;
         self.registry
             .note_optical(id, check_in.optical_off, check_in.optical.clone());
-        self.registry
-            .keep_check_in(id, std::sync::Arc::new(check_in.clone()));
+        self.offer_key_files(id).await;
         self.app.transcode_worker_probed(&worker.worker_id);
         let record = convert::check_in(&check_in);
         let version = check_in.worker_version.to_string();
@@ -467,7 +467,25 @@ impl LinkHandler {
                     debug!(worker_id, request = %request, "a transcode worker ejected a disc nothing waits for");
                 }
             }
+            Notice::KeyFilesHeld { ids } => self.registry.key_files_held(id, ids),
             Notice::Unknown => {}
+        }
+    }
+
+    /// Announce the operator's key files on connection `id`, when its
+    /// worker reports drives or was handed some before.
+    async fn offer_key_files(&self, id: ConnectionId) {
+        if !self.registry.may_hold_key_files(id) {
+            return;
+        }
+        match self.app.optical_key_file_offer().await {
+            Ok((files, disabled)) => {
+                self.registry
+                    .announce_key_files(self.jobs.leases(), &files, &disabled, Some(id));
+            }
+            Err(error) => {
+                warn!(error = %error, "could not read the key files handed to workers");
+            }
         }
     }
 
@@ -494,6 +512,21 @@ impl LinkHandler {
                 Ok((data, crc)) => return with_body(&mut respond, crc, data).await,
                 Err(error) => Err(error),
             },
+            Authorized::KeyFile { id, offset, length } => {
+                match self.app.read_optical_key_file(&id, offset, length).await {
+                    Ok(data) => {
+                        let crc = scryer_transcode_link::crc64(&data);
+                        return with_body(&mut respond, crc, Bytes::from(data)).await;
+                    }
+                    Err(error) => {
+                        warn!(worker_id, error = %error, "could not read a key file for a worker");
+                        Err(LinkError::new(
+                            ErrorKind::LeaseUnknown,
+                            "the key file is no longer handed to this worker",
+                        ))
+                    }
+                }
+            }
             Authorized::Crcs { source } => match read_body(&mut body, MAX_JSON_BODY).await {
                 Ok(query) => match self.jobs.crcs(worker_id, &source, &query) {
                     Ok(answer) => {
@@ -705,6 +738,7 @@ impl LinkHandler {
                 return refuse(&mut respond, &busy());
             }
         };
+        self.offer_key_files(id).await;
         // A navigation this worker's earlier connection ran and no task
         // still waits on no longer holds its drive.
         {

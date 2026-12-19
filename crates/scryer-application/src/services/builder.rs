@@ -575,6 +575,7 @@ impl AppServicesBuilder {
     );
     app_services_builder_setter!(with_backup_dir, config.backup_dir, PathBuf);
     app_services_builder_setter!(with_scripts_dir, config.scripts_dir, PathBuf);
+    app_services_builder_setter!(with_optical_keys_dir, config.optical_keys_dir, PathBuf);
     app_services_builder_setter!(
         with_smg_registration_secret,
         config.smg_registration_secret,

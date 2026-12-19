@@ -366,6 +366,20 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         Vec::new()
     }
 
+    /// Tell every worker with disc reading on the key files it is handed:
+    /// `files` to each worker not in `disabled`, none to those that are.
+    fn announce_optical_key_files(
+        &self,
+        _files: &[scryer_transcode_link::keys::KeyFile],
+        _disabled: &std::collections::BTreeSet<String>,
+    ) {
+    }
+
+    /// The key file ids each connected worker last said it holds.
+    fn optical_key_files_held(&self) -> Vec<(String, Vec<String>)> {
+        Vec::new()
+    }
+
     /// Request a bounded navigation frame on this connection only.
     /// A lost connection ends the request, even if the worker reconnects.
     async fn optical_navigation(

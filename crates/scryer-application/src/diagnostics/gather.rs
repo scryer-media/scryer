@@ -465,6 +465,10 @@ impl AppUseCase {
             "scripts-dir",
             &self.services.config.scripts_dir.to_string_lossy(),
         );
+        known.path(
+            "optical-keys-dir",
+            &self.services.config.optical_keys_dir.to_string_lossy(),
+        );
         if let Some(secret) = &self.services.config.smg_registration_secret {
             known.secret(secret);
         }

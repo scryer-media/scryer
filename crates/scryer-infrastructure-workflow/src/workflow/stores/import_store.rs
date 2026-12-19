@@ -107,6 +107,8 @@ async fn active_binding_download_id(
 
 #[path = "optical_import.rs"]
 mod optical_import;
+#[path = "optical_key_files.rs"]
+mod optical_key_files;
 
 #[async_trait]
 impl ImportRepository for ImportStore {
@@ -189,6 +191,21 @@ impl ImportRepository for ImportStore {
         at: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<bool> {
         optical_import::cancel(&self.datastore, id, at).await
+    }
+
+    async fn optical_key_files(&self) -> AppResult<Vec<scryer_domain::OpticalKeyFile>> {
+        optical_key_files::list(&self.datastore).await
+    }
+
+    async fn insert_optical_key_file(
+        &self,
+        file: &scryer_domain::OpticalKeyFile,
+    ) -> AppResult<bool> {
+        optical_key_files::insert(&self.datastore, file).await
+    }
+
+    async fn delete_optical_key_file(&self, id: &str) -> AppResult<bool> {
+        optical_key_files::delete(&self.datastore, id).await
     }
 
     async fn ready_optical_imports(&self) -> AppResult<Vec<(String, Option<String>)>> {

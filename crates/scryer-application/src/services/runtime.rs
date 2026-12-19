@@ -2665,6 +2665,10 @@ pub struct AppRuntimeImportState {
     pub(crate) optical_inspections: Arc<std::sync::Mutex<HashSet<String>>>,
     /// Held while a read's scratch space is checked and reserved.
     pub(crate) optical_reservations: Arc<tokio::sync::Mutex<()>>,
+    /// The operator's key files as workers are told of them, read once and
+    /// read again after each change; held while one is added or removed.
+    pub(crate) optical_key_files:
+        Arc<tokio::sync::Mutex<Option<Arc<Vec<scryer_transcode_link::keys::KeyFile>>>>>,
 }
 
 #[derive(Clone)]
@@ -3126,6 +3130,7 @@ impl AppRuntimeState {
                 archive_workspace_upkeep: Default::default(),
                 optical_inspections: Default::default(),
                 optical_reservations: Default::default(),
+                optical_key_files: Default::default(),
             },
             library: AppRuntimeLibraryState {
                 library_scan_tracker: LibraryScanTracker::new(),

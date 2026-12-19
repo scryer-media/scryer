@@ -6,7 +6,7 @@
 //! last-seen time reads the value kept here.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard};
 
 use chrono::{DateTime, Utc};
 use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
@@ -45,8 +45,10 @@ struct Connection {
     /// first check-in.
     trials: Option<bool>,
     optical: Option<scryer_application::optical::inventory::OpticalWorker>,
-    /// The connection's last check-in, which a drive pass is allowed from.
-    check_in: Option<Arc<scryer_transcode_link::checkin::CheckIn>>,
+    /// The key files last announced down its control stream.
+    key_files: Option<Vec<scryer_transcode_link::keys::KeyFile>>,
+    /// The announced key files it said it holds.
+    held_keys: Vec<String>,
 }
 
 /// A trial pushed down a connection, waiting for its end.
@@ -102,7 +104,6 @@ struct Inner {
 pub(crate) struct OpticalControl<'a> {
     pub id: ConnectionId,
     pub worker: &'a scryer_application::optical::inventory::OpticalWorker,
-    pub check_in: Option<&'a Arc<scryer_transcode_link::checkin::CheckIn>>,
     pub control: &'a mpsc::Sender<Push>,
     opened: u64,
 }
@@ -117,7 +118,6 @@ impl Inner {
             Some(OpticalControl {
                 id,
                 worker: conn.optical.as_ref()?,
-                check_in: conn.check_in.as_ref(),
                 control,
                 opened: conn.opened,
             })
@@ -180,7 +180,8 @@ impl Registry {
                 control: None,
                 trials: None,
                 optical: None,
-                check_in: None,
+                key_files: None,
+                held_keys: Vec::new(),
             },
         );
         Some(known)
@@ -334,15 +335,96 @@ impl Registry {
         }
     }
 
-    /// Keep the connection's check-in for the drive passes given on it.
-    pub fn keep_check_in(
+    /// Announce the operator's key files down every open control stream
+    /// whose worker reports its drives: `files` where Scryer reads discs on
+    /// it, none where it does not or the worker reads none. A connection
+    /// already told the same set is not told again. `only` limits it to one
+    /// connection.
+    pub fn announce_key_files(
         &self,
-        id: ConnectionId,
-        check_in: Arc<scryer_transcode_link::checkin::CheckIn>,
+        leases: &scryer_transcode_link::accept::Leases,
+        files: &[scryer_transcode_link::keys::KeyFile],
+        disabled: &std::collections::BTreeSet<String>,
+        only: Option<ConnectionId>,
     ) {
-        if let Some(conn) = self.lock().connections.get_mut(&id) {
-            conn.check_in = Some(check_in);
+        let mut inner = self.lock();
+        let Inner {
+            connections, ended, ..
+        } = &mut *inner;
+        for (id, conn) in connections.iter_mut() {
+            if only.is_some_and(|only| only != *id) || ended.contains(&conn.worker_id) {
+                continue;
+            }
+            let Some(control) = conn.control.as_ref().filter(|control| !control.is_closed()) else {
+                continue;
+            };
+            let reads = conn
+                .optical
+                .as_ref()
+                .is_some_and(|optical| !optical.off && optical.optical.is_some());
+            let wanted: &[scryer_transcode_link::keys::KeyFile] =
+                if reads && !disabled.contains(&conn.worker_id) {
+                    files
+                } else {
+                    &[]
+                };
+            if conn.key_files.as_deref().unwrap_or(&[]) == wanted {
+                continue;
+            }
+            let Some(push) = leases.announce_key_files(&conn.worker_id, wanted.to_vec()) else {
+                continue;
+            };
+            if control.try_send(push).is_ok() {
+                conn.key_files = Some(wanted.to_vec());
+                conn.held_keys
+                    .retain(|held| wanted.iter().any(|file| file.id == *held));
+            }
         }
+    }
+
+    /// Whether connection `id` reports drives or was handed key files.
+    pub fn may_hold_key_files(&self, id: ConnectionId) -> bool {
+        self.lock().connections.get(&id).is_some_and(|conn| {
+            conn.optical
+                .as_ref()
+                .is_some_and(|optical| optical.optical.is_some())
+                || conn
+                    .key_files
+                    .as_ref()
+                    .is_some_and(|files| !files.is_empty())
+        })
+    }
+
+    /// The worker on connection `id` holds these of the key files announced
+    /// to it.
+    pub fn key_files_held(&self, id: ConnectionId, ids: Vec<String>) {
+        if let Some(conn) = self.lock().connections.get_mut(&id) {
+            let announced = conn.key_files.as_deref().unwrap_or(&[]);
+            conn.held_keys = ids
+                .into_iter()
+                .filter(|held| announced.iter().any(|file| file.id == *held))
+                .collect();
+        }
+    }
+
+    /// The key file ids each connected worker holds, one entry a worker.
+    pub fn held_key_files(&self) -> Vec<(String, Vec<String>)> {
+        let inner = self.lock();
+        let mut held: HashMap<&str, Vec<String>> = HashMap::new();
+        for conn in inner.connections.values() {
+            if conn.control.is_none() || inner.ended.contains(&conn.worker_id) {
+                continue;
+            }
+            let ids = held.entry(&conn.worker_id).or_default();
+            for id in &conn.held_keys {
+                if !ids.contains(id) {
+                    ids.push(id.clone());
+                }
+            }
+        }
+        held.into_iter()
+            .map(|(worker, ids)| (worker.to_owned(), ids))
+            .collect()
     }
 
     pub fn optical_workers(&self) -> Vec<scryer_application::optical::inventory::OpticalWorker> {
@@ -1076,5 +1158,91 @@ mod tests {
         registry.forget_trial("trial-1");
         assert_eq!(registry.waiting_trials(), 0);
         assert!(!registry.trial_ended(1, "trial-1", passed()));
+    }
+
+    /// Key files go only to a connected worker that reports drives and
+    /// that Scryer reads discs on; the same set is announced once, a
+    /// changed one again, and a worker turned off is told it holds none.
+    #[test]
+    fn key_files_are_offered_only_to_workers_that_read_discs() {
+        use scryer_transcode_link::api::Route;
+        use scryer_transcode_link::keys::KeyFile;
+        use std::collections::BTreeSet;
+
+        let registry = Registry::default();
+        let leases = scryer_transcode_link::accept::Leases::default();
+        let now = Utc::now();
+        let mut streams = Vec::new();
+        for (id, worker, drives) in [(1, "reader", true), (2, "plain", false)] {
+            let fingerprint = format!("fp-{worker}");
+            registry.remember(&fingerprint, known(worker));
+            registry
+                .open(id, &fingerprint, Closer::default(), now)
+                .unwrap();
+            let (sender, pushes) = mpsc::channel(8);
+            registry.set_control(id, sender);
+            let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
+                contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
+                readers: vec![],
+                drives: vec![],
+            });
+            registry.note_optical(id, false, optical);
+            streams.push(pushes);
+        }
+        let file = KeyFile::new("k1", b"synthetic key bytes");
+        let fetch = |worker| {
+            leases.authorize(
+                worker,
+                Route::KeyFile {
+                    id: "k1".into(),
+                    offset: 0,
+                    length: 4,
+                },
+            )
+        };
+        let none = BTreeSet::new();
+        assert!(registry.may_hold_key_files(1));
+        assert!(!registry.may_hold_key_files(2));
+
+        registry.announce_key_files(&leases, std::slice::from_ref(&file), &none, None);
+        assert_eq!(
+            streams[0].try_recv().unwrap(),
+            Push::KeyFiles {
+                files: vec![file.clone()]
+            }
+        );
+        assert!(streams[1].try_recv().is_err());
+        assert!(fetch("reader").is_ok());
+        assert!(fetch("plain").is_err());
+
+        // The same set again is not pushed again.
+        registry.announce_key_files(&leases, std::slice::from_ref(&file), &none, Some(1));
+        assert!(streams[0].try_recv().is_err());
+
+        // Only announced ids count as held.
+        registry.key_files_held(1, vec!["k1".into(), "other".into()]);
+        assert_eq!(
+            registry
+                .held_key_files()
+                .into_iter()
+                .find(|(w, _)| w == "reader"),
+            Some(("reader".to_string(), vec!["k1".to_string()]))
+        );
+
+        // Turned off on Scryer's side: the worker is told it holds none.
+        let disabled = BTreeSet::from(["reader".to_string()]);
+        registry.announce_key_files(&leases, std::slice::from_ref(&file), &disabled, None);
+        assert_eq!(
+            streams[0].try_recv().unwrap(),
+            Push::KeyFiles { files: vec![] }
+        );
+        assert!(fetch("reader").is_err());
+        assert!(
+            registry
+                .held_key_files()
+                .iter()
+                .all(|(_, ids)| ids.is_empty())
+        );
+        assert!(registry.may_hold_key_files(1));
     }
 }

@@ -195,6 +195,9 @@ pub struct AppConfigServices {
     pub(crate) backup_dir: PathBuf,
     /// Root directory inline scripts are materialized under.
     pub(crate) scripts_dir: PathBuf,
+    /// The folder the operator's own disc key files are kept in, each under
+    /// a name Scryer builds.
+    pub(crate) optical_keys_dir: PathBuf,
     pub(crate) smg_registration_secret: Option<String>,
     pub(crate) smg_gateway_url: Option<String>,
 }
@@ -551,6 +554,7 @@ impl AppServices {
                 plugin_http_trust_runtime: RuntimeFeature::Disabled,
                 logical_backup_exporter: Arc::new(NullLogicalBackupExporter),
                 scripts_dir: default_scripts_dir(&backup_dir),
+                optical_keys_dir: default_data_subdir(&backup_dir, "optical-keys"),
                 backup_dir,
                 smg_registration_secret: None,
                 smg_gateway_url: None,
@@ -587,8 +591,13 @@ impl AppServices {
 /// Scripts live beside backups under the data directory unless the assembly
 /// names another directory.
 fn default_scripts_dir(backup_dir: &std::path::Path) -> PathBuf {
+    default_data_subdir(backup_dir, "scripts")
+}
+
+/// A folder beside backups under the data directory.
+fn default_data_subdir(backup_dir: &std::path::Path, name: &str) -> PathBuf {
     backup_dir
         .parent()
-        .map(|data_dir| data_dir.join("scripts"))
-        .unwrap_or_else(|| backup_dir.join("scripts"))
+        .map(|data_dir| data_dir.join(name))
+        .unwrap_or_else(|| backup_dir.join(name))
 }

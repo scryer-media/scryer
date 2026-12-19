@@ -6,13 +6,8 @@ use scryer_application::optical::OpticalReaderKind;
 use scryer_application::optical::refusal as optical;
 use scryer_application::transcoding::jobs::OpticalReadFile;
 use scryer_transcode_command::PassKind;
-use scryer_transcode_link::checkin::{
-    CheckIn, Drive, DriveState, Ffmpeg, FfmpegCapabilities, FfmpegSource, Hardware,
-    OPTICAL_CONTRACT, Optical, Runtime, RuntimeEvidence, RuntimeKind, ScratchConfig, Status,
-    System,
-};
+use scryer_transcode_link::checkin::{Drive, DriveState, OPTICAL_CONTRACT, Optical};
 use scryer_transcode_link::messages::validate_push;
-use scryer_transcode_link::version::{Distribution, Platform, ProtocolRange, Semver};
 use std::time::Duration;
 
 const DRIVE: &str = "drive";
@@ -31,55 +26,6 @@ fn optical_inventory() -> Optical {
             formats: vec![],
             state: DriveState::Ready,
         }],
-    }
-}
-
-/// A drive worker's check-in: only what a disc read is allowed from.
-fn check_in() -> CheckIn {
-    let platform = Platform::this_build();
-    CheckIn {
-        rev: 1,
-        worker_name: None,
-        worker_version: Semver::this_build(),
-        protocol: ProtocolRange::OURS,
-        distribution: Distribution::Container,
-        runtime: Runtime {
-            kind: RuntimeKind::Container,
-            evidence: RuntimeEvidence::ContainerImage,
-        },
-        system: System {
-            os: platform.os,
-            os_name: None,
-            os_version: None,
-            kernel: None,
-            arch: platform.arch,
-            cpu_model: None,
-            cpu_threads: 1,
-            memory_total_bytes: None,
-            memory_limit_bytes: None,
-        },
-        ffmpeg: Ffmpeg {
-            found: false,
-            version: None,
-            release: None,
-            fork: None,
-            source: FfmpegSource::Bundled,
-            encoders: vec![],
-            capabilities: FfmpegCapabilities::default(),
-        },
-        hardware: Hardware::default(),
-        hardware_only: false,
-        cache_ram_cap_bytes: 0,
-        scratch: ScratchConfig {
-            label: None,
-            floor_bytes: 0,
-        },
-        status: Status::default(),
-        pass_fields: vec![],
-        trials: false,
-        optical: Some(optical_inventory()),
-        optical_off: false,
-        previews: false,
     }
 }
 
@@ -170,7 +116,6 @@ impl Drives {
         let (sender, pushes) = mpsc::channel(CONTROL_QUEUE);
         registry.set_control(id, sender);
         registry.note_optical(id, false, Some(optical_inventory()));
-        registry.keep_check_in(id, Arc::new(check_in()));
         pushes
     }
 

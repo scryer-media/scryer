@@ -32,7 +32,7 @@ use crate::postgres::{
 };
 use crate::queries::sql_runtime::StoreDatastore;
 use crate::{
-    AcquisitionStore, ArchiveExtractionStore, OidcStore, BlocklistStore, DomainEventStore,
+    AcquisitionStore, ArchiveExtractionStore, BlocklistStore, DomainEventStore,
     DownloadClientConfigStore, DownloadClientStatusStore, DownloadQueueCommandStore,
     DownloadRegistryStore, DownloadSubmissionStore, ExternalImportMonitorStore,
     ExternalImportSetupSecretDraftStore, FileSystemStagedNzbStore, HousekeepingStore, ImportStore,
@@ -40,9 +40,9 @@ use crate::{
     LibraryProbeStore, LibraryScanUnmatchedStore, LifecycleClaimStore, LifecycleEvaluationStore,
     LifecycleRuleSetStore, ListStore, LocationOperationStore, MediaFileStore, MediaRequestStore,
     MediaServerConnectionStore, MediaServerSignalStore, MetadataGatewayClient, MigrationMode,
-    NotificationStore, OAuthStore, PendingReleaseStore, PluginStore, PostProcessingScriptStore,
-    ProxyConfigStore, QualityProfileStore, ReferenceBundleStore, ReleaseStore,
-    RequestRuleDecisionStore, RequestRuleSetStore, RuleSetStore, SeedingProfileStore,
+    NotificationStore, OAuthStore, OidcStore, PendingReleaseStore, PluginStore,
+    PostProcessingScriptStore, ProxyConfigStore, QualityProfileStore, ReferenceBundleStore,
+    ReleaseStore, RequestRuleDecisionStore, RequestRuleSetStore, RuleSetStore, SeedingProfileStore,
     SettingsStore, ShowStore, SmgEnrollmentConfig, SqliteLogicalBackupExporter, SqliteServices,
     SubtitleDownloadStore, SubtitleProviderConfigStore, SubtitleWantedStore, TitleImageStore,
     TitleMergeStore, TitleStore, TotpStore, WantedStore, WebauthnStore, WorkflowOperationStore,
@@ -165,6 +165,12 @@ impl DatastoreConfig {
 
     pub fn scripts_dir(&self) -> PathBuf {
         let dir = self.data_dir.join("scripts");
+        std::path::absolute(&dir).unwrap_or(dir)
+    }
+
+    /// The operator's own disc key files, under the data directory.
+    pub fn optical_keys_dir(&self) -> PathBuf {
+        let dir = self.data_dir.join("optical-keys");
         std::path::absolute(&dir).unwrap_or(dir)
     }
 
@@ -1245,6 +1251,10 @@ impl DatastoreAssembly {
         self.config.scripts_dir()
     }
 
+    pub fn optical_keys_dir(&self) -> PathBuf {
+        self.config.optical_keys_dir()
+    }
+
     pub fn staged_nzb_path(&self) -> PathBuf {
         match self.config.engine {
             DatastoreEngine::Sqlite => {
@@ -1835,6 +1845,7 @@ impl DatastoreAssembly {
                     self.backup_dir(),
                 )
                 .with_scripts_dir(self.scripts_dir())
+                .with_optical_keys_dir(self.optical_keys_dir())
                 .with_indexer_error_repository(self.indexer_errors())
                 .with_libraries(libraries)
                 .with_media_requests(media_requests)
@@ -1983,6 +1994,7 @@ impl DatastoreAssembly {
                     self.backup_dir(),
                 )
                 .with_scripts_dir(self.scripts_dir())
+                .with_optical_keys_dir(self.optical_keys_dir())
                 .with_indexer_error_repository(self.indexer_errors())
                 .with_libraries(libraries)
                 .with_media_requests(media_requests)

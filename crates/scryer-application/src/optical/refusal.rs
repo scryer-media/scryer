@@ -67,6 +67,16 @@ pub const CURSOR_INVALID: &str = "OPTICAL_CURSOR_INVALID";
 /// The worker could not open the drive's tray, for a reason it did not
 /// name with an optical code.
 pub const EJECT_FAILED: &str = "OPTICAL_EJECT_FAILED";
+/// A key file larger than Scryer keeps.
+pub const KEY_FILE_TOO_LARGE: &str = "OPTICAL_KEY_FILE_TOO_LARGE";
+/// A key file with no bytes.
+pub const KEY_FILE_EMPTY: &str = "OPTICAL_KEY_FILE_EMPTY";
+/// Scryer already keeps as many key files as it may.
+pub const KEY_FILE_LIMIT: &str = "OPTICAL_KEY_FILE_LIMIT";
+/// No key file has this id.
+pub const KEY_FILE_NOT_FOUND: &str = "OPTICAL_KEY_FILE_NOT_FOUND";
+/// A key file name that is not a plain file name.
+pub const KEY_FILE_NAME_INVALID: &str = "OPTICAL_KEY_FILE_NAME_INVALID";
 
 pub const ALL: &[&str] = &[
     DISABLED,
@@ -101,6 +111,11 @@ pub const ALL: &[&str] = &[
     IMPORT_ENDED,
     CURSOR_INVALID,
     EJECT_FAILED,
+    KEY_FILE_TOO_LARGE,
+    KEY_FILE_EMPTY,
+    KEY_FILE_LIMIT,
+    KEY_FILE_NOT_FOUND,
+    KEY_FILE_NAME_INVALID,
 ];
 
 /// A successful pass has no refusal. A transport failure alone does not

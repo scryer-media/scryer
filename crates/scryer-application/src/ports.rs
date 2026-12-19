@@ -10493,6 +10493,31 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// The operator's own disc key files, oldest first.
+    async fn optical_key_files(&self) -> AppResult<Vec<scryer_domain::OpticalKeyFile>> {
+        Err(AppError::Repository(
+            "optical key files are unavailable".into(),
+        ))
+    }
+
+    /// Keep one more key file; `false` when as many as Scryer keeps are
+    /// there already.
+    async fn insert_optical_key_file(
+        &self,
+        _file: &scryer_domain::OpticalKeyFile,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical key files are unavailable".into(),
+        ))
+    }
+
+    /// Forget a key file; `false` when none has this id.
+    async fn delete_optical_key_file(&self, _id: &str) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical key files are unavailable".into(),
+        ))
+    }
+
     async fn ready_optical_imports(&self) -> AppResult<Vec<(String, Option<String>)>> {
         Err(AppError::Repository(
             "optical inspections are unavailable".into(),

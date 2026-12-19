@@ -244,6 +244,19 @@ impl TranscodeWorkerConnections for TranscodeLink {
         self.registry.optical_workers()
     }
 
+    fn announce_optical_key_files(
+        &self,
+        files: &[scryer_transcode_link::keys::KeyFile],
+        disabled: &std::collections::BTreeSet<String>,
+    ) {
+        self.registry
+            .announce_key_files(self.jobs.leases(), files, disabled, None);
+    }
+
+    fn optical_key_files_held(&self) -> Vec<(String, Vec<String>)> {
+        self.registry.held_key_files()
+    }
+
     async fn optical_navigation(
         &self,
         worker_id: &str,
