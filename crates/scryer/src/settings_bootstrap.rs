@@ -1587,6 +1587,73 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "false",
             is_sensitive: false,
         },
+        // Optical imports are off until an administrator turns them on, and
+        // Scryer's own worker reads no drive until that is turned on too.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::ENABLED,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::AUTO_FALLBACK,
+            data_type: "boolean",
+            default_value_json: "true",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::EJECT_AFTER_READ,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::LOCAL_WORKER_ENABLED,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
+        // Empty: every optical drive the local worker finds.
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::LOCAL_WORKER_DRIVES,
+            data_type: "json",
+            default_value_json: "[]",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::FREEMKV_KEYDB_PATH,
+            data_type: "string",
+            default_value_json: "null",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::MAKEMKV_PATH,
+            data_type: "string",
+            default_value_json: "null",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_TRANSCODING,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::optical::settings::MAKEMKV_REGISTERED,
+            data_type: "boolean",
+            default_value_json: "false",
+            is_sensitive: false,
+        },
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_MEDIA,
             scope: SETTINGS_SCOPE_SYSTEM,
@@ -2974,6 +3041,57 @@ mod tests {
             )
             .await
             .unwrap_or_else(|error| panic!("startup migration state should persist: {error}"));
+        }
+    }
+
+    /// Every optical setting has a definition, so an update is stored and
+    /// reads back as written, and reseeding keeps it.
+    #[tokio::test]
+    async fn optical_settings_are_defined_and_saved() {
+        use scryer_application::optical::settings::OpticalSettings;
+        let (_temp, store) = bootstrap_settings_store().await;
+        let defaults = OpticalSettings::default().setting_values().unwrap();
+        for (key, value) in &defaults {
+            let stored = store
+                .get_setting_json(SETTINGS_SCOPE_SYSTEM, key, None)
+                .await
+                .expect("read default")
+                .unwrap_or_else(|| panic!("{key} has a default"));
+            assert_eq!(
+                serde_json::from_str::<Value>(&stored).unwrap(),
+                serde_json::from_str::<Value>(value).unwrap(),
+                "{key}"
+            );
+        }
+        let changed = OpticalSettings {
+            enabled: true,
+            auto_fallback: false,
+            eject_after_read: true,
+            local_worker_enabled: true,
+            local_worker_drives: vec!["/dev/sr0".into(), "/dev/sr1".into()],
+            freemkv_keydb_path: Some("/keys/keydb.cfg".into()),
+            makemkv_path: Some("/opt/makemkv/bin/makemkvcon".into()),
+            makemkv_registered: true,
+        };
+        let values = changed.setting_values().unwrap();
+        store
+            .upsert_global_settings_json(SETTINGS_SCOPE_SYSTEM, &values, "typed_graphql", None)
+            .await
+            .unwrap_or_else(|error| panic!("optical settings should persist: {error}"));
+        seed_service_setting_definitions(store.clone())
+            .await
+            .expect("reseed definitions");
+        for (key, value) in &values {
+            let stored = store
+                .get_setting_json(SETTINGS_SCOPE_SYSTEM, key, None)
+                .await
+                .expect("read optical setting")
+                .unwrap_or_else(|| panic!("{key} was saved"));
+            assert_eq!(
+                serde_json::from_str::<Value>(&stored).unwrap(),
+                serde_json::from_str::<Value>(value).unwrap(),
+                "{key}"
+            );
         }
     }
 

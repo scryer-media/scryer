@@ -42,7 +42,8 @@ impl Default for OpticalSettings {
 }
 
 impl OpticalSettings {
-    fn values(&self) -> AppResult<Vec<(String, String)>> {
+    /// The stored value of every optical setting, checked first.
+    pub fn setting_values(&self) -> AppResult<Vec<(String, String)>> {
         let mut paths = self
             .local_worker_drives
             .iter()
@@ -148,7 +149,7 @@ impl AppUseCase {
     ) -> AppResult<OpticalSettings> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
-        let values = input.values()?;
+        let values = input.setting_values()?;
         self.services
             .config
             .settings
@@ -184,13 +185,13 @@ mod tests {
         let mut settings = OpticalSettings::default();
         assert!(!settings.enabled && !settings.local_worker_enabled && !settings.eject_after_read);
         assert!(settings.auto_fallback);
-        assert_eq!(settings.values().unwrap().len(), 8);
+        assert_eq!(settings.setting_values().unwrap().len(), 8);
         settings.local_worker_drives = vec!["/dev/sr0".into(); MAX_DEVICES + 1];
         assert_eq!(
-            settings.values().unwrap_err().validation_reason(),
+            settings.setting_values().unwrap_err().validation_reason(),
             Some(refusal::SETTING_INVALID)
         );
         settings.local_worker_drives = vec!["/dev/sr0\n".into()];
-        assert!(settings.values().is_err());
+        assert!(settings.setting_values().is_err());
     }
 }
