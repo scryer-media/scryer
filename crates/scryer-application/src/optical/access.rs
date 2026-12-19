@@ -250,11 +250,15 @@ impl AppUseCase {
             .optical_import_summary(id)
             .await?
             .ok_or_else(|| not_found(id))?;
-        if let Some(library_id) = row.library_id.as_deref()
-            && !self
-                .has_library_permission(actor, library_id, LibraryPermission::ResolveImports)
-                .await?
-        {
+        let visible = match row.library_id.as_deref() {
+            Some(library_id) => {
+                self.has_library_permission(actor, library_id, LibraryPermission::ResolveImports)
+                    .await?
+            }
+            // No library decides yet: its owner or an administrator.
+            None => row.created_by == actor.id || self.is_administrator(actor).await?,
+        };
+        if !visible {
             return Err(not_found(id));
         }
         Ok(row)
@@ -284,6 +288,9 @@ impl AppUseCase {
         let listing = OpticalImportListing {
             state: filter.state,
             library_ids: Some(libraries),
+            // An import with no library yet is listed to its owner, or to
+            // an administrator.
+            unplaced_owner: (!self.is_administrator(actor).await?).then(|| actor.id.clone()),
             after: after.map(decode_cursor).transpose()?,
             limit: limit + 1,
         };

@@ -636,16 +636,29 @@ async fn list_page(
             SqlArg::Text(id.clone()),
         ]);
     }
-    if let Some(libraries) = library_ids {
-        if libraries.is_empty() {
-            clauses.push("o.library_id IS NULL".to_string());
-        } else {
+    // An import with no library yet, as this caller may see one: every
+    // one, or only those its owner started.
+    let unplaced = match &listing.unplaced_owner {
+        None => "o.library_id IS NULL",
+        Some(_) => "(o.library_id IS NULL AND o.created_by = {})",
+    };
+    let owner_arg = || listing.unplaced_owner.clone().map(SqlArg::Text);
+    match library_ids {
+        Some([]) => {
+            clauses.push(unplaced.to_string());
+            args.extend(owner_arg());
+        }
+        Some(libraries) => {
             let marks = vec!["{}"; libraries.len()].join(", ");
-            clauses.push(format!(
-                "(o.library_id IS NULL OR o.library_id IN ({marks}))"
-            ));
+            clauses.push(format!("({unplaced} OR o.library_id IN ({marks}))"));
+            args.extend(owner_arg());
             args.extend(libraries.iter().cloned().map(SqlArg::Text));
         }
+        None if listing.unplaced_owner.is_some() => {
+            clauses.push("(o.library_id IS NOT NULL OR o.created_by = {})".to_string());
+            args.extend(owner_arg());
+        }
+        None => {}
     }
     let filter = if clauses.is_empty() {
         String::new()
@@ -1362,6 +1375,7 @@ mod tests {
             let mut listing = OpticalImportListing {
                 state: None,
                 library_ids: None,
+                unplaced_owner: None,
                 after: None,
                 limit: 10,
             };
@@ -1378,6 +1392,22 @@ mod tests {
                 ids(store.list_optical_imports(&listing).await.unwrap()),
                 ["d", "a"]
             );
+            // An import with no library yet is listed to its owner alone.
+            listing.unplaced_owner = Some("operator".into());
+            assert_eq!(
+                ids(store.list_optical_imports(&listing).await.unwrap()),
+                ["d", "a"]
+            );
+            listing.unplaced_owner = Some("someone-else".into());
+            assert!(store.list_optical_imports(&listing).await.unwrap().is_empty());
+            listing.library_ids = Some(vec!["one".into()]);
+            assert_eq!(ids(store.list_optical_imports(&listing).await.unwrap()), ["b"]);
+            listing.library_ids = None;
+            assert_eq!(
+                ids(store.list_optical_imports(&listing).await.unwrap()),
+                ["c", "b"]
+            );
+            listing.unplaced_owner = None;
             listing.library_ids = None;
             listing.limit = 2;
             let first = store.list_optical_imports(&listing).await.unwrap();
@@ -1433,6 +1463,7 @@ mod tests {
                 .list_optical_imports(&OpticalImportListing {
                     state: None,
                     library_ids: None,
+                    unplaced_owner: None,
                     after: None,
                     limit: 10,
                 })
@@ -1482,6 +1513,7 @@ mod tests {
             listing = OpticalImportListing {
                 state: Some(OpticalImportState::Cancelled),
                 library_ids: None,
+                unplaced_owner: None,
                 after: None,
                 limit: 10,
             };

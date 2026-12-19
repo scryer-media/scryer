@@ -2447,6 +2447,32 @@ impl ImportRepository for TrackingImportRepo {
         self.optical_import_summary(id).await
     }
 
+    /// The store's listing rule, without state, cursor or order: a placed
+    /// import by its library, an unplaced one by `unplaced_owner`.
+    async fn list_optical_imports(
+        &self,
+        listing: &scryer_domain::OpticalImportListing,
+    ) -> AppResult<Vec<scryer_domain::OpticalImport>> {
+        Ok(self
+            .optical_rows
+            .lock()
+            .await
+            .iter()
+            .filter(|row| match row.library_id.as_deref() {
+                Some(library) => listing
+                    .library_ids
+                    .as_ref()
+                    .is_none_or(|ids| ids.iter().any(|id| id == library)),
+                None => listing
+                    .unplaced_owner
+                    .as_ref()
+                    .is_none_or(|owner| *owner == row.created_by),
+            })
+            .take(listing.limit)
+            .cloned()
+            .collect())
+    }
+
     async fn expire_optical_imports(
         &self,
         now: chrono::DateTime<chrono::Utc>,

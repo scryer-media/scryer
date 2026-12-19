@@ -8699,6 +8699,10 @@ async fn cancelling_an_optical_import_ends_its_titles_and_only_its_owner_or_an_a
     imports.optical_rows.lock().await.push(OpticalImport {
         read_phase: OpticalReadPhase::Ready,
         import_id: Some("import-cancel".into()),
+        // Started in the member's library, so the member sees it.
+        library_id: Some(scryer_domain::default_library_id_for_facet(
+            &MediaFacet::Movie,
+        )),
         ..OpticalImport::navigating(
             ID.into(),
             f.admin.id.clone(),
@@ -8879,5 +8883,90 @@ async fn one_title_of_a_read_disc_ending_announces_its_import_and_keeps_the_reco
         records[0].status,
         ImportStatus::Running,
         "a title still copies"
+    );
+}
+
+#[tokio::test]
+async fn an_optical_import_with_no_library_is_read_and_listed_to_its_owner_or_an_administrator() {
+    let mut f = fixture();
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    let movies = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let resolver = |name: &str| {
+        let mut user = test_user_with_app_permissions(name, AppPermissionMask::NONE);
+        user.authorization.libraries = [(
+            movies.clone(),
+            scryer_domain::LibraryPermissionMask::RESOLVE_IMPORTS.normalized_for_storage(),
+        )]
+        .into_iter()
+        .collect();
+        user
+    };
+    let (member, other) = (resolver("member"), resolver("other"));
+    let mut admin = test_user_with_app_permissions("root", AppPermissionMask::NONE);
+    admin.authorization = scryer_domain::UserAuthorization::full_admin();
+    admin.authorization.loaded = true;
+    let now = Utc::now();
+    use scryer_domain::OpticalImport;
+    let row = |id: &str, owner: &str, library: Option<&str>| OpticalImport {
+        library_id: library.map(Into::into),
+        ..OpticalImport::navigating(
+            id.into(),
+            owner.into(),
+            "worker".into(),
+            format!("drive-{id}"),
+            now,
+        )
+    };
+    imports.optical_rows.lock().await.extend([
+        row("placed", &admin.id, Some(&movies)),
+        row("members-own", &member.id, None),
+        row("admins-own", &admin.id, None),
+    ]);
+
+    let read = |user: &User, id: &'static str| {
+        let app = f.app.clone();
+        let user = user.clone();
+        async move { app.optical_import(&user, id).await.map(|row| row.id) }
+    };
+    let listed = |user: &User| {
+        let app = f.app.clone();
+        let user = user.clone();
+        async move {
+            let page = app
+                .optical_imports(
+                    &user,
+                    None,
+                    None,
+                    &crate::optical::OpticalImportsFilter::default(),
+                )
+                .await
+                .expect("the user resolves imports in a library");
+            let mut ids: Vec<String> = page.items.into_iter().map(|row| row.id).collect();
+            ids.sort();
+            ids
+        }
+    };
+
+    assert_eq!(read(&member, "members-own").await.unwrap(), "members-own");
+    assert_eq!(read(&member, "placed").await.unwrap(), "placed");
+    let refused = read(&member, "admins-own").await.unwrap_err();
+    assert_eq!(
+        refused.reason(),
+        Some(crate::optical::refusal::IMPORT_NOT_FOUND),
+        "another user's unplaced import reads as no import at all"
+    );
+    assert!(read(&other, "members-own").await.is_err());
+    for id in ["placed", "members-own", "admins-own"] {
+        assert_eq!(read(&admin, id).await.unwrap(), id);
+    }
+
+    assert_eq!(listed(&member).await, ["members-own", "placed"]);
+    assert_eq!(listed(&other).await, ["placed"]);
+    assert_eq!(
+        listed(&admin).await,
+        ["admins-own", "members-own", "placed"]
     );
 }

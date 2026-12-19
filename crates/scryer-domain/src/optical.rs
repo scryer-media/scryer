@@ -210,6 +210,9 @@ pub struct OpticalImportListing {
     /// Started imports only in these libraries; an import not started yet
     /// is listed whatever this says. `None` lists every library.
     pub library_ids: Option<Vec<String>>,
+    /// An import with no library yet is listed only when this user started
+    /// it; every one when `None`, as for an administrator.
+    pub unplaced_owner: Option<String>,
     /// The import the page starts after: its creation time and id.
     pub after: Option<(DateTime<Utc>, String)>,
     pub limit: usize,
