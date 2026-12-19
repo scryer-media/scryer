@@ -138,13 +138,15 @@ export function TranscodeCompareDialog({
   }, [client, title]);
 
   const read = React.useCallback(async () => {
-    const { data } = await client
+    const { data, error } = await client
       .query<{ transcodeComparison?: TranscodeComparison | null }>(
         transcodeComparisonQuery,
         {},
         { requestPolicy: "network-only" },
       )
       .toPromise();
+    // A failed read is retried; only an answer says the comparison ended.
+    if (error) throw error;
     const found = data?.transcodeComparison ?? null;
     setComparison((last) =>
       // Only the comparison this dialog started is shown.
@@ -170,12 +172,16 @@ export function TranscodeCompareDialog({
         .toPromise(),
     [client],
   );
-  React.useEffect(
-    () => () => {
+  // Whether the dialog is still open, so a comparison whose start answers
+  // after it closed is stopped instead of shown.
+  const mounted = React.useRef(true);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       if (runningId.current) void stop(runningId.current);
-    },
-    [stop],
-  );
+    };
+  }, [stop]);
   const cancel = async () => {
     if (comparison?.state !== "RUNNING") return;
     const { error } = await stop(comparison.id);
@@ -220,6 +226,10 @@ export function TranscodeCompareDialog({
       if (error) throw error;
       const started = data?.startTranscodeComparison ?? null;
       if (!started) throw new Error("no comparison");
+      if (!mounted.current) {
+        void stop(started.id);
+        return;
+      }
       setComparison(started);
       poller.restart();
     } catch (error) {
