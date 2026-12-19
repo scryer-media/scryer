@@ -527,9 +527,11 @@ impl AppUseCase {
 
     /// Bytes of a key file a worker was handed, for its fetch. The link
     /// already checked that this worker was told of the file and that the
-    /// range lies within it.
+    /// range lies within it; a worker Scryer reads no disc on now, or every
+    /// worker while disc reading is off, is refused whatever it was told.
     pub async fn read_optical_key_file(
         &self,
+        worker_id: &str,
         id: &str,
         offset: u64,
         length: u64,

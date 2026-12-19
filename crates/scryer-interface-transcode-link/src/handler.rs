@@ -481,6 +481,8 @@ impl LinkHandler {
     /// worker reports drives or was handed some before.
     async fn offer_key_files(&self, id: ConnectionId) {
         if !self.registry.may_hold_key_files(id) {
+            // A grant an earlier connection left goes with it.
+            self.registry.forget_key_files(self.jobs.leases(), id);
             return;
         }
         match self.app.optical_key_file_offer().await {
@@ -518,7 +520,11 @@ impl LinkHandler {
                 Err(error) => Err(error),
             },
             Authorized::KeyFile { id, offset, length } => {
-                match self.app.read_optical_key_file(&id, offset, length).await {
+                match self
+                    .app
+                    .read_optical_key_file(worker_id, &id, offset, length)
+                    .await
+                {
                     Ok(data) => {
                         let crc = scryer_transcode_link::crc64(&data);
                         return with_body(&mut respond, crc, Bytes::from(data)).await;

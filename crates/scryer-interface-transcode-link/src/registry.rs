@@ -382,6 +382,44 @@ impl Registry {
         }
     }
 
+    /// Withdraw the key files the link lets connection `id`'s worker fetch,
+    /// when no other open connection of that worker reads discs. Nothing is
+    /// sent: the worker reports no drives and holds none.
+    pub fn forget_key_files(
+        &self,
+        leases: &scryer_transcode_link::accept::Leases,
+        id: ConnectionId,
+    ) {
+        let mut inner = self.lock();
+        let Some(worker) = inner
+            .connections
+            .get(&id)
+            .map(|conn| conn.worker_id.clone())
+        else {
+            return;
+        };
+        let reads_elsewhere = inner.connections.iter().any(|(other, conn)| {
+            *other != id
+                && conn.worker_id == worker
+                && conn
+                    .control
+                    .as_ref()
+                    .is_some_and(|control| !control.is_closed())
+                && conn
+                    .key_files
+                    .as_ref()
+                    .is_some_and(|files| !files.is_empty())
+        });
+        if reads_elsewhere {
+            return;
+        }
+        let _ = leases.announce_key_files(&worker, Vec::new());
+        if let Some(conn) = inner.connections.get_mut(&id) {
+            conn.key_files = Some(Vec::new());
+            conn.held_keys.clear();
+        }
+    }
+
     /// Whether connection `id` reports drives or was handed key files.
     pub fn may_hold_key_files(&self, id: ConnectionId) -> bool {
         self.lock().connections.get(&id).is_some_and(|conn| {
@@ -1244,5 +1282,61 @@ mod tests {
                 .all(|(_, ids)| ids.is_empty())
         );
         assert!(registry.may_hold_key_files(1));
+    }
+
+    /// A worker handed key files that comes back reporting no drives can
+    /// no longer fetch them: its new connection withdraws the grant.
+    #[test]
+    fn a_worker_back_without_drives_loses_its_key_file_grant() {
+        use scryer_transcode_link::api::Route;
+        use scryer_transcode_link::keys::KeyFile;
+        use std::collections::BTreeSet;
+
+        let registry = Registry::default();
+        let leases = scryer_transcode_link::accept::Leases::default();
+        let now = Utc::now();
+        registry.remember("fp-reader", known("reader"));
+        let connect = |id, drives: bool| {
+            registry
+                .open(id, "fp-reader", Closer::default(), now)
+                .unwrap();
+            let (sender, pushes) = mpsc::channel(8);
+            registry.set_control(id, sender);
+            let optical = drives.then(|| scryer_transcode_link::checkin::Optical {
+                contract: scryer_transcode_link::checkin::OPTICAL_CONTRACT,
+                readers: vec![],
+                drives: vec![],
+            });
+            registry.note_optical(id, false, optical);
+            pushes
+        };
+        let fetch = || {
+            leases.authorize(
+                "reader",
+                Route::KeyFile {
+                    id: "k1".into(),
+                    offset: 0,
+                    length: 4,
+                },
+            )
+        };
+        let first = connect(1, true);
+        let file = KeyFile::new("k1", b"synthetic key bytes");
+        registry.announce_key_files(&leases, std::slice::from_ref(&file), &BTreeSet::new(), None);
+        assert!(fetch().is_ok());
+        drop(first);
+        registry.close(1);
+
+        let mut second = connect(2, false);
+        assert!(!registry.may_hold_key_files(2));
+        registry.forget_key_files(&leases, 2);
+        assert!(fetch().is_err(), "the earlier grant is gone");
+        assert!(second.try_recv().is_err(), "nothing is pushed");
+        assert!(
+            registry
+                .held_key_files()
+                .iter()
+                .all(|(_, ids)| ids.is_empty())
+        );
     }
 }
