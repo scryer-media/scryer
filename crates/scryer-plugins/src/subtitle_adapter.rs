@@ -350,24 +350,7 @@ impl SubtitleProviderClient for WasmSubtitleClient {
                 self.provider_name
             )));
         }
-        if request.size_bytes > GENERATOR_MAX_INPUT_SIZE_BYTES {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::PLUGIN_SUBTITLE_INPUT_TOO_LARGE,
-                format!(
-                    "subtitle generator input exceeds size limit ({} > {})",
-                    request.size_bytes, GENERATOR_MAX_INPUT_SIZE_BYTES
-                ),
-            ));
-        }
-        if request.duration_seconds > GENERATOR_MAX_DURATION_SECONDS {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::PLUGIN_SUBTITLE_INPUT_TOO_LONG,
-                format!(
-                    "subtitle generator input exceeds duration limit ({} > {})",
-                    request.duration_seconds, GENERATOR_MAX_DURATION_SECONDS
-                ),
-            ));
-        }
+        check_generator_input_bounds(request)?;
 
         let guest_input_path = guest_input_path(&request.input_path)?;
         let image = match &request.image {
@@ -1172,6 +1155,32 @@ fn generator_input_root(request: &SubtitleGenerationInput) -> AppResult<&Path> {
     })
 }
 
+/// Refuses a generator input over the host's bounds. The duration bound is
+/// for generators that decode a whole media file; an image subtitle stream is
+/// bounded by its staged size alone, since a long film's subtitle track is
+/// still a small stream.
+fn check_generator_input_bounds(request: &SubtitleGenerationInput) -> AppResult<()> {
+    if request.size_bytes > GENERATOR_MAX_INPUT_SIZE_BYTES {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::PLUGIN_SUBTITLE_INPUT_TOO_LARGE,
+            format!(
+                "subtitle generator input exceeds size limit ({} > {})",
+                request.size_bytes, GENERATOR_MAX_INPUT_SIZE_BYTES
+            ),
+        ));
+    }
+    if request.image.is_none() && request.duration_seconds > GENERATOR_MAX_DURATION_SECONDS {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::PLUGIN_SUBTITLE_INPUT_TOO_LONG,
+            format!(
+                "subtitle generator input exceeds duration limit ({} > {})",
+                request.duration_seconds, GENERATOR_MAX_DURATION_SECONDS
+            ),
+        ));
+    }
+    Ok(())
+}
+
 fn guest_input_path(input_path: &Path) -> AppResult<PathBuf> {
     // The SDK field is a `PathBuf`, but its contents are the guest's
     // `/`-separated spelling, never a host join.
@@ -1223,6 +1232,30 @@ mod tests {
         assert_eq!(
             generator_input_root(&request).expect("input root"),
             scratch.as_path()
+        );
+    }
+
+    #[test]
+    fn a_long_film_does_not_bound_its_staged_image_stream() {
+        let scratch = std::env::temp_dir().join("synthetic-generate-scratch");
+        let mut staged = generation_input(scratch.join("stream.sup"), true);
+        staged.duration_seconds = GENERATOR_MAX_DURATION_SECONDS + 1;
+        assert!(check_generator_input_bounds(&staged).is_ok());
+        staged.size_bytes = GENERATOR_MAX_INPUT_SIZE_BYTES + 1;
+        assert_eq!(
+            check_generator_input_bounds(&staged)
+                .expect_err("an oversized stream is refused")
+                .validation_reason(),
+            Some(crate::error_reasons::PLUGIN_SUBTITLE_INPUT_TOO_LARGE)
+        );
+
+        let mut media = generation_input(scratch.join("synthetic-feature.mkv"), false);
+        media.duration_seconds = GENERATOR_MAX_DURATION_SECONDS + 1;
+        assert_eq!(
+            check_generator_input_bounds(&media)
+                .expect_err("an overlong media file is refused")
+                .validation_reason(),
+            Some(crate::error_reasons::PLUGIN_SUBTITLE_INPUT_TOO_LONG)
         );
     }
 

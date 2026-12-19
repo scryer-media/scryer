@@ -328,6 +328,15 @@ struct StubSearchControl {
     /// When set, a sync plugin is installed and re-times every subtitle to
     /// these bytes, 1.5 s earlier.
     sync_rewrite: Arc<std::sync::Mutex<Option<Vec<u8>>>>,
+    /// When set, an image subtitle generator is installed that answers these
+    /// bytes, as SRT, for any staged stream.
+    generator_output: Arc<std::sync::Mutex<Option<Vec<u8>>>>,
+    /// When set, a cleanup plugin is installed that answers these bytes.
+    cleanup_output: Arc<std::sync::Mutex<Option<Vec<u8>>>>,
+    /// The staged stream of every generate call, and where it was staged.
+    generated_from: Arc<std::sync::Mutex<Vec<(std::path::PathBuf, Vec<u8>)>>>,
+    /// The content of every cleanup call.
+    cleaned: Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
 }
 
 impl StubSearchControl {
@@ -463,7 +472,118 @@ impl crate::ports::SubtitleSyncClient for StubSyncClient {
     }
 }
 
+/// A generator and cleanup plugin that answers what the control holds.
+struct StubGeneratorClient {
+    control: StubSearchControl,
+}
+
+#[async_trait]
+impl crate::SubtitleProviderClient for StubGeneratorClient {
+    async fn search(
+        &self,
+        _query: &SubtitleQuery,
+    ) -> AppResult<Vec<crate::subtitles::SubtitleMatch>> {
+        Err(AppError::Repository("a generator does not search".into()))
+    }
+
+    async fn download(&self, _provider_file_id: &str) -> AppResult<SubtitleFile> {
+        Err(AppError::Repository("a generator does not download".into()))
+    }
+
+    async fn validate_connection(&self) -> AppResult<crate::SubtitleProviderValidationResult> {
+        Err(AppError::Repository("a generator has no connection".into()))
+    }
+
+    async fn generate(&self, request: &crate::SubtitleGenerationInput) -> AppResult<SubtitleFile> {
+        let staged = std::fs::read(&request.input_path).expect("the staged stream is readable");
+        self.control
+            .generated_from
+            .lock()
+            .unwrap()
+            .push((request.input_path.clone(), staged));
+        let content = self
+            .control
+            .generator_output
+            .lock()
+            .unwrap()
+            .clone()
+            .expect("generator output");
+        Ok(SubtitleFile {
+            content,
+            format: "srt".to_string(),
+            filename: None,
+            content_type: None,
+        })
+    }
+
+    async fn cleanup(
+        &self,
+        request: &crate::SubtitleCleanupInput,
+    ) -> AppResult<crate::SubtitleCleanupOutput> {
+        self.control
+            .cleaned
+            .lock()
+            .unwrap()
+            .push(request.content.clone());
+        let content = self
+            .control
+            .cleanup_output
+            .lock()
+            .unwrap()
+            .clone()
+            .expect("cleanup output");
+        if content == CLEANUP_FAILS {
+            return Err(AppError::Repository("the cleanup plugin trapped".into()));
+        }
+        Ok(crate::SubtitleCleanupOutput {
+            content,
+            format: request.format.clone(),
+            changes: 1,
+        })
+    }
+
+    fn name(&self) -> &str {
+        STUB_OCR_TYPE
+    }
+}
+
+const STUB_OCR_TYPE: &str = "stub-ocr";
+
 impl crate::SubtitlePluginProvider for StubSubtitlePluginProvider {
+    fn image_subtitle_generators(&self) -> Vec<crate::ImageSubtitleGenerator> {
+        use crate::subtitles::image_input::ImageSubtitleCodec;
+        if self.control.generator_output.lock().unwrap().is_none() {
+            return Vec::new();
+        }
+        vec![crate::ImageSubtitleGenerator {
+            provider_type: STUB_OCR_TYPE.to_string(),
+            codecs: vec![ImageSubtitleCodec::Pgs, ImageSubtitleCodec::Vobsub],
+            languages: Vec::new(),
+        }]
+    }
+
+    fn generator_client(
+        &self,
+        provider_type: &str,
+    ) -> Option<Arc<dyn crate::SubtitleProviderClient>> {
+        (provider_type == STUB_OCR_TYPE && self.control.generator_output.lock().unwrap().is_some())
+            .then(|| {
+                Arc::new(StubGeneratorClient {
+                    control: self.control.clone(),
+                }) as Arc<dyn crate::SubtitleProviderClient>
+            })
+    }
+
+    fn text_cleanup_client(
+        &self,
+        _language: &str,
+    ) -> Option<Arc<dyn crate::SubtitleProviderClient>> {
+        self.control.cleanup_output.lock().unwrap().as_ref()?;
+        Some(Arc::new(StubGeneratorClient {
+            control: self.control.clone(),
+        }))
+    }
+
     fn client_for_config(
         &self,
         _config: &SubtitleProviderConfig,
@@ -4268,4 +4388,304 @@ async fn an_apply_that_would_write_something_other_than_the_preview_is_refused()
     assert!(recycled_files(fixture._tempdir.path()).is_empty());
     assert!(fixture.subtitle_downloads.adjusted.lock().await.is_empty());
     assert_neighbours_kept(&neighbours);
+}
+
+/// A minimal PGS stream: one segment header and an empty end segment.
+const SYNTHETIC_SUP: &[u8] = b"PG\0\0\0\0\0\0\0\0\x80\0\0";
+const RECOGNISED_SRT: &[u8] = b"1\n00:00:01,000 --> 00:00:02,000\n| know.\n";
+/// Cleanup output that makes the stub cleanup call fail.
+const CLEANUP_FAILS: &[u8] = b"fail";
+const CLEANED_SRT: &[u8] = b"1\n00:00:01,000 --> 00:00:02,000\nI know.\n";
+
+/// The movie's video, with a `.sup` file beside it and a generator installed.
+async fn seed_image_subtitle() -> (SubtitleFixture, std::path::PathBuf, std::path::PathBuf) {
+    let fixture = seed_fixture(true, StubProviders::Ready).await;
+    let media_file = fixture
+        .app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_id(&fixture.movie_media_file_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let video = std::path::PathBuf::from(&media_file.file_path);
+    let sup = video.with_extension("sup");
+    std::fs::write(&sup, SYNTHETIC_SUP).unwrap();
+    *fixture.search_control.generator_output.lock().unwrap() = Some(RECOGNISED_SRT.to_vec());
+    (fixture, video, sup)
+}
+
+fn sup_source(sup: &std::path::Path) -> String {
+    format!("sup:{}", sup.file_name().unwrap().to_str().unwrap())
+}
+
+#[tokio::test]
+async fn a_generated_subtitle_is_cleaned_saved_beside_the_video_and_recorded() {
+    let (fixture, video, sup) = seed_image_subtitle().await;
+    *fixture.search_control.cleanup_output.lock().unwrap() = Some(CLEANED_SRT.to_vec());
+    let neighbours = vec![
+        (sup.clone(), SYNTHETIC_SUP.to_vec()),
+        (video.clone(), std::fs::read(&video).unwrap()),
+        (video.with_extension("eng.srt"), b"subtitle".to_vec()),
+    ];
+
+    let sources = fixture
+        .app
+        .image_subtitle_sources(&fixture.admin, &fixture.movie_media_file_id)
+        .await
+        .expect("sources");
+    assert_eq!(sources.len(), 1);
+    assert_eq!(sources[0].source_id, sup_source(&sup));
+    assert!(sources[0].generator_available);
+
+    let mut events = fixture.app.runtime.jobs.job_run_tracker.subscribe();
+    let accepted = fixture
+        .app
+        .start_subtitle_generation(
+            &fixture.admin,
+            &fixture.movie_media_file_id,
+            &sup_source(&sup),
+            Some("fra".to_string()),
+        )
+        .await
+        .expect("accepted");
+    let run = wait_subtitle_batch(&mut events, &accepted.id).await;
+    assert_eq!(run.activity.outcome_reason, None, "{run:?}");
+
+    let dest = video.with_extension("fra.srt");
+    assert_eq!(
+        std::fs::read(&dest).expect("generated subtitle"),
+        CLEANED_SRT
+    );
+    let rows = fixture.subtitle_downloads.rows.lock().await;
+    let record = rows
+        .iter()
+        .find(|row| row.file_path == dest.to_string_lossy())
+        .expect("recorded");
+    assert_eq!(record.source_kind, ExternalSubtitleSourceKind::Generated);
+    assert_eq!(record.language, "fra");
+    assert_eq!(record.provider.as_deref(), Some(STUB_OCR_TYPE));
+    drop(rows);
+
+    // The generator read a private copy, which is gone; cleanup saw its text.
+    let generated_from = fixture
+        .search_control
+        .generated_from
+        .lock()
+        .unwrap()
+        .clone();
+    assert_eq!(generated_from.len(), 1);
+    assert_eq!(generated_from[0].1, SYNTHETIC_SUP);
+    assert!(!generated_from[0].0.starts_with(video.parent().unwrap()));
+    assert!(!generated_from[0].0.exists());
+    assert_eq!(
+        *fixture.search_control.cleaned.lock().unwrap(),
+        vec![RECOGNISED_SRT.to_vec()]
+    );
+    assert_neighbours_kept(&neighbours);
+}
+
+#[tokio::test]
+async fn a_cleanup_that_fails_or_answers_nothing_keeps_the_recognised_text() {
+    for cleanup in [CLEANUP_FAILS.to_vec(), Vec::new()] {
+        let (fixture, video, sup) = seed_image_subtitle().await;
+        *fixture.search_control.cleanup_output.lock().unwrap() = Some(cleanup);
+
+        let mut events = fixture.app.runtime.jobs.job_run_tracker.subscribe();
+        let accepted = fixture
+            .app
+            .start_subtitle_generation(
+                &fixture.admin,
+                &fixture.movie_media_file_id,
+                &sup_source(&sup),
+                Some("fra".to_string()),
+            )
+            .await
+            .expect("accepted");
+        let run = wait_subtitle_batch(&mut events, &accepted.id).await;
+        assert_eq!(run.activity.outcome_reason, None, "{run:?}");
+        assert_eq!(
+            std::fs::read(video.with_extension("fra.srt")).expect("generated subtitle"),
+            RECOGNISED_SRT
+        );
+        assert_eq!(fixture.search_control.cleaned.lock().unwrap().len(), 1);
+    }
+}
+
+#[tokio::test]
+async fn generation_onto_a_recorded_subtitle_is_refused_before_any_work() {
+    let (fixture, video, sup) = seed_image_subtitle().await;
+    let error = fixture
+        .app
+        .start_subtitle_generation(
+            &fixture.admin,
+            &fixture.movie_media_file_id,
+            &sup_source(&sup),
+            Some("eng".to_string()),
+        )
+        .await
+        .expect_err("the English subtitle is already recorded");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::subtitles::GENERATE_DESTINATION_TAKEN)
+    );
+    assert!(
+        fixture
+            .search_control
+            .generated_from
+            .lock()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        std::fs::read(video.with_extension("eng.srt")).unwrap(),
+        b"subtitle"
+    );
+}
+
+#[tokio::test]
+async fn generation_never_replaces_a_file_scryer_does_not_record() {
+    let (fixture, video, sup) = seed_image_subtitle().await;
+    let dest = video.with_extension("fra.srt");
+    std::fs::write(&dest, b"the operator's own subtitle").unwrap();
+
+    let mut events = fixture.app.runtime.jobs.job_run_tracker.subscribe();
+    let accepted = fixture
+        .app
+        .start_subtitle_generation(
+            &fixture.admin,
+            &fixture.movie_media_file_id,
+            &sup_source(&sup),
+            Some("fra".to_string()),
+        )
+        .await
+        .expect("accepted");
+    let run = wait_subtitle_batch(&mut events, &accepted.id).await;
+    assert_eq!(
+        run.activity.outcome_reason.as_deref(),
+        Some(crate::error_reasons::subtitles::GENERATE_DESTINATION_TAKEN)
+    );
+    assert_eq!(
+        std::fs::read(&dest).unwrap(),
+        b"the operator's own subtitle"
+    );
+    let rows = fixture.subtitle_downloads.rows.lock().await;
+    assert!(
+        rows.iter()
+            .all(|row| row.file_path != dest.to_string_lossy())
+    );
+}
+
+#[tokio::test]
+async fn a_generated_subtitle_that_cannot_be_recorded_is_removed_and_nothing_else() {
+    let (fixture, video, sup) = seed_image_subtitle().await;
+    let neighbours = vec![
+        (sup.clone(), SYNTHETIC_SUP.to_vec()),
+        (video.clone(), std::fs::read(&video).unwrap()),
+        (video.with_extension("eng.srt"), b"subtitle".to_vec()),
+    ];
+    fixture
+        .subtitle_downloads
+        .fail_insert
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+
+    let mut events = fixture.app.runtime.jobs.job_run_tracker.subscribe();
+    let accepted = fixture
+        .app
+        .start_subtitle_generation(
+            &fixture.admin,
+            &fixture.movie_media_file_id,
+            &sup_source(&sup),
+            Some("fra".to_string()),
+        )
+        .await
+        .expect("accepted");
+    let run = wait_subtitle_batch(&mut events, &accepted.id).await;
+    assert_eq!(
+        run.activity.outcome_reason.as_deref(),
+        Some(crate::error_reasons::subtitles::GENERATE_NOT_RECORDED)
+    );
+    assert!(!video.with_extension("fra.srt").exists());
+    assert_neighbours_kept(&neighbours);
+    assert!(recycled_files(fixture._tempdir.path()).is_empty());
+}
+
+#[tokio::test]
+async fn generation_requires_manage_subtitles_and_an_installed_generator() {
+    let (fixture, _video, sup) = seed_image_subtitle().await;
+    let viewer = viewer_for(&fixture.movie_library_id);
+    assert_unauthorized(
+        fixture
+            .app
+            .start_subtitle_generation(
+                &viewer,
+                &fixture.movie_media_file_id,
+                &sup_source(&sup),
+                Some("fra".to_string()),
+            )
+            .await,
+        "a viewer starting generation",
+    );
+    assert_unauthorized(
+        fixture
+            .app
+            .image_subtitle_sources(&viewer, &fixture.movie_media_file_id)
+            .await,
+        "a viewer listing image subtitles",
+    );
+
+    for (source, language, reason) in [
+        (
+            "sup:Another Film.sup".to_string(),
+            Some("fra"),
+            crate::error_reasons::subtitles::GENERATE_SOURCE_INVALID,
+        ),
+        (
+            "sup:../Lumen Drift.sup".to_string(),
+            Some("fra"),
+            crate::error_reasons::subtitles::GENERATE_SOURCE_INVALID,
+        ),
+        (
+            sup_source(&sup),
+            None,
+            crate::error_reasons::subtitles::GENERATE_LANGUAGE_REQUIRED,
+        ),
+    ] {
+        let error = fixture
+            .app
+            .start_subtitle_generation(
+                &fixture.admin,
+                &fixture.movie_media_file_id,
+                &source,
+                language.map(str::to_string),
+            )
+            .await
+            .expect_err("refused");
+        assert_eq!(error.validation_reason(), Some(reason), "{source}");
+    }
+
+    *fixture.search_control.generator_output.lock().unwrap() = None;
+    let error = fixture
+        .app
+        .start_subtitle_generation(
+            &fixture.admin,
+            &fixture.movie_media_file_id,
+            &sup_source(&sup),
+            Some("fra".to_string()),
+        )
+        .await
+        .expect_err("no generator");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::subtitles::GENERATE_GENERATOR_UNAVAILABLE)
+    );
+    assert!(
+        fixture
+            .search_control
+            .generated_from
+            .lock()
+            .unwrap()
+            .is_empty()
+    );
 }

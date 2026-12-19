@@ -273,6 +273,8 @@ impl AppUseCase {
                     "choose the subtitle's language",
                 )
             })?;
+        self.refuse_recorded_destination(&media_file, &resolved, &language)
+            .await?;
         let generator = self
             .image_generators()
             .into_iter()
@@ -379,6 +381,41 @@ impl AppUseCase {
         Ok(accepted)
     }
 
+    /// Refuses, before any work, a generation whose result would land on a
+    /// subtitle Scryer already records for the file. Every generator writes
+    /// SRT today, so that is the name checked; the write itself still never
+    /// replaces a file, whatever is on disk.
+    async fn refuse_recorded_destination(
+        &self,
+        media_file: &TitleMediaFile,
+        resolved: &ResolvedSource,
+        language: &str,
+    ) -> AppResult<()> {
+        let dest = build_subtitle_path(
+            &stored_path_to_path_buf(&media_file.file_path),
+            language,
+            "srt",
+            resolved.forced,
+            resolved.hearing_impaired,
+        );
+        let recorded = self
+            .services
+            .workflow
+            .subtitle_downloads
+            .list_for_media_file(&media_file.id)
+            .await?;
+        if recorded
+            .iter()
+            .any(|record| stored_path_to_path_buf(&record.file_path) == dest)
+        {
+            return Err(AppError::validation_refused(
+                reasons::GENERATE_DESTINATION_TAKEN,
+                format!("a file already exists at {}", dest.display()),
+            ));
+        }
+        Ok(())
+    }
+
     fn image_generators(&self) -> Vec<crate::ImageSubtitleGenerator> {
         self.services
             .integrations
@@ -412,6 +449,9 @@ impl AppUseCase {
                     source: ImageSubtitleSource::Embedded {
                         video,
                         ordinal: *ordinal,
+                        expected_bytes: u64::try_from(media_file.size_bytes)
+                            .ok()
+                            .filter(|bytes| *bytes > 0),
                     },
                     codec,
                     language: stream.language.clone(),
@@ -507,6 +547,12 @@ impl AppUseCase {
         let staged = tokio::task::spawn_blocking(move || stage_image_input_blocking(&source))
             .await
             .map_err(|error| AppError::Repository(error.to_string()))??;
+        // The track was chosen from the catalog; what was read must be it.
+        if staged.codec != resolved.codec {
+            return Err(source_invalid(
+                "the video's tracks are not as they were last scanned; scan it again",
+            ));
+        }
         let input = SubtitleGenerationInput {
             media_kind: if media_file.episode_id.is_some() {
                 "episode".to_string()
@@ -541,16 +587,37 @@ impl AppUseCase {
         // Recognised text always goes through the cleanup rules for its
         // language, when a plugin has them.
         if let Some(cleaner) = provider.text_cleanup_client(language) {
-            let cleaned = cleaner
+            // Recognition is the long part and its text is usable as it is,
+            // so a cleanup that fails does not throw it away: the subtitle
+            // is saved uncleaned and can be cleaned later.
+            match cleaner
                 .cleanup(&SubtitleCleanupInput {
-                    content,
+                    content: content.clone(),
                     format: format.clone(),
                     language: language.to_string(),
                     source: SubtitleCleanupOrigin::Ocr,
                 })
-                .await?;
-            content = cleaned.content;
-            format = cleaned.format.trim().to_ascii_lowercase();
+                .await
+            {
+                Ok(cleaned)
+                    if !cleaned.content.is_empty()
+                        && cleaned.format.trim().eq_ignore_ascii_case(&format) =>
+                {
+                    content = cleaned.content;
+                }
+                Ok(cleaned) => tracing::warn!(
+                    media_file_id = media_file.id.as_str(),
+                    cleaner = cleaner.name(),
+                    format = cleaned.format.as_str(),
+                    "subtitle cleanup answered nothing usable; saving the recognised text as it is"
+                ),
+                Err(error) => tracing::warn!(
+                    media_file_id = media_file.id.as_str(),
+                    cleaner = cleaner.name(),
+                    error = %error,
+                    "subtitle cleanup failed; saving the recognised text as it is"
+                ),
+            }
         }
         if content.is_empty() {
             return Err(AppError::validation_refused(

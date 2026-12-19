@@ -27,6 +27,11 @@ use scryer_plugin_sdk::PluginResource;
 /// The most redirects followed for one resource.
 pub const MAX_REDIRECTS: usize = 5;
 
+/// How long a fetch may go without an answer or another piece of the body
+/// before it is given up. Only one fetch runs at a time, so a server that
+/// stops sending must not hold the others up for good.
+pub const FETCH_STALL: std::time::Duration = std::time::Duration::from_secs(120);
+
 /// Bytes gathered before they are handed to the writer thread.
 const WRITE_BATCH: usize = 1 << 20;
 
@@ -188,7 +193,16 @@ impl ResourceCache {
         if self.cached_and_valid(&path, resource).await? {
             return Ok(path);
         }
-        fetch_into(&path, resource, transport).await?;
+        if !fetch_into(&path, resource, transport).await? {
+            // Another process stored a file under this name first. It is
+            // trusted only once it has been read and checked like any other.
+            if !self.cached_and_valid(&path, resource).await? {
+                return Err(ResourceError::Storage(
+                    "another writer left a different file in the cache".to_string(),
+                ));
+            }
+            return Ok(path);
+        }
         self.verified
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -259,16 +273,27 @@ impl ResourceCache {
     }
 }
 
-/// Fetches `resource` to `dest` as the module documentation says.
+fn stalled() -> ResourceError {
+    ResourceError::Transport(format!(
+        "the server sent nothing for {} seconds",
+        FETCH_STALL.as_secs()
+    ))
+}
+
+/// Fetches `resource` to `dest` as the module documentation says. `false`
+/// when the body was good but another writer had already stored the name.
 async fn fetch_into(
     dest: &Path,
     resource: &PluginResource,
     transport: &dyn ResourceTransport,
-) -> Result<(), ResourceError> {
+) -> Result<bool, ResourceError> {
     let mut url = parse_https(&resource.url)?;
     let mut redirects = 0usize;
     let mut body = loop {
-        match transport.get(&url).await? {
+        let hop = tokio::time::timeout(FETCH_STALL, transport.get(&url))
+            .await
+            .map_err(|_| stalled())??;
+        match hop {
             Hop::Body(body) => break body,
             Hop::Status(status) => return Err(ResourceError::Status(status)),
             Hop::Redirect(location) => {
@@ -292,7 +317,10 @@ async fn fetch_into(
     let mut hasher = blake3::Hasher::new();
     let mut received = 0u64;
     let mut batch = Vec::with_capacity(WRITE_BATCH);
-    while let Some(chunk) = body.next_chunk().await? {
+    while let Some(chunk) = tokio::time::timeout(FETCH_STALL, body.next_chunk())
+        .await
+        .map_err(|_| stalled())??
+    {
         received = received.saturating_add(chunk.len() as u64);
         if received > resource.size_bytes {
             return Err(ResourceError::SizeMismatch);
@@ -313,12 +341,11 @@ async fn fetch_into(
         staged = write_batch(staged, batch).await?;
     }
     match staged.commit(Replace::Never).await {
-        Ok(_) => Ok(()),
-        // Another process stored the same content first.
+        Ok(_) => Ok(true),
         Err(error)
             if error.reason() == scryer_application::disk::reason::DISK_DESTINATION_EXISTS =>
         {
-            Ok(())
+            Ok(false)
         }
         Err(error) => Err(ResourceError::Storage(error.to_string())),
     }
@@ -370,6 +397,22 @@ mod tests {
     enum Answer {
         Redirect(&'static str),
         Body(Vec<u8>),
+        /// Sends these bytes, then never another piece.
+        Stalls(Vec<u8>),
+        /// Never answers the request.
+        Silent,
+    }
+
+    struct ThenSilence(Option<Vec<u8>>);
+
+    #[async_trait]
+    impl BodyChunks for ThenSilence {
+        async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, ResourceError> {
+            match self.0.take() {
+                Some(bytes) => Ok(Some(bytes)),
+                None => std::future::pending().await,
+            }
+        }
     }
 
     #[derive(Default)]
@@ -388,6 +431,10 @@ mod tests {
                     let chunks = bytes.chunks(7).map(<[u8]>::to_vec).collect();
                     Hop::Body(Box::new(Chunks(chunks)))
                 }
+                Some(Answer::Stalls(bytes)) => {
+                    Hop::Body(Box::new(ThenSilence(Some(bytes.clone()))))
+                }
+                Some(Answer::Silent) => std::future::pending().await,
                 None => Hop::Status(404),
             })
         }
@@ -447,6 +494,48 @@ mod tests {
         assert_eq!(fake.calls.load(Ordering::SeqCst), 2);
         // Only the resource itself is left in its directory.
         assert_eq!(listing(path.parent().unwrap()), vec!["eng.traineddata"]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_server_that_stops_sending_is_given_up_and_leaves_nothing_behind() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = ResourceCache::new(root.path());
+        let mut fake = Fake::default();
+        fake.answers
+            .insert("https://m.example/silent".into(), Answer::Silent);
+        fake.answers.insert(
+            "https://m.example/stalls".into(),
+            Answer::Stalls(CONTENT[..7].to_vec()),
+        );
+        for url in ["https://m.example/silent", "https://m.example/stalls"] {
+            let error = cache
+                .ensure("ocr-tesseract", &declared(url, CONTENT), &fake)
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(error, ResourceError::Transport(_)),
+                "{url}: {error}"
+            );
+        }
+        let dir = cache
+            .plugin_dir("ocr-tesseract")
+            .join(blake3::hash(CONTENT).to_hex().as_str());
+        assert_eq!(listing(&dir), Vec::<String>::new());
+
+        // The cache is not left locked: a good server is fetched afterwards.
+        fake.answers.insert(
+            "https://m.example/good".into(),
+            Answer::Body(CONTENT.to_vec()),
+        );
+        let path = cache
+            .ensure(
+                "ocr-tesseract",
+                &declared("https://m.example/good", CONTENT),
+                &fake,
+            )
+            .await
+            .unwrap();
+        assert_eq!(std::fs::read(path).unwrap(), CONTENT);
     }
 
     #[tokio::test]
