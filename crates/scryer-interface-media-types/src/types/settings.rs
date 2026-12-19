@@ -84,6 +84,29 @@ pub enum SubtitleMissingStateValue {
     NothingFound,
 }
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Where a file missing a subtitle stands with image subtitle OCR.
+pub enum SubtitleOcrStateValue {
+    /// The file just arrived; OCR makes its subtitles now.
+    Immediate,
+    /// The nightly OCR run makes its subtitles.
+    Backlog,
+    /// OCR could not make its subtitles; providers are searched instead.
+    Failed,
+}
+
+impl From<scryer_application::subtitles::missing::SubtitleOcrState> for SubtitleOcrStateValue {
+    fn from(state: scryer_application::subtitles::missing::SubtitleOcrState) -> Self {
+        use scryer_application::subtitles::missing::SubtitleOcrState;
+        match state {
+            SubtitleOcrState::Immediate => Self::Immediate,
+            SubtitleOcrState::Backlog => Self::Backlog,
+            SubtitleOcrState::Failed => Self::Failed,
+        }
+    }
+}
+
 #[derive(SimpleObject, Clone)]
 /// A monitored media file that misses a wanted subtitle language.
 pub struct SubtitleMissingFilePayload {
@@ -105,6 +128,11 @@ pub struct SubtitleMissingFilePayload {
     pub state: SubtitleMissingStateValue,
     /// When the automatic search next looks for the file, while it waits.
     pub next_search_at: Option<DateTime<Utc>>,
+    /// Where the file stands with image subtitle OCR; null when OCR does not
+    /// serve it.
+    pub ocr_state: Option<SubtitleOcrStateValue>,
+    /// Why OCR failed, as a stable reason code, when it did.
+    pub ocr_failure_reason: Option<String>,
 }
 
 #[derive(SimpleObject, Clone)]

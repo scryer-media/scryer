@@ -1110,6 +1110,23 @@ impl SettingsQueries {
         Ok(from_subtitle_settings(settings))
     }
 
+    /// The installed plugins that make text subtitles from image subtitles.
+    async fn subtitle_ocr_generators(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<SubtitleOcrGeneratorPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let generators = app
+            .list_subtitle_ocr_generators(&actor)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(generators
+            .into_iter()
+            .map(SubtitleOcrGeneratorPayload::from_app)
+            .collect())
+    }
+
     /// Returns acquisition thresholds and polling settings for the authenticated actor.
     async fn acquisition_settings(
         &self,
@@ -1929,6 +1946,8 @@ impl SettingsQueries {
                         SubtitleMissingStateValue::SearchDue
                     },
                     next_search_at: waiting.then_some(row.due_at),
+                    ocr_state: row.ocr_state.map(Into::into),
+                    ocr_failure_reason: row.ocr_failure_reason,
                 }
             })
             .collect();

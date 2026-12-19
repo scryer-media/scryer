@@ -978,6 +978,22 @@ type AppliedSubtitlePayload {
 }
 
 """
+A cleanup to put in place of an external subtitle. The old file goes to
+the recycle bin; with the bin off nothing is changed.
+"""
+input ApplySubtitleCleanupInput {
+	"""
+	External subtitle to clean.
+	"""
+	externalSubtitleId: ID!
+	"""
+	`contentHash` of the cleanup preview this applies. The apply is
+	refused when the cleanup would now give anything else.
+	"""
+	previewedContentHash: String!
+}
+
+"""
 A previewed re-sync to put in place.
 """
 input ApplySubtitleResyncInput {
@@ -9679,7 +9695,13 @@ input IgnoreTrackedDownloadInput {
 An image subtitle codec.
 """
 enum ImageSubtitleCodecValue {
+	"""
+	Blu-ray presentation graphics (PGS, `.sup`).
+	"""
 	PGS
+	"""
+	DVD subpictures (VobSub, `.idx` and `.sub`).
+	"""
 	VOBSUB
 }
 
@@ -9709,7 +9731,13 @@ type ImageSubtitleSourcePayload {
 	Names the source to `startSubtitleGeneration`.
 	"""
 	sourceId: String!
+	"""
+	Whether the subtitle is a track of the file or a sidecar beside it.
+	"""
 	kind: ImageSubtitleSourceKindValue!
+	"""
+	The image codec of the subtitle.
+	"""
 	codec: ImageSubtitleCodecValue!
 	"""
 	The track title, or the file name of a sidecar.
@@ -9719,7 +9747,13 @@ type ImageSubtitleSourcePayload {
 	The language the track or `.idx` names, if any.
 	"""
 	language: String
+	"""
+	The track is flagged forced.
+	"""
 	forced: Boolean!
+	"""
+	The track is flagged for the hearing impaired.
+	"""
 	hearingImpaired: Boolean!
 	"""
 	An installed plugin reads this codec.
@@ -11699,6 +11733,10 @@ enum JobKeyValue {
 	Subtitle search.
 	"""
 	SUBTITLE_SEARCH
+	"""
+	The nightly OCR of image subtitles for files waiting for it.
+	"""
+	SUBTITLE_OCR_BACKLOG
 	"""
 	Plugin registry refresh.
 	"""
@@ -25469,6 +25507,20 @@ type MutationRoot {
 		input: ApplySubtitleShiftInput!
 	): AppliedSubtitlePayload!
 	"""
+	Run an external SRT subtitle through the cleanup rules for its
+	language and put the result in place of the file, under the same
+	name. The rules run again on the file as it is now, as
+	`subtitleCleanupPreview` does, and must give the content that preview
+	named. The old file goes to the recycle bin; with the bin off nothing
+	is changed. Needs Manage Subtitles on the subtitle's library.
+	"""
+	applySubtitleCleanup(
+		"""
+		Subtitle and the cleanup preview applied.
+		"""
+		input: ApplySubtitleCleanupInput!
+	): AppliedSubtitlePayload!
+	"""
 	Re-sync an external subtitle and put the result in place of the file,
 	under the same name. The sync engine runs again on the file as it is
 	now, with the inputs `subtitleResyncPreview` takes, and must give the
@@ -31066,6 +31118,12 @@ type QueryRoot {
 		externalSubtitleId: ID!
 	): DeletePreviewPayload!
 	"""
+	Whether text subtitles can be made from image subtitles: OCR is
+	turned on in the subtitle settings and a plugin that does it is
+	installed.
+	"""
+	subtitleGenerationAvailable: Boolean!
+	"""
 	The image subtitles (PGS, VobSub) of a media file that text
 	subtitles can be made from: tracks of a Matroska video, `.sup` files,
 	and `.idx` and `.sub` pairs. Needs Manage Subtitles on its library.
@@ -31098,6 +31156,18 @@ type QueryRoot {
 		Milliseconds to move every cue; negative is earlier. At most ten hours either way.
 		"""
 		offsetMs: Int!
+	): SubtitleTextPreviewPayload!
+	"""
+	Run an external SRT subtitle through the cleanup rules a plugin has
+	for its language and return the result, without changing the file.
+	Needs a cleanup plugin with rules for the language and Manage
+	Subtitles on the subtitle's library.
+	"""
+	subtitleCleanupPreview(
+		"""
+		External subtitle to clean.
+		"""
+		externalSubtitleId: ID!
 	): SubtitleTextPreviewPayload!
 	"""
 	Re-sync an external subtitle against a chosen audio track or subtitle
@@ -31689,6 +31759,10 @@ type QueryRoot {
 	Returns the current subtitle settings available to the authenticated actor.
 	"""
 	subtitleSettings: SubtitleSettingsPayload!
+	"""
+	The installed plugins that make text subtitles from image subtitles.
+	"""
+	subtitleOcrGenerators: [SubtitleOcrGeneratorPayload!]!
 	"""
 	Returns acquisition thresholds and polling settings for the authenticated actor.
 	"""
@@ -37212,6 +37286,10 @@ enum ServiceKeyValue {
 	"""
 	AUTO_BACKUP_SCHEDULE
 	"""
+	Starts the nightly image subtitle OCR when it is due.
+	"""
+	SUBTITLE_OCR_SCHEDULE
+	"""
 	Starts scheduled user scripts.
 	"""
 	CUSTOM_JOB_SCHEDULE
@@ -38314,6 +38392,9 @@ background. The result is saved beside the video and never replaces a
 file.
 """
 input StartSubtitleGenerationInput {
+	"""
+	The media file the image subtitle belongs to.
+	"""
 	mediaFileId: ID!
 	"""
 	A `sourceId` from `imageSubtitleSources`.
@@ -38980,6 +39061,15 @@ type SubtitleMissingFilePayload {
 	When the automatic search next looks for the file, while it waits.
 	"""
 	nextSearchAt: DateTime
+	"""
+	Where the file stands with image subtitle OCR; null when OCR does not
+	serve it.
+	"""
+	ocrState: SubtitleOcrStateValue
+	"""
+	Why OCR failed, as a stable reason code, when it did.
+	"""
+	ocrFailureReason: String
 }
 
 """
@@ -39034,6 +39124,43 @@ enum SubtitleMissingStateValue {
 	`nextSearchAt`. A search an operator starts does not wait.
 	"""
 	NOTHING_FOUND
+}
+
+"""
+An installed plugin that makes text subtitles from image subtitles.
+"""
+type SubtitleOcrGeneratorPayload {
+	"""
+	The plugin's provider type.
+	"""
+	providerType: String!
+	"""
+	The image codecs it reads.
+	"""
+	codecs: [ImageSubtitleCodecValue!]!
+	"""
+	The languages it recognises, as subtitle language codes. Empty when
+	it takes any language.
+	"""
+	languages: [String!]!
+}
+
+"""
+Where a file missing a subtitle stands with image subtitle OCR.
+"""
+enum SubtitleOcrStateValue {
+	"""
+	The file just arrived; OCR makes its subtitles now.
+	"""
+	IMMEDIATE
+	"""
+	The nightly OCR run makes its subtitles.
+	"""
+	BACKLOG
+	"""
+	OCR could not make its subtitles; providers are searched instead.
+	"""
+	FAILED
 }
 
 """
@@ -39372,10 +39499,25 @@ type SubtitleSettingsPayload {
 	"""
 	upgradeWindowDays: Int!
 	"""
-	Whether downloaded text subtitles go through an installed plugin's
-	cleanup rules before they are written. Off by default.
+	Whether downloaded and uploaded text subtitles go through an
+	installed plugin's cleanup rules before they are written. Off by
+	default.
 	"""
 	cleanDownloadedSubtitles: Boolean!
+	"""
+	Whether text subtitles are made from image subtitles (PGS, VobSub)
+	without an operator asking. Off by default; while off, generation is
+	refused.
+	"""
+	ocrEnabled: Boolean!
+	"""
+	Local 24-hour `HH:MM` time the nightly OCR run starts.
+	"""
+	ocrBacklogTime: String!
+	"""
+	Hours the nightly OCR run may work, 1 to 24.
+	"""
+	ocrBacklogHours: Int!
 }
 
 """
@@ -39433,6 +39575,10 @@ type SubtitleTextPreviewPayload {
 	Cues a shift moved; null for a plain preview.
 	"""
 	shiftedCues: Int
+	"""
+	Replacements a cleanup made; null unless this is a cleanup preview.
+	"""
+	cleanupChanges: Int
 	"""
 	BLAKE3 of the whole content, not only the text shown. An apply sends
 	it back as `previewedContentHash`.
@@ -47883,10 +48029,25 @@ input UpdateSubtitleSettingsInput {
 	"""
 	upgradeWindowDays: Int
 	"""
-	Whether downloaded text subtitles are cleaned before they are
-	written. Omitted keeps the saved value.
+	Whether downloaded and uploaded text subtitles are cleaned before
+	they are written. Omitted keeps the saved value.
 	"""
 	cleanDownloadedSubtitles: Boolean
+	"""
+	Whether text subtitles are made from image subtitles automatically.
+	Omitted keeps the saved value.
+	"""
+	ocrEnabled: Boolean
+	"""
+	Local 24-hour `HH:MM` the nightly OCR run starts. Omitted keeps the
+	saved value.
+	"""
+	ocrBacklogTime: String
+	"""
+	Hours the nightly OCR run may work, 1 to 24. Omitted keeps the saved
+	value.
+	"""
+	ocrBacklogHours: Int
 }
 
 """
