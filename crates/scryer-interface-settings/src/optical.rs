@@ -13,6 +13,9 @@ use crate::optical_imports::{
     OpticalDiscTitleConnectionPayload, OpticalImportConnectionPayload, OpticalImportPayload,
     OpticalImportStateValue, OpticalReaderKindValue,
 };
+use crate::optical_menus::{
+    OpticalDiscMenuPayload, OpticalPreviewPayload, OpticalPreviewRequestInput,
+};
 
 /// Optical import settings. A reader's own files and paths are the
 /// worker's: each worker takes them from its command line, Scryer's own
@@ -411,6 +414,45 @@ impl OpticalQueries {
         .map(Into::into)
         .map_err(to_gql_error)
     }
+
+    /// An import's disc menu: its pages, their buttons with hot zones and
+    /// pictures, and what each button leads to. Read and drawn once the
+    /// read is ready; before, a Java menu or none is known from the
+    /// navigation files and anything else is `NOT_READY`. Visible to
+    /// whoever may see the import.
+    async fn optical_disc_menu(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+    ) -> GqlResult<OpticalDiscMenuPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.optical_disc_menu(&actor, import_id.as_str())
+            .await
+            .map(|menu| OpticalDiscMenuPayload::new(import_id.as_str(), menu))
+            .map_err(to_gql_error)
+    }
+
+    /// An import's previews: those kept, in the order they finished, then
+    /// those waiting, running or failed, in request order. Visible to
+    /// whoever may see the import.
+    async fn optical_previews(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+    ) -> GqlResult<Vec<OpticalPreviewPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.optical_previews(&actor, import_id.as_str())
+            .await
+            .map(|previews| {
+                previews
+                    .into_iter()
+                    .map(|preview| OpticalPreviewPayload::new(import_id.as_str(), preview))
+                    .collect()
+            })
+            .map_err(to_gql_error)
+    }
 }
 
 #[derive(Default)]
@@ -518,6 +560,27 @@ impl OpticalMutations {
         app.cancel_optical_import(&actor, id.as_str())
             .await
             .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Ask for a preview of a ready import, made on a connected worker that
+    /// makes previews. A preview kept or open for the same request is
+    /// returned as it is; one that failed is asked for again. Refused with
+    /// `OPTICAL_PREVIEW_UNAVAILABLE` when no such worker is connected,
+    /// `OPTICAL_PREVIEW_LIMIT` past the import's or Scryer's preview bounds,
+    /// `OPTICAL_PREVIEW_NOT_FOUND` for a page or title the disc does not
+    /// have, and `OPTICAL_IMPORT_NOT_READY` before the read has ended.
+    async fn request_optical_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+        #[graphql(desc = "The preview to make.")] request: OpticalPreviewRequestInput,
+    ) -> GqlResult<OpticalPreviewPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.request_optical_title_preview(&actor, import_id.as_str(), request.into())
+            .await
+            .map(|preview| OpticalPreviewPayload::new(import_id.as_str(), preview))
             .map_err(to_gql_error)
     }
 

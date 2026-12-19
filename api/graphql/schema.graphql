@@ -26117,6 +26117,25 @@ type MutationRoot {
 		id: ID!
 	): OpticalImport!
 	"""
+	Ask for a preview of a ready import, made on a connected worker that
+	makes previews. A preview kept or open for the same request is
+	returned as it is; one that failed is asked for again. Refused with
+	`OPTICAL_PREVIEW_UNAVAILABLE` when no such worker is connected,
+	`OPTICAL_PREVIEW_LIMIT` past the import's or Scryer's preview bounds,
+	`OPTICAL_PREVIEW_NOT_FOUND` for a page or title the disc does not
+	have, and `OPTICAL_IMPORT_NOT_READY` before the read has ended.
+	"""
+	requestOpticalPreview(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The preview to make.
+		"""
+		request: OpticalPreviewRequestInput!
+	): OpticalPreview!
+	"""
 	Open a drive's tray and return true once the worker says it opened.
 	While an import is open on the drive only its owner or an
 	administrator may, and no one while the disc is inspected or read
@@ -27121,6 +27140,30 @@ type OidcSettingsPayload {
 }
 
 """
+The frame a menu page is drawn over.
+"""
+input OpticalBackgroundPreviewInput {
+	"""
+	The page's number in the menu's pages.
+	"""
+	page: Int!
+}
+
+"""
+A clip of one disc title.
+"""
+input OpticalClipPreviewInput {
+	"""
+	The disc title, as `opticalDiscTitles` names it.
+	"""
+	titleId: String!
+	"""
+	Where the clip starts in the title, in milliseconds.
+	"""
+	startMs: Long!
+}
+
+"""
 A disc format a drive reads.
 """
 enum OpticalDiscFormat {
@@ -27140,6 +27183,24 @@ enum OpticalDiscFormat {
 	A format this Scryer does not know.
 	"""
 	UNKNOWN
+}
+
+"""
+An import's disc menu.
+"""
+type OpticalDiscMenu {
+	"""
+	What Scryer knows of the menu.
+	"""
+	status: OpticalMenuStatus!
+	"""
+	The menu's pages, in order; empty unless `AVAILABLE`.
+	"""
+	pages: [OpticalMenuPage!]!
+	"""
+	For each disc title a button leads to, those buttons.
+	"""
+	titles: [OpticalMenuTitleButtons!]!
 }
 
 """
@@ -27417,6 +27478,424 @@ type OpticalKeyFile {
 }
 
 """
+One button of a menu page.
+"""
+type OpticalMenuButton {
+	"""
+	The button's number in its page's buttons, from 0.
+	"""
+	number: Int!
+	"""
+	Whether the button acts as soon as it is selected: a page whose
+	buttons all do only passes on.
+	"""
+	autoAction: Boolean!
+	"""
+	Its hot zone on the page.
+	"""
+	rect: OpticalMenuRect!
+	"""
+	Its pictures, one per state it has one in. A picture may be fully
+	transparent when the disc draws the button into the video.
+	"""
+	pictures: [OpticalMenuPicture!]!
+	"""
+	What it leads to, in the order the disc names them.
+	"""
+	targets: [OpticalMenuTarget!]!
+}
+
+"""
+A button, by its page's number and its own.
+"""
+type OpticalMenuButtonRef {
+	"""
+	The page's number.
+	"""
+	page: Int!
+	"""
+	The button's number in the page.
+	"""
+	button: Int!
+}
+
+"""
+A button's state, as its pictures are drawn.
+"""
+enum OpticalMenuButtonState {
+	"""
+	As the menu shows it.
+	"""
+	NORMAL
+	"""
+	While it is highlighted.
+	"""
+	SELECTED
+	"""
+	While it is pressed.
+	"""
+	ACTIVATED
+}
+
+"""
+One page of a disc menu.
+"""
+type OpticalMenuPage {
+	"""
+	The page's number in the menu's pages, from 0.
+	"""
+	number: Int!
+	"""
+	Whether the page only passes on to another: it has buttons and every
+	one acts as soon as it is selected. It is never shown for a choice.
+	"""
+	passesOn: Boolean!
+	"""
+	The page's width in pixels.
+	"""
+	width: Int!
+	"""
+	The page's height in pixels.
+	"""
+	height: Int!
+	"""
+	Whether the disc names a frame the page is drawn over, which a
+	`BACKGROUND` preview makes.
+	"""
+	hasBackground: Boolean!
+	"""
+	Every button drawn at page size over a transparent page, one per
+	state.
+	"""
+	composites: [OpticalMenuPicture!]!
+	"""
+	The page's buttons.
+	"""
+	buttons: [OpticalMenuButton!]!
+}
+
+"""
+One PNG of the menu and where it is drawn on its page.
+"""
+type OpticalMenuPicture {
+	"""
+	The button state it shows.
+	"""
+	state: OpticalMenuButtonState!
+	"""
+	Where it is drawn on the page.
+	"""
+	rect: OpticalMenuRect!
+	"""
+	Where it is served, from the server's root: a same-origin route that
+	needs the caller's session in the `Authorization` header.
+	"""
+	url: String!
+}
+
+"""
+A rectangle on a menu page, in the page's pixels.
+"""
+type OpticalMenuRect {
+	"""
+	From the page's left edge.
+	"""
+	x: Int!
+	"""
+	From the page's top edge.
+	"""
+	y: Int!
+	"""
+	Its width.
+	"""
+	width: Int!
+	"""
+	Its height.
+	"""
+	height: Int!
+}
+
+"""
+What a button's target resolves to.
+"""
+enum OpticalMenuResolvedKind {
+	"""
+	Disc titles, named in `titleIds`.
+	"""
+	TITLES
+	"""
+	Another page of the menu, named in `page`.
+	"""
+	PAGE
+	"""
+	A menu that is not one of the pages: the top menu, first play, or a
+	DVD menu program chain.
+	"""
+	MENU
+	"""
+	The disc computes the target, or names something it does not have.
+	"""
+	UNRESOLVED
+}
+
+"""
+What one target of a button resolves to.
+"""
+type OpticalMenuResolvedTarget {
+	"""
+	What it resolves to.
+	"""
+	kind: OpticalMenuResolvedKind!
+	"""
+	For `TITLES`, the disc titles it plays, by the ids
+	`opticalDiscTitles` gives them, in the order the disc names them.
+	"""
+	titleIds: [String!]!
+	"""
+	For `TITLES` on a DVD chapter target, the chapter, from 1, it
+	starts at.
+	"""
+	chapter: Int
+	"""
+	For `PAGE`, the page's number in the menu's pages.
+	"""
+	page: Int
+}
+
+"""
+What Scryer knows of an import's menu.
+"""
+enum OpticalMenuStatus {
+	"""
+	The menu was read; its pages are listed.
+	"""
+	AVAILABLE
+	"""
+	The disc runs a Java menu, which Scryer does not read.
+	"""
+	JAVA
+	"""
+	The disc has no menu.
+	"""
+	NONE
+	"""
+	The menu could not be read or drawn within its bounds.
+	"""
+	UNREADABLE
+	"""
+	The disc's files have not all arrived yet.
+	"""
+	NOT_READY
+}
+
+"""
+One target of a button: what the menu names, and what it resolves to.
+"""
+type OpticalMenuTarget {
+	"""
+	What the menu names.
+	"""
+	kind: OpticalMenuTargetKind!
+	"""
+	The playlist, title, page, object or chapter's title number the menu
+	names; null when it names none.
+	"""
+	number: Int
+	"""
+	The chapter a chapter target names.
+	"""
+	chapter: Int
+	"""
+	The DVD title set a menu target names.
+	"""
+	titleSet: Int
+	"""
+	Whether the disc computes the target while it plays.
+	"""
+	computed: Boolean!
+	"""
+	What it resolves to.
+	"""
+	resolved: OpticalMenuResolvedTarget!
+}
+
+"""
+What the disc's menu calls a target, as it reads it.
+"""
+enum OpticalMenuTargetKind {
+	"""
+	A Blu-ray playlist.
+	"""
+	PLAYLIST
+	"""
+	A disc or index title.
+	"""
+	TITLE
+	"""
+	A page of the menu.
+	"""
+	PAGE
+	"""
+	A Blu-ray movie object.
+	"""
+	OBJECT
+	"""
+	A chapter of a title.
+	"""
+	CHAPTER
+	"""
+	A menu that is not a page.
+	"""
+	MENU
+}
+
+"""
+The buttons that lead to one disc title.
+"""
+type OpticalMenuTitleButtons {
+	"""
+	The disc title, as `opticalDiscTitles` names it.
+	"""
+	titleId: String!
+	"""
+	The buttons that play it.
+	"""
+	buttons: [OpticalMenuButtonRef!]!
+}
+
+"""
+One preview of an import.
+"""
+type OpticalPreview {
+	"""
+	The preview's number in its import.
+	"""
+	number: Int!
+	"""
+	What it shows.
+	"""
+	kind: OpticalPreviewKind!
+	"""
+	For `BACKGROUND`, the menu page's number.
+	"""
+	page: Int
+	"""
+	For a title's preview, the disc title, as `opticalDiscTitles` names
+	it.
+	"""
+	titleId: String
+	"""
+	For `CLIP`, where it starts in the title, in milliseconds.
+	"""
+	startMs: Long
+	"""
+	Where it is.
+	"""
+	state: OpticalPreviewState!
+	"""
+	The `OPTICAL_*` code a failed preview ended with.
+	"""
+	reasonCode: String
+	"""
+	The media type of its files: `image/jpeg` for stills, `video/mp4`
+	for a clip.
+	"""
+	mediaType: String!
+	"""
+	Its files once `READY`, by index; empty before.
+	"""
+	files: [OpticalPreviewFile!]!
+}
+
+"""
+One file of a finished preview.
+"""
+type OpticalPreviewFile {
+	"""
+	The file's index in its preview: a sheet or frame in order, or 0 for
+	a clip.
+	"""
+	index: Int!
+	"""
+	Its size in bytes.
+	"""
+	sizeBytes: Long!
+	"""
+	Where it is served, from the server's root: a same-origin route that
+	needs the caller's session in the `Authorization` header and answers
+	byte ranges.
+	"""
+	url: String!
+}
+
+"""
+What a preview shows.
+"""
+enum OpticalPreviewKind {
+	"""
+	The frame a menu page is drawn over, at full size.
+	"""
+	BACKGROUND
+	"""
+	Four frames after each chapter mark of a disc title, in sheets.
+	"""
+	CHAPTER_FRAMES
+	"""
+	A frame every 2 seconds over a disc title's first 4 minutes and last
+	2, in sheets of at most 60.
+	"""
+	SCRUB_STRIP
+	"""
+	Up to 60 seconds of a disc title.
+	"""
+	CLIP
+}
+
+"""
+Which preview to make: exactly one.
+"""
+input OpticalPreviewRequestInput @oneOf {
+	"""
+	The frame a menu page is drawn over.
+	"""
+	background: OpticalBackgroundPreviewInput
+	"""
+	Four frames after each chapter mark of a disc title.
+	"""
+	chapterFrames: OpticalTitlePreviewInput
+	"""
+	A frame every 2 seconds over a title's first 4 minutes and last 2.
+	"""
+	scrubStrip: OpticalTitlePreviewInput
+	"""
+	Up to 60 seconds of a disc title.
+	"""
+	clip: OpticalClipPreviewInput
+}
+
+"""
+Where a preview is.
+"""
+enum OpticalPreviewState {
+	"""
+	Waiting for a worker that makes previews.
+	"""
+	WAITING
+	"""
+	Being made.
+	"""
+	RUNNING
+	"""
+	Its files arrived.
+	"""
+	READY
+	"""
+	It ended without them; `reasonCode` says why.
+	"""
+	FAILED
+}
+
+"""
 Where the disc's read stands.
 """
 enum OpticalReadPhase {
@@ -27547,6 +28026,16 @@ type OpticalSettings {
 	Whether the tray opens once a read ends well.
 	"""
 	ejectAfterRead: Boolean!
+}
+
+"""
+A preview of one disc title.
+"""
+input OpticalTitlePreviewInput {
+	"""
+	The disc title, as `opticalDiscTitles` names it.
+	"""
+	titleId: String!
 }
 
 """
@@ -32852,6 +33341,30 @@ type QueryRoot {
 		"""
 		after: String
 	): OpticalDiscTitleConnection!
+	"""
+	An import's disc menu: its pages, their buttons with hot zones and
+	pictures, and what each button leads to. Read and drawn once the
+	read is ready; before, a Java menu or none is known from the
+	navigation files and anything else is `NOT_READY`. Visible to
+	whoever may see the import.
+	"""
+	opticalDiscMenu(
+		"""
+		The optical import.
+		"""
+		importId: ID!
+	): OpticalDiscMenu!
+	"""
+	An import's previews: those kept, in the order they finished, then
+	those waiting, running or failed, in request order. Visible to
+	whoever may see the import.
+	"""
+	opticalPreviews(
+		"""
+		The optical import.
+		"""
+		importId: ID!
+	): [OpticalPreview!]!
 	"""
 	Whether the sign-in page offers single sign-on, and under which name. Null when it is not set up or turned off.
 	"""

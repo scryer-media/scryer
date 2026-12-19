@@ -958,8 +958,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `opticalKeyFiles` and `opticalWorker`: 273->275.
     assert!(query_field_names.contains(&"opticalKeyFiles"));
     assert!(query_field_names.contains(&"opticalWorker"));
+    // An import's disc menu and previews add `opticalDiscMenu` and
+    // `opticalPreviews`: 275->277.
+    assert!(query_field_names.contains(&"opticalDiscMenu"));
+    assert!(query_field_names.contains(&"opticalPreviews"));
     assert_eq!(
-        query_field_count, 275,
+        query_field_count, 277,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1257,8 +1261,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // files are added through their own upload route, not GraphQL.
     assert!(mutation_field_names.contains(&"setOpticalWorkerEnabled"));
     assert!(!mutation_field_names.contains(&"addOpticalKeyFile"));
+    // `requestOpticalPreview`: 410->411. Menu pictures and preview files
+    // are served by their own routes, not GraphQL.
+    assert!(mutation_field_names.contains(&"requestOpticalPreview"));
     assert_eq!(
-        mutation_field_count, 410,
+        mutation_field_count, 411,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2148,10 +2155,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalReaderKind, OpticalDiscType): 1398. Key files and worker
     // reading add three objects (OpticalKeyFile, OpticalWorker,
     // OpticalWorkerReader) and two enums (OpticalWorkerReading,
-    // OpticalReaderMissing): 1403.
+    // OpticalReaderMissing): 1403. The disc menu and previews add eleven
+    // objects, six enums and four inputs: 1424.
     assert_eq!(
         public_types.len(),
-        1403,
+        1424,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2320,7 +2328,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"OpticalImport"));
     // OpticalKeyFile, OpticalWorker and OpticalWorkerReader: 733->736.
     assert!(public_type_names.contains(&"OpticalWorkerReader"));
-    assert_eq!(kind_count("OBJECT"), 736);
+    // The disc menu (OpticalDiscMenu, OpticalMenuPage, OpticalMenuButton,
+    // OpticalMenuButtonRef, OpticalMenuTitleButtons, OpticalMenuPicture,
+    // OpticalMenuRect, OpticalMenuTarget, OpticalMenuResolvedTarget) and
+    // previews (OpticalPreview, OpticalPreviewFile): 736->747.
+    assert!(public_type_names.contains(&"OpticalDiscMenu"));
+    assert_eq!(kind_count("OBJECT"), 747);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2364,8 +2377,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // RecycleBinFreeSpaceClearingInput: 308->309.
     // Permission groups, API key permissions and single sign-on: 316->325.
     // StartSubtitleGenerationInput: 326. UpdateOpticalSettingsInput:
-    // 326->327.
-    assert_eq!(kind_count("INPUT_OBJECT"), 327);
+    // 326->327. Asking for a disc preview adds OpticalPreviewRequestInput,
+    // OpticalBackgroundPreviewInput, OpticalTitlePreviewInput and
+    // OpticalClipPreviewInput: 327->331.
+    assert_eq!(kind_count("INPUT_OBJECT"), 331);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2446,7 +2461,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // OpticalDriveState and OpticalDiscFormat: 319->321.
     // The optical import enums: 321->326.
     // OpticalWorkerReading and OpticalReaderMissing: 326->328.
-    assert_eq!(kind_count("ENUM"), 328);
+    // OpticalMenuStatus, OpticalMenuButtonState, OpticalMenuTargetKind,
+    // OpticalMenuResolvedKind, OpticalPreviewKind and OpticalPreviewState:
+    // 328->334.
+    assert_eq!(kind_count("ENUM"), 334);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
