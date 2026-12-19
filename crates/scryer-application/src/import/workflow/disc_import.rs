@@ -1580,22 +1580,30 @@ async fn complete_optical_title(
     Ok(DiscImportPlacement::Placed { released: false })
 }
 
-/// When every chosen title of the read disc `import_id` has ended, close
-/// its record: completed when every title was placed, failed otherwise,
-/// with how many of each. Every title placed also closes the optical
-/// import and removes its folder; a title held or failed keeps both, so it
-/// can be tried again.
+/// A title of the read disc `import_id` changed: announce its optical
+/// import, and when every chosen title has ended, close its record:
+/// completed when every title was placed, failed otherwise, with how many
+/// of each. Every title placed also closes the optical import and removes
+/// its folder; a title held or failed keeps both, so it can be tried again.
 pub(crate) async fn finish_optical_import(app: &AppUseCase, import_id: &str) {
     let finished = async {
         let imports = &app.services.workflow.imports;
         let titles = imports.disc_import_titles(import_id).await?;
-        if titles.is_empty() || !titles.iter().all(|title| title.state.is_ended()) {
+        if titles.is_empty() {
             return Ok::<(), AppError>(());
         }
         let Some(record) = imports.get_import_by_id(import_id).await? else {
             return Ok(());
         };
         if record.import_type != ImportType::OpticalDisc {
+            return Ok(());
+        }
+        if !titles.iter().all(|title| title.state.is_ended()) {
+            if let Ok(payload) = serde_json::from_str::<OpticalImportPayload>(&record.payload_json)
+            {
+                app.announce_optical_import(&payload.optical_import_id)
+                    .await;
+            }
             return Ok(());
         }
         let placed = titles

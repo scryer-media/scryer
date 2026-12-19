@@ -8386,3 +8386,83 @@ async fn an_expired_copy_keeps_its_folder_while_a_title_is_still_copied_from_it(
     assert_eq!(state(COPYING), OpticalImportState::Open);
     assert_eq!(state(DONE), OpticalImportState::Expired);
 }
+
+#[tokio::test]
+async fn one_title_of_a_read_disc_ending_announces_its_import_and_keeps_the_record_open() {
+    use scryer_domain::{DiscImportTitle, DiscImportTitleState};
+    let mut f = fixture();
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    let payload = crate::import::workflow::disc_import::OpticalImportPayload {
+        optical_import_id: "optical-synthetic".into(),
+        worker_id: "worker".into(),
+        title_id: "title".into(),
+        facet: "movie".into(),
+        quality_profile_id: "profile".into(),
+        folder_root: "/srv/fixture/tree".into(),
+        disc_type: "blu_ray".into(),
+    };
+    imports.records.lock().await.push(ImportRecord {
+        import_type: ImportType::OpticalDisc,
+        payload_json: serde_json::to_string(&payload).unwrap(),
+        ..disc_import_record(ImportStatus::Running)
+    });
+    let now = Utc::now();
+    let title = |id: &str, state| DiscImportTitle {
+        state,
+        ..DiscImportTitle::pending(
+            "import-synthetic".into(),
+            scryer_domain::OpticalSelectedTitle {
+                disc_title_id: id.into(),
+                episode_ids: Vec::new(),
+            },
+            now,
+        )
+    };
+    imports.disc_titles.lock().await.extend([
+        title("00800", DiscImportTitleState::Failed),
+        title("00801", DiscImportTitleState::Running),
+    ]);
+    imports
+        .optical_rows
+        .lock()
+        .await
+        .push(scryer_domain::OpticalImport {
+            import_id: Some("import-synthetic".into()),
+            library_id: Some("movie_default_library".into()),
+            ..scryer_domain::OpticalImport::navigating(
+                "optical-synthetic".into(),
+                "owner".into(),
+                "worker".into(),
+                "drive".into(),
+                now,
+            )
+        });
+    let mut changed = f
+        .app
+        .runtime
+        .events
+        .optical_import_changed_broadcast
+        .subscribe();
+
+    crate::import::workflow::disc_import::finish_optical_import(&f.app, "import-synthetic").await;
+
+    assert_eq!(
+        changed.try_recv().unwrap(),
+        crate::optical::OpticalImportChanged {
+            id: "optical-synthetic".into(),
+            library_id: Some("movie_default_library".into()),
+            created_by: "owner".into(),
+        },
+        "the change names who may see it"
+    );
+    assert!(changed.try_recv().is_err(), "one announcement");
+    let records = imports.records.lock().await;
+    assert_eq!(
+        records[0].status,
+        ImportStatus::Running,
+        "a title still copies"
+    );
+}
