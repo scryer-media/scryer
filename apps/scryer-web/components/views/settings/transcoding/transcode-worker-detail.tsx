@@ -2,6 +2,7 @@ import { Ban, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Translate } from "@/components/root/types";
 import { STATUS_TONE_CLASS } from "@/components/views/settings/transcoding/transcode-section-card";
+import type { OpticalDrive } from "@/lib/graphql/optical";
 import type {
   TranscodeWorker,
   TranscodeWorkerFfmpegSource,
@@ -9,6 +10,11 @@ import type {
 import { cn } from "@/lib/utils";
 import { formatBytes } from "@/lib/utils/activity-utils";
 import { selectorId } from "@/lib/utils/dom-ids";
+import {
+  OPTICAL_DISC_FORMAT_KEYS,
+  OPTICAL_DRIVE_STATE_KEYS,
+  opticalDriveTone,
+} from "@/lib/utils/optical-drives";
 import {
   transcodeWorkerDispatchRefusalMessage,
   transcodeWorkerHealthMessage,
@@ -29,6 +35,58 @@ function Fact({ label, value }: { label: string; value: string | null }) {
     <div className="min-w-0 space-y-1">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="break-words text-sm text-[var(--scry-ink2)]">{value}</dd>
+    </div>
+  );
+}
+
+/** A worker's optical drives as the worker detail lists them. */
+export type WorkerOpticalDrive = Pick<
+  OpticalDrive,
+  "id" | "state" | "formats" | "label"
+>;
+
+/** The worker's optical drives: what each holds and what it reads. */
+function OpticalDrives({
+  drives,
+  idPrefix,
+  t,
+}: {
+  drives: readonly WorkerOpticalDrive[];
+  idPrefix: string;
+  t: Translate;
+}) {
+  return (
+    <div id={selectorId(idPrefix, "optical-drives")} className="space-y-1">
+      <div className="text-xs text-muted-foreground">
+        {t("optical.workerDrives")}
+      </div>
+      <ul className="space-y-1">
+        {drives.map((drive, index) => {
+          const tone = opticalDriveTone(drive.state);
+          const formats = drive.formats
+            .filter((format) => format !== "UNKNOWN")
+            .map((format) => t(OPTICAL_DISC_FORMAT_KEYS[format]))
+            .join(", ");
+          return (
+            <li
+              key={drive.id}
+              id={selectorId(idPrefix, "optical-drive", String(index))}
+              data-state={drive.state}
+              className="flex flex-wrap items-baseline gap-x-2 text-sm text-[var(--scry-ink2)]"
+            >
+              <span className="font-medium">
+                {drive.label ?? t("optical.driveNumber", { number: index + 1 })}
+              </span>
+              <span className={cn(tone ? STATUS_TONE_CLASS[tone] : null)}>
+                {t(OPTICAL_DRIVE_STATE_KEYS[drive.state])}
+              </span>
+              {formats ? (
+                <span className="text-xs text-muted-foreground">{formats}</span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -86,11 +144,14 @@ export function TranscodeWorkerDetail({
   idPrefix,
   t,
   actions,
+  opticalDrives = [],
 }: {
   worker: TranscodeWorker;
   idPrefix: string;
   t: Translate;
   actions: ReactNode;
+  /** The worker's optical drives, while optical imports are on. */
+  opticalDrives?: readonly WorkerOpticalDrive[];
 }) {
   const checkIn = worker.checkIn;
   const scratch =
@@ -211,6 +272,9 @@ export function TranscodeWorkerDetail({
             }
           />
         </dl>
+      ) : null}
+      {opticalDrives.length > 0 ? (
+        <OpticalDrives drives={opticalDrives} idPrefix={idPrefix} t={t} />
       ) : null}
       <div className="flex flex-wrap gap-2">{actions}</div>
     </div>

@@ -15,7 +15,7 @@ export type ViewId =
   | "system";
 export type SystemSection = "overview" | "jobs" | "recycleBin";
 export type LogsSection = "logs" | "audit";
-export type ActivitySection = "activity" | "import" | "history";
+export type ActivitySection = "activity" | "import" | "history" | "optical";
 export type WantedSection =
   | "wanted"
   | "waiting"
@@ -85,7 +85,7 @@ export type IndexerSettingsTab =
 
 /// Panes of the Transcoding page: when encodes may run and the machines that
 /// run them, and the saved transcode profiles.
-export type TranscodingSection = "settings" | "profiles";
+export type TranscodingSection = "settings" | "profiles" | "optical";
 export type ContentSettingsSection =
   | "overview"
   | "import"

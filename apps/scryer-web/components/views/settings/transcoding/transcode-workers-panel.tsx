@@ -7,7 +7,7 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react";
-import { Fragment, useCallback, useRef, useState } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import { useClient } from "urql";
 import { AddNewButton } from "@/components/common/add-new-button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -54,6 +54,10 @@ import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
+  opticalDrivesForWorkersQuery,
+  type OpticalDrive,
+} from "@/lib/graphql/optical";
+import {
   registerTranscodeWorkerMutation,
   removeTranscodeWorkerMutation,
   renameTranscodeWorkerMutation,
@@ -63,11 +67,16 @@ import {
   type TranscodeWorker,
   type TranscodeWorkers,
 } from "@/lib/graphql/transcoding";
+import { useAuth } from "@/lib/hooks/use-auth";
 import { useRefreshOnChange } from "@/lib/hooks/use-refresh-on-change";
 import { cn } from "@/lib/utils";
 import { copyText, selectFieldById } from "@/lib/utils/clipboard";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
+import {
+  hasAnyLibraryPermission,
+  LIBRARY_PERMISSIONS,
+} from "@/lib/utils/permissions";
 import { transcodeErrorMessage } from "@/lib/utils/transcode-error-message";
 
 type WorkersResult = { transcodeWorkers?: TranscodeWorkers | null };
@@ -99,6 +108,23 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
   const setGlobalStatus = useGlobalStatus();
   const dateTimeFormat = useUiDateTimeFormat();
   const [workers, setWorkers] = useState<TranscodeWorkers | null>(null);
+  const { user } = useAuth();
+  // Drives are listed to those who resolve imports, and only while optical
+  // imports are on; the list is empty otherwise.
+  const canSeeDrives = hasAnyLibraryPermission(
+    user,
+    LIBRARY_PERMISSIONS.resolveImports,
+  );
+  const [drives, setDrives] = useState<Omit<OpticalDrive, "workerName">[]>([]);
+  const drivesByWorker = useMemo(() => {
+    const byWorker = new Map<string, Omit<OpticalDrive, "workerName">[]>();
+    for (const drive of drives) {
+      const list = byWorker.get(drive.workerId);
+      if (list) list.push(drive);
+      else byWorker.set(drive.workerId, [drive]);
+    }
+    return byWorker;
+  }, [drives]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
@@ -151,6 +177,19 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
       if (error) throw error;
       setWorkers(data?.transcodeWorkers ?? null);
       shown.current = true;
+      if (canSeeDrives) {
+        // A drive check-in rings the same change; a failed read keeps the
+        // drives on screen.
+        const drivesResult = await client
+          .query<{ opticalDrives?: Omit<OpticalDrive, "workerName">[] }>(
+            opticalDrivesForWorkersQuery,
+            {},
+            { requestPolicy: "network-only" },
+          )
+          .toPromise();
+        if (!drivesResult.error)
+          setDrives(drivesResult.data?.opticalDrives ?? []);
+      }
     } catch (error) {
       // The list on screen stays, and the next change reads it again.
       if (shown.current) return;
@@ -163,7 +202,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
     } finally {
       setLoading(false);
     }
-  }, [client, setGlobalStatus, t]);
+  }, [canSeeDrives, client, setGlobalStatus, t]);
 
   useRefreshOnChange({
     subscription: transcodeWorkersChangedSubscription,
@@ -331,6 +370,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
       worker={worker}
       idPrefix={idPrefix}
       t={t}
+      opticalDrives={drivesByWorker.get(worker.id)}
       actions={
         <>
           {worker.status === "SEEN" ? (
