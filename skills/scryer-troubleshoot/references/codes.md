@@ -205,7 +205,9 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
 - `TRANSCODE_DISABLED_BY_ENVIRONMENT`: the server's host set
   `SCRYER_DISABLE_TRANSCODING` to a value other than `false`, `0`, `no`,
   `n`, `off` or empty. Starting, resuming or setting up transcoding is refused,
-  and so is a disc pick in manual import; reads, pause, cancel and removals
+  and so are a disc pick in manual import, starting the read of an
+  optical disc import (`startOpticalImport`) and making an optical disc
+  preview (`requestOpticalPreview`); reads, pause, cancel and removals
   still work. Open jobs stay as they are and continue after the host unsets
   the variable and restarts Scryer. No setting in Scryer turns it back on.
   `instanceFeatures.transcodingDisabledByEnvironment` reads it, and the
