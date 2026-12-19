@@ -5,11 +5,11 @@
 use scryer_transcode_command as command;
 
 use super::TranscodePass;
-use super::disc::RemuxTrack;
+use super::disc::{DvdVideoCodec, RemuxTrack};
 use super::plan::{
     PassPreset, PassRate, PlannedBitDepth, PlannedEncoder, PlannedMatrix, PlannedPrimaries,
     PlannedRange, PlannedSourceFormat, PlannedSubtitleAction, PlannedTonemapSource, PlannedTrack,
-    PlannedTransfer, X265Preset,
+    PlannedTransfer, RemuxSide, X265Preset,
 };
 use crate::transcoding::tuning::{SvtAv1TuneValue, TunedSetting, X265TuneValue};
 
@@ -29,7 +29,7 @@ const MPEGTS_PROBE_BYTES: u64 = 256 << 20;
 /// a remux of one play item's streams.
 pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
     if let Some(side) = &pass.remux {
-        return remux_spec(pass.source_format, &side.tracks, pass.threads);
+        return remux_spec(pass.source_format, side, pass.threads);
     }
     command::PassSpec {
         kind: command::PassKind::Transcode,
@@ -255,10 +255,11 @@ fn expert_video(
     }
 }
 
-/// A copy pass of `tracks`, read from an MPEG-TS byte range.
+/// A copy pass of `side`'s tracks, read from an MPEG-TS byte range or a
+/// DVD's program stream, whose video is read as the IFO names it.
 fn remux_spec(
     format: PlannedSourceFormat,
-    tracks: &[RemuxTrack],
+    side: &RemuxSide,
     threads: Option<u16>,
 ) -> command::PassSpec {
     command::PassSpec {
@@ -271,10 +272,14 @@ fn remux_spec(
                 duration_us: MPEGTS_PROBE_US,
                 bytes: MPEGTS_PROBE_BYTES,
             }),
-            video_codec: None,
+            video_codec: side.dvd_video.map(dvd_video_codec),
         }),
         video: None,
-        tracks: tracks.iter().map(|track| remux_track(*track)).collect(),
+        tracks: side
+            .tracks
+            .iter()
+            .map(|track| remux_track(*track))
+            .collect(),
         attachments: false,
         covers: false,
         audio_arguments: Vec::new(),
@@ -291,7 +296,19 @@ fn remux_spec(
 /// track gives two, the TrueHD and then the AC-3 core its packet id also
 /// carries; every other track gives one.
 pub fn remux_track_outputs(tracks: &[RemuxTrack]) -> Vec<std::ops::Range<u32>> {
-    remux_spec(PlannedSourceFormat::Mpegts, tracks, None).track_outputs()
+    let side = RemuxSide {
+        tracks: tracks.to_vec(),
+        ..RemuxSide::default()
+    };
+    remux_spec(PlannedSourceFormat::Mpegts, &side, None).track_outputs()
+}
+
+/// The codec ffmpeg reads a DVD title's video as.
+pub fn dvd_video_codec(video: DvdVideoCodec) -> command::InputVideoCodec {
+    match video {
+        DvdVideoCodec::Mpeg1 => command::InputVideoCodec::Mpeg1video,
+        DvdVideoCodec::Mpeg2 => command::InputVideoCodec::Mpeg2video,
+    }
 }
 
 /// A copy pass's stream, named by its packet id.

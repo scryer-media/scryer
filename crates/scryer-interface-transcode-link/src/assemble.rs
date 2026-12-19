@@ -1510,6 +1510,7 @@ mod tests {
             let mut palette = vec![0x0010_8080; 16];
             palette[1] = 0x00eb_8080;
             dvd.dvd = Some(DvdPicture {
+                video: scryer_application::transcoding::jobs::disc::DvdVideoCodec::Mpeg2,
                 width: 720,
                 height: 480,
                 palette,

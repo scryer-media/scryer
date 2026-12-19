@@ -836,16 +836,18 @@ fn empty_spec(source: command::Source) -> command::PassSpec {
 }
 
 #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
-fn source_of(dvd: bool) -> command::Source {
+/// A preview's source: a DVD's video objects (`dvd` the video codec its
+/// IFO names) or a Blu-ray's transport stream.
+fn source_of(dvd: Option<crate::transcoding::jobs::disc::DvdVideoCodec>) -> command::Source {
     command::Source {
-        format: if dvd {
+        format: if dvd.is_some() {
             command::SourceFormat::Mpeg
         } else {
             command::SourceFormat::Mpegts
         },
         seek_cs: 0,
         probe: None,
-        video_codec: None,
+        video_codec: dvd.map(crate::transcoding::jobs::pass_spec::dvd_video_codec),
     }
 }
 
@@ -906,6 +908,22 @@ mod prepare {
                 .find(|title| title.id == title_id)
                 .ok_or(refusal::PREVIEW_NOT_FOUND)
         };
+        // A DVD title's video is read as its IFO names it. A menu's
+        // background is MPEG-2, as every DVD menu's video object is.
+        use crate::transcoding::jobs::disc::DvdVideoCodec;
+        let video_of = |title: &DiscTitle| -> Result<Option<DvdVideoCodec>, &'static str> {
+            if !dvd {
+                return Ok(None);
+            }
+            title
+                .streams
+                .iter()
+                .find(|stream| stream.kind == scryer_media_types::StreamKind::Video)
+                .and_then(|video| video.codec.as_ref())
+                .and_then(|codec| DvdVideoCodec::of(codec.as_str()))
+                .map(Some)
+                .ok_or(refusal::PREVIEW_NOT_FOUND)
+        };
         let extents = |title: &DiscTitle| -> Result<TranscodeSource, &'static str> {
             let mut extents = Vec::with_capacity(title.segments.len());
             for (index, segment) in title.segments.iter().enumerate() {
@@ -951,7 +969,7 @@ mod prepare {
                         path: tree.join(&file.path),
                         size: file.length,
                     },
-                    still_spec(source_of(dvd), stills),
+                    still_spec(source_of(dvd.then_some(DvdVideoCodec::Mpeg2)), stills),
                     count,
                 ))
             }
@@ -973,7 +991,11 @@ mod prepare {
                     tonemap,
                 };
                 let count = sheets(&stills);
-                Ok((extents(title)?, still_spec(source_of(dvd), stills), count))
+                Ok((
+                    extents(title)?,
+                    still_spec(source_of(video_of(title)?), stills),
+                    count,
+                ))
             }
             OpticalPreviewRequest::ScrubStrip { title_id } => {
                 let title = title_of(title_id)?;
@@ -988,7 +1010,11 @@ mod prepare {
                     tonemap,
                 };
                 let count = sheets(&stills);
-                Ok((extents(title)?, still_spec(source_of(dvd), stills), count))
+                Ok((
+                    extents(title)?,
+                    still_spec(source_of(video_of(title)?), stills),
+                    count,
+                ))
             }
             OpticalPreviewRequest::Clip { title_id, start_ms } => {
                 let title = title_of(title_id)?;
@@ -1003,7 +1029,11 @@ mod prepare {
                     length,
                     tonemap,
                 };
-                Ok((extents(title)?, clip_spec(source_of(dvd), clip), 1))
+                Ok((
+                    extents(title)?,
+                    clip_spec(source_of(video_of(title)?), clip),
+                    1,
+                ))
             }
         }
     }

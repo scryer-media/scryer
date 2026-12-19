@@ -853,8 +853,8 @@ fn dvd_remux(
     files: &[(String, u64)],
 ) -> Result<crate::transcoding::jobs::disc::DiscRemux, DiscHold> {
     use crate::transcoding::jobs::disc::{
-        DiscChapter, DiscItem, DiscPart, DiscRemux, DiscStage, DiscTrack, DvdPicture, RemuxTrack,
-        dvd_codec,
+        DiscChapter, DiscItem, DiscPart, DiscRemux, DiscStage, DiscTrack, DiscTrackKind,
+        DvdPicture, DvdVideoCodec, RemuxTrack, dvd_codec,
     };
     const SECTOR: u64 = 2048;
     let table = dvd_streams(film)?;
@@ -893,9 +893,13 @@ fn dvd_remux(
         .streams
         .iter()
         .find(|stream| stream.kind == scryer_media_types::StreamKind::Video)
-        .map(|video| (video.width, video.height));
+        .map(|video| {
+            let codec = video.codec.as_ref().map(|codec| codec.as_str());
+            (codec.and_then(DvdVideoCodec::of), video.width, video.height)
+        });
     let dvd = match picture {
-        Some((Some(width), Some(height))) if width > 0 && height > 0 => DvdPicture {
+        Some((Some(video), Some(width), Some(height))) if width > 0 && height > 0 => DvdPicture {
+            video,
             width: width as u32,
             height: height as u32,
             palette: film.subpicture_palette.clone(),
@@ -904,6 +908,11 @@ fn dvd_remux(
     };
     if !table.subtitles.is_empty() && dvd.palette.len() != 16 {
         return Err(unclear(0, "palette"));
+    }
+    // The video track is written as the IFO names it.
+    for track in tracks.iter_mut().filter(|t| t.kind == DiscTrackKind::Video) {
+        track.codec_id = dvd.video.matroska_codec_id().to_owned();
+        track.coding_type = dvd.video.coding_type();
     }
 
     // The title set's video object files, in order, with where each starts
@@ -2356,6 +2365,7 @@ mod tests {
             assert_eq!(
                 remux.dvd,
                 Some(DvdPicture {
+                    video: crate::transcoding::jobs::disc::DvdVideoCodec::Mpeg2,
                     width: 720,
                     height: 480,
                     palette: vec![0x0010_8080; 16],

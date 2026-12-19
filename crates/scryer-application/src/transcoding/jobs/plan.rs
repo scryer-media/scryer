@@ -827,6 +827,10 @@ pub struct PlanRemux {
     /// A track is Blu-ray LPCM, written as FLAC.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lpcm: bool,
+    /// A DVD title's video codec, which each copy reads its program stream's
+    /// video as; `None` for a Blu-ray title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dvd_video: Option<super::disc::DvdVideoCodec>,
 }
 
 /// The source duration a plan's progress is measured against, in
@@ -1056,6 +1060,9 @@ pub struct RemuxSide {
     /// which names no track.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub lpcm: bool,
+    /// The plan's [`PlanRemux::dvd_video`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dvd_video: Option<super::disc::DvdVideoCodec>,
 }
 
 impl RemuxSide {
@@ -1089,9 +1096,10 @@ impl TranscodePass {
             &self.tracks,
             self.attachments,
             &self.stream_ids,
-            self.remux
-                .as_ref()
-                .map(|side| PlanRemux { lpcm: side.lpcm() }),
+            self.remux.as_ref().map(|side| PlanRemux {
+                lpcm: side.lpcm(),
+                dvd_video: side.dvd_video,
+            }),
         );
         if streams.attachments {
             used.push(fields::ATTACHMENTS);
@@ -3489,6 +3497,7 @@ fn resolve_with(
         remux: plan.remux.map(|remux| RemuxSide {
             tracks: Vec::new(),
             lpcm: remux.lpcm,
+            dvd_video: remux.dvd_video,
         }),
         // Set where the run is started, from what the job holds.
         resume: None,
@@ -3517,6 +3526,7 @@ pub fn remux_pass(plan: &TranscodePlan, item: &super::disc::DiscItem) -> Transco
         remux: Some(RemuxSide {
             tracks: item.tracks.clone(),
             lpcm: plan.remux.is_some_and(|remux| remux.lpcm),
+            dvd_video: plan.remux.and_then(|remux| remux.dvd_video),
         }),
         resume: None,
         opus: Default::default(),
@@ -3561,7 +3571,10 @@ pub fn compose_disc(
         stream_ids: BTreeMap::new(),
         notices: Vec::new(),
         duration_us: (ticks > 0).then(|| ticks.saturating_mul(1_000_000) / 45_000),
-        remux: Some(PlanRemux { lpcm }),
+        remux: Some(PlanRemux {
+            lpcm,
+            dvd_video: disc.dvd.as_ref().map(|dvd| dvd.video),
+        }),
         source_timing: None,
         scan_pending: None,
         audio_arguments: Vec::new(),
@@ -4199,7 +4212,13 @@ mod tests {
         );
         let plan = compose_disc(&profile, &disc).unwrap();
         assert_eq!(plan.duration_us, Some(3_000_000));
-        assert_eq!(plan.remux, Some(PlanRemux { lpcm: true }));
+        assert_eq!(
+            plan.remux,
+            Some(PlanRemux {
+                lpcm: true,
+                dvd_video: None
+            })
+        );
         assert_eq!(plan.source_format, PlannedSourceFormat::Mpegts);
 
         let pass = remux_pass(&plan, &disc.items[0]);
@@ -4218,6 +4237,7 @@ mod tests {
         // and still tells ffmpeg how far to look for its streams.
         let mut dvd = disc.clone();
         dvd.dvd = Some(super::super::disc::DvdPicture {
+            video: super::super::disc::DvdVideoCodec::Mpeg2,
             width: 720,
             height: 480,
             palette: vec![0; 16],
@@ -4229,9 +4249,27 @@ mod tests {
         assert!(pass.fields_used().contains(&fields::PROBE));
         let spec = super::super::pass_spec::pass_spec(&pass);
         assert_eq!(
-            spec.source.map(|source| source.format),
+            spec.source.as_ref().map(|source| source.format),
             Some(scryer_transcode_command::SourceFormat::Mpeg)
         );
+        // Its video is read as the IFO names it; a Blu-ray's is probed.
+        assert_eq!(
+            spec.source.and_then(|source| source.video_codec),
+            Some(scryer_transcode_command::InputVideoCodec::Mpeg2video)
+        );
+        let mut mpeg1 = dvd.clone();
+        if let Some(picture) = mpeg1.dvd.as_mut() {
+            picture.video = super::super::disc::DvdVideoCodec::Mpeg1;
+        }
+        let plan = compose_disc(&profile, &mpeg1).unwrap();
+        let spec = super::super::pass_spec::pass_spec(&remux_pass(&plan, &mpeg1.items[0]));
+        assert_eq!(
+            spec.source.and_then(|source| source.video_codec),
+            Some(scryer_transcode_command::InputVideoCodec::Mpeg1video)
+        );
+        let plan = compose_disc(&profile, &disc).unwrap();
+        let spec = super::super::pass_spec::pass_spec(&remux_pass(&plan, &disc.items[0]));
+        assert_eq!(spec.source.and_then(|source| source.video_codec), None);
     }
 
     fn check_in_offering(encoders: &[&str], hardware: &[&str]) -> WorkerCheckIn {

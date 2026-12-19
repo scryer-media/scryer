@@ -65,6 +65,8 @@ pub struct DiscRemux {
 /// subtitle tracks carry in their codec private data.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DvdPicture {
+    /// The title's video codec, from its IFO.
+    pub video: DvdVideoCodec,
     pub width: u32,
     pub height: u32,
     /// The title's sixteen subpicture colours, each `0x00YYCrCb`.
@@ -348,6 +350,43 @@ impl RemuxTrack {
             Self::Copy { stream_id }
             | Self::Lpcm { stream_id }
             | Self::Truehd { stream_id, .. } => stream_id,
+        }
+    }
+}
+
+/// The video of a DVD title, as its IFO names it: what the copy tells ffmpeg
+/// to read the program stream's video as.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DvdVideoCodec {
+    Mpeg1,
+    Mpeg2,
+}
+
+impl DvdVideoCodec {
+    /// The codec of a DVD title's video stream as the disc reader names it;
+    /// `None` for any other.
+    pub fn of(codec: &str) -> Option<Self> {
+        match codec {
+            "mpeg1video" => Some(Self::Mpeg1),
+            "mpeg2video" => Some(Self::Mpeg2),
+            _ => None,
+        }
+    }
+
+    /// The Matroska codec id the copy writes the video with.
+    pub fn matroska_codec_id(self) -> &'static str {
+        match self {
+            Self::Mpeg1 => "V_MPEG1",
+            Self::Mpeg2 => "V_MPEG2",
+        }
+    }
+
+    /// The disc's coding type byte for the video, as a Blu-ray names it.
+    pub fn coding_type(self) -> u8 {
+        match self {
+            Self::Mpeg1 => 0x01,
+            Self::Mpeg2 => 0x02,
         }
     }
 }
