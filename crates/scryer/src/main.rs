@@ -2151,6 +2151,9 @@ async fn bootstrap_application(
             }
         });
     }
+    // Key files left in the key folder by an add or removal that stopped
+    // half way, before any worker is handed the kept ones.
+    app_use_case.remove_orphan_optical_key_files().await;
     if !transcoding_disabled {
         start_transcode_link(&transcode_link, &app_use_case, &restore_workers).await;
     }

@@ -194,6 +194,53 @@ fn remove_key_file_blocking(dir: &Path, id: &str) -> Result<(), scryer_disk::Dis
         .map(drop)
 }
 
+/// The id in `name` when it is a name Scryer builds for a kept key file:
+/// a simple UUID, 32 lowercase hex digits, then `.key`.
+fn built_key_file_id(name: &str) -> Option<&str> {
+    let id = name.strip_suffix(KEY_FILE_SUFFIX)?;
+    (id.len() == 32 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))).then_some(id)
+}
+
+/// Remove, with one listing of `dir`, every file under a name Scryer builds
+/// for a key file whose id is not in `kept`: a copy left by an add that
+/// stopped before its row was stored, or by a removal that stopped after
+/// its row was deleted. Nothing else in the folder is touched, and a
+/// folder that does not exist yet holds nothing. Returns how many went.
+fn remove_orphan_key_files_blocking(dir: &Path, kept: &BTreeSet<String>) -> usize {
+    let disk = Disk::process();
+    let listed = match disk.list_blocking(dir) {
+        Ok(listed) => listed,
+        Err(error) => {
+            let missing = std::error::Error::source(&error)
+                .and_then(|source| source.downcast_ref::<std::io::Error>())
+                .is_some_and(|source| source.kind() == std::io::ErrorKind::NotFound);
+            if !missing {
+                warn!(error = %error.words(), "could not list the key folder");
+            }
+            return 0;
+        }
+    };
+    let mut removed = 0;
+    for entry in listed {
+        let Some(id) = entry
+            .path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .and_then(built_key_file_id)
+        else {
+            continue;
+        };
+        if kept.contains(id) {
+            continue;
+        }
+        match remove_key_file_blocking(dir, id) {
+            Ok(()) => removed += 1,
+            Err(error) => warn!(error = %error.words(), "could not remove a key file no row keeps"),
+        }
+    }
+    removed
+}
+
 fn read_chunk_blocking(dir: &Path, id: &str, offset: u64, length: u64) -> AppResult<Vec<u8>> {
     let disk = Disk::process();
     let path = key_path(dir, id);
@@ -244,6 +291,29 @@ impl AppUseCase {
             self.optical_key_file_set().await?,
             self.optical_disabled_workers().await?,
         ))
+    }
+
+    /// At start-up, remove the key folder's files that Scryer built a name
+    /// for and no kept key file owns. Holds the key file lock, so no add or
+    /// removal runs meanwhile.
+    pub async fn remove_orphan_optical_key_files(&self) {
+        let _held = self.runtime.imports.optical_key_files.lock().await;
+        let kept: BTreeSet<String> = match self.services.workflow.imports.optical_key_files().await
+        {
+            Ok(files) => files.into_iter().map(|file| file.id).collect(),
+            Err(error) => {
+                warn!(error = %error, "could not read the kept key files");
+                return;
+            }
+        };
+        let dir = self.optical_keys_dir();
+        match tokio::task::spawn_blocking(move || remove_orphan_key_files_blocking(&dir, &kept))
+            .await
+        {
+            Ok(0) => {}
+            Ok(removed) => tracing::info!(removed, "removed key files no row keeps"),
+            Err(error) => warn!(error = %error, "the key folder sweep stopped"),
+        }
     }
 
     /// Tell every connected worker the key files it is now handed.
@@ -539,6 +609,46 @@ mod tests {
             std::fs::read(key_path(&dir, "second")).unwrap(),
             b"synthetic two"
         );
+    }
+
+    #[test]
+    fn the_key_folder_sweep_removes_only_built_names_no_row_keeps() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("optical-keys");
+        // Nothing to list yet: nothing happens.
+        assert_eq!(remove_orphan_key_files_blocking(&dir, &BTreeSet::new()), 0);
+
+        let kept = "0123456789abcdef0123456789abcdef";
+        let orphan = "fedcba9876543210fedcba9876543210";
+        write_key_file_blocking(&dir, kept, b"synthetic kept").unwrap();
+        write_key_file_blocking(&dir, orphan, b"synthetic orphan").unwrap();
+        let strays = [
+            "operator-notes.txt",
+            "KEYDB.cfg",
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.key",
+            "0123456789abcdef0123456789abcde.key",
+            "fedcba9876543210fedcba9876543210.key.bak",
+            "fedcba9876543210fedcba9876543210",
+        ];
+        for stray in strays {
+            std::fs::write(dir.join(stray), b"kept").unwrap();
+        }
+        let sibling = root.path().join(format!("{orphan}.key"));
+        std::fs::write(&sibling, b"kept").unwrap();
+
+        let rows = BTreeSet::from([kept.to_string()]);
+        assert_eq!(remove_orphan_key_files_blocking(&dir, &rows), 1);
+        assert!(!key_path(&dir, orphan).exists());
+        assert_eq!(
+            std::fs::read(key_path(&dir, kept)).unwrap(),
+            b"synthetic kept"
+        );
+        for stray in strays {
+            assert_eq!(std::fs::read(dir.join(stray)).unwrap(), b"kept", "{stray}");
+        }
+        assert_eq!(std::fs::read(&sibling).unwrap(), b"kept");
+        // A second pass finds nothing more.
+        assert_eq!(remove_orphan_key_files_blocking(&dir, &rows), 0);
     }
 
     #[cfg(unix)]
