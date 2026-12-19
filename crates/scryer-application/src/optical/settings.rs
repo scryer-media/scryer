@@ -192,7 +192,10 @@ impl AppUseCase {
                 Some(actor.id.clone()),
             )
             .await?;
+        // The dispatcher starts Scryer's own worker again on the new
+        // setting; the SSH hosts' workers are brought in line here.
         self.ring_transcode_queue();
+        self.reconcile_ssh_workers_after_change().await;
         self.announce_optical_key_files().await;
         self.emit_configuration_changed_event(
             actor,

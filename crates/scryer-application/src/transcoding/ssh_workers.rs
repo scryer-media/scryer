@@ -92,9 +92,18 @@ pub fn host_of(executor_id: &str) -> Option<&str> {
         .and_then(|rest| rest.strip_prefix(':'))
 }
 
+/// The one optical argument of a host's worker.
+const OPTICAL_ARG: &str = "--optical";
+
 /// The command that starts the worker on the host. Its standard error
-/// carries warnings only: its log reaches Scryer over the link.
-pub fn worker_argv(host: &TranscodeSshHost, worker_path: &str, core: &str) -> Vec<String> {
+/// carries warnings only: its log reaches Scryer over the link. `optical`
+/// starts it with disc reading.
+pub fn worker_argv(
+    host: &TranscodeSshHost,
+    worker_path: &str,
+    core: &str,
+    optical: bool,
+) -> Vec<String> {
     let mut argv = vec![
         worker_path.to_string(),
         "--link-stdio".to_string(),
@@ -108,6 +117,9 @@ pub fn worker_argv(host: &TranscodeSshHost, worker_path: &str, core: &str) -> Ve
     if host.ffmpeg_path != DEFAULT_FFMPEG_PATH {
         argv.push("--ffmpeg".to_string());
         argv.push(host.ffmpeg_path.clone());
+    }
+    if optical {
+        argv.push(OPTICAL_ARG.to_string());
     }
     argv
 }
@@ -245,6 +257,16 @@ impl AppUseCase {
                 .filter(|host| host.is_enabled)
                 .collect()
         };
+        // Disc reading is read once for every host: on for the instance,
+        // and not turned off for the host's worker.
+        let (optical_on, optical_off) = if hosts.is_empty() {
+            (false, Default::default())
+        } else {
+            (
+                self.optical_enabled().await?,
+                self.optical_disabled_workers().await?,
+            )
+        };
         let started = &self.transcode_queue().started;
         let wanted: HashSet<String> = hosts.iter().map(|host| executor_id(&host.id)).collect();
         let unwanted: Vec<String> = started
@@ -265,10 +287,12 @@ impl AppUseCase {
             {
                 self.sync_started_worker(&id, host.cpu_threads).await?;
             }
-            let key = launch_key(&host);
+            let optical = optical_on && !optical_off.contains(&id);
+            let key = launch_key(&host, optical);
             let runner = Arc::new(SshWorkerRunner {
                 app: self.clone(),
                 host: host.clone(),
+                optical,
             });
             self.keep_started_worker(ssh_worker_seat(&host), key, runner)
                 .await;
@@ -370,14 +394,19 @@ pub(crate) struct SshReach {
 }
 
 /// What starting a host's worker depends on; a change starts it again.
-fn launch_key(host: &TranscodeSshHost) -> String {
-    [
+fn launch_key(host: &TranscodeSshHost, optical: bool) -> String {
+    let mut key = [
         host.proxy_config_id.as_str(),
         host.worker_path.as_str(),
         host.scratch_dir.as_str(),
         host.ffmpeg_path.as_str(),
     ]
-    .join("\n")
+    .join("\n");
+    if optical {
+        key.push('\n');
+        key.push_str(OPTICAL_ARG);
+    }
+    key
 }
 
 /// How one run of an SSH host's worker ended.
@@ -414,6 +443,8 @@ impl StartedWorkerExit for SshWorkerExit {
 struct SshWorkerRunner {
     app: AppUseCase,
     host: TranscodeSshHost,
+    /// Started with disc reading.
+    optical: bool,
 }
 
 #[async_trait]
@@ -475,7 +506,7 @@ impl SshWorkerRunner {
         let core = app.started_worker_core_fingerprint()?;
         let started = app.started_worker_seat(seat).await?;
         let session = ssh_session(app.services.integrations.proxy_configs.as_ref(), host).await?;
-        let argv = worker_argv(host, &host.worker_path, &core);
+        let argv = worker_argv(host, &host.worker_path, &core, self.optical);
         let mut command = tokio::select! {
             () = stop.cancelled() => return Ok(false),
             command = session.exec(&argv) => command.map_err(|error| tunnel_error(&error))?,
@@ -663,6 +694,39 @@ async fn log_stderr(mut stderr: impl AsyncRead + Unpin, host_id: String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn synthetic_host() -> TranscodeSshHost {
+        let at = chrono::DateTime::<chrono::Utc>::UNIX_EPOCH;
+        TranscodeSshHost {
+            id: "synthetic-host".to_string(),
+            name: "Synthetic host".to_string(),
+            proxy_config_id: "synthetic-proxy".to_string(),
+            ffmpeg_path: DEFAULT_FFMPEG_PATH.to_string(),
+            worker_path: "/opt/synthetic/scryer-transcode-worker".to_string(),
+            scratch_dir: "/var/tmp/synthetic-scratch".to_string(),
+            is_enabled: true,
+            created_at: at,
+            updated_at: at,
+            cpu_threads: Default::default(),
+        }
+    }
+
+    #[test]
+    fn a_host_worker_reads_discs_only_when_started_for_it() {
+        let host = synthetic_host();
+        let off = worker_argv(&host, &host.worker_path, "core", false);
+        assert!(!off.iter().any(|arg| arg == OPTICAL_ARG));
+        let on = worker_argv(&host, &host.worker_path, "core", true);
+        assert_eq!(on.last().map(String::as_str), Some(OPTICAL_ARG));
+        assert_eq!(&on[..on.len() - 1], off.as_slice(), "only the flag differs");
+    }
+
+    #[test]
+    fn turning_disc_reading_on_or_off_starts_a_host_worker_again() {
+        let host = synthetic_host();
+        assert_ne!(launch_key(&host, false), launch_key(&host, true));
+        assert_eq!(launch_key(&host, true), launch_key(&host, true));
+    }
 
     #[test]
     fn the_worker_s_exit_status_becomes_a_code() {
