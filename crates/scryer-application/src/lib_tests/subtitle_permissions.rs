@@ -856,6 +856,9 @@ async fn seed_fixture(subtitles_enabled: bool, providers: StubProviders) -> Subt
             upgrade_enabled: None,
             upgrade_window_days: None,
             clean_downloaded_subtitles: None,
+            ocr_enabled: None,
+            ocr_backlog_time: None,
+            ocr_backlog_hours: None,
         },
     )
     .await
@@ -1496,6 +1499,9 @@ async fn search_falls_back_to_english_when_no_language_is_configured() {
                 upgrade_enabled: None,
                 upgrade_window_days: None,
                 clean_downloaded_subtitles: None,
+                ocr_enabled: None,
+                ocr_backlog_time: None,
+                ocr_backlog_hours: None,
             },
         )
         .await
@@ -3153,6 +3159,9 @@ fn subtitle_settings_with(languages: &[&str]) -> UpdateSubtitleSettings {
         upgrade_enabled: None,
         upgrade_window_days: None,
         clean_downloaded_subtitles: None,
+        ocr_enabled: None,
+        ocr_backlog_time: None,
+        ocr_backlog_hours: None,
     }
 }
 

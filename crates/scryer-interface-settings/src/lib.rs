@@ -70,6 +70,9 @@ fn from_subtitle_settings(
         upgrade_enabled: settings.upgrade_enabled,
         upgrade_window_days: settings.upgrade_window_days,
         clean_downloaded_subtitles: settings.clean_downloaded_subtitles,
+        ocr_enabled: settings.ocr_enabled,
+        ocr_backlog_time: settings.ocr_backlog_time,
+        ocr_backlog_hours: settings.ocr_backlog_hours,
     }
 }
 

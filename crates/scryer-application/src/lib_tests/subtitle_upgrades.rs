@@ -90,6 +90,9 @@ impl UpgradeFixture {
                     upgrade_enabled: Some(on),
                     upgrade_window_days: None,
                     clean_downloaded_subtitles: None,
+                    ocr_enabled: None,
+                    ocr_backlog_time: None,
+                    ocr_backlog_hours: None,
                 },
             )
             .await

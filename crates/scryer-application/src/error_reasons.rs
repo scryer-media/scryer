@@ -3892,6 +3892,12 @@ pub mod settings {
     /// The subtitle upgrade window is outside 1 to 30 days.
     pub const SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE: &str =
         "SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE";
+    /// The nightly OCR start time is not a 24-hour `HH:MM` time.
+    pub const SUBTITLE_OCR_BACKLOG_TIME_INVALID: &str =
+        "SETTINGS_SUBTITLE_OCR_BACKLOG_TIME_INVALID";
+    /// The nightly OCR run length is outside 1 to 24 hours.
+    pub const SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE: &str =
+        "SETTINGS_SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE";
     /// This setting value is invalid. A permissions mask takes a 3 or 4 digit octal number.
     pub const SETTING_VALUE_INVALID: &str = "SETTINGS_SETTING_VALUE_INVALID";
     /// The permissions group is invalid: its numeric group id is out of range.
@@ -4167,6 +4173,8 @@ pub mod settings {
         SUBTITLE_SYNC_THRESHOLD_PERCENTAGES_OUT_OF_RANGE,
         SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE,
         SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE,
+        SUBTITLE_OCR_BACKLOG_TIME_INVALID,
+        SUBTITLE_OCR_BACKLOG_HOURS_OUT_OF_RANGE,
         SETTING_VALUE_INVALID,
         PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID,
         SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME,
@@ -5692,6 +5700,23 @@ pub mod subtitles {
     /// A file the generator needs, such as a recognition model, could not
     /// be fetched or did not match its declared size and hash.
     pub const GENERATE_RESOURCE_UNAVAILABLE: &str = "SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE";
+    /// Image subtitle OCR is turned off in the subtitle settings.
+    pub const GENERATE_DISABLED: &str = "SUBTITLES_GENERATE_DISABLED";
+    /// Recognition found no text in the image subtitle.
+    pub const GENERATE_NO_TEXT: &str = "SUBTITLES_GENERATE_NO_TEXT";
+    /// The generated subtitle is larger than a subtitle Scryer writes.
+    pub const GENERATE_OUTPUT_TOO_LARGE: &str = "SUBTITLES_GENERATE_OUTPUT_TOO_LARGE";
+    /// The generator did not finish within its time budget.
+    pub const GENERATE_TIMED_OUT: &str = "SUBTITLES_GENERATE_TIMED_OUT";
+    /// The generator failed for a reason it did not name more closely.
+    pub const GENERATE_FAILED: &str = "SUBTITLES_GENERATE_FAILED";
+    /// No installed plugin has text correction rules for the subtitle's
+    /// language.
+    pub const CLEANUP_LANGUAGE_UNSUPPORTED: &str = "SUBTITLES_CLEANUP_LANGUAGE_UNSUPPORTED";
+    /// Text correction reads only SRT subtitles.
+    pub const CLEANUP_FORMAT_UNSUPPORTED: &str = "SUBTITLES_CLEANUP_FORMAT_UNSUPPORTED";
+    /// The text correction plugin failed.
+    pub const CLEANUP_FAILED: &str = "SUBTITLES_CLEANUP_FAILED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         BATCH_SELECTION_INVALID,
@@ -5757,6 +5782,14 @@ pub mod subtitles {
         GENERATE_NOT_RECORDED,
         GENERATE_LANGUAGE_REQUIRED,
         GENERATE_RESOURCE_UNAVAILABLE,
+        GENERATE_DISABLED,
+        GENERATE_NO_TEXT,
+        GENERATE_OUTPUT_TOO_LARGE,
+        GENERATE_TIMED_OUT,
+        GENERATE_FAILED,
+        CLEANUP_LANGUAGE_UNSUPPORTED,
+        CLEANUP_FORMAT_UNSUPPORTED,
+        CLEANUP_FAILED,
         APPLY_BUSY,
         APPLY_RECYCLE_BIN_UNAVAILABLE,
         APPLY_FILE_CHANGED,

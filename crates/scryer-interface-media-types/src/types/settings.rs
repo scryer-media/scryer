@@ -154,9 +154,18 @@ pub struct SubtitleSettingsPayload {
     /// Days after its download during which such a subtitle is searched
     /// again, 1 to 30.
     pub upgrade_window_days: i32,
-    /// Whether downloaded text subtitles go through an installed plugin's
-    /// cleanup rules before they are written. Off by default.
+    /// Whether downloaded and uploaded text subtitles go through an
+    /// installed plugin's cleanup rules before they are written. Off by
+    /// default.
     pub clean_downloaded_subtitles: bool,
+    /// Whether text subtitles are made from image subtitles (PGS, VobSub)
+    /// without an operator asking. Off by default; while off, generation is
+    /// refused.
+    pub ocr_enabled: bool,
+    /// Local 24-hour `HH:MM` time the nightly OCR run starts.
+    pub ocr_backlog_time: String,
+    /// Hours the nightly OCR run may work, 1 to 24.
+    pub ocr_backlog_hours: i32,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -2137,9 +2146,18 @@ pub struct UpdateSubtitleSettingsInput {
     /// Days after a download during which it is searched again, 1 to 30.
     /// Omitted keeps the saved value.
     pub upgrade_window_days: Option<i32>,
-    /// Whether downloaded text subtitles are cleaned before they are
-    /// written. Omitted keeps the saved value.
+    /// Whether downloaded and uploaded text subtitles are cleaned before
+    /// they are written. Omitted keeps the saved value.
     pub clean_downloaded_subtitles: Option<bool>,
+    /// Whether text subtitles are made from image subtitles automatically.
+    /// Omitted keeps the saved value.
+    pub ocr_enabled: Option<bool>,
+    /// Local 24-hour `HH:MM` the nightly OCR run starts. Omitted keeps the
+    /// saved value.
+    pub ocr_backlog_time: Option<String>,
+    /// Hours the nightly OCR run may work, 1 to 24. Omitted keeps the saved
+    /// value.
+    pub ocr_backlog_hours: Option<i32>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

@@ -134,6 +134,29 @@ fn is_matroska(media_file: &TitleMediaFile) -> bool {
     }
 }
 
+/// The first embedded PGS or VobSub track of a Matroska file that OCR could
+/// turn into `wanted`, by its ordinal among the subtitle tracks, with its
+/// codec. Loose `.sup` files and `.idx` pairs are never chosen here: the
+/// first are not recorded, and a recorded pair already counts as its
+/// language.
+pub(crate) fn ocr_source_for(
+    media_file: &TitleMediaFile,
+    wanted: &crate::subtitles::wanted::SubtitleLanguagePref,
+) -> Option<(usize, ImageSubtitleCodec)> {
+    if !is_matroska(media_file) {
+        return None;
+    }
+    media_file
+        .subtitle_streams
+        .iter()
+        .enumerate()
+        .find_map(|(ordinal, stream)| {
+            let codec = stream.codec.as_deref().and_then(embedded_codec)?;
+            crate::subtitles::wanted::image_stream_serves(stream, wanted)
+                .then_some((ordinal, codec))
+        })
+}
+
 fn source_invalid(message: impl Into<String>) -> AppError {
     AppError::validation_refused(reasons::GENERATE_SOURCE_INVALID, message.into())
 }
@@ -258,6 +281,12 @@ impl AppUseCase {
         language: Option<String>,
     ) -> AppResult<JobRun> {
         let (media_file, title) = self.manual_media_file(actor, media_file_id).await?;
+        if !self.subtitle_ocr_enabled().await? {
+            return Err(AppError::validation_refused(
+                reasons::GENERATE_DISABLED,
+                "image subtitle OCR is turned off in the subtitle settings",
+            ));
+        }
         let source_key =
             SourceId::parse(source_id).ok_or_else(|| source_invalid("unknown source"))?;
         let resolved = self.resolve_source(&media_file, &source_key).await?;
@@ -368,7 +397,7 @@ impl AppUseCase {
                     tracing::warn!(%error, run_id = %run.id, media_file_id = %media_file.id, "subtitle generation failed");
                     let mut run = run;
                     run.activity.outcome_reason =
-                        error.validation_reason().map(str::to_string);
+                        Some(generation_failure_reason(&error).to_string());
                     if let Err(error) = app
                         .fail_job_run(run, event_actor, format!("Subtitle generation failed: {error}"))
                         .await
@@ -627,7 +656,7 @@ impl AppUseCase {
         }
         if content.len() > MAX_MANUAL_SUBTITLE_BYTES {
             return Err(AppError::validation_refused(
-                reasons::GENERATE_INPUT_TOO_LARGE,
+                reasons::GENERATE_OUTPUT_TOO_LARGE,
                 format!("the generated subtitle is larger than {MAX_MANUAL_SUBTITLE_BYTES} bytes"),
             ));
         }
@@ -754,6 +783,44 @@ impl AppUseCase {
     }
 }
 
+/// The codes the image subtitle generator plugins send beside the
+/// well-known ones, and the reason each one is.
+const GENERATOR_PLUGIN_CODES: &[(&str, &str)] = &[
+    ("ocr_language_unsupported", reasons::GENERATE_GENERATOR_UNAVAILABLE),
+    ("ocr_language_missing", reasons::GENERATE_LANGUAGE_REQUIRED),
+    ("ocr_model_missing", reasons::GENERATE_RESOURCE_UNAVAILABLE),
+    ("ocr_model_invalid", reasons::GENERATE_RESOURCE_UNAVAILABLE),
+    ("ocr_input_invalid", reasons::GENERATE_INPUT_UNREADABLE),
+    ("ocr_input_too_large", reasons::GENERATE_INPUT_TOO_LARGE),
+    ("ocr_no_text", reasons::GENERATE_NO_TEXT),
+    ("output_too_large", reasons::GENERATE_OUTPUT_TOO_LARGE),
+];
+
+/// Why a generation failed, as a subtitle reason. A refusal keeps its own
+/// code; a plugin failure is classified by the code the plugin sent, once,
+/// here.
+pub(crate) fn generation_failure_reason(error: &AppError) -> &'static str {
+    use crate::plugin_failure::PluginFailureReason;
+    if let Some(reason) = error.validation_reason() {
+        return reason;
+    }
+    let Some(failure) = error.plugin_failure() else {
+        return reasons::GENERATE_FAILED;
+    };
+    match &failure.reason {
+        PluginFailureReason::TimedOut => reasons::GENERATE_TIMED_OUT,
+        PluginFailureReason::Unsupported => reasons::GENERATE_GENERATOR_UNAVAILABLE,
+        PluginFailureReason::PluginCode(_) => GENERATOR_PLUGIN_CODES
+            .iter()
+            .find(|(code, _)| {
+                PluginFailureReason::from_code(&scryer_plugin_sdk::PluginErrorCode::from(*code))
+                    == failure.reason
+            })
+            .map_or(reasons::GENERATE_FAILED, |(_, reason)| reason),
+        _ => reasons::GENERATE_FAILED,
+    }
+}
+
 fn generator_gone() -> AppError {
     AppError::validation_refused(
         reasons::GENERATE_GENERATOR_UNAVAILABLE,
@@ -844,6 +911,51 @@ mod tests {
         ] {
             assert_eq!(SourceId::parse(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn generator_failures_map_to_subtitle_reasons() {
+        use crate::plugin_failure::PluginFailureReason;
+        let plugin = |code: &str| {
+            AppError::plugin_host_failed(
+                PluginFailureReason::from_code(&scryer_plugin_sdk::PluginErrorCode::from(code)),
+                "generator failed",
+            )
+        };
+        assert_eq!(
+            generation_failure_reason(&plugin("ocr_no_text")),
+            reasons::GENERATE_NO_TEXT
+        );
+        assert_eq!(
+            generation_failure_reason(&plugin("ocr_model_missing")),
+            reasons::GENERATE_RESOURCE_UNAVAILABLE
+        );
+        assert_eq!(
+            generation_failure_reason(&plugin("ocr_language_unsupported")),
+            reasons::GENERATE_GENERATOR_UNAVAILABLE
+        );
+        assert_eq!(
+            generation_failure_reason(&plugin("something_new")),
+            reasons::GENERATE_FAILED
+        );
+        assert_eq!(
+            generation_failure_reason(&AppError::plugin_host_failed(
+                PluginFailureReason::TimedOut,
+                "timed out"
+            )),
+            reasons::GENERATE_TIMED_OUT
+        );
+        assert_eq!(
+            generation_failure_reason(&AppError::validation_refused(
+                reasons::GENERATE_INPUT_TOO_LARGE,
+                "too large"
+            )),
+            reasons::GENERATE_INPUT_TOO_LARGE
+        );
+        assert_eq!(
+            generation_failure_reason(&AppError::Repository("disk".into())),
+            reasons::GENERATE_FAILED
+        );
     }
 
     #[test]
