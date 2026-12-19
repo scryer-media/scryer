@@ -1160,6 +1160,8 @@ impl<S: InputSource> VideoCursor<'_, S> {
     }
 
     /// Checks the segment just read against itself and the one before it.
+    /// A seam may be as long as the longest of the [`CADENCE_STEPS`] frame
+    /// steps on either side of it.
     fn finish_segment(&mut self) -> Result<(), JoinError> {
         let segment = self.idx;
         if self.pts.is_empty() {
@@ -1175,8 +1177,12 @@ impl<S: InputSource> VideoCursor<'_, S> {
         }
         let n = self.pts.len();
         let (first, last) = (self.pts[0], self.pts[n - 1]);
-        let first_step = (n >= 2).then(|| self.pts[1] - first);
-        let last_step = (n >= 2).then(|| last - self.pts[n - 2]);
+        // The longest of the steps next to each end: a pulled-down film's
+        // frames alternate short and long, so the step at a seam can be a
+        // long one while its neighbours are short.
+        let longest = |steps: &[i64]| steps.windows(2).map(|w| w[1] - w[0]).max();
+        let first_step = longest(&self.pts[..n.min(CADENCE_STEPS + 1)]);
+        let last_step = longest(&self.pts[n.saturating_sub(CADENCE_STEPS + 1)..]);
         if let Some((prev_last, prev_step)) = self.prev {
             if first <= prev_last {
                 return Err(JoinError::SegmentOverlap {
@@ -1207,6 +1213,11 @@ impl<S: InputSource> VideoCursor<'_, S> {
         Ok(())
     }
 }
+
+/// How many frame steps next to a segment's end are read for the longest
+/// frame a seam may have: one pull-down cadence, which repeats within five
+/// frames.
+const CADENCE_STEPS: usize = 5;
 
 /// The ledger state of one track in one side piece.
 #[derive(Debug, Clone, Default)]

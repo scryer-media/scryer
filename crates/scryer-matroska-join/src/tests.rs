@@ -1133,6 +1133,56 @@ fn a_lost_frame_in_the_slow_part_of_a_mixed_rate_source_is_refused() {
     );
 }
 
+/// A pulled-down film's frame times: two fields then three, 33 and 50 ms.
+fn pulled_down(from: i64, count: usize) -> Vec<i64> {
+    let mut t = from;
+    (0..count)
+        .map(|i| {
+            let at = t;
+            t += if i % 2 == 0 { 33 } else { 50 };
+            at
+        })
+        .collect()
+}
+
+#[test]
+fn a_seam_on_a_long_frame_of_a_pulled_down_film_joins() {
+    // The seam's step is a three-field frame; the steps next to it are
+    // two-field ones.
+    let times = pulled_down(0, 48);
+    let (mut job, _, _) = plain_job();
+    job.segments = vec![
+        segment_file(SynthTrack::video(1, VIDEO_UID)).to_bytes(&timed_frames(&times[..24], 0)),
+        segment_file(SynthTrack::video(1, VIDEO_UID)).to_bytes(&timed_frames(&times[24..], 100)),
+    ];
+    assert_eq!(times[24] - times[23], 50);
+    assert_eq!(times[23] - times[22], 33);
+    assert_eq!(times[25] - times[24], 33);
+    job.side[0].source = side_file().to_bytes(&side_packets(0..40, 0, 0..80, 0..2));
+    let (_, report) = run(&job).expect("a three-field frame at the seam is the film's own");
+    assert_eq!(report.tracks[0].packets, 48);
+}
+
+#[test]
+fn a_lost_frame_of_a_pulled_down_film_is_refused() {
+    let times = pulled_down(0, 48);
+    let (mut job, _, _) = plain_job();
+    job.segments = vec![
+        segment_file(SynthTrack::video(1, VIDEO_UID)).to_bytes(&timed_frames(&times[..24], 0)),
+        segment_file(SynthTrack::video(1, VIDEO_UID)).to_bytes(&timed_frames(&times[25..], 100)),
+    ];
+    job.side[0].source = side_file().to_bytes(&side_packets(0..40, 0, 0..80, 0..2));
+    assert_eq!(
+        refuse(&job),
+        JoinError::SegmentGap {
+            segment: 1,
+            previous_last: times[23],
+            first: times[25],
+            allowed_step: 51
+        }
+    );
+}
+
 #[test]
 fn refuses_an_overlap_between_segments() {
     let (mut job, _, _) = plain_job();
