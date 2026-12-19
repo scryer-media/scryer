@@ -58,6 +58,20 @@ struct TrialWaiter {
     answer: oneshot::Sender<TrialEnd>,
 }
 
+/// An eject pushed down a connection, waiting for the worker's outcome:
+/// `None` when the tray opened, else the worker's code.
+struct EjectWaiter {
+    connection: ConnectionId,
+    answer: oneshot::Sender<Option<String>>,
+}
+
+/// An eject the registry pushed, and how to wait for its outcome.
+pub(crate) struct EjectRequest {
+    pub outcome: oneshot::Receiver<Option<String>>,
+    /// The connection's control stream: its closing ends the wait.
+    pub control: mpsc::Sender<Push>,
+}
+
 /// What was last written for a worker, so the same facts are not written
 /// again on every beat or reconnect.
 #[derive(Default)]
@@ -81,6 +95,8 @@ struct Inner {
     written: HashMap<String, Written>,
     /// Trials waiting for their end, by trial id.
     trials: HashMap<String, TrialWaiter>,
+    /// Ejects waiting for their outcome, by request id.
+    ejects: HashMap<String, EjectWaiter>,
 }
 
 pub(crate) struct OpticalControl<'a> {
@@ -177,6 +193,7 @@ impl Registry {
         let mut inner = self.lock();
         // A trial waiting on this connection has lost its way back.
         inner.trials.retain(|_, waiter| waiter.connection != id);
+        inner.ejects.retain(|_, waiter| waiter.connection != id);
         let connection = inner.connections.remove(&id)?;
         if inner.ended.contains(&connection.worker_id)
             || inner
@@ -318,7 +335,11 @@ impl Registry {
     }
 
     /// Keep the connection's check-in for the drive passes given on it.
-    pub fn keep_check_in(&self, id: ConnectionId, check_in: Arc<scryer_transcode_link::checkin::CheckIn>) {
+    pub fn keep_check_in(
+        &self,
+        id: ConnectionId,
+        check_in: Arc<scryer_transcode_link::checkin::CheckIn>,
+    ) {
         if let Some(conn) = self.lock().connections.get_mut(&id) {
             conn.check_in = Some(check_in);
         }
@@ -354,6 +375,76 @@ impl Registry {
             .filter(|conn| conn.worker.worker_id == worker)
             .max_by_key(|conn| conn.opened)?;
         Some(submit(conn))
+    }
+
+    /// Ask the worker's latest optical connection to eject the disc of
+    /// generation `generation` from its drive `drive`. Refused with the
+    /// optical code when the worker or drive is not there, the disc
+    /// changed, or the push cannot go out.
+    pub(crate) fn begin_eject(
+        &self,
+        worker: &str,
+        drive: &str,
+        generation: u64,
+        request: &str,
+    ) -> Result<EjectRequest, &'static str> {
+        use scryer_application::optical::refusal as optical;
+        let mut inner = self.lock();
+        let (connection, control) = {
+            let conn = inner
+                .optical_controls()
+                .filter(|conn| conn.worker.worker_id == worker)
+                .max_by_key(|conn| conn.opened)
+                .ok_or(optical::WORKER_DISCONNECTED)?;
+            let found = conn
+                .worker
+                .optical
+                .as_ref()
+                .filter(|_| !conn.worker.off)
+                .and_then(|optical| optical.drives.iter().find(|known| known.id == drive))
+                .ok_or(optical::DRIVE_NOT_FOUND)?;
+            if found.generation != generation {
+                return Err(optical::DISC_CHANGED);
+            }
+            (conn.id, conn.control.clone())
+        };
+        if inner.ejects.contains_key(request) {
+            return Err(optical::DRIVE_BUSY);
+        }
+        control
+            .try_send(Push::Eject {
+                drive: drive.to_string(),
+                generation,
+                request: request.to_string(),
+            })
+            .map_err(|_| optical::WORKER_DISCONNECTED)?;
+        let (answer, outcome) = oneshot::channel();
+        inner
+            .ejects
+            .insert(request.to_string(), EjectWaiter { connection, answer });
+        Ok(EjectRequest { outcome, control })
+    }
+
+    /// An eject's outcome arrived on connection `id`. Returns whether a
+    /// waiter took it: one for that request, waiting on that connection.
+    pub fn ejected(&self, id: ConnectionId, request: &str, reason: Option<String>) -> bool {
+        let mut inner = self.lock();
+        if inner
+            .ejects
+            .get(request)
+            .is_none_or(|waiter| waiter.connection != id)
+        {
+            return false;
+        }
+        inner
+            .ejects
+            .remove(request)
+            .is_some_and(|waiter| waiter.answer.send(reason).is_ok())
+    }
+
+    /// Stop waiting for an eject's outcome.
+    pub(crate) fn forget_eject(&self, request: &str) {
+        self.lock().ejects.remove(request);
     }
 
     /// How many workers hold a live connection.

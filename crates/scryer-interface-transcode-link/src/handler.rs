@@ -457,7 +457,17 @@ impl LinkHandler {
                     debug!(worker_id, trial_id = %trial, "a transcode worker ended a trial nothing waits for");
                 }
             }
-            Notice::Ejected { .. } | Notice::Unknown => {}
+            Notice::Ejected {
+                request,
+                ok,
+                reason,
+            } => {
+                let reason = if ok { None } else { reason };
+                if !self.registry.ejected(id, &request, reason) {
+                    debug!(worker_id, request = %request, "a transcode worker ejected a disc nothing waits for");
+                }
+            }
+            Notice::Unknown => {}
         }
     }
 

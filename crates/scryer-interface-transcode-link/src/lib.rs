@@ -256,6 +256,32 @@ impl TranscodeWorkerConnections for TranscodeLink {
             .await
     }
 
+    async fn eject_optical_disc(
+        &self,
+        worker_id: &str,
+        drive_id: &str,
+        generation: u64,
+        request: &str,
+    ) -> Result<Option<String>, &'static str> {
+        use scryer_application::optical::refusal as optical;
+        let pending = self
+            .registry
+            .begin_eject(worker_id, drive_id, generation, request)?;
+        // Dropping this future stops the wait; the worker's outcome then
+        // finds no waiter.
+        struct Forget<'a>(&'a Registry, &'a str);
+        impl Drop for Forget<'_> {
+            fn drop(&mut self) {
+                self.0.forget_eject(self.1);
+            }
+        }
+        let _forget = Forget(&self.registry, request);
+        tokio::select! {
+            outcome = pending.outcome => outcome.map_err(|_| optical::WORKER_DISCONNECTED),
+            _ = pending.control.closed() => Err(optical::WORKER_DISCONNECTED),
+        }
+    }
+
     fn release_parked(&self, worker_id: &str, job_id: &str) -> bool {
         // The next beat reconciles the worker's list again, so a worker that
         // missed this push is told once more while it still lists the job.

@@ -379,6 +379,22 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         Err(crate::optical::refusal::WORKER_DISCONNECTED)
     }
 
+    /// Ask the worker to eject the disc of `generation` from its drive
+    /// `drive_id`, on its latest connection only, and wait for its outcome:
+    /// `None` when the tray opened, else the worker's code. Refused with an
+    /// optical code when the drive or worker is not there or the disc
+    /// changed. A lost connection ends the wait.
+    async fn eject_optical_disc(
+        &self,
+        worker_id: &str,
+        drive_id: &str,
+        generation: u64,
+        request: &str,
+    ) -> Result<Option<String>, &'static str> {
+        let _ = (worker_id, drive_id, generation, request);
+        Err(crate::optical::refusal::WORKER_DISCONNECTED)
+    }
+
     /// Tell the worker, if it is connected, that a parked job was released.
     /// Returns whether a connection took the message; a worker that is not
     /// connected is told when it next connects.
@@ -672,7 +688,7 @@ fn view(
 }
 
 impl AppUseCase {
-    async fn require_transcode_worker_admin(&self, actor: &User) -> AppResult<()> {
+    pub(crate) async fn require_transcode_worker_admin(&self, actor: &User) -> AppResult<()> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await
     }
