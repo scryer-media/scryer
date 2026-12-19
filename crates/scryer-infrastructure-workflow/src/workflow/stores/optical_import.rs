@@ -167,10 +167,27 @@ const CHANGE: &str = "UPDATE optical_imports
         expires_at = {}, updated_at = {}
     WHERE id = {} AND read_job_id = {} AND state = 'open'";
 
-const LAPSED: &str = "SELECT id FROM optical_imports
+/// An import with no copy job open: its folder is the source of those
+/// copies. A title waiting for its copy to be queued does not keep it.
+macro_rules! no_title_copying {
+    () => {
+        "(optical_imports.import_id IS NULL OR NOT EXISTS (
+        SELECT 1 FROM transcode_jobs j
+        WHERE j.import_id = optical_imports.import_id
+          AND j.state IN ('queued', 'running', 'paused', 'assembling')))"
+    };
+}
+const NO_TITLE_COPYING: &str = no_title_copying!();
+
+const LAPSED: &str = concat!(
+    "SELECT id FROM optical_imports
     WHERE state = 'open' AND expires_at < {}
       AND read_phase NOT IN ('navigating', 'queued', 'reading')
-    ORDER BY expires_at, id LIMIT 500";
+      AND ",
+    no_title_copying!(),
+    "
+    ORDER BY expires_at, id LIMIT 500"
+);
 
 const READY: &str = "SELECT id, read_job_id FROM optical_imports
     WHERE state = 'open' AND read_phase = 'ready'";
@@ -328,6 +345,7 @@ pub(super) async fn expire(
                  SET state = 'expired', attention_code = {{}}, reserved_bytes = 0, updated_at = {{}}
                  WHERE id IN ({marks}) AND state = 'open' AND expires_at < {{}}
                    AND read_phase NOT IN ('navigating', 'queued', 'reading')
+                   AND {NO_TITLE_COPYING}
                  RETURNING id"
             );
             let mut args = vec![SqlArg::Text(code), SqlArg::Timestamp(now)];
@@ -505,7 +523,10 @@ async fn list_chunked(
     distinct.sort();
     distinct.dedup();
     let mut merged: std::collections::BTreeMap<
-        (std::cmp::Reverse<chrono::DateTime<chrono::Utc>>, std::cmp::Reverse<String>),
+        (
+            std::cmp::Reverse<chrono::DateTime<chrono::Utc>>,
+            std::cmp::Reverse<String>,
+        ),
         OpticalImport,
     > = std::collections::BTreeMap::new();
     for chunk in distinct.chunks(per_statement.max(1)) {
@@ -551,7 +572,9 @@ async fn list_page(
             clauses.push("o.library_id IS NULL".to_string());
         } else {
             let marks = vec!["{}"; libraries.len()].join(", ");
-            clauses.push(format!("(o.library_id IS NULL OR o.library_id IN ({marks}))"));
+            clauses.push(format!(
+                "(o.library_id IS NULL OR o.library_id IN ({marks}))"
+            ));
             args.extend(libraries.iter().cloned().map(SqlArg::Text));
         }
     }
@@ -705,6 +728,22 @@ mod tests {
     const POSTGRES_READER_CHOICE: &str = include_str!(
         "../../../../scryer/src/db/postgres/migrations/0396_optical_reader_choice.sql"
     );
+    const SQLITE_DISC_TITLES: &str =
+        include_str!("../../../../scryer/src/db/migrations/0395_disc_import_titles.sql");
+    const POSTGRES_DISC_TITLES: &str =
+        include_str!("../../../../scryer/src/db/postgres/migrations/0395_disc_import_titles.sql");
+
+    /// The disc titles table alone, without the migration's changes to the
+    /// transcode jobs, and the transcode job columns expiry reads.
+    fn disc_titles_table(migration: &str) -> String {
+        let end = migration.find(';').expect("a statement") + 1;
+        format!(
+            "{}\nCREATE TABLE transcode_jobs (id TEXT PRIMARY KEY NOT NULL, import_id TEXT, \
+             disc_title_id TEXT, state TEXT NOT NULL);",
+            &migration[..end]
+        )
+    }
+
     const SQLITE_HASHES: &str =
         include_str!("../../../../scryer/src/db/migrations/0397_optical_hashes_unverified.sql");
     const POSTGRES_HASHES: &str = include_str!(
@@ -741,6 +780,7 @@ mod tests {
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
+            sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
@@ -803,6 +843,80 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_copy_with_a_copy_job_open_does_not_expire() {
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+            sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)").execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_PROFILE).execute(&pool).await.unwrap();
+            sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
+            let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
+            let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+            // Each import read on its own drive, with its titles in the
+            // given states and its copy jobs in theirs; "bare" has no
+            // import record yet.
+            for (id, titles, jobs) in [
+                ("running", &["placed", "running"][..], &["placed", "running"][..]),
+                ("queued", &["pending"][..], &["queued"][..]),
+                ("paused", &["running"][..], &["paused"][..]),
+                ("waiting", &["pending", "pending"][..], &[][..]),
+                ("ended", &["placed", "failed", "cancelled", "held"][..], &["placed", "failed", "cancelled", "refused"][..]),
+                ("bare", &[][..], &[][..]),
+            ] {
+                let row = OpticalImport::navigating(
+                    id.into(), "operator".into(), "worker".into(), format!("drive-{id}"), now,
+                );
+                assert!(store.create_optical_import(&row).await.unwrap());
+                sqlx::query("UPDATE optical_imports SET read_phase = 'ready' WHERE id = ?")
+                    .bind(id).execute(&pool).await.unwrap();
+                if titles.is_empty() {
+                    continue;
+                }
+                let import = format!("import-{id}");
+                sqlx::query("INSERT INTO imports (id) VALUES (?)").bind(&import).execute(&pool).await.unwrap();
+                sqlx::query("UPDATE optical_imports SET import_id = ? WHERE id = ?")
+                    .bind(&import).bind(id).execute(&pool).await.unwrap();
+                for (index, state) in titles.iter().enumerate() {
+                    sqlx::query("INSERT INTO disc_import_titles (import_id, disc_title_id, state, created_at, updated_at) VALUES (?, ?, ?, '', '')")
+                        .bind(&import).bind(format!("0080{index}")).bind(*state)
+                        .execute(&pool).await.unwrap();
+                }
+                for (index, state) in jobs.iter().enumerate() {
+                    sqlx::query("INSERT INTO transcode_jobs (id, import_id, disc_title_id, state) VALUES (?, ?, ?, ?)")
+                        .bind(format!("{import}-job-{index}")).bind(&import).bind(format!("0080{index}")).bind(*state)
+                        .execute(&pool).await.unwrap();
+                }
+            }
+            let code = scryer_application::optical::refusal::COPY_EXPIRED;
+            let later = now + chrono::Duration::days(scryer_domain::OPTICAL_COPY_LIFETIME_DAYS + 1);
+            let mut expired = store.expire_optical_imports(later, code).await.unwrap();
+            expired.sort();
+            // Titles waiting for a copy that was never queued do not keep
+            // the copy.
+            assert_eq!(expired, ["bare", "ended", "waiting"]);
+            for id in ["running", "queued", "paused"] {
+                assert_eq!(
+                    store.optical_import(id).await.unwrap().unwrap().state,
+                    OpticalImportState::Open,
+                    "{id}"
+                );
+            }
+            // Once its copy jobs end, the import's copy expires as any other.
+            sqlx::query("UPDATE transcode_jobs SET state = 'placed' WHERE import_id = 'import-running'")
+                .execute(&pool).await.unwrap();
+            assert_eq!(store.expire_optical_imports(later, code).await.unwrap(), ["running"]);
+            assert_eq!(
+                store.optical_import("queued").await.unwrap().unwrap().state,
+                OpticalImportState::Open
+            );
+        })
+        .await
+        .expect("bounded");
+    }
+
+    #[tokio::test]
     async fn a_read_keeps_its_reader_choice_and_its_report() {
         tokio::time::timeout(std::time::Duration::from_secs(60), async {
             let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
@@ -810,6 +924,7 @@ mod tests {
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
+            sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
             let row = OpticalImport::navigating(
@@ -871,6 +986,7 @@ mod tests {
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
+            sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
@@ -1039,6 +1155,7 @@ mod tests {
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
+            sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let base = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
@@ -1220,6 +1337,7 @@ mod tests {
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE_HASHES).execute(&pool).await.unwrap();
+            sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(SQLITE_DISC_TITLES))).execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
@@ -1329,6 +1447,10 @@ mod tests {
             .await
             .unwrap();
         sqlx::raw_sql(sqlx::AssertSqlSafe(POSTGRES_HASHES))
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(disc_titles_table(POSTGRES_DISC_TITLES)))
             .execute(&mut *tx)
             .await
             .unwrap();

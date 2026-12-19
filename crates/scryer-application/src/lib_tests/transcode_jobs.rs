@@ -8103,7 +8103,10 @@ async fn a_lost_disc_read_starts_again_at_most_twice() {
         assert_eq!(waiting.state, TranscodeJobState::Queued);
         f.pass().await;
         let running = f.job("read-job").await;
-        assert_eq!((running.state, running.run), (TranscodeJobState::Running, run));
+        assert_eq!(
+            (running.state, running.run),
+            (TranscodeJobState::Running, run)
+        );
         assert_eq!(runs().last(), Some(&(run, 4)));
     }
     lose_run_to_absence(&f, &worker).await;
@@ -8174,7 +8177,11 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
         assert!(reports[0].1.hashes_unverified, "{code}");
         assert_eq!(reports[0].1.tried[0].end.as_deref(), Some(reason));
         f.pass().await;
-        assert_eq!(disc_read_runs(&f, &worker).len(), 1, "{code}: no run of Scryer's own");
+        assert_eq!(
+            disc_read_runs(&f, &worker).len(),
+            1,
+            "{code}: no run of Scryer's own"
+        );
         let last = imports
             .optical_reads
             .lock()
@@ -8301,4 +8308,81 @@ async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() 
         .await
         .expect("FreeMKV reads a DVD");
     assert_eq!(dvd.reader_choice, Some(OpticalReaderKind::FreeMkv));
+}
+
+#[tokio::test]
+async fn an_expired_copy_keeps_its_folder_while_a_title_is_still_copied_from_it() {
+    use scryer_domain::{
+        DiscImportTitle, DiscImportTitleState, OpticalImport, OpticalImportState, OpticalReadPhase,
+    };
+    const COPYING: &str = "6d1c7a52-1f0e-4c5a-9b1e-2a8f3c4d5e60";
+    const DONE: &str = "7e2d8b63-2a1f-4d6b-8c2f-3b9a4d5e6f71";
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    let lapsed = Utc::now() - chrono::Duration::days(scryer_domain::OPTICAL_COPY_LIFETIME_DAYS + 1);
+    let row = |id: &str| OpticalImport {
+        state: OpticalImportState::Open,
+        read_phase: OpticalReadPhase::Ready,
+        import_id: Some(format!("import-{id}")),
+        expires_at: lapsed,
+        ..OpticalImport::navigating(
+            id.into(),
+            f.admin.id.clone(),
+            "worker".into(),
+            format!("drive-{id}"),
+            lapsed,
+        )
+    };
+    imports
+        .optical_rows
+        .lock()
+        .await
+        .extend([row(COPYING), row(DONE)]);
+    let title = |import: &str, state| DiscImportTitle {
+        import_id: import.into(),
+        disc_title_id: "00800".into(),
+        episode_ids: Vec::new(),
+        job_id: None,
+        state,
+        reason_code: None,
+        result_json: None,
+        created_at: lapsed,
+        updated_at: lapsed,
+    };
+    imports.disc_titles.lock().await.extend([
+        title(&format!("import-{COPYING}"), DiscImportTitleState::Running),
+        title(&format!("import-{DONE}"), DiscImportTitleState::Placed),
+    ]);
+    let optical = scratch.path().join("optical");
+    for id in [COPYING, DONE] {
+        let stream = optical.join(id).join("tree/BDMV/STREAM");
+        std::fs::create_dir_all(&stream).unwrap();
+        std::fs::write(stream.join("00800.m2ts"), b"disc").unwrap();
+    }
+    std::fs::write(optical.join("keep.txt"), b"keep").unwrap();
+    std::fs::create_dir(scratch.path().join("job-1")).unwrap();
+    std::fs::write(scratch.path().join("job-1/piece"), b"keep").unwrap();
+
+    f.app.expire_optical_imports().await;
+
+    assert!(!optical.join(DONE).exists(), "a copy no title needs goes");
+    assert_eq!(
+        std::fs::read(optical.join(COPYING).join("tree/BDMV/STREAM/00800.m2ts")).unwrap(),
+        b"disc",
+        "the folder a title still copies from stays"
+    );
+    assert_eq!(std::fs::read(optical.join("keep.txt")).unwrap(), b"keep");
+    assert_eq!(
+        std::fs::read(scratch.path().join("job-1/piece")).unwrap(),
+        b"keep"
+    );
+    let rows = imports.optical_rows.lock().await;
+    let state = |id: &str| rows.iter().find(|row| row.id == id).unwrap().state;
+    assert_eq!(state(COPYING), OpticalImportState::Open);
+    assert_eq!(state(DONE), OpticalImportState::Expired);
 }

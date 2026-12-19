@@ -10435,7 +10435,8 @@ pub trait ImportRepository: Send + Sync {
     }
 
     /// Close the open inspections whose copy lapsed before `now`, with
-    /// `code`, unless a read or a navigation still runs. Returns their ids.
+    /// `code`, unless a read or a navigation still runs or a disc title of
+    /// the import has a copy job open. Returns their ids.
     /// Reads once and writes only when one has lapsed.
     async fn expire_optical_imports(
         &self,

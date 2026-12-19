@@ -2443,6 +2443,42 @@ impl ImportRepository for TrackingImportRepo {
             .cloned())
     }
 
+    async fn expire_optical_imports(
+        &self,
+        now: chrono::DateTime<chrono::Utc>,
+        code: &str,
+    ) -> AppResult<Vec<String>> {
+        use scryer_domain::{OpticalImportState, OpticalReadPhase};
+        let titles = self.disc_titles.lock().await;
+        let mut rows = self.optical_rows.lock().await;
+        let mut expired = Vec::new();
+        for row in rows.iter_mut() {
+            // The store asks for an open copy job; a running title
+            // stands in for one here.
+            let copying = row.import_id.as_deref().is_some_and(|import_id| {
+                titles.iter().any(|title| {
+                    title.import_id == import_id
+                        && title.state == scryer_domain::DiscImportTitleState::Running
+                })
+            });
+            if row.state == OpticalImportState::Open
+                && row.expires_at < now
+                && !matches!(
+                    row.read_phase,
+                    OpticalReadPhase::Navigating
+                        | OpticalReadPhase::Queued
+                        | OpticalReadPhase::Reading
+                )
+                && !copying
+            {
+                row.state = OpticalImportState::Expired;
+                row.attention_code = Some(code.to_owned());
+                expired.push(row.id.clone());
+            }
+        }
+        Ok(expired)
+    }
+
     async fn note_optical_read_report(
         &self,
         job_id: &str,
