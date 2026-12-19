@@ -1525,6 +1525,7 @@ html[data-style="GLASS"]
   :is(
     [data-slot="card"]:not(.bg-transparent),
     [data-slot="glass-pane"],
+    [data-slot="dashboard-panel"],
     [data-slot="settings-subnav-scroll"],
     [data-slot="facet-settings-subnav"],
     [data-slot="provider-rail"]
@@ -1539,7 +1540,11 @@ html[data-style="GLASS"]
 }
 
 html[data-style="GLASS"]
-  :is([data-slot="card"]:not(.bg-transparent), [data-slot="glass-pane"]) {
+  :is(
+    [data-slot="card"]:not(.bg-transparent),
+    [data-slot="glass-pane"],
+    [data-slot="dashboard-panel"]
+  ) {
   border-color: transparent;
 }
 
