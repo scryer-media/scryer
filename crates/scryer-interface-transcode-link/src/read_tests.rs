@@ -348,17 +348,28 @@ async fn a_disc_read_arrives_byte_identical_and_its_end_reaches_the_import() {
     }
     for (index, bytes) in files.iter().enumerate() {
         let piece = drives.piece("read-a", 1, index as u32);
-        assert_eq!(std::fs::read(&piece).unwrap(), *bytes, "{}", piece.display());
+        assert_eq!(
+            std::fs::read(&piece).unwrap(),
+            *bytes,
+            "{}",
+            piece.display()
+        );
     }
     let pieces = drives.sink.pieces.lock().unwrap().clone();
     assert_eq!(pieces.len(), files.len());
     for (index, piece) in pieces.iter().enumerate() {
-        assert_eq!((piece.run, piece.segment, piece.item), (1, Some(index as u32), Some(index as u32)));
+        assert_eq!(
+            (piece.run, piece.segment, piece.item),
+            (1, Some(index as u32), Some(index as u32))
+        );
         assert_eq!(piece.size, files[index].len() as u64);
     }
 
     bounded(drives.end_pass(&worker, &start, PassEnd::PassDone)).await;
-    assert_eq!(*drives.sink.reads.lock().unwrap(), [("read-a".to_string(), 1, None)]);
+    assert_eq!(
+        *drives.sink.reads.lock().unwrap(),
+        [("read-a".to_string(), 1, None)]
+    );
     assert!(drives.sink.ends.lock().unwrap().is_empty());
 }
 
@@ -484,7 +495,10 @@ async fn a_new_run_of_a_disc_read_starts_on_a_fresh_lease() {
     bounded(drives.upload_file(&worker, &second, 0, &files[0], digest(&files[0])))
         .await
         .unwrap();
-    assert_eq!(std::fs::read(drives.piece("read-d", 2, 0)).unwrap(), files[0]);
+    assert_eq!(
+        std::fs::read(drives.piece("read-d", 2, 0)).unwrap(),
+        files[0]
+    );
 }
 
 #[tokio::test]
@@ -509,14 +523,18 @@ async fn five_drive_workers_read_at_once_and_one_failing_leaves_the_others() {
             for (file, bytes) in files.iter().enumerate() {
                 // The failing worker's reader breaks off in its second file.
                 let sent = if index == FAILING && file == 1 {
-                    drives.upload_file(worker, start, file as u32, bytes, [0; 32]).await
+                    drives
+                        .upload_file(worker, start, file as u32, bytes, [0; 32])
+                        .await
                 } else {
                     drives
                         .upload_file(worker, start, file as u32, bytes, digest(bytes))
                         .await
                 };
                 if sent.is_err() {
-                    drives.end_pass(worker, start, PassEnd::PassReaderFailed).await;
+                    drives
+                        .end_pass(worker, start, PassEnd::PassReaderFailed)
+                        .await;
                     return;
                 }
             }
@@ -543,7 +561,12 @@ async fn five_drive_workers_read_at_once_and_one_failing_leaves_the_others() {
             if index == FAILING && file == 1 {
                 assert!(!piece.exists());
             } else {
-                assert_eq!(std::fs::read(&piece).unwrap(), *bytes, "{}", piece.display());
+                assert_eq!(
+                    std::fs::read(&piece).unwrap(),
+                    *bytes,
+                    "{}",
+                    piece.display()
+                );
             }
         }
     }

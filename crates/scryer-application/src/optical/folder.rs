@@ -217,7 +217,11 @@ pub fn copy_navigation_into_tree_blocking(
 ) -> Result<(), &'static str> {
     let folder = import_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
     let (nav, tree) = (folder.join(NAV_FOLDER), folder.join(TREE_FOLDER));
-    let navigation: Vec<&ListedFile> = listing.files.iter().filter(|file| file.navigation).collect();
+    let navigation: Vec<&ListedFile> = listing
+        .files
+        .iter()
+        .filter(|file| file.navigation)
+        .collect();
     if navigation.iter().any(|file| !valid_disc_path(&file.path)) {
         return Err(refusal::READ_INCOMPLETE);
     }

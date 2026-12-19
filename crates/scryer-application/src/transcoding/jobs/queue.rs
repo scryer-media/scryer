@@ -718,10 +718,9 @@ const ENCODER: &str = "encoder";
 fn job_resource(job: &TranscodeJob) -> &str {
     match &job.subject {
         TranscodeSubject::MediaFile { .. } | TranscodeSubject::DiscImport { .. } => ENCODER,
-        TranscodeSubject::OpticalDisc { .. } => job
-            .optical
-            .as_ref()
-            .map_or(ENCODER, |read| read.resource()),
+        TranscodeSubject::OpticalDisc { .. } => {
+            job.optical.as_ref().map_or(ENCODER, |read| read.resource())
+        }
     }
 }
 

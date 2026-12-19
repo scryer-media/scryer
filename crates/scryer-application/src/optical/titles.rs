@@ -148,7 +148,11 @@ fn same<T: PartialEq>(before: &Option<T>, after: &Option<T>) -> bool {
 /// a play item's clip or byte range changed, or its clips' declared
 /// streams changed. A fact that was incomplete before and is complete now
 /// is no difference.
-pub fn stale_titles(before: &DiscMetadata, after: &DiscMetadata, confirmed: &[String]) -> Vec<String> {
+pub fn stale_titles(
+    before: &DiscMetadata,
+    after: &DiscMetadata,
+    confirmed: &[String],
+) -> Vec<String> {
     let titles = |disc: &DiscMetadata| -> BTreeMap<String, NavigationFacts> {
         disc.titles
             .iter()

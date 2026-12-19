@@ -23,7 +23,10 @@ const RECEIVED_EVERY: StdDuration = StdDuration::from_secs(60);
 impl AppUseCase {
     /// Hold a read job queued by an operator's start. Callers check
     /// permission and reserve its space first.
-    pub(crate) async fn queue_optical_read_job(&self, job: TranscodeJob) -> AppResult<TranscodeJob> {
+    pub(crate) async fn queue_optical_read_job(
+        &self,
+        job: TranscodeJob,
+    ) -> AppResult<TranscodeJob> {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
@@ -89,7 +92,10 @@ impl AppUseCase {
             return Ok(());
         };
         if !OpticalRead::may_start(job.run + 1) {
-            info!(job_id, "an optical read lost its worker more times than it may start again");
+            info!(
+                job_id,
+                "an optical read lost its worker more times than it may start again"
+            );
             return self
                 .end_optical_read(state, job_id, optical_refusal::WORKER_DISCONNECTED)
                 .await;
@@ -114,12 +120,19 @@ impl AppUseCase {
                 .await;
             return Ok(());
         }
-        busy.entry(read.worker_id.clone()).or_default().insert(resource);
-        self.start_optical_read_on(state, job, view, generation).await
+        busy.entry(read.worker_id.clone())
+            .or_default()
+            .insert(resource);
+        self.start_optical_read_on(state, job, view, generation)
+            .await
     }
 
     /// Take the job's next run: every piece of earlier runs goes.
-    fn next_optical_run(&self, job: &mut TranscodeJob, generation: u64) -> Option<OpticalReadStart> {
+    fn next_optical_run(
+        &self,
+        job: &mut TranscodeJob,
+        generation: u64,
+    ) -> Option<OpticalReadStart> {
         job.run += 1;
         self.discard_pieces(job, None);
         self.tidy_scratch(Tidy::EarlierParts {
@@ -225,7 +238,8 @@ impl AppUseCase {
             .optical
             .as_ref()
             .and_then(|read| self.optical_drive_generation(worker_id, &read.drive_id));
-        let Some(start) = generation.and_then(|generation| self.next_optical_run(&mut job, generation))
+        let Some(start) =
+            generation.and_then(|generation| self.next_optical_run(&mut job, generation))
         else {
             self.requeue_optical_read(state, job_id, false).await?;
             return Ok(drop());
@@ -303,19 +317,26 @@ impl AppUseCase {
     /// Move every accepted file of the run into the import's `tree/` and
     /// end the job placed. A file missing or a move that fails ends it
     /// failed instead, and what moved stays for the next read to replace.
-    async fn promote_optical_read(&self, state: &mut QueueState, mut job: TranscodeJob) -> AppResult<()> {
+    async fn promote_optical_read(
+        &self,
+        state: &mut QueueState,
+        mut job: TranscodeJob,
+    ) -> AppResult<()> {
         let job_id = job.id.clone();
         let scratch = self.transcode_scratch().map(Path::to_path_buf);
-        let (Some(scratch), Some(optical_import_id)) = (
-            scratch,
-            job.subject.optical_import_id().map(str::to_string),
-        ) else {
+        let (Some(scratch), Some(optical_import_id)) =
+            (scratch, job.subject.optical_import_id().map(str::to_string))
+        else {
             return self
                 .end_optical_read(state, &job_id, optical_refusal::READ_INCOMPLETE)
                 .await;
         };
         let run = job.run;
-        let files = job.optical.as_ref().map(|read| read.files.clone()).unwrap_or_default();
+        let files = job
+            .optical
+            .as_ref()
+            .map(|read| read.files.clone())
+            .unwrap_or_default();
         let pieces: Vec<TranscodePiece> = job
             .ledger
             .pieces
@@ -393,14 +414,28 @@ impl AppUseCase {
                 .clone()
                 .unwrap_or_else(|| optical_refusal::READ_INCOMPLETE.to_string())
         });
-        self.change_optical_import_read(job, OpticalImportState::Open, phase, reason, received, true)
-            .await;
+        self.change_optical_import_read(
+            job,
+            OpticalImportState::Open,
+            phase,
+            reason,
+            received,
+            true,
+        )
+        .await;
     }
 
     /// Write a running read's phase and bytes to its import.
     async fn note_optical_read(&self, job: &TranscodeJob, phase: OpticalReadPhase, received: u64) {
-        self.change_optical_import_read(job, OpticalImportState::Open, phase, None, received, false)
-            .await;
+        self.change_optical_import_read(
+            job,
+            OpticalImportState::Open,
+            phase,
+            None,
+            received,
+            false,
+        )
+        .await;
     }
 
     /// Put a read whose worker gave it up back in the queue, and show it
@@ -411,10 +446,12 @@ impl AppUseCase {
         job_id: &str,
         tell_worker: bool,
     ) -> AppResult<()> {
-        self.requeue_transcode_job(state, job_id, tell_worker).await?;
+        self.requeue_transcode_job(state, job_id, tell_worker)
+            .await?;
         state.optical_noted.remove(job_id);
         if let Some(job) = state.jobs.get(job_id) {
-            self.note_optical_read(job, OpticalReadPhase::Queued, 0).await;
+            self.note_optical_read(job, OpticalReadPhase::Queued, 0)
+                .await;
         }
         Ok(())
     }

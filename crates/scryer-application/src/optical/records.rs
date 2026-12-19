@@ -141,7 +141,13 @@ impl AppUseCase {
                 release_reservation: true,
                 at: Utc::now(),
             };
-            match self.services.workflow.imports.change_optical_read(&change).await {
+            match self
+                .services
+                .workflow
+                .imports
+                .change_optical_read(&change)
+                .await
+            {
                 Ok(true) => {
                     debug!(optical_import_id = %id, reason = refusal::READ_INCOMPLETE, "an optical import's read files are no longer all there");
                     self.announce_optical_import(&id);

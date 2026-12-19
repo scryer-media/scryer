@@ -491,7 +491,10 @@ impl OpticalRead {
         if self.fingerprint.len() != 64 {
             return None;
         }
-        for (byte, pair) in fingerprint.iter_mut().zip(self.fingerprint.as_bytes().chunks(2)) {
+        for (byte, pair) in fingerprint
+            .iter_mut()
+            .zip(self.fingerprint.as_bytes().chunks(2))
+        {
             *byte = u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()?;
         }
         Some(OpticalReadStart {
