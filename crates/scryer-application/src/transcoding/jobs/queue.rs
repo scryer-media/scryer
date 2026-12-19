@@ -4816,7 +4816,7 @@ impl AppUseCase {
         run: u32,
         end: TranscodePassEnd,
     ) -> AppResult<TranscodeRunAnswer> {
-        self.transcode_pass_ended_as(worker_id, job_id, run, end, None)
+        self.transcode_pass_ended_as(worker_id, job_id, run, end, None, None)
             .await
     }
 
@@ -4837,7 +4837,9 @@ impl AppUseCase {
             .imports
             .note_optical_read_report(job_id, report, chrono::Utc::now())
             .await?;
-        self.transcode_pass_ended_as(worker_id, job_id, run, end, Some(reason))
+        // The reader the pass ended on: the last one it tried.
+        let failed_reader = report.tried.last().map(|tried| tried.reader);
+        self.transcode_pass_ended_as(worker_id, job_id, run, end, Some(reason), failed_reader)
             .await
     }
 
@@ -4848,6 +4850,7 @@ impl AppUseCase {
         run: u32,
         end: TranscodePassEnd,
         optical_reason: Option<Option<&'static str>>,
+        failed_reader: Option<scryer_domain::OpticalReaderKind>,
     ) -> AppResult<TranscodeRunAnswer> {
         if crate::transcoding::compare::is_compare_job(job_id) {
             return Ok(self.comparison_pass_ended(worker_id, job_id, &end));
@@ -4894,7 +4897,7 @@ impl AppUseCase {
                 _ => Some(crate::optical::refusal::READ_INCOMPLETE),
             });
             return self
-                .optical_read_ended(&mut state, worker_id, job, &end, reason)
+                .optical_read_ended(&mut state, worker_id, job, &end, reason, failed_reader)
                 .await;
         }
         debug!(job_id, worker_id, run, end = %end.code, "a transcode pass ended");

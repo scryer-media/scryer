@@ -380,7 +380,7 @@ impl AppUseCase {
 
     /// Whether the worker `worker_id`, while checked in, reports MakeMKV
     /// without its registration.
-    fn optical_reader_missing_registration(&self, worker_id: &str) -> bool {
+    pub(crate) fn optical_reader_missing_registration(&self, worker_id: &str) -> bool {
         use scryer_transcode_link::checkin::{ReaderKind, ReaderMissing};
         self.services
             .config

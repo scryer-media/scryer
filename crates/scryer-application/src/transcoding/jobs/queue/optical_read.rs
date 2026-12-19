@@ -10,7 +10,7 @@
 
 use std::path::{Path, PathBuf};
 
-use scryer_domain::{OpticalImportState, OpticalReadChange, OpticalReadPhase};
+use scryer_domain::{OpticalImportState, OpticalReadChange, OpticalReadPhase, OpticalReaderKind};
 
 use super::super::{OpticalRead, OpticalReadStart};
 use super::*;
@@ -287,12 +287,26 @@ impl AppUseCase {
         job: TranscodeJob,
         end: &TranscodePassEnd,
         reason: Option<&'static str>,
+        failed_reader: Option<OpticalReaderKind>,
     ) -> AppResult<TranscodeRunAnswer> {
         let job_id = job.id.clone();
         let drop = TranscodeRunAnswer::Drop {
             job_id: job_id.clone(),
         };
         debug!(job_id = %job_id, worker_id, run = job.run, end = %end.code, reason = reason.unwrap_or(""), "an optical read pass ended");
+        if let Some(readers) = self.optical_fallback_readers(&job, worker_id, reason, failed_reader)
+        {
+            // The worker falls back by itself until Scryer accepts a file
+            // of the run; after that, a new run starts at the next reader.
+            debug!(job_id = %job_id, ?readers, "an optical read falls back to its next reader");
+            let mut job = job;
+            if let Some(read) = job.optical.as_mut() {
+                read.readers = readers;
+            }
+            self.store_transcode_job(state, job).await?;
+            self.requeue_optical_read(state, &job_id, false).await?;
+            return Ok(drop);
+        }
         match (end.outcome, reason) {
             (TranscodePassOutcome::Done, None) => {
                 self.promote_optical_read(state, job).await?;
@@ -312,6 +326,48 @@ impl AppUseCase {
                 Ok(drop)
             }
         }
+    }
+
+    /// The readers a new run of `job` starts with after `failed` ended its
+    /// run with `reason`: the readers after it in the job's list, without
+    /// MakeMKV when the worker reports it unregistered. Only a reader's own
+    /// failure falls back, never a read error, a hash mismatch or a damaged
+    /// disc, and only once Scryer accepted a file of the run: before that
+    /// the worker moves on by itself. Each fallback leaves fewer readers,
+    /// so it cannot loop.
+    fn optical_fallback_readers(
+        &self,
+        job: &TranscodeJob,
+        worker_id: &str,
+        reason: Option<&'static str>,
+        failed: Option<OpticalReaderKind>,
+    ) -> Option<Vec<OpticalReaderKind>> {
+        let reason = reason?;
+        if ![
+            optical_refusal::READER_UNAVAILABLE,
+            optical_refusal::READER_KEYS_MISSING,
+            optical_refusal::READER_CANNOT_OPEN,
+            optical_refusal::READER_FAILED,
+        ]
+        .contains(&reason)
+        {
+            return None;
+        }
+        let read = job.optical.as_ref()?;
+        if !job.ledger.pieces.iter().any(|piece| piece.run == job.run) {
+            return None;
+        }
+        let at = read
+            .readers
+            .iter()
+            .position(|reader| Some(*reader) == failed)?;
+        let unregistered = self.optical_reader_missing_registration(worker_id);
+        let rest: Vec<OpticalReaderKind> = read.readers[at + 1..]
+            .iter()
+            .copied()
+            .filter(|reader| !(unregistered && *reader == OpticalReaderKind::MakeMkv))
+            .collect();
+        (!rest.is_empty()).then_some(rest)
     }
 
     /// Move every accepted file of the run into the import's `tree/` and

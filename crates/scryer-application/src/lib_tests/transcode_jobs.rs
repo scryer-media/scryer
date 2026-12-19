@@ -7995,6 +7995,16 @@ async fn a_caller_that_goes_away_keeps_the_worker_held_until_the_trial_ends() {
 /// A connected worker with one ready drive, and a disc read queued on it
 /// as `read-job` for the optical import `optical-1`. Returns the worker.
 async fn queue_disc_read(f: &Fixture) -> String {
+    queue_disc_read_with(f, vec![scryer_domain::OpticalReaderKind::FreeMkv], vec![]).await
+}
+
+/// [`queue_disc_read`] with the read's `readers`, on a worker that reports
+/// `reports` of its readers.
+async fn queue_disc_read_with(
+    f: &Fixture,
+    readers: Vec<scryer_domain::OpticalReaderKind>,
+    reports: Vec<scryer_transcode_link::checkin::Reader>,
+) -> String {
     use scryer_transcode_link::checkin::{Drive, DriveState, OPTICAL_CONTRACT, Optical};
     let worker = f.worker("Drive", software_worker()).await;
     f.link
@@ -8007,7 +8017,7 @@ async fn queue_disc_read(f: &Fixture) -> String {
             off: false,
             optical: Some(Optical {
                 contract: OPTICAL_CONTRACT,
-                readers: vec![],
+                readers: reports,
                 drives: vec![Drive {
                     id: "drive-1".into(),
                     generation: 4,
@@ -8041,7 +8051,7 @@ async fn queue_disc_read(f: &Fixture) -> String {
             worker.clone(),
             "drive-1".into(),
             "ab".repeat(32),
-            vec![scryer_domain::OpticalReaderKind::FreeMkv],
+            readers,
             vec![crate::transcoding::jobs::OpticalReadFile {
                 path: "BDMV/STREAM/00800.m2ts".into(),
                 length: 6144,
@@ -8125,6 +8135,168 @@ async fn a_lost_disc_read_starts_again_at_most_twice() {
         Some(crate::optical::refusal::WORKER_DISCONNECTED)
     );
     assert_eq!(runs().len(), 3, "no fourth run");
+}
+
+/// A reader that fails once Scryer accepted a file of its run is followed
+/// by one new run that starts at the next reader. The next reader's own
+/// failure, a read error, a run with no file accepted and an unregistered
+/// MakeMKV each end the read instead.
+#[tokio::test]
+async fn a_reader_failing_after_a_file_was_accepted_falls_back_in_a_new_run() {
+    use crate::optical::refusal;
+    use scryer_domain::OpticalReaderKind::{FreeMkv, MakeMkv};
+    use scryer_transcode_link::checkin::{Reader, ReaderKind, ReaderMissing};
+    let both = vec![FreeMkv, MakeMkv];
+    let unregistered = vec![Reader {
+        kind: ReaderKind::MakeMkv,
+        version: None,
+        ready: false,
+        missing: ReaderMissing::Registration,
+    }];
+    let accept = |f: &Fixture, worker: String, run: u32| {
+        let app = f.app.clone();
+        async move {
+            assert!(
+                app.record_transcode_piece(
+                    &worker,
+                    "read-job",
+                    TranscodePiece {
+                        run,
+                        segment: Some(0),
+                        path: format!("/synthetic-scratch/r{run}-00800.m2ts"),
+                        size: 6144,
+                        crc: None,
+                        item: None,
+                    },
+                )
+                .await
+                .expect("recorded")
+            );
+        }
+    };
+    let end = |f: &Fixture,
+               worker: String,
+               run: u32,
+               code: &'static str,
+               reason: &'static str,
+               reader| {
+        let app = f.app.clone();
+        async move {
+            app.optical_read_pass_ended(
+                &worker,
+                "read-job",
+                run,
+                pass_end(TranscodePassOutcome::Failed, code),
+                Some(reason),
+                &scryer_domain::OpticalReadReport {
+                    reader: None,
+                    tried: vec![scryer_domain::OpticalReaderTried {
+                        reader,
+                        end: Some(reason.into()),
+                    }],
+                    hashes_unverified: false,
+                },
+            )
+            .await
+            .expect("answered")
+        }
+    };
+    let started_readers = |f: &Fixture| -> Vec<Vec<scryer_domain::OpticalReaderKind>> {
+        f.link
+            .optical_started
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, start)| start.job_id == "read-job")
+            .map(|(_, start)| start.readers.clone())
+            .collect()
+    };
+
+    // FreeMKV cannot open the disc after a file was accepted: MakeMKV runs
+    // next, alone; its own failure ends the read.
+    let with_imports = || {
+        let mut f = fixture();
+        let imports = Arc::new(TrackingImportRepo::default());
+        f.app = f
+            .app
+            .with_test_overrides(|services| services.with_imports(imports.clone()));
+        f
+    };
+    let f = with_imports();
+    let worker = queue_disc_read_with(&f, both.clone(), vec![]).await;
+    f.pass().await;
+    accept(&f, worker.clone(), 1).await;
+    end(
+        &f,
+        worker.clone(),
+        1,
+        "PASS_READER_CANNOT_OPEN",
+        refusal::READER_CANNOT_OPEN,
+        FreeMkv,
+    )
+    .await;
+    let waiting = f.job("read-job").await;
+    assert_eq!(waiting.state, TranscodeJobState::Queued);
+    assert_eq!(waiting.optical.as_ref().unwrap().readers, [MakeMkv]);
+    f.pass().await;
+    assert_eq!(started_readers(&f), [both.clone(), vec![MakeMkv]]);
+    assert_eq!(disc_read_runs(&f, &worker).last(), Some(&(2, 4)));
+    accept(&f, worker.clone(), 2).await;
+    end(
+        &f,
+        worker.clone(),
+        2,
+        "PASS_READER_FAILED",
+        refusal::READER_FAILED,
+        MakeMkv,
+    )
+    .await;
+    let ended = f.job("read-job").await;
+    assert_eq!(
+        (ended.state, ended.reason.as_deref()),
+        (TranscodeJobState::Failed, Some(refusal::READER_FAILED))
+    );
+    f.pass().await;
+    assert_eq!(started_readers(&f).len(), 2, "no third run");
+
+    // No fallback: nothing accepted yet (the worker would have moved on by
+    // itself), a drive read error, or MakeMKV without its registration.
+    for (accepted, code, reason, reports) in [
+        (
+            false,
+            "PASS_READER_CANNOT_OPEN",
+            refusal::READER_CANNOT_OPEN,
+            vec![],
+        ),
+        (
+            true,
+            "PASS_READER_READ_ERROR",
+            refusal::DRIVE_READ_ERROR,
+            vec![],
+        ),
+        (
+            true,
+            "PASS_READER_FAILED",
+            refusal::READER_FAILED,
+            unregistered.clone(),
+        ),
+    ] {
+        let f = with_imports();
+        let worker = queue_disc_read_with(&f, both.clone(), reports).await;
+        f.pass().await;
+        if accepted {
+            accept(&f, worker.clone(), 1).await;
+        }
+        end(&f, worker.clone(), 1, code, reason, FreeMkv).await;
+        let ended = f.job("read-job").await;
+        assert_eq!(
+            (ended.state, ended.reason.as_deref()),
+            (TranscodeJobState::Failed, Some(reason)),
+            "{code}"
+        );
+        f.pass().await;
+        assert_eq!(started_readers(&f).len(), 1, "{code}: no new run");
+    }
 }
 
 /// A running title's progress is read from its job's run in memory, with
