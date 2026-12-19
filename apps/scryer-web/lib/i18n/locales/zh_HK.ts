@@ -15280,6 +15280,21 @@ const zh_HK: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "選擇集數",
   "optical.mapping.playClip": "播放片段",
   "optical.mapping.hideClip": "隱藏片段",
+  "optical.keyFiles.title": "你的密鑰檔案",
+  "optical.keyFiles.help": "選用。你加入的密鑰檔案會傳送給每個讀取光碟的工作節點，作為其現有密鑰的補充。",
+  "optical.keyFiles.never": "Scryer 從不下載密鑰。只會傳送你在此加入的檔案。",
+  "optical.keyFiles.add": "加入密鑰檔案",
+  "optical.keyFiles.empty": "尚未加入密鑰檔案。工作節點會使用其現有的密鑰。",
+  "optical.keyFiles.added": "加入於 {{date}}",
+  "optical.keyFiles.heldBy": "已持有的工作節點：{{held}}/{{total}}",
+  "optical.workers.title": "工作節點",
+  "optical.workers.help": "所有設有光碟機的工作節點，包括 Scryer 內置的工作節點。關閉某個工作節點便不再用它讀取光碟。",
+  "optical.workers.empty": "沒有工作節點設有光碟機。",
+  "optical.workers.builtIn": "內置",
+  "optical.workers.connected": "已連線",
+  "optical.workers.drives": "光碟機：{{count}}",
+  "optical.workers.startedWithout": "此工作節點啟動時未啟用光碟讀取，因此無法在此開啟。",
+  "optical.workers.readDiscs": "讀取光碟",
 };
 
 export default zh_HK;

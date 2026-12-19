@@ -17287,6 +17287,21 @@ const el: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Επιλογή επεισοδίων",
   "optical.mapping.playClip": "Αναπαραγωγή αποσπάσματος",
   "optical.mapping.hideClip": "Απόκρυψη αποσπάσματος",
+  "optical.keyFiles.title": "Τα αρχεία κλειδιών σας",
+  "optical.keyFiles.help": "Προαιρετικό. Τα αρχεία κλειδιών που προσθέτετε στέλνονται σε κάθε worker που διαβάζει δίσκους, επιπλέον όσων έχει ήδη.",
+  "optical.keyFiles.never": "Το Scryer δεν κατεβάζει ποτέ κλειδιά. Στέλνονται μόνο τα αρχεία που προσθέτετε εδώ.",
+  "optical.keyFiles.add": "Προσθήκη αρχείου κλειδιών",
+  "optical.keyFiles.empty": "Δεν έχουν προστεθεί αρχεία κλειδιών. Οι workers χρησιμοποιούν τα κλειδιά που έχουν ήδη.",
+  "optical.keyFiles.added": "Προστέθηκε {{date}}",
+  "optical.keyFiles.heldBy": "Σε workers: {{held}}/{{total}}",
+  "optical.workers.title": "Workers",
+  "optical.workers.help": "Κάθε worker με μονάδα δίσκου, μαζί με τον ενσωματωμένο του Scryer. Απενεργοποιήστε έναν worker για να σταματήσει να διαβάζει δίσκους.",
+  "optical.workers.empty": "Κανένας worker δεν έχει μονάδα δίσκου.",
+  "optical.workers.builtIn": "Ενσωματωμένος",
+  "optical.workers.connected": "Συνδεδεμένος",
+  "optical.workers.drives": "Μονάδες: {{count}}",
+  "optical.workers.startedWithout": "Αυτός ο worker ξεκίνησε χωρίς ανάγνωση δίσκων, οπότε δεν μπορεί να ενεργοποιηθεί εδώ.",
+  "optical.workers.readDiscs": "Ανάγνωση δίσκων",
 };
 
 export default el;

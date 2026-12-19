@@ -16880,6 +16880,21 @@ const fi: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Valitse jaksot",
   "optical.mapping.playClip": "Toista leike",
   "optical.mapping.hideClip": "Piilota leike",
+  "optical.keyFiles.title": "Omat avaintiedostot",
+  "optical.keyFiles.help": "Valinnainen. Lisäämäsi avaintiedostot lähetetään jokaiselle levyjä lukevalle workerille sen omien avainten lisäksi.",
+  "optical.keyFiles.never": "Scryer ei koskaan lataa avaimia. Vain tähän lisäämäsi tiedostot lähetetään.",
+  "optical.keyFiles.add": "Lisää avaintiedosto",
+  "optical.keyFiles.empty": "Avaintiedostoja ei ole lisätty. Workerit käyttävät jo olemassa olevia avaimiaan.",
+  "optical.keyFiles.added": "Lisätty {{date}}",
+  "optical.keyFiles.heldBy": "Workereilla: {{held}}/{{total}}",
+  "optical.workers.title": "Workerit",
+  "optical.workers.help": "Jokainen worker, jolla on asema, myös Scryerin sisäänrakennettu. Kytke worker pois, jotta sillä ei enää lueta levyjä.",
+  "optical.workers.empty": "Millään workerilla ei ole asemaa.",
+  "optical.workers.builtIn": "Sisäänrakennettu",
+  "optical.workers.connected": "Yhdistetty",
+  "optical.workers.drives": "Asemat: {{count}}",
+  "optical.workers.startedWithout": "Tämä worker käynnistettiin ilman levyjen lukua, joten sitä ei voi kytkeä päälle täällä.",
+  "optical.workers.readDiscs": "Lue levyjä",
 };
 
 export default fi;

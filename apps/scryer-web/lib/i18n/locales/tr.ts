@@ -16661,6 +16661,21 @@ const tr: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Bölümleri seçin",
   "optical.mapping.playClip": "Klibi oynat",
   "optical.mapping.hideClip": "Klibi gizle",
+  "optical.keyFiles.title": "Anahtar dosyalarınız",
+  "optical.keyFiles.help": "İsteğe bağlı. Eklediğiniz anahtar dosyaları, disk okuyan her worker'a kendi anahtarlarına ek olarak gönderilir.",
+  "optical.keyFiles.never": "Scryer asla anahtar indirmez. Yalnızca buraya eklediğiniz dosyalar gönderilir.",
+  "optical.keyFiles.add": "Anahtar dosyası ekle",
+  "optical.keyFiles.empty": "Anahtar dosyası eklenmedi. Worker'lar zaten sahip oldukları anahtarları kullanır.",
+  "optical.keyFiles.added": "Eklenme: {{date}}",
+  "optical.keyFiles.heldBy": "Worker'larda: {{held}}/{{total}}",
+  "optical.workers.title": "Worker'lar",
+  "optical.workers.help": "Sürücüsü olan her worker, Scryer'ın yerleşik worker'ı dahil. Bir worker'la disk okumayı durdurmak için onu kapatın.",
+  "optical.workers.empty": "Hiçbir worker'ın sürücüsü yok.",
+  "optical.workers.builtIn": "Yerleşik",
+  "optical.workers.connected": "Bağlı",
+  "optical.workers.drives": "Sürücüler: {{count}}",
+  "optical.workers.startedWithout": "Bu worker disk okuma olmadan başlatıldı, bu yüzden burada açılamaz.",
+  "optical.workers.readDiscs": "Disk oku",
 };
 
 export default tr;

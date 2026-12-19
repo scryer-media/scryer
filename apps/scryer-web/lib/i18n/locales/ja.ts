@@ -16918,6 +16918,21 @@ const ja: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "エピソードを選択",
   "optical.mapping.playClip": "クリップを再生",
   "optical.mapping.hideClip": "クリップを隠す",
+  "optical.keyFiles.title": "自分のキーファイル",
+  "optical.keyFiles.help": "任意。追加したキーファイルは、ディスクを読み取るすべてのワーカーに、ワーカーが既に持つキーに加えて送られます。",
+  "optical.keyFiles.never": "Scryer がキーをダウンロードすることはありません。送られるのはここで追加したファイルだけです。",
+  "optical.keyFiles.add": "キーファイルを追加",
+  "optical.keyFiles.empty": "キーファイルは追加されていません。ワーカーは既に持っているキーを使います。",
+  "optical.keyFiles.added": "追加日: {{date}}",
+  "optical.keyFiles.heldBy": "保持しているワーカー: {{held}}/{{total}}",
+  "optical.workers.title": "ワーカー",
+  "optical.workers.help": "ドライブを持つすべてのワーカー（Scryer 内蔵のワーカーを含む）。オフにしたワーカーではディスクを読み取りません。",
+  "optical.workers.empty": "ドライブを持つワーカーはありません。",
+  "optical.workers.builtIn": "内蔵",
+  "optical.workers.connected": "接続済み",
+  "optical.workers.drives": "ドライブ: {{count}}",
+  "optical.workers.startedWithout": "このワーカーはディスク読み取りなしで起動されているため、ここでオンにできません。",
+  "optical.workers.readDiscs": "ディスクを読み取る",
 };
 
 export default ja;

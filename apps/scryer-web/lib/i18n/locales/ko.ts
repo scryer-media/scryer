@@ -16517,6 +16517,21 @@ const ko: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "에피소드 선택",
   "optical.mapping.playClip": "클립 재생",
   "optical.mapping.hideClip": "클립 숨기기",
+  "optical.keyFiles.title": "내 키 파일",
+  "optical.keyFiles.help": "선택 사항. 추가한 키 파일은 디스크를 읽는 모든 워커에 워커가 이미 가진 키와 함께 전송됩니다.",
+  "optical.keyFiles.never": "Scryer는 키를 다운로드하지 않습니다. 여기에 추가한 파일만 전송됩니다.",
+  "optical.keyFiles.add": "키 파일 추가",
+  "optical.keyFiles.empty": "추가된 키 파일이 없습니다. 워커는 이미 가진 키를 사용합니다.",
+  "optical.keyFiles.added": "{{date}}에 추가됨",
+  "optical.keyFiles.heldBy": "보유한 워커: {{held}}/{{total}}",
+  "optical.workers.title": "워커",
+  "optical.workers.help": "드라이브가 있는 모든 워커(Scryer 기본 제공 워커 포함). 워커를 끄면 그 워커로 디스크를 읽지 않습니다.",
+  "optical.workers.empty": "드라이브가 있는 워커가 없습니다.",
+  "optical.workers.builtIn": "기본 제공",
+  "optical.workers.connected": "연결됨",
+  "optical.workers.drives": "드라이브: {{count}}",
+  "optical.workers.startedWithout": "이 워커는 디스크 읽기 없이 시작되어 여기서 켤 수 없습니다.",
+  "optical.workers.readDiscs": "디스크 읽기",
 };
 
 export default ko;

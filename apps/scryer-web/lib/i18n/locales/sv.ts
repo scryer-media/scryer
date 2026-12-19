@@ -16962,6 +16962,21 @@ const sv: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Välj avsnitt",
   "optical.mapping.playClip": "Spela klipp",
   "optical.mapping.hideClip": "Dölj klipp",
+  "optical.keyFiles.title": "Dina nyckelfiler",
+  "optical.keyFiles.help": "Valfritt. Nyckelfiler du lägger till skickas till varje worker som läser skivor, utöver dem workern redan har.",
+  "optical.keyFiles.never": "Scryer laddar aldrig ned nycklar. Bara filer du lägger till här skickas.",
+  "optical.keyFiles.add": "Lägg till nyckelfil",
+  "optical.keyFiles.empty": "Inga nyckelfiler tillagda. Workrarna använder de nycklar de redan har.",
+  "optical.keyFiles.added": "Tillagd {{date}}",
+  "optical.keyFiles.heldBy": "Hos workrar: {{held}}/{{total}}",
+  "optical.workers.title": "Workrar",
+  "optical.workers.help": "Varje worker med en enhet, även Scryers inbyggda. Stäng av en worker för att sluta läsa skivor med den.",
+  "optical.workers.empty": "Ingen worker har en enhet.",
+  "optical.workers.builtIn": "Inbyggd",
+  "optical.workers.connected": "Ansluten",
+  "optical.workers.drives": "Enheter: {{count}}",
+  "optical.workers.startedWithout": "Den här workern startades utan skivläsning och kan därför inte slås på här.",
+  "optical.workers.readDiscs": "Läs skivor",
 };
 
 export default sv;

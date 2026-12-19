@@ -16990,6 +16990,21 @@ const nl: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Afleveringen kiezen",
   "optical.mapping.playClip": "Clip afspelen",
   "optical.mapping.hideClip": "Clip verbergen",
+  "optical.keyFiles.title": "Je sleutelbestanden",
+  "optical.keyFiles.help": "Optioneel. Toegevoegde sleutelbestanden worden naar elke worker gestuurd die schijven leest, naast de sleutels die de worker al heeft.",
+  "optical.keyFiles.never": "Scryer downloadt nooit sleutels. Alleen de bestanden die je hier toevoegt worden verstuurd.",
+  "optical.keyFiles.add": "Sleutelbestand toevoegen",
+  "optical.keyFiles.empty": "Geen sleutelbestanden toegevoegd. Workers gebruiken de sleutels die ze al hebben.",
+  "optical.keyFiles.added": "Toegevoegd op {{date}}",
+  "optical.keyFiles.heldBy": "Aanwezig op workers: {{held}}/{{total}}",
+  "optical.workers.title": "Workers",
+  "optical.workers.help": "Elke worker met een station, ook de ingebouwde van Scryer. Zet een worker uit om er geen schijven meer mee te lezen.",
+  "optical.workers.empty": "Geen enkele worker heeft een station.",
+  "optical.workers.builtIn": "Ingebouwd",
+  "optical.workers.connected": "Verbonden",
+  "optical.workers.drives": "Stations: {{count}}",
+  "optical.workers.startedWithout": "Deze worker is gestart zonder schijven te lezen en kan hier dus niet worden aangezet.",
+  "optical.workers.readDiscs": "Schijven lezen",
 };
 
 export default nl;

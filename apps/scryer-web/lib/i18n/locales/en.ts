@@ -16606,6 +16606,21 @@ const en: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Choose episodes",
   "optical.mapping.playClip": "Play clip",
   "optical.mapping.hideClip": "Hide clip",
+  "optical.keyFiles.title": "Your key files",
+  "optical.keyFiles.help": "Optional. Key files you add are sent to every worker that reads discs, on top of any the worker already has.",
+  "optical.keyFiles.never": "Scryer never downloads keys. Only files you add here are sent.",
+  "optical.keyFiles.add": "Add key file",
+  "optical.keyFiles.empty": "No key files added. Workers use the keys they already have.",
+  "optical.keyFiles.added": "Added {{date}}",
+  "optical.keyFiles.heldBy": "Held by workers: {{held}}/{{total}}",
+  "optical.workers.title": "Workers",
+  "optical.workers.help": "Every worker with a drive, Scryer's built-in one included. Switch a worker off to stop reading discs with it.",
+  "optical.workers.empty": "No worker has a drive.",
+  "optical.workers.builtIn": "Built in",
+  "optical.workers.connected": "Connected",
+  "optical.workers.drives": "Drives: {{count}}",
+  "optical.workers.startedWithout": "This worker was started without disc reading, so it cannot be switched on here.",
+  "optical.workers.readDiscs": "Read discs",
 };
 
 export default en;

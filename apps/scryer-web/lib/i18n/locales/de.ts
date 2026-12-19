@@ -17144,6 +17144,21 @@ const de: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Episoden wählen",
   "optical.mapping.playClip": "Clip abspielen",
   "optical.mapping.hideClip": "Clip ausblenden",
+  "optical.keyFiles.title": "Eigene Schlüsseldateien",
+  "optical.keyFiles.help": "Optional. Hinzugefügte Schlüsseldateien werden an jeden Worker gesendet, der Discs liest, zusätzlich zu denen, die der Worker schon hat.",
+  "optical.keyFiles.never": "Scryer lädt nie Schlüssel herunter. Gesendet werden nur die Dateien, die Sie hier hinzufügen.",
+  "optical.keyFiles.add": "Schlüsseldatei hinzufügen",
+  "optical.keyFiles.empty": "Keine Schlüsseldateien hinzugefügt. Die Worker nutzen die Schlüssel, die sie bereits haben.",
+  "optical.keyFiles.added": "Hinzugefügt am {{date}}",
+  "optical.keyFiles.heldBy": "Bei Workern vorhanden: {{held}}/{{total}}",
+  "optical.workers.title": "Worker",
+  "optical.workers.help": "Jeder Worker mit einem Laufwerk, auch der integrierte von Scryer. Schalten Sie einen Worker aus, damit er keine Discs mehr liest.",
+  "optical.workers.empty": "Kein Worker hat ein Laufwerk.",
+  "optical.workers.builtIn": "Integriert",
+  "optical.workers.connected": "Verbunden",
+  "optical.workers.drives": "Laufwerke: {{count}}",
+  "optical.workers.startedWithout": "Dieser Worker wurde ohne Disc-Lesen gestartet und kann hier nicht eingeschaltet werden.",
+  "optical.workers.readDiscs": "Discs lesen",
 };
 
 export default de;

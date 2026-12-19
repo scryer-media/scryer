@@ -15260,6 +15260,21 @@ const zh_CN: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "选择剧集",
   "optical.mapping.playClip": "播放片段",
   "optical.mapping.hideClip": "隐藏片段",
+  "optical.keyFiles.title": "你的密钥文件",
+  "optical.keyFiles.help": "可选。你添加的密钥文件会发送给每个读取光盘的工作节点，作为其已有密钥的补充。",
+  "optical.keyFiles.never": "Scryer 从不下载密钥。只发送你在此添加的文件。",
+  "optical.keyFiles.add": "添加密钥文件",
+  "optical.keyFiles.empty": "尚未添加密钥文件。工作节点使用其已有的密钥。",
+  "optical.keyFiles.added": "添加于 {{date}}",
+  "optical.keyFiles.heldBy": "已持有的工作节点：{{held}}/{{total}}",
+  "optical.workers.title": "工作节点",
+  "optical.workers.help": "所有带光驱的工作节点，包括 Scryer 内置的工作节点。关闭某个工作节点即不再用它读取光盘。",
+  "optical.workers.empty": "没有工作节点带有光驱。",
+  "optical.workers.builtIn": "内置",
+  "optical.workers.connected": "已连接",
+  "optical.workers.drives": "光驱：{{count}}",
+  "optical.workers.startedWithout": "此工作节点启动时未启用光盘读取，因此无法在此开启。",
+  "optical.workers.readDiscs": "读取光盘",
 };
 
 export default zh_CN;

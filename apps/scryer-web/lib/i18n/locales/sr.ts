@@ -16929,6 +16929,21 @@ const sr: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Изабери епизоде",
   "optical.mapping.playClip": "Пусти исечак",
   "optical.mapping.hideClip": "Сакриј исечак",
+  "optical.keyFiles.title": "Ваше датотеке кључева",
+  "optical.keyFiles.help": "Опционо. Додате датотеке кључева шаљу се сваком воркеру који чита дискове, поред оних које воркер већ има.",
+  "optical.keyFiles.never": "Scryer никада не преузима кључеве. Шаљу се само датотеке које овде додате.",
+  "optical.keyFiles.add": "Додај датотеку кључева",
+  "optical.keyFiles.empty": "Нема додатих датотека кључева. Воркери користе кључеве које већ имају.",
+  "optical.keyFiles.added": "Додато {{date}}",
+  "optical.keyFiles.heldBy": "Код воркера: {{held}}/{{total}}",
+  "optical.workers.title": "Воркери",
+  "optical.workers.help": "Сваки воркер са уређајем, укључујући уграђени воркер Scryer-а. Искључите воркер да више не чита дискове.",
+  "optical.workers.empty": "Ниједан воркер нема уређај.",
+  "optical.workers.builtIn": "Уграђен",
+  "optical.workers.connected": "Повезан",
+  "optical.workers.drives": "Уређаји: {{count}}",
+  "optical.workers.startedWithout": "Овај воркер је покренут без читања дискова, па се овде не може укључити.",
+  "optical.workers.readDiscs": "Читај дискове",
 };
 
 export default sr;

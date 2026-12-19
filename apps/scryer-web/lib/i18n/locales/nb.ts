@@ -16938,6 +16938,21 @@ const nb: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Velg episoder",
   "optical.mapping.playClip": "Spill av klipp",
   "optical.mapping.hideClip": "Skjul klipp",
+  "optical.keyFiles.title": "Dine nøkkelfiler",
+  "optical.keyFiles.help": "Valgfritt. Nøkkelfiler du legger til, sendes til hver worker som leser plater, i tillegg til dem workeren allerede har.",
+  "optical.keyFiles.never": "Scryer laster aldri ned nøkler. Bare filer du legger til her, sendes.",
+  "optical.keyFiles.add": "Legg til nøkkelfil",
+  "optical.keyFiles.empty": "Ingen nøkkelfiler lagt til. Workerne bruker nøklene de allerede har.",
+  "optical.keyFiles.added": "Lagt til {{date}}",
+  "optical.keyFiles.heldBy": "Hos workere: {{held}}/{{total}}",
+  "optical.workers.title": "Workere",
+  "optical.workers.help": "Alle workere med en stasjon, også Scryers innebygde. Slå av en worker for å slutte å lese plater med den.",
+  "optical.workers.empty": "Ingen worker har en stasjon.",
+  "optical.workers.builtIn": "Innebygd",
+  "optical.workers.connected": "Tilkoblet",
+  "optical.workers.drives": "Stasjoner: {{count}}",
+  "optical.workers.startedWithout": "Denne workeren ble startet uten platelesing og kan derfor ikke slås på her.",
+  "optical.workers.readDiscs": "Les plater",
 };
 
 export default nb;

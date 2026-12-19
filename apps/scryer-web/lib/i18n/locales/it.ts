@@ -17140,6 +17140,21 @@ const it: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Scegli gli episodi",
   "optical.mapping.playClip": "Riproduci clip",
   "optical.mapping.hideClip": "Nascondi clip",
+  "optical.keyFiles.title": "I tuoi file di chiavi",
+  "optical.keyFiles.help": "Facoltativo. I file di chiavi aggiunti vengono inviati a ogni worker che legge dischi, oltre a quelli che il worker ha già.",
+  "optical.keyFiles.never": "Scryer non scarica mai chiavi. Vengono inviati solo i file aggiunti qui.",
+  "optical.keyFiles.add": "Aggiungi file di chiavi",
+  "optical.keyFiles.empty": "Nessun file di chiavi aggiunto. I worker usano le chiavi che hanno già.",
+  "optical.keyFiles.added": "Aggiunto il {{date}}",
+  "optical.keyFiles.heldBy": "Presente sui worker: {{held}}/{{total}}",
+  "optical.workers.title": "Worker",
+  "optical.workers.help": "Ogni worker con un'unità, compreso quello integrato di Scryer. Disattiva un worker per non leggere più dischi con esso.",
+  "optical.workers.empty": "Nessun worker ha un'unità.",
+  "optical.workers.builtIn": "Integrato",
+  "optical.workers.connected": "Connesso",
+  "optical.workers.drives": "Unità: {{count}}",
+  "optical.workers.startedWithout": "Questo worker è stato avviato senza lettura dei dischi, quindi non può essere attivato qui.",
+  "optical.workers.readDiscs": "Leggi dischi",
 };
 
 export default it;

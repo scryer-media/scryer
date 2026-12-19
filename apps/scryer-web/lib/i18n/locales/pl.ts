@@ -17054,6 +17054,21 @@ const pl: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Wybierz odcinki",
   "optical.mapping.playClip": "Odtwórz klip",
   "optical.mapping.hideClip": "Ukryj klip",
+  "optical.keyFiles.title": "Twoje pliki kluczy",
+  "optical.keyFiles.help": "Opcjonalne. Dodane pliki kluczy są wysyłane do każdego workera, który odczytuje płyty, oprócz kluczy, które już ma.",
+  "optical.keyFiles.never": "Scryer nigdy nie pobiera kluczy. Wysyłane są tylko pliki dodane tutaj.",
+  "optical.keyFiles.add": "Dodaj plik kluczy",
+  "optical.keyFiles.empty": "Nie dodano plików kluczy. Workery używają kluczy, które już mają.",
+  "optical.keyFiles.added": "Dodano {{date}}",
+  "optical.keyFiles.heldBy": "U workerów: {{held}}/{{total}}",
+  "optical.workers.title": "Workery",
+  "optical.workers.help": "Każdy worker z napędem, w tym wbudowany worker Scryera. Wyłącz workera, aby przestał odczytywać płyty.",
+  "optical.workers.empty": "Żaden worker nie ma napędu.",
+  "optical.workers.builtIn": "Wbudowany",
+  "optical.workers.connected": "Połączono",
+  "optical.workers.drives": "Napędy: {{count}}",
+  "optical.workers.startedWithout": "Ten worker został uruchomiony bez odczytu płyt, więc nie można go tutaj włączyć.",
+  "optical.workers.readDiscs": "Odczytuj płyty",
 };
 
 export default pl;

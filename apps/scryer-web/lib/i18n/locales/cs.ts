@@ -16712,6 +16712,21 @@ const cs: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Vybrat epizody",
   "optical.mapping.playClip": "Přehrát klip",
   "optical.mapping.hideClip": "Skrýt klip",
+  "optical.keyFiles.title": "Vaše soubory s klíči",
+  "optical.keyFiles.help": "Volitelné. Přidané soubory s klíči se posílají každému workeru, který čte disky, navíc k těm, které už má.",
+  "optical.keyFiles.never": "Scryer nikdy klíče nestahuje. Posílají se jen soubory, které sem přidáte.",
+  "optical.keyFiles.add": "Přidat soubor s klíči",
+  "optical.keyFiles.empty": "Nejsou přidány žádné soubory s klíči. Workery používají klíče, které už mají.",
+  "optical.keyFiles.added": "Přidáno {{date}}",
+  "optical.keyFiles.heldBy": "U workerů: {{held}}/{{total}}",
+  "optical.workers.title": "Workery",
+  "optical.workers.help": "Každý worker s mechanikou, včetně vestavěného workeru Scryeru. Vypnutím workeru přestane číst disky.",
+  "optical.workers.empty": "Žádný worker nemá mechaniku.",
+  "optical.workers.builtIn": "Vestavěný",
+  "optical.workers.connected": "Připojeno",
+  "optical.workers.drives": "Mechaniky: {{count}}",
+  "optical.workers.startedWithout": "Tento worker byl spuštěn bez čtení disků, proto ho zde nelze zapnout.",
+  "optical.workers.readDiscs": "Číst disky",
 };
 
 export default cs;

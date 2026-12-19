@@ -16909,6 +16909,21 @@ const da: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Vælg afsnit",
   "optical.mapping.playClip": "Afspil klip",
   "optical.mapping.hideClip": "Skjul klip",
+  "optical.keyFiles.title": "Dine nøglefiler",
+  "optical.keyFiles.help": "Valgfrit. Nøglefiler, du tilføjer, sendes til hver worker, der læser diske, ud over dem workeren allerede har.",
+  "optical.keyFiles.never": "Scryer downloader aldrig nøgler. Kun filer, du tilføjer her, sendes.",
+  "optical.keyFiles.add": "Tilføj nøglefil",
+  "optical.keyFiles.empty": "Ingen nøglefiler tilføjet. Workerne bruger de nøgler, de allerede har.",
+  "optical.keyFiles.added": "Tilføjet {{date}}",
+  "optical.keyFiles.heldBy": "Hos workere: {{held}}/{{total}}",
+  "optical.workers.title": "Workere",
+  "optical.workers.help": "Alle workere med et drev, også Scryers indbyggede. Slå en worker fra for at stoppe med at læse diske med den.",
+  "optical.workers.empty": "Ingen worker har et drev.",
+  "optical.workers.builtIn": "Indbygget",
+  "optical.workers.connected": "Forbundet",
+  "optical.workers.drives": "Drev: {{count}}",
+  "optical.workers.startedWithout": "Denne worker blev startet uden disklæsning, så den kan ikke slås til her.",
+  "optical.workers.readDiscs": "Læs diske",
 };
 
 export default da;

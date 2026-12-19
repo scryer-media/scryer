@@ -17083,6 +17083,21 @@ const ru: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Выбрать эпизоды",
   "optical.mapping.playClip": "Воспроизвести фрагмент",
   "optical.mapping.hideClip": "Скрыть фрагмент",
+  "optical.keyFiles.title": "Ваши файлы ключей",
+  "optical.keyFiles.help": "Необязательно. Добавленные файлы ключей отправляются каждому воркеру, читающему диски, в дополнение к уже имеющимся у него.",
+  "optical.keyFiles.never": "Scryer никогда не скачивает ключи. Отправляются только файлы, добавленные здесь.",
+  "optical.keyFiles.add": "Добавить файл ключей",
+  "optical.keyFiles.empty": "Файлы ключей не добавлены. Воркеры используют уже имеющиеся ключи.",
+  "optical.keyFiles.added": "Добавлен {{date}}",
+  "optical.keyFiles.heldBy": "Есть у воркеров: {{held}}/{{total}}",
+  "optical.workers.title": "Воркеры",
+  "optical.workers.help": "Все воркеры с приводом, включая встроенный воркер Scryer. Выключите воркер, чтобы больше не читать им диски.",
+  "optical.workers.empty": "Ни у одного воркера нет привода.",
+  "optical.workers.builtIn": "Встроенный",
+  "optical.workers.connected": "Подключён",
+  "optical.workers.drives": "Приводы: {{count}}",
+  "optical.workers.startedWithout": "Этот воркер запущен без чтения дисков, поэтому здесь его нельзя включить.",
+  "optical.workers.readDiscs": "Читать диски",
 };
 
 export default ru;

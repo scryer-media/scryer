@@ -16946,6 +16946,21 @@ const hu: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Epizódok kiválasztása",
   "optical.mapping.playClip": "Klip lejátszása",
   "optical.mapping.hideClip": "Klip elrejtése",
+  "optical.keyFiles.title": "Saját kulcsfájlok",
+  "optical.keyFiles.help": "Nem kötelező. A hozzáadott kulcsfájlokat minden lemezt olvasó worker megkapja a már meglévő kulcsai mellé.",
+  "optical.keyFiles.never": "A Scryer soha nem tölt le kulcsokat. Csak az itt hozzáadott fájlok kerülnek elküldésre.",
+  "optical.keyFiles.add": "Kulcsfájl hozzáadása",
+  "optical.keyFiles.empty": "Nincs hozzáadott kulcsfájl. A workerek a meglévő kulcsaikat használják.",
+  "optical.keyFiles.added": "Hozzáadva: {{date}}",
+  "optical.keyFiles.heldBy": "Workereken: {{held}}/{{total}}",
+  "optical.workers.title": "Workerek",
+  "optical.workers.help": "Minden meghajtóval rendelkező worker, a Scryer beépített workere is. Kapcsoljon ki egy workert, hogy ne olvasson vele lemezt.",
+  "optical.workers.empty": "Egyik workernek sincs meghajtója.",
+  "optical.workers.builtIn": "Beépített",
+  "optical.workers.connected": "Csatlakozva",
+  "optical.workers.drives": "Meghajtók: {{count}}",
+  "optical.workers.startedWithout": "Ez a worker lemezolvasás nélkül indult, ezért itt nem kapcsolható be.",
+  "optical.workers.readDiscs": "Lemezek olvasása",
 };
 
 export default hu;

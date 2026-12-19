@@ -17245,6 +17245,21 @@ const ro: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Alege episoadele",
   "optical.mapping.playClip": "Redă clipul",
   "optical.mapping.hideClip": "Ascunde clipul",
+  "optical.keyFiles.title": "Fișierele tale de chei",
+  "optical.keyFiles.help": "Opțional. Fișierele de chei adăugate sunt trimise fiecărui worker care citește discuri, pe lângă cele pe care workerul le are deja.",
+  "optical.keyFiles.never": "Scryer nu descarcă niciodată chei. Sunt trimise doar fișierele adăugate aici.",
+  "optical.keyFiles.add": "Adaugă fișier de chei",
+  "optical.keyFiles.empty": "Niciun fișier de chei adăugat. Workerii folosesc cheile pe care le au deja.",
+  "optical.keyFiles.added": "Adăugat pe {{date}}",
+  "optical.keyFiles.heldBy": "Prezent pe workeri: {{held}}/{{total}}",
+  "optical.workers.title": "Workeri",
+  "optical.workers.help": "Fiecare worker cu o unitate, inclusiv cel integrat al Scryer. Dezactivează un worker ca să nu mai citească discuri.",
+  "optical.workers.empty": "Niciun worker nu are o unitate.",
+  "optical.workers.builtIn": "Integrat",
+  "optical.workers.connected": "Conectat",
+  "optical.workers.drives": "Unități: {{count}}",
+  "optical.workers.startedWithout": "Acest worker a fost pornit fără citirea discurilor, deci nu poate fi activat aici.",
+  "optical.workers.readDiscs": "Citește discuri",
 };
 
 export default ro;

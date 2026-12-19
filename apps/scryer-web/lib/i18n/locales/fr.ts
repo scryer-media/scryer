@@ -17265,6 +17265,21 @@ const fr: LocaleDictionary = {
   "optical.mapping.chooseEpisodesPlaceholder": "Choisir les épisodes",
   "optical.mapping.playClip": "Lire l'extrait",
   "optical.mapping.hideClip": "Masquer l'extrait",
+  "optical.keyFiles.title": "Vos fichiers de clés",
+  "optical.keyFiles.help": "Facultatif. Les fichiers de clés ajoutés sont envoyés à chaque worker qui lit des disques, en plus de ceux que le worker possède déjà.",
+  "optical.keyFiles.never": "Scryer ne télécharge jamais de clés. Seuls les fichiers ajoutés ici sont envoyés.",
+  "optical.keyFiles.add": "Ajouter un fichier de clés",
+  "optical.keyFiles.empty": "Aucun fichier de clés ajouté. Les workers utilisent les clés qu'ils ont déjà.",
+  "optical.keyFiles.added": "Ajouté le {{date}}",
+  "optical.keyFiles.heldBy": "Présent sur les workers : {{held}}/{{total}}",
+  "optical.workers.title": "Workers",
+  "optical.workers.help": "Chaque worker doté d'un lecteur, y compris celui intégré à Scryer. Désactivez un worker pour qu'il ne lise plus de disques.",
+  "optical.workers.empty": "Aucun worker n'a de lecteur.",
+  "optical.workers.builtIn": "Intégré",
+  "optical.workers.connected": "Connecté",
+  "optical.workers.drives": "Lecteurs : {{count}}",
+  "optical.workers.startedWithout": "Ce worker a été démarré sans lecture de disques ; il ne peut donc pas être activé ici.",
+  "optical.workers.readDiscs": "Lire les disques",
 };
 
 export default fr;
