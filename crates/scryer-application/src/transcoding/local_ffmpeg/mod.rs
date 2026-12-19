@@ -100,6 +100,15 @@ impl LocalRuns {
 }
 
 impl AppUseCase {
+    /// The tier that decides whether this host transcodes on its own
+    /// hardware: the configured one, or the machine's.
+    pub(crate) fn transcode_host_tier(&self) -> HostTier {
+        self.services
+            .config
+            .transcode_host_tier
+            .unwrap_or_else(|| self.transcode_queue().local.host_tier())
+    }
+
     pub(crate) async fn local_ffmpeg_enabled(&self) -> AppResult<bool> {
         Ok(self
             .read_setting_bool_value(LOCAL_FFMPEG_ENABLED_KEY, None)
@@ -135,11 +144,7 @@ impl AppUseCase {
         Ok(LocalFfmpegSettings {
             enabled: self.local_ffmpeg_enabled().await?,
             cpu_threads: self.local_ffmpeg_threads().await?,
-            available: self
-                .transcode_queue()
-                .local
-                .host_tier()
-                .transcodes_locally(),
+            available: self.transcode_host_tier().transcodes_locally(),
             installed: self.managed_ffmpeg().is_some(),
         })
     }
@@ -160,7 +165,7 @@ impl AppUseCase {
         .await?;
         if enabled {
             self.ensure_transcoding_allowed()?;
-            available_on(self.transcode_queue().local.host_tier())?;
+            available_on(self.transcode_host_tier())?;
         }
         let value = serde_json::to_string(&enabled)
             .map_err(|error| AppError::Repository(error.to_string()))?;

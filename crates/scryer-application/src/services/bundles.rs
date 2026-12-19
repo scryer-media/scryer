@@ -189,6 +189,9 @@ pub struct AppConfigServices {
     pub(crate) transcode_worker_executable: Option<PathBuf>,
     /// The managed ffmpeg the local executor runs.
     pub(crate) managed_ffmpeg: Arc<dyn crate::transcoding::local_ffmpeg::ManagedFfmpeg>,
+    /// The tier that decides whether this host transcodes on its own
+    /// hardware, in place of the machine's; `None` reads the machine.
+    pub(crate) transcode_host_tier: Option<crate::host_tier::HostTier>,
     pub(crate) system_info: Arc<dyn SystemInfoProvider>,
     pub(crate) plugin_http_trust_runtime: RuntimeFeature<Arc<dyn PluginHttpTrustConfigRuntime>>,
     pub(crate) logical_backup_exporter: Arc<dyn LogicalBackupExporter>,
@@ -543,6 +546,7 @@ impl AppServices {
                 managed_ffmpeg: Arc::new(
                     crate::transcoding::local_ffmpeg::InMemoryManagedFfmpeg::default(),
                 ),
+                transcode_host_tier: None,
                 system_info: Arc::new(NullSystemInfoProvider),
                 plugin_http_trust_runtime: RuntimeFeature::Disabled,
                 logical_backup_exporter: Arc::new(NullLogicalBackupExporter),

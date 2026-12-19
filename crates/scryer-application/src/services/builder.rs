@@ -740,6 +740,11 @@ impl AppServicesBuilder {
         Arc<dyn crate::transcoding::local_ffmpeg::ManagedFfmpeg>
     );
     app_services_builder_setter!(
+        with_transcode_host_tier,
+        config.transcode_host_tier,
+        Option<crate::host_tier::HostTier>
+    );
+    app_services_builder_setter!(
         with_seeding_profiles,
         integrations.seeding_profiles,
         Arc<dyn SeedingProfileRepository>
