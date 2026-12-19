@@ -760,6 +760,8 @@ export default function LibraryGraphView({
   const legendRef = React.useRef<HTMLUListElement | null>(null);
   // The title the last layout drew at the centre, drawn 1.35 times larger.
   const drawnCenterKeyRef = React.useRef<string | null>(null);
+  // Genre zones are hidden while titles move and drawn once they settle.
+  const zonesHiddenRef = React.useRef(false);
   const hullLabelRefs = React.useRef(new Map<number, HTMLButtonElement>());
   const sigmaRef = React.useRef<Sigma<NodeAttributes, EdgeAttributes> | null>(
     null,
@@ -1804,6 +1806,8 @@ export default function LibraryGraphView({
     context.lineJoin = "round";
     context.lineCap = "round";
     const focusCenter = focusCenterRef.current;
+    // Zones are drawn only at rest, and never into an afterimage.
+    const zonesHidden = exclude !== null || zonesHiddenRef.current;
     // Neighbourhood names already placed this frame, so later ones step aside.
     const placedHullLabels: { x: number; y: number; w: number; h: number }[] =
       [];
@@ -1814,6 +1818,7 @@ export default function LibraryGraphView({
       // with one neighbourhood, which would only outline everything. The
       // unplaced titles keep the zone their folded blob drew.
       if (
+        zonesHidden ||
         focusCenter !== null ||
         !showsNeighbourhoodsRef.current ||
         !(group.named || group.id === UNPLACED_CLUSTER_ID) ||
@@ -1964,9 +1969,12 @@ export default function LibraryGraphView({
     }
 
     // In a focused view, a tinted band behind each group of recommendations
-    // that share a genre or theme.
+    // that share a genre or theme, around the title drawn at the centre.
+    const bandCenterKey = drawnCenterKeyRef.current;
     const bandCenter =
-      focusCenter !== null ? viewportByNode.get(focusCenter) : undefined;
+      !zonesHidden && focusCenter !== null && bandCenterKey !== null
+        ? viewportByNode.get(bandCenterKey)
+        : undefined;
     // Where each band's name goes: just outside the band, midway along it.
     const bandLabels: { text: string; x: number; y: number; color: string }[] =
       [];
@@ -2673,12 +2681,17 @@ export default function LibraryGraphView({
     const centerKey = arrivingCenterKey ?? focusCenterKey;
     const previousCenterKey = drawnCenterKeyRef.current;
     drawnCenterKeyRef.current = centerKey;
-    // Painted as the view stands, before it learns of the new centre.
-    if (centerKey !== previousCenterKey) {
+    // Titles leaving the drawing fade out from where they stood: painted as
+    // the view stands, before it learns of the new layout.
+    const staying = new Set(displayed.nodes.map((node) => node.subjectKey));
+    if (
+      centerKey !== previousCenterKey ||
+      sigma.getGraph().someNode((key) => !staying.has(key))
+    ) {
       afterimageRef.current = captureAfterimage(
         overlayRef.current,
         afterimageExcludeRef,
-        new Set(displayed.nodes.map((node) => node.subjectKey)),
+        staying,
         drawOverlay,
       );
     }
@@ -3067,14 +3080,18 @@ export default function LibraryGraphView({
           tweenFrameRef.current = window.requestAnimationFrame(glide);
         } else {
           afterimageRef.current = null;
+          zonesHiddenRef.current = false;
+          sigma.scheduleRender();
           flushPendingSelect();
         }
       };
+      zonesHiddenRef.current = true;
       glideLabelAlphaRef.current = 0;
       tweenFrameRef.current = window.requestAnimationFrame(glide);
     } else {
       glideLabelAlphaRef.current = 1;
       afterimageRef.current = null;
+      zonesHiddenRef.current = false;
       flushPendingSelect();
     }
     // Entering, moving or leaving focus brings the camera back to rest on
