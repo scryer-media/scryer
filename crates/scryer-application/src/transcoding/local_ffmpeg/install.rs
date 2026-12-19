@@ -272,6 +272,8 @@ pub struct InstallState {
     /// One install, update or update pass at a time.
     flight: Arc<tokio::sync::Mutex<()>>,
     live: std::sync::Mutex<Live>,
+    /// The managed ffmpeg's newest-release lookup. The worker's is the
+    /// shared worker release lookup in the app's services.
     lookup: std::sync::OnceLock<LatestReleaseLookup<ReleaseVersion>>,
     /// Releases read from a mock, for tests.
     source: std::sync::Mutex<Option<ReleaseSource>>,
@@ -355,10 +357,7 @@ impl InstallState {
         self.lookup.get_or_init(|| {
             LatestReleaseLookup::with_tags(
                 self.source().latest_url(),
-                match self.product {
-                    Product::Ffmpeg => "managed ffmpeg release",
-                    Product::Worker => "managed transcode worker release",
-                },
+                "managed ffmpeg release",
                 self.product.tag_parser(),
             )
         })
@@ -549,8 +548,7 @@ impl AppUseCase {
     async fn managed_status(&self, product: Product) -> AppResult<ManagedInstallStatus> {
         let installed = self.installed_managed(product).await?;
         let auto_update = self.managed_auto_update(product).await?;
-        let state = self.managed_state(product);
-        let latest = state.latest_known();
+        let latest = self.managed_latest_known(product);
         let update_version = installed
             .as_ref()
             .and_then(|(version, _)| update_target(version, latest.clone()))
@@ -559,7 +557,7 @@ impl AppUseCase {
             Some((version, _)) => self.managed_binary_missing(version).await,
             None => false,
         };
-        let (progress, last_checked_at, last_failure) = state.with(|live| {
+        let (progress, last_checked_at, last_failure) = self.managed_state(product).with(|live| {
             (
                 live.progress.clone(),
                 live.last_checked_at,
@@ -739,22 +737,62 @@ impl AppUseCase {
         self.managed_status(product).await
     }
 
+    /// The newest release of `product` the last lookup found. The worker's
+    /// is the one lookup Scryer keeps for the worker repository, which also
+    /// tells SSH hosts and remote workers whether they are behind.
+    fn managed_latest_known(&self, product: Product) -> Option<ReleaseVersion> {
+        match product {
+            Product::Ffmpeg => self.managed_state(product).latest_known(),
+            Product::Worker => match self.services.config.transcode_worker_releases.latest() {
+                LatestRelease::Known(version) => Product::Worker.parse(&version.to_string()),
+                LatestRelease::Unknown | LatestRelease::NoReleases => None,
+            },
+        }
+    }
+
+    /// Ask for the newest release of `product` when the kept answer is older
+    /// than `fresh_for`.
+    async fn refresh_managed_latest(
+        &self,
+        product: Product,
+        fresh_for: Duration,
+    ) -> AppResult<Answered> {
+        let refreshed = match product {
+            Product::Ffmpeg => {
+                self.managed_state(product)
+                    .lookup()
+                    .refresh_if_older_than(fresh_for)
+                    .await?
+                    .answered
+            }
+            Product::Worker => {
+                self.services
+                    .config
+                    .transcode_worker_releases
+                    .refresh_if_older_than(fresh_for)
+                    .await?
+                    .answered
+            }
+        };
+        Ok(refreshed)
+    }
+
     /// Refresh the newest release. Only a lookup that asked moves the last
     /// check and settles a failure that no longer holds.
     async fn look_up_latest_managed(&self, product: Product, fresh_for: Duration) -> AppResult<()> {
         let state = self.managed_state(product);
-        match state.lookup().refresh_if_older_than(fresh_for).await {
-            Ok(refreshed) => {
-                if refreshed.answered == Answered::Asked {
+        match self.refresh_managed_latest(product, fresh_for).await {
+            Ok(answered) => {
+                if answered == Answered::Asked {
                     let installed = self
                         .installed_managed(product)
                         .await
                         .ok()
                         .flatten()
                         .map(|(version, _)| version);
-                    let update = installed
-                        .as_ref()
-                        .and_then(|installed| update_target(installed, state.latest_known()));
+                    let update = installed.as_ref().and_then(|installed| {
+                        update_target(installed, self.managed_latest_known(product))
+                    });
                     state.with(|live| {
                         live.last_checked_at = Some(Utc::now());
                         if live.last_failure.as_ref().is_some_and(|failure| {
@@ -809,7 +847,7 @@ impl AppUseCase {
                 format!("{} is not installed", product.label()),
             )
         })?;
-        let next = match update_target(&installed, self.managed_state(product).latest_known()) {
+        let next = match update_target(&installed, self.managed_latest_known(product)) {
             Some(next) => next,
             None if self.managed_binary_missing(&installed).await => installed,
             None => {
@@ -958,8 +996,7 @@ impl AppUseCase {
                 return;
             }
         };
-        let Some(next) = update_target(&installed, self.managed_state(product).latest_known())
-        else {
+        let Some(next) = update_target(&installed, self.managed_latest_known(product)) else {
             return;
         };
         info!(from = %installed, to = %next, product = product.label(), "updating a managed program");

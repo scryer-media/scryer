@@ -1672,11 +1672,16 @@ impl WorkerBench {
     async fn new() -> Self {
         let dir = tempfile::tempdir().expect("dir");
         let config = dir.path().join("config");
-        let (app, admin, _) = crate::lib_tests::bootstrap_application_upgrade(config.clone());
+        let (mut app, admin, _) = crate::lib_tests::bootstrap_application_upgrade(config.clone());
         app.transcode_queue()
             .local
             .set_host_tier(HostTier::Standard);
         let server = MockServer::start().await;
+        // The worker's newest release is the shared worker release lookup's.
+        app.services.config.transcode_worker_releases =
+            Arc::new(crate::transcoding::workers::WorkerReleaseLookup::new(
+                format!("{}/latest", server.uri()),
+            ));
         let state = app.managed_state(Product::Worker);
         state.set_source(ReleaseSource::at(&server.uri()));
         state.set_verifier(synthetic_worker_verifier);
