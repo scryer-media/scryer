@@ -1,5 +1,5 @@
 import { FileKey, Plus, Trash2 } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { SettingsToggleSwitch } from "@/components/common/settings-toggle-switch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,11 @@ import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { formatByteCount } from "@/lib/utils/byte-size";
 import { formatUiDate } from "@/lib/utils/date-format";
 import { cn } from "@/lib/utils";
+import {
+  OPTICAL_KEY_FILE_MAX_COUNT,
+  opticalKeyFileRefusal,
+} from "@/lib/utils/optical-key-files";
+import { opticalReasonMessage } from "@/lib/utils/optical-error-message";
 import { selectorId } from "@/lib/utils/dom-ids";
 
 /** A key file the operator added for every worker that reads discs. */
@@ -52,6 +57,14 @@ export function OpticalKeyFilesSection({
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
   const input = useRef<HTMLInputElement>(null);
+  // A file the server would refuse is never sent; why stays shown here.
+  const [refused, setRefused] = useState<string | null>(null);
+  const full = files.length >= OPTICAL_KEY_FILE_MAX_COUNT;
+  const notice =
+    refused ??
+    (canManage && full
+      ? opticalReasonMessage("OPTICAL_KEY_FILE_LIMIT", t)
+      : null);
   return (
     <TranscodeSectionCard
       id={id}
@@ -68,7 +81,10 @@ export function OpticalKeyFilesSection({
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
-                if (file) onAdd(file);
+                if (!file) return;
+                const reason = opticalKeyFileRefusal(file, files.length);
+                setRefused(reason && opticalReasonMessage(reason, t));
+                if (!reason) onAdd(file);
               }}
             />
             <Button
@@ -76,7 +92,7 @@ export function OpticalKeyFilesSection({
               type="button"
               variant="outline"
               size="sm"
-              disabled={busy}
+              disabled={busy || full}
               onClick={() => input.current?.click()}
             >
               <Plus aria-hidden="true" />
@@ -89,6 +105,15 @@ export function OpticalKeyFilesSection({
       <p className="px-4 pt-3 text-xs text-muted-foreground">
         {t("optical.keyFiles.never")}
       </p>
+      {notice ? (
+        <p
+          id={selectorId(id, "refused")}
+          role="alert"
+          className={cn("px-4 pt-2 text-xs", STATUS_TONE_CLASS.warn)}
+        >
+          {notice}
+        </p>
+      ) : null}
       {files.length === 0 ? (
         <p
           id={selectorId(id, "empty")}

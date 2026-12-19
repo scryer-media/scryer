@@ -44,6 +44,12 @@ export const OPTICAL_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   OPTICAL_IMPORT_ENDED: "optical.refusal.importEnded",
   OPTICAL_CURSOR_INVALID: "optical.refusal.cursorInvalid",
   OPTICAL_EJECT_FAILED: "optical.refusal.ejectFailed",
+  OPTICAL_WORKER_DISABLED: "optical.refusal.workerDisabled",
+  OPTICAL_KEY_FILE_NAME_INVALID: "optical.refusal.keyFileNameInvalid",
+  OPTICAL_KEY_FILE_EMPTY: "optical.refusal.keyFileEmpty",
+  OPTICAL_KEY_FILE_TOO_LARGE: "optical.refusal.keyFileTooLarge",
+  OPTICAL_KEY_FILE_LIMIT: "optical.refusal.keyFileLimit",
+  OPTICAL_KEY_FILE_NOT_FOUND: "optical.refusal.keyFileNotFound",
 };
 
 /** An optical refusal's reason, when the server named one. */
