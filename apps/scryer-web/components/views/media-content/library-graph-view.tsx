@@ -3057,11 +3057,9 @@ export default function LibraryGraphView({
       // focused title's own links.
       const ring =
         focusing && edge.from !== focusCenterKey && edge.to !== focusCenterKey;
-      // A small library's overview shows every link at once, so links are
-      // faint and fine there, and faintest between neighbourhoods; the
-      // groupings carry the picture.
+      // The overview draws its links faint and fine at every library size,
+      // and faintest between neighbourhoods; the groupings carry the picture.
       const across =
-        !collapsing &&
         !focusing &&
         graph.hasNode(edge.from) &&
         graph.hasNode(edge.to) &&
@@ -3070,14 +3068,11 @@ export default function LibraryGraphView({
       // A focused view draws few links, so they can be bolder.
       const alpha = focusing
         ? (0.3 + weight * 0.4) * (toGhost ? 0.7 : 1) * (ring ? 0.55 : 1)
-        : collapsing
-          ? (0.18 + weight * 0.4) * (toGhost ? 0.6 : 1)
-          : (0.035 + weight * 0.09) * (toGhost ? 0.6 : 1) * (across ? 0.45 : 1);
+        : (0.035 + weight * 0.09) * (toGhost ? 0.6 : 1) * (across ? 0.45 : 1);
       const attributes: EdgeAttributes = {
-        size:
-          focusing || collapsing
-            ? (0.4 + weight * 2.2) * (ring ? 0.6 : 1)
-            : 0.25 + weight * 0.5,
+        size: focusing
+          ? (0.4 + weight * 2.2) * (ring ? 0.6 : 1)
+          : 0.25 + weight * 0.5,
         color: withAlpha(mutedEdge, alpha),
         kinds: edge.kinds,
       };
