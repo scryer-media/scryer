@@ -19,7 +19,7 @@ import { InfoHelp } from "@/components/common/info-help";
 import { ProxyAssignmentSelect } from "@/components/common/proxy-assignment-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Panel } from "@/components/common/panel";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Input,
@@ -39,6 +39,7 @@ import {
   buildUrlPreview,
   defaultDownloadClientConfigValuesForFields,
   downloadClientConfigFieldValue,
+  isApiKeyDownloadClientType,
   isBetaDownloadClientType,
   isHostlessDownloadClientType,
   localizedDownloadClientConfigFields,
@@ -76,6 +77,7 @@ import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import type { BoxedActionButtonTone } from "@/lib/utils/action-button-styles";
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 function DownloadClientActionButton({
   label,
@@ -250,7 +252,7 @@ function DownloadClientRoutingDisclosure({
         overflow="auto"
         layout="fixed"
         density="dense"
-        wrapperClassName="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)]"
+        wrapperClassName={TABLE_FRAME_CLASS}
         className="min-w-[1080px] [&_td]:align-middle [&_th]:align-middle"
       >
         <TableHeader>
@@ -638,7 +640,7 @@ export function SettingsDownloadClientsSection({
     selectedFieldKeys.has("username") || selectedFieldKeys.has("password");
   const hasApiKeyField =
     !hasDescriptorApiKeyField &&
-    (normalizedClientType === "sabnzbd" || normalizedClientType === "weaver");
+    isApiKeyDownloadClientType(normalizedClientType);
   const showCredentialFields =
     !hasDescriptorCredentialFields &&
     (normalizedClientType === "nzbget" ||
@@ -780,9 +782,22 @@ export function SettingsDownloadClientsSection({
 
   return (
     <div id="settings-download-clients-section" className="space-y-4 text-sm">
-      <div
+      <Panel
+        actions={
+          !isEditorOpen || isEditing ? (
+            <AddNewButton
+              id="settings-download-client-create"
+              size="header"
+              icon={Plus}
+              label={t("settings.downloadClientCreateNew")}
+              onClick={startCreateDownloadClient}
+              disabled={mutatingDownloadClientId !== null}
+            />
+          ) : null
+        }
         id="settings-download-clients-table-card"
-        className="rounded border border-border"
+        title={t("settings.downloadClients")}
+        flush
       >
         <div className="overflow-x-auto">
           <Table id="settings-download-clients-table">
@@ -1011,519 +1026,497 @@ export function SettingsDownloadClientsSection({
             </TableBody>
           </Table>
         </div>
-      </div>
+      </Panel>
 
       {isEditorOpen ? (
         <>
-          <Card>
-            <CardHeader className="flex items-center justify-between gap-3">
-              <CardTitle
-                id="settings-download-client-editor"
-                className="text-base"
-              >
+          <Panel
+            title={
+              <span id="settings-download-client-editor">
                 {editingDownloadClientId
                   ? t("settings.downloadClientUpdate")
                   : t("settings.downloadClientCreate")}
-              </CardTitle>
-              <label className="flex shrink-0 items-center gap-3">
-                <Checkbox
-                  id="settings-download-client-enabled"
-                  size="large"
-                  checked={downloadClientDraft.isEnabled}
-                  disabled={mutatingDownloadClientId !== null}
-                  onCheckedChange={(checked) =>
-                    setDownloadClientDraft((prev: DownloadClientDraft) => ({
-                      ...prev,
-                      isEnabled: checked === true,
-                    }))
-                  }
-                />
-                <span className="text-sm font-medium">
-                  {t("label.enabled")}
-                </span>
-              </label>
-            </CardHeader>
-            <CardContent>
-              <form
-                id="settings-download-client-form"
-                className="space-y-3"
-                onSubmit={handleSubmitDownloadClient}
-              >
-                <div className="grid gap-3 md:grid-cols-3">
-                  <div>
-                    <Label
-                      className="mb-2 block"
-                      htmlFor="settings-download-client-type"
+              </span>
+            }
+            actions={
+              <>
+                <label className="flex shrink-0 items-center gap-3">
+                  <Checkbox
+                    id="settings-download-client-enabled"
+                    size="large"
+                    checked={downloadClientDraft.isEnabled}
+                    disabled={mutatingDownloadClientId !== null}
+                    onCheckedChange={(checked) =>
+                      setDownloadClientDraft((prev: DownloadClientDraft) => ({
+                        ...prev,
+                        isEnabled: checked === true,
+                      }))
+                    }
+                  />
+                  <span className="text-sm font-medium">
+                    {t("label.enabled")}
+                  </span>
+                </label>
+              </>
+            }
+          >
+            <form
+              id="settings-download-client-form"
+              className="space-y-3"
+              onSubmit={handleSubmitDownloadClient}
+            >
+              <div className="grid gap-3 md:grid-cols-3">
+                <div>
+                  <Label
+                    className="mb-2 block"
+                    htmlFor="settings-download-client-type"
+                  >
+                    {t("label.type")}
+                  </Label>
+                  <Select
+                    value={downloadClientDraft.clientType}
+                    onValueChange={handleDownloadClientTypeChange}
+                  >
+                    <SelectTrigger
+                      id="settings-download-client-type"
+                      className="w-full"
                     >
-                      {t("label.type")}
-                    </Label>
-                    <Select
-                      value={downloadClientDraft.clientType}
-                      onValueChange={handleDownloadClientTypeChange}
-                    >
-                      <SelectTrigger
-                        id="settings-download-client-type"
-                        className="w-full"
-                      >
-                        <SelectValue aria-label={selectedDownloadClientLabel}>
+                      <SelectValue aria-label={selectedDownloadClientLabel}>
+                        <DownloadClientTypeOptionContent
+                          typeValue={downloadClientDraft.clientType}
+                          label={selectedDownloadClientLabel}
+                          className="pr-4"
+                        />
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {downloadClientTypeOptions.map((option) => (
+                        <SelectItem
+                          id={selectorId(
+                            "settings-download-client-type-option",
+                            option.value,
+                          )}
+                          key={option.value}
+                          value={option.value}
+                          textValue={option.label}
+                        >
                           <DownloadClientTypeOptionContent
-                            typeValue={downloadClientDraft.clientType}
-                            label={selectedDownloadClientLabel}
-                            className="pr-4"
+                            typeValue={option.value}
+                            label={option.label}
                           />
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {downloadClientTypeOptions.map((option) => (
-                          <SelectItem
-                            id={selectorId(
-                              "settings-download-client-type-option",
-                              option.value,
-                            )}
-                            key={option.value}
-                            value={option.value}
-                            textValue={option.label}
-                          >
-                            <DownloadClientTypeOptionContent
-                              typeValue={option.value}
-                              label={option.label}
-                            />
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label
-                      className="mb-2 block"
-                      htmlFor="settings-download-client-name"
-                    >
-                      {t("label.name")}
-                    </Label>
-                    <Input
-                      id="settings-download-client-name"
-                      value={downloadClientDraft.name}
-                      onChange={(event) =>
-                        setDownloadClientDraft((prev: DownloadClientDraft) => ({
-                          ...prev,
-                          name: event.target.value,
-                        }))
-                      }
-                      required
-                      placeholder={t("settings.downloadClientNamePlaceholder")}
-                    />
-                  </div>
-                  {isHostless ? null : (
-                    <div className="md:col-span-3 grid grid-cols-1 gap-2 md:grid-cols-[220px_92px_128px_auto] md:items-end md:gap-2">
-                      <div>
-                        <Label
-                          className="mb-2 block"
-                          htmlFor="settings-download-client-host"
-                        >
-                          {t("settings.host")}
-                        </Label>
-                        <Input
-                          id="settings-download-client-host"
-                          className="w-56 max-w-56"
-                          value={downloadClientDraft.host}
-                          onChange={(event) =>
-                            setDownloadClientDraft(
-                              (prev: DownloadClientDraft) => ({
-                                ...prev,
-                                host: event.target.value,
-                              }),
-                            )
-                          }
-                          required
-                          placeholder={t(
-                            "settings.downloadClientHostPlaceholder",
-                          )}
-                        />
-                      </div>
-                      <div>
-                        <Label
-                          className="mb-2 block"
-                          htmlFor="settings-download-client-port"
-                        >
-                          {t("settings.port")}
-                        </Label>
-                        <Input
-                          id="settings-download-client-port"
-                          {...integerInputProps}
-                          value={downloadClientDraft.port}
-                          onChange={(event) =>
-                            setDownloadClientDraft(
-                              (prev: DownloadClientDraft) => ({
-                                ...prev,
-                                port: sanitizeDigits(event.target.value),
-                              }),
-                            )
-                          }
-                          className="w-24 max-w-24"
-                          placeholder={t(
-                            "settings.downloadClientPortPlaceholder",
-                          )}
-                        />
-                      </div>
-                      <div>
-                        <Label
-                          className="mb-2 block"
-                          htmlFor="settings-download-client-url-base"
-                        >
-                          {t("settings.downloadClientUrlBase")}
-                        </Label>
-                        <Input
-                          id="settings-download-client-url-base"
-                          value={downloadClientDraft.urlBase}
-                          onChange={(event) =>
-                            setDownloadClientDraft(
-                              (prev: DownloadClientDraft) => ({
-                                ...prev,
-                                urlBase: event.target.value,
-                              }),
-                            )
-                          }
-                          className="w-36 max-w-36"
-                          placeholder={t(
-                            "settings.downloadClientUrlBasePlaceholder",
-                          )}
-                        />
-                      </div>
-                      <label className="mb-2 ml-2 flex items-center gap-1.5 pl-2.5 md:ml-4">
-                        <Checkbox
-                          checked={downloadClientDraft.useSsl}
-                          onCheckedChange={(checked) =>
-                            setDownloadClientDraft(
-                              (prev: DownloadClientDraft) => ({
-                                ...prev,
-                                useSsl: checked === true,
-                              }),
-                            )
-                          }
-                        />
-                        <span className="inline-flex items-center gap-2 text-sm">
-                          {t("settings.downloadClientUseSsl")}
-                          <InfoHelp
-                            ariaLabel={t("settings.downloadClientUseSsl")}
-                            text={t("settings.downloadClientUseSslInfo")}
-                          />
-                        </span>
-                      </label>
-                    </div>
-                  )}
-                  <div className="grid gap-3 md:col-span-3 md:grid-cols-2">
-                    {isHostless ? null : (
-                      <label>
-                        <Label className="mb-2 block">
-                          {t("settings.downloadClientUrlPreview")}
-                        </Label>
-                        <Input
-                          value={urlPreview || "https://..."}
-                          readOnly
-                          disabled
-                          className="text-muted-foreground"
-                        />
-                      </label>
-                    )}
-                    <div id="settings-download-client-proxy-field">
-                      <ProxyAssignmentSelect
-                        selectId="settings-download-client-proxy-select"
-                        label={t("settings.proxyAssignment")}
-                        proxies={proxyConfigs}
-                        value={downloadClientDraft.proxyConfigId}
-                        onChange={(proxyConfigId) =>
-                          setDownloadClientDraft(
-                            (prev: DownloadClientDraft) => ({
-                              ...prev,
-                              proxyConfigId,
-                            }),
-                          )
-                        }
-                      />
-                    </div>
-                  </div>
-                  {hasApiKeyField ? (
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label
+                    className="mb-2 block"
+                    htmlFor="settings-download-client-name"
+                  >
+                    {t("label.name")}
+                  </Label>
+                  <Input
+                    id="settings-download-client-name"
+                    value={downloadClientDraft.name}
+                    onChange={(event) =>
+                      setDownloadClientDraft((prev: DownloadClientDraft) => ({
+                        ...prev,
+                        name: event.target.value,
+                      }))
+                    }
+                    required
+                    placeholder={t("settings.downloadClientNamePlaceholder")}
+                  />
+                </div>
+                {isHostless ? null : (
+                  <div className="md:col-span-3 grid grid-cols-1 gap-2 md:grid-cols-[220px_92px_128px_auto] md:items-end md:gap-2">
                     <div>
                       <Label
                         className="mb-2 block"
-                        htmlFor="settings-download-client-api-key"
+                        htmlFor="settings-download-client-host"
                       >
-                        <span className="inline-flex items-center gap-1">
-                          {t("settings.apiKey")}
-                          {normalizedClientType === "sabnzbd" ? (
-                            <InfoHelp
-                              ariaLabel={t("settings.apiKey")}
-                              text={[
-                                t("settings.downloadClientSabnzbdAuthHelp"),
-                                t("settings.downloadClientSabnzbdNzbdavHelp"),
-                                t(
-                                  "settings.downloadClientDecypharrFilesystemHelp",
-                                ),
-                              ].join(" ")}
-                            />
-                          ) : null}
-                        </span>
+                        {t("settings.host")}
                       </Label>
                       <Input
-                        ref={apiKeyInputRef}
-                        id="settings-download-client-api-key"
-                        value={downloadClientDraft.apiKey}
+                        id="settings-download-client-host"
+                        className="w-56 max-w-56"
+                        value={downloadClientDraft.host}
                         onChange={(event) =>
                           setDownloadClientDraft(
                             (prev: DownloadClientDraft) => ({
                               ...prev,
-                              apiKey: event.target.value,
+                              host: event.target.value,
                             }),
                           )
                         }
-                        placeholder={t("form.apiKeyInputPlaceholder")}
-                        type="password"
-                        ignorePasswordManagers
-                      />
-                      {normalizedClientType === "weaver" ? (
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          {t("uiText.createAnIntegrationAPIKeyInWeaver")}{" "}
-                          {weaverApiKeyUrl ? (
-                            <a
-                              href={weaverApiKeyUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              onClick={() =>
-                                apiKeyInputRef.current?.focus({
-                                  preventScroll: true,
-                                })
-                              }
-                              className="underline underline-offset-4 hover:text-foreground"
-                            >
-                              {t("uiText.openWeaverSecuritySettings")}
-                            </a>
-                          ) : (
-                            <span>
-                              {t(
-                                "uiText.finishTheWeaverURLAboveToGenerateTheLink",
-                              )}
-                            </span>
-                          )}
-                        </p>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  {showCredentialFields ? (
-                    <>
-                      <div>
-                        <Label
-                          className="mb-2 block"
-                          htmlFor="settings-download-client-username"
-                        >
-                          {t("settings.username")}
-                          {optionalCredentialLabel}
-                        </Label>
-                        <Input
-                          id="settings-download-client-username"
-                          value={downloadClientDraft.username}
-                          onChange={(event) =>
-                            setDownloadClientDraft(
-                              (prev: DownloadClientDraft) => ({
-                                ...prev,
-                                username: event.target.value,
-                              }),
-                            )
-                          }
-                          placeholder={t("form.usernamePlaceholder")}
-                        />
-                      </div>
-                      <div>
-                        <Label
-                          className="mb-2 block"
-                          htmlFor="settings-download-client-password"
-                        >
-                          {t("settings.password")}
-                          {optionalCredentialLabel}
-                        </Label>
-                        <Input
-                          id="settings-download-client-password"
-                          value={downloadClientDraft.password}
-                          onChange={(event) =>
-                            setDownloadClientDraft(
-                              (prev: DownloadClientDraft) => ({
-                                ...prev,
-                                password: event.target.value,
-                              }),
-                            )
-                          }
-                          placeholder={t("form.passwordPlaceholder")}
-                          type="password"
-                          ignorePasswordManagers
-                        />
-                      </div>
-                      {normalizedClientType === "qbittorrent" ? (
-                        <p className="md:col-span-3 text-xs text-muted-foreground">
-                          {t("settings.downloadClientQbittorrentDecypharrHelp")}
-                        </p>
-                      ) : null}
-                    </>
-                  ) : null}
-                  {dynamicConfigFields.map((field) => {
-                    const hasStoredSecretValue =
-                      storedSecretKeys.has(field.key) &&
-                      !Object.hasOwn(
-                        downloadClientDraft.configValues,
-                        field.key,
-                      );
-                    return (
-                      <div
-                        key={field.key}
-                        className={
-                          field.fieldType === "MULTILINE"
-                            ? "md:col-span-3"
-                            : undefined
-                        }
-                      >
-                        <DownloadClientConfigField
-                          field={field}
-                          value={downloadClientConfigFieldValue(
-                            downloadClientDraft,
-                            field,
-                            hasStoredSecretValue,
-                          )}
-                          hasStoredSecretValue={hasStoredSecretValue}
-                          idPrefix="settings-download-client-field"
-                          onChange={(key, value) =>
-                            setDownloadClientDraft(
-                              (prev: DownloadClientDraft) => ({
-                                ...prev,
-                                configValues: {
-                                  ...prev.configValues,
-                                  [key]: value,
-                                },
-                              }),
-                            )
-                          }
-                          onClearStoredSecret={(key) =>
-                            setDownloadClientDraft(
-                              (prev: DownloadClientDraft) => ({
-                                ...prev,
-                                configValues: {
-                                  ...prev.configValues,
-                                  [key]: "",
-                                },
-                              }),
-                            )
-                          }
-                        />
-                      </div>
-                    );
-                  })}
-                  {normalizedClientType === "qbittorrent" ? (
-                    <p className="md:col-span-3 text-xs text-muted-foreground">
-                      {t("settings.downloadClientDecypharrFilesystemHelp")}
-                    </p>
-                  ) : null}
-                  <details
-                    id="settings-download-client-filesystem-path-mapping"
-                    className="md:col-span-3 rounded-xl border border-border bg-card p-3"
-                    open={isFilesystemPathMappingOpen}
-                    onToggle={(event) =>
-                      setIsFilesystemPathMappingOpen(event.currentTarget.open)
-                    }
-                  >
-                    <summary
-                      id="settings-download-client-filesystem-path-mapping-toggle"
-                      className="cursor-pointer select-none text-sm font-medium text-card-foreground"
-                    >
-                      {t("settings.downloadClientFilesystemPathMapping")}
-                    </summary>
-                    <div className="mt-3 space-y-3">
-                      <p className="text-xs text-muted-foreground">
-                        {t("settings.downloadClientFilesystemPathMappingHelp")}
-                      </p>
-                      <DownloadClientRemotePathMappingsField
-                        fieldKey="remote_path_mappings"
-                        label={t("settings.downloadClientRemotePathMappings")}
-                        value={downloadClientDraft.remotePathMappings}
-                        helpText={t(
-                          "settings.downloadClientRemotePathMappingsHelp",
+                        required
+                        placeholder={t(
+                          "settings.downloadClientHostPlaceholder",
                         )}
-                        localPathStyle={localPathStyle}
-                        onValidityChange={setAreRemotePathMappingsValid}
-                        onChange={(_, value) =>
+                      />
+                    </div>
+                    <div>
+                      <Label
+                        className="mb-2 block"
+                        htmlFor="settings-download-client-port"
+                      >
+                        {t("settings.port")}
+                      </Label>
+                      <Input
+                        id="settings-download-client-port"
+                        {...integerInputProps}
+                        value={downloadClientDraft.port}
+                        onChange={(event) =>
                           setDownloadClientDraft(
                             (prev: DownloadClientDraft) => ({
                               ...prev,
-                              remotePathMappings: value,
+                              port: sanitizeDigits(event.target.value),
+                            }),
+                          )
+                        }
+                        className="w-24 max-w-24"
+                        placeholder={t(
+                          "settings.downloadClientPortPlaceholder",
+                        )}
+                      />
+                    </div>
+                    <div>
+                      <Label
+                        className="mb-2 block"
+                        htmlFor="settings-download-client-url-base"
+                      >
+                        {t("settings.downloadClientUrlBase")}
+                      </Label>
+                      <Input
+                        id="settings-download-client-url-base"
+                        value={downloadClientDraft.urlBase}
+                        onChange={(event) =>
+                          setDownloadClientDraft(
+                            (prev: DownloadClientDraft) => ({
+                              ...prev,
+                              urlBase: event.target.value,
+                            }),
+                          )
+                        }
+                        className="w-36 max-w-36"
+                        placeholder={t(
+                          "settings.downloadClientUrlBasePlaceholder",
+                        )}
+                      />
+                    </div>
+                    <label className="mb-2 ml-2 flex items-center gap-1.5 pl-2.5 md:ml-4">
+                      <Checkbox
+                        checked={downloadClientDraft.useSsl}
+                        onCheckedChange={(checked) =>
+                          setDownloadClientDraft(
+                            (prev: DownloadClientDraft) => ({
+                              ...prev,
+                              useSsl: checked === true,
+                            }),
+                          )
+                        }
+                      />
+                      <span className="inline-flex items-center gap-2 text-sm">
+                        {t("settings.downloadClientUseSsl")}
+                        <InfoHelp
+                          ariaLabel={t("settings.downloadClientUseSsl")}
+                          text={t("settings.downloadClientUseSslInfo")}
+                        />
+                      </span>
+                    </label>
+                  </div>
+                )}
+                <div className="grid gap-3 md:col-span-3 md:grid-cols-2">
+                  {isHostless ? null : (
+                    <label>
+                      <Label className="mb-2 block">
+                        {t("settings.downloadClientUrlPreview")}
+                      </Label>
+                      <Input
+                        value={urlPreview || "https://..."}
+                        readOnly
+                        disabled
+                        className="text-muted-foreground"
+                      />
+                    </label>
+                  )}
+                  <div id="settings-download-client-proxy-field">
+                    <ProxyAssignmentSelect
+                      selectId="settings-download-client-proxy-select"
+                      label={t("settings.proxyAssignment")}
+                      proxies={proxyConfigs}
+                      value={downloadClientDraft.proxyConfigId}
+                      onChange={(proxyConfigId) =>
+                        setDownloadClientDraft((prev: DownloadClientDraft) => ({
+                          ...prev,
+                          proxyConfigId,
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+                {hasApiKeyField ? (
+                  <div>
+                    <Label
+                      className="mb-2 block"
+                      htmlFor="settings-download-client-api-key"
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        {t("settings.apiKey")}
+                        {normalizedClientType === "sabnzbd" ? (
+                          <InfoHelp
+                            ariaLabel={t("settings.apiKey")}
+                            text={[
+                              t("settings.downloadClientSabnzbdAuthHelp"),
+                              t("settings.downloadClientSabnzbdNzbdavHelp"),
+                              t(
+                                "settings.downloadClientDecypharrFilesystemHelp",
+                              ),
+                            ].join(" ")}
+                          />
+                        ) : normalizedClientType === "infinidysk" ? (
+                          <InfoHelp
+                            ariaLabel={t("settings.apiKey")}
+                            text={t(
+                              "settings.downloadClientInfinidyskApiKeyHelp",
+                            )}
+                          />
+                        ) : null}
+                      </span>
+                    </Label>
+                    <Input
+                      ref={apiKeyInputRef}
+                      id="settings-download-client-api-key"
+                      value={downloadClientDraft.apiKey}
+                      onChange={(event) =>
+                        setDownloadClientDraft((prev: DownloadClientDraft) => ({
+                          ...prev,
+                          apiKey: event.target.value,
+                        }))
+                      }
+                      placeholder={t("form.apiKeyInputPlaceholder")}
+                      type="password"
+                      ignorePasswordManagers
+                    />
+                    {normalizedClientType === "weaver" ? (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        {t("uiText.createAnIntegrationAPIKeyInWeaver")}{" "}
+                        {weaverApiKeyUrl ? (
+                          <a
+                            href={weaverApiKeyUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={() =>
+                              apiKeyInputRef.current?.focus({
+                                preventScroll: true,
+                              })
+                            }
+                            className="underline underline-offset-4 hover:text-foreground"
+                          >
+                            {t("uiText.openWeaverSecuritySettings")}
+                          </a>
+                        ) : (
+                          <span>
+                            {t(
+                              "uiText.finishTheWeaverURLAboveToGenerateTheLink",
+                            )}
+                          </span>
+                        )}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+                {showCredentialFields ? (
+                  <>
+                    <div>
+                      <Label
+                        className="mb-2 block"
+                        htmlFor="settings-download-client-username"
+                      >
+                        {t("settings.username")}
+                        {optionalCredentialLabel}
+                      </Label>
+                      <Input
+                        id="settings-download-client-username"
+                        value={downloadClientDraft.username}
+                        onChange={(event) =>
+                          setDownloadClientDraft(
+                            (prev: DownloadClientDraft) => ({
+                              ...prev,
+                              username: event.target.value,
+                            }),
+                          )
+                        }
+                        placeholder={t("form.usernamePlaceholder")}
+                      />
+                    </div>
+                    <div>
+                      <Label
+                        className="mb-2 block"
+                        htmlFor="settings-download-client-password"
+                      >
+                        {t("settings.password")}
+                        {optionalCredentialLabel}
+                      </Label>
+                      <Input
+                        id="settings-download-client-password"
+                        value={downloadClientDraft.password}
+                        onChange={(event) =>
+                          setDownloadClientDraft(
+                            (prev: DownloadClientDraft) => ({
+                              ...prev,
+                              password: event.target.value,
+                            }),
+                          )
+                        }
+                        placeholder={t("form.passwordPlaceholder")}
+                        type="password"
+                        ignorePasswordManagers
+                      />
+                    </div>
+                    {normalizedClientType === "qbittorrent" ? (
+                      <p className="md:col-span-3 text-xs text-muted-foreground">
+                        {t("settings.downloadClientQbittorrentDecypharrHelp")}
+                      </p>
+                    ) : null}
+                  </>
+                ) : null}
+                {dynamicConfigFields.map((field) => {
+                  const hasStoredSecretValue =
+                    storedSecretKeys.has(field.key) &&
+                    !Object.hasOwn(downloadClientDraft.configValues, field.key);
+                  return (
+                    <div
+                      key={field.key}
+                      className={
+                        field.fieldType === "MULTILINE"
+                          ? "md:col-span-3"
+                          : undefined
+                      }
+                    >
+                      <DownloadClientConfigField
+                        field={field}
+                        value={downloadClientConfigFieldValue(
+                          downloadClientDraft,
+                          field,
+                          hasStoredSecretValue,
+                        )}
+                        hasStoredSecretValue={hasStoredSecretValue}
+                        idPrefix="settings-download-client-field"
+                        onChange={(key, value) =>
+                          setDownloadClientDraft(
+                            (prev: DownloadClientDraft) => ({
+                              ...prev,
+                              configValues: {
+                                ...prev.configValues,
+                                [key]: value,
+                              },
+                            }),
+                          )
+                        }
+                        onClearStoredSecret={(key) =>
+                          setDownloadClientDraft(
+                            (prev: DownloadClientDraft) => ({
+                              ...prev,
+                              configValues: {
+                                ...prev.configValues,
+                                [key]: "",
+                              },
                             }),
                           )
                         }
                       />
                     </div>
-                  </details>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    id="settings-download-client-save"
-                    type="submit"
-                    disabled={
-                      mutatingDownloadClientId === "new" ||
-                      !areRemotePathMappingsValid
-                    }
+                  );
+                })}
+                {normalizedClientType === "qbittorrent" ? (
+                  <p className="md:col-span-3 text-xs text-muted-foreground">
+                    {t("settings.downloadClientDecypharrFilesystemHelp")}
+                  </p>
+                ) : null}
+                <details
+                  id="settings-download-client-filesystem-path-mapping"
+                  className="md:col-span-3 rounded-xl border border-border bg-card p-3"
+                  open={isFilesystemPathMappingOpen}
+                  onToggle={(event) =>
+                    setIsFilesystemPathMappingOpen(event.currentTarget.open)
+                  }
+                >
+                  <summary
+                    id="settings-download-client-filesystem-path-mapping-toggle"
+                    className="cursor-pointer select-none text-sm font-medium text-card-foreground"
                   >
-                    {mutatingDownloadClientId === "new"
-                      ? t("label.saving")
-                      : editingDownloadClientId
-                        ? t("settings.downloadClientUpdate")
-                        : t("settings.downloadClientCreate")}
-                  </Button>
-                  <Button
-                    id="settings-download-client-test-connection"
-                    type="button"
-                    variant="secondary"
-                    onClick={() => void testDownloadClientConnection()}
-                    disabled={
-                      isTestingDownloadClientConnection ||
-                      mutatingDownloadClientId !== null ||
-                      !areRemotePathMappingsValid
-                    }
-                  >
-                    {isTestingDownloadClientConnection
-                      ? t("status.testingDownloadClient", {
-                          client: selectedDownloadClientLabel,
-                        })
-                      : t("label.testConnection")}
-                  </Button>
-                  <Button
-                    id="settings-download-client-cancel"
-                    type="button"
-                    variant="outline"
-                    onClick={resetDownloadClientDraft}
-                  >
-                    {t("label.cancel")}
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
-          {isEditing ? (
-            <div className="flex justify-center">
-              <AddNewButton
-                id="settings-download-client-create"
-                icon={Plus}
-                label={t("settings.downloadClientCreateNew")}
-                onClick={startCreateDownloadClient}
-                disabled={mutatingDownloadClientId !== null}
-              />
-            </div>
-          ) : null}
+                    {t("settings.downloadClientFilesystemPathMapping")}
+                  </summary>
+                  <div className="mt-3 space-y-3">
+                    <p className="text-xs text-muted-foreground">
+                      {t("settings.downloadClientFilesystemPathMappingHelp")}
+                    </p>
+                    <DownloadClientRemotePathMappingsField
+                      fieldKey="remote_path_mappings"
+                      label={t("settings.downloadClientRemotePathMappings")}
+                      value={downloadClientDraft.remotePathMappings}
+                      helpText={t(
+                        "settings.downloadClientRemotePathMappingsHelp",
+                      )}
+                      localPathStyle={localPathStyle}
+                      onValidityChange={setAreRemotePathMappingsValid}
+                      onChange={(_, value) =>
+                        setDownloadClientDraft((prev: DownloadClientDraft) => ({
+                          ...prev,
+                          remotePathMappings: value,
+                        }))
+                      }
+                    />
+                  </div>
+                </details>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  id="settings-download-client-save"
+                  type="submit"
+                  disabled={
+                    mutatingDownloadClientId === "new" ||
+                    !areRemotePathMappingsValid
+                  }
+                >
+                  {mutatingDownloadClientId === "new"
+                    ? t("label.saving")
+                    : editingDownloadClientId
+                      ? t("settings.downloadClientUpdate")
+                      : t("settings.downloadClientCreate")}
+                </Button>
+                <Button
+                  id="settings-download-client-test-connection"
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void testDownloadClientConnection()}
+                  disabled={
+                    isTestingDownloadClientConnection ||
+                    mutatingDownloadClientId !== null ||
+                    !areRemotePathMappingsValid
+                  }
+                >
+                  {isTestingDownloadClientConnection
+                    ? t("status.testingDownloadClient", {
+                        client: selectedDownloadClientLabel,
+                      })
+                    : t("label.testConnection")}
+                </Button>
+                <Button
+                  id="settings-download-client-cancel"
+                  type="button"
+                  variant="outline"
+                  onClick={resetDownloadClientDraft}
+                >
+                  {t("label.cancel")}
+                </Button>
+              </div>
+            </form>
+          </Panel>
         </>
-      ) : (
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-download-client-create"
-            icon={Plus}
-            label={t("settings.downloadClientCreateNew")}
-            onClick={startCreateDownloadClient}
-          />
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

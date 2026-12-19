@@ -30,6 +30,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.ACQUISITION_RESOLVED_NZB_INVALID": "解析出的 NZB 字节无效。",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "找不到路由指定的下载客户端。",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk 需要 API 密钥。",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd 需要 API 密钥或用户名／密码。",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND": "找不到此待寻项目。请刷新页面。",
@@ -785,6 +787,8 @@ const zh_CN: LocaleDictionary = {
     "因为来源已不再保有该文件，副本已保留在目的地。",
   "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
     "无法判断现有目的地是否就是来源文件本身。未移除任何内容。若显示了保留路径，来源会在该处而非其原本名称。",
+  "error.reason.IMPORT_DESTINATION_CONTENT_DIFFERS":
+    "目的地名称已被一个并非由此导入放置的文件占用，且其内容与来源不同。两个文件均已保留。",
   "error.reason.IMPORT_DESTINATION_IS_SOURCE":
     "现有目的地就是来源文件本身，移除来源会移除唯一的副本。未移除任何内容。",
   "error.reason.IMPORT_DESTINATION_OCCUPIED":
@@ -1143,6 +1147,8 @@ const zh_CN: LocaleDictionary = {
     "手动导入候选项目无法使用。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
     "手动导入文件已无法使用。",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_OTHER_PICK_QUEUED":
+    "此下载的另一个手动导入已在排队或正在运行，且选择不同。本次选择未被使用：请等待该导入完成，然后重新导入。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
     "手动导入选择已变更；请重新开启导入对话框。",
   "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
@@ -1246,9 +1252,9 @@ const zh_CN: LocaleDictionary = {
     "SOCKS5 Proxy 基础 URL 必须使用 socks5 或 socks5h。",
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID": "无法读取 SSH 私密密钥。",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH 通道不接受密码；请使用 Ed25519 私密密钥。",
+    "SSH 通道不接受密码；请使用 Ed25519 或 ML-DSA 私密密钥。",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "SSH 通道需要 Ed25519 私密密钥。",
+    "SSH 通道需要 Ed25519 或 ML-DSA 私密密钥。",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "SSH 通道需要用户名。",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -1262,6 +1268,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_FOUND": "找不到追踪中的下载。",
   "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
     "只有导入被封锁或失败的下载可以忽略。",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY":
+    "只有等待重试的导入才能立即重试。",
   "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE": "通道 MTU 超出允许范围。",
   "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
     "WireGuard 界面地址无效。",
@@ -1308,6 +1316,12 @@ const zh_CN: LocaleDictionary = {
     "媒体库删除工作必须通过删除媒体库开始。",
   "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
     "位置作业必须从位置作业 mutation 开始。",
+  "error.reason.JOB_IMPORT_JOBS_INVALID":
+    "导入会在下载完成或手动导入加入队列时开始。",
+  "error.reason.JOB_SERVICE_PASS_JOBS_INVALID":
+    "此轮处理由其后台服务运行时开始。",
+  "error.reason.JOB_OWN_FLOW_JOBS_INVALID":
+    "此任务需从其专用页面启动，而不是从任务列表启动。",
   "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
     "媒体文件删除工作必须从媒体文件删除 mutation 开始。",
   "error.reason.JOB_NO_LIBRARIES": "此工作没有可执行的媒体库。",
@@ -1395,6 +1409,16 @@ const zh_CN: LocaleDictionary = {
     "文件夹归属冲突无法绑定或接管。",
   "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
     "已链接的文件夹在扫描前需要明确解决归属。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_LIBRARY":
+    "已链接的文件夹指向媒体库文件夹内部，因此未转换。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_IN_TITLE_FOLDER":
+    "已链接的文件夹指向另一个作品的文件夹内部，因此未转换。",
+  "error.reason.LIBRARY_LINKED_FOLDER_TARGET_UNAVAILABLE":
+    "无法读取已链接文件夹的目标，因此未转换。",
+  "error.reason.LIBRARY_LINKED_FOLDER_LINKS_NOT_SUPPORTED":
+    "此媒体库的存储不支持链接，因此已链接的文件夹未转换。",
+  "error.reason.LIBRARY_LINKED_FOLDER_CONVERSION_FAILED":
+    "无法将已链接的文件夹转换为由链接组成的文件夹。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "生命周期要删除的文件已变更；需要重新评估。",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
@@ -1831,6 +1855,8 @@ const zh_CN: LocaleDictionary = {
     "图片工作者数量必须是 2 或 4。",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "缓存的 JPEG 编码器返回了无效的 AVIF。",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "缓存的 JPEG 编码器返回了无效的 WebP。",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG": "缓存的图片不是 JPEG。",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED": "无法解码缓存的 JPEG。",
   "error.reason.MEDIA_CACHED_JPEG_DIMENSIONS_INVALID":
@@ -1854,6 +1880,8 @@ const zh_CN: LocaleDictionary = {
     "超过光碟集数对应上限。",
   "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
     "光碟集数属于其他作品或已不存在。",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_DISC":
+    "只能为 ISO 映像或 Blu-ray 文件夹选择光盘标题。",
   "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
     "光碟选择需要 ISO 镜像。",
   "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
@@ -1874,6 +1902,8 @@ const zh_CN: LocaleDictionary = {
     "此图片的像素数超过图片允许的上限。",
   "error.reason.MEDIA_IMAGE_FORMAT_DETECTION_FAILED": "无法检测图片格式。",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED": "不支持的图片格式。",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "此渐进式 JPEG 使用了 Scryer 无法解码的色度子采样方式。",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "镜像中没有可辨识的光碟标题。",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
@@ -1884,6 +1914,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.MEDIA_IMAGE_PROXY_SOURCE_UNAPPROVED": "未批准的图片代理来源。",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "图片来源未通过公开 HTTP URL 验证。",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "图片文件不完整：数据在最后一个像素之前就已结束。",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "找不到媒体库。",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY": "媒体库路径必须是目录。",
   "error.reason.MEDIA_LIBRARY_PATH_UNAVAILABLE": "媒体库路径错误。",
@@ -3153,11 +3185,22 @@ const zh_CN: LocaleDictionary = {
   "error.reason.MEDIA_PROBE_MALFORMED":
     "媒体结构格式错误。请在导入前检查源文件。",
   "error.reason.MEDIA_PROBE_ENCRYPTED": "媒体已加密，无法验证。",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED":
+    "文件比其容器声明的短，部分内容缺失。导入将等待审查。",
+  "error.reason.MEDIA_PROBE_CONTAINER_TRUNCATED_DETAIL":
+    "容器（{{structure}}）声明了 {{declaredEnd}}，但文件只有 {{fileLength}}，缺少 {{missingBytes}}。导入将等待审查。",
+  "media.extentStructure.matroskaSegment": "Matroska 段",
+  "media.extentStructure.matroskaSeekEntry": "Matroska 寻址条目",
+  "media.extentStructure.mp4TopLevelBox": "MP4 顶层盒",
+  "media.extentStructure.mp4SampleTable": "MP4 样本表",
+  "media.extentStructure.riffSize": "RIFF 头部大小",
+  "media.extentStructure.aviMovi": "AVI movi 列表",
+  "media.extentStructure.aviIndex": "AVI 索引",
+  "media.extentStructure.unknown": "未知结构",
   "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
     "此文件已被标记为此作品的不良文件，因此未导入。",
   "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
     "无法检查此作品的不良文件，因此导入将等待审查。",
-
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "系统时钟偏差超过 5 分钟，Scryer 无法连接到元数据网关。请同步系统时钟并重启 Scryer。",
   "initialAuth.title": "设置 Scryer 的访问方式",
@@ -3231,6 +3274,12 @@ const zh_CN: LocaleDictionary = {
   "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
     "受信任 Proxy 原则无效。",
   "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID": "做种配置文件无效。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_DELETE_UNSUPPORTED":
+    "此下载客户端无法删除下载的文件。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_IN_USE":
+    "导入仍在使用此下载的文件。请在保留文件的情况下移除，或稍后再试。",
+  "error.reason.INTEGRATION_DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES":
+    "此下载的文件是或可能是媒体库文件，因此不能随下载一起删除。",
   "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
     "插件描述与此 SDK 不相容。",
   "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
@@ -3520,6 +3569,22 @@ const zh_CN: LocaleDictionary = {
   "palette.ember": "余烬",
   "palette.graphite": "石墨",
   "palette.papyrus": "莎草纸",
+  "palette.terminal": "终端",
+  "palette.arctic": "极地",
+  "palette.highContrast": "高对比度",
+  "palette.dune": "沙丘",
+  "palette.sequoia": "红杉",
+  "palette.dusk": "黄昏",
+  "palette.lagoon": "泻湖",
+  "palette.psychosis": "精神错乱",
+  "palette.neon": "霓虹",
+  "palette.reactor": "反应堆",
+  "palette.acid": "酸性",
+  "palette.synthwave": "合成器浪潮",
+  "palette.style": "样式",
+  "palette.styleStandard": "标准",
+  "palette.styleSquare": "方正",
+  "palette.styleGlass": "玻璃",
   "palette.choose": "选择色彩配置",
   "palette.saveFailed": "无法保存您的外观。已还原先前的选择。",
   "titleDelete.refusal.selection": "请选择不重复的标题。",
@@ -3538,6 +3603,10 @@ const zh_CN: LocaleDictionary = {
     "下载密码重试正在等待核对。如果客户端已不再有该任务，请移除此下载。",
   "titleDelete.refusal.recycle": "标题已删除，但部分回收站条目无法清除。",
   "titleDelete.refusal.retry": "目录清理失败。请获取新的预览后再重试。",
+  "titleDelete.refusal.recycleBinChanged":
+    "回收站已被开启或关闭。请重新预览并确认。",
+  "titleDelete.refusal.recycleBinDisabled":
+    "回收站已关闭，因此未删除任何内容。请重新预览。",
   "settings.downloadClientHttpDownloadDir": "下载文件夹",
   "settings.downloadClientHttpDownloadDirHelp":
     "完成的文件及其部分文件的写入位置（Scryer 看到的路径）。此下载器的队列保存在其中的 .scryer-http 文件夹里。",
@@ -3551,6 +3620,8 @@ const zh_CN: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "限制下载到本机的速度，由此客户端的所有下载共享。留空或 0 表示不限制。",
   "settings.downloadClientTorboxApiKey": "API 令牌",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "从 InfiniDysk 的“设置 → 下载客户端”复制主机、端口和 API 密钥。Scryer 必须能以相同路径（或通过路径映射）看到 InfiniDysk 的完成文件夹及其挂载。从 InfiniDysk 移除任务绝不会删除挂载中的文件。",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox 账户的 API 令牌。",
   "settings.downloadClientTorboxCachedOnly": "仅限已缓存",
   "settings.downloadClientTorboxCachedOnlyHelp": "拒绝 TorBox 尚未缓存的下载。",
@@ -3755,6 +3826,27 @@ const zh_CN: LocaleDictionary = {
   "mediaInfo.discImportMovie": "导入电影",
   "mediaInfo.discSkip": "跳过 (未分配)",
   "mediaInfo.discAutomaticChoice": "自动选择最长标题",
+  "mediaInfo.discFolderImport":
+    "请选择此 Blu-ray 文件夹中哪个标题是正片。只会导入该标题。",
+  "mediaInfo.discFolderTranscodingOff":
+    "此服务器无法使用转码，因此无法在这里选择光盘标题。",
+  "mediaInfo.discFolderHeld": "自动导入暂缓了此光盘：{{reason}}",
+  "mediaInfo.discFolderAutomatic": "自动选择",
+  "mediaInfo.discFolderMoreTitles":
+    "光碟的 {{count}} 个标题中有 {{shown}} 个长度足以成为正片；其余未列出。",
+  "mediaInfo.discFolderTitleFacts":
+    "章节 {{chapters}} · 片段 {{clips}} · 视角 {{angles}}",
+  "mediaInfo.discFolderAudio": "音频：{{tracks}}",
+  "mediaInfo.discFolderSubtitles": "字幕：{{languages}}",
+  "mediaInfo.discFolderDolbyVision": "Dolby Vision",
+  "mediaInfo.discFolderSameClips": "与 {{titles}} 播放相同的片段",
+  "mediaInfo.discFolderFullestStreams":
+    "最完整的音视频轨列表，自动导入会复制它",
+  "mediaInfo.discAudioOtherCodec": "其他编解码器",
+  "mediaInfo.discAudioLayout.MONO": "单声道",
+  "mediaInfo.discAudioLayout.STEREO": "立体声",
+  "mediaInfo.discAudioLayout.MULTI_CHANNEL": "多声道",
+  "mediaInfo.discAudioLayout.STEREO_AND_MULTI_CHANNEL": "立体声 + 多声道",
   "mediaInfo.discNoTitles": "未找到支持的光碟标题。原始文件将保留原位。",
   "scoring.mandatoryRejection": "未满足强制要求",
   "scoring.finalScoreRejection": "最终评分不合格",
@@ -4023,6 +4115,8 @@ const zh_CN: LocaleDictionary = {
   "settings.refSectionProfile": "— 使用中的质量配置文件设置",
   "settings.refProfileId": "配置文件唯一标识符",
   "settings.refProfileName": "配置文件显示名称",
+  "settings.refProfileMain":
+    "这是否为该作品的主要质量配置文件；附加的质量配置文件为 false",
   "settings.refProfileQualityTiers": "可接受质量层级的已排序列表",
   "settings.refProfileArchivalQuality": "视为封存标准的最高质量层级",
   "settings.refProfileAllowUnknown": "是否接受无法识别的质量",
@@ -4149,6 +4243,7 @@ const zh_CN: LocaleDictionary = {
   "help.seasonInteractiveSearchTooltip":
     "立即搜索整季，并选择要加入队列的发布。",
   "label.refresh": "刷新",
+  "label.loadMore": "加载更多",
   "label.refreshing": "刷新中…",
   "label.retry": "重试",
   "label.save": "保存",
@@ -4400,6 +4495,7 @@ const zh_CN: LocaleDictionary = {
   "label.createEnabled": "创建并启用",
   "label.createDisabled": "创建但禁用",
   "unit.seconds": "秒",
+  "unit.days": "天",
   "label.enable": "启用",
   "label.disable": "禁用",
   "label.version": "版本",
@@ -4473,7 +4569,6 @@ const zh_CN: LocaleDictionary = {
   "nav.group.integrations": "集成",
   "nav.group.system": "系统",
   "nav.group.more": "更多",
-
   "dashboard.commandDescription": "运行概览",
   "dashboard.greetingMorning": "早上好，{{name}}",
   "dashboard.greetingAfternoon": "下午好，{{name}}",
@@ -4536,11 +4631,14 @@ const zh_CN: LocaleDictionary = {
   "dashboard.rootCount": "{{count}} 个根目录",
   "dashboard.rootCountOne": "1 个根目录",
   "dashboard.storageFree": "剩余 {{size}}",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop 对此文件夹报告的是 Mac 主磁盘的数据，实际可用空间可能不同。",
   "dashboard.storageUnavailable": "无法获取使用量",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "此媒体库占 {{size}}",
-  "dashboard.storageLibraryUsageHint":
-    "此媒体库占用 {{library}} TB；磁盘区已使用 {{used}} TB",
+  "dashboard.storageRootSize": "此处 {{size}}",
+  "dashboard.storageRingHint":
+    "此文件夹占磁盘的 {{folder}}%，磁盘已用 {{disk}}%。",
   "dashboard.tagLow": "偏低",
   "dashboard.tagCrit": "紧急",
   "dashboard.queueCount": "{{count}} 个进行中",
@@ -4637,7 +4735,6 @@ const zh_CN: LocaleDictionary = {
   "discovery.emptyDescription": "同步取得数据后，探索摘要将显示于此。",
   "discovery.clearAll": "全部清除",
   "discovery.releaseYear": "发布年份",
-  "discovery.minimumRating": "最低评分",
   "discovery.studio": "制片商",
   "discovery.section.newOnStreaming": "串流新上架",
   "discovery.section.newOnPhysical": "蓝光新发布",
@@ -4687,6 +4784,8 @@ const zh_CN: LocaleDictionary = {
   "settings.securityTotpJellyfinLogin": "Jellyfin 登录需要 MFA",
   "settings.securityTotpJellyfinLoginHelp":
     "启用后，Jellyfin 密码穿透登录需要用户已注册的 Scryer 通行密钥或验证器要素。",
+  "settings.securityTotpEmbyLoginHelp":
+    "启用后，通过本地 Emby 账户或 Emby Connect 登录 Emby 时，需要用户已注册的 Scryer 通行密钥或验证器要素。",
   "settings.securitySavedPreference": "已保存的偏好设置",
   "settings.securityEffectiveMode": "实际执行模式",
   "settings.securityOverrideTitle": "部署覆写生效中",
@@ -4901,10 +5000,10 @@ const zh_CN: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "（已停用）",
   "settings.proxyClearPassword": "清除已保存的密码",
   "settings.proxyTunnelAuthHelp":
-    "SSH 需要用户名和 Ed25519 私钥，不支持密码认证。",
+    "SSH 需要用户名和 Ed25519 或 ML-DSA 私钥，不支持密码认证。",
   "settings.proxyPrivateKey": "私钥",
   "settings.proxyPrivateKeyHelp":
-    "仅支持 Ed25519 私钥；请使用 `ssh-keygen -t ed25519` 生成，并粘贴 OpenSSH 格式的私钥。",
+    "支持 Ed25519 和 ML-DSA (ssh-mldsa44-ed25519) 私钥；请使用 `ssh-keygen -t mldsa44-ed25519`（OpenSSH 10.6 或更高版本）或 `ssh-keygen -t ed25519` 生成，并粘贴 OpenSSH 格式的私钥。",
   "settings.proxyPrivateKeyStored": "已设置私钥",
   "settings.proxyPrivateKeyUnchanged": "已保存私钥。粘贴新的私钥即可替换。",
   "settings.proxyClearPrivateKey": "清除已保存的私钥",
@@ -4918,7 +5017,7 @@ const zh_CN: LocaleDictionary = {
   "settings.proxyHostKeyResetDescription":
     "忘记已固定的主机密钥。下次连接会直接信任并固定服务器提供的密钥，因此只有在确认服务器密钥确实更换时才执行。",
   "settings.proxyValidationTunnelUsername": "隧道需要用户名。",
-  "settings.proxyValidationTunnelAuth": "SSH 隧道需要 Ed25519 私钥。",
+  "settings.proxyValidationTunnelAuth": "SSH 隧道需要 Ed25519 或 ML-DSA 私钥。",
   "settings.downloadClientProxyHelp":
     "可以分配任意类型的代理。原生客户端的请求并非由插件发出，因此挑战求解器对其无效。",
   "status.proxyCreated": "已创建代理。",
@@ -5145,6 +5244,7 @@ const zh_CN: LocaleDictionary = {
   "jobs.nextRunPrefix": "下次运行：{{value}}",
   "jobs.nothingToDo": "没有需要处理的项目，已检查 {{value}}",
   "jobs.startedAt": "开始于 {{value}}",
+  "activity.jobs.queuedAt": "加入队列于 {{value}}",
   "jobs.completedAt": "完成于 {{value}}",
   "jobs.failedToTrigger": "触发任务失败",
   "jobs.column.name": "名称",
@@ -5169,6 +5269,9 @@ const zh_CN: LocaleDictionary = {
   "jobs.status.completed": "已完成",
   "jobs.status.warning": "警告",
   "jobs.status.failed": "失败",
+  "jobs.status.paused": "已暂停",
+  "jobs.status.cancelling": "正在取消",
+  "jobs.status.cancelled": "已取消",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_SCRATCH_IN_USE":
     "{{workspaces}} 个下载工作区保留了 {{bytes}} 字节的已解压缩内容",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
@@ -5180,6 +5283,8 @@ const zh_CN: LocaleDictionary = {
   "jobs.triggerSource.scheduledInterval": "计划间隔",
   "jobs.triggerSource.scheduledDaily": "每日计划",
   "jobs.triggerSource.systemInternal": "系统内部",
+  "jobs.triggerSource.rule": "规则",
+  "jobs.triggerSource.qualityProfile": "质量配置文件",
   "jobs.builtin.title": "工作计划",
   "jobs.custom.title": "您的工作",
   "jobs.custom.description": "依计划或随需执行的脚本。",
@@ -5280,6 +5385,7 @@ const zh_CN: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "使用继承以回退到此内容类别的全局默认值。",
   "settings.qualityProfileInheritLabel": "从全局继承",
+  "settings.qualityProfileInheritNamed": "从全局继承（{{name}}）",
   "settings.qualityProfileCatalogInvalid": "质量配置目录不是有效的 JSON。",
   "settings.qualityProfileUnknown": "未知的质量配置文件 ID“{{id}}”。",
   "settings.qualitySettingsSaved": "质量设置已保存。",
@@ -5305,11 +5411,9 @@ const zh_CN: LocaleDictionary = {
   "settings.delayProfiles": "延迟配置",
   "settings.acquisition": "获取",
   "settings.acquisitionSaved": "获取设置已保存。",
-  "settings.acquisitionIntro":
-    "RSS 是稳态获取路径：每个想要的项目在每个索引器上主动搜索一次，之后通过 RSS 监控。主动回填有节奏且有限。",
-  "settings.acquisitionEnabled": "启用自动获取",
+  "settings.acquisitionEnabled": "自动获取",
   "settings.acquisitionEnabledHelp":
-    "运行后台获取循环：收敛搜索扫描与 RSS 匹配。",
+    "在索引器中搜索缺失和可升级的项目，跟踪 RSS 订阅源，并处理失败的下载。关闭后，Scryer 只在您要求时搜索。",
   "qualityProfile.minUpgradeScoreDelta": "同级最小分数差",
   "qualityProfile.minUpgradeScoreDeltaInfo":
     "同一质量级别的资源必须比当前文件的分数至少高出此值。",
@@ -5320,27 +5424,27 @@ const zh_CN: LocaleDictionary = {
     "多季剧集包所需的最少缺失比例（%）",
   "qualityProfile.minMissingPercentForSeriesPackInfo":
     "仅当剧集缺失的集数超过此百分比时才考虑多季剧集包。默认 30。设为 0 时任意缺失集都符合；设为 100 时从不选择多季剧集包。",
-  "settings.acquisitionConvergence": "收敛与节奏",
-  "settings.acquisitionPollIntervalSeconds": "轮询间隔（秒）",
+  "settings.acquisitionConvergence": "搜索计划",
+  "settings.acquisitionPollIntervalSeconds": "下载检查间隔",
   "settings.acquisitionPollIntervalSecondsHelp":
-    "检查下载客户端中失败下载的频率。",
-  "settings.acquisitionWalkIntervalSeconds": "搜索遍历间隔（秒）",
+    "多久检查一次下载客户端中失败的下载。更改在 Scryer 重启后生效。",
+  "settings.acquisitionWalkIntervalSeconds": "媒体库搜索间隔",
   "settings.acquisitionWalkIntervalSecondsHelp":
-    "检查媒体库中缺失和可升级的媒体并搜索一批标题的频率。添加标题、编辑质量配置等更改会立即开始一次遍历。遍历的运行频率不会高于轮询间隔。",
-  "settings.acquisitionWalkIntensity": "搜索巡查强度",
+    "Scryer 多久查看一次缺失和可升级的项目，并搜索其中一部分。添加作品或更改质量配置会立即开始搜索。",
+  "settings.acquisitionWalkIntensity": "搜索强度",
   "settings.acquisitionWalkIntensityHelp":
-    "搜索巡查可使用多少机器资源。当超过 10,000 个项目缺少或低于其标准时，“一般”会自动切换为“安静”，让大型媒体库在背景执行。“积极”永远不会切换。",
+    "媒体库搜索可以占用多少机器资源。当需要的项目超过 10,000 个时，一般会自动降为安静。积极永远不会降级。",
   "settings.acquisitionWalkIntensity.QUIET":
     "安静：约十分之一的时间，一次一个作品",
   "settings.acquisitionWalkIntensity.NORMAL":
     "一般：约五分之一的时间，一次两个作品",
   "settings.acquisitionWalkIntensity.EAGER": "积极：约一半的时间，一次四个作品",
-  "settings.acquisitionMaxScopesPerCycle": "每周期最大评估数",
+  "settings.acquisitionMaxScopesPerCycle": "每次搜索检查的项目数",
   "settings.acquisitionMaxScopesPerCycleHelp":
-    "单个回填周期的评估上限。实际请求速率由索引器速率限制决定，而非此值。",
-  "settings.acquisitionReconvergeDays": "重新收敛间隔（天）",
+    "一次媒体库搜索最多查看的需要项目数。实际发送多少次搜索由索引器的速率限制决定。",
+  "settings.acquisitionReconvergeDays": "多久后再次搜索",
   "settings.acquisitionReconvergeDaysHelp":
-    "0 表示禁用（推荐）：已收敛项目通过 RSS 监控。仅当某个源确实不完整时，作为应急复查启用。",
+    "某个项目在所有索引器上搜索过之后，由 RSS 订阅源关注新的发布。设置天数，以便到时仍然再次搜索，以防订阅源漏掉内容。设为 0 即关闭。",
   "settings.movieAvailability": "电影可用性",
   "settings.libraryMovieAvailabilityDescription":
     "为此媒体库覆写电影媒体类型的可用性设置。每部电影仍可设置自己的最低可用性。",
@@ -5752,8 +5856,8 @@ const zh_CN: LocaleDictionary = {
   "settings.renameReferenceTitle": "重新命名语法参考",
   "settings.renameReferenceTokens": "标记 (Tokens)",
   "settings.renameReferenceFunctions": "函数 (Functions)",
-  "settings.renameReferenceFiles": "文件格式",
-  "settings.renameReferenceFolders": "文件夹格式",
+  "settings.renameReferenceFiles": "添加到文件格式",
+  "settings.renameReferenceFolders": "添加到文件夹格式",
   "settings.renameLiteralBracesLabel": "字面大括号",
   "settings.renameFunctionTruncateTitle": "截断函数",
   "settings.renameFunctionOptionalGroupTitle": "选用分组",
@@ -5798,6 +5902,8 @@ const zh_CN: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "视频编码器（例如 x265）",
   "settings.renameTokenAudioCodec": "音频编码器（例如 DTS）",
   "settings.renameTokenAudioChannels": "音频声道（例如 5.1）",
+  "settings.renameTokenAudioLanguages": "音轨语言（例如 JPN+ENG）",
+  "settings.renameTokenVideoBitDepth": "视频位深（例如 10）",
   "settings.renameTokenSeason": "季号",
   "settings.renameTokenSeasonOrder": "季序（叙事位置）",
   "settings.renameTokenSeasonName": "社区编号下的季名",
@@ -5839,7 +5945,6 @@ const zh_CN: LocaleDictionary = {
   "rename.sampleNote":
     "显示需重新命名的 {{renamable}} 个文件中的前 {{shown}} 个。",
   "settings.sectionTitle": "设置 • {{section}}",
-  "settings.generalText": "通用应用程序设置。",
   "settings.verificationDepthHelp":
     "Scryer 在动源文件之前，对复制出的文件核对得有多严格。",
   "settings.verificationDepthLabel": "校验深度",
@@ -5862,6 +5967,7 @@ const zh_CN: LocaleDictionary = {
   "settings.historyRetentionExternalHelp":
     "采集临时数据的运行级清理仍会继续执行，并且此设置不控制 SABnzbd、NZBGet 或 Weaver 保留的历史记录。",
   "settings.featuresHeader": "功能",
+  "settings.languageAndFormatTitle": "语言和格式",
   "settings.apiExplorerLabel": "API 探索器",
   "settings.apiExplorerHelp": "在 Web UI 中启用互动式 GraphQL API 探索器分页。",
   "apiExplorer.accessMode": "访问身分",
@@ -5884,6 +5990,9 @@ const zh_CN: LocaleDictionary = {
   "settings.disabledFacetsHelp":
     "为所有人关闭某个媒体类型。它会从导览、探索、搜索与选择器中消失，其搜索、扫描与刷新也会停止。已拥有的作品仍可访问。",
   "settings.disabledFacetsLastEnabled": "至少必须保持一种媒体类型开启。",
+  "settings.thediscdbLookupLabel": "向 TheDiscDB 查询 Blu-ray 上哪个标题是正片",
+  "settings.thediscdbLookupHelp":
+    "当自动导入的是 Blu-ray 光盘文件夹时，Scryer 会把根据光盘视频文件大小生成的指纹发送给第三方服务 TheDiscDB，以确定哪个标题是正片。不会发送有关媒体库或光盘的其他任何信息。",
   "settings.srrdbFilenameRecoveryLabel": "通过 srrdb.com 恢复混淆的文件名",
   "settings.srrdbFilenameRecoveryHelp":
     "当来自 SABnzbd 或 NZBGet 的自动导入包含名称被混淆的视频文件时，Scryer 会将每个文件的 CRC-32 校验和与大小发送到第三方服务 srrdb.com，以查询原始文件名。不会发送有关你的媒体库或该文件的其他任何信息。磁盘上的文件永远不会被重命名。",
@@ -6030,7 +6139,7 @@ const zh_CN: LocaleDictionary = {
     "除非永久保留历史记录，否则历史保留天数必须至少为 1。",
   "settings.imageCacheTitle": "图片缓存",
   "settings.imageCacheMaxSizeLabel": "缓存大小上限",
-  "settings.imageCacheMbSuffix": "MB",
+  "settings.imageCacheMbSuffix": "MiB",
   "settings.imageCacheEnvOverride": "由环境变量覆写",
   "settings.imageCacheMaxSizeValidation": "缓存大小上限必须是正整数。",
   "settings.clearImageCache": "清除图片缓存",
@@ -6059,6 +6168,9 @@ const zh_CN: LocaleDictionary = {
     "更改为 {{language}} 将以新语言重新下载库中所有标题的元数据（名称、描述、排序标题）。这可能需要几分钟的时间，具体取决于您的库大小。界面将立即改变。",
   "settings.languageChangeConfirm": "更改语言",
   "settings.metadataRehydrationStarted": "元数据补充开始。标题将在后台更新。",
+  "settings.metadataLanguageMismatch":
+    "标题和简介当前以此语言获取：{{current}}",
+  "settings.metadataLanguageApply": "将{{language}}用于元数据",
   "theme.label": "主题",
   "theme.light": "浅色",
   "theme.dark": "深色",
@@ -6129,6 +6241,7 @@ const zh_CN: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "未来集数",
   "search.monitorType.missingAndFutureEpisodes": "缺失 + 未来集数",
   "search.monitorType.allEpisodes": "所有集数",
+  "search.monitorType.firstSeason": "第一季",
   "search.monitorType.pilot": "试播集",
   "search.monitorType.allSeasonPilots": "每季第一集",
   "search.monitorType.none": "无",
@@ -6154,13 +6267,12 @@ const zh_CN: LocaleDictionary = {
   "search.facetSeries": "剧集",
   "search.facetAnime": "动漫",
   "search.metadataSearch": "元数据搜索",
-
   "toast.catalogAdded": "已添加到目录",
   "toast.catalogAddedAutoSearch": "已加入自动搜索队列。",
   "toast.releaseGrabbed": "已抓取发布版本",
   "toast.titleImported": "作品已导入",
   "toast.viewInCatalog": "在目录中查看",
-
+  "toast.viewInActivity": "在活动中查看",
   "label.back": "返回",
   "label.close": "关闭",
   "label.copy": "复制",
@@ -6389,6 +6501,7 @@ const zh_CN: LocaleDictionary = {
   "title.catalogFilters.retry": "重试筛选选项",
   "title.defaultRootFolder": "默认（{{path}}）",
   "title.inheritDefault": "继承默认",
+  "title.inheritQualityProfile": "继承（{{name}}）",
   "title.monitoredSection": "监控中的 {{facet}}",
   "title.searchReleasesAction": "搜索发布",
   "title.queueLatest": "加入最新队列",
@@ -6505,6 +6618,8 @@ const zh_CN: LocaleDictionary = {
     "质量配置文件 ID 为必填。",
   "error.reason.SETTINGS_QUALITY_PROFILE_NOT_FOUND": "找不到质量配置文件。",
   "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN": "质量配置文件不明。",
+  "error.reason.SETTINGS_RECYCLE_BIN_FREE_SPACE_THRESHOLD_OUT_OF_RANGE":
+    "回收站的可用空间阈值超出范围。",
   "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
     "回收站路径不安全，或与受管理的媒体重叠。",
   "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
@@ -6984,6 +7099,373 @@ const zh_CN: LocaleDictionary = {
   "activity.import": "导入",
   "activity.activity": "活动",
   "activity.history": "历史记录",
+  "activity.running.title": "正在 Scryer 中运行",
+  "activity.running.waiting": "等待中的转码：{{count}}",
+  "activity.running.showAllFailures": "显示所有失败（{{count}}）",
+  "activity.running.dismissAll": "全部关闭",
+  "activity.running.openRun": "在任务中查看",
+  "activity.jobs.runsInScryer": "在 Scryer 中运行",
+  "activity.jobs.runsOnWorker": "在 {{worker}} 上运行",
+  "activity.jobs.finishesAt": "预计完成 {{value}}",
+  "activity.jobs.pause": "暂停",
+  "activity.jobs.resume": "继续",
+  "activity.jobs.cancel": "取消",
+  "activity.jobs.controlFailed": "无法更改该任务。",
+  "activity.jobs.retryFailed": "无法重试该任务。",
+  "activity.jobs.services.title": "后台服务",
+  "activity.jobs.services.wantedWalk": "待寻巡检",
+  "activity.jobs.services.titleHydration": "标题元数据",
+  "activity.jobs.services.posterOverlays": "海报叠加层",
+  "activity.jobs.services.mediaServerPlayback": "媒体服务器匹配",
+  "activity.jobs.services.downloadQueue": "下载队列",
+  "activity.jobs.services.weaverBridge": "Weaver 桥接",
+  "activity.jobs.services.jobScheduler": "任务调度器",
+  "activity.jobs.services.libraryRefresh": "媒体库刷新",
+  "activity.jobs.services.artworkSchedule": "图片编码",
+  "activity.jobs.services.fullHashBackfill": "完整哈希补全",
+  "activity.jobs.services.subtitleSchedule": "字幕搜索",
+  "activity.jobs.services.autoBackupSchedule": "自动备份",
+  "activity.jobs.services.customJobSchedule": "计划脚本",
+  "activity.jobs.services.manualImports": "手动导入",
+  "activity.jobs.services.downloadDeletes": "下载移除",
+  "activity.jobs.services.notifications": "通知",
+  "activity.jobs.services.navigationBadges": "导航徽章",
+  "activity.jobs.services.storageCapacity": "存储空间",
+  "activity.jobs.services.lifecyclePlaybackWatch": "生命周期播放监视",
+  "activity.jobs.services.runtimeHealth": "运行时状况",
+  "activity.jobs.services.imageCache": "图片缓存",
+  "activity.jobs.services.state.idle": "空闲",
+  "activity.jobs.services.state.working": "工作中",
+  "activity.jobs.services.state.waiting": "等待中",
+  "activity.jobs.services.state.failing": "失败中",
+  "activity.jobs.services.lastActivity": "上次活动 {{value}}",
+  "activity.jobs.services.nextWake": "下次唤醒 {{value}}",
+  "activity.jobs.services.noActivity": "自 Scryer 启动以来没有活动",
+  "activity.jobs.progress.items": "{{done}} / {{total}} 个项目",
+  "activity.jobs.progress.files": "{{done}} / {{total}} 个文件",
+  "activity.jobs.progress.titles": "{{done}} / {{total}} 个影片",
+  "activity.jobs.progress.bytes": "{{done}} / {{total}}",
+  "activity.jobs.progress.frames": "{{done}} / {{total}} 帧",
+  "activity.jobs.progress.seconds": "已编码 {{done}} / {{total}}",
+  "activity.jobs.progressDone.items": "{{done}} 个项目",
+  "activity.jobs.progressDone.files": "{{done}} 个文件",
+  "activity.jobs.progressDone.titles": "{{done}} 个影片",
+  "activity.jobs.progressDone.bytes": "{{done}}",
+  "activity.jobs.progressDone.frames": "{{done}} 帧",
+  "activity.jobs.progressDone.seconds": "已编码 {{done}}",
+  "activity.jobs.refusal.notActive": "该任务已经结束。",
+  "activity.jobs.refusal.notCancellable": "该任务无法取消。",
+  "activity.jobs.refusal.notPausable": "该任务无法暂停。",
+  "activity.jobs.refusal.notPaused": "该任务未暂停。",
+  "activity.jobs.refusal.cancelRequested": "该任务已在取消中。",
+  "activity.jobs.refusal.controlDenied":
+    "只有启动该任务的人或管理员可以更改它。",
+  "activity.jobs.refusal.sharedCancelDenied":
+    "该任务为所有用户运行，因此只有管理员可以取消它。",
+  "activity.jobs.outcome.cancelled": "已取消",
+  "activity.jobs.outcome.abandoned": "未报告结果即停止",
+  "activity.jobs.imagePhase.waitingForScans": "等待媒体库扫描",
+  "activity.jobs.imagePhase.encoding": "图片编码中",
+  "activity.jobs.imagePhase.refreshingUrls": "刷新图片链接中",
+  "activity.jobs.imagePhase.clearingCache": "清除图片缓存中",
+  "activity.jobs.imagePhase.rendering": "渲染海报中",
+  "activity.jobs.imageOutcome.outsideWindow":
+    "夜间时段结束，已停止；其余部分将在下一个时段处理",
+  "activity.jobs.imageOutcome.imagesFailed":
+    "部分图片失败；将在之后的运行中重试",
+  "activity.jobs.imageOutcome.collectionSyncFailed":
+    "海报已更新，但与媒体服务器同步合集失败",
+  "activity.jobs.queuePosition": "队列第 {{position}} 位 · {{reason}}",
+  "transcoding.job.reason.passFailed": "编码多次失败。",
+  "transcoding.job.reason.passEnd.ffmpegFailed":
+    "编码多次失败：ffmpeg 因错误而停止。",
+  "transcoding.job.reason.passEnd.stalled":
+    "编码多次失败：ffmpeg 长时间没有进展。",
+  "transcoding.job.reason.passEnd.uploadFailed":
+    "编码多次失败：工作节点无法将输出发送到 Scryer。",
+  "transcoding.job.reason.passEnd.workerError":
+    "编码多次失败：工作节点无法启动或监视 ffmpeg。",
+  "transcoding.job.reason.passEnd.sourceFailed":
+    "编码多次失败：编码过程中读取源失败。",
+  "transcoding.job.reason.passEnd.scratchLow":
+    "编码多次失败：工作节点的临时空间不足。",
+  "transcoding.job.reason.passEnd.workerPanicked":
+    "编码多次失败：工作节点本身在运行时出错。",
+  "transcoding.job.reason.passRefused": "工作节点拒绝运行编码。",
+  "transcoding.job.reason.workerRefused": "工作节点未接受该任务。",
+  "transcoding.job.reason.sourceSizeOutOfRange":
+    "源文件大于或小于工作节点可接受的大小。",
+  "transcoding.job.reason.sourceUnreadable": "无法读取源文件。",
+  "transcoding.job.reason.sourceChanged":
+    "任务加入队列后，源文件的大小发生了变化。",
+  "transcoding.job.reason.sourceMoved":
+    "任务加入队列后，源文件已被替换、移动或删除。",
+  "transcoding.job.reason.assemblyUnavailable":
+    "所有分段均已就绪，但此 Scryer 暂时无法将其合并为一个文件。",
+  "transcoding.job.reason.assemblyFailed": "将分段合并为一个文件失败。",
+  "transcoding.join.reason.inputUnreadable": "无法读取某个分段。",
+  "transcoding.join.reason.outputUnwritable": "无法写入合并后的文件。",
+  "transcoding.join.reason.notMatroska": "某个分段不是 Matroska 文件。",
+  "transcoding.join.reason.malformed": "某个分段包含损坏的数据。",
+  "transcoding.join.reason.truncated": "某个分段过早结束。",
+  "transcoding.join.reason.elementTooLarge":
+    "某个分段包含的元素超过了合并所允许的大小。",
+  "transcoding.join.reason.jobOutOfBounds":
+    "该任务的分段或轨道超过了合并所允许的数量，或者一个也没有。",
+  "transcoding.join.reason.timestampScaleMismatch":
+    "各分段的时间戳刻度不一致。",
+  "transcoding.join.reason.timestampOutOfRange":
+    "某个时间戳无法放入合并后的文件。",
+  "transcoding.join.reason.unknownTrack":
+    "某个分段包含其未声明的轨道的数据包。",
+  "transcoding.join.reason.segmentNotVideoOnly":
+    "某个编码后的视频分段并非恰好包含一条视频轨道。",
+  "transcoding.join.reason.segmentTrackMismatch":
+    "某个编码后的视频分段的轨道与第一个分段的不同。",
+  "transcoding.join.reason.segmentTurnMismatch":
+    "某个编码后的视频分段声明的画面旋转与源文件不同。",
+  "transcoding.join.reason.segmentEmpty": "某个编码后的视频分段没有任何帧。",
+  "transcoding.join.reason.segmentNotKeyStart":
+    "某个编码后的视频分段不是从关键帧开始。",
+  "transcoding.join.reason.segmentOverlap":
+    "某个编码后的视频分段与前一个分段重叠。",
+  "transcoding.join.reason.segmentGap": "两个编码后的视频分段之间有空隙。",
+  "transcoding.join.reason.segmentTooLong":
+    "某个编码后的视频分段的帧数超过了合并所允许的数量。",
+  "transcoding.join.reason.sideLayoutMismatch":
+    "音频和字幕的某个分段的轨道与第一个分段不同。",
+  "transcoding.join.reason.ledgerMismatch":
+    "音频和字幕的某个分段的记录没有将其每条轨道恰好列出一次。",
+  "transcoding.join.reason.sideResumeMismatch":
+    "音频和字幕的某个分段没有从其记录指定的数据包处接续。",
+  "transcoding.join.reason.sideResumeNotKey":
+    "音频和字幕的某个分段从非关键数据包处接续某条轨道。",
+  "transcoding.join.reason.sideOverlap":
+    "音频和字幕的某个分段与前一个分段重叠。",
+  "transcoding.join.reason.sidePieceShort":
+    "音频和字幕的某个分段在其记录保留的数据包之前就结束了。",
+  "transcoding.join.reason.metadataAttachmentsMissing":
+    "源文件的附件（例如字体）在应承载它们的分段中缺失。",
+  "transcoding.join.reason.appendPlanInvalid": "合并正片各部分的计划无效。",
+  "transcoding.join.reason.appendTrackMismatch":
+    "正片的某个部分缺少一条轨道，或在其位置上承载了另一条流。",
+  "transcoding.join.reason.appendSeamCheckFailed":
+    "在正片两个部分的衔接处，某条轨道的空隙或重叠超出了限度。",
+  "transcoding.join.reason.appendDurationMismatch":
+    "某条轨道的时长与正片不符。",
+  "transcoding.join.reason.appendFramesMissing":
+    "正片的某个部分中，视频或音频轨道缺少帧。",
+  "transcoding.join.reason.appendNotMonotonic": "某条音频轨道的时间戳倒退。",
+  "transcoding.join.reason.appendRecordMismatch":
+    "复制的进度记录属于另一次复制，或无法读取。",
+  "transcoding.join.reason.appendRecordIo": "无法读取或写入复制的进度记录。",
+  "transcoding.join.reason.appendOutputShort": "影片文件比进度记录所示的短。",
+  "transcoding.join.reason.appendIncomplete":
+    "复制在正片所有部分加入之前就结束了。",
+  "transcoding.join.reason.appendDvLayerMismatch":
+    "在正片的某个部分中，Dolby Vision 基础层与增强层无法配对。",
+  "transcoding.join.reason.appendDvLayerMalformed":
+    "无法按读取的原样合并某个 Dolby Vision 层。",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "正在等待 Scryer 的转码临时文件夹腾出可用空间。",
+  "transcoding.job.reason.passEnd.stopTimedOut":
+    "编码多次失败：已要求 ffmpeg 停止，但它没有停止。在它结束之前，该工作节点不会接受其他编码。",
+  "transcoding.job.reason.sourceInterlaced":
+    "源视频为隔行扫描，而转码暂不进行去隔行处理，因此未启动该任务。",
+  "transcoding.job.reason.sourceInterlacedOrder":
+    "源视频为隔行扫描（{{order}}），而转码暂不进行去隔行处理，因此未启动该任务。",
+  "transcoding.job.reason.sourceInterlacedCounted":
+    "源视频为隔行扫描：读取的 {{pictures}} 帧中有 {{interlaced}} 帧为隔行。转码暂不进行去隔行处理，因此未启动该任务。",
+  "transcoding.job.reason.sourceScanUnknown":
+    "分析未读取源视频的帧，因此无法判断它们是否为隔行扫描。重新分析该文件即可确定。",
+  "transcoding.job.reason.sourceScanUnknownCodec":
+    "分析未读取源 {{codec}} 视频的帧，因此无法判断它们是否为隔行扫描。重新分析该文件即可确定。",
+  "transcoding.job.fieldOrder.topFirst": "顶场优先",
+  "transcoding.job.fieldOrder.bottomFirst": "底场优先",
+  "transcoding.job.reason.waitingForScratchSpaceBytes":
+    "正在等待 Scryer 的转码临时文件夹腾出可用空间：可用 {{available}}，需要 {{required}}。",
+  "transcoding.job.reason.notFound": "该转码任务已不存在。",
+  "transcoding.job.reason.mediaFileNotFound": "该媒体文件已不存在。",
+  "transcoding.job.reason.profileNotFound": "该转码配置已不存在。",
+  "transcoding.job.reason.alreadyQueued": "此文件已有一个尚未结束的转码。",
+  "transcoding.job.reason.queueFull": "转码队列已满。请等待队列中的任务完成。",
+  "transcoding.job.reason.queueFullMax":
+    "转码队列已满：最多容纳 {{max}} 个未结束的任务。",
+  "transcoding.job.reason.sourceNotAnalyzed":
+    "该文件尚未分析，因此其流信息未知。请先分析。",
+  "transcoding.job.reason.sourceFormatUnsupported":
+    "转码无法读取此文件的容器。",
+  "transcoding.job.reason.nothingToChange":
+    "这是重新封装配置，只复制蓝光光盘，不会改动媒体文件。",
+  "transcoding.job.reason.expertEncoderUnknown":
+    "专家视频参数未指定转码可运行的编码器。请用 -c:v 指定 AV1 或 HEVC 编码器。",
+  "transcoding.job.reason.expertEncoderUnknownNamed":
+    "专家视频参数指定的 {{encoder}} 不是转码可运行的编码器。请用 -c:v 指定 AV1 或 HEVC 编码器。",
+  "transcoding.job.reason.expertDurationUnknown":
+    "专家视频编码需要文件时长，但分析未给出。请重新分析该文件。",
+  "transcoding.job.reason.expertOutputFormat":
+    "专家编码的结果不是 Matroska 中的 AV1 或 HEVC 视频，因此未加入媒体库。已保留原文件。",
+  "transcoding.job.reason.resumeSettingsChanged":
+    "目前已生成的部分使用了其他处理阶段、其他 ffmpeg 或其他来源，因此本次运行从头开始。",
+  "transcoding.job.reason.resumeOpusNoGrid":
+    "源音频没有可供 Opus 编码器接续的位置，因此该音轨已从头重新生成。",
+  "transcoding.job.reason.resumeOpusNoCues":
+    "源文件没有定位索引 (Cues)，因此其 Opus 音轨已从头重新生成。",
+  "transcoding.job.reason.resumeOpusPhaseBreak":
+    "运行继续处附近没有与源音频对齐的位置，因此其 Opus 音轨已从头重新生成。",
+  "transcoding.job.reason.expertOutputFormatNamed":
+    "专家编码生成的是 {{container}} 中的 {{codec}}，而不是 Matroska 中的 AV1 或 HEVC 视频，因此未加入媒体库。已保留原文件。",
+  "transcoding.job.reason.attachmentsWithoutSideTrack":
+    "该文件含有附件，而转码无法从此容器中带出这些附件。",
+  "transcoding.job.reason.settingUnsupported":
+    "该配置要求的设置转码暂时无法执行。",
+  "transcoding.job.reason.settingUnsupportedNamed":
+    "该配置要求的设置转码暂时无法执行：{{setting}}。",
+  "transcoding.job.reason.stateConflict": "该转码任务所处的状态不允许此操作。",
+  "transcoding.job.reason.scratchPathOutside":
+    "记录的临时路径位于 Scryer 的转码临时文件夹之外，因此未删除。",
+  "transcoding.job.reason.retryUnsupportedSubject":
+    "光盘导入的副本由其导入重新排队，而非在此处。",
+  "transcoding.job.reason.destinationTakenAt":
+    "转码结果要放入的位置 {{destination}} 已有其他文件。未覆盖任何内容。",
+  "transcoding.job.reason.waitingForFfmpegFix":
+    "有工作节点可以运行此任务，但其 ffmpeg 低于任务所需的版本。请更新该工作节点上的 ffmpeg。",
+  "transcoding.job.reason.placementWaitingForSpace":
+    "转码结果已通过校验并保留，但媒体库所在卷暂时没有足够空间。",
+  "transcoding.job.reason.placementWaitingForSpaceBytes":
+    "转码结果已通过校验并保留，但媒体库所在卷仅剩 {{available}}，而它需要 {{required}}。",
+  "transcoding.job.reason.placementWaitingForSpaceNeeds":
+    "转码结果已通过校验并保留，但媒体库所在卷暂时没有所需的 {{required}}。",
+  "transcoding.job.reason.placementWaiting":
+    "转码结果已通过校验并保留，但暂时无法放入媒体库。原文件保持不变。",
+  "transcoding.job.reason.placementRetryAt": "Scryer 最迟将于 {{time}} 重试。",
+  "transcoding.job.reason.placementAttempts": "目前已尝试：{{attempts}} 次。",
+  "transcoding.job.reason.pausedByOperator": "已被管理员暂停。",
+  "transcoding.job.reason.pausedBySchedule": "因不在转码计划时段内而暂停。",
+  "transcoding.job.reason.pausedByPauseSwitch": "因转码已暂停而暂停。",
+  "transcoding.job.reason.waitingForSchedule": "正在等待转码计划允许。",
+  "transcoding.job.reason.waitingForPauseSwitch": "正在等待恢复转码。",
+  "transcoding.job.reason.waitingForWorker": "正在等待工作节点连接。",
+  "transcoding.job.reason.waitingForFreeWorker": "正在等待空闲的工作节点。",
+  "transcoding.job.reason.waitingForCapableWorker":
+    "正在等待具备该配置文件编码器的工作节点。",
+  "transcoding.job.reason.waitingForTenBitEncoder":
+    "正在等待编码器能写入 10 位视频的工作节点。",
+  "transcoding.job.reason.waitingForDolbyVisionEncoder":
+    "正在等待 ffmpeg 能以该配置文件的编码器写入 Dolby Vision 的工作节点。",
+  "transcoding.job.reason.waitingForNewerWorker":
+    "正在等待版本足够新、能运行此任务的工作节点。",
+  "transcoding.job.reason.attachmentsLost": "编码后的文件缺少源文件中的附件。",
+  "transcoding.job.reason.guardBitDepth":
+    "编码器无法为此源写入配置文件的位深。",
+  "transcoding.job.reason.guardFilter":
+    "工作节点的 ffmpeg 缺少编码所需的滤镜。",
+  "transcoding.job.reason.guardSubtitle":
+    "工作节点的 ffmpeg 无法转换编码所需的字幕轨道。",
+  "transcoding.job.reason.waitingInQueue": "正在等待之前的任务。",
+  "transcoding.job.reason.waitingForWorkerReturn":
+    "正在等待其工作节点重新连接。",
+  "transcoding.job.reason.notWorthEncoding":
+    "转码结果不小于原文件，因此未加入媒体库。",
+  "transcoding.job.reason.outputRejected":
+    "转码结果未通过校验，因此未加入媒体库。",
+  "transcoding.job.reason.outputTrackMismatch":
+    "完成的文件未通过与源文件的校验，因此未加入媒体库。原文件已保留。",
+  "transcoding.job.outputCheck.tracks":
+    "完成的文件有 {{output}} 条轨道，但源文件有 {{source}} 条。",
+  "transcoding.job.outputCheck.start":
+    "源文件的流 {{stream}} 在完成的文件中从 {{output}} 毫秒开始，而在源文件中从 {{source}} 毫秒开始。",
+  "transcoding.job.outputCheck.end":
+    "源文件的流 {{stream}} 在完成的文件中于 {{output}} 毫秒结束，而在源文件中于 {{source}} 毫秒结束。",
+  "transcoding.job.outputCheck.packets":
+    "在完成的文件中，源文件的流 {{stream}} 的视频没有任何帧。",
+  "transcoding.job.outputCheck.segments":
+    "完成的文件缺少编码后的视频分段 {{source}}；共合并了 {{output}} 个分段。",
+  "transcoding.job.outputCheck.content":
+    "源文件的流 {{stream}} 已复制，但源文件中从 {{source}} 毫秒起的数据包与完成的文件中 {{output}} 毫秒处的数据包不同。",
+  "transcoding.job.outputCheck.contentMissing":
+    "源文件的流 {{stream}} 已复制，但源文件中从 {{source}} 毫秒起的数据包在完成的文件中缺失。",
+  "transcoding.job.outputCheck.turn":
+    "源文件的画面旋转了 {{source}}°，但完成的文件的视频旋转了 {{output}}°。",
+  "transcoding.job.outputCheck.turnLost":
+    "源文件的画面旋转了 {{source}}°，但完成的文件的视频丢失了该旋转。",
+  "transcoding.job.reason.placementFailed":
+    "无法将转码结果放入媒体库。原文件保持不变。",
+  "transcoding.job.reason.destinationTaken":
+    "转码结果的目标位置已有其他文件。未覆盖任何文件。",
+  "transcoding.job.reason.originalNotChosen":
+    "质量配置文件未选择保留还是删除原文件，因此原文件保持不变。",
+  "transcoding.job.reason.episodeUnlinked":
+    "该文件已不再关联任何单集，因此未放置转码文件，原文件保持不变。",
+  "transcoding.job.reason.diedWithScryer":
+    "Scryer 在自行执行此转码时停止，因此未再次启动该转码。",
+  "transcoding.job.reason.waitingAfterLostRun":
+    "其上一次运行因主机或连接而丢失，因此下一次运行会稍等一会。",
+  "transcoding.job.reason.waitingAfterLostRunCounted":
+    "其上一次运行因主机或连接而丢失（连续 {{count}} 次），因此下一次运行会稍等一会。",
+  "transcoding.job.reason.runsKeptBeingLost":
+    "其运行不断因主机或连接而丢失，且没有完成新的分段，因此转码已停止。",
+  "transcoding.job.reason.runsKeptBeingLostCounted":
+    "其运行因主机或连接连续丢失 {{count}} 次，且没有完成新的分段，因此转码已停止。",
+  "transcoding.job.reason.workerAwayTooLong":
+    "其工作节点离开的时间超过 Scryer 的等待时间，因此转码已回到队列，交给其他工作节点。",
+  "transcoding.job.reason.workerAwayTooLongFor":
+    "其工作节点离开超过 {{minutes}} 分钟，因此转码已回到队列，交给其他工作节点。",
+  "transcoding.job.reason.diedWithScryerCounted":
+    "Scryer 在其自行运行的这一步（{{phase}}）中停止了 {{count}} 次，因此未再启动转码。",
+  "transcoding.job.reason.runPanicked": "转码因 Scryer 内部错误而停止。",
+  "transcoding.job.reason.ffmpegCrashed":
+    "ffmpeg 在编码过程中崩溃，因此未重试该转码，原文件保持不变。",
+  "transcoding.job.reason.discSeamCheckFailed":
+    "光盘正片的两个部分无法干净地衔接，因此没有生成影片文件。光盘保持不变。",
+  "transcoding.job.reason.discTrackMismatch":
+    "光盘正片的某个部分与其余部分的轨道不同，因此没有生成影片文件。光盘保持不变。",
+  "transcoding.job.reason.discSourceChanged":
+    "任务加入队列后，光盘的视频文件发生了变化，因此没有生成影片文件。导入已暂停，等待检查。",
+  "transcoding.job.reason.discAppendFailed":
+    "将光盘正片的一部分添加到影片文件失败。光盘保持不变。",
+  "transcoding.job.reason.discDolbyVisionNotCarried":
+    "光盘正片的杜比视界无法带入影片文件：其图层无法合并，或转码配置只转换音频。未生成影片文件。光盘保持不变。",
+  "transcoding.job.reason.dolbyVisionSourceUnsupported":
+    "此文件的杜比视界无法带入此编码。HEVC 中的杜比视界 Profile 7 和 8 可以带入 AV1 或 HEVC，Profile 5 只能带入 HEVC。请选择保留 HDR 并舍弃杜比视界的转码配置。",
+  "transcoding.job.reason.dolbyVisionSettingUnsupported":
+    "此文件带有杜比视界，只有 10 位软件编码才能保留（AV1 用 SVT-AV1 或 libaom，HEVC 用 x265），而转码配置的设置排除了这一点。",
+  "transcoding.job.reason.dolbyVisionLost":
+    "转码结果丢失了源文件的杜比视界，因此未加入媒体库。",
+  "transcoding.job.reason.tonemapDolbyVisionIpt":
+    "源为 Dolby Vision 配置文件 5，没有可转换为 SDR 的 HDR10 画面。",
+  "transcoding.job.reason.tonemapSourceUnknown":
+    "源为 HDR，但其分析未说明是 PQ 还是 HLG，因此无法转换为 SDR。",
+  "transcoding.job.reason.dolbyVisionNeedsMasteringDisplay":
+    "x265 只有在具备 HDR10 母版显示器信息时才能写入此文件的杜比视界，而源文件没有。已保留原文件。请为此标题选择保留 HDR 并舍弃杜比视界的转码配置，或编码 AV1 的转码配置。",
+  "transcoding.job.reason.guardDolbyVision":
+    "编码器无法写入杜比视界：只有 SVT-AV1、libaom 和 x265 能写入，且须为 10 位。",
+  "transcoding.job.phase.encoding": "编码中",
+  "transcoding.job.phase.assembling": "合并分段中",
+  "transcoding.job.phase.placing": "正在验证并放置",
+  "transcoding.job.phase.appending": "正在添加光盘分段",
+  "transcoding.job.source.mapped": "从工作节点主机上映射的存储读取源文件。",
+  "transcoding.job.source.link": "通过连接读取源文件。",
+  "transcoding.job.source.linkFallback": "通过连接读取源文件：{{reason}}",
+  "transcoding.job.sourceFallback.invalid": "映射的路径不可用",
+  "transcoding.job.sourceFallback.inScratch":
+    "映射的路径位于工作节点的临时文件夹内",
+  "transcoding.job.sourceFallback.notFound": "找不到映射的文件",
+  "transcoding.job.sourceFallback.notAFile": "映射的路径不是文件",
+  "transcoding.job.sourceFallback.permissionDenied":
+    "工作节点无权读取映射的文件",
+  "transcoding.job.sourceFallback.sizeDiffers": "映射文件的大小不一致",
+  "transcoding.job.sourceFallback.sampleDiffers": "映射文件的内容不一致",
+  "transcoding.job.sourceFallback.ioError": "读取映射的文件失败",
+  "transcoding.job.sourceFallback.timedOut": "读取映射的文件耗时过长",
+  "transcoding.job.sourceFallback.readFailed":
+    "在某次处理过程中映射的文件无法继续读取",
+  "transcoding.job.sourceFallback.failedEarlier":
+    "映射的文件在之前的处理中失败",
+  "transcoding.job.sourceFallback.sourceUnreadable":
+    "Scryer 无法读取源文件以进行校验",
+  "transcoding.job.sourceFallback.proofMalformed":
+    "源文件已存储的内容校验数据格式错误",
   "activity.importFilter.pending": "待处理",
   "activity.importFilter.blocked": "已封锁",
   "activity.importFilter.failed": "失败",
@@ -7032,6 +7514,9 @@ const zh_CN: LocaleDictionary = {
   "queue.state.failed": "失败",
   "queue.state.ignored": "已忽略",
   "queue.state.unknown": "未知",
+  "queue.retryImportNow": "立即重试导入",
+  "queue.retryImportNowSuccess": "导入即将开始。",
+  "queue.retryImportNowFailed": "无法重试导入。",
   "queue.manualImport": "手动导入",
   "queue.manualImporting": "正在加入队列…",
   "queue.transfer.copying": "正在复制",
@@ -7182,7 +7667,17 @@ const zh_CN: LocaleDictionary = {
   "queue.bulkDeleteFailed": "删除选择的下载失败。",
   "queue.bulkDeleteConfirmTitle": "从下载器中移除选择项目",
   "queue.bulkDeleteConfirmDescription":
-    "确定要从下载器中移除选择的 {{count}} 个下载？移除成功后它们将被忽略。",
+    "确定要从下载器中移除选择的 {{count}} 个下载？它们的文件会保留在磁盘上。移除成功后它们将被忽略。",
+  "queue.removeDialog.deleteFiles": "删除已下载的文件",
+  "queue.removeDialog.filesDeleted": "下载客户端会连同此下载一起删除其文件。",
+  "queue.removeDialog.filesKept":
+    "下载的文件会保留在磁盘上。只移除下载器中的条目。",
+  "queue.seedingWarning.unmet":
+    "此种子尚未达到做种目标。移除后会立即停止做种。",
+  "queue.seedingWarning.unknown":
+    "Scryer 无法判断此种子是否已达到做种目标。移除后会立即停止做种。",
+  "queue.markFailedConfirmDescription":
+    "该发布会被加入屏蔽列表，下载客户端会删除此下载及其文件。",
   "queue.manualUnavailableForResult": "此结果不支持手动入队。",
   "queue.belowMinimumSeeders": "做种数低于该索引器的最低要求。",
   "importHistory.retry": "重试导入",
@@ -7358,6 +7853,8 @@ const zh_CN: LocaleDictionary = {
   "settings.rulePackAuthor": "作者",
   "settings.rulePackInstall": "安装",
   "settings.rulePackInstalling": "正在安装…",
+  "settings.rulePackTagFilter": "标签过滤器",
+  "settings.rulePackTagFilterAll": "所有条目",
   "settings.ruleLibraryCommunityEmpty":
     "没有可用的社区规则包。刷新插件注册表以检查新包。",
   "settings.arrImportAction": "从 Arr 导入",
@@ -7842,6 +8339,9 @@ const zh_CN: LocaleDictionary = {
   "mediaFile.diagnosticsTruncated": "由于达到报告上限，省略了部分范围或警告。",
   "mediaFile.subtitleCount": "{{count}} 个字幕",
   "mediaFile.delete": "删除文件",
+  "mediaFile.deletePermanently": "永久删除",
+  "mediaFile.deleteRecycleHint":
+    "删除会将文件移到回收站，可从回收站恢复。其 .nfo 和字幕文件保留在原处。",
   "mediaFile.markBad": "标记为不良",
   "mediaFile.markBadFile": "标记为不良：{{file}}",
   "mediaFile.numberedVersion": "文件版本 {{number}}",
@@ -7862,6 +8362,8 @@ const zh_CN: LocaleDictionary = {
   "mediaIssue.reason.other": "其他问题",
   "mediaFile.submitBadReport": "提交报告",
   "mediaFile.markBadSubmitted": "已提交不良媒体报告",
+  "mediaFile.markBadApplied": "已将文件标记为不良",
+  "mediaFile.markBadDeleting": "已将文件标记为不良。正在删除并搜索替代文件。",
   "mediaFile.markBadSubmitFailed":
     "无法提交报告。请确认此版本仍可用后再试一次。",
   "mediaIssue.reviewTitle": "不良媒体审查",
@@ -8405,6 +8907,9 @@ const zh_CN: LocaleDictionary = {
   "wanted.scoreBreakdown": "评分明细",
   "wanted.tabWanted": "想要的项目",
   "wanted.tabCutoff": "未达阈值",
+  "wanted.tabWaiting": "等待可用",
+  "waiting.title": "等待可用",
+  "waiting.noItems": "没有正在等待可用的监控电影。",
   "cutoff.title": "升级",
   "cutoff.searchAll": "全部搜索",
   "cutoff.searchProgress": "正在搜索 {{total}} 中的第 {{current}} 个…",
@@ -8453,7 +8958,7 @@ const zh_CN: LocaleDictionary = {
   "settings.notificationEvent.download": "下载失败",
   "settings.notificationEvent.upgrade": "升级进口",
   "settings.notificationEvent.importComplete": "导入完成",
-  "settings.notificationEvent.importRejected": "进口受阻",
+  "settings.notificationEvent.importRejected": "导入被拒绝",
   "settings.notificationEvent.rename": "文件已重命名",
   "settings.notificationEvent.titleAdded": "标题已添加",
   "settings.notificationEvent.titleDeleted": "标题已删除",
@@ -8518,6 +9023,27 @@ const zh_CN: LocaleDictionary = {
   "setup.importSetupDescription": "将现有配置导入 Scryer。",
   "setup.restoreSetup": "从备份还原",
   "setup.restoreSetupDescription": "上传 Scryer 备份套件并还原此全新实例。",
+  "setup.stepAppearance": "外观",
+  "setup.appearanceTitle": "选择外观",
+  "setup.appearanceDescription":
+    "为您的账号选择样式和颜色。您可以随时在个人资料中更改。",
+  "setup.stepPrivacy": "隐私",
+  "setup.privacyTitle": "您的隐私",
+  "setup.privacyDescription":
+    "您的媒体文件始终保留在您的服务器上。这些选项决定 Scryer 会向其他服务发送什么。三个选项之后都可以在设置中更改。",
+  "setup.privacyPolicyLink": "阅读 Scryer 隐私政策",
+  "setup.privacyDiscoveryIs":
+    "仅将您媒体库中条目的元数据 ID（TMDB、TVDB、AniDB 等）发送到 Scryer 元数据网关，让发现页可以推荐与您拥有的内容相似的条目。",
+  "setup.privacyDiscoveryIsNot":
+    "这些数据以匿名方式处理，不会被保存。网关只在生成推荐期间保留数据，之后即删除。数据绝不包含个人身份信息。",
+  "setup.privacySrrdbIs":
+    "当来自 SABnzbd 或 NZBGet 的下载文件名被混淆时，Scryer 会将每个视频文件的校验和与大小发送到 srrdb.com，以查找其真实名称。",
+  "setup.privacySrrdbIsNot":
+    "不会发送文件名、路径或有关您媒体库的任何其他信息，也绝不会重命名您的文件。",
+  "setup.privacyDiscdbIs":
+    "当自动导入的是 Blu-ray 光盘文件夹时，Scryer 会把根据光盘视频文件大小生成的指纹发送给 TheDiscDB，以确定光盘中哪个标题是正片。",
+  "setup.privacyDiscdbIsNot":
+    "不会发送文件名、路径或有关媒体库或光盘的任何其他信息。",
   "setup.stepPersona": "人格",
   "setup.stepMediaPaths": "媒体路径",
   "setup.stepPlugins": "插件",
@@ -8558,7 +9084,8 @@ const zh_CN: LocaleDictionary = {
   "setup.restoreMigrationKey": "来源迁移密钥",
   "setup.restoreTotalRows": "总列数",
   "setup.personaTitle": "质量偏好",
-  "setup.personaDescription": "为每种内容类型选择质量目标和评分重点。",
+  "setup.personaDescription":
+    "为每种内容类型选一个起点。这些只是基础设置：之后可以在 设置 → 质量配置 中详细调整每个质量配置。",
   "setup.facetMovies": "电影",
   "setup.facetSeries": "剧集",
   "setup.facetAnime": "动漫",
@@ -8627,6 +9154,9 @@ const zh_CN: LocaleDictionary = {
   "setup.downloadClientTitle": "添加下载客户端",
   "setup.downloadClientDescription":
     "Scryer 将下载发送到您首选的客户端。上一步安装的插件将显示在此处。",
+  "setup.weaverHook":
+    "还没听说过 Weaver？它是目前最好的 Usenet 和种子下载器，专为配合 Scryer 而打造。",
+  "setup.weaverHookLink": "去看看",
   "setup.indexerTitle": "添加索引器",
   "setup.indexerDescription": "索引器提供 Scryer 搜索的版本数据库。",
   "setup.summaryTitle": "一切就绪",
@@ -8804,6 +9334,7 @@ const zh_CN: LocaleDictionary = {
   "history.fileRecycled": "已回收",
   "history.fileDeleted": "已删除",
   "history.fileRestored": "已恢复",
+  "history.markedBad": "已标记为损坏",
   "history.fileRenamed": "已重命名",
   "history.titleMoved": "已移动",
   "history.rematched": "重新匹配",
@@ -8917,6 +9448,7 @@ const zh_CN: LocaleDictionary = {
     "新备份将保存到 {{path}}。现有备份会留在原处，并在您切换回来之前隐藏。",
   "settings.backupLocationPickerTitle": "选择备份文件夹",
   "settings.backupLocationSaved": "已保存备份存放位置。",
+  "settings.backupsSavedTitle": "已保存的备份",
   "settings.backupsEmpty": "尚未创建任何备份。",
   "settings.backupsCreate": "创建备份",
   "settings.backupsCreateTitle": "创建备份套件",
@@ -8969,6 +9501,12 @@ const zh_CN: LocaleDictionary = {
   "settings.recycleBinEmptyConfirm":
     "永久删除当前回收站视图中的 {{count}} 个项目？此操作无法撤消。",
   "settings.recycleBinReason": "原因",
+  "settings.recycleBinReasonUpgrade": "升级",
+  "settings.recycleBinReasonReplaced": "已替换",
+  "settings.recycleBinReasonDeleted": "已删除",
+  "settings.recycleBinReasonInvalid": "无效",
+  "settings.recycleBinReasonLanguage": "语言",
+  "settings.recycleBinReasonRuleBlocked": "被规则阻止",
   "settings.recycleBinSize": "大小",
   "settings.recycleBinRecycled": "回收时间",
   "settings.recycleBinScheduledDeletion": "计划删除",
@@ -9034,6 +9572,15 @@ const zh_CN: LocaleDictionary = {
   "settings.recycleBinRetentionDaysHelp": "回收的文件会在这么多天后永久删除。",
   "settings.recycleBinRetentionDaysInvalid":
     "请输入 {{min}} 到 {{max}} 之间的整数天数。",
+  "settings.recycleBinFreeSpaceEnabled": "可用空间不足时清除最旧的文件",
+  "settings.recycleBinFreeSpaceHelp":
+    "当回收站所在磁盘的可用空间低于此值时，回收站中的文件会从最旧的开始被永久删除，直到空间再次充足。被升级替换的文件只有在媒体库仍保留其替换文件时才会被删除。",
+  "settings.recycleBinFreeSpaceThreshold": "保留的可用空间",
+  "settings.recycleBinFreeSpaceUnit": "单位",
+  "settings.recycleBinFreeSpaceUnitPercent": "磁盘的 %",
+  "settings.recycleBinFreeSpaceUnitGigabytes": "GB",
+  "settings.recycleBinFreeSpaceThresholdInvalid":
+    "请输入 1 到 {{max}} 之间的整数。",
   "settings.recycleBinEffectivePaths": "删除的文件当前会移至：",
   "settings.recycleBinNoEffectivePaths": "尚未设置任何媒体库根目录。",
   "settings.recycleBinValidationError":
@@ -9123,7 +9670,6 @@ const zh_CN: LocaleDictionary = {
   "appUpgrade.installationKind.unsupported": "不受支持",
   "appUpgrade.success": "已升级到 {{version}}",
   "appUpgrade.failed": "升级失败。",
-  // ── Lifecycle rules ──
   "settings.lifecycleRules": "生命周期规则",
   "nav.rules": "规则",
   "settings.rulesScoring": "评分规则",
@@ -9240,12 +9786,6 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleRuleEditedSinceEnabled":
     "启用后已编辑。请检查候选项目并再次启用。",
   "settings.lifecycleRuleSystemOwned": "内建",
-
-  // ── 生命周期规则 — 实例状态 ──
-
-  // ── 生命周期规则 — 实例闸门 ──
-
-  // ── 生命周期规则 — 模式与武装 ──
   "settings.lifecycleArmDestructiveLoading": "正在统计该规则已持有的候选项…",
   "settings.lifecycleArmDestructiveCount": "有 {{count}} 个候选项可能被处理。",
   "settings.lifecycleArmDestructiveNoCandidates":
@@ -9258,8 +9798,6 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleCandidatesTitle": "即将移除",
   "settings.lifecycleCandidatesSubtitle":
     "规则已符合的作品，最早到期的排在最前。这里的项目都尚未被处理。",
-
-  // ── 生命周期规则 — 候选项 ──
   "settings.lifecycleCandidatesFilterRule": "规则",
   "settings.lifecycleCandidatesFilterState": "状态",
   "settings.lifecycleCandidatesFilterLibrary": "媒体库",
@@ -9289,8 +9827,6 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleCountdownOverdueMinutes": "已逾期 {{count}} 分钟",
   "settings.lifecycleCountdownOverdueHours": "已逾期 {{count}} 小时",
   "settings.lifecycleCountdownOverdueDays": "已逾期 {{count}} 天",
-
-  // ── 生命周期规则 — 运行与历史 ──
   "settings.lifecycleRunScope": "范围",
   "settings.lifecycleRunScopeAll": "全部规则",
   "settings.lifecycleRunEvaluationNow": "立即评估",
@@ -9324,8 +9860,6 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleRunStatusAlreadySatisfied": "已满足",
   "settings.lifecycleRunStatusSkipped": "已跳过",
   "settings.lifecycleActionRunColAttempt": "尝试次数",
-
-  // ── 生命周期规则 — 排除项 ──
   "settings.lifecycleExclusionsTitle": "排除项",
   "settings.lifecycleExclusionsSubtitle":
     "生命周期规则绝不能处理的标题。全局排除对所有规则生效。",
@@ -9395,6 +9929,12 @@ const zh_CN: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— 主体所属的媒体库",
   "settings.refLifecycleLibraryId": "容纳该主体的媒体库标识符",
   "settings.refLifecycleLibraryName": "该媒体库的显示名称",
+  "settings.refLifecycleSectionQualityProfile": "— 本次评估针对的质量配置文件",
+  "settings.refLifecycleQualityProfileId": "质量配置文件的 ID（如已知）",
+  "settings.refLifecycleQualityProfileName": "质量配置文件的名称（如已知）",
+  "settings.refLifecycleQualityProfileMain": "是否为该作品的主质量配置文件",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" 基于所有文件决定整个作品的操作；"quality_profile" 仅针对此配置文件的文件决定文件、搜索、质量配置文件和字幕操作',
   "settings.refLifecycleSectionSeason": "季（仅限季动作）",
   "settings.refLifecycleSeasonId": "正在判断的季 ID。",
   "settings.refLifecycleSeasonFacts":
@@ -9986,8 +10526,6 @@ const zh_CN: LocaleDictionary = {
   "grabDialog.error.expired": "该发布已不在进行中的搜索里，请重新搜索。",
   "grabDialog.error.additionalScope":
     "{{name}} 包含不止一集，因此不能作为附加文件加入队列。只有电影或单集可以。",
-
-  // ── 请求规则 ──────────────────────────────────────────────────────
   "settings.requestRules": "请求规则",
   "settings.noRequestRulesFound": "暂无请求规则。",
   "settings.requestRulesDefault":
@@ -10498,8 +11036,6 @@ const zh_CN: LocaleDictionary = {
     "同一次量测的总字节；unknown 的情况同 storage_available_bytes",
   "settings.refReqFactsStorageAvailablePercentValue":
     "同一次量测的可用字节乘以 100 再除以总字节；unknown 的情况同 storage_available_bytes",
-  // Title tags: the administrator-defined registry in Settings, the per-title
-  // picker, the bulk pickers, and the catalog filter.
   "settings.titleTags": "标签",
   "settings.titleTagsExisting": "已定义的标签",
   "settings.titleTagsHelp":
@@ -10542,6 +11078,9 @@ const zh_CN: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "尚未定义任何标签。管理员可在“设置 > 标签”中定义。",
   "title.bulkAddTags": "添加标签",
+  "title.bulkAddedQualityProfiles": "已添加的质量配置文件",
+  "title.bulkQualityProfileSkipped": "{{count}} 个作品未更改：{{reason}}",
+  "title.bulkQualityProfileSkippedOther": "此更改不适用于这些作品。",
   "title.bulkRemoveTags": "移除标签",
   "title.catalogFilters.themes": "主题",
   "title.catalogFilters.selectThemes": "选择主题...",
@@ -10560,10 +11099,6 @@ const zh_CN: LocaleDictionary = {
   "title.catalogFilters.needsAttention": "需要关注",
   "title.catalogFilters.needsAttentionHint":
     "包含扫描失败或需要审查的文件，需人工处理后才可使用。",
-
-  // Series-movie tags and the lifecycle tag actions (WP4). The long-form
-  // sentences carry the English string where no translation is available yet,
-  // the same way the WP3 block above does.
   "settings.titleTagSeriesMovieCount": "剧集电影",
   "settings.lifecycleActionAddTags": "添加标签",
   "settings.lifecycleActionRemoveTags": "移除标签",
@@ -10573,7 +11108,6 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleTemplateFlagForReviewTitle": "标记待审核",
   "settings.lifecycleTemplateFlagForReviewDescription":
     "为导入超过一年的任何作品加上 needs-review 标签，让人员决定如何处理。不会删除任何内容。",
-
   "mediaFile.allInfo": "信息",
   "mediaFile.noAnalysis": "此文件尚未记录原生分析结果。",
   "mediaInfo.sectionFile": "文件",
@@ -11348,6 +11882,28 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleBuilderRootPlaceholder": "选择根文件夹",
   "settings.ruleBuilderTagsPlaceholder": "选择标签",
   "settings.ruleBuilderNoTags": "尚未创建任何标签。",
+  "settings.ruleBuilderActionChoice": "选项",
+  "settings.ruleBuilderActionChoicePlaceholder": "选择选项",
+  "settings.ruleBuilderProblemActionChoiceRequired": "请为此动作选择一个选项。",
+  "settings.ruleBuilderTranscodeProfilePlaceholder": "选择转码配置",
+  "settings.ruleBuilderNoTranscodeProfiles": "尚未创建任何转码配置。",
+  "settings.lifecycleSequenceStepTranscodeKeep": "转码并保留原始文件",
+  "settings.lifecycleSequenceStepTranscodeReplace": "转码并替换原始文件",
+  "settings.lifecycleExecutionReason.transcodeProfileUnresolved":
+    "已暂缓：没有名称与此规则所给名称相同的转码配置。",
+  "settings.lifecycleExecutionReason.transcodeRefused":
+    "已暂缓：有文件无法加入转码队列。文件保持原样，此步骤会重试。",
+  "error.reason.LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND":
+    "没有名称与此规则所给名称相同的转码配置。",
+  "settings.refLifecycleFileTranscoded": "当此文件由 Scryer 转码生成时为真",
+  "settings.refLifecycleFileTranscodeProfile":
+    "生成此文件的转码配置名称；文件未经转码时不存在",
+  "settings.refLifecycleFileSource":
+    "生成此文件的源文件信息；未经转码的文件即为文件本身",
+  "settings.refLifecycleSectionFileSource":
+    "— input.facts.files 中每个文件的来源",
+  "settings.refLifecycleSectionObsFileSource":
+    "— input.observations.files.value 中每个文件的来源",
   "settings.ruleBuilderOpIsTrue": "为真",
   "settings.ruleBuilderOpIsFalse": "为假",
   "settings.ruleBuilderOpEquals": "等于",
@@ -11508,7 +12064,7 @@ const zh_CN: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr：第一季滚动",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "适用于添加时只监控第 1 季的节目。当有观看者看到前一季倒数第二集时，就会监控下一季，这也会搜索该季。这会在该集开始播放后约 15 分钟内发生。已完整监控或已有人看完的季不受影响。观看信息不完整时会保留。不会删除任何内容。",
+    "适用于以“第一季”监控类型添加的节目。当有观看者看到前一季倒数第二集时，就会监控下一季，这也会搜索该季。这会在该集开始播放后约 15 分钟内发生。已完整监控或已有人看完的季不受影响。观看信息不完整时会保留。不会删除任何内容。",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr：每季首集滚动",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
@@ -11530,6 +12086,10 @@ const zh_CN: LocaleDictionary = {
   "script.editor.interpreter": "解释器",
   "script.editor.interpreterHelp":
     "执行脚本的解释器。请在“设置 > 脚本”中设置解释器路径。",
+  "script.editor.interpreterNotFound":
+    "在此主机上未找到 {{command}}，因此此脚本无法运行。请安装它，或在“设置 > 脚本”中设置其路径。",
+  "script.editor.interpreterUnsupported":
+    "{{language}} 脚本无法在此操作系统上运行。",
   "script.editor.format": "格式化缩排",
   "script.editor.formatHelp": "使用所选语言重新缩排脚本（Shift+Alt+F）。",
   "script.editor.assistanceHint":
@@ -11615,6 +12175,15 @@ const zh_CN: LocaleDictionary = {
     "Scryer 容器镜像未附带任何解释器。请安装您需要的解释器，并将这些路径指向它们。",
   "settings.scriptInterpreters.powershellHelp":
     "PowerShell 脚本以 pwsh（即 PowerShell 7）执行。",
+  "settings.scriptInterpreters.statusAvailable": "位于 {{path}}",
+  "settings.scriptInterpreters.statusNotFound":
+    "在此主机上未找到 {{command}}。无法运行此语言的脚本。",
+  "settings.scriptInterpreters.statusUnsupported": "在此操作系统上不可用。",
+  "settings.scriptInterpreters.containerPythonTitle": "向容器添加 Python",
+  "settings.scriptInterpreters.containerPythonSteps":
+    "基于 Scryer 镜像构建一个安装了 Python 的镜像，并用它替代原始镜像运行：",
+  "settings.scriptInterpreters.containerPythonAfter":
+    "之后无需在此设置路径即可找到 Python。脚本导入的任何软件包都必须安装在同一镜像中。",
   "settings.scriptInterpreters.saved": "已保存解释器路径",
   "lists.tab.personal": "个人",
   "lists.accounts.heading": "你的账户",
@@ -11797,6 +12366,10 @@ const zh_CN: LocaleDictionary = {
     "已暂缓：此移动指定的根文件夹不属于作品的媒体库。",
   "settings.lifecycleExecutionReason.moveRefused":
     "已暂缓：移动遭拒，或其计画已过时。文件保留在原处，移动会重试。",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "未执行：做出决定时针对的质量配置文件已不再属于该作品。它已被移除或关闭。",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "无法为添加的质量配置文件删除一季或一集的文件。只能删除该配置文件中整部作品的文件。",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "移动计画在开始前已变更。下一轮会重新规划。",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -11818,6 +12391,10 @@ const zh_CN: LocaleDictionary = {
     "没有质量配置文件使用此名称，因此规则无法套用。",
   "error.ruleQualityProfileAmbiguous":
     "有多个质量配置文件使用此名称。请重新命名其中一个，让规则只指向单一配置文件。",
+  "error.ruleAddedQualityProfileUnknown":
+    "此规则适用的媒体库都没有添加使用此名称的质量配置文件，因此规则无法将其关闭。",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "此规则适用的某个媒体库添加了多个使用此名称的质量配置文件。请重命名其中一个，使规则只指向一个配置文件。",
   "error.ruleMonitorUnsupported": "此规则适用的媒体库都不接受这种监看类型。",
   "error.ruleAudioLanguageUnknown": "Scryer 不认得此音讯语言。",
   "error.lifecycleMaxTitlesPerRunRequiredNamed":
@@ -12022,6 +12599,8 @@ const zh_CN: LocaleDictionary = {
   "uiText.liveServiceOutput": "即时服务输出",
   "uiText.buffered": "已缓冲",
   "uiText.line": "行",
+  "uiText.streamLive": "实时",
+  "uiText.streamDisconnected": "已断开",
   "uiText.shown": "已显示 ·",
   "uiText.matching": "符合",
   "uiText.noLogsAvailableYet": "尚无可用的记录。",
@@ -12099,7 +12678,16 @@ const zh_CN: LocaleDictionary = {
   "catalog.summary.series": "{{formattedCount}} 部剧集",
   "catalog.summary.anime": "{{formattedCount}} 部动漫",
   "requests.queueTitle": "请求队列",
+  "requests.type.label": "请求类型",
+  "requests.type.all": "所有类型",
+  "requests.type.title": "影片请求",
+  "requests.type.reports": "问题文件报告",
+  "requests.type.report": "问题文件报告",
+  "requests.loadOlderReports": "加载更早的报告",
+  "requests.noMatchingQueueItems": "队列中没有符合这些筛选条件的项目。",
   "requests.myTitle": "我的请求",
+  "requests.myCopy": "跟踪你请求 Scryer 获取的影片。可用时你会收到通知。",
+  "requests.facetFilter.label": "媒体类型",
   "requests.status.dismissed": "已驳回",
   "label.movie": "电影",
   "label.all": "全部",
@@ -12284,6 +12872,32 @@ const zh_CN: LocaleDictionary = {
   "jobs.builtin.ExternalRuleImport.name": "外部规则导入",
   "jobs.builtin.ExternalRuleImport.description":
     "将 Sonarr 或 Radarr 自订格式，或 Maintainerr 规则群组，导入为已禁用的规则。",
+  "jobs.builtin.DownloadImport.name": "下载导入",
+  "jobs.builtin.DownloadImport.description": "将已完成的下载导入其媒体库。",
+  "jobs.builtin.ManualImport.name": "手动导入",
+  "jobs.builtin.ManualImport.description": "导入在手动导入中选择的文件。",
+  "jobs.builtin.WantedWalk.name": "待寻巡检",
+  "jobs.builtin.WantedWalk.description": "在索引器中搜索已到期的待寻项目。",
+  "jobs.builtin.PosterOverlayReconcile.name": "海报叠加层更新",
+  "jobs.builtin.PosterOverlayReconcile.description":
+    "兜底检查。让每个海报叠加层与其标题和媒体库保持一致。",
+  "jobs.builtin.MediaServerPlaybackReconcile.name": "媒体服务器播放对账",
+  "jobs.builtin.MediaServerPlaybackReconcile.description":
+    "将媒体库中的标题和剧集与各媒体服务器上的条目匹配。",
+  "jobs.builtin.TitleHydration.name": "标题元数据刷新",
+  "jobs.builtin.TitleHydration.description": "为到期需要刷新的标题获取元数据。",
+  "jobs.builtin.BackupRestore.name": "备份还原",
+  "jobs.builtin.BackupRestore.description":
+    "检查已上传的备份，或将其准备好，在下次重启时替换此实例的数据。",
+  "jobs.builtin.InteractiveReleaseSearch.name": "交互式搜索",
+  "jobs.builtin.InteractiveReleaseSearch.description":
+    "在索引器上搜索某个标题或输入查询的发布。",
+  "jobs.builtin.ExternalImportWarmup.name": "读取导入来源",
+  "jobs.builtin.ExternalImportWarmup.description":
+    "在导入前从 Sonarr、Radarr 或 Prowlarr 读取标题和设置。",
+  "jobs.builtin.Transcode.name": "转码",
+  "jobs.builtin.Transcode.description":
+    "使用转码配置文件重新编码一个媒体文件。",
   "jobs.builtin.CustomJob.name": "自订工作",
   "jobs.builtin.CustomJob.description": "依其自身计划执行用户定义的脚本。",
   "jobs.builtinText.Manual_only": "仅限手动",
@@ -12303,6 +12917,8 @@ const zh_CN: LocaleDictionary = {
   "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
     "由计划器依索引器调节（目标 15 分钟）",
   "jobs.builtinText.Based_on_subtitle_settings_interval": "依字幕设置的间隔",
+  "jobs.builtinText.Based_on_overlay_sync_settings_03_00_09_00_host_local_time":
+    "依叠加层同步设置，主机本地时间 03:00–09:00",
   "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
     "编码待处理的图片。“立即执行”会跳过夜间时段限制。正在等待待处理的图片。",
   "providerConfig.Known_provider": "已知提供方",
@@ -12397,6 +13013,8 @@ const zh_CN: LocaleDictionary = {
   "auth.mfaVerifying": "正在验证",
   "oauth.authorizeClient": "授权 {{name}}",
   "oauth.authorizeIntegration": "授权集成",
+  "oauth.authorize": "授权",
+  "oauth.authorizeAsAnonymous": "以匿名身份授权",
   "oauth.ui.ready": "就绪",
   "oauth.ui.exactCallback": "完整回调：{{url}}",
   "oauth.ui.editApplication": "编辑 {{name}}",
@@ -12542,6 +13160,15 @@ const zh_CN: LocaleDictionary = {
   "ruleOutput.lifecycle.unmonitor_episode": "取消监控集数",
   "ruleOutput.lifecycle.delete_episode_files": "删除集数文件",
   "ruleOutput.lifecycle.notify_episode": "通知集数",
+  "ruleOutput.lifecycle.transcode": "转码",
+  "ruleOutput.lifecycle.transcode.keep": "保留原始文件",
+  "ruleOutput.lifecycle.transcode.replace": "替换原始文件",
+  "ruleOutput.lifecycle.transcode_keep": "转码并保留原始文件",
+  "ruleOutput.lifecycle.transcode_replace": "转码并替换原始文件",
+  "ruleOutput.lifecycle.transcode_season_keep": "转码整季并保留原始文件",
+  "ruleOutput.lifecycle.transcode_season_replace": "转码整季并替换原始文件",
+  "ruleOutput.lifecycle.transcode_episode_keep": "转码单集并保留原始文件",
+  "ruleOutput.lifecycle.transcode_episode_replace": "转码单集并替换原始文件",
   "ruleSubject.lifecycle.title": "作品",
   "ruleSubject.lifecycle.season": "季",
   "ruleSubject.lifecycle.episode": "集数",
@@ -12557,6 +13184,7 @@ const zh_CN: LocaleDictionary = {
   "ruleOutput.request.set_monitor_seasons.placeholder": "季数，以逗号分隔",
   "ruleOutput.request.set_required_audio_languages": "必要音讯语言",
   "ruleOutput.request.set_preferred_audio_languages": "偏好音讯语言",
+  "ruleOutput.request.disable_quality_profiles": "关闭质量配置文件",
   "ruleOutput.request.add_tags": "添加标签",
   "ruleOutput.request.notify": "通知",
   "ruleOutput.request.mark_bad": "将文件标记为损坏",
@@ -12599,8 +13227,7 @@ const zh_CN: LocaleDictionary = {
     "实时显示下载和导入，以及需要你决定的事项。",
   "tours.onboarding.indexers.title": "索引器和下载客户端",
   "tours.onboarding.indexers.body":
-    "Scryer 至少需要一个索引器来查找发布，还需要一个下载客户端来下载。下载客户端就在下方。",
-  "tours.onboarding.indexers.action": "添加索引器",
+    "Scryer 至少需要一个索引器来查找发布，还需要一个下载客户端来下载。下载客户端是菜单中的下一项。",
   "tours.onboarding.qualityProfiles.title": "质量配置",
   "tours.onboarding.qualityProfiles.body":
     "质量配置决定影视可以接受哪些质量，以及 Scryer 何时继续寻找更好的发布。",
@@ -12612,15 +13239,42 @@ const zh_CN: LocaleDictionary = {
     "连接 Jellyfin / Silo、Plex 或 Emby，Scryer 就能知道你看过什么。若要在 Scryer 导入后刷新服务器，还需在“插件”中安装该服务器的插件。",
   "tours.onboarding.notifications.title": "通知",
   "tours.onboarding.notifications.body":
-    "在你希望的地方获知抓取、导入以及需要处理的事项。服务可从这个“插件”面板添加。Jellyfin / Silo、Plex 和 Emby 也在这里：即使已在“媒体服务器”中连接，也要从这个面板安装该服务器的插件，导入后服务器才会刷新。",
+    "随时随地了解抓取、导入以及任何需要关注的事。为每个服务添加一个渠道，再添加一个订阅，决定它接收哪些内容。服务来自本页旁边的插件面板。Jellyfin / Silo、Plex 和 Emby 也在那里：即使服务器已在媒体服务器中连接，也要先安装其插件，导入后服务器才会刷新。",
   "tours.onboarding.plugins.title": "插件",
   "tours.onboarding.plugins.body":
     "插件可添加索引器、下载客户端和通知服务。在这里安装和更新它们。",
+  "tours.release0240.welcome.title": "Scryer 0.24.0 新功能",
+  "tours.release0240.welcome.body":
+    "快速了解此版本的主要新增功能。您可以随时跳过。",
+  "tours.release0240.qualityProfiles.title": "以多种质量保留同一作品",
+  "tours.release0240.qualityProfiles.body":
+    "媒体库现在可以为多个质量配置文件各保留一个文件，例如同一作品的 4K 和 1080p 版本。在此处的“附加质量配置文件”中添加。",
+  "tours.release0240.filters.title": "可保存的筛选",
+  "tours.release0240.filters.body":
+    "用条件组合出筛选并保存备用。已保存的筛选可用于媒体目录、探索、待寻、日历和历史记录。",
+  "tours.release0240.overlays.title": "海报叠加层",
+  "tours.release0240.overlays.body":
+    "Scryer 可以在海报和剧集标题卡上绘制质量徽章，并推送到您的媒体服务器。在此选择媒体库和模板。",
+  "tours.release0240.jobs.title": "长时间任务显示在活动中",
+  "tours.release0240.jobs.body":
+    "扫描、移动、转码等长时间任务运行时会显示在下载上方。失败的任务会一直保留，直到您将其关闭。",
+  "tours.release0240.notifications.title": "通知集中在一处",
+  "tours.release0240.notifications.body":
+    "铃铛会保留您关闭的消息，并显示仍在后台运行的任务。",
+  "tours.release0240.transcoding.title": "转码（测试版）",
+  "tours.release0240.transcoding.body":
+    "保存转码配置并将其指定给某个质量配置后，Scryer 会在工作节点上重新编码该质量配置的文件：可以是本服务器、运行工作节点的机器或 SSH 主机。在此添加工作节点并设置运行时间。",
+  "tours.release0240.appearance.title": "新的样式和色彩配置",
+  "tours.release0240.appearance.body":
+    "为您的账户选择标准、方正或玻璃样式，并从新的色彩配置中挑选，包括终端、高对比度以及为玻璃样式设计的霓虹色彩配置。",
   "tours.stepOf": "第 {{current}} 步，共 {{total}} 步",
   "tours.skip": "跳过导览",
   "tours.back": "上一步",
   "tours.next": "下一步",
   "tours.done": "完成",
+  "tours.searchInvitation": "现在轮到你了，搜索点什么吧。",
+  "tours.sampleNotification.title": "这是一条测试通知",
+  "tours.sampleNotification.body": "您关闭的消息会出现在这里，方便稍后查看。",
   "tours.saveFailed": "无法保存导览进度，此导览可能会再次出现。",
   "error.reason.FILM_LINK_OTHER_TITLE_BUSY":
     "另一个标题正在进行其他更改。请在完成后重试。",
@@ -12646,6 +13300,1532 @@ const zh_CN: LocaleDictionary = {
     "此平台不支持删除被报告的文件。请改为标记为不良。",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "此项目是已被标记为其作品不良文件的文件。确认后会还原并取消标记。",
+  "settings.overlays.pushItemSeasons": "季海报：",
+  "settings.overlays.pushItemEpisodes": "剧集标题卡：",
+  "settings.overlays.pushItemBadged": "显示 Scryer 图片：{{count}}",
+  "settings.overlays.pushItemUnsupported": "服务器不支持：{{count}}",
+  "settings.overlays.pushItemSkipped": "已跳过：{{count}}",
+  "settings.overlays.showDeletionDates": "显示生命周期删除日期",
+  "settings.overlays.showDeletionDatesHelp":
+    "生命周期规则即将删除的作品、季和集，会在已开启海报推送的媒体服务器上以及 Scryer 中显示“N 天后离开”徽章。无需开启媒体库的叠加层。",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "Silo API 地址必须是不含凭据、查询参数和片段的 HTTP 或 HTTPS URL。",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "Silo API 地址没有以 Silo 的身份响应。",
+  "settings.mediaServerSiloApiUrl": "Silo API 地址",
+  "settings.mediaServerSiloApiUrlHelp":
+    "用于由 Silo 提供的 Jellyfin 连接：Silo 自己的 API 地址，Scryer 用它完成 Jellyfin API 做不到的事，例如推送叠加层。Jellyfin 请留空。",
+  "settings.mediaServerSiloDetected": "已检测到 Silo",
+  "settings.overlays.title": "叠加层",
+  "settings.overlays.navTemplates": "媒体库模板",
+  "settings.overlays.navCollections": "列表与合集",
+  "settings.overlays.navSync": "同步",
+  "settings.overlays.loadError": "无法加载叠加层设置。",
+  "settings.overlays.saveError": "无法保存更改。",
+  "settings.overlays.revertError": "无法还原海报。",
+  "settings.overlays.validateError": "无法检查模板。",
+  "settings.overlays.statusTitle": "状态",
+  "settings.overlays.counts":
+    "已启用媒体库的 {{total}} 张海报中有 {{rendered}} 张带有叠加层。",
+  "settings.overlays.failedCount": "{{count}} 张无法绘制。",
+  "settings.overlays.noArtworkCount": "{{count}} 张还没有可供绘制的海报图像。",
+  "settings.overlays.rebuild": "立即重建",
+  "settings.overlays.rebuildQueued": "已开始重建叠加层。未改变的海报会被跳过。",
+  "settings.overlays.passRunning":
+    "正在重建：已检查 {{total}} 部作品中的 {{processed}} 部，重绘 {{rendered}} 部。",
+  "settings.overlays.passQueued": "重建已排队。",
+  "settings.overlays.pushTitle": "媒体服务器",
+  "settings.overlays.pushHelp":
+    "之后在服务器上改过的海报将保持不动。关闭某个服务器会把不带叠加层的海报还给它。",
+  "settings.overlays.pushFor": "向 {{server}} 推送海报",
+  "settings.overlays.pushOn": "海报将推送到 {{server}}。",
+  "settings.overlays.pushOff": "不带叠加层的海报将还原到 {{server}}。",
+  "settings.overlays.pushCounts": "已是最新：{{count}}",
+  "settings.overlays.pushChangedCount": "已在服务器上更改并保持不动：{{count}}",
+  "settings.overlays.pushFailedCount": "失败：{{count}}",
+  "settings.overlays.pushUnavailable": "无法访问：连接已关闭或没有凭据。",
+  "settings.overlays.pushSilo": "Silo",
+  "settings.overlays.pushNoServers":
+    "还没有媒体服务器连接。请在媒体服务器中添加。",
+  "settings.overlays.pushLoadError": "无法加载媒体服务器。",
+  "settings.overlays.refusal.unavailable": "此服务器上无法使用叠加层。",
+  "settings.overlays.refusal.reconcileIntervalTooShort":
+    "两次完整检查之间至少需要间隔 15 分钟。",
+  "settings.overlays.refusal.templateNameEmpty": "请为模板命名。",
+  "settings.overlays.refusal.previewFacetUnknown":
+    "预览海报来自电影、剧集或动画媒体库。",
+  "settings.overlays.refusal.pushProviderUnsupported":
+    "无法向此类服务器推送海报。",
+  "settings.overlays.refusal.pushFormatUnsupported":
+    "服务器不接受此图像格式的海报。",
+  "settings.overlays.refusal.pushImageTooLarge":
+    "海报缩小后仍然太大，无法推送。",
+  "settings.overlays.refusal.plexCollectionsUnavailable":
+    "此服务器上无法使用 Plex 合集。",
+  "settings.overlays.refusal.collectionListNotPublic":
+    "只有公开列表才能在 Plex 中显示为合集。",
+  "settings.overlays.refusal.collectionNotShown":
+    "请先将此列表在 Plex 中显示为合集。",
+  "settings.overlays.refusal.collectionProviderNotShown":
+    "此提供方没有在 Plex 中显示的列表。",
+  "settings.overlays.refusal.collectionColourInvalid":
+    "请使用 #rrggbb 格式的颜色。",
+  "settings.overlays.refusal.collectionTextTooLong": "标签最多 60 个字符。",
+  "settings.overlays.refusal.collectionLogoTooLarge": "徽标最大为 2 MB。",
+  "settings.overlays.refusal.collectionLogoUnsupported":
+    "徽标可以是 PNG、JPEG 或 WebP 图像。",
+  "settings.overlays.refusal.collectionLogoSourceUnknown":
+    "徽标必须来自提供方或上传的图像，或者不使用徽标。",
+  "settings.overlays.refusal.episodeFacetUnsupported":
+    "单集叠加层仅适用于剧集和动画媒体库。",
+  "settings.overlays.refusal.episodeStillFetchFailed":
+    "无法获取该集剧照。稍后会再次尝试。",
+  "settings.overlays.revertAll": "全部还原为原图",
+  "settings.overlays.revertConfirmTitle": "还原所有海报？",
+  "settings.overlays.revertConfirm":
+    "所有媒体库都会关闭叠加层，每张海报重新从原图提供。已绘制的叠加层会被删除；原图会保留。",
+  "settings.overlays.reverted": "已将 {{count}} 张海报还原为原图。",
+  "settings.overlays.librariesTitle": "媒体库",
+  "settings.overlays.library": "媒体库",
+  "settings.overlays.template": "模板",
+  "settings.overlays.enabled": "已启用",
+  "settings.overlays.enableFor": "{{library}} 的海报叠加层",
+  "settings.overlays.episodes": "单集",
+  "settings.overlays.episodesFor": "{{library}} 的单集叠加层",
+  "settings.overlays.enablePostersTitle": "开启海报叠加层？",
+  "settings.overlays.enablePostersConfirm":
+    "Scryer 会在数据文件夹中为 {{library}} 的每个影视条目保存一张绘制好的海报。请确认有足够空间。",
+  "settings.overlays.enableEpisodesTitle": "开启单集叠加层？",
+  "settings.overlays.enableEpisodesConfirm":
+    "Scryer 会在数据文件夹中为 {{library}} 中每个有文件的单集保存一张自己的图片，这可能占用大量磁盘空间。Scryer 会用自己复制的原始单集剧照替换媒体服务器上的单集图片。之后关闭此项时，恢复的是普通剧照，而不是之前存在的自定义标题卡。",
+  "settings.overlays.diskEstimatePosters":
+    "预计磁盘空间：{{size}}（{{count}} 个影视条目）",
+  "settings.overlays.diskEstimateEpisodes":
+    "预计磁盘空间：{{size}}（{{count}} 个有文件的单集）",
+  "settings.overlays.diskEstimateLoading": "正在估算磁盘空间…",
+  "settings.overlays.diskEstimateError": "无法估算磁盘空间。",
+  "settings.overlays.episodeStillsTitle": "单集剧照",
+  "settings.overlays.episodeStillsFailed":
+    "获取失败：{{count}}。最常见原因：{{reason}}",
+  "settings.overlays.episodeStillsNoFailures": "没有获取失败的剧照。",
+  "settings.overlays.episodeStillsCount": "统计单集",
+  "settings.overlays.episodeStillsCounting": "正在统计…",
+  "settings.overlays.episodeStillsCounts":
+    "有文件的单集：{{withFile}}。已保留剧照：{{ready}}。等待中：{{pending}}。",
+  "settings.overlays.episodeStillsLoadError": "无法加载单集剧照进度。",
+  "settings.overlays.episodeStillsCountError": "无法统计单集。",
+  "settings.overlays.turnOn": "开启",
+  "settings.overlays.countdownTitle": "删除倒计时",
+  "settings.overlays.templateCountdownHelp":
+    "显示在生命周期规则即将删除的作品上，除非模板本身已显示生命周期字段。",
+  "settings.overlays.countdownStyle.cornerRibbon": "右上角丝带",
+  "settings.overlays.countdownStyle.cornerRibbonLeft": "左上角丝带",
+  "settings.overlays.countdownStyle.flag": "旗帜",
+  "settings.overlays.countdownStyle.bookmark": "书签",
+  "settings.overlays.countdownStyle.badge": "徽章",
+  "settings.overlays.episodeCountdownStyle.band": "底部横条",
+  "settings.overlays.episodeCountdownStyle.cornerRibbonLeft": "左下角丝带",
+  "settings.overlays.renderingTitle": "绘制",
+  "settings.overlays.reconcileHours": "兜底检查（小时）",
+  "settings.overlays.reconcileHelp":
+    "检查只在夜间凌晨 3 点到上午 9 点之间进行。",
+  "settings.overlays.settingsSaved": "叠加层设置已保存。",
+  "settings.overlays.settingsInvalid": "请为两项设置都输入数字。",
+  "settings.overlays.templatesTitle": "模板",
+  "settings.overlays.newTemplate": "新建模板",
+  "settings.overlays.templateName": "名称",
+  "settings.overlays.templateNameRequired": "请为模板命名。",
+  "settings.overlays.templateSvg": "SVG",
+  "settings.overlays.templateFormatVersion": "模板格式版本 {{version}}",
+  "settings.overlays.templateFieldsTitle": "字段",
+  "settings.overlays.validate": "检查模板",
+  "settings.overlays.addBadge": "添加徽章",
+  "settings.overlays.badges": "徽章",
+  "settings.overlays.noBadges": "还没有徽章。请在上方添加。",
+  "settings.overlays.removeBadge": "移除徽章",
+  "settings.overlays.badgeKindResolution": "分辨率",
+  "settings.overlays.badgeKindHdr": "HDR",
+  "settings.overlays.badgeKindAudio": "声音",
+  "settings.overlays.badgeKindEdition": "版本",
+  "settings.overlays.badgeKindStatus": "剧集状态",
+  "settings.overlays.badgeKindRatings": "评分",
+  "settings.overlays.ratingSources": "来源",
+  "settings.overlays.ratingSourcesNone": "选择来源",
+  "settings.overlays.ratingsHelp":
+    "作品没有分数的来源，其图块会被省略，其余图块随之靠拢。",
+  "settings.overlays.ratingLayout": "徽标",
+  "settings.overlays.ratingLayoutAbove": "分数上方",
+  "settings.overlays.ratingLayoutBeside": "分数旁边",
+  "settings.overlays.stackDirection": "排列方向",
+  "settings.overlays.stackDown": "向下",
+  "settings.overlays.stackUp": "向上",
+  "settings.overlays.stackRight": "向右",
+  "settings.overlays.stackLeft": "向左",
+  "settings.overlays.stackGap": "间距",
+  "settings.overlays.textFit": "文字适配",
+  "settings.overlays.textFitOff": "固定大小",
+  "settings.overlays.textFitShrink": "缩小以适应",
+  "settings.overlays.textFitWrap": "换行，最多 {{lines}} 行",
+  "settings.overlays.formatLogos": "显示格式徽标",
+  "settings.overlays.badgeKindCodec": "视频编解码器",
+  "settings.overlays.badgeKindSource": "来源",
+  "settings.overlays.badgeKindCountdown": "删除倒计时",
+  "settings.overlays.countdownToday": "今天删除",
+  "settings.overlays.countdownTomorrow": "明天删除",
+  "settings.overlays.countdownInDays": "{{count}} 天后删除",
+  "settings.overlays.previewOn": "预览所用海报来自",
+  "settings.overlays.previewOnEpisodes": "预览所用单集来自",
+  "settings.overlays.previewEpisodePlaceholder":
+    "显示在占位图上。尚未存储媒体库中的单集图片。",
+  "settings.overlays.episodeTemplatesTitle": "单集模板",
+  "settings.overlays.defaultTemplateBadge": "默认",
+  "settings.overlays.newEpisodeTemplate": "新建单集模板",
+  "settings.overlays.episodeTemplate": "单集模板",
+  "settings.overlays.episodeTemplateFor": "{{library}} 的单集模板",
+  "settings.overlays.duplicateTemplate": "复制",
+  "settings.overlays.templateCopyName": "{{name}}（副本）",
+  "settings.overlays.deleteEpisodeTemplateConfirm":
+    "使用“{{name}}”的媒体库会改用默认单集模板，其单集图片将重新绘制。",
+  "settings.overlays.refusal.templateShapeMismatch":
+    "此模板用于另一种图片形状。海报请使用海报模板，单集请使用单集模板。",
+  "settings.overlays.refusal.templateDefaultUndeletable":
+    "默认模板无法删除。请改为编辑它或重新开始。",
+  "settings.overlays.refusal.libraryNotFound": "此媒体库已不存在。",
+  "settings.overlays.refusal.templateNotFound": "此模板已不存在。",
+  "settings.overlays.refusal.pushConnectionNotFound":
+    "此媒体服务器连接已不存在。",
+  "settings.overlays.refusal.collectionListNotFound": "此列表已不存在。",
+  "settings.overlays.previewOnMovies": "电影",
+  "settings.overlays.previewOnSeries": "剧集",
+  "settings.overlays.previewOnAnime": "动画",
+  "settings.overlays.previewShuffle": "随机",
+  "settings.overlays.previewLibraryPosterTitle":
+    "显示在您媒体库中的 {{title}} 上。",
+  "settings.overlays.previewCatalogPosterTitle":
+    "叠加显示在媒体库中 {{title}} 的小尺寸海报上；实际绘制会使用原尺寸海报。",
+  "settings.overlays.badgeKindCustom": "文字",
+  "settings.overlays.badgeText": "文字",
+  "settings.overlays.badgeTextHelp": "固定文字和字段占位符，例如 {{example}}。",
+  "settings.overlays.showWhen": "显示条件",
+  "settings.overlays.hideWhen": "隐藏条件",
+  "settings.overlays.conditionHelp":
+    "徽章会在“显示条件”中勾选的值上显示，但“隐藏条件”中勾选的值除外。",
+  "settings.overlays.conditionTextOnly":
+    "这些条件使用了下拉菜单无法显示的语法，因此以文本形式编辑：字段（有值）、字段=a|b 或 字段!=a|b，子句之间用 ; 分隔。",
+  "settings.overlays.conditionField": "显示于",
+  "settings.overlays.conditionFieldNone": "始终（无条件）",
+  "settings.overlays.conditionAll": "全部",
+  "settings.overlays.conditionNever": "从不",
+  "settings.overlays.editionValuesHelp":
+    "以逗号分隔的版本名称，例如 Director's Cut, Extended。将“显示条件”留空即可在所有版本上显示。隐藏优先。",
+  "settings.overlays.positionX": "X",
+  "settings.overlays.positionY": "Y",
+  "settings.overlays.width": "宽度",
+  "settings.overlays.height": "高度",
+  "settings.overlays.fontSize": "字号",
+  "settings.overlays.letterSpacing": "字间距",
+  "settings.overlays.cornerRadius": "圆角半径",
+  "settings.overlays.backgroundOpacity": "背景不透明度（%）",
+  "settings.overlays.textColor": "文字颜色",
+  "settings.overlays.backgroundColor": "背景颜色",
+  "settings.overlays.textAlign": "文字对齐",
+  "settings.overlays.alignLeft": "左",
+  "settings.overlays.alignCenter": "居中",
+  "settings.overlays.alignRight": "右",
+  "settings.overlays.editAsSvg": "以 SVG 编辑",
+  "settings.overlays.unsupportedTemplate":
+    "此模板使用了可视化编辑器无法显示的 SVG，因此只能在下方以 SVG 编辑。",
+  "settings.overlays.resetToShipped": "从随附的默认模板重新开始",
+  "settings.overlays.preview": "预览",
+  "settings.overlays.previewRendering": "正在绘制预览",
+  "settings.overlays.previewLibraryPoster": "显示在您媒体库中的一张海报上。",
+  "settings.overlays.previewPlaceholder":
+    "显示在占位图上：此类媒体库还没有已绘制的海报。",
+  "settings.overlays.previewError": "无法绘制预览。",
+  "settings.overlays.sampleTitle": "预览值",
+  "settings.overlays.sampleChannels": "声道",
+  "settings.overlays.sampleNone": "无",
+  "settings.overlays.sampleShowCountdown": "显示删除倒计时",
+  "settings.overlays.sampleEditionDefault": "导演剪辑版",
+  "settings.overlays.templateValid": "模板有效。",
+  "settings.overlays.deleteTemplateTitle": "删除模板？",
+  "settings.overlays.deleteTemplateConfirm":
+    "使用“{{name}}”的媒体库会改用默认海报模板，其海报将重建。",
+  "lists.plexCollection.heading": "Plex 合集",
+  "lists.plexCollection.toggle": "在 Plex 中将此列表显示为合集",
+  "lists.plexCollection.help":
+    "合集以列表名称命名。作品在列表中时会加入合集，离开列表时会被移出。您在 Plex 中自己创建的合集永远不会被更改。",
+  "lists.plexCollection.status":
+    "合集中有 {{pushed}} 个 Plex 条目，来自列表中的 {{titles}} 部作品。",
+  "lists.plexCollection.failed": "无法更新 {{count}} 个条目：{{error}}",
+  "lists.plexCollection.syncNow": "立即同步 Plex 合集",
+  "lists.plexCollection.syncQueued": "已开始同步 Plex 合集。",
+  "lists.plexCollection.saveFailed": "无法更改 Plex 合集设置。",
+  "lists.plexCollection.syncFailed": "无法开始同步 Plex 合集。",
+  "lists.plexCollection.sortTitle": "在 Plex 中按 {{sortTitle}} 排序",
+  "lists.plexCollection.order": "合集顺序",
+  "lists.plexCollection.orderTitle": "Plex 合集顺序",
+  "lists.plexCollection.orderHelp":
+    "每个提供方都有一段编号区间，从 !1000_ 到 !9000_，其列表在区间内排序。移动列表时它会留在所属提供方的区间内；移动提供方会移动其整个区间。在 Plex 中所做的更改会在下次此处顺序变化时被替换。",
+  "lists.plexCollection.orderEmpty": "还没有列表在 Plex 中显示为合集。",
+  "lists.plexCollection.moveUp": "上移",
+  "lists.plexCollection.moveDown": "下移",
+  "lists.plexCollection.moveFailed": "无法更改合集顺序。",
+  "settings.collectionPosters.title": "合集海报",
+  "settings.collectionPosters.list": "列表",
+  "settings.collectionPosters.poster": "海报",
+  "settings.collectionPosters.on": "开",
+  "settings.collectionPosters.off": "关",
+  "settings.collectionPosters.help":
+    "只有在此处更改设计时，Scryer 才会重新上传海报；在此之前，在 Plex 中改过的海报保持不动。",
+  "settings.collectionPosters.empty": "还没有列表在 Plex 中显示为合集。",
+  "settings.collectionPosters.enabled": "绘制此合集的海报",
+  "settings.collectionPosters.background": "背景",
+  "settings.collectionPosters.label": "标签",
+  "settings.collectionPosters.labelHelp": "留空则显示列表名称。",
+  "settings.collectionPosters.logoSource": "徽标",
+  "settings.collectionPosters.logoSource.provider": "提供方徽标",
+  "settings.collectionPosters.logoSource.custom": "我的图像",
+  "settings.collectionPosters.logoSource.none": "无",
+  "settings.collectionPosters.logoUpload": "上传图像",
+  "settings.collectionPosters.logoReplace": "替换图像",
+  "settings.collectionPosters.logoHelp":
+    "不超过 2 MB 的 PNG、JPEG 或 WebP，会缩放到标签上方。透明背景效果最好。",
+  "settings.collectionPosters.logoMissing":
+    "尚未上传图像：不超过 2 MB 的 PNG、JPEG 或 WebP。在此之前不会绘制徽标。",
+  "settings.collectionPosters.logoTooLarge": "该图像超过 2 MB。",
+  "settings.collectionPosters.logoUploaded": "图像已上传；保存海报即可使用。",
+  "settings.collectionPosters.logoUploadFailed": "无法上传图像。",
+  "settings.collectionPosters.noLogo": "Scryer 没有此提供方的徽标。",
+  "settings.collectionPosters.resetColour": "提供方颜色",
+  "settings.collectionPosters.save": "保存海报",
+  "settings.collectionPosters.saved":
+    "海报已保存；会在下次合集同步时到达 Plex。",
+  "settings.collectionPosters.saveFailed": "无法保存海报。",
+  "settings.collectionPosters.previewAlt": "{{name}} 的海报预览",
+  "filterBuilder.matchAria": "评分条件的组合方式",
+  "filterBuilder.matchAll": "全部",
+  "filterBuilder.matchAny": "任一",
+  "filterBuilder.exclude": "排除",
+  "filterBuilder.not": "不含",
+  "filterBuilder.search": "搜索...",
+  "filterBuilder.any": "不限",
+  "filterBuilder.excludeAria": "排除{{label}}",
+  "filterBuilder.nothingExcluded": "未排除任何项",
+  "filterBuilder.chipInclude": "点击以包含",
+  "filterBuilder.chipIncluded": "已包含；点击以排除",
+  "filterBuilder.chipExcluded": "已排除；点击以清除",
+  "filterBuilder.legendInclude": "包含",
+  "filterBuilder.legendExclude": "排除",
+  "filterBuilder.legendCycle": "再次点击可切换",
+  "filterBuilder.removeCondition": "移除条件",
+  "filterBuilder.atLeast": "至少",
+  "filterBuilder.atMost": "至多",
+  "filterBuilder.exactly": "正好",
+  "filterBuilder.between": "介于",
+  "filterBuilder.inNext": "未来",
+  "filterBuilder.inLast": "过去",
+  "filterBuilder.notInNext": "不在未来",
+  "filterBuilder.notInLast": "不在过去",
+  "filterBuilder.before": "早于",
+  "filterBuilder.after": "晚于",
+  "filterBuilder.contains": "包含",
+  "filterBuilder.doesNotContain": "不包含",
+  "filterBuilder.startsWith": "开头是",
+  "filterBuilder.doesNotStartWith": "开头不是",
+  "filterBuilder.endsWith": "结尾是",
+  "filterBuilder.doesNotEndWith": "结尾不是",
+  "filterBuilder.is": "是",
+  "filterBuilder.isNot": "不是",
+  "filterBuilder.operatorAria": "比较方式",
+  "filterBuilder.fieldAria": "字段",
+  "filterBuilder.value": "值",
+  "filterBuilder.maximum": "上限",
+  "filterBuilder.to": "至",
+  "filterBuilder.and": "和",
+  "filterBuilder.days": "天",
+  "filterBuilder.dayCount": "天数",
+  "filterBuilder.date": "日期",
+  "filterBuilder.endDate": "结束日期",
+  "filterBuilder.minimumVotes": "添加最低票数",
+  "filterBuilder.minimumVotesAria": "最低票数",
+  "filterBuilder.votesSuffix": "票及以上",
+  "filterBuilder.removeMinimumVotes": "移除最低票数",
+  "filterBuilder.unitMinutes": "分钟",
+  "filterBuilder.yes": "是",
+  "filterBuilder.no": "否",
+  "title.catalogFilters.sectionRatings": "评分",
+  "title.catalogFilters.ratingSource": "评分来源",
+  "title.catalogFilters.addRating": "添加评分",
+  "title.catalogFilters.hideUnrated": "隐藏没有这些评分的作品",
+  "title.catalogFilters.legacyMinimumRating": "最低评分 {{value}}",
+  "title.catalogFilters.sectionAbout": "作品信息",
+  "title.catalogFilters.originalLanguage": "原始语言",
+  "title.catalogFilters.country": "国家/地区",
+  "title.catalogFilters.studio": "制片公司",
+  "title.catalogFilters.network": "播出平台",
+  "title.catalogFilters.ageRating": "分级",
+  "title.catalogFilters.sectionDates": "日期",
+  "title.catalogFilters.addDate": "添加日期",
+  "title.catalogFilters.dateRelease": "发行",
+  "title.catalogFilters.dateDigitalRelease": "数字发行",
+  "title.catalogFilters.dateFirstAired": "首播",
+  "title.catalogFilters.dateEpisodeAired": "剧集播出",
+  "title.catalogFilters.dateAdded": "添加时间",
+  "title.catalogFilters.sectionFiles": "文件",
+  "title.catalogFilters.resolution": "分辨率",
+  "title.catalogFilters.hdrFormat": "HDR 格式",
+  "title.catalogFilters.audioCodec": "音频编解码器",
+  "title.catalogFilters.sectionLibrary": "我的媒体库",
+  "title.catalogFilters.qualityProfile": "质量配置",
+  "title.catalogFilters.minimumAvailability": "最低可用状态",
+  "title.catalogFilters.seasonsMonitored": "已监控的季",
+  "title.catalogFilters.episodesMonitored": "已监控的剧集",
+  "title.catalogFilters.monitoredAll": "全部",
+  "title.catalogFilters.monitoredSome": "部分",
+  "title.catalogFilters.monitoredNone": "无",
+  "title.catalogFilters.hasMissingSeason": "缺少某季",
+  "title.catalogFilters.releaseGroup": "发布组",
+  "title.catalogFilters.sectionNumbers": "大小与数量",
+  "title.catalogFilters.addNumber": "添加大小或数量",
+  "title.catalogFilters.sizeOnDisk": "磁盘占用",
+  "title.catalogFilters.averageEpisodeSize": "平均单集大小",
+  "title.catalogFilters.seasonCount": "季数",
+  "title.catalogFilters.episodeProgress": "磁盘上的剧集",
+  "title.catalogFilters.runtime": "时长",
+  "title.catalogFilters.sectionText": "文本",
+  "title.catalogFilters.addText": "添加文本",
+  "title.catalogFilters.textTitle": "标题",
+  "title.catalogFilters.textPath": "路径",
+  "title.catalogFilters.textFileName": "文件名",
+  "savedFilters.mine": "我保存的筛选",
+  "savedFilters.manage": "管理",
+  "savedFilters.loadFailed": "无法加载已保存的筛选。",
+  "savedFilters.none": "不使用已保存的筛选",
+  "savedFilters.defaultMarker": "默认",
+  "savedFilters.save": "保存筛选",
+  "savedFilters.saveTitle": "保存这些筛选",
+  "savedFilters.saveHint":
+    "已保存的筛选只有你能看到，在你登录的任何设备上都可使用。",
+  "savedFilters.namePlaceholder": "筛选名称",
+  "savedFilters.openWithThis": "打开此目录时使用这些筛选",
+  "savedFilters.keepView": "保留当前视图和排序",
+  "savedFilters.unsaved": "这些筛选有未保存的更改。",
+  "savedFilters.update": "更新",
+  "savedFilters.saveAsNew": "另存为新筛选",
+  "savedFilters.revert": "还原",
+  "savedFilters.saveFailed": "无法保存筛选。",
+  "savedFilters.title": "已保存的筛选",
+  "savedFilters.description":
+    "你在任意页面保存的筛选。每个筛选都可用于能使用其条件的所有页面。只有你能看到。",
+  "savedFilters.restoreLast": "目录没有默认筛选时，使用我上次的筛选和排序打开",
+  "savedFilters.restoreFailed": "无法保存此设置。",
+  "savedFilters.conditionCount": "条件：{{count}}",
+  "savedFilters.noConditions": "无条件",
+  "savedFilters.keepsView": "保留视图和排序",
+  "savedFilters.rename": "重命名",
+  "savedFilters.renameAria": "已保存筛选的名称",
+  "savedFilters.confirmDelete": "删除筛选",
+  "savedFilters.defaultFailed": "无法更改默认筛选。",
+  "savedFilters.deleteFailed": "无法删除筛选。",
+  "savedFilters.empty": "你还没有保存的筛选。可在任意页面的筛选面板中保存。",
+  "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
+    "此筛选的条件或值超过了单个筛选允许的数量。",
+  "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG": "筛选值过长。",
+  "error.reason.INTERFACE_FILTER_RATING_SOURCE_UNKNOWN":
+    "请从列表中选择评分来源。",
+  "error.reason.INTERFACE_FILTER_CONDITION_RANGE_INVALID":
+    "请检查此筛选中的数字：每项都需要填写，不能为负数，范围必须从小到大。",
+  "error.reason.INTERFACE_FILTER_DATE_INVALID":
+    "请检查此筛选中的日期：每项都需要有效的日期或天数，范围必须从早到晚。",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_REQUIRED":
+    "请输入已保存筛选的名称。",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TOO_LONG": "已保存筛选的名称过长。",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TAKEN": "此处已有同名的已保存筛选。",
+  "error.reason.SETTINGS_SAVED_FILTER_LIMIT_REACHED":
+    "此处已保存的筛选已达上限。请删除一个后再保存。",
+  "error.reason.SETTINGS_SAVED_FILTER_NOT_FOUND": "该已保存筛选已不存在。",
+  "error.reason.SETTINGS_SAVED_FILTER_TOO_LARGE": "此筛选过大，无法保存。",
+  "error.reason.SETTINGS_SAVED_FILTER_INVALID": "此筛选内容无效，无法保存。",
+  "filterBuilder.listIncomplete": "此列表不完整：仅显示前 2,000 个值。",
+  "title.catalogFilters.unknownProfile": "未知配置文件",
+  "savedFilters.unreadable": "由较新版本的 Scryer 保存，无法在此应用。",
+  "discovery.originalTitle": "原始标题",
+  "savedFilters.openDiscoverWithThis": "打开探索时使用这些筛选",
+  "pageFilters.button": "过滤器",
+  "pageFilters.clearAll": "全部清除",
+  "pageFilters.sectionItem": "项目",
+  "pageFilters.itemType": "项目类型",
+  "pageFilters.itemMovie": "电影",
+  "pageFilters.itemEpisode": "单集",
+  "pageFilters.itemSpecial": "特别篇",
+  "pageFilters.sectionEntry": "条目",
+  "pageFilters.entryKind": "条目类型",
+  "pageFilters.kindSeriesPremiere": "系列首播",
+  "pageFilters.kindSeasonPremiere": "季首播",
+  "pageFilters.kindSeasonFinale": "季终集",
+  "pageFilters.kindSpecial": "特别篇",
+  "pageFilters.episodeTitle": "集标题",
+  "pageFilters.sectionEvent": "事件",
+  "pageFilters.startedBy": "发起者",
+  "pageFilters.actorUser": "用户",
+  "pageFilters.actorAnonymous": "匿名",
+  "pageFilters.actorSystem": "系统",
+  "pageFilters.eventTime": "事件时间",
+  "pageFilters.addEventTime": "添加事件时间",
+  "savedFilters.openPageWithThis": "打开此页面时使用这些筛选",
+  "savedFilters.notApplicable": "此筛选只涵盖你在这里看不到的媒体类型。",
+  "error.reason.INTERFACE_FILTER_BLANK": "筛选项目不能是空白。",
+  "title.catalogFilters.minimumAge": "最低年龄",
+  "title.catalogFilters.certificationLevel": "分级等级",
+  "unit.years": "岁",
+  "filterBuilder.choose": "选择",
+  "savedFilters.skippedHere": "此处不适用的条件：{{count}}",
+  "savedFilters.savedOn": "保存于{{page}}",
+  "savedFilters.defaultFor": "默认用于：",
+  "error.reason.IMPORT_DISC_TITLE_UNCLEAR":
+    "光盘没有说明哪个标题是正片。请在手动导入中检查。",
+  "error.reason.IMPORT_DISC_STREAMS_UNCLEAR":
+    "正片的音轨和字幕轨在光盘的各个部分并不相同，或者其中一条无法保留。请在手动导入中检查。",
+  "error.reason.IMPORT_DISC_SCRAMBLED": "光盘仍受复制保护，因此无法读取。",
+  "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE":
+    "光盘的索引或其中一个播放列表缺失或无法读取。",
+  "error.reason.IMPORT_DISC_MULTI_ANGLE":
+    "此光盘上的正片有多个摄像机角度。请在手动导入中检查。",
+  "error.reason.IMPORT_DISC_BDJ_UNRESOLVED":
+    "此光盘通过 Java 程序启动标题，因此无法自动找到正片。请在手动导入中检查。",
+  "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
+    "此光盘上仅有的长标题会停在静止画面或等待输入。",
+  "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
+    "此光盘不是 Blu-ray。只有 Blu-ray 光盘可以转换为电影文件。",
+  "error.reason.IMPORT_DISC_REMUX_QUEUED":
+    "正在将光盘转换为影片文件。完成后导入将继续。",
+  "error.reason.IMPORT_DISC_REMUX_ENDED":
+    "光盘未能转换为影片文件：复制在完成前就结束了。请在手动导入中检查，重新复制或选择其他标题。",
+  "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
+    "该标题的质量配置没有转码配置，因此无法将光盘转换为影片文件。请在质量配置中选择一个，或在手动导入中检查。",
+  "error.reason.IMPORT_DISC_TRANSCODING_DISABLED":
+    "此下载是光盘文件夹，而此服务器已关闭转码，因此无法将其转换为影片文件。下载会保留以供检查。",
+  "error.reason.IMPORT_DISC_SEAM_UNALIGNED":
+    "此光盘正片的某个部分无法从其片段中干净地切出。请在手动导入中检查。",
+  "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE":
+    "此光盘的正片分成的片段数量超过了 Scryer 能作为一个来源读取的上限。请在手动导入中检查。",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR":
+    "此光盘的正片带有杜比视界，但 Scryer 无法判断它由哪个流承载，因此未复制光盘。请在手动导入中检查。",
+  "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX":
+    "此光盘的正片带有杜比视界，而此标题的转码配置会导致其丢失：它只转换音频，或以无法保留杜比视界的设置编码视频。请选择使用 SVT-AV1 或 libaom 编码 10 位 AV1、或使用 x265 编码 10 位 HEVC 的转码配置，或只复制的转码配置，或在手动导入中检查。",
+  "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED":
+    "此下载的另一个标题已在为本次导入转换为影片文件。此选择未被使用：请等待该转换完成或将其取消，然后重新选择。",
+  "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED":
+    "此下载的光盘已将一个电影文件放入媒体库，因此不会再从中复制其他标题。媒体库中的文件会保留。",
+  "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD":
+    "此下载已将这部电影放入媒体库，因此未再次导入从其光盘复制的标题。媒体库中的文件已保留。",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "此作品没有该质量配置文件，或该质量配置文件已对此作品关闭。",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "该文件的目标位置已为此作品的另一个质量配置文件保留，因此此下载将等待手动导入。",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "将被替换的媒体库文件为此作品的另一个质量配置文件保留，因此保持原样。",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "这属于此作品的另一个质量配置文件。请重新加载页面后重试。",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "该待寻项目属于另一个作品。请重新加载页面后重试。",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "无法移除此质量配置文件，因为某个媒体库在其主质量配置文件之外添加了它，或某个作品为它保留了文件。",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "此搜索无法选择质量配置文件。请改用手动搜索。",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "重命名模板把 {quality_profile} 或包含它的选用分组紧接在点号之后。请改为在它前面加空格或短横线。",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "此媒体库添加了质量配置文件，因此其重命名模板必须包含 {quality_profile}。请将该标记加入模板，然后再次保存。",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "这些文件属于此作品的不同质量配置文件，因此无法在其中选出一个主要文件。",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "此合并会带入目标作品的媒体库未添加的质量配置文件的文件。请先将该质量配置文件添加到目标媒体库。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "磁盘上已有另一个文件使用了此文件在该质量配置文件下会得到的名称。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "移动过程中文件发生了变化，因此没有移动任何内容。请重试。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "此作品没有该质量配置文件，或该质量配置文件已对此作品关闭。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "重命名文件失败。文件保持原样。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "无法为该质量配置文件下的此文件规划名称。请检查媒体库的重命名模板。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "此文件已属于该质量配置文件。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "该质量配置文件将文件存放在另一个根文件夹中，目前尚不支持将文件移动到那里。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "此文件与另一部作品的关联电影共用，因此无法移动到另一个质量配置文件。",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "此媒体库已添加该质量配置文件。",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "找不到该质量配置文件。请刷新页面后重试。",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND": "找不到媒体库。",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "无法在此更改主质量配置文件。",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "替换文件所属的质量配置文件与它要替换的文件不同。",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "这已经是媒体库的主质量配置文件。请选择其他配置文件。",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "每个质量配置文件的文件都位于作品的文件夹中，因此重命名模板必须包含 {quality_profile} 才能让它们各有名称。请将该标记加入模板，然后重试。",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "将质量配置文件的文件存放在另一个根文件夹中的功能尚不可用。",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "找不到作品。",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "此作品的媒体库未添加该质量配置文件。",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "此作品使用其他质量配置文件代替该质量配置文件。",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "一次选择的作品过多，无法同时更改。请减少所选作品后重试。",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "该质量配置文件未添加到此作品的媒体库。请刷新页面后重试。",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE": "该质量配置文件已不存在。",
+  "qualityProfiles.addedFallback": "附加质量配置文件",
+  "qualityProfiles.mainFallback": "主质量配置文件",
+  "qualityProfiles.wanted": "想要",
+  "qualityProfiles.noFileYet": "尚无文件。",
+  "qualityProfiles.moveAction": "移动到另一个质量配置文件",
+  "qualityProfiles.import.asDownloaded": "按下载内容",
+  "qualityProfiles.import.fileLabel": "{{file}} 的质量配置文件",
+  "qualityProfiles.library.addLabel": "添加质量配置文件",
+  "qualityProfiles.library.empty":
+    "没有附加质量配置文件。作品只保留主质量配置文件的文件。",
+  "qualityProfiles.library.heading": "附加质量配置文件",
+  "qualityProfiles.library.help":
+    "此媒体库中的作品还会为这里添加的每个质量配置文件各保留一个文件，与主文件一起放在作品的文件夹中。重命名模板必须包含 {quality_profile}。",
+  "qualityProfiles.library.openRenaming": "打开重命名模板",
+  "qualityProfiles.library.loadFailed": "无法加载附加质量配置文件。",
+  "qualityProfiles.library.profileLabel": "质量配置文件",
+  "qualityProfiles.library.remove": "移除 {{name}}",
+  "qualityProfiles.library.removeDescription":
+    "作品将停止搜索 {{name}}。它的待寻项目和待处理版本会被取消，仍在进行的下载会等待手动导入。已为它保留的文件仍留在磁盘上；不会删除任何内容。以后再次添加它时，这些文件不会重新归入它。",
+  "qualityProfiles.library.removeTitle": "要移除此质量配置文件吗？",
+  "qualityProfiles.library.saveFailed": "无法保存附加质量配置文件。",
+  "qualityProfiles.merge.blockedHeading":
+    "这些文件属于目标作品的媒体库未添加的质量配置文件：",
+  "qualityProfiles.merge.planItemBlocked":
+    "属于目标作品的媒体库未添加的质量配置文件。",
+  "qualityProfiles.merge.unnamedFile": "未命名文件",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "该质量配置文件已有主要文件，因此此文件作为附加文件保留。",
+  "qualityProfiles.move.confirm": "移动",
+  "qualityProfiles.move.description":
+    "选择 {{file}} 所属的质量配置文件。文件会相应重命名。",
+  "qualityProfiles.move.destination": "质量配置文件",
+  "qualityProfiles.move.done": "{{file}} 现在属于 {{name}}。",
+  "qualityProfiles.move.failed": "无法移动文件。",
+  "qualityProfiles.move.leftPrimary": "{{name}} 现在没有主要文件。",
+  "qualityProfiles.move.nothingDeleted":
+    "不会删除任何内容。只会更改此文件的质量配置文件和名称。",
+  "qualityProfiles.move.title": "移动到另一个质量配置文件",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "此作品没有质量配置文件 {{name}}，或该质量配置文件已对此作品关闭。",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "此作品没有质量配置文件 {{name}}，或该质量配置文件已对此作品关闭。",
+  "qualityProfiles.search.label": "要搜索的质量配置文件",
+  "qualityProfiles.title.heading": "质量配置文件",
+  "qualityProfiles.title.help":
+    "选择此作品为哪些已添加的质量配置文件保留文件。主质量配置文件始终适用。",
+  "qualityProfiles.title.keepFiles": "为 {{name}} 保留文件",
+  "qualityProfiles.title.offConfirm": "停止保留",
+  "qualityProfiles.title.offDescription":
+    "此作品将停止搜索 {{name}}。此作品针对它的待寻项目和待处理版本会被取消，仍在进行的下载会等待手动导入。已为它保留的文件仍留在磁盘上；不会删除任何内容。",
+  "qualityProfiles.title.offTitle": "停止为 {{name}} 保留文件？",
+  "qualityProfiles.title.ownChoice": "已为此作品设置",
+  "qualityProfiles.title.saveFailed": "无法保存质量配置文件选择。",
+  "qualityProfiles.title.useLibrary": "使用媒体库设置",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "无法读取此作品的质量配置文件名称，因此其文件保留当前名称。",
+  "settings.renameFunctionQualityProfileTitle": "质量配置文件",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} 是文件所属的已添加质量配置文件的名称，主配置文件为空，因此该分组不会出现在主文件名中。带有附加质量配置文件的媒体库需要此标记。",
+  "settings.renameTokenQualityProfile": "质量配置文件（仅限附加配置文件）",
+  "wanted.decision.heldForOtherProfile": "为另一个质量配置文件保留",
+  "notifications.title": "通知",
+  "notifications.titleWithCount": "通知（{{count}}）",
+  "notifications.empty": "暂无内容",
+  "notifications.emptyHint": "已关闭的消息和转到后台的任务会显示在这里。",
+  "notifications.background": "后台运行中",
+  "notifications.recent": "最近",
+  "notifications.clearAll": "全部清除",
+  "transcoding.title": "转码",
+  "transcoding.disabledByEnvironment":
+    "此服务器的托管方已通过 {{variable}} 关闭转码，无法在 Scryer 中开启。",
+  "transcoding.refusal.disabledByEnvironment": "此服务器的托管方已关闭转码。",
+  "transcoding.tab.settings": "设置",
+  "transcoding.tab.profiles": "配置",
+  "transcoding.localWorker.machineName": "本机",
+  "transcoding.localWorker.heading": "本机的工作节点",
+  "transcoding.localWorker.notStarted": "尚未启动",
+  "transcoding.localWorker.restartingAt": "将于 {{time}} 重新启动。",
+  "transcoding.localWorker.exit.ended": "已停止。",
+  "transcoding.localWorker.exit.usage":
+    "已停止：它拒绝了 Scryer 启动它时使用的参数。",
+  "transcoding.localWorker.exit.stateUnusable":
+    "已停止：无法使用其状态文件夹。",
+  "transcoding.localWorker.exit.scratchUnusable":
+    "已停止：无法使用其临时文件夹。",
+  "transcoding.localWorker.exit.scratchLocked":
+    "已停止：另一个工作节点进程正在使用其临时文件夹。",
+  "transcoding.localWorker.exit.failed": "出错后已停止。详情见 Scryer 日志。",
+  "transcoding.localWorker.exit.killed": "被强行停止。详情见 Scryer 日志。",
+  "transcoding.localWorker.exit.startFailed": "无法启动。详情见 Scryer 日志。",
+  "transcoding.managedFfmpeg.title": "Scryer 的 ffmpeg",
+  "transcoding.managedFfmpeg.help":
+    "Scryer 可以下载自己的 ffmpeg 构建，在这台机器上执行转码。只会安装 Scryer 已签名的 ffmpeg 版本，且每个版本在使用前都会经过验证。",
+  "transcoding.managedFfmpeg.unavailable": "此平台没有 Scryer 的 ffmpeg 构建。",
+  "transcoding.managedFfmpeg.notInstalled": "未安装。",
+  "transcoding.managedFfmpeg.installed": "已安装：{{version}}",
+  "transcoding.managedFfmpeg.updateAvailable": "版本 {{version}} 可用。",
+  "transcoding.managedFfmpeg.upToDate": "已是最新。",
+  "transcoding.managedFfmpeg.lastChecked": "上次检查：{{time}}。",
+  "transcoding.managedFfmpeg.check": "检查更新",
+  "transcoding.managedFfmpeg.install": "安装 ffmpeg {{version}}",
+  "transcoding.managedFfmpeg.update": "升级到 {{version}}",
+  "transcoding.managedFfmpeg.installStarted": "正在后台安装 Scryer 的 ffmpeg。",
+  "transcoding.managedFfmpeg.updateStarted": "正在后台更新 Scryer 的 ffmpeg。",
+  "transcoding.managedFfmpeg.phase.verifying": "正在验证版本 {{version}}…",
+  "transcoding.managedFfmpeg.phase.downloading":
+    "正在下载 {{version}}：{{downloaded}} / {{total}}",
+  "transcoding.managedFfmpeg.phase.unpacking": "正在解压 {{version}}…",
+  "transcoding.managedFfmpeg.lastFailure":
+    "上次尝试失败（{{time}}）：{{reason}}",
+  "transcoding.managedFfmpeg.autoUpdate": "自动更新",
+  "transcoding.managedFfmpeg.autoUpdateHelp":
+    "Scryer 的 ffmpeg 发布新版本后自动安装。在新构建通过验证之前，继续使用已安装的构建。",
+  "transcoding.managedFfmpeg.enabled": "在这台机器上转码",
+  "transcoding.managedFfmpeg.enabledHelp":
+    "让 Scryer 的 ffmpeg 在这台机器上承接转码任务。默认关闭。",
+  "transcoding.managedFfmpeg.enabledHelpNotInstalled":
+    "安装后，让 Scryer 的 ffmpeg 在这台机器上承接转码任务。安装本身不会开启此项。",
+  "transcoding.refusal.managedFfmpegHostTooSmall":
+    "这台机器是小型主机，因此只在远程工作节点和 SSH 主机上转码。",
+  "transcoding.refusal.managedFfmpegNotInstalled": "未安装 Scryer 的 ffmpeg。",
+  "transcoding.refusal.managedFfmpegPlatformUnsupported":
+    "此平台没有 Scryer 的 ffmpeg 构建。",
+  "transcoding.refusal.managedFfmpegInstallInProgress":
+    "Scryer 的 ffmpeg 正在安装或更新。",
+  "transcoding.refusal.managedFfmpegAlreadyInstalled":
+    "Scryer 的 ffmpeg 已安装。请通过更新来更换。",
+  "transcoding.refusal.managedFfmpegNoUpdate":
+    "没有已知的更新版本的 Scryer ffmpeg。",
+  "transcoding.refusal.managedFfmpegReleaseUnreachable":
+    "无法下载 ffmpeg 版本。请稍后再试。",
+  "transcoding.refusal.managedFfmpegSignatureInvalid":
+    "无法验证 ffmpeg 版本的签名，因此未安装任何内容。",
+  "transcoding.refusal.managedFfmpegManifestInvalid":
+    "Scryer 无法读取 ffmpeg 版本的清单，因此未安装任何内容。",
+  "transcoding.refusal.managedFfmpegArchiveMismatch":
+    "下载的 ffmpeg 压缩包与其版本不符，因此未安装任何内容。",
+  "transcoding.refusal.managedFfmpegArchiveUnsafe":
+    "ffmpeg 压缩包含有不安全的条目，因此未安装任何内容。",
+  "transcoding.refusal.managedFfmpegBinaryMismatch":
+    "压缩包中的 ffmpeg 与其版本不符，因此未安装任何内容。",
+  "transcoding.refusal.managedFfmpegWriteFailed":
+    "无法在本机保存 Scryer 的 ffmpeg。",
+  "transcoding.refusal.managedFfmpegVerificationNotCompiled":
+    "此 Scryer 构建无法验证 ffmpeg 版本，因此不会安装任何版本。",
+  "transcoding.managedFfmpeg.binaryMissing":
+    "此版本的二进制文件缺失。重新安装后即可再次使用 Scryer 的 ffmpeg。",
+  "transcoding.managedFfmpeg.reinstall": "重新安装 {{version}}",
+  "transcoding.refusal.managedFfmpegGlibcTooOld":
+    "此 Scryer 的 ffmpeg 构建需要 glibc {{required}} 或更高版本，而本机的 glibc 为 {{host}}，因此未安装任何内容。",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRun":
+    "Scryer 的 ffmpeg {{version}} 已下载，但无法运行，因此未安装。",
+  "transcoding.refusal.managedFfmpegNewBinaryDidNotRunKept":
+    "Scryer 的 ffmpeg {{version}} 已下载，但无法运行，因此未启用。继续使用 {{kept}}。",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOld":
+    "Scryer 的 ffmpeg {{version}} 已下载，但报告的版本低于 Scryer 所需，因此未安装。",
+  "transcoding.refusal.managedFfmpegNewBinaryTooOldKept":
+    "Scryer 的 ffmpeg {{version}} 已下载，但报告的版本低于 Scryer 所需，因此未启用。继续使用 {{kept}}。",
+  "transcoding.refusal.managedFfmpegInstallFailed":
+    "无法安装 Scryer 的 ffmpeg。详细信息请查看服务器日志。",
+  "transcoding.settings.addWindow": "添加时段",
+  "transcoding.settings.allowedAlways": "现在可以运行转码。",
+  "transcoding.settings.allowedUntil": "现在可以运行转码，直到 {{time}}。",
+  "transcoding.settings.blockedOutsideWindow": "现在不在转码时间表内。",
+  "transcoding.settings.blockedPaused": "转码已暂停。",
+  "transcoding.settings.blockedUntil": "在 {{time}} 之前不在转码时间表内。",
+  "transcoding.settings.noWindows": "没有时段：转码可以随时运行。",
+  "transcoding.settings.paused": "暂停转码",
+  "transcoding.settings.pausedHelp":
+    "正在进行的编码会暂停，排队的编码会等待，直到你关闭此项。",
+  "transcoding.settings.removeWindow": "移除时段",
+  "transcoding.settings.saved": "转码设置已保存。",
+  "transcoding.settings.schedule": "时间表",
+  "transcoding.settings.scheduleHelp":
+    "转码只在这些时段内运行，按此实例的本地时间计算。",
+  "transcoding.settings.windowEnd": "结束",
+  "transcoding.settings.windowHelp":
+    "结束时间不晚于开始时间的时段会跨过午夜；开始和结束相同表示从开始起整整 24 小时。",
+  "transcoding.settings.windowStart": "开始",
+  "transcoding.settings.windowStartFor": "时段 {{number}} 的开始",
+  "transcoding.settings.windowEndFor": "时段 {{number}} 的结束",
+  "transcoding.detailsFor": "{{name}} 的详细信息",
+  "transcoding.profile.audio": "音频",
+  "transcoding.profile.audioCopied": "音频按原样复制。",
+  "transcoding.profile.deleteHelp": "将删除此转码配置。此操作无法撤销。",
+  "transcoding.profile.deleteTitle": "删除 {{name}}？",
+  "transcoding.profile.empty": "还没有转码配置。",
+  "transcoding.profile.reportedBy": "报告者：{{machines}}。",
+  "transcoding.profile.noToneMappingMachine":
+    "尚无机器报告能将 HDR 转换为 SDR；HDR 源会等待，直到有机器可以转换。",
+  "transcoding.profile.new": "新建配置",
+  "transcoding.profile.saved": "转码配置已保存。",
+  "transcoding.profile.video": "视频",
+  "transcoding.profile.videoCopied": "视频按原样复制。",
+  "transcoding.profile.title": "转码配置",
+  "transcoding.profile.editTitle": "编辑转码配置",
+  "transcoding.profile.usedBy": "使用者",
+  "transcoding.profile.rules": "规则：",
+  "transcoding.profile.notUsed": "未使用",
+  "transcoding.profile.copiedUnchanged": "原样复制",
+  "transcoding.profile.customArguments": "自定义参数",
+  "transcoding.profile.qualityValue": "质量 {{value}}",
+  "transcoding.profile.nothingEncoded":
+    "视频和音频都已关闭，此配置不会做任何改变。要原样复制光盘，请选择重新封装。",
+  "transcoding.profile.kind.ENCODE": "编码",
+  "transcoding.profile.kind.REMUX": "重新封装",
+  "transcoding.profile.kindHelp.ENCODE": "重新编码视频、音频或两者。",
+  "transcoding.profile.kindHelp.REMUX":
+    "将蓝光光盘复制为一个 MKV 文件。不会重新编码，其他文件保持不动。",
+  "transcoding.profile.videoOffHelp": "关闭时视频原样复制。",
+  "transcoding.profile.audioOffHelp": "关闭时每条音轨原样复制。",
+  "transcoding.profile.appliesTo": "适用于",
+  "transcoding.profile.blurayDiscs": "蓝光光盘",
+  "transcoding.profile.remuxDiscs": "复制为一个 MKV",
+  "transcoding.profile.otherFiles": "其他所有文件",
+  "transcoding.profile.otherFilesLeft": "保持原样",
+  "transcoding.profile.discFirst": "首先",
+  "transcoding.profile.discFirstValue": "主标题复制为一个 MKV",
+  "transcoding.profile.discThen": "然后",
+  "transcoding.profile.discThenEncode": "按上面的设置编码",
+  "transcoding.profile.discThenRemux": "保持复制时的样子，使用原始编解码器",
+  "transcoding.profile.discLpcm": "LPCM 音频",
+  "transcoding.profile.discLpcmValue": "存储为 FLAC",
+  "transcoding.field.output": "输出",
+  "transcoding.hardware.setByArguments": "由视频参数决定",
+  "transcoding.help.hardware":
+    "优先使用 GPU 会在 GPU 上编码，没有 GPU 能接手任务时改用 CPU。必须使用 GPU 只在 GPU 上编码。",
+  "transcoding.expert.videoArguments": "视频参数",
+  "transcoding.expert.audioArguments": "音频参数",
+  "transcoding.expert.commandLine": "命令行",
+  "transcoding.expert.test": "测试",
+  "transcoding.expert.testMachine": "测试机器",
+  "transcoding.expert.scryerFfmpeg": "Scryer 的 ffmpeg",
+  "transcoding.expert.noTestMachine":
+    "没有可用于测试的机器。请开启 Scryer 的 ffmpeg、添加 SSH 主机或连接工作节点。",
+  "transcoding.expert.testPassed":
+    "在 {{machine}} 上通过：{{seconds}} 秒处理 {{frames}} 帧",
+  "transcoding.expert.testFailed": "在 {{machine}} 上失败",
+  "transcoding.refusal.testNothingToTest": "请添加要测试的视频或音频参数。",
+  "transcoding.refusal.testMachineNotFound": "该工作节点已不存在。",
+  "transcoding.refusal.testMachineNotConnected": "该工作节点未连接。",
+  "transcoding.refusal.testMachineTooOld":
+    "该工作节点的版本无法运行测试。请更新后再测试参数。",
+  "transcoding.refusal.testMachineBusy":
+    "该机器正在运行转码任务。请在任务完成后重试。",
+  "transcoding.refusal.testMachineTesting": "该机器已在运行另一项测试。",
+  "transcoding.refusal.testConnectionLost": "测试完成前工作节点已断开连接。",
+  "transcoding.refusal.testNoAnswer": "工作节点未报告测试的结束情况。",
+  "transcoding.refusal.testMachineUnable":
+    "工作节点无法运行测试：其 ffmpeg 或临时文件夹不可用。",
+  "transcoding.refusal.testTimedOut": "测试未在时间限制内完成。",
+  "transcoding.compare.action": "测试并目视检查",
+  "transcoding.compare.title": "与源文件比较",
+  "transcoding.compare.description":
+    "机器复制文件视频中的 30 秒，并用此表单当前的设置（无论是否已保存）编码该副本。两者在此同时播放。",
+  "transcoding.compare.caveat": "这仅适用于部分格式，不保证适用于所有格式。",
+  "transcoding.compare.titleField": "作品",
+  "transcoding.compare.file": "文件",
+  "transcoding.compare.noFiles": "此作品没有文件。",
+  "transcoding.compare.start": "开始位置",
+  "transcoding.compare.run": "比较",
+  "transcoding.compare.running": "正在复制并编码该片段…",
+  "transcoding.compare.failed": "比较未完成。",
+  "transcoding.compare.source": "源文件",
+  "transcoding.compare.encode": "编码结果",
+  "transcoding.compare.halfSize": "{{half}} · {{size}}",
+  "transcoding.compare.play": "播放",
+  "transcoding.compare.pause": "暂停",
+  "transcoding.compare.position": "播放位置",
+  "transcoding.compare.sideBySide": "并排",
+  "transcoding.compare.dividerMode": "分割线",
+  "transcoding.compare.fullScreen": "全屏",
+  "transcoding.compare.exitFullScreen": "退出全屏",
+  "transcoding.compare.cannotPlay": "您的浏览器无法播放此文件。",
+  "transcoding.compare.loadFailed": "无法加载此文件。",
+  "transcoding.refusal.testNoVideoEncode":
+    "此配置文件不编码视频，因此没有可比较的内容。",
+  "transcoding.refusal.testSourceNotPlayable":
+    "比较无法显示 {{codec}} 格式的源视频。",
+  "transcoding.refusal.testSourceDolbyVision":
+    "比较无法显示 Dolby Vision 配置 {{profile}}。",
+  "transcoding.refusal.testStartOutOfRange":
+    "开始位置必须在文件范围内，该文件时长 {{seconds}} 秒。",
+  "transcoding.refusal.testMachineCannotEncode":
+    "该机器没有适用于此配置文件视频的编码器。",
+  "transcoding.refusal.testSourceChanged": "机器读取文件时文件发生了变化。",
+  "transcoding.qualityProfile.help": "用转码配置转换此质量配置获取的文件。",
+  "transcoding.qualityProfile.noProfiles":
+    "还没有转码配置。请在“自动化”的“转码”中创建。",
+  "transcoding.qualityProfile.noTranscode": "不转码",
+  "transcoding.qualityProfile.original": "原始文件",
+  "transcoding.original.placeholder": "选择保留或删除",
+  "transcoding.qualityProfile.profile": "转码配置",
+  "transcoding.qualityProfile.saved": "转码选择已保存。",
+  "transcoding.original.KEEP": "保留原始文件",
+  "transcoding.original.DELETE": "删除原始文件",
+  "transcoding.originalHelp.KEEP": "编码进入媒体库后，原始文件会保留。",
+  "transcoding.originalHelp.DELETE":
+    "编码经过验证并进入媒体库后，原始文件会被移除；回收站开启时移入回收站。对于光盘，如果其下载客户端开启了“移除已完成”，整个下载（包括花絮）会被永久删除。种子会先完成做种。",
+  "transcoding.mediaInfo.sectionSource": "编码来源",
+  "transcoding.mediaInfo.kind": "生成方式",
+  "transcoding.mediaInfo.kind.TRANSCODE": "Scryer 转码",
+  "transcoding.mediaInfo.kind.EXTERNAL_ENCODE": "在 Scryer 之外完成的编码",
+  "transcoding.queue.action": "转码",
+  "transcoding.queue.title": "转码此文件",
+  "transcoding.queue.description":
+    "Scryer 会用你选择的配置编码此文件，并在其旁保留原文件，除非你选择替换。",
+  "transcoding.queue.pickProfile": "选择配置",
+  "transcoding.queue.replace": "替换原文件",
+  "transcoding.queue.replaceHelp":
+    "编码结果进入媒体库后，将按回收站设置删除原文件。",
+  "transcoding.queue.queued": "已加入转码队列。",
+  "transcoding.queue.retried": "已按转码配置的当前内容重新加入队列。",
+  "transcoding.queue.failed": "无法将转码加入队列。",
+  "transcoding.mediaInfo.originalReplaced": "原文件已被替换",
+  "transcoding.mediaInfo.originalReplacedHelp":
+    "此编码所依据的文件此后已被升级、替换或删除。",
+  "transcoding.mediaInfo.sourceFile": "源文件",
+  "transcoding.mediaInfo.quality": "质量",
+  "transcoding.record.button": "转码信息",
+  "transcoding.record.title": "转码信息",
+  "transcoding.record.description": "Scryer 制作此文件时所用的内容。",
+  "transcoding.record.none": "此文件没有保存转码记录。",
+  "transcoding.record.sectionProfile": "配置文件设置",
+  "transcoding.record.sectionChoices": "自动选择",
+  "transcoding.record.sectionInput": "编码器输入",
+  "transcoding.record.sectionTool": "转码器",
+  "transcoding.record.profile": "配置文件",
+  "transcoding.record.revision": "修订版本",
+  "transcoding.record.videoEncoder": "视频编码器",
+  "transcoding.record.rate": "码率控制",
+  "transcoding.record.rate.CRF": "CRF {{value}}",
+  "transcoding.record.rate.CQ": "CQ {{value}}",
+  "transcoding.record.rate.QUALITY": "质量 {{value}}",
+  "transcoding.record.rate.BITRATE": "{{value}} kbps",
+  "transcoding.record.preset": "速度预设",
+  "transcoding.record.presetSource.PROFILE": "{{preset}}，由配置文件设定",
+  "transcoding.record.presetSource.EFFORT_DEFAULT":
+    "{{preset}}，编码器针对该强度的默认值",
+  "transcoding.record.hdr.SDR": "非 HDR",
+  "transcoding.record.hdr.KEPT": "保留 HDR",
+  "transcoding.record.hdr.KEPT_WITHOUT_METADATA": "保留 HDR，但不含母版元数据",
+  "transcoding.record.hdr.TONE_MAPPED": "HDR 已转换为 SDR",
+  "transcoding.record.bitDepth.SOURCE": "与源相同",
+  "transcoding.record.sourceBitDepth": "源位深",
+  "transcoding.record.bits": "{{count}} 位",
+  "transcoding.record.bits.one": "{{count}} 位",
+  "transcoding.record.notices": "未保留的内容",
+  "transcoding.record.contentType": "内容类型",
+  "transcoding.record.contentType.ANIME": "动漫",
+  "transcoding.record.contentType.ANIMATION": "动画",
+  "transcoding.record.contentType.ACTION": "动作",
+  "transcoding.record.contentType.STANDARD": "标准",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_FACET_ANIME":
+    "位于动漫分类",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_EXTERNAL_ID":
+    "有动漫目录的 ID",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_ANIME_TAG":
+    "标记为动漫",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIME":
+    "类型：动漫",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ANIMATION":
+    "类型：动画",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_GENRE_ACTION":
+    "类型：动作",
+  "transcoding.record.contentEvidence.TRANSCODE_CONTENT_NO_SIGNAL":
+    "没有指向其他类型的信息",
+  "transcoding.record.tuning": "针对内容类型的设置",
+  "transcoding.record.tuningChange":
+    "{{setting}} 设为 {{after}}（表 {{version}}）",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_EXPERT_PROFILE":
+    "无：专家配置文件的设置按原样使用",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_ENCODER":
+    "无：此编码器没有按内容类型选择的设置",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NONE_FOR_CONTENT":
+    "已检测到内容类型；未为其更改任何设置",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_BY_CONTENT_OFF":
+    "无：此配置文件不按内容类型选择设置",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_NO_VIDEO_ENCODE":
+    "无：视频按原样复制",
+  "transcoding.record.tuningNone.TRANSCODE_TUNING_CONTENT_UNKNOWN":
+    "无：该作品的内容类型未知",
+  "transcoding.record.tuningSkipped": "已省略 {{setting}}：{{reason}}",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_NOT_SCRYER_FFMPEG":
+    "执行端的 ffmpeg 不是 Scryer 的构建",
+  "transcoding.record.tuningSkipReason.TRANSCODE_TUNING_FIELD_NOT_READ":
+    "执行端不读取此设置",
+  "transcoding.record.tuningSetting.x265Tune": "x265 调校（tune）",
+  "transcoding.record.tuningSetting.svtAv1VarianceBoostStrength":
+    "SVT-AV1 方差增强强度",
+  "transcoding.record.argumentsCutByWorker":
+    "工作节点缩短了此命令以符合报告的上限。",
+  "transcoding.record.argumentsCutByScryer":
+    "Scryer 运行的是完整命令；此记录为符合上限保存了缩短的版本。",
+  "transcoding.record.origin.RUN_BY_SCRYER": "Scryer 实际运行的参数",
+  "transcoding.record.origin.AWAITING_REPORT": "工作节点尚未报告其运行的参数",
+  "transcoding.record.notReportedYet": "尚未报告",
+  "transcoding.record.origin.NOT_REPORTED": "工作节点未报告此次运行的参数",
+  "transcoding.record.notReported": "未报告",
+  "transcoding.record.origin.REPORTED_BY_WORKER": "工作节点实际运行的参数",
+  "transcoding.record.commandLine": "命令行",
+  "transcoding.record.noArguments": "尚未记录参数。",
+  "transcoding.record.refused": "Scryer 无法生成参数（{{code}}）。",
+  "transcoding.record.executor": "运行于",
+  "transcoding.record.executor.SCRYER_FFMPEG": "Scryer 的 ffmpeg",
+  "transcoding.record.executor.SSH_HOST": "SSH 主机",
+  "transcoding.record.executor.REMOTE_WORKER": "远程工作节点",
+  "transcoding.record.encoderLibrary": "编码器库",
+  "transcoding.record.ffmpegVersion": "ffmpeg 版本",
+  "transcoding.record.ffmpegRelease": "ffmpeg 发行版本",
+  "transcoding.record.distribution": "ffmpeg 构建",
+  "transcoding.record.distribution.SCRYER_MANAGED":
+    "由 Scryer 管理的 scryer-ffmpeg",
+  "transcoding.record.distribution.SCRYER_FORK": "scryer-ffmpeg",
+  "transcoding.record.forkReleaseTag": "scryer-ffmpeg 发行版本",
+  "transcoding.record.forkLevel": "分支级别",
+  "transcoding.field.audioAction": "音轨",
+  "transcoding.field.bitDepth": "位深",
+  "transcoding.field.bitratePerChannel": "每声道码率",
+  "transcoding.field.channels": "声道",
+  "transcoding.field.effort": "编码强度",
+  "transcoding.field.format": "格式",
+  "transcoding.field.hardware": "硬件",
+  "transcoding.field.byContent": "按内容类型选择编码器设置",
+  "transcoding.field.hdr": "HDR",
+  "transcoding.field.languages": "语言",
+  "transcoding.field.level": "级别",
+  "transcoding.field.lossless": "无损音频",
+  "transcoding.field.quality": "质量",
+  "transcoding.field.qualityScale": "质量（1 到 10）",
+  "transcoding.field.resolution": "分辨率",
+  "transcoding.help.effort": "强度越高，同等质量下文件越小，但耗时越长。",
+  "transcoding.help.byContent":
+    "Scryer 会区分动漫、动画与真人内容，并加入编码器为该类画面提供的调校。质量、码率和速度保持你的设置不变。",
+  "transcoding.help.qualityScale": "10 为最高质量，文件也最大。",
+  "transcoding.help.resolution": "“与来源相同”会保留原始画面尺寸。",
+  "transcoding.help.simpleVideo": "在简单级别，位深和编码强度由 Scryer 选择。",
+  "transcoding.help.hdr":
+    "转换为 SDR 会把 HDR 源转为 SDR，并丢弃其 Dolby Vision；SDR 源按原样编码。H.264 始终是 8 位 SDR。",
+  "transcoding.level.SIMPLE": "简单",
+  "transcoding.level.INTERMEDIATE": "中级",
+  "transcoding.level.EXPERT": "专家",
+  "transcoding.levelHelp.SIMPLE": "选择一个质量预设，其余由 Scryer 决定。",
+  "transcoding.levelHelp.INTERMEDIATE":
+    "将质量设为 1 到 10，并选择 HDR、位深和编码强度。",
+  "transcoding.levelHelp.EXPERT": "自行编写 ffmpeg 参数。",
+  "transcoding.videoFormat.AV_1": "AV1",
+  "transcoding.videoFormat.HEVC": "HEVC (H.265)",
+  "transcoding.videoFormat.H264": "H.264",
+  "transcoding.resolution.SAME_AS_SOURCE": "与来源相同",
+  "transcoding.resolution.P2160": "2160p (4K)",
+  "transcoding.resolution.P1080": "1080p",
+  "transcoding.resolution.P720": "720p",
+  "transcoding.resolution.P480": "480p",
+  "transcoding.qualityPreset.HIGH": "高质量",
+  "transcoding.qualityPreset.BALANCED": "均衡",
+  "transcoding.qualityPreset.SMALL_FILE": "较小文件",
+  "transcoding.hdr.AUTOMATIC": "自动",
+  "transcoding.hdr.TO_SDR": "转换为 SDR",
+  "transcoding.hdr.KEEP": "保留 HDR",
+  "transcoding.hdr.KEEP_DROP_DOLBY_VISION": "保留 HDR，移除 Dolby Vision",
+  "transcoding.bitDepth.TEN": "10 位",
+  "transcoding.bitDepth.EIGHT": "8 位",
+  "transcoding.bitDepth.SAME_AS_SOURCE": "与来源相同",
+  "transcoding.effort.SLOW": "慢（文件较小）",
+  "transcoding.effort.NORMAL": "普通",
+  "transcoding.effort.FAST": "快（文件较大）",
+  "transcoding.hardware.PREFER_GPU": "优先使用 GPU",
+  "transcoding.hardware.GPU_ONLY": "必须使用 GPU",
+  "transcoding.hardware.CPU_ONLY": "仅 CPU",
+  "transcoding.help.audioAction.CONVERT_EVERY_TRACK": "音轨编码为 {{format}}。",
+  "transcoding.help.audioAction.ADD_STEREO_TRACK":
+    "保留原始音轨，并添加一条 {{format}} 立体声音轨。",
+  "transcoding.expert.argumentsBlank":
+    "已开启但没有参数。请输入 ffmpeg 参数，或将其关闭。",
+  "transcoding.expert.needsPermission": "专家模式需要“{{permission}}”权限。",
+  "transcoding.expert.videoArgumentsHelp":
+    "请用 -c:v 指定编码器，用 -vf 指定滤镜。其他写法（如 -vcodec 或 -filter:v）会被拒绝。",
+  "transcoding.expert.audioArgumentsHelp":
+    "请用 -c:a 指定编码器，用 -af 指定滤镜。其他写法（如 -acodec 或 -filter:a）会被拒绝。",
+  "transcoding.profile.confirmDiscardTitle": "放弃对此配置的更改？",
+  "transcoding.profile.confirmDiscardDescription":
+    "您对此配置未保存的更改将会遗失。",
+  "transcoding.gpu.dolbyVisionRefusedAutomatic":
+    "GPU 编码器无法写入 Dolby Vision，因此选择“必须使用 GPU”时，带 Dolby Vision 的媒体文件会被拒绝。",
+  "transcoding.gpu.byContentOnCpu":
+    "仅在使用 SVT-AV1 或 x265 于 CPU 上编码时生效。",
+  "transcoding.gpu.eightBitOnCpu":
+    "只有 CPU 编码能输出 8 位，因此高于 8 位的来源会在 CPU 上编码。",
+  "transcoding.gpu.eightBitRefused":
+    "只有 CPU 编码能输出 8 位，因此选择“必须使用 GPU”时，高于 8 位的来源会被拒绝。",
+  "transcoding.gpu.dolbyVisionOnCpu":
+    "GPU 编码器无法写入 Dolby Vision，因此带 Dolby Vision 的媒体文件会在 CPU 上编码。",
+  "transcoding.gpu.dolbyVisionRefused":
+    "GPU 编码器无法写入 Dolby Vision，因此选择“必须使用 GPU”时，带 Dolby Vision 的媒体文件会被拒绝。选择“保留 HDR，移除 Dolby Vision”即可在 GPU 上编码。",
+  "transcoding.gpu.effortNvencOnly":
+    "在 GPU 上，只有 NVIDIA 编码器会使用编码强度。",
+  "transcoding.audioAction.CONVERT_EVERY_TRACK": "转换每条音轨",
+  "transcoding.audioAction.ADD_STEREO_TRACK": "添加立体声音轨",
+  "transcoding.audioFormat.OPUS": "Opus",
+  "transcoding.audioFormat.AAC": "AAC",
+  "transcoding.audioChannels.STEREO": "立体声",
+  "transcoding.audioChannels.SAME_AS_SOURCE": "与来源相同",
+  "transcoding.audioChannels.SURROUND_51": "5.1 环绕声",
+  "transcoding.lossless.KEEP": "保留无损音轨",
+  "transcoding.lossless.CONVERT": "转换无损音轨",
+  "transcoding.audioLanguages.ALL": "所有语言",
+  "transcoding.audioLanguages.ORIGINAL_AND_USER": "原始语言和首选语言",
+  "transcoding.refusal.audioBitrateNotOffered": "不提供该音频码率。",
+  "transcoding.refusal.expertArguments":
+    "这些 ffmpeg 参数不适合此配置文件。请确认它们指定了配置文件的编码器。",
+  "transcoding.refusal.expertArgumentsNamed":
+    "参数指定的 {{argument}} 不是此配置文件的编码器。请用 -c:v 指定配置文件的编码器。",
+  "transcoding.refusal.expertText":
+    "无法读取 ffmpeg 参数。请闭合所有引号，且不要以反斜杠结尾。",
+  "transcoding.refusal.expertTextNamed":
+    "无法在 {{argument}} 处读取 ffmpeg 参数。请闭合所有引号，且不要以反斜杠结尾。",
+  "transcoding.refusal.expertTooLong": "ffmpeg 参数过长。请缩短。",
+  "transcoding.refusal.expertTooLongNamed":
+    "以 {{argument}} 开头的参数过长。请缩短。",
+  "transcoding.refusal.expertWord":
+    "请删除多余的词。输出由 Scryer 自行写入，因此每个词都必须是选项或选项的值。",
+  "transcoding.refusal.expertWordNamed":
+    "请删除 {{argument}}。输出由 Scryer 自行写入，因此每个词都必须是选项或选项的值。",
+  "transcoding.refusal.expertOption":
+    "请删除由 Scryer 自行设置或超出编码范围的选项。",
+  "transcoding.refusal.expertOptionNamed":
+    "请删除 {{argument}}。它由 Scryer 自行设置，或超出了编码范围。",
+  "transcoding.refusal.expertNoValue": "有选项缺少值。请为其指定值或将其删除。",
+  "transcoding.refusal.expertNoValueNamed":
+    "请为 {{argument}} 指定值，或将其删除。",
+  "transcoding.refusal.expertSpelling":
+    "请用 -c:v 或 -c:a 指定编码器，用 -vf 或 -af 指定滤镜。",
+  "transcoding.refusal.expertSpellingNamed":
+    "请按接受的形式书写 {{argument}}：视频用 -c:v 和 -vf，音频用 -c:a 和 -af。",
+  "transcoding.refusal.expertSpellingAs": "请写成 {{accepted}}。",
+  "transcoding.refusal.expertSpellingNamedAs":
+    "请将 {{argument}} 写成 {{accepted}}。",
+  "transcoding.refusal.expertFilters":
+    "请只使用一条滤镜链，滤镜之间用逗号分隔。",
+  "transcoding.refusal.expertFiltersNamed":
+    "请删除第二个 {{argument}}。请只使用一条滤镜链，滤镜之间用逗号分隔。",
+  "transcoding.refusal.expertStreams":
+    "音频参数中的元数据选项必须指定音频流，例如 -metadata:s:a。",
+  "transcoding.refusal.expertStreamsNamed":
+    "{{argument}} 必须指定音频流，例如 -metadata:s:a。",
+  "transcoding.refusal.expertEncoder": "请用 -c:v 指定视频编码器。",
+  "transcoding.refusal.expertEncoderNamed":
+    "请将 {{argument}} 替换为编码器。要保持流不变，请将参数留空。",
+  "transcoding.refusal.nameRequired": "请输入名称。",
+  "transcoding.refusal.nameTooLong": "名称过长。",
+  "transcoding.refusal.profileInUse":
+    "有质量配置正在使用此转码配置。请先清除该选择。",
+  "transcoding.refusal.profileNameTaken": "已存在同名的转码配置。",
+  "transcoding.refusal.profileNotFound": "此转码配置已不存在。",
+  "transcoding.refusal.qualityOutOfRange": "质量必须介于 1 到 10。",
+  "transcoding.refusal.qualityProfileNotFound": "此质量配置已不存在。",
+  "transcoding.refusal.qualityProfileNotSaved":
+    "请先保存此质量配置，再为它选择转码配置。",
+  "transcoding.refusal.originalNotChosen": "请选择保留还是删除原始文件。",
+  "transcoding.refusal.settingNotAtLevel": "{{field}} 在此级别不可用。",
+  "transcoding.refusal.settingNotCarriedOut":
+    "目前还没有转码能执行 {{field}}。请选择其他值或将其清空。",
+  "transcoding.refusal.sdrOnlyFormat": "H.264 始终是 8 位 SDR。",
+  "transcoding.refusal.settingRequired": "{{field}} 为必填项。",
+  "transcoding.refusal.settingNotForKind": "{{field}} 不适用于重新封装配置。",
+  "transcoding.refusal.nothingToEncode":
+    "此配置不转换任何内容。请开启视频、音频或两者。",
+  "transcoding.refusal.tooManyWindows": "时间表最多可包含 {{max}} 个时段。",
+  "transcoding.refusal.unnamedSetting": "某项设置",
+  "transcoding.refusal.windowTimeInvalid":
+    "时段 {{window}} 的开始或结束时间无效。",
+  "transcoding.refusal.windowWithoutDays": "时段 {{window}} 未选择任何日期。",
+  "transcoding.refusal.workerAlreadyRevoked": "此工作节点已被吊销。",
+  "transcoding.refusal.workerLimitReached": "最多可注册 {{max}} 个工作节点。",
+  "transcoding.refusal.workerNameReserved":
+    "此名称保留给 Scryer 自行启动的工作节点。请选择不含冒号且不是 local 的名称。",
+  "transcoding.refusal.workerStartedByScryer":
+    "此工作节点由 Scryer 自行启动。请通过其 SSH 主机或本地工作节点设置进行更改。",
+  "transcoding.refusal.workerNameTaken": "已存在同名的工作节点。",
+  "transcoding.refusal.workerNotFound": "此工作节点已不存在。",
+  "transcoding.health.scratchNotWritable": "临时工作文件夹未通过写入测试。",
+  "transcoding.health.scratchBelowFloor":
+    "临时工作文件夹的可用空间低于工作节点所需。",
+  "transcoding.health.ffmpegMissing": "未找到 ffmpeg。",
+  "transcoding.health.noUsableEncoder":
+    "工作节点的 ffmpeg 没有 Scryer 可用的编码器。",
+  "transcoding.health.hardwareOnlyWithoutHardwareEncoder":
+    "工作节点设为仅使用硬件，但没有任何硬件编码器通过测试。",
+  "transcoding.health.clockSkew":
+    "工作节点的时钟与 Scryer 的时钟相差超出连接允许的范围。",
+  "transcoding.health.sourceGuardUnavailable":
+    "工作节点无法保护 ffmpeg 读取源文件的方式，因此不接受任务。",
+  "transcoding.health.ffmpegTooOld":
+    "工作节点的 ffmpeg {{release}} 早于 Scryer 使用的最低版本 {{minimum}}，因此不会分配任务。",
+  "transcoding.health.ffmpegReleaseUnknown":
+    "工作节点的 ffmpeg 未报告版本号。Scryer 需要 ffmpeg {{minimum}} 或更高版本，因此不会分配任务。",
+  "transcoding.workers.title": "工作节点",
+  "transcoding.workers.help":
+    "工作节点是为 Scryer 运行 ffmpeg 编码的机器。请在此注册，然后把令牌交给它。",
+  "transcoding.workers.empty": "没有已注册的工作节点。",
+  "transcoding.workers.register": "注册工作节点",
+  "transcoding.workers.registerHelp":
+    "为工作节点命名。之后 Scryer 会显示一次用于连接它的令牌。",
+  "transcoding.workers.tokenTitle": "{{name}} 的令牌",
+  "transcoding.workers.tokenHelp":
+    "把此令牌交给工作节点以连接它。令牌只在此时显示，只能使用一次，未使用则会过期。",
+  "transcoding.workers.enrolmentHelp":
+    "把此注册字符串交给工作节点以连接它。其中包含 Scryer 的链接地址、其密钥指纹和令牌。它只在此时显示，只能使用一次，未使用则会过期。",
+  "transcoding.workers.linkNotListening":
+    "工作节点链接未在监听，因此只显示令牌。设置 SCRYER_TRANSCODE_LINK_BIND 和 SCRYER_TRANSCODE_LINK_ADDRESS 并重启 Scryer 后即可签发注册字符串。",
+  "transcoding.workers.disconnected": "未连接",
+  "transcoding.workers.holdsJob": "仍占用一个任务",
+  "transcoding.workers.tokenExpires": "令牌过期时间：{{time}}",
+  "transcoding.workers.lastSeen": "最后在线：{{time}}",
+  "transcoding.workers.busy": "编码中",
+  "transcoding.workers.idle": "空闲",
+  "transcoding.workers.takesNoJobs": "不分配任务",
+  "transcoding.workers.rename": "重命名",
+  "transcoding.workers.revoke": "吊销",
+  "transcoding.workers.revokeTitle": "吊销 {{name}}？",
+  "transcoding.workers.revokeHelp":
+    "该工作节点将无法再连接。在你移除之前，它会保留在此列表中。",
+  "transcoding.workers.removeTitle": "移除 {{name}}？",
+  "transcoding.workers.removeHelp":
+    "该工作节点会从此列表中移除，且无法再连接。",
+  "transcoding.workers.runtime": "运行方式",
+  "transcoding.workers.runtime.CONTAINER": "容器",
+  "transcoding.workers.runtime.NATIVE": "原生",
+  "transcoding.workers.runtime.UNKNOWN": "未知",
+  "transcoding.workers.status.REVOKED": "已吊销",
+  "transcoding.workers.status.AWAITING_ENROLMENT": "等待连接",
+  "transcoding.workers.status.ENROLMENT_EXPIRED": "令牌已过期",
+  "transcoding.workers.status.NEVER_CONNECTED": "已连接，尚未报到",
+  "transcoding.workers.status.SEEN": "已报到",
+  "transcoding.workers.system": "系统",
+  "transcoding.workers.cpu": "CPU",
+  "transcoding.workers.cpuWithThreads": "{{model}}（{{threads}} 线程）",
+  "transcoding.workers.memory": "内存",
+  "transcoding.workers.scratch": "临时工作空间",
+  "transcoding.workers.scratchFreeOfTotal": "{{total}} 中可用 {{free}}",
+  "transcoding.workers.ffmpeg": "ffmpeg",
+  "transcoding.workers.ffmpegNotFound": "未找到",
+  "transcoding.workers.ffmpegNoRelease": "无版本号",
+  "transcoding.workers.ffmpegSource.BUNDLED": "随工作节点提供",
+  "transcoding.workers.ffmpegSource.OPERATOR": "在工作节点设置中指定",
+  "transcoding.workers.ffmpegSource.PATH": "在系统路径中找到",
+  "transcoding.workers.ffmpegSource.JELLYFIN": "Jellyfin 构建版",
+  "transcoding.workers.ffmpegSource.UNKNOWN": "来源未知",
+  "transcoding.workers.encoders": "编码器",
+  "transcoding.workers.hardwareEncoders": "硬件编码器",
+  "transcoding.workers.standing.behind": "有可用更新：{{version}}",
+  "transcoding.workers.standing.behindUnknown": "有可用更新",
+  "transcoding.workers.standing.refused": "版本过旧，无法连接；请更新",
+  "transcoding.workers.standing.tooNew":
+    "版本过新，此 Scryer 不支持；请更新 Scryer",
+  "transcoding.workers.standing.latestUnknown": "最新版本未知",
+  "transcoding.refusal.tooManyParkedJobs":
+    "不分配任务：该工作节点搁置的任务过多。释放它们后即可重新接收任务。",
+  "transcoding.refusal.parkedAfterFailedPasses":
+    "不分配任务：该工作节点在不同任务上连续多次处理失败。下次签到后将重新接收任务。",
+  "transcoding.refusal.subtitleUnsupported":
+    "此文件包含转码无法保留的字幕轨道：TTML、图文电视或 Scryer 无法识别的格式。",
+  "transcoding.notice.losesHdr10Plus":
+    "编码会丢弃源文件的 HDR10+ 动态元数据，仅保留 HDR10。",
+  "transcoding.notice.losesEmbeddedCaptions":
+    "编码会丢弃源视频中内嵌的隐藏式字幕（{{standards}}）。",
+  "transcoding.notice.coverNotCarried": "源文件的封面图片不会带入输出文件。",
+  "transcoding.notice.scanUndecided":
+    "分析无法判断源视频是否为隔行扫描；编码不会进行去隔行处理。",
+  "transcoding.notice.scanUndecidedCounted":
+    "分析读取的 {{pictures}} 帧中，{{progressive}} 帧为逐行、{{interlaced}} 帧为隔行，因此无法判断源视频是否为隔行扫描；编码不会进行去隔行处理。",
+  "transcoding.notice.chromaSubsampledTo420":
+    "源的色度采样为 {{chroma}}；编码为 4:2:0。",
+  "transcoding.notice.objectAudioCopied":
+    "对象音频音轨（{{objectAudio}}）将原样复制，而不是转换为 Opus。",
+  "transcoding.notice.hdrColourIncomplete":
+    "HDR 源文件缺少部分色彩描述（{{missing}}）；编码只写入源文件给出的信息。",
+  "transcoding.notice.hdrMasteringNotWritten":
+    "对于此源文件，编码器 {{encoder}} 不会获得 HDR 母版或亮度级别元数据。",
+  "transcoding.refusal.parkedJobNotFound": "该工作节点已不再持有此搁置任务。",
+  "transcoding.workers.parkedBadge": "搁置任务：{{count}}",
+  "transcoding.workers.parkedJobs": "搁置任务",
+  "transcoding.workers.parkedTitle": "{{name}} 上的搁置任务",
+  "transcoding.workers.parkedHelp":
+    "工作节点在这些任务上以同样的方式反复失败，因此将其搁置。释放任务后即可重新处理。",
+  "transcoding.workers.parkedEmpty": "该工作节点没有搁置任务。",
+  "transcoding.workers.parkedJob": "任务",
+  "transcoding.workers.parkedJobGone": "已不存在的任务",
+  "transcoding.workers.parkedRun": "运行",
+  "transcoding.workers.parkedReason": "原因",
+  "transcoding.workers.parkedStrikes": "连续失败次数",
+  "transcoding.workers.parkedAt": "搁置时间",
+  "transcoding.workers.parkedRelease": "释放",
+  "transcoding.workers.parkedReleaseTitle": "释放此任务？",
+  "transcoding.workers.parkedReleaseHelp":
+    "该任务不再计入 {{name}}，工作节点可以重新处理它。",
+  "transcoding.workers.parkedReason.panicLoop":
+    "工作节点在此任务上反复发生 panic。",
+  "transcoding.workers.parkedReason.crashLoop": "工作节点在此任务上反复崩溃。",
+  "transcoding.workers.parkedReason.unknown": "此 Scryer 不认识的原因。",
+  "transcoding.workers.capabilities": "能力",
+  "transcoding.capabilities.title": "{{name}} 的能力",
+  "transcoding.capabilities.help":
+    "该工作节点的 ffmpeg 和硬件在上次签到时报告的内容。",
+  "transcoding.capabilities.none": "该工作节点尚未报告其能力。",
+  "transcoding.capabilities.unavailable":
+    "工作节点无法读取以下 ffmpeg 列表：{{listings}}",
+  "transcoding.capabilities.build": "ffmpeg 构建",
+  "transcoding.capabilities.licence": "许可证",
+  "transcoding.capabilities.compiler": "编译器",
+  "transcoding.capabilities.libraries": "库",
+  "transcoding.capabilities.libraryBuiltLinked":
+    "构建时 {{built}}，运行时 {{linked}}",
+  "transcoding.capabilities.configuration": "configure 参数（{{count}}）",
+  "transcoding.capabilities.videoEncoders": "视频编码器",
+  "transcoding.capabilities.videoEncodersEmpty":
+    "此 ffmpeg 没有 Scryer 使用的任何视频编码器。",
+  "transcoding.capabilities.hardware": "硬件",
+  "transcoding.capabilities.software": "软件",
+  "transcoding.capabilities.bitDepths": "位深",
+  "transcoding.capabilities.pixelFormats": "像素格式",
+  "transcoding.capabilities.profiles": "档次",
+  "transcoding.capabilities.hardwareDevices": "设备类型",
+  "transcoding.capabilities.gpus": "GPU",
+  "transcoding.capabilities.gpusEmpty": "未找到 GPU。",
+  "transcoding.capabilities.driver": "驱动程序",
+  "transcoding.capabilities.families": "系列",
+  "transcoding.capabilities.encodersPassed": "通过测试的编码器",
+  "transcoding.capabilities.decodersPassed": "通过测试的解码器",
+  "transcoding.capabilities.probes": "硬件测试",
+  "transcoding.capabilities.probesEmpty": "未运行任何硬件测试。",
+  "transcoding.capabilities.probePassed": "通过",
+  "transcoding.capabilities.probeFailed": "失败",
+  "transcoding.capabilities.probeKind.ENCODE": "编码",
+  "transcoding.capabilities.probeKind.DECODE": "解码",
+  "transcoding.capabilities.probeFailure.DEVICE_MISSING": "未找到设备",
+  "transcoding.capabilities.probeFailure.SPAWN_FAILED": "无法启动 ffmpeg",
+  "transcoding.capabilities.probeFailure.EXITED_NON_ZERO": "ffmpeg 出错退出",
+  "transcoding.capabilities.probeFailure.TIMEOUT": "超时",
+  "transcoding.capabilities.probeFailure.NO_OUTPUT": "ffmpeg 未产生任何输出",
+  "transcoding.capabilities.probeFailure.UNKNOWN": "未知原因",
+  "transcoding.capabilities.hwaccels": "硬件解码方式",
+  "transcoding.capabilities.listings": "ffmpeg 列表",
+  "transcoding.capabilities.decoders": "解码器（{{count}}）",
+  "transcoding.capabilities.encoders": "编码器（{{count}}）",
+  "transcoding.capabilities.demuxers": "解复用器（{{count}}）",
+  "transcoding.capabilities.muxers": "复用器（{{count}}）",
+  "transcoding.capabilities.filters": "滤镜（{{count}}）",
+  "transcoding.capabilities.bitstreamFilters": "比特流滤镜（{{count}}）",
+  "transcoding.capabilities.inputProtocols": "输入协议（{{count}}）",
+  "transcoding.capabilities.outputProtocols": "输出协议（{{count}}）",
+  "transcoding.capabilities.licence.LGPL21_OR_LATER": "LGPL 2.1 或更高版本",
+  "transcoding.capabilities.licence.LGPL3_OR_LATER": "LGPL 3 或更高版本",
+  "transcoding.capabilities.licence.GPL2_OR_LATER": "GPL 2 或更高版本",
+  "transcoding.capabilities.licence.GPL3_OR_LATER": "GPL 3 或更高版本",
+  "transcoding.capabilities.licence.NONFREE": "非自由：不得再分发",
+  "transcoding.capabilities.listing.DECODERS": "解码器",
+  "transcoding.capabilities.listing.ENCODERS": "编码器",
+  "transcoding.capabilities.listing.ENCODER_HELP": "编码器详情",
+  "transcoding.capabilities.listing.HWACCELS": "硬件解码方式",
+  "transcoding.capabilities.listing.DEMUXERS": "解复用器",
+  "transcoding.capabilities.listing.MUXERS": "复用器",
+  "transcoding.capabilities.listing.FILTERS": "滤镜",
+  "transcoding.capabilities.listing.BITSTREAM_FILTERS": "比特流滤镜",
+  "transcoding.capabilities.listing.PROTOCOLS": "协议",
+  "transcoding.capabilities.listing.BUILD_CONF": "构建配置",
+  "transcoding.capabilities.listing.UNKNOWN": "未知列表",
+  "transcoding.capabilities.vendor.virtio": "虚拟 GPU",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_TRANSCODE_SSH_HOSTS":
+    "有 SSH 转码主机通过此代理连接。",
+  "error.reason.INTEGRATION_PROXY_CONFIG_USED_BY_ENABLED_TRANSCODE_SSH_HOSTS":
+    "有已启用的 SSH 转码主机通过此代理连接。",
+  "error.proxyUsedByTranscodeSshHostsNamed":
+    "SSH 转码主机 {{name}} 通过此代理连接。请先为它选择其他代理，或将其移除。",
+  "error.proxyUsedByEnabledTranscodeSshHostsNamed":
+    "已启用的 SSH 转码主机 {{name}} 通过此代理连接。请先将其关闭，或为它选择其他代理。",
+  "transcoding.refusal.mappingTooMany":
+    "每个工作节点或 SSH 主机最多可有 {{max}} 个存储映射。",
+  "transcoding.refusal.mappingPathRequired":
+    "映射 {{row}}，{{side}}：请输入路径。",
+  "transcoding.refusal.mappingPathTooLong":
+    "映射 {{row}}，{{side}}：路径超过 {{max}} 个字符。",
+  "transcoding.refusal.mappingPathNotAbsolute":
+    "映射 {{row}}，{{side}}：请输入从驱动器或共享根目录开始的完整路径。",
+  "transcoding.refusal.mappingPathInvalid":
+    "映射 {{row}}，{{side}}：此路径无法映射。",
+  "transcoding.refusal.mappingDuplicate":
+    "映射 {{row}} 映射的 Scryer 路径已被另一个映射使用。",
+  "transcoding.refusal.sshHostNameTaken": "已存在同名的 SSH 主机。",
+  "transcoding.refusal.sshHostNotFound": "此 SSH 主机已不存在。",
+  "transcoding.refusal.sshHostLimitReached":
+    "最多可以添加 {{max}} 个 SSH 主机。",
+  "transcoding.refusal.sshHostProxyRequired":
+    "请选择连接此主机所用的 SSH 隧道代理。",
+  "transcoding.refusal.sshHostProxyNotFound": "该代理已不存在。",
+  "transcoding.refusal.sshHostProxyNotSshTunnel":
+    "SSH 主机通过 SSH 隧道代理连接。请选择一个。",
+  "transcoding.refusal.sshHostProxyDisabled": "请先启用代理，再启用此主机。",
+  "transcoding.refusal.sshHostFfmpegPathInvalid":
+    "请输入程序名（例如 ffmpeg），或不超过 {{max}} 个字符的完整路径。",
+  "transcoding.refusal.sshHostScratchDirRequired":
+    "请输入主机上用于编码输出的文件夹。",
+  "transcoding.refusal.sshHostScratchDirInvalid":
+    "临时文件夹必须是主机上的完整路径，且不超过 {{max}} 个字符。",
+  "transcoding.refusal.startedWorkerLinkDown":
+    "Scryer 的工作节点连接未在运行，因此它启动的工作节点无法连接。",
+  "transcoding.refusal.startedWorkerRevoked":
+    "此工作节点已被撤销，因此不会启动。",
+  "transcoding.refusal.startedWorkerKeyMismatch":
+    "工作节点出示的密钥与 Scryer 为其保存的密钥不同。",
+  "transcoding.refusal.startedWorkerProtocolMismatch":
+    "工作节点使用的连接版本此 Scryer 不支持。请安装匹配的 scryer-transcode-worker。",
+  "transcoding.refusal.startedWorkerHandshakeFailed":
+    "与工作节点的连接握手失败。",
+  "transcoding.refusal.startedWorkerNotFound": "Scryer 没有在运行此工作节点。",
+  "transcoding.refusal.sshWorkerStreamsMissing":
+    "主机启动了工作节点，但没有连接其输入和输出。",
+  "transcoding.refusal.sshWorkerNotFound": "主机在该路径上找不到工作节点。",
+  "transcoding.refusal.sshWorkerNotExecutable":
+    "该路径上的工作节点无法在主机上运行：找不到它或它不可执行，或是为其他架构构建的。",
+  "transcoding.refusal.sshWorkerUsage":
+    "工作节点不接受 Scryer 的命令行。它可能太旧，无法通过 SSH 运行。",
+  "transcoding.refusal.sshWorkerStateUnusable":
+    "工作节点无法使用临时文件夹中的状态文件夹。",
+  "transcoding.refusal.sshWorkerScratchUnusable":
+    "工作节点无法使用临时文件夹。",
+  "transcoding.refusal.sshWorkerScratchLocked":
+    "另一个工作节点正在使用临时文件夹。",
+  "transcoding.refusal.sshWorkerStreamNotClean":
+    "工作节点启动前，主机上的某些内容输出了文本，通常是 shell 启动文件。请让它在没有终端时不输出任何内容。",
+  "transcoding.refusal.sshWorkerFailed": "工作节点因失败而结束。",
+  "transcoding.refusal.sshHostWorkerPathRequired":
+    "请输入主机上 scryer-transcode-worker 的完整路径。",
+  "transcoding.refusal.sshHostWorkerPathInvalid":
+    "工作节点路径必须是主机上的完整路径，且不超过 {{max}} 个字符。",
+  "transcoding.refusal.sshHostProxyUnusable":
+    "此主机的代理缺少 Scryer 连接所需的设置。请检查代理。",
+  "transcoding.refusal.sshHostKeyMismatch":
+    "主机的 SSH 密钥与其代理中固定的密钥不一致。",
+  "transcoding.refusal.sshHostConnectFailed": "Scryer 无法连接到主机。",
+  "transcoding.refusal.sshHostAuthFailed": "主机未接受代理的用户和密钥。",
+  "transcoding.refusal.sshHostExecRefused": "主机拒绝运行该命令。",
+  "transcoding.refusal.sshHostChannelClosed": "命令尚未结束，主机就关闭了它。",
+  "transcoding.refusal.sshHostConnectionLost": "与主机的连接已断开。",
+  "transcoding.refusal.sshHostScratchDirUnsafe":
+    "临时文件夹不能包含 % 或控制字符。",
+  "transcoding.mappings.open": "存储映射",
+  "transcoding.mappings.title": "{{name}} 的存储映射",
+  "transcoding.mappings.help":
+    "如果这台机器挂载了 Scryer 的媒体存储，请把 Scryer 看到的每个文件夹映射到这台机器看到的同一文件夹。这样编码会直接在那里读取文件，而不是通过连接传输。",
+  "transcoding.mappings.checkHelp":
+    "使用映射的文件前，机器会检查它与 Scryer 拥有的文件是否相同。如果不同或无法读取，文件会改为通过连接传输。",
+  "transcoding.mappings.empty": "没有存储映射。文件通过连接传输。",
+  "transcoding.mappings.add": "添加映射",
+  "transcoding.mappings.removeRow": "移除映射 {{row}}",
+  "transcoding.mappings.scryerPath": "Scryer 中的路径",
+  "transcoding.mappings.hostPath": "这台机器上的路径",
+  "transcoding.mappings.path": "路径",
+  "transcoding.threads.open": "CPU 线程",
+  "transcoding.threads.openCount": "CPU 线程：{{count}}",
+  "transcoding.threads.title": "{{name}} 的 CPU 线程",
+  "transcoding.threads.help":
+    "这台机器为一次编码的解码、滤镜和软件编码分配的 CPU 线程数。SVT-AV1 按级别而不是按线程设置并行度，因此对它来说这个数字只是近似值。",
+  "transcoding.threads.olderWorker":
+    "版本太旧、无法读取此设置的工作节点会在不使用它的情况下编码。",
+  "transcoding.threads.automatic": "自动：编码的各个部分按这台机器自行选择",
+  "transcoding.threads.count": "指定线程数",
+  "transcoding.threads.countLabel": "线程",
+  "transcoding.refusal.threadsOutOfBounds":
+    "请输入 1 到 {{max}} 之间的线程数。",
+  "transcoding.refusal.threadsCountMismatch": "请选择自动，或输入整数线程数。",
+  "transcoding.sshHosts.title": "SSH 主机",
+  "transcoding.sshHosts.help":
+    "Scryer 通过 SSH 隧道代理连接并在其上运行 ffmpeg 的机器。与工作节点一样，每台主机一次只运行一个编码任务。",
+  "transcoding.sshHosts.add": "添加 SSH 主机",
+  "transcoding.sshHosts.edit": "编辑 SSH 主机",
+  "transcoding.sshHosts.confirmDiscardTitle": "放弃对此 SSH 主机的更改？",
+  "transcoding.sshHosts.confirmDiscardDescription":
+    "对此 SSH 主机未保存的更改将会丢失。",
+  "transcoding.sshHosts.empty": "尚未添加 SSH 主机。",
+  "transcoding.sshHosts.noProxies":
+    "SSH 主机通过 SSH 隧道代理连接，但尚未设置任何此类代理。",
+  "transcoding.sshHosts.openProxies": "设置代理",
+  "transcoding.sshHosts.enabledFor": "启用 {{name}}",
+  "transcoding.sshHosts.proxyRemoved": "代理已删除",
+  "transcoding.sshHosts.proxyMissingHelp":
+    "此主机使用的代理已不存在。请编辑主机并选择其他代理。",
+  "transcoding.sshHosts.proxyOffHelp":
+    "此主机的代理已关闭，因此不会使用此主机。",
+  "transcoding.sshHosts.dialogHelp":
+    "Scryer 使用该代理自身的用户、密钥和固定的主机密钥进行连接。",
+  "transcoding.sshHosts.proxy": "SSH 隧道代理",
+  "transcoding.sshHosts.proxyPlaceholder": "选择代理",
+  "transcoding.sshHosts.proxyOffOption": "{{name}}（已关闭）",
+  "transcoding.sshHosts.proxyHelp": "仅列出 SSH 隧道代理。",
+  "transcoding.sshHosts.ffmpegPath": "ffmpeg 路径",
+  "transcoding.sshHosts.ffmpegPathHelp":
+    "主机 PATH 中的程序名，或完整路径。留空则使用 ffmpeg。",
+  "transcoding.sshHosts.workerPath": "工作节点路径",
+  "transcoding.sshHosts.workerPathHelp":
+    "主机上 scryer-transcode-worker 可执行文件的完整路径，例如 /usr/local/bin/scryer-transcode-worker。",
+  "transcoding.sshHosts.scratchDir": "临时文件夹",
+  "transcoding.sshHosts.scratchDirHelp": "主机上供编码写入输出的文件夹。",
+  "transcoding.sshHosts.workerNotStarted": "尚未启动",
+  "transcoding.sshHosts.workerStartingAgainAt": "将于 {{time}} 再次启动。",
+  "transcoding.sshHosts.resetWorkerKey": "重置工作节点密钥",
+  "transcoding.sshHosts.resetWorkerKeyTitle":
+    "要重置 {{name}} 的工作节点密钥吗？",
+  "transcoding.sshHosts.resetWorkerKeyHelp":
+    "Scryer 会忘记此主机的工作节点出示的密钥，并保存它下次启动时出示的密钥。请在工作节点的状态文件夹丢失或主机重建后执行此操作。它的连接会结束，正在运行的任务会回到队列。",
+  "transcoding.sshHosts.resetWorkerKeyDone": "工作节点密钥已重置。",
+  "transcoding.sshHosts.removeTitle": "移除 {{name}}？",
+  "transcoding.sshHosts.removeHelp":
+    "该主机及其存储映射会从此列表中移除。主机上的内容不会改变。",
+  "titleArtwork.rowLabel": "图片",
+  "titleArtwork.poster": "海报",
+  "titleArtwork.background": "背景",
+  "titleArtwork.automatic": "自动",
+  "titleArtwork.chosenByYou": "由你选择",
+  "titleArtwork.change": "更改",
+  "titleArtwork.changeArtwork": "更改图片",
+  "titleArtwork.dialogTitle": "选择图片",
+  "titleArtwork.useAutomatic": "使用自动",
+  "titleArtwork.usePoster": "使用此海报",
+  "titleArtwork.useBackground": "使用此背景",
+  "titleArtwork.noText": "无文字",
+  "titleArtwork.unavailable": "不可用",
+  "titleArtwork.noLongerListed": "已不在列表中",
+  "titleArtwork.resolution": "{{width}}×{{height}}",
+  "titleArtwork.empty": "没有可用的图片",
+  "titleArtwork.loadFailed": "无法加载图片。",
+  "titleArtwork.saveFailed": "无法更改图片。",
+  "titleArtwork.languageFilter": "按语言筛选",
+  "titleArtwork.optionLabel": "{{source}} 图片，{{language}}",
+  "titleArtwork.optionLabelWithSize":
+    "{{source}} 图片，{{language}}，{{width}}×{{height}}",
+  "titleArtwork.refusal.notFound":
+    "此图片已不再为此作品保存。列表已重新加载，请重新选择。",
+  "titleArtwork.refusal.unavailable":
+    "图片服务器已不再提供此图片。请选择其他图片。",
+  "titleArtwork.refusal.fetchFailed":
+    "暂时无法获取此图片。未做任何更改，请稍后重试。",
 };
 
 export default zh_CN;

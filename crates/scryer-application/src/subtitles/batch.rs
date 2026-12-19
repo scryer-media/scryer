@@ -1,7 +1,7 @@
 use super::*;
 use crate::error_reasons::subtitles as reasons;
-use crate::{DomainEventActor, JobRun, JobRunRecord, JobRunStatus};
-use scryer_domain::{DomainEventPayload, Id, JobRunStartedEventData, LibraryPermission};
+use crate::{DomainEventActor, JobRun, JobRunRecord, JobRunRegistration, JobRunStatus};
+use scryer_domain::LibraryPermission;
 
 const MAX_EPISODES: usize = 1000;
 
@@ -155,66 +155,71 @@ impl AppUseCase {
                     "An episode subtitle batch is already running",
                 )
             })?;
-        let now = Utc::now();
-        let run = JobRunRecord {
-            id: Id::new().0,
-            job_key: JobKey::SubtitleSearch,
-            operation_type: format!("episode_subtitle_search:{}:{}", title.library_id, title.id),
-            status: JobRunStatus::Running,
-            trigger_source: JobTriggerSource::Manual,
-            actor_user_id: Some(actor.id.clone()),
-            progress_json: Some(
-                serde_json::json!({
-                    "kind": "episode_subtitle_search", "status": "running", "phase": "queued",
-                    "completed": 0, "total": episode_ids.len(), "episodeIds": episode_ids,
-                })
-                .to_string(),
-            ),
-            summary_json: Some(serde_json::json!({"kind": "episode_subtitle_search"}).to_string()),
-            summary_text: None,
-            error_text: None,
-            started_at: now,
-            completed_at: None,
-            created_at: now,
-            updated_at: now,
-        };
-        let run = self.services.events.job_runs.create_job_run(&run).await?;
-        let accepted = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(accepted.clone())
-            .await;
         let event_actor = DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                event_actor.clone(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_owned(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_owned(),
-                }),
-            ))
-            .await;
+        // Cancellable between files, where a shutdown already stops it: a
+        // file's search and write finish first.
+        let handle = self
+            .register_job_run(
+                JobRunRegistration::new(
+                    JobKey::SubtitleSearch,
+                    JobTriggerSource::Manual,
+                    event_actor.clone(),
+                )
+                .operation_type(format!(
+                    "episode_subtitle_search:{}:{}",
+                    title.library_id, title.id
+                ))
+                .owner(Some(actor.id.clone()))
+                .progress_json(Some(
+                    serde_json::json!({
+                        "kind": "episode_subtitle_search", "status": "running", "phase": "queued",
+                        "completed": 0, "total": episode_ids.len(), "episodeIds": episode_ids,
+                    })
+                    .to_string(),
+                ))
+                .summary_json(Some(
+                    serde_json::json!({"kind": "episode_subtitle_search"}).to_string(),
+                ))
+                .cancellable()
+                .cancellation(self.restore_coordinator().shutdown_workers.child_token()),
+            )
+            .await?;
+        let accepted = self.registered_run_payload(&handle).await;
         let app = self.clone();
         let actor = actor.clone();
         self.restore_coordinator().spawn_task(async move {
-            let mut run = run;
-            let result = app.run_episode_subtitle_batch(&actor, &title.id, &episode_ids, &mut run).await;
+            let mut run = handle.record().clone();
+            let cancel = handle.cancellation();
+            let result = app
+                .run_episode_subtitle_batch(&actor, &title.id, &episode_ids, &mut run, &cancel)
+                .await;
             drop(guard);
+            let cancelled = handle.is_cancel_requested();
+            // The batch writes its own end below.
+            handle.release();
             match result {
                 Ok(items) => {
                     let warnings = items.iter().filter(|item| item.warning()).count();
                     let failed = items.iter().filter(|item| matches!(item.status, ItemStatus::Failed)).count();
-                    let status = batch_completion_status(&items);
+                    let status = if cancelled {
+                        JobRunStatus::Cancelled
+                    } else {
+                        batch_completion_status(&items)
+                    };
+                    if cancelled {
+                        run.activity.outcome_reason =
+                            Some(crate::error_reasons::jobs::RUN_CANCELLED.to_string());
+                    }
                     let downloaded: u32 = items.iter().map(|item| item.outcome.downloaded).sum();
                     let summary = serde_json::json!({
                         "kind": "episode_subtitle_search", "total": items.len(), "completed": items.len(),
                         "downloaded": downloaded, "warnings": warnings, "failed": failed, "items": items,
                     });
-                    let text = format!("Subtitle batch completed: {downloaded} downloaded, {warnings} item(s) with warnings");
+                    let text = if cancelled {
+                        format!("Subtitle batch cancelled: {downloaded} downloaded, {warnings} item(s) with warnings")
+                    } else {
+                        format!("Subtitle batch completed: {downloaded} downloaded, {warnings} item(s) with warnings")
+                    };
                     if let Err(error) = app.finish_job_run(
                         run, event_actor, Some(text), Some(summary.to_string()), None, Some(status),
                     ).await {
@@ -240,6 +245,7 @@ impl AppUseCase {
         title_id: &str,
         episode_ids: &[String],
         run: &mut JobRunRecord,
+        cancel: &tokio_util::sync::CancellationToken,
     ) -> AppResult<Vec<ItemResult>> {
         let files = self
             .services
@@ -275,6 +281,11 @@ impl AppUseCase {
                     None,
                 ));
             }
+            if cancel.is_cancelled() {
+                // A cancel of the run: stop before the next file and report
+                // the files done so far.
+                break;
+            }
             // Do not cancel a file write halfway through. Existing provider deadlines bound each file;
             // shutdown stops the next file and the provider pacing wait below is cancellation-aware.
             let item = self
@@ -287,6 +298,13 @@ impl AppUseCase {
             run.progress_json = Some(serde_json::json!({"kind": "episode_subtitle_search", "status": "running", "phase": "running",
                 "completed": results.len(), "total": total, "items": results}).to_string());
             run.updated_at = Utc::now();
+            // A cancel or pause in effect holds over the work's own write.
+            run.status = self
+                .runtime
+                .jobs
+                .job_run_tracker
+                .status_for_job_write(&run.id, run.status)
+                .await;
             *run = self.services.events.job_runs.update_job_run(run).await?;
             self.runtime
                 .jobs
@@ -405,7 +423,7 @@ mod tests {
         let mut outcome = AutomaticSubtitleOutcome::default();
         outcome.record_error(&AppError::temporary_unavailable(
             "deferred",
-            Some(Duration::from_secs(60)),
+            Some(Duration::from_mins(1)),
         ));
         assert_eq!(outcome.deferred, 1);
         assert_eq!(outcome.failed, 0);

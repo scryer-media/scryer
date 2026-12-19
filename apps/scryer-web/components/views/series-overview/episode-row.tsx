@@ -541,7 +541,10 @@ export const EpisodeRow = React.memo(function EpisodeRow({
           </div>
         </div>
         {isPanelOpen ? (
-          <div className={cn("mt-3 border-t border-border pt-3", cardDimClass)}>
+          <div
+            id={selectorId("series-overview-episode-panel", episode.id)}
+            className={cn("mt-3 border-t border-border pt-3", cardDimClass)}
+          >
             {panelContent}
           </div>
         ) : null}
@@ -646,7 +649,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
         <TableCell
           id={selectorId("series-overview-episode-size", episode.id)}
           className={cn(
-            "text-center text-xs tabular-nums text-muted-foreground",
+            "whitespace-nowrap text-center text-xs tabular-nums text-muted-foreground",
             tableDimClass,
           )}
         >
@@ -702,7 +705,10 @@ export const EpisodeRow = React.memo(function EpisodeRow({
         </TableActionsCell>
       </TableRow>
       {isPanelOpen ? (
-        <TableRow id={selectorId("series-overview-episode-panel", episode.id)}>
+        <TableRow
+          id={selectorId("series-overview-episode-panel", episode.id)}
+          data-ui="episode-panel-row"
+        >
           <TableCell
             colSpan={selectionCheckbox ? 8 : 7}
             className="border-t border-border bg-background/40 p-0"

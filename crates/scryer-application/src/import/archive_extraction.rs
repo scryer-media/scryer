@@ -1148,6 +1148,10 @@ pub(crate) async fn extract_download_archives(
                     else {
                         return Err(in_progress_error());
                     };
+                    // An open disc job reads its disc from it.
+                    if DiscJobHold::read(app).await.holds(&recorded).await {
+                        return Err(in_progress_error());
+                    }
                     if archive_extractor::remove_download_workspace(&recorded, &owner_id).await {
                         repository
                             .delete(&key.client_id, &key.client_item_id)
@@ -1520,6 +1524,62 @@ pub(crate) async fn settle_download_extraction(
     }
 }
 
+/// The workspaces the open disc jobs read their discs from. A disc job reads
+/// its disc where the import found it, so the workspace that holds the disc
+/// stays while the job is open: queued, waiting for its window, or running.
+/// Read from the open jobs themselves, so it holds after a restart and lets
+/// the workspace go when the job ends. When they cannot be read, every
+/// workspace stays.
+struct DiscJobHold(Option<HashSet<PathBuf>>);
+
+impl DiscJobHold {
+    /// One read of the open jobs.
+    async fn read(app: &AppUseCase) -> Self {
+        match app.open_disc_job_roots().await {
+            Ok(roots) => {
+                // Each disc folder and every folder above it: a workspace
+                // holds a disc when it is one of them.
+                let mut held = HashSet::new();
+                for root in roots {
+                    let root = crate::stored_paths::stored_path_to_path_buf(&root);
+                    for folder in root.ancestors() {
+                        if !held.insert(folder.to_path_buf()) {
+                            break;
+                        }
+                    }
+                }
+                Self(Some(held))
+            }
+            Err(error) => {
+                tracing::warn!(error = %error, "open disc jobs could not be read; extraction workspaces stay");
+                Self(None)
+            }
+        }
+    }
+
+    /// Whether an open disc job reads from `workspace`. A picked disc is
+    /// stored by its resolved path and a workspace as it was built, so a
+    /// workspace reached through a link is compared by both. It is resolved
+    /// only when a disc job is open and the stored paths do not already match.
+    async fn holds(&self, workspace: &Path) -> bool {
+        let Some(held) = &self.0 else {
+            return true;
+        };
+        if held.is_empty() {
+            return false;
+        }
+        if held.contains(workspace) {
+            return true;
+        }
+        match crate::disk::Disk::process().canonicalize(workspace).await {
+            Ok(resolved) => held.contains(&resolved),
+            // Nothing there for a disc job to read; anything else cannot
+            // be told, so the workspace stays.
+            Err(error) => error.reason() != crate::disk::reason::DISK_PATH_MISSING,
+        }
+    }
+}
+
 /// Remove an imported download's workspace and forget its record, unless an
 /// extraction of it runs now or a new one has unsettled it. A workspace that
 /// stays is left to the sweep, where the record is already due.
@@ -1546,6 +1606,10 @@ async fn remove_imported_workspace(app: AppUseCase, key: DownloadExtractionKey) 
         return;
     }
     let root = crate::stored_paths::stored_path_to_path_buf(&record.workspace_path);
+    // An open disc job reads it; the record stays due for the sweep.
+    if DiscJobHold::read(&app).await.holds(&root).await {
+        return;
+    }
     if remove_settled_workspace(&root, &key).await != SettledRemoval::Retry {
         forget_download_extraction(&app, &key).await;
     }
@@ -1661,11 +1725,23 @@ pub(crate) async fn sweep_settled_download_extractions(
     });
     let mut done = Vec::new();
     let mut retry = Vec::new();
+    let disc_jobs = if claims.is_empty() {
+        DiscJobHold(Some(HashSet::new()))
+    } else {
+        DiscJobHold::read(app).await
+    };
     for (key, _claim) in &claims {
         let Some(record) = current.remove(&key.pair()) else {
             continue;
         };
         let root = crate::stored_paths::stored_path_to_path_buf(&record.workspace_path);
+        // An open disc job reads it: tried again after another retention
+        // period, as a workspace that could not be removed is.
+        if disc_jobs.holds(&root).await {
+            sweep.deferred += 1;
+            retry.push(key.pair());
+            continue;
+        }
         match remove_settled_workspace(&root, key).await {
             SettledRemoval::Gone => {
                 sweep.removed += 1;

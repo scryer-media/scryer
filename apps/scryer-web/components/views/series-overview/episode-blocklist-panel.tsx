@@ -2,16 +2,20 @@ import type { TitleReleaseBlocklistEntry } from "@/components/containers/series-
 import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
+import { selectorId } from "@/lib/utils/dom-ids";
 import { blocklistReasonText } from "@/lib/utils/blocklist-reason";
 import { formatDate } from "./helpers";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 export function EpisodeBlocklistPanel({
+  episodeId,
   entries,
   canClear = false,
   clearingEntryId = null,
   onClear,
 }: {
+  /** Keys the element ids, so each open episode's panel has its own. */
+  episodeId: string;
   entries: TitleReleaseBlocklistEntry[];
   canClear?: boolean;
   clearingEntryId?: string | null;
@@ -21,7 +25,10 @@ export function EpisodeBlocklistPanel({
   const dateTimeFormat = useUiDateTimeFormat();
   if (entries.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
+      <p
+        id={selectorId("series-overview-episode-blocklist-empty", episodeId)}
+        className="text-sm text-muted-foreground"
+      >
         {t("episode.noBlockedReleases")}
       </p>
     );
@@ -32,6 +39,11 @@ export function EpisodeBlocklistPanel({
       {entries.map((entry) => (
         <div
           key={entry.id}
+          id={selectorId(
+            "series-overview-episode-blocklist-entry",
+            episodeId,
+            entry.releaseName || entry.id,
+          )}
           className="rounded-lg border border-border bg-background/35 p-3"
         >
           <div className="flex items-center justify-between gap-3">

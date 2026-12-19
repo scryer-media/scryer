@@ -52,7 +52,13 @@ pub(crate) struct InMemoryLocationOperationStore {
     pub(crate) operation_read_hook: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
     pub(crate) active_reads: std::sync::atomic::AtomicUsize,
     pub(crate) fail_next_operation_read: std::sync::atomic::AtomicBool,
+    /// Runs once, just before the next operation row is written, with the
+    /// job run that row names.
+    pub(crate) before_next_create: Mutex<Option<BeforeCreateHook>>,
 }
+
+pub(crate) type BeforeCreateHook =
+    Box<dyn FnOnce(Option<String>) -> futures_util::future::BoxFuture<'static, ()> + Send>;
 
 impl InMemoryLocationOperationStore {
     pub(crate) fn stop_after_settled_title(&self, title_id: &str, crash: bool) {
@@ -196,6 +202,10 @@ impl LocationOperationRepository for InMemoryLocationOperationStore {
         operation: &LocationOperation,
         plan_json: Option<&str>,
     ) -> AppResult<()> {
+        let hook = self.before_next_create.lock().expect("lock").take();
+        if let Some(hook) = hook {
+            hook(operation.job_run_id.clone()).await;
+        }
         let mut state = self.state.lock().expect("lock");
         state
             .operations
@@ -345,17 +355,17 @@ impl LocationOperationRepository for InMemoryLocationOperationStore {
 
     async fn request_location_operation_cancel(&self, operation_id: &str) -> AppResult<bool> {
         let mut state = self.state.lock().expect("lock");
-        let terminal = state
+        // Like the SQL store's UPDATE: no row, or a terminal one, records
+        // nothing.
+        let Some(operation) = state
             .operations
-            .get(operation_id)
-            .is_some_and(|operation| operation.state.is_terminal());
-        if terminal {
+            .get_mut(operation_id)
+            .filter(|operation| !operation.state.is_terminal())
+        else {
             return Ok(false);
-        }
-        if let Some(operation) = state.operations.get_mut(operation_id) {
-            operation.cancel_requested = true;
-            operation.cancel_requested_at = Some(chrono::Utc::now());
-        }
+        };
+        operation.cancel_requested = true;
+        operation.cancel_requested_at = Some(chrono::Utc::now());
         Ok(state.cancel_requested.insert(operation_id.to_string()))
     }
 

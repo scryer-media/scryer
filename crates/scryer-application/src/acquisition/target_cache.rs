@@ -537,6 +537,7 @@ mod tests {
             is_hot: false,
             hot_by_air_date: false,
             occupied: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

@@ -7,10 +7,13 @@ import {
 } from "@/lib/utils/download-queue";
 import { downloadImportActions } from "@/lib/utils/manual-import-actions";
 import { isWaitingForDiskSpace } from "@/lib/utils/import-row";
+import { formatByteCount } from "@/lib/utils/byte-size";
+
+export { formatByteCount };
 
 export type TranslateFn = ReturnType<typeof useTranslate>;
 
-export type ActivityTab = Exclude<ActivitySection, "history">;
+export type ActivityTab = Exclude<ActivitySection, "history" | "jobs">;
 
 export const queueStateClasses: Record<string, string> = {
   queued:
@@ -79,6 +82,24 @@ export const queueStateAttention: Record<string, boolean> = {
   remove_failed: true,
 };
 
+/** The import's code that a disc job is copying the picked disc title. */
+const DISC_REMUX_QUEUED_CODE = "IMPORT_DISC_REMUX_QUEUED";
+
+/**
+ * Whether the row's import ended by queueing a disc job that copies the
+ * disc's title, which the job places when it is done.
+ */
+export function isQueuedDiscCopy(
+  queueItem: Pick<DownloadQueueItem, "displayState" | "attentionReasonCode">,
+): boolean {
+  const displayStateKey = normalizeQueueState(queueItem.displayState);
+  return (
+    queueItem.attentionReasonCode === DISC_REMUX_QUEUED_CODE &&
+    (displayStateKey === "import_failed" ||
+      displayStateKey === "import_blocked")
+  );
+}
+
 export function compareStrings(left: string, right: string): number {
   return left.localeCompare(right, undefined, { sensitivity: "base" });
 }
@@ -143,6 +164,7 @@ export type QueueRowPresentation = {
   canIgnore: boolean;
   canDismissImport: boolean;
   canResumeImportTracking: boolean;
+  canRetryImportNow: boolean;
   canMarkFailed: boolean;
   canInteractiveManualImport: boolean;
   canDirectManualImport: boolean;
@@ -156,7 +178,12 @@ export function deriveQueueRowPresentation(
   const trackedStateKey = normalizeQueueState(queueItem.trackedState);
   const trackedMatchTypeKey = normalizeQueueState(queueItem.trackedMatchType);
   const displayStateKey = queueItem.displayState;
-  const statusBadgeKey = displayStateKey;
+  // A disc title whose copy a disc job runs has not failed: the job places it
+  // when the copy ends, so the badge reads as an import in progress. The
+  // projected state, and with it the actions, stay the server's.
+  const statusBadgeKey = isQueuedDiscCopy(queueItem)
+    ? "IMPORTING"
+    : displayStateKey;
   const reportedFailureReason = buildQueueStatusDetail(queueItem, t);
   const facetKey = normalizeQueueState(queueItem.facet);
   const failureReason =
@@ -264,6 +291,7 @@ export function deriveQueueRowPresentation(
       !!queueItem.downloadId && actions.dismissImportWarning === true,
     canResumeImportTracking:
       !!queueItem.downloadId && actions.resumeImportTracking === true,
+    canRetryImportNow: actions.retryImportNow === true,
     canMarkFailed: actions.markFailed,
     canInteractiveManualImport: actions.manualImportInteractive,
     canDirectManualImport: actions.manualImportDirect,
@@ -306,23 +334,6 @@ export function parseByteCount(
     return null;
   }
   return bytes;
-}
-
-export function formatByteCount(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) {
-    return "—";
-  }
-  if (bytes === 0) {
-    return "0 B";
-  }
-  const units = ["B", "KB", "MB", "GB", "TB", "PB"];
-  let value = bytes;
-  let index = 0;
-  while (value >= 1024 && index < units.length - 1) {
-    value /= 1024;
-    index += 1;
-  }
-  return `${value.toFixed(value >= 10 || index === 0 ? 0 : 1)} ${units[index]}`;
 }
 
 export function formatBytes(sizeBytes: number | string | null): string {

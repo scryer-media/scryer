@@ -56,6 +56,8 @@ mod metadata_search;
 mod misc_smoke;
 #[path = "integration_graphql/private_list_accounts.rs"]
 mod private_list_accounts;
+#[path = "integration_graphql/quality_profiles.rs"]
+mod quality_profiles;
 #[path = "integration_graphql/quality_routing_settings.rs"]
 mod quality_routing_settings;
 #[path = "integration_graphql/rule_tester.rs"]
@@ -591,6 +593,20 @@ impl MediaFileRepository for FailingMediaFileRepo {
         self.inner.restore_file_episode_links(reassignment).await
     }
 
+    async fn move_media_file_profile_slot(
+        &self,
+        request: &scryer_application::MediaFileProfileMoveRequest,
+    ) -> AppResult<scryer_application::MediaFileProfileMoveOutcome> {
+        self.inner.move_media_file_profile_slot(request).await
+    }
+
+    async fn restore_media_file_profile_slot(
+        &self,
+        moved: &scryer_application::MediaFileProfileMove,
+    ) -> AppResult<scryer_application::MediaFileProfileRestore> {
+        self.inner.restore_media_file_profile_slot(moved).await
+    }
+
     async fn link_file_to_series_movie(
         &self,
         file_id: &str,
@@ -621,6 +637,15 @@ impl MediaFileRepository for FailingMediaFileRepo {
     ) -> AppResult<Vec<EpisodeScopedMediaFile>> {
         self.inner
             .list_live_media_files_for_episode_ids(title_id, episode_ids)
+            .await
+    }
+
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        self.inner
+            .list_episode_ids_with_files_for_title(title_id)
             .await
     }
 
@@ -926,6 +951,20 @@ impl MediaFileRepository for CountingMediaFileRepo {
         self.inner.restore_file_episode_links(reassignment).await
     }
 
+    async fn move_media_file_profile_slot(
+        &self,
+        request: &scryer_application::MediaFileProfileMoveRequest,
+    ) -> AppResult<scryer_application::MediaFileProfileMoveOutcome> {
+        self.inner.move_media_file_profile_slot(request).await
+    }
+
+    async fn restore_media_file_profile_slot(
+        &self,
+        moved: &scryer_application::MediaFileProfileMove,
+    ) -> AppResult<scryer_application::MediaFileProfileRestore> {
+        self.inner.restore_media_file_profile_slot(moved).await
+    }
+
     async fn link_file_to_series_movie(
         &self,
         file_id: &str,
@@ -956,6 +995,15 @@ impl MediaFileRepository for CountingMediaFileRepo {
     ) -> AppResult<Vec<EpisodeScopedMediaFile>> {
         self.inner
             .list_live_media_files_for_episode_ids(title_id, episode_ids)
+            .await
+    }
+
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        self.inner
+            .list_episode_ids_with_files_for_title(title_id)
             .await
     }
 
@@ -1536,7 +1584,7 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 scope: "system".into(),
                 key_name: "subtitles.sync_threshold_series".into(),
                 data_type: "number".into(),
-                default_value_json: "90".into(),
+                default_value_json: "99".into(),
                 is_sensitive: false,
                 validation_json: None,
             },
@@ -1545,7 +1593,7 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 scope: "system".into(),
                 key_name: "subtitles.sync_threshold_movie".into(),
                 data_type: "number".into(),
-                default_value_json: "70".into(),
+                default_value_json: "98".into(),
                 is_sensitive: false,
                 validation_json: None,
             },
@@ -1670,6 +1718,15 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
                 category: "general".into(),
                 scope: "system".into(),
                 key_name: "imports.srrdb_filename_recovery.enabled".into(),
+                data_type: "boolean".into(),
+                default_value_json: "false".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "general".into(),
+                scope: "system".into(),
+                key_name: "imports.thediscdb_lookup.enabled".into(),
                 data_type: "boolean".into(),
                 default_value_json: "false".into(),
                 is_sensitive: false,

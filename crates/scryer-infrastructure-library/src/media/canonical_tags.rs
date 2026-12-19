@@ -219,6 +219,24 @@ pub async fn load_title_metadata_tags_in_lowered_categories(
     .await
 }
 
+/// Load a title's tags whose key starts with `key_prefix`, without regard to
+/// ASCII case, with their sources and source keys. Owners are read in bounded
+/// chunks, so any number of ids is bind-safe. `key_prefix` must not contain
+/// `%` or `_`.
+pub async fn load_title_metadata_tags_with_key_prefix(
+    exec: SqlExec<'_, '_>,
+    title_ids: &[String],
+    key_prefix: &str,
+) -> AppResult<BTreeMap<String, Vec<CanonicalMediaTag>>> {
+    load_metadata_tags(
+        exec,
+        TITLE_METADATA_TABLES,
+        Owners::Ids(title_ids),
+        Some(CategoryFilter::KeyPrefix(key_prefix)),
+    )
+    .await
+}
+
 /// Owners chosen by a `WITH` clause instead of a bound id list, so a read
 /// over a whole selection costs the same statements at any selection size.
 #[derive(Clone, Copy)]
@@ -290,6 +308,52 @@ enum CategoryFilter<'a> {
     Trimmed(&'a str),
     /// `LOWER(category)` is one of these lowercase values.
     LoweredIn(&'a [&'a str]),
+    /// `LOWER(tag_key)` starts with this value lowercased. Not a category
+    /// filter: it keeps tags by key, whatever their category.
+    KeyPrefix(&'a str),
+}
+
+/// The tag read's condition for [`CategoryFilter::KeyPrefix`]; its one
+/// placeholder takes the lowercased prefix followed by `%`.
+const KEY_PREFIX_CLAUSE: &str = " AND LOWER(t.tag_key) LIKE {}";
+
+/// The statement that reads `tables`' tags for the owners in `owner_set`,
+/// after `with_clause`, kept to `category_clause`.
+fn tag_rows_sql(
+    tables: MetadataTables,
+    with_clause: &str,
+    owner_set: &str,
+    category_clause: &str,
+) -> String {
+    let owner_column = tables.owner_column;
+    format!(
+        "{with_clause}SELECT
+            t.{owner_column} AS owner_id,
+            t.tag_key AS tag_key,
+            t.category AS category,
+            t.name AS name,
+            t.confidence AS confidence,
+            t.affinity_signals_json AS affinity_signals_json,
+            t.is_adult AS is_adult,
+            t.is_spoiler AS is_spoiler
+         FROM {tags} t
+         WHERE t.{owner_column} IN {owner_set}{category_clause}
+         ORDER BY t.{owner_column}, t.sort_index, t.category, t.name, t.tag_key",
+        tags = tables.tags,
+    )
+}
+
+/// The statement [`load_title_metadata_tags_with_key_prefix`] runs for
+/// `title_count` titles, with `{}` placeholders: the title ids, then the
+/// key pattern.
+#[cfg(test)]
+pub(crate) fn title_tags_with_key_prefix_sql(title_count: usize) -> String {
+    tag_rows_sql(
+        TITLE_METADATA_TABLES,
+        "",
+        &format!("({})", bind_placeholders(title_count)),
+        KEY_PREFIX_CLAUSE,
+    )
 }
 
 /// Owner ids bound into one tag read statement. Each statement binds one value
@@ -349,6 +413,13 @@ async fn load_metadata_tags(
                 .map(|category| SqlArg::Text((*category).to_string()))
                 .collect(),
         ),
+        Some(CategoryFilter::KeyPrefix(prefix)) => {
+            debug_assert!(!prefix.contains(['%', '_']), "{prefix}");
+            (
+                KEY_PREFIX_CLAUSE.to_string(),
+                vec![SqlArg::Text(format!("{}%", prefix.to_ascii_lowercase()))],
+            )
+        }
     };
     let category = category.map(|_| (category_clause.as_str(), category_args.as_slice()));
     let mut merged = BTreeMap::<String, OwnerTags>::new();
@@ -431,21 +502,7 @@ async fn load_metadata_tags_chunk(
 
     let tag_rows = SqlRuntime::fetch_all(
         reborrow_exec(&mut exec),
-        &format!(
-            "{with_clause}SELECT
-                t.{owner_column} AS owner_id,
-                t.tag_key AS tag_key,
-                t.category AS category,
-                t.name AS name,
-                t.confidence AS confidence,
-                t.affinity_signals_json AS affinity_signals_json,
-                t.is_adult AS is_adult,
-                t.is_spoiler AS is_spoiler
-             FROM {tags} t
-             WHERE t.{owner_column} IN {owner_set}{category_clause}
-             ORDER BY t.{owner_column}, t.sort_index, t.category, t.name, t.tag_key",
-            tags = tables.tags,
-        ),
+        &tag_rows_sql(tables, with_clause, owner_set, category_clause),
         &args,
     )
     .await?;
@@ -933,5 +990,5 @@ fn push_unique_opt(values: &mut Vec<String>, value: Option<String>) {
 }
 
 fn bind_placeholders(count: usize) -> String {
-    (0..count).map(|_| "{}").collect::<Vec<_>>().join(", ")
+    Vec::from_fn(count, |_| "{}").join(", ")
 }

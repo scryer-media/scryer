@@ -89,8 +89,14 @@ fragment MovieFields on TvdbMovie {
     episode_count
   }
   artworks {
+    source
     kind
     url
+    thumbnail_url
+    language
+    width
+    height
+    rank
   }
 }
 
@@ -157,8 +163,14 @@ fragment SeriesFields on TvdbSeries {
     language
   }
   artworks {
+    source
     kind
     url
+    thumbnail_url
+    language
+    width
+    height
+    rank
   }
   seasons {
     tvdb_id

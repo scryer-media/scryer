@@ -38,6 +38,7 @@ import {
 } from "@/lib/utils/library-filter";
 import {
   buildRecycleBinSettingsInput,
+  type RecycleBinFreeSpaceClearing,
   type RecycleBinRelocation,
   type RecycleBinSettingsChanges,
 } from "@/lib/utils/recycle-bin";
@@ -65,6 +66,7 @@ type RecycleBinSettings = {
   enabled: boolean;
   path: string | null;
   retentionDays: number;
+  freeSpace: RecycleBinFreeSpaceClearing;
   effectivePaths: string[];
   validationError: string | null;
 };
@@ -565,6 +567,7 @@ export function SettingsRecycleBinContainer() {
         enabled={settings.enabled}
         path={settings.path}
         retentionDays={settings.retentionDays}
+        freeSpace={settings.freeSpace}
         effectivePaths={settings.effectivePaths}
         validationError={settings.validationError}
         relocation={relocation}

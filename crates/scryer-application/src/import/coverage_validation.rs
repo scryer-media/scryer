@@ -406,6 +406,7 @@ mod tests {
             scan_error: scan_error.map(str::to_string),
             rule_file_doc: None,
             audio_language_warning: None,
+            container_truncation: None,
         }
     }
 

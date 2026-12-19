@@ -1,0 +1,50 @@
+//! Whether this instance may transcode at all.
+//!
+//! The host that runs Scryer can turn transcoding off for the whole instance
+//! with [`DISABLE_TRANSCODING_ENV`], read once at startup. Nothing saved in
+//! Scryer overrides it: while it is off, no transcoding work runs, every entry
+//! point that would start, resume or set up transcoding is refused with
+//! [`refusal::DISABLED_BY_ENVIRONMENT`], and everything that only reads,
+//! stops or removes still works. Nothing the user has is changed by it.
+
+use crate::{AppError, AppResult, AppUseCase};
+
+/// The variable the host sets to turn transcoding off.
+pub const DISABLE_TRANSCODING_ENV: &str = "SCRYER_DISABLE_TRANSCODING";
+
+/// Stable names for the conditions this switch refuses on.
+pub mod refusal {
+    /// Transcoding is turned off for this instance by the environment of the
+    /// process that runs it.
+    pub const DISABLED_BY_ENVIRONMENT: &str = "TRANSCODE_DISABLED_BY_ENVIRONMENT";
+
+    /// Every reason owned by the switch.
+    pub const ALL: &[&str] = &[DISABLED_BY_ENVIRONMENT];
+}
+
+/// The sentence a refusal carries beside its code.
+const DISABLED_MESSAGE: &str = "Transcoding is turned off on this server by its host (SCRYER_DISABLE_TRANSCODING), so nothing can be transcoded, queued or set up for transcoding here.";
+
+impl AppUseCase {
+    /// Whether the host turned transcoding off for this instance.
+    pub fn transcoding_disabled_by_environment(&self) -> bool {
+        self.runtime.environment.transcoding_disabled_by_environment
+    }
+
+    /// Refuse when the host turned transcoding off. Every entry point that
+    /// starts, resumes or sets up transcoding calls this after its own
+    /// permission check, so a caller without permission still gets that
+    /// refusal first.
+    pub(crate) fn ensure_transcoding_allowed(&self) -> AppResult<()> {
+        if self.transcoding_disabled_by_environment() {
+            return Err(transcoding_disabled_refusal());
+        }
+        Ok(())
+    }
+}
+
+/// The refusal for an entry point that cannot run while the host turned
+/// transcoding off.
+pub(crate) fn transcoding_disabled_refusal() -> AppError {
+    AppError::validation_refused(refusal::DISABLED_BY_ENVIRONMENT, DISABLED_MESSAGE)
+}

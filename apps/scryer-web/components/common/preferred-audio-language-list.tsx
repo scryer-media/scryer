@@ -47,7 +47,7 @@ export function PreferredAudioLanguageList({
             return (
               <li
                 key={code}
-                className="flex items-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] px-3 py-1.5 text-sm"
+                className="flex items-center gap-2 rounded-[9px] border border-[var(--scry-border2)] bg-well px-3 py-1.5 text-sm"
               >
                 <span className="w-5 text-[var(--scry-muted3)]">
                   {index + 1}.

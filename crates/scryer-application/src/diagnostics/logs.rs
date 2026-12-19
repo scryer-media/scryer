@@ -167,8 +167,8 @@ fn read_gzip(path: &Path, budget: u64) -> Result<(Vec<String>, u64, bool), Strin
 }
 
 fn trim_newline(bytes: &[u8]) -> &[u8] {
-    let bytes = bytes.strip_suffix(b"\n").unwrap_or(bytes);
-    bytes.strip_suffix(b"\r").unwrap_or(bytes)
+    let bytes = bytes.trim_suffix(b"\n");
+    bytes.trim_suffix(b"\r")
 }
 
 fn split_lines(bytes: &[u8]) -> Vec<String> {

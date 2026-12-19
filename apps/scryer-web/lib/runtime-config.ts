@@ -48,11 +48,11 @@ function readRuntimeConfig(): { basePath: string; graphqlUrl: string } {
       : undefined;
   const basePath = normalizeBasePath(
     normalizeOptionalValue(runtime?.basePath, BASE_PATH_PLACEHOLDER) ??
-      import.meta.env.SCRYER_BASE_PATH,
+      import.meta.env?.SCRYER_BASE_PATH,
   );
   const graphqlUrl =
     normalizeOptionalValue(runtime?.graphqlUrl, GRAPHQL_URL_PLACEHOLDER) ??
-    import.meta.env.SCRYER_GRAPHQL_URL ??
+    import.meta.env?.SCRYER_GRAPHQL_URL ??
     defaultGraphqlUrl(basePath);
 
   return { basePath, graphqlUrl };
@@ -72,6 +72,16 @@ export function getRuntimeGraphqlUrl(): string {
 export function buildAppUrl(path: string): string {
   const basePath = getRuntimeBasePath();
   return basePath === "/" ? path : `${basePath}${path}`;
+}
+
+/**
+ * A file shipped under `public/`, addressed from the deployment's base path.
+ * Use this, never a bare `/file` or Vite's `BASE_URL` (`./` in builds), so the
+ * asset resolves behind a reverse proxy subpath and on nested routes.
+ */
+export function publicAssetUrl(path: string): string {
+  const basePath = getRuntimeBasePath();
+  return `${basePath === "/" ? "" : basePath}/${path.replace(/^\/+/, "")}`;
 }
 
 export function getRuntimeBackendUrl(path: string): string {

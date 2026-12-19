@@ -13,9 +13,9 @@ import {
   browserRecoveryEnvironment,
   recoverFromViteImportError,
 } from "@/lib/utils/vite-import-recovery";
-import { buildAppUrl } from "@/lib/runtime-config";
+import { buildAppUrl, publicAssetUrl } from "@/lib/runtime-config";
 
-const logoUrl = `${import.meta.env.BASE_URL}scryer-logo.svg`;
+const logoUrl = publicAssetUrl("scryer-logo.svg");
 
 function errorInfo(
   error: unknown,

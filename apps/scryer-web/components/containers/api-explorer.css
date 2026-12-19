@@ -1,31 +1,52 @@
-/* Keep the embedded editor on Scryer's theme tokens, including custom accents. */
+/* Keep the embedded editor on Scryer's theme tokens, including custom accents.
+   GraphiQL stores each colour as bare oklch channels and wraps them in
+   oklch() itself, so each token is a relative colour of a Scryer one. */
 .scryer-api-explorer .graphiql-container,
 body:has(.scryer-api-explorer)
   :is(.graphiql-dialog, .graphiql-tooltip, .graphiql-dropdown-content) {
+  --bg-canvas: from var(--scry-surf) l c h;
+  --bg-elevated: from var(--scry-inset) l c h;
+  --bg-subtle: from var(--scry-card2) l c h;
+  --bg-overlay: from var(--scry-surfC) l c h;
+  --border-default: from var(--scry-border3) l c h;
+  --border-muted: from var(--scry-line2) l c h;
+  --border-strong: from var(--scry-border) l c h;
+  --fg-strong: from var(--scry-ink) l c h;
+  --fg-default: from var(--scry-ink2) l c h;
+  --fg-muted: from var(--scry-muted) l c h;
+  --fg-subtle: from var(--scry-muted3) l c h;
+  --fg-disabled: from var(--scry-faint) l c h;
+  --fg-dim: from var(--scry-faint) l c h;
+  --btn-primary: from var(--scry-accent) l c h;
+  --btn-primary-border: from var(--scry-accent-dark) l c h;
+  --selection-accent: from var(--scry-accent) l c h;
   --font-family: var(--font-inter);
   --font-family-mono: var(--font-code);
-  --font-size-body: 0.875rem;
-  --sidebar-width: 48px;
-  --toolbar-width: 36px;
   --popover-border: 1px solid var(--border-color);
-  background: var(--card);
-  color: var(--foreground);
+}
+
+.scryer-api-explorer .graphiql-container {
+  background: transparent;
+}
+
+.scryer-api-explorer .graphiql-execute-button-primary {
+  color: var(--primary-foreground);
+}
+
+/* The editor runs on Scryer's own transport, so GraphiQL's upgrade notice
+   does not apply. */
+.scryer-api-explorer .graphiql-transport-upgrade-banner {
+  display: none;
+}
+
+/* The explorer always talks to this instance, so the empty endpoint field
+   only holds its place in the bar. */
+.scryer-api-explorer .graphiql-top-bar-endpoint {
+  visibility: hidden;
 }
 
 .scryer-api-explorer .graphiql-sidebar {
   border-right: 1px solid var(--border-color);
-}
-
-.scryer-api-explorer .graphiql-sessions {
-  background: var(--muted);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
-  margin: 12px;
-}
-
-.scryer-api-explorer :is(.graphiql-editors, .graphiql-tabs) {
-  --bg: var(--background);
-  background: var(--background);
 }
 
 .scryer-api-explorer .graphiql-tab.graphiql-tab-active {
@@ -97,15 +118,6 @@ body:has(.scryer-api-explorer)
 .scryer-api-explorer .graphiql-doc-explorer-section-title {
   color: var(--muted-foreground);
   letter-spacing: 0.06em;
-}
-
-.scryer-api-explorer button.graphiql-execute-button {
-  background: var(--scry-accent);
-  border-radius: var(--radius);
-}
-
-.scryer-api-explorer button.graphiql-execute-button:hover {
-  background: var(--scry-accent-dark);
 }
 
 .scryer-api-explorer :is(button, a, input):focus-visible {

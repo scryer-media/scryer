@@ -7,12 +7,19 @@ import {
   generateRuleSource,
   isRuleBuilderSource,
   parseRuleBuilderModel,
+  removeRuleBuilderAction,
+  RULE_BUILDER_CHOICE_ACTION_PREFIX,
+  ruleBuilderActionEntries,
   ruleBuilderActionRows,
+  ruleBuilderRowActionValue,
+  ruleBuilderRowChoices,
   ruleBuilderSubjectFields,
+  setRuleBuilderActionChoice,
   setRuleBuilderActionOutput,
   setRuleBuilderActionSubject,
   type RuleBuilderModel,
 } from "./rule-builder.ts";
+import { lifecycleRuleBuilder } from "./lifecycle-rule-sets.ts";
 
 const TITLE_MONITORED = {
   field: "input.facts.monitored",
@@ -283,4 +290,180 @@ test("deletes and unmonitors at different levels still combine", () => {
     const result = generateRuleSource(SCHEMA, twoRows(first, second), null);
     assert.ok(result.ok, JSON.stringify(result));
   }
+});
+
+const TRANSCODE = `${RULE_BUILDER_CHOICE_ACTION_PREFIX}ruleOutput.lifecycle.transcode`;
+
+function oneTranscodeRow(): RuleBuilderModel {
+  const base: RuleBuilderModel = {
+    version: 2,
+    family: "lifecycle",
+    join: "ALL",
+    conditions: [{ ...TITLE_MONITORED }],
+    outputs: {},
+    actions: [],
+  };
+  return setRuleBuilderActionOutput(
+    SCHEMA,
+    addRuleBuilderAction(base),
+    0,
+    TRANSCODE,
+  );
+}
+
+test("the transcode outputs are offered as one action on every level", () => {
+  for (const subject of ["TITLE", "SEASON", "EPISODE"]) {
+    const model = setRuleBuilderActionSubject(
+      SCHEMA,
+      addRuleBuilderAction({
+        version: 2,
+        family: "lifecycle",
+        join: "ALL",
+        conditions: [{ ...TITLE_MONITORED }],
+        outputs: {},
+        actions: [],
+      }),
+      0,
+      subject,
+    );
+    const entries = ruleBuilderActionEntries(SCHEMA, model, 0);
+    const transcode = entries.filter((entry) => entry.value === TRANSCODE);
+    assert.equal(transcode.length, 1, subject);
+    assert.equal(
+      entries.some((entry) => entry.output.head.startsWith("transcode")),
+      true,
+    );
+    assert.equal(
+      entries.filter((entry) => entry.output.head.startsWith("transcode"))
+        .length,
+      1,
+      subject,
+    );
+  }
+});
+
+test("the transcode action needs its keep or replace choice before it writes", () => {
+  const picked = oneTranscodeRow();
+  const row = ruleBuilderActionRows(picked)[0];
+  assert.equal(row.output, "");
+  assert.equal(row.action, "ruleOutput.lifecycle.transcode");
+  assert.deepEqual(picked.outputs, {});
+  assert.equal(ruleBuilderRowActionValue(SCHEMA, row), TRANSCODE);
+  assert.deepEqual(
+    ruleBuilderRowChoices(SCHEMA, picked, 0).map((output) => output.id),
+    ["TRANSCODE_KEEP", "TRANSCODE_REPLACE"],
+  );
+  assert.deepEqual(
+    problems(picked).filter((problem) => problem.actionIndex === 0),
+    [{ code: "BUILDER_ACTION_CHOICE_REQUIRED", actionIndex: 0 }],
+  );
+  // A half-made action survives a save of the draft and a reload.
+  assert.deepEqual(
+    parseRuleBuilderModel(SCHEMA, JSON.parse(JSON.stringify(picked))),
+    picked,
+  );
+});
+
+test("a transcode action round-trips and keeps its profile across the choice", () => {
+  const kept = setRuleBuilderActionChoice(
+    SCHEMA,
+    oneTranscodeRow(),
+    0,
+    "TRANSCODE_KEEP",
+  );
+  assert.deepEqual(kept.outputs, { TRANSCODE_KEEP: "" });
+  assert.deepEqual(
+    problems(kept).map((problem) => problem.code),
+    ["BUILDER_VALUE_REQUIRED"],
+  );
+  const named: RuleBuilderModel = {
+    ...kept,
+    outputs: { TRANSCODE_KEEP: "Smaller files" },
+  };
+  const replaced = setRuleBuilderActionChoice(
+    SCHEMA,
+    named,
+    0,
+    "TRANSCODE_REPLACE",
+  );
+  assert.deepEqual(replaced.outputs, { TRANSCODE_REPLACE: "Smaller files" });
+  assert.equal(ruleBuilderActionRows(replaced)[0].action, undefined);
+
+  const onSeasons = setRuleBuilderActionSubject(SCHEMA, replaced, 0, "SEASON");
+  assert.deepEqual(onSeasons.outputs, {
+    TRANSCODE_SEASON_REPLACE: "Smaller files",
+  });
+  const result = generateRuleSource(SCHEMA, onSeasons, null);
+  assert.ok(result.ok, JSON.stringify(result));
+  assert.match(
+    result.source,
+    /transcode_season_replace := "Smaller files" if rule_applies/,
+  );
+  const stored = JSON.parse(JSON.stringify(onSeasons));
+  assert.deepEqual(parseRuleBuilderModel(SCHEMA, stored), onSeasons);
+  assert.equal(
+    isRuleBuilderSource(SCHEMA, onSeasons, null, result.source),
+    true,
+  );
+});
+
+test("a stored half-made action must name a choice action and no output", () => {
+  const stored = JSON.parse(JSON.stringify(oneTranscodeRow()));
+  stored.actions[0].output = "TRANSCODE_KEEP";
+  stored.outputs = { TRANSCODE_KEEP: "" };
+  assert.equal(parseRuleBuilderModel(SCHEMA, stored), null);
+  const unknown = JSON.parse(JSON.stringify(oneTranscodeRow()));
+  unknown.actions[0].action = "ruleOutput.lifecycle.delete_files";
+  assert.equal(parseRuleBuilderModel(SCHEMA, unknown), null);
+});
+
+test("while transcoding is not offered, a rule keeps its transcode action but offers none anew", () => {
+  const withheld = lifecycleRuleBuilder(SCHEMA, false).schema;
+  assert.ok(withheld);
+  const offersTranscode = (schema: typeof SCHEMA, model: RuleBuilderModel) =>
+    ruleBuilderActionEntries(schema, model, 0).some(
+      (entry) => entry.value === TRANSCODE,
+    );
+  const fresh = addRuleBuilderAction({
+    version: 2,
+    family: "lifecycle",
+    join: "ALL",
+    conditions: [{ ...TITLE_MONITORED }],
+    outputs: {},
+    actions: [],
+  });
+  assert.equal(offersTranscode(SCHEMA, fresh), true);
+  assert.equal(offersTranscode(withheld, fresh), false);
+  assert.equal(
+    offersTranscode(lifecycleRuleBuilder(SCHEMA, true).schema!, fresh),
+    true,
+  );
+
+  // A saved transcode action is still shown, writes the same source and can
+  // be removed.
+  const saved: RuleBuilderModel = {
+    ...setRuleBuilderActionChoice(
+      SCHEMA,
+      oneTranscodeRow(),
+      0,
+      "TRANSCODE_KEEP",
+    ),
+    outputs: { TRANSCODE_KEEP: "Smaller files" },
+  };
+  assert.equal(offersTranscode(withheld, saved), true);
+  assert.equal(
+    ruleBuilderRowActionValue(withheld, ruleBuilderActionRows(saved)[0]),
+    TRANSCODE,
+  );
+  assert.deepEqual(
+    ruleBuilderRowChoices(withheld, saved, 0).map((output) => output.id),
+    ["TRANSCODE_KEEP"],
+  );
+  const before = generateRuleSource(SCHEMA, saved, null);
+  const after = generateRuleSource(withheld, saved, null);
+  assert.ok(before.ok && after.ok, JSON.stringify([before, after]));
+  assert.equal(after.source, before.source);
+  const removed = removeRuleBuilderAction(saved, 0);
+  assert.deepEqual(ruleBuilderActionRows(removed), []);
+  assert.equal(offersTranscode(withheld, addRuleBuilderAction(removed)), false);
 });

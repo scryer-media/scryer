@@ -5,9 +5,17 @@ export const BUILT_IN_DOWNLOAD_CLIENT_TYPES = [
   "weaver",
   "sabnzbd",
   "nzbget",
+  "infinidysk",
   "http",
   "torbox",
 ] as const;
+
+/// Built-in server clients that authenticate with an API key alone.
+export const API_KEY_DOWNLOAD_CLIENT_TYPES: ReadonlySet<string> = new Set([
+  "sabnzbd",
+  "weaver",
+  "infinidysk",
+]);
 
 /// Built-in clients that are not a server: no host, port or URL to set.
 export const HOSTLESS_DOWNLOAD_CLIENT_TYPES: ReadonlySet<string> = new Set([
@@ -34,6 +42,7 @@ export const BUILT_IN_DOWNLOAD_CLIENT_TYPE_LABELS: Record<string, string> = {
   qbittorrent: "qBittorrent",
   http: "HTTP",
   torbox: "TorBox",
+  infinidysk: "InfiniDysk",
 };
 
 function builtInField(
@@ -129,6 +138,7 @@ export const DEFAULT_PORT_FOR_CLIENT_TYPE: Record<string, string> = {
   sabnzbd: "8080",
   weaver: "9090",
   qbittorrent: "8080",
+  infinidysk: "3000",
 };
 
 export const DEFAULT_DOWNLOAD_CLIENT_DRAFT: DownloadClientDraft = {

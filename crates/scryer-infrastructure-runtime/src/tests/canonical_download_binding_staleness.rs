@@ -106,6 +106,7 @@ fn accepted_submission(
         request_signature: None,
         purpose: DownloadSubmissionPurpose::Standard,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -496,6 +497,7 @@ async fn observation_stub_keeps_a_foreign_job_foreign_through_a_native_id_reuse(
             purpose: DownloadSubmissionPurpose::Standard,
             scope: SubmissionScope::Orphan,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("observation stub should persist");

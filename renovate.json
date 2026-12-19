@@ -24,6 +24,18 @@
       "description": "icu_* collation data decides the persisted catalog sort keys; a bump needs a backfill migration, so it is never automatic."
     },
     {
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["regorus"],
+      "allowedVersions": "<0.15.0",
+      "description": "Keep regorus on the 0.14 line: 0.15 refuses deeply nested rules with a fixed evaluation depth limit."
+    },
+    {
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["zune-jpeg", "zune-core", "rav1e"],
+      "enabled": false,
+      "description": "Scryer's image forks replace these through the root Cargo.toml [patch.crates-io] git pin; that pin owns their version, so they move only with a new forks revision."
+    },
+    {
       "matchManagers": ["npm"],
       "groupName": "npm dependencies"
     },

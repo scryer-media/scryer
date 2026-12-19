@@ -6,6 +6,7 @@
 //! finished job, so that order is forced rather than raced.
 
 use super::*;
+use std::assert_matches;
 
 use scryer_application::DownloadRegistryRepository;
 use scryer_application::{
@@ -123,7 +124,7 @@ impl RaceHarness {
             command_rx,
             snapshot_rx,
             DownloadQueuePollerOptions {
-                interval: Duration::from_secs(3600),
+                interval: Duration::from_hours(1),
                 // The fixture client has no listing; only published deltas
                 // reach the tracker.
                 excluded_client_types: vec![RACE_CLIENT_TYPE.to_string()],
@@ -239,7 +240,9 @@ impl RaceHarness {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
+            attention_declared_extent: None,
         };
         let completed = CompletedDownload {
             client_job_protocol: None,
@@ -352,11 +355,9 @@ async fn a_grab_whose_job_finishes_before_the_client_answers_still_returns_and_r
     let outcome = within_bound("the grab to return", grab)
         .await
         .expect("the grab task completes");
-    assert!(
-        matches!(
-            outcome,
-            Ok(scryer_application::QueueDownloadOutcome::Queued(_))
-        ),
+    assert_matches!(
+        outcome,
+        Ok(scryer_application::QueueDownloadOutcome::Queued(_)),
         "the grab is queued: {outcome:?}"
     );
 
@@ -442,11 +443,9 @@ async fn a_job_imported_before_the_client_answered_imports_with_its_grabs_purpos
     let outcome = within_bound("the grab to return", grab)
         .await
         .expect("the grab task completes");
-    assert!(
-        matches!(
-            outcome,
-            Ok(scryer_application::QueueDownloadOutcome::Queued(_))
-        ),
+    assert_matches!(
+        outcome,
+        Ok(scryer_application::QueueDownloadOutcome::Queued(_)),
         "the grab is queued: {outcome:?}"
     );
     let recorded = harness
@@ -510,11 +509,9 @@ async fn a_refused_grab_leaves_no_intent_behind_and_does_not_hold_a_retry() {
     let outcome = within_bound("the retry to return", retry)
         .await
         .expect("the retry task completes");
-    assert!(
-        matches!(
-            outcome,
-            Ok(scryer_application::QueueDownloadOutcome::Queued(_))
-        ),
+    assert_matches!(
+        outcome,
+        Ok(scryer_application::QueueDownloadOutcome::Queued(_)),
         "the retry is queued: {outcome:?}"
     );
     let retried_id = retried.download_id.expect("a grab carries its id");
@@ -542,11 +539,9 @@ async fn an_ambiguous_submit_keeps_its_intent_unbound_and_names_the_client() {
     let outcome = within_bound("the grab to return", grab)
         .await
         .expect("the grab task completes");
-    assert!(
-        matches!(
-            outcome,
-            Err(ref error) if error.is_download_submit_ambiguous()
-        ),
+    assert_matches!(
+        outcome,
+        Err(ref error) if error.is_download_submit_ambiguous(),
         "the grab stays ambiguous: {outcome:?}"
     );
 

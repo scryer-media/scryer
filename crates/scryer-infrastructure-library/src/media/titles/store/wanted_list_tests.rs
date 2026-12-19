@@ -891,7 +891,7 @@ async fn sqlite_mismatch_recovery_pages_by_id_take_every_eligible_scope_once_und
             .await
             .unwrap();
         }
-        if n % 2 == 0 {
+        if n.is_multiple_of(2) {
             SqlRuntime::execute(
                 datastore.read_exec(),
                 "INSERT INTO release_decisions
@@ -1061,7 +1061,8 @@ async fn sqlite_title_scope_tally_counts_every_scope_past_the_old_500_row_read()
             &[
                 SqlArg::Text(status.to_string()),
                 SqlArg::OptText(
-                    (n % 7 != 0).then(|| format!("2031-05-{:02}T00:00:00+00:00", 1 + n % 28)),
+                    (!n.is_multiple_of(7))
+                        .then(|| format!("2031-05-{:02}T00:00:00+00:00", 1 + n % 28)),
                 ),
                 SqlArg::Text(format!("wl-many-w-{n}")),
             ],
@@ -1070,7 +1071,7 @@ async fn sqlite_title_scope_tally_counts_every_scope_past_the_old_500_row_read()
         .unwrap();
         // Scopes without decisions get title mismatches only, so wanted ones
         // among them are eligible for recovery.
-        if n % 3 == 0 {
+        if n.is_multiple_of(3) {
             SqlRuntime::execute(
                 datastore.read_exec(),
                 "INSERT INTO release_decisions
@@ -1166,7 +1167,14 @@ async fn sqlite_grabbed_scopes_for_titles_are_exactly_the_named_titles_grabbed_s
             datastore.read_exec(),
             "UPDATE wanted_items SET status = {}, updated_at = {} WHERE id = {}",
             &[
-                SqlArg::Text(if n % 5 == 0 { "wanted" } else { "grabbed" }.to_string()),
+                SqlArg::Text(
+                    if n.is_multiple_of(5) {
+                        "wanted"
+                    } else {
+                        "grabbed"
+                    }
+                    .to_string(),
+                ),
                 SqlArg::Text(format!(
                     "2031-03-01T00:{:02}:{:02}+00:00",
                     tick / 60,

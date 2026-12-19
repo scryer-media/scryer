@@ -18,6 +18,7 @@ use scryer_domain::{
 };
 use scryer_infrastructure_workflow::workflow::stores::{AcquisitionStore, DownloadSubmissionStore};
 use sqlx::{Row, query};
+use std::assert_matches;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -105,6 +106,7 @@ async fn seed_wanted_item(
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -163,6 +165,7 @@ async fn seed_pending_release(
         last_decision_code: None,
         release_age_unknown: false,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let store =
         scryer_infrastructure_library::media::libraries::state_store::PendingReleaseStore::new(
@@ -267,10 +270,10 @@ async fn direct_wanted_item_lookup_requires_access_to_item_library() {
         .get_wanted_item(&viewer, &wanted.id)
         .await
         .expect_err("viewer should not see another library wanted item");
-    assert!(matches!(
+    assert_matches!(
         error,
         AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-    ));
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -369,6 +372,7 @@ async fn pending_release_roundtrips_indexer_provenance() {
         last_decision_code: None,
         release_age_unknown: false,
         release_listing_json: Some(FIRST_SIGHTING_LISTING.to_string()),
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let observation = scryer_application::PendingReleaseObservation {
         eligible_at: release.delay_until.clone(),
@@ -536,7 +540,7 @@ async fn rss_pending_query_excludes_history_and_preserves_explicit_replays() {
         .update_pending_release_status(&seeded[0].id, PendingReleaseStatus::Expired, None)
         .await
         .unwrap();
-    let mut replay_ids: Vec<_> = (0..401).map(|i| format!("missing-replay-{i}")).collect();
+    let mut replay_ids: Vec<_> = Vec::from_fn(401, |i| format!("missing-replay-{i}"));
     replay_ids.extend([
         seeded[0].id.clone(),
         seeded[4].id.clone(),
@@ -865,6 +869,7 @@ fn release_age_unknown_sighting(
         last_decision_code: None,
         release_age_unknown: true,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let observation = scryer_application::PendingReleaseObservation {
         eligible_at: release.delay_until.clone(),
@@ -1295,6 +1300,7 @@ async fn download_submission_roundtrips_episode_scope() {
                 episode_id: "episode-1".to_string(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -1429,6 +1435,7 @@ async fn ensure_wanted_state_row_preserves_completed_status() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -1486,6 +1493,7 @@ async fn direct_upsert_wanted_item_still_preserves_guarded_state() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -1557,10 +1565,10 @@ async fn dismiss_nonexistent_returns_error() {
         .dismiss_pending_release(&admin(), "nonexistent-id")
         .await
         .unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Repository(_) | AppError::RepositoryFailure { .. }
-    ));
+    );
 }
 
 #[tokio::test]
@@ -1589,10 +1597,10 @@ async fn dismiss_non_waiting_returns_error() {
         .dismiss_pending_release(&admin(), &pr.id)
         .await
         .unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Repository(_) | AppError::RepositoryFailure { .. }
-    ));
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -1608,10 +1616,10 @@ async fn force_grab_nonexistent_returns_error() {
         .force_grab_pending_release(&admin(), "nonexistent-id")
         .await
         .unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Repository(_) | AppError::RepositoryFailure { .. }
-    ));
+    );
 }
 
 #[tokio::test]
@@ -1640,10 +1648,10 @@ async fn force_grab_non_waiting_returns_error() {
         .force_grab_pending_release(&admin(), &pr.id)
         .await
         .unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Repository(_) | AppError::RepositoryFailure { .. }
-    ));
+    );
 }
 
 // ---------------------------------------------------------------------------

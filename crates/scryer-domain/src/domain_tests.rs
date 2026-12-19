@@ -20,6 +20,8 @@ fn media_server_connection_redacts_api_key_from_debug_and_serialization() {
         api_key: Some("super-secret-api-key".into()),
         emby_server_id: Some("server-id".into()),
         emby_connect_enabled: false,
+        silo_api_url: None,
+        silo_server_id: None,
         path_mappings: vec![],
         created_at: now,
         updated_at: now,

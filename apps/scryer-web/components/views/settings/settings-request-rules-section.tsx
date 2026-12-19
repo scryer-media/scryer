@@ -2,6 +2,7 @@ import {
   formatRegoValidationError,
   regoDiagnostics,
 } from "@/lib/utils/rego-diagnostics";
+import { Panel } from "@/components/common/panel";
 import * as React from "react";
 import { BookOpen, Copy, Edit, Plus, Sparkles, Trash2 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
@@ -138,6 +139,7 @@ const PREVIEW_MONITOR_TYPES = [
   "FUTURE_EPISODES",
   "MISSING_AND_FUTURE_EPISODES",
   "ALL_EPISODES",
+  "FIRST_SEASON",
   "PILOT",
   "ALL_SEASON_PILOTS",
   "NONE",
@@ -1259,23 +1261,37 @@ export function SettingsRequestRulesSection({
       >
         <div className="pb-2">{pageHead}</div>
 
-        <div className="overflow-hidden rounded border border-border bg-card">
-          <div className="flex items-center justify-between border-b border-border px-3 py-2">
-            <CardTitle className="text-base text-foreground">
+        <Panel
+          title={
+            <>
               <HelpLabel
                 label={t("settings.requestRules")}
                 help={t("settings.requestRulesDefault")}
               />
-            </CardTitle>
-            <RegoAiPromptDialog
-              id="settings-request-rules-ai-prompt"
-              ruleKind="request decision"
-              inputContract={requestInputContract}
-              outputContract={
-                'At least one vote or change. Votes: approve, deny, manual if { ... }. Changes, literals only: set_quality_profile := "name"; set_lease_days := 30 (0 forever, else 1-3650); set_monitor := MONITORED|UNMONITORED (movies), FUTURE_EPISODES|MISSING_AND_FUTURE_EPISODES|ALL_EPISODES|PILOT|ALL_SEASON_PILOTS|NONE (series, anime); set_monitor_seasons := [1] (series, anime; not with set_monitor); set_required_audio_languages, set_preferred_audio_languages := ["eng"] (ISO 639-2); add_tags := ["tag"]; notify := "text". Optional reasons contains "id" if { ... }. Only reasons or notify is refused. No schedule.'
-              }
-            />
-          </div>
+            </>
+          }
+          actions={
+            <>
+              <RegoAiPromptDialog
+                id="settings-request-rules-ai-prompt"
+                ruleKind="request decision"
+                inputContract={requestInputContract}
+                outputContract={
+                  'At least one vote or change. Votes: approve, deny, manual if { ... }. Changes, literals only: set_quality_profile := "name"; set_lease_days := 30 (0 forever, else 1-3650); set_monitor := MONITORED|UNMONITORED (movies), FUTURE_EPISODES|MISSING_AND_FUTURE_EPISODES|ALL_EPISODES|PILOT|ALL_SEASON_PILOTS|NONE (series, anime); set_monitor_seasons := [1] (series, anime; not with set_monitor); set_required_audio_languages, set_preferred_audio_languages := ["eng"] (ISO 639-2); add_tags := ["tag"]; notify := "text". Optional reasons contains "id" if { ... }. Only reasons or notify is refused. No schedule.'
+                }
+              />
+              <AddNewButton
+                id="settings-request-rule-create"
+                size="header"
+                icon={Plus}
+                label={t("settings.requestRuleCreateNew")}
+                onClick={startCreateRuleSet}
+                disabled={mutatingRuleSetId !== null}
+              />
+            </>
+          }
+          flush
+        >
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -1408,7 +1424,7 @@ export function SettingsRequestRulesSection({
             page={rulePage}
             onPageChange={setRulePageIndex}
           />
-        </div>
+        </Panel>
 
         {isEditorOpen ? (
           <Card>
@@ -1555,16 +1571,6 @@ export function SettingsRequestRulesSection({
             </CardContent>
           </Card>
         ) : null}
-
-        <div className="flex justify-center">
-          <AddNewButton
-            id="settings-request-rule-create"
-            icon={Plus}
-            label={t("settings.requestRuleCreateNew")}
-            onClick={startCreateRuleSet}
-            disabled={mutatingRuleSetId !== null}
-          />
-        </div>
       </div>
       <GutterPanel
         id={REQUEST_TEMPLATES_PANEL_ID}

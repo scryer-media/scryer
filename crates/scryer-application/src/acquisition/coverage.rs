@@ -399,8 +399,12 @@ pub(crate) fn eligible_missing_series_pack_episode_count(
 /// the same one admission uses, so failed submissions immediately become
 /// missing again while downloads that have completed into import work remain
 /// owned until their media files land.
+///
+/// Only downloads of `profile_slot` count: another quality profile's download
+/// never makes this one's episodes owned.
 pub(crate) fn in_flight_series_pack_episode_ids(
     episodes: &[Episode],
+    profile_slot: &scryer_domain::ProfileSlot,
     submissions: &[crate::DownloadSubmission],
     tracked_states: &std::collections::HashMap<
         crate::contracts::ClientJobLocator,
@@ -421,6 +425,9 @@ pub(crate) fn in_flight_series_pack_episode_ids(
                 series_movie_link_id: None,
             };
             submissions.iter().any(|submission| {
+                if submission.profile_slot != *profile_slot {
+                    return false;
+                }
                 let identity = crate::contracts::ClientJobLocator::from_submission(submission);
                 crate::acquisition_workflow::submission_is_live_claim(
                     submission,

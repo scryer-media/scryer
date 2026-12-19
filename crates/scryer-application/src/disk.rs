@@ -13,28 +13,33 @@ pub mod placement;
 #[cfg(test)]
 pub(crate) use hash_store::MediaFileHashStore;
 
+pub(crate) use scryer_disk::CONTENT_SAMPLE_BYTES;
 #[cfg(test)]
 pub(crate) use scryer_disk::open_cache_bypassed;
 pub use scryer_disk::{
-    Access, AsideRemoval, CannotLink, Disk, DiskError, Done, Doubt, Drift, EntryAlias, EntryKind,
-    Fallback, FreeNameMove, IfPresent, Leftover, Link, LinkAfter, LinkOutcome, LinkProof, Listed,
-    Mark, Method, Open, OwnerOnly, Parents, PathReading, PlaceRefusal, Placed, Placement,
-    PutBackAside, ReadBefore, Refused, Removal, Remove, Replace, Sameness, ScratchDir, Side,
-    Staged, Staging, StoredVersion, SyncOutcome, Unproven, Verify, Visited, VolumeClass,
-    aside_path_for, reason,
+    Access, ApprovedFolder, AsideRemoval, CannotLink, Disk, DiskError, Done, Doubt, Drift,
+    EntryAlias, EntryKind, Fallback, FileInFolderRemoval, Fit, FolderFilesRemoval, FolderStanding,
+    FolderVisit, FreeNameMove, Holding, IfPresent, Leftover, Link, LinkAfter, LinkOutcome,
+    LinkProof, Listed, Mark, Method, Open, OwnerOnly, Pair, Parents, PathReading, PlaceRefusal,
+    Placed, Placement, PutBackAside, ReadAt, ReadBefore, Refused, Removal, Remove, Replace,
+    Sameness, ScratchDir, Side, Since, Staged, Staging, StoredVersion, SyncOutcome, Unproven,
+    Verify, Visited, VolumeClass, Witness, aside_path_for, reason,
 };
-pub(crate) use scryer_disk::{CONTENT_SAMPLE_BYTES, SampleStep, sample_reader};
+pub use scryer_disk::{
+    BuiltFolderRemoval, LinkFolderPlan, LinkRead, LinkRemoval, LinkResolution, LinkSwap,
+    LinkSwapNames, LinkSwapSettle, MissingPath, MissingPathPass, ResolvedLink, VolumeToken,
+};
 #[doc(hidden)]
 pub use scryer_disk::{CacheBypass, ReadBackHandle, ReadBackOpener};
 pub use scryer_disk::{
     Cancel, Check, ContentHasher, ContentHashes, ContentSample, Copied, CopyAdmission, CrcKind,
-    Depth, Evidence, FILE_NAME_MAX_BYTES, Landing, Phase, Progress, Proof,
+    Depth, Evidence, FILE_NAME_MAX_BYTES, HeldSample, Landing, Phase, Progress, Proof,
     RESUMABLE_STAGING_SUFFIX, StagedCause, StagedCopied, StagedCopy, StagedCopyRefusal, StagedStep,
     Verdict, Watch, resumable_staging_path,
 };
 pub use scryer_disk::{
-    CheckSide, FullHashAnswer, HashAsk, HashRow, HashStore, KnownHash, ReadTimes, StoreFuture,
-    StoredHash,
+    CheckSide, FullHashAnswer, HashAsk, HashRow, HashStore, KnownHash, LEGACY_PAYLOAD_SAMPLE_BYTES,
+    ReadTimes, StoreFuture, StoredHash,
 };
 
 #[cfg(test)]

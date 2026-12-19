@@ -58,6 +58,15 @@ impl AppUseCase {
     }
 
     pub async fn run_title_image_cache_refresh(&self) -> AppResult<TitleImageCacheRefreshSummary> {
+        self.run_title_image_cache_refresh_for_run(None).await
+    }
+
+    /// Refresh artwork URLs and reset the image caches, showing the step and
+    /// the titles done so far on `run_id`'s activity when a run records it.
+    pub(crate) async fn run_title_image_cache_refresh_for_run(
+        &self,
+        run_id: Option<&str>,
+    ) -> AppResult<TitleImageCacheRefreshSummary> {
         let scheduled = self
             .runtime
             .catalog
@@ -79,6 +88,12 @@ impl AppUseCase {
                 .list_active()
                 .await;
             if !active_scans.is_empty() {
+                self.show_cache_refresh_progress(
+                    run_id,
+                    0,
+                    crate::jobs::image_runs::PHASE_WAITING_FOR_SCANS,
+                )
+                .await;
                 info!(
                     active_scans = active_scans.len(),
                     "title image cache refresh pausing while library scan is active"
@@ -108,7 +123,15 @@ impl AppUseCase {
             }
         };
 
-        let mut summary = self.rehydrate_remote_artwork_urls().await?;
+        self.show_cache_refresh_progress(run_id, 0, crate::jobs::image_runs::PHASE_REFRESHING_URLS)
+            .await;
+        let mut summary = self.rehydrate_remote_artwork_urls(run_id).await?;
+        self.show_cache_refresh_progress(
+            run_id,
+            summary.titles_scanned,
+            crate::jobs::image_runs::PHASE_CLEARING_CACHE,
+        )
+        .await;
         self.services
             .library
             .title_images
@@ -135,7 +158,36 @@ impl AppUseCase {
         Ok(summary)
     }
 
-    async fn rehydrate_remote_artwork_urls(&self) -> AppResult<TitleImageCacheRefreshSummary> {
+    /// Show a cache refresh's step and titles done on its run. Kept in
+    /// memory; the run's end stores the last of it.
+    async fn show_cache_refresh_progress(
+        &self,
+        run_id: Option<&str>,
+        titles_done: u64,
+        phase: &'static str,
+    ) {
+        let Some(run_id) = run_id else {
+            return;
+        };
+        self.runtime
+            .jobs
+            .job_run_tracker
+            .set_progress(
+                run_id,
+                crate::jobs::image_runs::progress(
+                    titles_done,
+                    None,
+                    crate::JobProgressUnit::Titles,
+                    phase,
+                ),
+            )
+            .await;
+    }
+
+    async fn rehydrate_remote_artwork_urls(
+        &self,
+        run_id: Option<&str>,
+    ) -> AppResult<TitleImageCacheRefreshSummary> {
         let language = self.metadata_language().await;
         let mut after_id = None;
         let mut summary = TitleImageCacheRefreshSummary::default();
@@ -163,6 +215,12 @@ impl AppUseCase {
             summary.missing_title_artwork_results += batch_summary.missing_title_artwork_results;
             summary.missing_episode_matches += batch_summary.missing_episode_matches;
             summary.missing_incoming_image_urls += batch_summary.missing_incoming_image_urls;
+            self.show_cache_refresh_progress(
+                run_id,
+                summary.titles_scanned,
+                crate::jobs::image_runs::PHASE_REFRESHING_URLS,
+            )
+            .await;
 
             info!(
                 titles_scanned = summary.titles_scanned,
@@ -224,6 +282,7 @@ impl AppUseCase {
 
         let mut title_updates = Vec::new();
         let mut episode_updates = Vec::new();
+        let mut still_titles = std::collections::BTreeSet::new();
 
         if !movie_targets.is_empty() {
             let refs = movie_targets
@@ -249,7 +308,12 @@ impl AppUseCase {
                     summary.missing_artwork_results += 1;
                     summary.missing_incoming_image_urls += 1;
                 }
-                if let Some(update) = title_artwork_update(title, poster_url, background_url) {
+                if let Some(update) = title_artwork_update(
+                    title,
+                    poster_url,
+                    background_url,
+                    Some(&movie.artworks),
+                ) {
                     title_updates.push(update);
                 }
             }
@@ -278,9 +342,11 @@ impl AppUseCase {
                         self.collect_series_artwork_updates(
                             title,
                             &urls,
+                            &series.artworks,
                             &mut summary,
                             &mut title_updates,
                             &mut episode_updates,
+                            &mut still_titles,
                         )
                         .await?;
                     }
@@ -301,19 +367,28 @@ impl AppUseCase {
             .shows
             .update_episode_image_urls(&episode_updates)
             .await?;
+        // Episodes given their first still may have a file whose still is
+        // kept; the episodes already holding one keep their master.
+        if !still_titles.is_empty() {
+            let still_titles: Vec<String> = still_titles.into_iter().collect();
+            self.request_episode_masters_for_titles(&still_titles);
+        }
         Ok(summary)
     }
 
     /// Queue the title and episode artwork updates one series' incoming
     /// artwork implies. Episodes are matched by TVDB id when both sides have
     /// one, else by season and episode number.
+    #[allow(clippy::too_many_arguments)]
     async fn collect_series_artwork_updates(
         &self,
         title: &Title,
         urls: &crate::SeriesArtworkUrls,
+        artworks: &[crate::TitleArtworkListing],
         summary: &mut TitleImageCacheRefreshSummary,
         title_updates: &mut Vec<TitleArtworkUrlUpdate>,
         episode_updates: &mut Vec<EpisodeImageUrlUpdate>,
+        still_titles: &mut std::collections::BTreeSet<String>,
     ) -> AppResult<()> {
         if urls.poster_url.is_none() && urls.background_url.is_none() {
             summary.missing_artwork_results += 1;
@@ -327,6 +402,7 @@ impl AppUseCase {
             title,
             urls.poster_url.as_ref(),
             urls.background_url.as_ref(),
+            Some(artworks),
         ) {
             title_updates.push(update);
         }
@@ -392,6 +468,12 @@ impl AppUseCase {
                 continue;
             };
             if let Some(update) = episode_image_url_update(existing, incoming.image_url.as_ref()) {
+                if crate::overlays::still_arrived(
+                    existing.image_url.as_deref(),
+                    update.image_url.as_deref(),
+                ) {
+                    still_titles.insert(title.id.clone());
+                }
                 episode_updates.push(update);
             }
         }
@@ -426,6 +508,7 @@ fn title_artwork_update(
     title: &Title,
     incoming_poster_url: Option<&String>,
     incoming_background_url: Option<&String>,
+    artworks: Option<&[crate::TitleArtworkListing]>,
 ) -> Option<TitleArtworkUrlUpdate> {
     let current_poster = title
         .poster_source_url
@@ -442,7 +525,10 @@ fn title_artwork_update(
         .cloned()
         .or(current_background.clone());
 
-    if next_poster == current_poster && next_background == current_background {
+    // SMG's artworks always go to the store, which writes only what differs:
+    // they decide the addresses when the title has any.
+    if artworks.is_none() && next_poster == current_poster && next_background == current_background
+    {
         return None;
     }
 
@@ -450,6 +536,7 @@ fn title_artwork_update(
         title_id: title.id.clone(),
         poster_url: next_poster,
         background_url: next_background,
+        artworks: artworks.map(<[_]>::to_vec),
     })
 }
 
@@ -549,7 +636,7 @@ mod title_image_cache_refresh_tests {
     fn title_artwork_update_preserves_existing_urls_when_incoming_is_missing() {
         let title = test_title();
 
-        assert!(title_artwork_update(&title, None, None).is_none());
+        assert!(title_artwork_update(&title, None, None, None).is_none());
     }
 
     #[test]
@@ -557,7 +644,7 @@ mod title_image_cache_refresh_tests {
         let title = test_title();
         let incoming_poster = "https://new.example/poster.jpg".to_string();
 
-        let update = title_artwork_update(&title, Some(&incoming_poster), None)
+        let update = title_artwork_update(&title, Some(&incoming_poster), None, None)
             .expect("changed poster should create update");
 
         assert_eq!(update.title_id, "title-1");

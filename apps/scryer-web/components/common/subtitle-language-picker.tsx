@@ -1,5 +1,5 @@
+import { selectTriggerClassName } from "@/components/ui/select";
 import * as React from "react";
-import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Popover,
@@ -29,6 +29,16 @@ export type SubtitleLanguagePickerProps = {
   panelId?: string;
   searchInputId?: string;
   optionIdPrefix?: string;
+  /** Hide the code badge beside each option, for lists that are not languages. */
+  showCode?: boolean;
+  /** Colour of the selected pills; "danger" marks an exclusion list. */
+  tone?: "default" | "danger";
+  placeholder?: string;
+  searchPlaceholder?: string;
+  /** Called when the panel opens or closes, e.g. to load its options. */
+  onOpenChange?: (open: boolean) => void;
+  /** A short note under the list, e.g. that it is incomplete. */
+  note?: string;
 };
 
 function matchesFilter(lang: SubtitleLanguage, filter: string): boolean {
@@ -56,10 +66,26 @@ export const SubtitleLanguagePicker = React.memo(
     panelId,
     searchInputId,
     optionIdPrefix,
+    showCode = true,
+    tone = "default",
+    placeholder,
+    searchPlaceholder,
+    onOpenChange,
+    note,
   }: SubtitleLanguagePickerProps) {
     const t = useTranslate();
     const searchInputRef = React.useRef<HTMLInputElement>(null);
     const [isOpen, setIsOpen] = React.useState(false);
+    const onOpenChangeRef = React.useRef(onOpenChange);
+    const reportedOpen = React.useRef(false);
+    React.useLayoutEffect(() => {
+      onOpenChangeRef.current = onOpenChange;
+    });
+    React.useEffect(() => {
+      if (reportedOpen.current === isOpen) return;
+      reportedOpen.current = isOpen;
+      onOpenChangeRef.current?.(isOpen);
+    }, [isOpen]);
     const [filter, setFilter] = React.useState("");
 
     React.useEffect(() => {
@@ -162,7 +188,9 @@ export const SubtitleLanguagePicker = React.memo(
               ref={searchInputRef}
               type="text"
               className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-              placeholder={t("settings.sub.languagePickerSearch")}
+              placeholder={
+                searchPlaceholder ?? t("settings.sub.languagePickerSearch")
+              }
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
             />
@@ -190,7 +218,9 @@ export const SubtitleLanguagePicker = React.memo(
                   <Checkbox
                     checked={selectedSet.has(lang.code)}
                     onCheckedChange={() => toggleLanguage(lang.code)}
-                    aria-label={`${lang.name} (${lang.code})`}
+                    aria-label={
+                      showCode ? `${lang.name} (${lang.code})` : lang.name
+                    }
                   />
                   <span className="flex min-w-0 flex-1 items-center gap-2">
                     <span className="truncate">
@@ -202,14 +232,21 @@ export const SubtitleLanguagePicker = React.memo(
                       ) : null}
                     </span>
                   </span>
-                  <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-[family-name:var(--font-code)] text-xs text-muted-foreground">
-                    {lang.code}
-                  </span>
+                  {showCode ? (
+                    <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-[family-name:var(--font-code)] text-xs text-muted-foreground">
+                      {lang.code}
+                    </span>
+                  ) : null}
                 </label>
               ))}
             </div>
           )}
         </div>
+        {note ? (
+          <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
+            {note}
+          </p>
+        ) : null}
       </PopoverContent>
     ) : null;
 
@@ -225,11 +262,15 @@ export const SubtitleLanguagePicker = React.memo(
               aria-expanded={isOpen}
               aria-haspopup="dialog"
               aria-controls={panelId}
+              data-slot="select-trigger"
               className={cn(
-                buttonVariants({ variant: "secondary" }),
-                "h-auto min-h-10 w-full justify-between gap-2 border border-input bg-field px-3 py-2 text-sm",
-                "cursor-pointer",
-                compact && "h-9 min-h-9 py-0",
+                selectTriggerClassName({
+                  size: compact ? "compact" : "default",
+                  className: cn(
+                    "w-full cursor-pointer",
+                    compact ? "min-h-8" : "h-auto min-h-10 py-2",
+                  ),
+                }),
                 disabled && "pointer-events-none cursor-not-allowed opacity-50",
                 buttonClassName,
               )}
@@ -251,7 +292,7 @@ export const SubtitleLanguagePicker = React.memo(
                 <span className="flex min-w-0 flex-1 flex-wrap gap-1">
                   {value.length === 0 ? (
                     <span className="min-w-0 truncate text-muted-foreground">
-                      {t("settings.sub.languagePickerSelect")}
+                      {placeholder ?? t("settings.sub.languagePickerSelect")}
                     </span>
                   ) : (
                     value.map((code) => {
@@ -259,7 +300,12 @@ export const SubtitleLanguagePicker = React.memo(
                       return (
                         <span
                           key={code}
-                          className="inline-flex items-center gap-1 rounded-md bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary"
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium",
+                            tone === "danger"
+                              ? "bg-[rgba(255,80,80,0.14)] text-[var(--scry-danger-text)] line-through decoration-[rgba(255,112,112,0.6)]"
+                              : "bg-primary/15 text-primary",
+                          )}
                         >
                           {lang?.name ?? code}
                           <button

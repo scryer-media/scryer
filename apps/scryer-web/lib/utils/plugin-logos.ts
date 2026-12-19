@@ -3,9 +3,8 @@
  * `public/`. Kept free of React so plain `.ts` code and node tests can use it.
  */
 
+import { publicAssetUrl } from "../runtime-config.ts";
 import { normalizedRatingSource, ratingSourceInfo } from "./title-ratings.ts";
-
-const PLUGIN_LOGO_BASE_PATH = "/plugin-logos";
 
 const PLUGIN_LOGO_SVG_SLUGS = [
   "aninzb",
@@ -17,6 +16,7 @@ const PLUGIN_LOGO_SVG_SLUGS = [
   "gotify",
   "iptorrents",
   "mailgun",
+  "mattermost",
   "emby",
   "notifiarr",
   "ntfy",
@@ -200,12 +200,13 @@ export function getPluginLogoSources(
   }
 
   const svg = svgLogoSlugs.has(slug)
-    ? `${PLUGIN_LOGO_BASE_PATH}/svg/${slug}.svg`
+    ? publicAssetUrl(`plugin-logos/svg/${slug}.svg`)
     : undefined;
   const avif = avifLogoSlugs.has(slug)
-    ? `${PLUGIN_LOGO_BASE_PATH}/avif/${slug}.avif`
+    ? publicAssetUrl(`plugin-logos/avif/${slug}.avif`)
     : undefined;
-  const src = svg ?? avif ?? LEGACY_PLUGIN_LOGO_SRC_BY_SLUG[slug];
+  const legacy = LEGACY_PLUGIN_LOGO_SRC_BY_SLUG[slug];
+  const src = svg ?? avif ?? (legacy ? publicAssetUrl(legacy) : undefined);
 
   return src ? { slug, svg, avif, src } : null;
 }

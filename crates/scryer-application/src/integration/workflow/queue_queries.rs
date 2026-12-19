@@ -253,7 +253,7 @@ fn matches_download_history_client_ids(
     }
 }
 pub(crate) fn extract_url_origin(raw: &str) -> Option<String> {
-    let trimmed = raw.trim().strip_prefix("nzb_url|").unwrap_or(raw.trim());
+    let trimmed = raw.trim().trim_prefix("nzb_url|");
     let (_, remainder) = trimmed.split_once("://")?;
     let authority = remainder.split(['/', '?', '#']).next()?.trim();
     let host = authority.rsplit('@').next()?.trim();
@@ -320,11 +320,36 @@ pub struct ImportRecordResultOverlay {
     /// result, when it is one this release knows. A queue rebuilt from the
     /// record carries it as the attention code instead of a generic one.
     pub reason_code: Option<String>,
+    /// For a `MEDIA_PROBE_CONTAINER_TRUNCATED` hold, the container's declared
+    /// extent against the file's length.
+    pub declared_extent: Option<scryer_media_types::DeclaredExtent>,
     pub decision: Option<scryer_domain::ImportDecision>,
     pub skip_reason: Option<scryer_domain::ImportSkipReason>,
     pub title_id: Option<String>,
     pub source_path: Option<String>,
     pub dest_path: Option<String>,
+    /// An already-imported skip whose note is still news: a disc import's
+    /// title that was not imported because this download had already placed
+    /// the movie's file.
+    pub already_imported_note: bool,
+}
+
+impl ImportRecordResultOverlay {
+    /// The import skipped its file because the library already holds it. The
+    /// download is imported, so the note explaining the skip is not a problem
+    /// for a queue row to report.
+    pub fn is_already_imported(&self) -> bool {
+        self.decision == Some(scryer_domain::ImportDecision::Skipped)
+            && self.skip_reason == Some(scryer_domain::ImportSkipReason::AlreadyImported)
+    }
+
+    /// The problem a queue row reports for this result, if it is one.
+    pub fn queue_error_message(&self) -> Option<String> {
+        if self.is_already_imported() && !self.already_imported_note {
+            return None;
+        }
+        self.error_message.clone()
+    }
 }
 
 fn non_empty(value: Option<String>) -> Option<String> {
@@ -334,11 +359,16 @@ fn non_empty(value: Option<String>) -> Option<String> {
 }
 
 /// A stored import reason code, when it is one this release knows.
-fn known_import_reason_code(code: Option<&str>) -> Option<String> {
+pub(crate) fn known_import_reason_code(code: Option<&str>) -> Option<String> {
     let code = code?;
     crate::error_reasons::import::ALL
         .iter()
         .chain(crate::error_reasons::archive_extraction::ALL)
+        .chain(&[
+            crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED,
+            // A disc pick that names a title the disc does not have.
+            crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST,
+        ])
         .copied()
         .find(|known| *known == code)
         .map(str::to_owned)
@@ -349,11 +379,11 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
         return ImportRecordResultOverlay::default();
     };
 
-    if record.import_type == ImportType::ManualImport {
-        let Ok(result) = serde_json::from_str::<crate::ManualImportExecutionResult>(result_json)
-        else {
-            return ImportRecordResultOverlay::default();
-        };
+    // A manual import's disc title is placed, or judged, by the canonical
+    // movie import, which records its own result on the manual record.
+    if record.import_type == ImportType::ManualImport
+        && let Ok(result) = serde_json::from_str::<crate::ManualImportExecutionResult>(result_json)
+    {
         // The top-level message is the summary; when the executor recorded the
         // reason only on the mapping that failed, that is still the reason the
         // operator has to see.
@@ -379,16 +409,24 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
                 .iter()
                 .find_map(|file| file.dest_path.clone()),
         );
-        let reason_code = known_import_reason_code(result.reason_code.as_deref());
+        let reason_code = known_import_reason_code(
+            result
+                .reason_code
+                .as_deref()
+                .or_else(|| first_failure.and_then(|file| file.reason_code.as_deref())),
+        );
+        let declared_extent = first_failure.and_then(|file| file.declared_extent);
         return ImportRecordResultOverlay {
             error_code,
             error_message,
             reason_code,
+            declared_extent,
             decision: None,
             skip_reason: None,
             title_id: non_empty(result.title_id),
             source_path,
             dest_path,
+            already_imported_note: false,
         };
     }
 
@@ -396,10 +434,16 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
         return ImportRecordResultOverlay::default();
     };
     let reason_code = known_import_reason_code(result.reason_code.as_deref());
+    let already_imported_note = reason_code.as_deref()
+        == Some(crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD)
+        && serde_json::from_str::<serde_json::Value>(&record.payload_json)
+            .is_ok_and(|payload| payload[crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY] == true);
     ImportRecordResultOverlay {
+        already_imported_note,
         error_code: None,
         error_message: non_empty(result.error_message),
         reason_code,
+        declared_extent: result.declared_extent,
         decision: Some(result.decision),
         skip_reason: result.skip_reason,
         title_id: non_empty(result.title_id),
@@ -410,31 +454,19 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
     }
 }
 
-pub(crate) fn import_record_error_overlay(
-    record: &ImportRecord,
-) -> (
-    Option<scryer_domain::ImportErrorCode>,
-    Option<String>,
-    Option<String>,
-) {
-    let overlay = import_record_result_overlay(record);
-    (
-        overlay.error_code,
-        overlay.error_message,
-        overlay.reason_code,
-    )
-}
-
 fn apply_import_record_to_queue_item(item: &mut DownloadQueueItem, record: &ImportRecord) {
     apply_import_record_overlay_to_queue_item(item, record);
-    let (error_code, error_message, reason_code) = import_record_error_overlay(record);
+    let overlay = import_record_result_overlay(record);
+    let error_message = overlay.queue_error_message();
+    let error_code = error_message.as_ref().and(overlay.error_code);
     item.import_error_code = error_code;
     item.import_error_message = error_message.clone();
     if let Some(error_message) = error_message {
         item.attention_reason = Some(error_message);
-        item.attention_reason_code = reason_code.or_else(|| {
+        item.attention_reason_code = overlay.reason_code.or_else(|| {
             error_code.map(|code| format!("IMPORT_{}", code.as_str().to_ascii_uppercase()))
         });
+        item.attention_declared_extent = overlay.declared_extent;
     }
 }
 fn apply_delete_command_to_queue_item(
@@ -446,6 +478,7 @@ fn apply_delete_command_to_queue_item(
     if let Some(error_text) = command.error_text.as_ref() {
         item.attention_reason = Some(error_text.clone());
         item.attention_reason_code = None;
+        item.attention_declared_extent = None;
     }
 }
 fn queue_item_import_state_eligible(item: &DownloadQueueItem) -> bool {
@@ -1255,7 +1288,9 @@ fn password_retry_recovery_queue_item(submission: DownloadSubmission) -> Downloa
         tracked_status: Some(TrackedDownloadStatus::Warning),
         tracked_status_messages: Vec::new(),
         tracked_match_type: Some(scryer_domain::TitleMatchType::Submission),
+        tracked_import_retry_at: None,
         seeding: None,
+        attention_declared_extent: None,
     }
 }
 
@@ -1567,7 +1602,54 @@ impl AppUseCase {
             stale,
         })
     }
+
+    /// The queued items (see [`download_queue_item_is_queued`]) of titles in
+    /// `library_ids` that `actor` may read the queue of, in queue order. The
+    /// read is the in-memory queue; it refuses as the queue page does when
+    /// `actor` holds the queue permission in no library. Items without a
+    /// title are left out: no library can be said to hold them.
+    pub(crate) async fn arr_compat_queued_items(
+        &self,
+        actor: &User,
+        library_ids: &HashSet<String>,
+    ) -> AppResult<Vec<DownloadQueueItem>> {
+        let allowed_library_ids = self.require_privileged_queue_library_ids(actor).await?;
+        let (_, model) = self.current_download_queue_read_model().await?;
+        let ordering = Self::legacy_download_queue_ordering(&model).await;
+        Ok(ordering
+            .iter()
+            .map(|index| &model.items[*index])
+            .filter(|item| {
+                item.title_id
+                    .as_deref()
+                    .and_then(|title_id| model.title_library_ids.get(title_id))
+                    .is_some_and(|library_id| {
+                        allowed_library_ids.contains(library_id) && library_ids.contains(library_id)
+                    })
+            })
+            .filter(|item| download_queue_item_is_queued(item))
+            .cloned()
+            .collect())
+    }
+
+    /// The [`arr_compat_queue_key`] of every item in the queue, or `None`
+    /// while the queue is not known to be complete: before its first read,
+    /// after a client read failed, or once it has gone stale.
+    pub(crate) async fn arr_compat_live_queue_keys(&self) -> AppResult<Option<HashSet<String>>> {
+        let (snapshot, model) = self.current_download_queue_read_model().await?;
+        if snapshot.stale_at(Utc::now()) {
+            return Ok(None);
+        }
+        Ok(Some(model.items.iter().map(arr_compat_queue_key).collect()))
+    }
 }
+
+/// The stable key of a queue item for the Sonarr/Radarr compatibility API:
+/// its download client and the client's own id for the job.
+pub(crate) fn arr_compat_queue_key(item: &DownloadQueueItem) -> String {
+    download_queue_item_key(item)
+}
+
 impl AppUseCase {
     async fn find_download_queue_item_raw(
         &self,
@@ -1687,6 +1769,40 @@ impl AppUseCase {
         ))
     }
 
+    /// Refuse a manual pick of a download one of whose imports is a disc
+    /// import that placed its file, or that waits for its disc copy; see
+    /// [`crate::disc_pick_refusal`]. The imports are read by the download's
+    /// client entry, and by its canonical id when it is known.
+    pub(crate) async fn require_disc_pick_allowed(
+        &self,
+        identity: &ClientJobLocator,
+        canonical_download_id: Option<&scryer_domain::download_identity::DownloadId>,
+        pick_is_disc: bool,
+    ) -> AppResult<()> {
+        let imports = &self.services.workflow.imports;
+        let mut records = imports
+            .list_imports_for_identities(std::slice::from_ref(identity))
+            .await?;
+        if let Some(download_id) = canonical_download_id {
+            records.extend(
+                imports
+                    .list_imports_for_canonical_download(download_id)
+                    .await?,
+            );
+        }
+        match records.iter().find_map(|record| {
+            crate::disc_pick_refusal(
+                record.status,
+                Some(&record.payload_json),
+                record.result_json.as_deref(),
+                pick_is_disc,
+            )
+        }) {
+            Some(refusal) => Err(refusal),
+            None => Ok(()),
+        }
+    }
+
     /// Refuse to ignore a download the queue says is not in a state to be
     /// ignored, using the same rule that decides the button.
     ///
@@ -1714,6 +1830,28 @@ impl AppUseCase {
         Err(AppError::validation_refused(
             crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_IGNORABLE,
             "only a download whose import is blocked or failed can be ignored".to_string(),
+        ))
+    }
+
+    /// Refuse to run a download's automatic import now unless the queue says
+    /// it is waiting out its retry backoff, using the same rule that decides
+    /// the button. A download the queue does not know about has no waiting
+    /// attempt, so it is refused too.
+    pub(crate) async fn require_import_retry_waiting_source(
+        &self,
+        identity: &ClientJobLocator,
+    ) -> AppResult<()> {
+        let (_, model) = self.current_download_queue_read_model().await?;
+        if model.items.iter().any(|item| {
+            download_queue_item_source_identity(item) == *identity
+                && download_queue_item_allows_retry_import_now(item)
+        }) {
+            return Ok(());
+        }
+
+        Err(AppError::validation_refused(
+            crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY,
+            "this download's import is not waiting to be retried".to_string(),
         ))
     }
 
@@ -2191,6 +2329,7 @@ fn merge_download_queue_item(existing: &mut DownloadQueueItem, incoming: Downloa
     if existing.attention_reason.is_none() {
         existing.attention_reason = incoming.attention_reason.clone();
         existing.attention_reason_code = incoming.attention_reason_code.clone();
+        existing.attention_declared_extent = incoming.attention_declared_extent;
     }
     if incoming.import_status.is_some() {
         existing.import_status = incoming.import_status;
@@ -2283,7 +2422,9 @@ mod queue_query_unit_tests {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
+            attention_declared_extent: None,
         }
     }
 
@@ -2306,6 +2447,7 @@ mod queue_query_unit_tests {
             request_signature: None,
             scope,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

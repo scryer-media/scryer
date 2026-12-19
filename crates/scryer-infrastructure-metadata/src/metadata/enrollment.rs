@@ -607,10 +607,7 @@ pub fn derive_registration_endpoint(
     endpoint_path: &str,
 ) -> Result<String, EnrollmentError> {
     let base = registration_url.trim_end_matches('/');
-    let root = base
-        .strip_suffix("/api/register")
-        .unwrap_or(base)
-        .trim_end_matches('/');
+    let root = base.trim_suffix("/api/register").trim_end_matches('/');
     Ok(format!("{root}{endpoint_path}"))
 }
 

@@ -241,9 +241,7 @@ impl IndexerRequestTally {
     /// auxiliary sample rather than a request against the indexer.
     fn is_off_indexer_origin(&self, url: &str) -> bool {
         self.indexer_origin.as_ref().is_some_and(|origin| {
-            url::Url::parse(url)
-                .map(|url| url.origin().ascii_serialization() != *origin)
-                .unwrap_or(false)
+            url::Url::parse(url).map_or_default(|url| url.origin().ascii_serialization() != *origin)
         })
     }
 
@@ -403,10 +401,7 @@ impl IndexerRequestTally {
 
     #[cfg(test)]
     fn pending_len(&self) -> usize {
-        self.pending
-            .lock()
-            .map(|pending| pending.len())
-            .unwrap_or(0)
+        self.pending.lock().map_or_default(|pending| pending.len())
     }
 }
 

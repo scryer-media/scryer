@@ -8,6 +8,7 @@ import { tlsSettingsQuery } from "@/lib/graphql/queries";
 import { updateServiceSettingsMutation } from "@/lib/graphql/mutations";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import type { ServiceSettings } from "@/lib/types/settings";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 export function TrustedProxiesPanel() {
   const client = useClient();
@@ -101,10 +102,7 @@ export function TrustedProxiesPanel() {
 
   if (!allowed) return null;
   return (
-    <section
-      className="space-y-4 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4"
-      aria-busy={busy}
-    >
+    <section className={`${PANEL_INSET_CLASS} space-y-4 p-4`} aria-busy={busy}>
       <div className="-mx-4 -mt-4 mb-4 border-b border-[var(--scry-line2)] px-4 py-3">
         <h4 className="text-sm font-semibold text-[var(--scry-ink)]">
           {t("settings.trustedProxiesTitle")}
@@ -136,7 +134,7 @@ export function TrustedProxiesPanel() {
           setDraft(event.target.value);
           setSaved(false);
         }}
-        className="w-full rounded-md border border-[var(--scry-border)] bg-[var(--scry-bg)] p-3 font-mono text-sm disabled:opacity-50"
+        className="w-full rounded-md border border-[var(--scry-border)] bg-well p-3 font-mono text-sm disabled:opacity-50"
       />
       <p className="text-sm text-[var(--scry-muted)]">
         {t("settings.trustedProxiesEmptyHelp")}

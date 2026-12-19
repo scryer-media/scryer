@@ -34,6 +34,9 @@ const CLEANUP_FAILED_OUTCOME: &str = "cleanup_failed";
 /// delivery, a manual import, an import or password retry). Must equal the
 /// application's `CleanupSettlement::ClaimDeferred` string.
 const CLAIM_DEFERRED_OUTCOME: &str = "claim_deferred";
+/// The settled outcome of a cleanup that keeps the download and removes
+/// nothing, as `CleanupSettlement::PolicyRetained` writes it.
+const CLEANUP_POLICY_RETAINED_OUTCOME: &str = "policy_retained";
 
 /// How long a deferred claim stays out of the due listing. The claim checks
 /// the hold again on its next attempt; a direct claim (a manual import that
@@ -379,16 +382,23 @@ impl DownloadSubmissionStore {
                     "SELECT import_type, status, payload_json FROM imports WHERE canonical_download_id = {}",
                     &[SqlArg::Text(id.clone())],
                 ).await?;
+                let mut disc_kept = false;
+                let mut delivery_pending = false;
+                let mut manual_import_active = false;
                 for import in imports {
-                    // A manual import queued against this download reads its
-                    // files; cleanup waits until that import settles.
-                    if super::import_store::archive_import_has_pending_sources(&import)?
-                        || (import.text("import_type")? == "manual_import"
-                            && matches!(import.text("status")?.as_str(), "pending" | "running" | "processing"))
-                    {
-                        defer_cleanup_claim_tx(tx, &id).await?;
-                        return Ok(DownloadCleanupClaim::Deferred);
-                    }
+                    disc_kept |= super::import_store::import_keeps_disc_download(&import)?;
+                    delivery_pending |= super::import_store::import_delivery_pending(&import)?;
+                    manual_import_active |= import.text("import_type")? == "manual_import"
+                        && matches!(import.text("status")?.as_str(), "pending" | "running" | "processing");
+                }
+                // A manual import queued against this download reads its
+                // files, and an archive or subtitle delivery still holds
+                // them; cleanup waits until that settles. A disc import's
+                // download carries the delivery flag too, and is kept for
+                // good below instead of waiting for an end that never comes.
+                if manual_import_active || (delivery_pending && !disc_kept) {
+                    defer_cleanup_claim_tx(tx, &id).await?;
+                    return Ok(DownloadCleanupClaim::Deferred);
                 }
                 if SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                     "SELECT id FROM download_identity_states WHERE canonical_download_id = {} AND reason IN ({}, {}, {}, {}) LIMIT 1",
@@ -398,6 +408,34 @@ impl DownloadSubmissionStore {
                 ).await?.is_some() {
                     defer_cleanup_claim_tx(tx, &id).await?;
                     return Ok(DownloadCleanupClaim::Deferred);
+                }
+                // A disc import keeps its download for good: the cleanup is
+                // finished once, as retained, and removes nothing. It is not
+                // deferred, which would rewrite it on every recheck.
+                if disc_kept {
+                    let now = Utc::now();
+                    let retained = SqlRuntime::execute(SqlExec::Tx(tx),
+                        "UPDATE download_cleanup SET status = 'completed', outcome = {}, last_error = NULL,
+                         lease_until = NULL, updated_at = {}
+                         WHERE download_id = {} AND status = 'pending'
+                           AND tracked_state IN ('imported', 'imported_seeding', 'failed', 'ignored')
+                           AND (lease_until IS NULL OR lease_until <= {})",
+                        &[SqlArg::Text(CLEANUP_POLICY_RETAINED_OUTCOME.into()), SqlArg::Timestamp(now),
+                          SqlArg::Text(id.clone()), SqlArg::Timestamp(now)],
+                    ).await?;
+                    if retained > 0 {
+                        return Ok(DownloadCleanupClaim::Settled { outcome: CLEANUP_POLICY_RETAINED_OUTCOME.into() });
+                    }
+                    // Already finished, or not finishable now: either way a
+                    // kept download is never claimed for removal.
+                    let settled = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
+                        "SELECT outcome FROM download_cleanup WHERE download_id = {} AND status = 'completed'",
+                        &[SqlArg::Text(id.clone())],
+                    ).await?;
+                    return match settled {
+                        Some(row) => Ok(DownloadCleanupClaim::Settled { outcome: row.text("outcome")? }),
+                        None => Ok(DownloadCleanupClaim::Deferred),
+                    };
                 }
                 // Read before the claim stamps the row: a failed previous
                 // attempt was rescheduled `next_attempt_at - updated_at` ahead.

@@ -60,6 +60,7 @@ import {
 import type {
   DiscoveryHomeCard,
   DiscoveryHomeFilterOptions,
+  DiscoveryHomeFilterOptionsInput,
   DiscoveryHomeFilters,
   DiscoveryHomeInput,
   DiscoveryHomePayload,
@@ -68,6 +69,7 @@ import type {
   DiscoverySectionPagePayload,
   DiscoverySectionSort,
   ExternalId,
+  Facet,
 } from "@/lib/types";
 
 type DiscoveryContainerProps = {
@@ -85,6 +87,13 @@ const DISCOVERY_HOME_INPUT: DiscoveryHomeInput = {
   includePersonalized: true,
   includeUnresolved: true,
   limitPerSection: DISCOVERY_HOME_LIMIT_PER_SECTION,
+};
+
+/** The scope filter options, and the value lists, are read in. */
+const DISCOVERY_FILTER_OPTIONS_INPUT: DiscoveryHomeFilterOptionsInput = {
+  includePublic: DISCOVERY_HOME_INPUT.includePublic,
+  includePersonalized: DISCOVERY_HOME_INPUT.includePersonalized,
+  includeUnresolved: DISCOVERY_HOME_INPUT.includeUnresolved,
 };
 
 function externalIdsForDiscoveryItem(item: DiscoveryItem): ExternalId[] {
@@ -144,6 +153,8 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
   const tRef = useRef(t);
   const {
     addMetadataSearchResultToCatalog,
+    catalogConfigFailed,
+    catalogConfigLoaded,
     catalogConfigLoading,
     catalogQualityProfileOptions,
     ensureCatalogConfigReady,
@@ -170,10 +181,37 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
       ),
     [requestableLibrariesByFacet, visibleFacetIds],
   );
+  // Options are listed only for facets this user can discover, so a hidden or
+  // turned-off facet never fills the pickers.
+  const discoverableFacetKey = visibleFacetIds
+    .filter(
+      (facet) =>
+        manageableFacets.includes(facet) || requestableFacets.includes(facet),
+    )
+    .join(",");
+  const filterOptionsInput = useMemo<DiscoveryHomeFilterOptionsInput>(
+    () => ({
+      ...DISCOVERY_FILTER_OPTIONS_INPUT,
+      contentTypes: discoverableFacetKey
+        ? (discoverableFacetKey.split(",") as Facet[])
+        : [],
+    }),
+    [discoverableFacetKey],
+  );
   const [home, setHome] = useState<DiscoveryHomePayload | null>(null);
   // The home input the shown home answers; a refresh of it skips the cache.
   const shownHomeInputRef = useRef<DiscoveryHomeInput | null>(null);
   const [filters, setFilters] = useState<DiscoveryHomeFilters>({});
+  // False until the view has decided its opening saved-filter restore; no
+  // home or grid request goes out before then, so Discover loads once.
+  const [filtersSettled, setFiltersSettled] = useState(false);
+  const handleFiltersSettled = useCallback(
+    (settledFilters: DiscoveryHomeFilters | null) => {
+      if (settledFilters) setFilters(settledFilters);
+      setFiltersSettled(true);
+    },
+    [],
+  );
   const [filterOptions, setFilterOptions] =
     useState<DiscoveryHomeFilterOptions>({
       genres: [],
@@ -341,18 +379,22 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
   }, [authorizationSignature, filters, homeInput, uiLanguage, userId]);
 
   const refresh = useCallback(async () => {
+    // Before the opening restore settles, the first load is still to come.
+    if (!filtersSettled) {
+      return;
+    }
     if (sectionId !== null) {
       setSectionReload((current) => current + 1);
       return;
     }
     await refreshHome();
-  }, [refreshHome, sectionId]);
+  }, [filtersSettled, refreshHome, sectionId]);
 
   useEffect(() => {
-    if (sectionId === null) {
+    if (sectionId === null && filtersSettled) {
       void refreshHome();
     }
-  }, [refreshHome, sectionId]);
+  }, [filtersSettled, refreshHome, sectionId]);
 
   const effectiveSectionSort: DiscoverySectionSort =
     sectionSort.sectionId === sectionId ? sectionSort.sort : "RELEVANCE";
@@ -481,9 +523,10 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
 
   // A new query (section, sort, filters, toggles, scope or reload) clears the
   // grid and asks for its first page. Toggles wait for the saved settings so
-  // the first page is not fetched under the defaults and then thrown away.
+  // the first page is not fetched under the defaults and then thrown away;
+  // so does the opening saved-filter restore.
   useEffect(() => {
-    if (sectionQueryKey === null || !uiSettingsLoaded) {
+    if (sectionQueryKey === null || !uiSettingsLoaded || !filtersSettled) {
       return;
     }
     if (sectionPagingRef.current.queryKey !== sectionQueryKey) {
@@ -493,7 +536,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
       setSectionPaging(fresh);
     }
     void loadNextSectionPage();
-  }, [loadNextSectionPage, sectionQueryKey, uiSettingsLoaded]);
+  }, [filtersSettled, loadNextSectionPage, sectionQueryKey, uiSettingsLoaded]);
 
   const saveGridPreference = useCallback(
     async (
@@ -615,16 +658,14 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
   useEffect(() => {
     const requestId = filterOptionsRequestIdRef.current + 1;
     filterOptionsRequestIdRef.current = requestId;
+    // Until the user's facets load, an empty list would read as every facet.
+    if (!catalogConfigLoaded || filterOptionsInput.contentTypes?.length === 0) {
+      return;
+    }
     void client
       .query(
         discoveryHomeFilterOptionsQuery,
-        {
-          input: {
-            includePublic: DISCOVERY_HOME_INPUT.includePublic,
-            includePersonalized: DISCOVERY_HOME_INPUT.includePersonalized,
-            includeUnresolved: DISCOVERY_HOME_INPUT.includeUnresolved,
-          },
-        },
+        { input: filterOptionsInput },
         { requestPolicy: "network-only" },
       )
       .toPromise()
@@ -642,7 +683,14 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
           setFilterOptions(nextOptions);
         }
       });
-  }, [authorizationSignature, client, uiLanguage, userId]);
+  }, [
+    authorizationSignature,
+    catalogConfigLoaded,
+    client,
+    filterOptionsInput,
+    uiLanguage,
+    userId,
+  ]);
 
   const selectedFacet = selectedItem
     ? (itemFacet(selectedItem) ?? "MOVIE")
@@ -762,7 +810,11 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
         manageableFacets={manageableFacets}
         requestableFacets={requestableFacets}
         filterOptions={filterOptions}
+        facetsLoaded={catalogConfigLoaded}
+        facetsFailed={catalogConfigFailed}
+        filterOptionsInput={filterOptionsInput}
         onFiltersChange={setFilters}
+        onFiltersSettled={handleFiltersSettled}
         onRefresh={refresh}
         onAction={handleAction}
       />

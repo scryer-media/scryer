@@ -448,6 +448,7 @@ async fn queued_grab_claims_merge_same_release_episode_coverage() {
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: "2026-09-07T00:00:00Z".to_string(),
                 updated_at: "2026-09-07T00:00:00Z".to_string(),
             })
@@ -565,6 +566,7 @@ async fn a_ledger_claim_scores_with_the_listing_its_grab_froze() {
                     landed_bar: None,
                     latest_release_decision: None,
                     mismatch_recovery_eligible: false,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                     created_at: "2026-09-07T00:00:00Z".to_string(),
                     updated_at: "2026-09-07T00:00:00Z".to_string(),
                 })
@@ -871,6 +873,7 @@ async fn list_download_queue_reads_cached_observed_items_without_client_calls() 
             request_signature: None,
             scope: SubmissionScope::Orphan,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record stub submission");
@@ -917,7 +920,9 @@ async fn list_download_queue_reads_cached_observed_items_without_client_calls() 
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
+        attention_declared_extent: None,
     }];
     app.runtime
         .acquisition
@@ -1007,7 +1012,9 @@ async fn list_download_queue_uses_live_queue_only_for_all_activity() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
+        attention_declared_extent: None,
     }];
 
     let items = app
@@ -1077,6 +1084,7 @@ async fn list_download_queue_for_title_filters_the_shared_cache() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -1123,7 +1131,9 @@ async fn list_download_queue_for_title_filters_the_shared_cache() {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
+        attention_declared_extent: None,
     }];
     app.runtime
         .acquisition
@@ -1339,6 +1349,7 @@ async fn local_password_retry_action_requires_current_identity_failure_and_libra
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .unwrap();
@@ -1366,7 +1377,9 @@ async fn local_password_retry_action_requires_current_identity_failure_and_libra
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent: None,
     };
     let record = ImportRecord {
         id: result.import_id.clone(),
@@ -1900,6 +1913,7 @@ async fn synthetic_download_import_rows_are_enriched_from_submissions_before_per
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record download submission");
@@ -1993,6 +2007,7 @@ async fn find_download_queue_scope_ignores_stale_submission_titles() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record stale submission");
@@ -2042,6 +2057,7 @@ async fn find_download_queue_scope_returns_orphan_without_title_lookup() {
             request_signature: None,
             scope: SubmissionScope::Orphan,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record orphan submission");
@@ -2109,6 +2125,7 @@ async fn manual_import_source_allows_orphan_submission_but_rejects_managed_reass
             request_signature: None,
             scope: SubmissionScope::Orphan,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record observed submission");
@@ -2131,6 +2148,7 @@ async fn manual_import_source_allows_orphan_submission_but_rejects_managed_reass
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record managed submission");
@@ -2283,6 +2301,7 @@ async fn manual_import_source_uses_retained_tracked_source_when_live_history_is_
             request_signature: None,
             scope: SubmissionScope::Orphan,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record orphan submission");
@@ -2435,12 +2454,14 @@ async fn queued_manual_import_rejects_observed_targets_before_consuming_or_queue
     for mapping in [
         crate::ManualImportCandidateMapping {
             candidate_id: "candidate-1".to_string(),
+            profile_slot: None,
             episode_ids: vec![observed_episode.id],
             disc_selection: None,
             series_movie_link_id: None,
         },
         crate::ManualImportCandidateMapping {
             candidate_id: "candidate-1".to_string(),
+            profile_slot: None,
             episode_ids: Vec::new(),
             series_movie_link_id: Some(observed_series_movie.id),
             disc_selection: None,
@@ -2482,6 +2503,19 @@ async fn queued_manual_import_rejects_observed_targets_before_consuming_or_queue
 async fn run_manual_import_beside_a_prior_import(
     refusal: Option<String>,
 ) -> AppResult<(ImportStatus, Option<String>)> {
+    run_manual_import_beside_a_prior_import_recording_runs(
+        refusal,
+        Arc::new(RecordingJobRunRepo::default()),
+    )
+    .await
+}
+
+/// [`run_manual_import_beside_a_prior_import`] with the import's job run
+/// stored in `job_runs`.
+async fn run_manual_import_beside_a_prior_import_recording_runs(
+    refusal: Option<String>,
+    job_runs: Arc<RecordingJobRunRepo>,
+) -> AppResult<(ImportStatus, Option<String>)> {
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
@@ -2491,7 +2525,11 @@ async fn run_manual_import_beside_a_prior_import(
         pending_releases,
     );
     let import_repo = Arc::new(TrackingImportRepo::default());
-    let app = base_app.with_test_overrides(|services| services.with_imports(import_repo.clone()));
+    let app = base_app.with_test_overrides(|services| {
+        services
+            .with_imports(import_repo.clone())
+            .with_job_runs(job_runs)
+    });
     let title = app
         .add_title(
             &user,
@@ -2541,6 +2579,7 @@ async fn run_manual_import_beside_a_prior_import(
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -2671,6 +2710,7 @@ async fn a_manual_import_beside_an_unresolved_reconciliation_is_not_taken_as_imp
         error_message: Some("the library file is the import source's own entry".to_string()),
         reason_code: Some(crate::error_reasons::import::DESTINATION_IS_SOURCE.to_string()),
         needs_reconciliation: true,
+        disc_copy_end: None,
         source_cleanup_failed: false,
         release_burned: false,
         release_refused: false,
@@ -2678,6 +2718,7 @@ async fn a_manual_import_beside_an_unresolved_reconciliation_is_not_taken_as_imp
         completed_at: now,
         upgrade: false,
         upgrade_previous_path: None,
+        declared_extent: None,
     };
     let error =
         run_manual_import_beside_a_prior_import(Some(serde_json::to_string(&refused).unwrap()))
@@ -2692,6 +2733,7 @@ async fn a_manual_import_beside_an_unresolved_reconciliation_is_not_taken_as_imp
     // The same result once settled is proof again.
     let settled = scryer_domain::ImportResult {
         needs_reconciliation: false,
+        disc_copy_end: None,
         ..refused
     };
     let (status, _) =
@@ -2699,6 +2741,83 @@ async fn a_manual_import_beside_an_unresolved_reconciliation_is_not_taken_as_imp
             .await
             .expect("a settled import leaves the prior proof standing");
     assert_eq!(status, ImportStatus::Skipped);
+}
+
+/// The one manual import run's stored record, once it has ended.
+async fn ended_manual_import_run(job_runs: &RecordingJobRunRepo) -> JobRunRecord {
+    let runs = job_runs.runs.lock().await;
+    let manual = runs
+        .iter()
+        .filter(|run| run.job_key == JobKey::ManualImport)
+        .collect::<Vec<_>>();
+    assert_eq!(manual.len(), 1, "one pass is one run: {runs:?}");
+    manual[0].clone()
+}
+
+/// A queued manual import pass runs as a manual import job: the run starts
+/// for the requesting user and the title, and ends with the pass's outcome,
+/// which is the same as before.
+#[tokio::test]
+async fn a_queued_manual_import_pass_runs_as_a_manual_import_job() {
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let (status, _) =
+        run_manual_import_beside_a_prior_import_recording_runs(None, job_runs.clone())
+            .await
+            .expect("prior import should win without a live source lookup");
+    assert_eq!(status, ImportStatus::Skipped);
+    let run = ended_manual_import_run(&job_runs).await;
+    assert_eq!(run.trigger_source, JobTriggerSource::Manual);
+    assert!(run.actor_user_id.is_some(), "{run:?}");
+    assert!(run.activity.subject.title_id.is_some(), "{run:?}");
+    assert_eq!(run.status, JobRunStatus::Completed, "{run:?}");
+    assert_eq!(
+        run.summary_text.as_deref(),
+        Some(ImportStatus::Skipped.as_str())
+    );
+
+    // A pass that stops for reconciliation ends its run with a warning and
+    // returns the same refusal.
+    let now = Utc::now();
+    let refused = scryer_domain::ImportResult {
+        import_id: "refused-import".to_string(),
+        decision: scryer_domain::ImportDecision::Failed,
+        skip_reason: None,
+        title_id: None,
+        source_system: Some("weaver".to_string()),
+        source_ref: Some("manual-race-source".to_string()),
+        source_title: None,
+        source_path: "/srv/fixture-media/downloads/sample.mkv".to_string(),
+        dest_path: None,
+        quality: None,
+        episode_ids: Vec::new(),
+        file_size_bytes: None,
+        link_type: None,
+        error_message: Some("the library file is the import source's own entry".to_string()),
+        reason_code: Some(crate::error_reasons::import::DESTINATION_IS_SOURCE.to_string()),
+        needs_reconciliation: true,
+        disc_copy_end: None,
+        source_cleanup_failed: false,
+        release_burned: false,
+        release_refused: false,
+        started_at: now,
+        completed_at: now,
+        upgrade: false,
+        upgrade_previous_path: None,
+        declared_extent: None,
+    };
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let error = run_manual_import_beside_a_prior_import_recording_runs(
+        Some(serde_json::to_string(&refused).unwrap()),
+        job_runs.clone(),
+    )
+    .await
+    .expect_err("an unresolved refusal is no prior import");
+    assert_eq!(
+        error.reason(),
+        Some(crate::error_reasons::import::DESTINATION_IS_SOURCE)
+    );
+    let run = ended_manual_import_run(&job_runs).await;
+    assert_eq!(run.status, JobRunStatus::Warning, "{run:?}");
 }
 
 struct TrackedTitleAssignmentFixture {
@@ -2795,6 +2914,7 @@ async fn tracked_title_assignment_fixture() -> TrackedTitleAssignmentFixture {
         request_signature: None,
         scope: SubmissionScope::Title,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
 
     TrackedTitleAssignmentFixture {
@@ -3249,6 +3369,7 @@ async fn list_download_import_page_uses_runtime_tracked_snapshot_cache() {
                 status_messages: vec!["moving files to nas".to_string()],
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
+                import_retry_at: None,
             },
         );
     let mut projected_item = history_item;
@@ -3395,6 +3516,7 @@ async fn download_import_page_renders_importing_state_from_runtime_snapshot() {
                 status_messages: vec!["Moving files to library.".to_string()],
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
+                import_retry_at: None,
             },
         );
     history_item.tracked_state = Some(TrackedDownloadState::Importing);
@@ -3531,6 +3653,7 @@ async fn download_queue_poller_retries_imported_cleanup_from_facet_routing_until
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             submission_identity,
             None,
@@ -3730,6 +3853,7 @@ async fn external_failed_snapshot_dispatches_failure_worker_without_completed_ro
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed download submission");
@@ -5528,6 +5652,7 @@ async fn import_completed_download_ignores_stale_item_id_import_when_request_ide
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             DownloadSubmissionIdentity {
                 download_id: Some("scryer-download:fresh".to_string()),
@@ -5560,7 +5685,20 @@ async fn import_completed_download_ignores_stale_item_id_import_when_request_ide
 }
 
 #[tokio::test]
-async fn import_series_duplicate_destination_requires_catalog_for_already_imported() {
+async fn an_uncataloged_identical_destination_is_adopted_then_already_imported() {
+    duplicate_destination_case(true).await;
+}
+
+#[tokio::test]
+async fn an_uncataloged_different_destination_is_refused_and_both_files_kept() {
+    duplicate_destination_case(false).await;
+}
+
+/// An uncataloged file already at a series import's destination: adopted by
+/// the import when it holds the source's content, refused with both files
+/// kept when it does not. Once a catalog row holds the destination, another
+/// download of the same content is already imported.
+async fn duplicate_destination_case(identical: bool) {
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
@@ -5570,10 +5708,11 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
     let import_repo = Arc::new(TrackingImportRepo::default());
     let app = base_app.with_test_overrides(|services| {
         services
-            .with_imports(import_repo)
+            .with_imports(import_repo.clone())
             .with_file_importer(Arc::new(CopyingFileImporter))
             .with_media_files(media_files)
     });
+    let app = with_client_job_registry(&app);
 
     let library_dir = tempfile::tempdir().expect("library tempdir");
     register_import_fixture_root(&app, MediaFacet::Series, library_dir.path()).await;
@@ -5672,6 +5811,7 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
         episode.title.as_deref(),
         parsed.quality.as_deref(),
         None,
+        "",
     );
     tokio::fs::create_dir_all(dest_path.parent().expect("destination parent"))
         .await
@@ -5679,6 +5819,19 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
     std::fs::File::create(&dest_path)
         .and_then(|file| file.set_len(duplicate_size))
         .expect("write duplicate destination");
+    if !identical {
+        use std::io::{Seek, Write};
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .open(&dest_path)
+            .expect("open destination");
+        file.seek(std::io::SeekFrom::Start(duplicate_size / 2))
+            .and_then(|_| file.write_all(b"different"))
+            .expect("make the destination differ");
+    }
+    let destination_bytes = std::fs::read(&dest_path).expect("read destination");
+    let neighbour = dest_path.with_file_name("keep-me.txt");
+    std::fs::write(&neighbour, b"unrelated").expect("write neighbour");
 
     let mut completed = completed_download_fixture_item(
         "series-skip-1",
@@ -5693,14 +5846,58 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
         ("*scryer_title_id".to_string(), title.id.clone()),
         ("*scryer_facet".to_string(), "series".to_string()),
     ];
+    observe_client_job(&app, &completed).await;
 
+    // The source is sized, not real video: its probe agrees with its name.
+    let _probe = probe_agrees_with_the_name(1920, 1080);
     let result = crate::import::import::import_completed_download(&app, &user, &completed)
         .await
         .expect("completed series import should run");
-
+    let rows_at_destination = || async {
+        app.services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await
+            .expect("list catalog rows")
+            .into_iter()
+            .filter(|file| Path::new(&file.file_path) == dest_path)
+            .count()
+    };
+    // Whatever the outcome, the source stays (the import keeps it), the
+    // destination's content is untouched and nothing beside it is.
+    assert!(source_path.exists(), "{result:?}");
+    assert_eq!(
+        std::fs::read(&dest_path).expect("read destination"),
+        destination_bytes
+    );
+    assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
+    if !identical {
+        // The episode's refusal names the series result, and as one only the
+        // operator can settle it is recorded failed, not queued again.
+        assert_eq!(
+            result.decision,
+            scryer_domain::ImportDecision::Failed,
+            "{result:?}"
+        );
+        assert_eq!(
+            result.reason_code.as_deref(),
+            Some(crate::error_reasons::import::DESTINATION_CONTENT_DIFFERS),
+            "{result:?}"
+        );
+        assert!(result.needs_reconciliation, "{result:?}");
+        assert!(
+            import_repo.records.lock().await.iter().any(
+                |record| record.id == result.import_id && record.status == ImportStatus::Failed
+            ),
+            "{result:?}"
+        );
+        assert_eq!(rows_at_destination().await, 0);
+        return;
+    }
     assert_eq!(
         result.decision,
-        scryer_domain::ImportDecision::Skipped,
+        scryer_domain::ImportDecision::Imported,
         "unexpected import result: {result:?}"
     );
     assert_eq!(
@@ -5708,40 +5905,16 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
         vec![episode.id.clone()],
         "unexpected import result: {result:?}"
     );
-    assert_eq!(result.skip_reason, Some(ImportSkipReason::DuplicateFile));
-    assert!(
-        result
-            .error_message
-            .as_deref()
-            .is_some_and(|message| message.contains("destination exists with identical contents")),
-        "expected duplicate destination message, got {:?}",
-        result.error_message
-    );
-
-    let retry_result = crate::import::import::import_completed_download(&app, &user, &completed)
-        .await
-        .expect("uncataloged duplicate retry should run");
     assert_eq!(
-        retry_result.skip_reason,
-        Some(ImportSkipReason::DuplicateFile),
-        "uncataloged duplicate retry should not become already imported: {retry_result:?}"
+        rows_at_destination().await,
+        1,
+        "one catalog row for this import"
     );
-
-    app.services
-        .library
-        .media_files
-        .insert_media_file(&crate::InsertMediaFileInput {
-            title_id: title.id.clone(),
-            file_path: crate::stored_paths::path_to_stored_string(&dest_path),
-            size_bytes: duplicate_size as i64,
-            role: crate::MediaFileRole::Primary,
-            ..Default::default()
-        })
-        .await
-        .expect("insert catalog row for duplicate destination");
 
     let mut cataloged_completed = completed.clone();
     cataloged_completed.download_client_item_id = "series-skip-2".to_string();
+    observe_client_job(&app, &cataloged_completed).await;
+    let _probe = probe_agrees_with_the_name(1920, 1080);
     let cataloged_result =
         crate::import::import::import_completed_download(&app, &user, &cataloged_completed)
             .await
@@ -5761,6 +5934,12 @@ async fn import_series_duplicate_destination_requires_catalog_for_already_import
         cataloged_result.skip_reason,
         Some(ImportSkipReason::AlreadyImported)
     );
+    assert_eq!(rows_at_destination().await, 1);
+    assert_eq!(
+        std::fs::read(&dest_path).expect("read destination"),
+        destination_bytes
+    );
+    assert!(source_path.exists());
 }
 
 /// Every video file that landed under `root`, so a test can prove that a
@@ -6107,6 +6286,58 @@ fn write_hd_pack_video(dir: &Path, file_name: &str, resolution: u32) -> std::pat
     path
 }
 
+/// `app` with a download registry that binds a client job when it is
+/// observed, as the download poller does for every job it sees before the
+/// job completes.
+fn with_client_job_registry(app: &AppUseCase) -> AppUseCase {
+    let registry = Arc::new(RecordingDownloadRegistry::default());
+    app.with_test_overrides(|services| services.with_download_registry(registry))
+}
+
+/// Observe a completed client job the way the download poller does, binding
+/// it to its download and returning that download's id.
+async fn observe_client_job(
+    app: &AppUseCase,
+    completed: &CompletedDownload,
+) -> scryer_domain::download_identity::DownloadId {
+    match app
+        .services
+        .workflow
+        .download_registry
+        .resolve_observation(&crate::download_identity::observed_completed_job(completed))
+        .await
+        .expect("observe the client job")
+    {
+        ObservationResolution::Resolved { download_id, .. } => download_id,
+        other => panic!("the client job should bind: {other:?}"),
+    }
+}
+
+/// Queue a manual import of `completed` under its download, as the manual
+/// import selection does, and return the import's id.
+async fn queue_manual_import_for_download(
+    app: &AppUseCase,
+    completed: &CompletedDownload,
+    download_id: &scryer_domain::download_identity::DownloadId,
+) -> String {
+    app.services
+        .workflow
+        .imports
+        .queue_import_request_with_identity_for_download(
+            ClientJobLocator::new(
+                Some(completed.client_id.as_str()),
+                &completed.client_type,
+                &completed.download_client_item_id,
+            ),
+            ImportType::ManualImport.as_str().to_string(),
+            "{}".to_string(),
+            None,
+            Some(download_id),
+        )
+        .await
+        .expect("queue the manual import")
+}
+
 fn series_pack_completed_download(
     item_id: &str,
     title_id: &str,
@@ -6127,6 +6358,164 @@ fn series_pack_completed_download(
     completed
 }
 
+/// [`CopyingFileImporter`] that reports a finished copy and, before it
+/// copies, waits until the running download import's job run shows it.
+struct RunProgressImporter {
+    job_runs: Arc<std::sync::OnceLock<crate::JobRunTracker>>,
+    seen: Arc<std::sync::Mutex<Option<JobRun>>>,
+}
+
+#[async_trait]
+impl FileImporter for RunProgressImporter {
+    async fn snapshot_import_source(
+        &self,
+        source: &Path,
+    ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
+        CopyingFileImporter.snapshot_import_source(source).await
+    }
+
+    async fn import_file(
+        &self,
+        source: &Path,
+        dest: &Path,
+        mode: scryer_domain::ImportMode,
+        expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        CopyingFileImporter
+            .import_file(source, dest, mode, expected_source)
+            .await
+    }
+
+    async fn import_file_with_progress_and_permissions(
+        &self,
+        source: &Path,
+        dest: &Path,
+        mode: scryer_domain::ImportMode,
+        expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+        progress: Option<crate::ImportFileTransferProgressSender>,
+        _permissions: &crate::ImportFilePermissions,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        let total_bytes = std::fs::metadata(source).map_or_default(|metadata| metadata.len());
+        if let (Some(progress), Some(job_runs)) = (progress.as_ref(), self.job_runs.get()) {
+            let _ = progress.send(crate::ImportFileTransferProgress {
+                phase: scryer_domain::ImportTransferPhase::Copying,
+                bytes: total_bytes,
+                total_bytes,
+            });
+            let copied = i64::try_from(total_bytes).unwrap();
+            let run = within_deadline("the import's run shows the copy", async {
+                loop {
+                    if let Some(run) = job_runs.list_active().await.into_iter().find(|run| {
+                        run.job_key == JobKey::DownloadImport
+                            && run.activity.progress.done == Some(copied)
+                    }) {
+                        return run;
+                    }
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await;
+            *self.seen.lock().unwrap() = Some(run);
+        }
+        self.import_file(source, dest, mode, expected_source).await
+    }
+
+    async fn remove_import_source_after_verified_import(
+        &self,
+        _guard: scryer_domain::ImportSourceCleanupGuard,
+        _final_dest_path: &Path,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+}
+
+/// A completed download's import runs as a download import job: the run
+/// starts for the importing user and the title, shows the copy's progress
+/// while it runs, and ends with the import's outcome, which is unchanged.
+#[tokio::test]
+async fn a_completed_download_import_runs_as_a_download_import_job() {
+    let tracker = Arc::new(std::sync::OnceLock::new());
+    let seen = Arc::new(std::sync::Mutex::new(None));
+    let (fixture, _) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        series_root_at_library_dir: true,
+        file_importer: Arc::new(RunProgressImporter {
+            job_runs: tracker.clone(),
+            seen: seen.clone(),
+        }),
+        ..Default::default()
+    })
+    .await;
+    let FailClosedPackFixture {
+        app,
+        user,
+        title,
+        library_dir: _library_dir,
+        ..
+    } = fixture;
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let app = app.with_test_overrides(|services| services.with_job_runs(job_runs.clone()));
+    tracker
+        .set(app.runtime.jobs.job_run_tracker.clone())
+        .ok()
+        .expect("the tracker is set once");
+    let source = tempfile::tempdir().unwrap();
+    write_pack_video(source.path(), "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv");
+    let completed = series_pack_completed_download(
+        "download-import-run",
+        &title.id,
+        "Fail.Closed.Pack.S01E01.1080p.WEB-DL",
+        source.path(),
+    );
+
+    let result = {
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import::import::import_completed_download(&app, &user, &completed)
+            .await
+            .expect("import returns an outcome")
+    };
+
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+    let runs = job_runs.runs.lock().await.clone();
+    let [run] = runs.as_slice() else {
+        panic!("one import is one run: {runs:?}");
+    };
+    assert_eq!(run.job_key, JobKey::DownloadImport);
+    assert_eq!(run.trigger_source, JobTriggerSource::Manual);
+    assert_eq!(run.actor_user_id.as_deref(), Some(user.id.as_str()));
+    assert_eq!(
+        run.activity.subject.title_id.as_deref(),
+        Some(title.id.as_str())
+    );
+    assert_eq!(run.status, JobRunStatus::Completed, "{run:?}");
+    assert_eq!(run.summary_text.as_deref(), Some("imported"));
+
+    let running = seen
+        .lock()
+        .unwrap()
+        .clone()
+        .expect("the copy reported progress");
+    assert_eq!(running.id, run.id, "the progress is this import's run");
+    assert_eq!(running.status, JobRunStatus::Running);
+    let progress = &running.activity.progress;
+    assert_eq!(progress.done, Some(PACK_VIDEO_SIZE_BYTES as i64));
+    assert_eq!(progress.total, Some(PACK_VIDEO_SIZE_BYTES as i64));
+    assert_eq!(progress.unit, Some(crate::JobProgressUnit::Bytes));
+    assert_eq!(progress.phase.as_deref(), Some("COPYING"));
+    assert!(
+        app.runtime
+            .jobs
+            .job_run_tracker
+            .active_run(&run.id)
+            .await
+            .is_none(),
+        "the run ended"
+    );
+}
+
 #[tokio::test]
 async fn regrab_import_records_a_visible_result_for_each_attempt() {
     let (fixture, _) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
@@ -6142,6 +6531,7 @@ async fn regrab_import_records_a_visible_result_for_each_attempt() {
         import_artifacts,
         ..
     } = fixture;
+    let app = with_client_job_registry(&app);
     let source = tempfile::tempdir().unwrap();
     let filename = "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv";
     let payload = write_pack_video(source.path(), filename);
@@ -6157,6 +6547,8 @@ async fn regrab_import_records_a_visible_result_for_each_attempt() {
     for attempt in 0..3 {
         let download_id = scryer_domain::download_identity::DownloadId::new();
         completed.download_id = Some(download_id.to_wire());
+        // Each grab is a new download the poller binds the client job to.
+        assert_eq!(observe_client_job(&app, &completed).await, download_id);
         let result = {
             let _probe = probe_agrees_with_the_name(1920, 1080);
             tokio::time::timeout(
@@ -6896,6 +7288,119 @@ async fn a_double_episode_upgrade_recycles_a_superseded_linked_incumbent_as_a_li
     }
 }
 
+/// An upgrade's superseded list that also names a file another quality
+/// profile keeps cleans up only its own profile's file: the other file, its
+/// row and its link stay, and nothing of it reaches the recycle bin.
+#[cfg(unix)]
+#[tokio::test]
+async fn superseded_cleanup_leaves_another_quality_profiles_file_alone() {
+    let (
+        FailClosedPackFixture {
+            app,
+            user,
+            title,
+            episode,
+            library_dir: _library_dir,
+            ..
+        },
+        _submissions,
+    ) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        series_root_at_library_dir: true,
+        ..Default::default()
+    })
+    .await;
+    let release = "Fail.Closed.Pack.S01E01.720p.WEB-DL";
+    let source = tempfile::tempdir().expect("source tempdir");
+    write_pack_video(source.path(), &format!("{release}.mkv"));
+    let initial =
+        series_pack_completed_download("superseded-mixed-main", &title.id, release, source.path());
+    let result = {
+        let _probe = probe_agrees_with_the_name(1280, 720);
+        crate::import::import::import_completed_download(&app, &user, &initial)
+            .await
+            .expect("initial import should run")
+    };
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+    let media_files = &app.services.library.media_files;
+    let main_file = media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files")
+        .into_iter()
+        .next()
+        .expect("the main file lands");
+    let main_path = PathBuf::from(&main_file.file_path);
+
+    // A file another quality profile keeps for the same episode, beside it.
+    let added = scryer_domain::ProfileSlot::parse_added("q00000000000000a1").expect("generated");
+    let added_path = main_path.with_file_name("Fail Closed Pack - S01E01 - Synthetic 4K.mkv");
+    std::fs::write(&added_path, b"added profile payload").expect("write the added file");
+    let added_id = media_files
+        .insert_media_file(&crate::InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: added_path.to_string_lossy().into_owned(),
+            size_bytes: 21,
+            profile_slot: added,
+            ..Default::default()
+        })
+        .await
+        .expect("catalogue the added file");
+    media_files
+        .link_file_to_episode(&added_id, &episode.id)
+        .await
+        .expect("link the added file");
+
+    let superseded = media_files
+        .list_live_media_files_for_episode_ids(&title.id, std::slice::from_ref(&episode.id))
+        .await
+        .expect("episode files");
+    assert_eq!(superseded.len(), 2, "{superseded:?}");
+    crate::import::workflow::cleanup_superseded_episode_incumbents(
+        &app,
+        &title,
+        &superseded,
+        "synthetic-replacement",
+        Path::new("/synthetic/replacement.mkv"),
+        &scryer_domain::ProfileSlot::main(),
+    )
+    .await;
+
+    let files = media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files");
+    assert!(
+        files
+            .iter()
+            .any(|file| file.id == added_id && file.episode_id.as_deref() == Some(&episode.id)),
+        "the added file's row and link stay: {files:?}"
+    );
+    assert!(
+        !files.iter().any(|file| file.id == main_file.id),
+        "main's superseded row goes: {files:?}"
+    );
+    assert_eq!(
+        std::fs::read(&added_path).expect("the added file stays"),
+        b"added profile payload"
+    );
+    assert!(
+        std::fs::symlink_metadata(&main_path).is_err(),
+        "main's superseded file leaves the library"
+    );
+    let bin = recycle_bin_beside(&main_path).expect("main's file was recycled");
+    let added_name = added_path.file_name().expect("file name");
+    let recycled_added = std::fs::read_dir(&bin)
+        .expect("read bin")
+        .map(|entry| entry.expect("bin entry").path().join(added_name))
+        .filter(|path| std::fs::symlink_metadata(path).is_ok())
+        .collect::<Vec<_>>();
+    assert!(recycled_added.is_empty(), "{recycled_added:?}");
+}
+
 /// No set-aside upgrade name is left in `folder`.
 #[cfg(unix)]
 fn assert_no_upgrade_guard_names(folder: &Path) {
@@ -7539,6 +8044,7 @@ async fn automatic_mixed_pack_with_better_incumbent(missing_incumbent: bool) {
         ..Default::default()
     })
     .await;
+    let app = with_client_job_registry(&app);
     let second_episode =
         create_second_pack_episode(&app, &user, &title.id, episode.collection_id.clone()).await;
 
@@ -7553,6 +8059,7 @@ async fn automatic_mixed_pack_with_better_incumbent(missing_incumbent: bool) {
         "Fail.Closed.Pack.S01E01.1080p.WEB-DL",
         initial_source.path(),
     );
+    observe_client_job(&app, &initial).await;
     let initial_result = {
         let _probe = probe_agrees_with_the_name(1920, 1080);
         crate::import::import::import_completed_download(&app, &user, &initial)
@@ -7600,6 +8107,7 @@ async fn automatic_mixed_pack_with_better_incumbent(missing_incumbent: bool) {
         "Fail.Closed.Pack.S01.1080p.WEB-DL",
         mixed_source.path(),
     );
+    observe_client_job(&app, &mixed).await;
     let result = {
         let _probes = probe_sequence_agrees_with_the_names([(1280, 720), (1920, 1080)]);
         crate::import::import::import_completed_download(&app, &user, &mixed)
@@ -7919,6 +8427,7 @@ async fn unknown_program_video_codec_is_held_for_review_across_production_paths(
         crate::post_download_gate::RuntimeSampleValidation::manual_override(None),
         None,
         None,
+        &scryer_domain::ProfileSlot::main(),
     )
     .await;
     let crate::post_download_gate::ImportedFileGateDecision::Rejected(rejection) = decision else {
@@ -7956,6 +8465,7 @@ async fn catalog_scan_and_final_import_join_the_same_native_probe() {
     let (release, references) =
         crate::media::analyzer::hold_native_probe_for_test(path.clone()).await;
     let analyzer = crate::media::analyzer::NativeMediaAnalyzer;
+    let main_profile = scryer_domain::ProfileSlot::main();
     let (catalog, imported, ()) = tokio::join!(
         analyzer.analyze_file(path.clone()),
         crate::post_download_gate::probe_and_validate_with_disc_selection(
@@ -7971,6 +8481,7 @@ async fn catalog_scan_and_final_import_join_the_same_native_probe() {
             crate::post_download_gate::RuntimeSampleValidation::manual_override(None),
             None,
             None,
+            &main_profile,
         ),
         async {
             // One held handle, one worker, and both production waiters.
@@ -8018,6 +8529,7 @@ async fn shared_native_probe_rejects_source_changes_in_both_production_paths() {
     let (release, references) =
         crate::media::analyzer::hold_native_probe_for_test(path.clone()).await;
     let analyzer = crate::media::analyzer::NativeMediaAnalyzer;
+    let main_profile = scryer_domain::ProfileSlot::main();
     let (catalog, imported, ()) = tokio::join!(
         analyzer.analyze_file(path.clone()),
         crate::post_download_gate::probe_and_validate_with_disc_selection(
@@ -8033,6 +8545,7 @@ async fn shared_native_probe_rejects_source_changes_in_both_production_paths() {
             crate::post_download_gate::RuntimeSampleValidation::manual_override(None),
             None,
             None,
+            &main_profile,
         ),
         async {
             wait_until(
@@ -8120,6 +8633,7 @@ fn post_download_rule_error_rejection_is_held_by_the_disposition_helpers() {
                 recycle_reason: rejection.recycle_reason,
                 skip_reason: rejection.skip_reason.clone(),
                 blocking_rule_codes: rejection.blocking_rule_codes.clone(),
+                declared_extent: None,
             });
             assert!(wrapped.requires_review(), "{origin:?}");
             assert_eq!(
@@ -8164,6 +8678,7 @@ async fn canonical_catalog_and_import_paths_preserve_the_same_analysis_contract(
             crate::post_download_gate::RuntimeSampleValidation::manual_override(None),
             None,
             None,
+            &scryer_domain::ProfileSlot::main(),
         )
         .await;
         let crate::post_download_gate::ImportedFileGateDecision::Accepted(imported) = decision
@@ -8381,6 +8896,7 @@ async fn manual_disc_import_for_filesystem(udf_metadata_partition: Option<bool>)
             episode_ids: Vec::new(),
             series_movie_link_id: None,
             disc_selection: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).unwrap()),
     )
@@ -8431,6 +8947,7 @@ async fn manual_disc_import_for_filesystem(udf_metadata_partition: Option<bool>)
             episode_ids: Vec::new(),
             series_movie_link_id: None,
             disc_selection: Some(selection.clone()),
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).unwrap()),
     )
@@ -8515,6 +9032,7 @@ async fn manual_import_still_accepts_file_whose_name_matches_no_episode() {
             episode_id: Some(episode.id.clone()),
             episode_ids: Vec::new(),
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -8590,6 +9108,7 @@ async fn assert_manual_import_lands_extensionless_episode(fixture: &str, extensi
             episode_id: Some(episode.id.clone()),
             episode_ids: Vec::new(),
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -8630,6 +9149,219 @@ async fn manual_import_lands_content_qualified_extensionless_matroska_episode() 
 #[tokio::test]
 async fn manual_import_names_content_qualified_extensionless_mp4_episode_by_container() {
     assert_manual_import_lands_extensionless_episode("h264_aac.mp4", "mp4").await;
+}
+
+/// A sparse episode-sized MKV whose Segment declares eight bytes more than
+/// the file holds: the fixture's own elements, then one Void element that
+/// runs past the end of the file. Returns the extent a probe reports.
+#[cfg(feature = "runtime-media-analysis")]
+fn write_truncated_pack_video(
+    dir: &Path,
+    file_name: &str,
+) -> (std::path::PathBuf, scryer_media_types::DeclaredExtent) {
+    let path = dir.join(file_name);
+    let mut bytes = include_bytes!("../../test-fixtures/media/h264_aac.mkv").to_vec();
+    // Segment header at 0x28: ID 18 53 80 67, then an 8-byte size vint.
+    assert_eq!(&bytes[0x28..0x2c], &[0x18, 0x53, 0x80, 0x67]);
+    assert_eq!(bytes[0x2c], 0x01);
+    let content_end = bytes.len() as u64;
+    let file_length = PACK_VIDEO_SIZE_BYTES;
+    let declared_end = file_length + 8;
+    let segment_size = (declared_end - 0x34) | 0x0100_0000_0000_0000;
+    bytes[0x2c..0x34].copy_from_slice(&segment_size.to_be_bytes());
+    // Void: ID EC, an 8-byte size vint, then its data to the declared end.
+    let void_size = (declared_end - (content_end + 9)) | 0x0100_0000_0000_0000;
+    bytes.push(0xec);
+    bytes.extend(void_size.to_be_bytes());
+    std::fs::write(&path, &bytes).expect("write truncated video");
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&path)
+        .expect("open truncated video")
+        .set_len(file_length)
+        .expect("size truncated video above the import sample threshold");
+    (
+        path,
+        scryer_media_types::DeclaredExtent {
+            structure: scryer_media_types::ExtentStructure::MatroskaSegment,
+            declared_end,
+            file_length,
+        },
+    )
+}
+
+/// The length and leading bytes of a file, to show an import left it as it
+/// was without reading the whole sparse file.
+#[cfg(feature = "runtime-media-analysis")]
+fn file_fingerprint(path: &Path) -> (u64, Vec<u8>) {
+    use std::io::Read;
+    let length = std::fs::metadata(path).expect("file metadata").len();
+    let mut head = vec![0u8; 64 * 1024];
+    let read = std::fs::File::open(path)
+        .expect("open file")
+        .read(&mut head)
+        .expect("read file head");
+    head.truncate(read);
+    (length, head)
+}
+
+/// An operator's manual import releases the truncation hold: the episode is
+/// imported, and its result names the code and the container's extent.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn manual_import_of_a_truncated_episode_proceeds_with_the_truncation_named() {
+    let FailClosedPackFixture {
+        app,
+        user,
+        title,
+        episode,
+        library_dir: _library_dir,
+        ..
+    } = fail_closed_pack_fixture().await;
+    let source_dir = tempfile::tempdir().expect("source tempdir");
+    let (source_file, expected) = write_truncated_pack_video(
+        source_dir.path(),
+        "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv",
+    );
+    let before = file_fingerprint(&source_file);
+
+    let results = crate::import_workflow::execute_manual_import(
+        &app,
+        &user,
+        "manual-import-truncated-episode",
+        &title.id,
+        None,
+        vec![ManualImportFileMapping {
+            disc_selection: None,
+            file_path: source_file.to_string_lossy().into_owned(),
+            episode_id: Some(episode.id.clone()),
+            episode_ids: Vec::new(),
+            series_movie_link_id: None,
+            profile_slot: None,
+        }],
+        Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
+    )
+    .await
+    .expect("execute manual import");
+
+    let [result] = results.as_slice() else {
+        panic!("one mapping, one result: {results:?}");
+    };
+    assert!(result.success, "{result:?}");
+    assert!(result.dest_path.is_some(), "{result:?}");
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED)
+    );
+    assert_eq!(result.declared_extent, Some(expected));
+    // The copy importer leaves the operator's source where it was.
+    assert_eq!(file_fingerprint(&source_file), before);
+}
+
+/// A pack with one complete and one truncated member imports the complete
+/// one and holds the other, and the pack's result keeps the hold's code and
+/// extent so the queue row can name it. The held file stays as it was.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_pack_with_a_truncated_member_keeps_the_hold_beside_the_imported_one() {
+    let FailClosedPackFixture {
+        app,
+        user,
+        title,
+        episode,
+        library_dir: _library_dir,
+        import_repo,
+        ..
+    } = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        series_root_at_library_dir: true,
+        ..Default::default()
+    })
+    .await
+    .0;
+    let second = app
+        .create_episode(
+            &user,
+            title.id.clone(),
+            episode.collection_id.clone(),
+            "standard".into(),
+            Some("2".into()),
+            Some("1".into()),
+            Some("S01E02".into()),
+            Some("Second".into()),
+            None,
+            Some(1_500),
+            false,
+            false,
+        )
+        .await
+        .expect("create second episode");
+    let source = tempfile::tempdir().unwrap();
+    write_pack_video(source.path(), "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv");
+    let (held, expected) =
+        write_truncated_pack_video(source.path(), "Fail.Closed.Pack.S01E02.1080p.WEB-DL.mkv");
+    let before = file_fingerprint(&held);
+    let completed = series_pack_completed_download(
+        "download-truncated-member",
+        &title.id,
+        "Fail.Closed.Pack.S01.1080p.WEB-DL",
+        source.path(),
+    );
+
+    let result = {
+        // The complete member's probe agrees with its name; the truncated
+        // member is probed for real.
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import::import::import_completed_download(&app, &user, &completed)
+            .await
+            .expect("import returns an outcome")
+    };
+
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{:?} {result:?}",
+        result.error_message
+    );
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED),
+        "{result:?}"
+    );
+    assert_eq!(result.declared_extent, Some(expected), "{result:?}");
+    let media_files = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .expect("list media files");
+    assert_eq!(media_files.len(), 1, "{media_files:?}");
+    assert_eq!(
+        media_files[0].episode_id.as_deref(),
+        Some(episode.id.as_str())
+    );
+    assert_ne!(
+        media_files[0].episode_id.as_deref(),
+        Some(second.id.as_str())
+    );
+    // The hold stops the import only: the file is where it was, unchanged.
+    assert_eq!(file_fingerprint(&held), before);
+
+    let record = import_repo
+        .records
+        .lock()
+        .await
+        .iter()
+        .find(|record| record.id == result.import_id)
+        .cloned()
+        .expect("the pack's import record");
+    let overlay = crate::integration::workflow::import_record_result_overlay(&record);
+    assert_eq!(
+        overlay.reason_code.as_deref(),
+        Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED)
+    );
+    assert_eq!(overlay.declared_extent, Some(expected));
+    assert!(overlay.error_message.is_some(), "{overlay:?}");
 }
 
 #[cfg(feature = "runtime-media-analysis")]
@@ -8687,6 +9419,7 @@ async fn manual_import_lands_content_qualified_extensionless_movie() {
             episode_id: None,
             episode_ids: Vec::new(),
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -8859,14 +9592,20 @@ async fn manual_import_of_a_file_already_in_place_is_satisfied_not_failed() {
         episode_id: Some(episode.id.clone()),
         episode_ids: Vec::new(),
         series_movie_link_id: None,
+        profile_slot: None,
     }];
     let source_root =
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root"));
+    // Both manual imports are queued under the download's id, as a manual
+    // import selection queues them.
+    let download_id = scryer_domain::download_identity::DownloadId::new();
+    let first_import = queue_manual_import_for_download(&app, &completed, &download_id).await;
+    let second_import = queue_manual_import_for_download(&app, &completed, &download_id).await;
 
     let first = crate::import_workflow::execute_manual_import(
         &app,
         &user,
-        "manual-import-lands-the-file",
+        &first_import,
         &title.id,
         Some(&completed),
         mappings.clone(),
@@ -8881,7 +9620,7 @@ async fn manual_import_of_a_file_already_in_place_is_satisfied_not_failed() {
     let second = crate::import_workflow::execute_manual_import(
         &app,
         &user,
-        "manual-import-already-in-place",
+        &second_import,
         &title.id,
         Some(&completed),
         mappings,
@@ -9054,6 +9793,7 @@ async fn manual_import_assigns_one_file_to_every_mapped_episode() {
             episode_id: None,
             episode_ids: vec![episode.id.clone(), second_episode.id.clone()],
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -9194,6 +9934,7 @@ async fn manual_import_one_file_for_episodes(
             episode_id: None,
             episode_ids: episode_ids.clone(),
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -9365,6 +10106,7 @@ async fn manual_import_orders_a_file_spanning_collections_the_way_rename_does() 
             episode_id: None,
             episode_ids: episode_ids.clone(),
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -9432,6 +10174,7 @@ async fn manual_import_rejects_a_mapping_that_spans_two_seasons() {
             episode_id: None,
             episode_ids: vec![episode.id.clone(), other_season_episode.id.clone()],
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -9509,6 +10252,7 @@ async fn manual_import_upgrade_reports_transfer_progress_on_its_record() {
                 episode_id: Some(episode.id.clone()),
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             }],
         )
     };
@@ -9654,6 +10398,7 @@ async fn scryer_manual_import_defaults_to_grabbed_scope_but_accepts_same_title_o
         scope: SubmissionScope::Episode {
             episode_id: grabbed_episode.id,
         },
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
 
     let results = crate::import_workflow::execute_manual_import_with_release_evidence(
@@ -9669,6 +10414,7 @@ async fn scryer_manual_import_defaults_to_grabbed_scope_but_accepts_same_title_o
             episode_ids: Vec::new(),
             disc_selection: None,
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -9752,6 +10498,7 @@ async fn record_pack_identity_submission_for(
             request_signature: None,
             scope,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record series submission");
@@ -10466,6 +11213,7 @@ async fn issue_394_manual_preview_does_not_replace_normal_identity_or_guess_reje
             scope: SubmissionScope::Episode {
                 episode_id: episode.id.clone(),
             },
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let preview = crate::import::workflow::preview_manual_import_episode_details_for_tests(
             &app,
@@ -11999,6 +12747,7 @@ async fn replacement_import_names_dated_release_from_assigned_episode_season() {
                     episode_id: episode.id.clone(),
                 },
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             accepted_identity,
             None,
@@ -12890,6 +13639,7 @@ async fn an_imported_file_remembers_the_announced_size_it_was_scored_on() {
                     episode_id: episode.id.clone(),
                 },
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("record series submission");
@@ -12980,6 +13730,7 @@ async fn an_imported_episode_keeps_the_grab_listing_snapshot() {
                         episode_id: episode.id.clone(),
                     },
                     release_listing_json: Some(GRAB_LISTING_SNAPSHOT.to_string()),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 })
                 .await
                 .expect("record series submission");
@@ -13235,6 +13986,7 @@ async fn completed_import_imports_additional_series_movie_file_from_submission_s
                 series_movie_link_id: link.id.clone(),
             },
             release_listing_json: Some(GRAB_LISTING_SNAPSHOT.to_string()),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record additional series movie submission");
@@ -13393,6 +14145,7 @@ async fn operator_preparation_bypasses_rules_and_audio_but_automatic_enforces_th
                 None,
                 None,
                 &crate::post_download_gate::TitleBadFiles::for_title(&fixture.title.id),
+                &scryer_domain::ProfileSlot::main(),
             )
             .await;
             if manual {
@@ -13671,6 +14424,7 @@ async fn completed_import_retry_reuses_existing_additional_movie_file() {
             }))
             .with_media_files(media_files.clone())
     });
+    let app = with_client_job_registry(&app);
 
     let config =
         create_enabled_download_client_config(&app, &user, "Primary NZBGet", "nzbget").await;
@@ -13744,6 +14498,7 @@ async fn completed_import_retry_reuses_existing_additional_movie_file() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record additional movie submission");
@@ -13765,6 +14520,7 @@ async fn completed_import_retry_reuses_existing_additional_movie_file() {
     completed.client_id = config.id.clone();
     completed.parameters.clear();
     *download_client.completed_downloads.lock().await = vec![completed.clone()];
+    observe_client_job(&app, &completed).await;
 
     let _probe = probe_agrees_with_the_name(1280, 720);
     let first = crate::import_workflow::import_completed_download(&app, &user, &completed)
@@ -13908,6 +14664,7 @@ async fn completed_import_retry_from_a_new_source_folder_reuses_the_additional_c
             }))
             .with_media_files(media_files.clone())
     });
+    let app = with_client_job_registry(&app);
 
     let config =
         create_enabled_download_client_config(&app, &user, "Primary NZBGet", "nzbget").await;
@@ -13976,6 +14733,7 @@ async fn completed_import_retry_from_a_new_source_folder_reuses_the_additional_c
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record additional movie submission");
@@ -13997,6 +14755,7 @@ async fn completed_import_retry_from_a_new_source_folder_reuses_the_additional_c
     let first_dir = tempfile::tempdir().expect("first extraction tempdir");
     let first_completed = extract_pass(first_dir.path());
     *download_client.completed_downloads.lock().await = vec![first_completed.clone()];
+    observe_client_job(&app, &first_completed).await;
 
     let _probe = probe_agrees_with_the_name(1280, 720);
     let first = crate::import_workflow::import_completed_download(&app, &user, &first_completed)
@@ -14012,6 +14771,7 @@ async fn completed_import_retry_from_a_new_source_folder_reuses_the_additional_c
     let second_dir = tempfile::tempdir().expect("second extraction tempdir");
     let second_completed = extract_pass(second_dir.path());
     *download_client.completed_downloads.lock().await = vec![second_completed.clone()];
+    observe_client_job(&app, &second_completed).await;
     let second = crate::import_workflow::import_completed_download(&app, &user, &second_completed)
         .await
         .expect("second additional movie import");
@@ -14129,6 +14889,7 @@ async fn completed_import_retry_reuses_existing_additional_episode_file() {
                 episode_id: episode.id.clone(),
             },
             release_listing_json: Some(GRAB_LISTING_SNAPSHOT.to_string()),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record additional episode submission");
@@ -14291,6 +15052,7 @@ async fn path_manual_import_can_target_series_movie_link() {
             episode_id: None,
             episode_ids: Vec::new(),
             series_movie_link_id: Some(link.id.clone()),
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -14403,6 +15165,7 @@ async fn path_manual_import_rejects_another_title_folder_before_source_mutation(
             episode_id: None,
             episode_ids: Vec::new(),
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -14492,6 +15255,7 @@ async fn completed_import_uses_durable_scope_over_stale_origin_parameters() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed durable submission");
@@ -14720,6 +15484,7 @@ async fn list_download_history_page_includes_tracked_terminal_rows_when_client_h
                 status_messages: Vec::new(),
                 match_type: scryer_domain::TitleMatchType::Submission,
                 import_hold: None,
+                import_retry_at: None,
             },
         );
     tracked_history_item.facet = Some("movie".to_string());
@@ -15023,7 +15788,9 @@ async fn download_queue_subscription_bootstraps_from_runtime_cache_without_clien
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
+        attention_declared_extent: None,
     }];
     app.runtime
         .acquisition
@@ -15236,6 +16003,7 @@ async fn download_queue_commands_idle_poller_wakes_on_enqueue_and_recovers_on_it
             "nzbget",
             "emberfall-job",
             false,
+            false,
         )
         .await
         .expect("queue delete command");
@@ -15294,7 +16062,14 @@ async fn queue_delete_ends_bound_download_when_client_is_unavailable() {
     });
 
     let command = app
-        .delete_download_queue_item(&user, Some("client-bound"), "NZBGet", "bound-job", false)
+        .delete_download_queue_item(
+            &user,
+            Some("client-bound"),
+            "NZBGet",
+            "bound-job",
+            false,
+            false,
+        )
         .await
         .expect("queue delete command");
     assert_eq!(command.canonical_download_id, Some(canonical_download_id));
@@ -15384,6 +16159,7 @@ async fn legacy_queue_delete_ends_binding_that_predates_the_command() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record matching submission");
@@ -15448,6 +16224,7 @@ async fn completed_legacy_delete_heals_a_conflicting_reused_locator() {
             Some("client-heal"),
             "weaver",
             "job-heal",
+            false,
             false,
             Some("admin"),
         )
@@ -15548,11 +16325,25 @@ async fn queue_delete_registry_miss_or_error_uses_legacy_command_and_still_execu
         base_app.with_test_overrides(|services| services.with_download_registry(registry.clone()));
 
     let missed = app
-        .delete_download_queue_item(&user, Some("client-miss"), "nzbget", "miss-job", false)
+        .delete_download_queue_item(
+            &user,
+            Some("client-miss"),
+            "nzbget",
+            "miss-job",
+            false,
+            false,
+        )
         .await
         .expect("queue legacy command after registry miss");
     let failed = app
-        .delete_download_queue_item(&user, Some("client-error"), "nzbget", "error-job", false)
+        .delete_download_queue_item(
+            &user,
+            Some("client-error"),
+            "nzbget",
+            "error-job",
+            false,
+            false,
+        )
         .await
         .expect("queue legacy command after registry error");
     assert_eq!(missed.canonical_download_id, None);
@@ -15936,6 +16727,7 @@ async fn ignore_tracked_download_uses_durable_fallback_idempotently() {
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             DownloadSubmissionIdentity {
                 download_id: Some("scryer-download:evicted-job-1".to_string()),
@@ -16033,6 +16825,7 @@ async fn record_settled_submission(
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             DownloadSubmissionIdentity::default(),
             None,
@@ -16191,6 +16984,111 @@ async fn ignoring_a_download_whose_import_settled_is_refused_with_its_reason() {
     assert!(download_client.deleted_requests.lock().await.is_empty());
 }
 
+/// Retry now follows the same rule as its button: only an automatic import
+/// waiting out its retry backoff may run now. Anything else is refused with
+/// the reason code before the tracker is asked; inside the state the request
+/// reaches the tracker as its import retry.
+#[tokio::test]
+async fn retry_now_runs_only_an_import_waiting_out_its_backoff() {
+    crate::test_wait::within_deadline("retry an import now", async {
+        let download_client = Arc::new(StubDownloadClient::default());
+        let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+        let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+        let (tracked_tx, mut tracked_rx) = tokio::sync::mpsc::channel(4);
+        let (base_app, user) = bootstrap_with_cleanup_tracking(
+            download_client,
+            download_submissions,
+            pending_releases,
+        );
+        let app = base_app.with_test_overrides(|services| {
+            services.with_tracked_download_handle(
+                crate::tracked_downloads::TrackedDownloadHandle::new(tracked_tx),
+            )
+        });
+
+        let mut waiting =
+            queue_history_fixture_item("backoff-job-1", DownloadQueueState::Completed, 100);
+        waiting.title_id = None;
+        waiting.is_scryer_origin = true;
+        waiting.tracked_state = Some(TrackedDownloadState::ImportPending);
+        waiting.import_status = Some(ImportStatus::Pending);
+        waiting.import_type = Some(ImportType::SeriesDownload);
+        waiting.tracked_import_retry_at = Some("2026-12-09T20:00:00+00:00".to_string());
+        let mut about_to_run =
+            queue_history_fixture_item("pending-job-1", DownloadQueueState::Completed, 100);
+        about_to_run.title_id = None;
+        about_to_run.tracked_state = Some(TrackedDownloadState::ImportPending);
+        about_to_run.import_status = Some(ImportStatus::Pending);
+        publish_test_download_queue_snapshot(&app, vec![waiting.clone(), about_to_run.clone()])
+            .await;
+        assert!(
+            crate::integration::workflow::derive_download_queue_import_actions(&waiting)
+                .retry_import_now
+        );
+        assert!(
+            !crate::integration::workflow::derive_download_queue_import_actions(&about_to_run)
+                .retry_import_now
+        );
+
+        let error = app
+            .retry_tracked_download_import(
+                &user,
+                Some(&about_to_run.client_id),
+                &about_to_run.client_type,
+                &about_to_run.download_client_item_id,
+            )
+            .await
+            .expect_err("an import with no backoff is not waiting to be retried");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY),
+            "{error:?}"
+        );
+        assert!(
+            tracked_rx.try_recv().is_err(),
+            "a refusal never reaches the tracker"
+        );
+
+        let retry = {
+            let app = app.clone();
+            let user = user.clone();
+            let waiting = waiting.clone();
+            tokio::spawn(async move {
+                app.retry_tracked_download_import(
+                    &user,
+                    Some(&waiting.client_id),
+                    &waiting.client_type,
+                    &waiting.download_client_item_id,
+                )
+                .await
+            })
+        };
+        match tracked_rx
+            .recv()
+            .await
+            .expect("the tracker receives the retry")
+        {
+            crate::tracked_downloads::TrackedDownloadCommand::RetryImport { id, reply } => {
+                assert_eq!(
+                    id,
+                    crate::tracked_downloads::tracked_download_id(
+                        Some(&waiting.client_id),
+                        &waiting.client_type,
+                        &waiting.download_client_item_id,
+                    )
+                );
+                reply.send(Ok(())).expect("reply");
+            }
+            _ => panic!("expected the tracker's import retry"),
+        }
+        retry
+            .await
+            .expect("join")
+            .expect("an import waiting out its backoff runs now");
+    })
+    .await;
+}
+
 /// A settled download keeps a terminal outcome it already reached; the ignore
 /// reports it rather than overwriting it.
 #[tokio::test]
@@ -16286,6 +17184,7 @@ async fn ignoring_a_download_retires_memoized_observations_only_when_the_state_m
                 request_signature: None,
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             crate::DownloadSubmissionIdentity {
                 download_id: Some("scryer-download:generation-job-1".to_string()),
@@ -16374,6 +17273,7 @@ async fn finalize_ignore_preserves_an_imported_outcome() {
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             identity.clone(),
             None,
@@ -16593,6 +17493,9 @@ struct DispositionFixture {
     blocklist_repo: Arc<MockBlocklistRepo>,
     download_submissions: Arc<TrackingDownloadSubmissionRepo>,
     import_repo: Arc<TrackingImportRepo>,
+    // Read only by the Unix-only transcode placement tests.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    media_files: Arc<MockMediaFileRepo>,
     scope_id: String,
     _library_dir: tempfile::TempDir,
     _download_dir: tempfile::TempDir,
@@ -16720,7 +17623,7 @@ async fn disposition_fixture(name: &str, release_title: &str) -> DispositionFixt
         services
             .with_imports(import_repo.clone())
             .with_file_importer(Arc::new(CopyingFileImporter))
-            .with_media_files(media_files)
+            .with_media_files(media_files.clone())
             .with_blocklist_repo(blocklist_repo.clone())
     });
 
@@ -16803,6 +17706,7 @@ async fn disposition_fixture(name: &str, release_title: &str) -> DispositionFixt
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed grabbed scope row");
@@ -16827,6 +17731,7 @@ async fn disposition_fixture(name: &str, release_title: &str) -> DispositionFixt
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -16858,6 +17763,7 @@ async fn disposition_fixture(name: &str, release_title: &str) -> DispositionFixt
         blocklist_repo,
         download_submissions,
         import_repo,
+        media_files,
         scope_id,
         _library_dir: library_dir,
         _download_dir: download_dir,
@@ -16918,6 +17824,7 @@ fn probe_agreement(width: i32, height: i32) -> crate::post_download_gate::Import
         scan_error: None,
         rule_file_doc: None,
         audio_language_warning: None,
+        container_truncation: None,
     }
 }
 
@@ -16971,6 +17878,7 @@ async fn a_release_quality_mismatch_is_held_without_blocklisting_or_reopening() 
             scan_error: None,
             rule_file_doc: None,
             audio_language_warning: None,
+            container_truncation: None,
         },
     );
 
@@ -17465,6 +18373,7 @@ score_entry["operator_refuses_this_file"] := -10000 if {
             scan_error: None,
             rule_file_doc: Some(rule_file_doc),
             audio_language_warning: None,
+            container_truncation: None,
         },
     );
 
@@ -17543,6 +18452,7 @@ score_entry["operator_refuses_this_file"] := -10000 if {
             scan_error: None,
             rule_file_doc: Some(rule_file_doc),
             audio_language_warning: None,
+            container_truncation: None,
         },
     );
 
@@ -17872,6 +18782,7 @@ async fn manual_movie_upgrade_sends_one_import_completed_marked_as_upgrade() {
                 episode_id: None,
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             }],
             Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
         )
@@ -18037,6 +18948,7 @@ async fn manual_import_places_a_link_out_of_the_download_folder_as_a_link() {
                 episode_id: None,
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             }],
             Some(trusted_root.clone()),
         )
@@ -18137,6 +19049,7 @@ async fn a_manual_import_whose_cleanup_could_not_finish_keeps_its_results_for_a_
                 episode_id: None,
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             }],
             Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
         )
@@ -18494,6 +19407,7 @@ async fn manual_movie_import_sends_one_import_completed() {
                 episode_id: None,
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             }],
             Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
         )
@@ -18614,6 +19528,81 @@ async fn an_automatic_movie_import_holding_a_season_of_episodes_is_held() {
     assert!(fixture.blocklist_repo.entries.lock().await.is_empty());
 }
 
+/// A movie grab that came down as a disc folder is held for the operator: no
+/// clip lands in the library as the film and every source file stays put.
+#[tokio::test]
+async fn an_automatic_movie_import_of_a_disc_folder_is_held() {
+    use crate::error_reasons::import as reason;
+    for (folders, clip_names, why) in [
+        // A folder with clips and no index or playlists. A build without
+        // the disc reader holds it with no narrower reason.
+        (
+            &["BDMV", "STREAM"][..],
+            ["00001.m2ts", "00002.m2ts"],
+            cfg!(feature = "runtime-media-analysis").then_some(reason::DISC_NAVIGATION_INCOMPLETE),
+        ),
+        (
+            &["VIDEO_TS"][..],
+            ["VTS_01_1.VOB", "VTS_01_2.VOB"],
+            Some(reason::DISC_FORMAT_UNSUPPORTED),
+        ),
+    ] {
+        let release_title = "Quillon.2026.1080p.BluRay-SYNTH";
+        let fixture = disposition_fixture("Quillon", release_title).await;
+        let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+        let clip_dir = folders
+            .iter()
+            .fold(download_dir.clone(), |dir, folder| dir.join(folder));
+        std::fs::create_dir_all(&clip_dir).expect("create disc folder");
+        // Larger than the fixture's own file, so a clip is the largest video.
+        let clips = [
+            sized_video(&clip_dir, clip_names[0], 3 * 1024 * 1024 * 1024),
+            sized_video(&clip_dir, clip_names[1], 2 * 1024 * 1024 * 1024),
+        ];
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+
+        let result = crate::import_workflow::import_completed_download(
+            &fixture.app,
+            &fixture.user,
+            &fixture.completed,
+        )
+        .await
+        .expect("the import runs to a decision");
+
+        assert_eq!(
+            result.decision,
+            scryer_domain::ImportDecision::Skipped,
+            "{folders:?}: {result:?}"
+        );
+        assert_eq!(
+            result.skip_reason,
+            Some(scryer_domain::ImportSkipReason::PolicyMismatch),
+            "{folders:?}: {result:?}"
+        );
+        assert_eq!(
+            result.reason_code.as_deref(),
+            why,
+            "{folders:?}: {result:?}"
+        );
+        assert!(!result.release_burned, "{folders:?}: {result:?}");
+        assert!(result.dest_path.is_none(), "{folders:?}: {result:?}");
+        assert!(primary_movie_files(&fixture).await.is_empty());
+        assert!(
+            !fixture.title_folder.exists()
+                || std::fs::read_dir(&fixture.title_folder)
+                    .expect("read title folder")
+                    .next()
+                    .is_none(),
+            "{folders:?}: nothing lands in the library"
+        );
+        for clip in &clips {
+            assert!(clip.exists(), "{} is left in place", clip.display());
+        }
+        assert!(download_dir.join(format!("{release_title}.mkv")).exists());
+        assert!(fixture.blocklist_repo.entries.lock().await.is_empty());
+    }
+}
+
 /// The feature still imports when the download also carries a sample and an
 /// extra: neither names an episode.
 #[tokio::test]
@@ -18727,6 +19716,7 @@ async fn a_manual_import_of_a_grabbed_download_keeps_its_listing_snapshot() {
                 episode_id: None,
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             }],
             Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
         )
@@ -18782,6 +19772,7 @@ async fn a_manual_episode_import_of_a_grabbed_download_keeps_its_listing_snapsho
                 episode_id: episode.id.clone(),
             },
             release_listing_json: Some(GRAB_LISTING_SNAPSHOT.to_string()),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record series submission");
@@ -18811,6 +19802,7 @@ async fn a_manual_episode_import_of_a_grabbed_download_keeps_its_listing_snapsho
                 episode_id: Some(episode.id.clone()),
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             }],
             Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
         )
@@ -18916,6 +19908,7 @@ async fn a_grabbed_series_movie_link_import_keeps_the_listing_snapshot() {
                 series_movie_link_id: link.id.clone(),
             },
             release_listing_json: Some(GRAB_LISTING_SNAPSHOT.to_string()),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record series movie submission");
@@ -19149,6 +20142,7 @@ async fn series_movie_link_upgrade_finds_its_incumbent_at_another_path() {
                 series_movie_link_id: link.id.clone(),
             },
             release_listing_json: Some(GRAB_LISTING_SNAPSHOT.to_string()),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record series movie submission");
@@ -19330,6 +20324,7 @@ async fn manual_series_movie_preparation_case(inconclusive: bool) {
                 scan_error: None,
                 rule_file_doc: None,
                 audio_language_warning: None,
+                container_truncation: None,
             },
         )
     });
@@ -19346,6 +20341,7 @@ async fn manual_series_movie_preparation_case(inconclusive: bool) {
             episode_id: None,
             episode_ids: Vec::new(),
             series_movie_link_id: Some(link.id.clone()),
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir.path()).expect("canonical source root")),
     )
@@ -19530,6 +20526,7 @@ score_entry["operator_refuses_this_file"] := -10000 if {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed decoy title scope row");
@@ -19562,6 +20559,7 @@ score_entry["operator_refuses_this_file"] := -10000 if {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed grabbed link scope row");
@@ -19589,6 +20587,7 @@ score_entry["operator_refuses_this_file"] := -10000 if {
                 series_movie_link_id: link.id.clone(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record series movie submission");
@@ -19620,6 +20619,7 @@ score_entry["operator_refuses_this_file"] := -10000 if {
             scan_error: None,
             rule_file_doc: Some(rule_file_doc),
             audio_language_warning: None,
+            container_truncation: None,
         },
     );
 
@@ -22240,6 +23240,7 @@ async fn missing_download_with_import_pending_reason(reason: Option<&str>) -> bo
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed download submission");
@@ -22287,6 +23288,7 @@ async fn missing_download_with_import_pending_reason(reason: Option<&str>) -> bo
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: grabbed_at.to_rfc3339(),
         updated_at: grabbed_at.to_rfc3339(),
     };
@@ -22391,6 +23393,7 @@ async fn exercise_missing_download_recovery(fail_event_append: bool) {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed download submission");
@@ -22421,6 +23424,7 @@ async fn exercise_missing_download_recovery(fail_event_append: bool) {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: grabbed_at.to_rfc3339(),
         updated_at: grabbed_at.to_rfc3339(),
     };
@@ -22539,6 +23543,7 @@ async fn exercise_missing_download_recovery(fail_event_append: bool) {
         release_size_bytes: None,
         release_listing_json: None,
         http_release: None,
+        profile_slot: crate::ProfileSlot::main(),
     };
     for release in [
         "Fixture.Vanished.2026.1080p.WEB-DL",
@@ -22684,6 +23689,7 @@ async fn an_already_imported_job_keeps_its_outcome_when_it_leaves_the_client() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed download submission");
@@ -23183,6 +24189,7 @@ async fn manual_import_pack_episode(
             episode_id: episode_ids.first().cloned(),
             episode_ids,
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(std::fs::canonicalize(source_dir).expect("canonical source root")),
     )
@@ -23579,7 +24586,9 @@ fn foreign_client_history_item(item_id: &str) -> DownloadQueueItem {
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
+        attention_declared_extent: None,
     }
 }
 
@@ -27806,6 +28815,7 @@ mod held_sources {
                 &completed.download_client_item_id,
                 &download.fixture.title.id,
                 extract_archives,
+                true,
             )
             .await
         }
@@ -28434,6 +29444,7 @@ async fn a_bound_download_imports_despite_a_typo_in_its_folder_name() {
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             DownloadSubmissionIdentity::default(),
             None,
@@ -28853,4 +29864,2601 @@ async fn an_operator_grab_replaces_the_library_copy_it_does_not_beat() {
             );
         }
     }
+}
+
+/// A synthetic Blu-ray disc whose index starts playlist 800, which plays the
+/// clips `00010` and `00011` for `minutes`, with HEVC video, TrueHD and AC-3
+/// audio and a subtitle. Its items read byte ranges inside the clips the
+/// fixture writes. The reader stopped at its budget, as on a real disc.
+#[cfg(feature = "runtime-media-analysis")]
+fn synthetic_film_disc(titles: &[(&str, f64, &[&str])]) -> scryer_media_types::DiscMetadata {
+    use scryer_media_types::{
+        DiscClip, DiscClipProgram, DiscClipStream, DiscIndex, DiscIndexEntry, DiscMetadata,
+        DiscMovieObject, DiscPlayItem, DiscSegment, DiscStreamTable, DiscTableStream, DiscTitle,
+        ProbeReport, ProbeStatus,
+    };
+    let stream = |pid: u16, coding_type: u8, language: Option<&str>| DiscTableStream {
+        pid: Some(pid),
+        coding_type,
+        codec: Some("synthetic".into()),
+        language: language.map(str::to_owned),
+        subpath: None,
+    };
+    let table = DiscStreamTable {
+        video: vec![stream(0x1011, 0x24, None)],
+        audio: vec![
+            stream(0x1100, 0x83, Some("eng")),
+            stream(0x1101, 0x81, Some("fra")),
+        ],
+        subtitles: vec![stream(0x1200, 0x90, Some("eng"))],
+        ..Default::default()
+    };
+    let mut clips = std::collections::BTreeSet::new();
+    let titles = titles
+        .iter()
+        .map(|(id, minutes, played)| {
+            clips.extend(played.iter().map(|clip| format!("BDMV/STREAM/{clip}.M2TS")));
+            DiscTitle {
+                id: (*id).to_string(),
+                duration_seconds: Some(minutes * 60.0),
+                angle_count: 1,
+                segments: played
+                    .iter()
+                    .map(|clip| DiscSegment {
+                        path: format!("BDMV/STREAM/{clip}.M2TS"),
+                        ..Default::default()
+                    })
+                    .collect(),
+                play_items: played
+                    .iter()
+                    .enumerate()
+                    .map(|(at, _)| DiscPlayItem {
+                        connection_condition: if at == 0 { 1 } else { 5 },
+                        stream_table: Some(0),
+                        in_time_45k: 45_000,
+                        out_time_45k: 90_000,
+                        byte_offset: Some(if at == 0 { 768 } else { 960 }),
+                        byte_length: Some(960),
+                        program: Some(0),
+                        crosses_programs: Some(false),
+                    })
+                    .collect(),
+                stream_tables: vec![table.clone()],
+                report: ProbeReport {
+                    status: ProbeStatus::Incomplete,
+                    ..Default::default()
+                },
+                ..Default::default()
+            }
+        })
+        .collect();
+    let declared = [
+        (0x1011, 0x24),
+        (0x1100, 0x83),
+        (0x1101, 0x81),
+        (0x1200, 0x90),
+        // The Dolby Vision enhancement layer: declared, in no table.
+        (0x1015, 0x24),
+    ];
+    DiscMetadata {
+        disc_type: "bluray".into(),
+        index: Some(DiscIndex {
+            first_play: Some(DiscIndexEntry {
+                movie_object: Some(0),
+                ..Default::default()
+            }),
+            top_menu: None,
+            titles: vec![DiscIndexEntry {
+                movie_object: Some(1),
+                ..Default::default()
+            }],
+        }),
+        movie_objects: vec![
+            DiscMovieObject {
+                titles: vec![1],
+                ..Default::default()
+            },
+            DiscMovieObject {
+                playlists: vec![800],
+                ..Default::default()
+            },
+        ],
+        clips: clips
+            .into_iter()
+            .map(|path| DiscClip {
+                path,
+                programs: vec![DiscClipProgram {
+                    start_packet: 0,
+                    streams: declared
+                        .iter()
+                        .map(|&(pid, coding_type)| DiscClipStream {
+                            pid,
+                            coding_type,
+                            ..Default::default()
+                        })
+                        .collect(),
+                }],
+                ..Default::default()
+            })
+            .collect(),
+        titles,
+        ..Default::default()
+    }
+}
+
+/// A Blu-ray folder `name` in the fixture's download, its clips written in
+/// lower case with synthetic bytes. The fixture's own movie file is taken
+/// out, so a clip is the largest video. The disc folder's path.
+#[cfg(feature = "runtime-media-analysis")]
+fn write_disc_folder(fixture: &DispositionFixture, name: &str, clips: &[&str]) -> PathBuf {
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    for entry in std::fs::read_dir(&download_dir).expect("download listed") {
+        let path = entry.expect("entry").path();
+        if path.extension().is_some_and(|extension| extension == "mkv") {
+            std::fs::remove_file(&path).expect("take the fixture's own file out");
+        }
+    }
+    let root = download_dir.join(name);
+    let stream = root.join("BDMV").join("STREAM");
+    std::fs::create_dir_all(&stream).expect("disc folder");
+    std::fs::write(root.join("BDMV").join("index.bdmv"), b"synthetic index").expect("index");
+    for (at, clip) in clips.iter().enumerate() {
+        let bytes: Vec<u8> = (0..4096 - at * 1024)
+            .map(|byte| (byte % 251) as u8)
+            .collect();
+        std::fs::write(stream.join(format!("{clip}.m2ts")), bytes).expect("clip");
+    }
+    root
+}
+
+/// Every file under `root` with its bytes, by path.
+#[cfg(feature = "runtime-media-analysis")]
+fn tree_bytes(root: &std::path::Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
+    let mut found = std::collections::BTreeMap::new();
+    let mut dirs = vec![root.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).expect("listed") {
+            let path = entry.expect("entry").path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else {
+                found.insert(path.clone(), std::fs::read(&path).expect("read"));
+            }
+        }
+    }
+    found
+}
+
+/// Makes the title's quality profile copy discs with a profile that only
+/// copies, keeping originals. The transcode profile's id.
+#[cfg(feature = "runtime-media-analysis")]
+async fn copy_discs_with_the_quality_profile(fixture: &DispositionFixture) -> String {
+    discs_with_the_quality_profile(
+        fixture,
+        crate::transcode_profiles::tests::remux_draft("Copy"),
+    )
+    .await
+}
+
+/// Makes the title's quality profile handle discs with the profile `draft`
+/// describes, keeping originals. The transcode profile's id.
+#[cfg(feature = "runtime-media-analysis")]
+async fn discs_with_the_quality_profile(
+    fixture: &DispositionFixture,
+    draft: crate::transcode_profiles::TranscodeProfileDraft,
+) -> String {
+    let profile = fixture
+        .app
+        .create_transcode_profile(&fixture.user, draft)
+        .await
+        .expect("profile created");
+    choose_for_originals(
+        fixture,
+        &profile.id,
+        crate::transcode_profiles::TranscodeOriginal::Keep,
+    )
+    .await;
+    profile.id
+}
+
+/// Set what the title's quality profile does with the originals of the
+/// transcode profile `transcode_profile_id`. The quality profile's id.
+#[cfg(feature = "runtime-media-analysis")]
+async fn choose_for_originals(
+    fixture: &DispositionFixture,
+    transcode_profile_id: &str,
+    original: crate::transcode_profiles::TranscodeOriginal,
+) -> String {
+    let quality_profile = fixture
+        .app
+        .resolve_quality_profile_for_title(&fixture.title)
+        .await
+        .expect("quality profile");
+    // Stored directly: the built-in default profile has no saved row the
+    // operator's setting would check.
+    fixture
+        .app
+        .services
+        .config
+        .transcode_profiles
+        .set_quality_profile_transcoding(crate::transcode_profiles::QualityProfileTranscoding {
+            quality_profile_id: quality_profile.id.clone(),
+            transcode_profile_id: transcode_profile_id.to_string(),
+            original,
+        })
+        .await
+        .expect("policy set");
+    quality_profile.id
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+async fn open_transcode_jobs(
+    fixture: &DispositionFixture,
+) -> Vec<crate::transcoding::jobs::TranscodeJob> {
+    fixture
+        .app
+        .services
+        .config
+        .transcode_jobs
+        .list_open(100)
+        .await
+        .expect("open jobs")
+}
+
+/// [`CopyingFileImporter`], except that a move copies the file and hands
+/// back the guard the source is removed under, as the real importer does.
+#[cfg(feature = "runtime-media-analysis")]
+struct GuardedMoveImporter;
+
+#[cfg(feature = "runtime-media-analysis")]
+#[async_trait::async_trait]
+impl FileImporter for GuardedMoveImporter {
+    async fn snapshot_import_source(
+        &self,
+        source: &std::path::Path,
+    ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
+        CopyingFileImporter.snapshot_import_source(source).await
+    }
+
+    async fn import_file(
+        &self,
+        source: &std::path::Path,
+        dest: &std::path::Path,
+        mode: scryer_domain::ImportMode,
+        expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        if mode != scryer_domain::ImportMode::Move {
+            return CopyingFileImporter
+                .import_file(source, dest, mode, expected_source)
+                .await;
+        }
+        let snapshot = CopyingFileImporter.snapshot_import_source(source).await?;
+        let mut placed = CopyingFileImporter
+            .import_file(
+                source,
+                dest,
+                scryer_domain::ImportMode::HardlinkOrCopy,
+                expected_source,
+            )
+            .await?;
+        placed.strategy = scryer_domain::ImportStrategy::Move;
+        placed.source_cleanup = Some(scryer_domain::ImportSourceCleanupGuard {
+            source_path: source.to_path_buf(),
+            dest_path: dest.to_path_buf(),
+            size_bytes: placed.size_bytes,
+            source_identity: snapshot.identity,
+            source_proof: None,
+            dest_proof: None,
+            depth: None,
+            adopted_destination_mark: None,
+        });
+        Ok(placed)
+    }
+
+    async fn remove_import_source_after_verified_import(
+        &self,
+        guard: scryer_domain::ImportSourceCleanupGuard,
+        _final_dest_path: &std::path::Path,
+    ) -> AppResult<()> {
+        std::fs::remove_file(&guard.source_path)
+            .map_err(|error| AppError::Repository(error.to_string()))
+    }
+}
+
+/// A clear disc whose quality profile copies discs: the import queues the
+/// copy and holds; the finished title is then placed by the same import. The
+/// disc download is never changed.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_clear_disc_is_copied_by_a_job_and_its_title_placed_by_the_import() {
+    use crate::error_reasons::import as reason;
+    use crate::transcoding::jobs::disc::RemuxTrack;
+    let release_title = "Quillon.2026.1080p.BluRay-SYNTH";
+    let fixture = disposition_fixture("Quillon", release_title).await;
+    let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    let profile_id = copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010", "00011"])]),
+    )]);
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+
+    let result = crate::import_workflow::import_completed_download(
+        &fixture.app,
+        &fixture.user,
+        &fixture.completed,
+    )
+    .await
+    .expect("the import runs to a decision");
+
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Skipped,
+        "{result:?}"
+    );
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_QUEUED)
+    );
+    assert!(!result.release_burned, "{result:?}");
+    assert!(result.dest_path.is_none(), "{result:?}");
+    assert_eq!(
+        rejected_import_events(&fixture).await,
+        0,
+        "a queued copy is an import in progress, not a rejection"
+    );
+    assert_eq!(
+        crate::import_workflow::disc_import::disc_read_override::reads(),
+        std::slice::from_ref(&root),
+        "one disc read"
+    );
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    let job = &jobs[0];
+    assert_eq!(job.subject.import_id(), Some(result.import_id.as_str()));
+    assert_eq!(job.profile_id, profile_id);
+    assert_eq!(job.title_id, fixture.title.id);
+    let disc = job.disc.as_ref().expect("a disc job");
+    assert_eq!(disc.root, root.to_string_lossy());
+    assert_eq!(disc.title_id, "00800");
+    assert_eq!(
+        disc.items
+            .iter()
+            .map(|item| (item.clip_path.as_str(), item.offset, item.length))
+            .collect::<Vec<_>>(),
+        [
+            ("BDMV/STREAM/00010.m2ts", 768, 960),
+            ("BDMV/STREAM/00011.m2ts", 960, 960),
+        ]
+    );
+    // The table's packet ids only: with no enhancement layer sub-path, the
+    // declared layer stream is not copied.
+    assert_eq!(
+        disc.items[0].tracks,
+        [
+            RemuxTrack::Copy { stream_id: 0x1011 },
+            RemuxTrack::Truehd { stream_id: 0x1100 },
+            RemuxTrack::Copy { stream_id: 0x1101 },
+            RemuxTrack::Copy { stream_id: 0x1200 },
+        ]
+    );
+    let record = fixture
+        .import_repo
+        .get_import_by_id(&result.import_id)
+        .await
+        .expect("read")
+        .expect("the import");
+    assert!(
+        record
+            .payload_json
+            .contains("\"archive_processing_pending\":true"),
+        "the download keeps its sources: {}",
+        record.payload_json
+    );
+    // The disc download is kept before its job is queued, for good.
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&record.payload_json).expect("payload")
+            [crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY],
+        true
+    );
+    assert!(primary_movie_files(&fixture).await.is_empty());
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+
+    // The import's download, as a grab with an identity records it.
+    let download_id = scryer_domain::download_identity::DownloadId::new();
+    fixture
+        .import_repo
+        .canonical_ids
+        .lock()
+        .await
+        .insert(result.import_id.clone(), download_id);
+    // The job's copied title, in Scryer's scratch, is placed by the import.
+    let scratch = tempfile::tempdir().expect("scratch");
+    let title_file = scratch.path().join(&job.id).join("title.mkv");
+    std::fs::create_dir_all(title_file.parent().expect("job folder")).expect("job folder");
+    std::fs::write(&title_file, b"synthetic copied title").expect("title");
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let app = fixture
+        .app
+        .with_test_overrides(|services| services.with_file_importer(Arc::new(GuardedMoveImporter)));
+    let placed = crate::import_workflow::disc_import::complete_disc_import(
+        &app,
+        &result.import_id,
+        &fixture.title.id,
+        &title_file,
+        &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
+    )
+    .await
+    .expect("placed");
+    assert!(
+        matches!(
+            placed,
+            crate::import_workflow::disc_import::DiscImportPlacement::Placed { released: false }
+        ),
+        "{placed:?}"
+    );
+    let primaries = primary_movie_files(&fixture).await;
+    assert_eq!(primaries.len(), 1, "{primaries:?}");
+    assert!(
+        primaries[0].file_path.ends_with(".mkv"),
+        "{:?}",
+        primaries[0].file_path
+    );
+    assert!(
+        !title_file.exists(),
+        "the working file is moved into the library"
+    );
+    let (record, placed) = stored_import_result(&fixture, &result.import_id).await;
+    assert_eq!(record.status, scryer_domain::ImportStatus::Completed);
+    assert_eq!(placed.decision, scryer_domain::ImportDecision::Imported);
+    assert_eq!(placed.disc_copy_end, None);
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+    // The download reads as imported, and a restart restores that, while
+    // its sources stay held.
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&record.payload_json).expect("payload")
+            [crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY],
+        true
+    );
+    let recorded = fixture
+        .download_submissions
+        .download_tracked_states
+        .lock()
+        .await
+        .clone();
+    assert!(
+        recorded.iter().any(|(download, _, state, reason)| {
+            *download == Some(download_id)
+                && state == "imported"
+                && reason.as_deref()
+                    == Some(crate::import_workflow::disc_import::DISC_IMPORT_PLACED_TRACKED_STATE_REASON)
+        }),
+        "the download's durable state is imported: {recorded:?}"
+    );
+}
+
+/// The stored automatic result of the import `import_id`.
+#[cfg(feature = "runtime-media-analysis")]
+async fn stored_import_result(
+    fixture: &DispositionFixture,
+    import_id: &str,
+) -> (scryer_domain::ImportRecord, scryer_domain::ImportResult) {
+    let record = fixture
+        .import_repo
+        .get_import_by_id(import_id)
+        .await
+        .expect("read")
+        .expect("the import");
+    let result = serde_json::from_str(record.result_json.as_deref().expect("a result"))
+        .expect("an automatic import's result");
+    (record, result)
+}
+
+/// The import of the clear disc at `root` queues its copy; the queued job.
+#[cfg(feature = "runtime-media-analysis")]
+async fn queue_clear_disc_copy(
+    fixture: &DispositionFixture,
+    root: &std::path::Path,
+) -> (
+    scryer_domain::ImportResult,
+    crate::transcoding::jobs::TranscodeJob,
+) {
+    let root = root.to_path_buf();
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root,
+        synthetic_film_disc(&[("00800", 41.0, &["00010", "00011"])]),
+    )]);
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let result = crate::import_workflow::import_completed_download(
+        &fixture.app,
+        &fixture.user,
+        &fixture.completed,
+    )
+    .await
+    .expect("the import runs to a decision");
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(crate::error_reasons::import::DISC_REMUX_QUEUED),
+        "{result:?}"
+    );
+    let mut jobs = open_transcode_jobs(fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    (result, jobs.remove(0))
+}
+
+/// A disc copy cancelled before it placed its title settles the import that
+/// queued it: the record stops reading as a copy in progress and says how
+/// the copy ended. The download keeps its sources, nothing is blocklisted,
+/// and the import run again queues a new copy beside the ended one.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_cancelled_disc_copy_settles_its_import() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let before = tree_bytes(&download_dir);
+    let (queued, job) = queue_clear_disc_copy(&fixture, &root).await;
+
+    fixture
+        .app
+        .cancel_transcode_job_now(&job.id)
+        .await
+        .expect("cancelled");
+
+    let (record, settled) = stored_import_result(&fixture, &queued.import_id).await;
+    assert_ne!(
+        settled.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_QUEUED),
+        "the import still reads as copying after its job ended: {settled:?}"
+    );
+    assert_eq!(
+        settled.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_ENDED)
+    );
+    assert_eq!(
+        settled.disc_copy_end,
+        Some(scryer_domain::DiscCopyEnd {
+            job_id: job.id.clone(),
+            state: "cancelled".to_string(),
+            reason_code: None,
+        })
+    );
+    assert_eq!(record.status, scryer_domain::ImportStatus::Skipped);
+    assert!(!settled.release_burned, "{settled:?}");
+    assert!(
+        record
+            .payload_json
+            .contains("\"archive_processing_pending\":true"),
+        "the download keeps its sources: {}",
+        record.payload_json
+    );
+    assert_eq!(
+        crate::integration::workflow::import_record_result_overlay(&record)
+            .reason_code
+            .as_deref(),
+        Some(reason::DISC_REMUX_ENDED)
+    );
+    assert!(fixture.blocklist_repo.entries.lock().await.is_empty());
+    assert!(open_transcode_jobs(&fixture).await.is_empty());
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+
+    // The import run again queues a new copy under its own record; the ended
+    // one keeps saying how its copy ended.
+    let (requeued, again) = queue_clear_disc_copy(&fixture, &root).await;
+    assert_ne!(again.id, job.id, "a new job, not the ended one");
+    assert_eq!(again.subject.import_id(), Some(requeued.import_id.as_str()));
+    let (_, waiting) = stored_import_result(&fixture, &requeued.import_id).await;
+    assert_eq!(
+        waiting.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_QUEUED)
+    );
+    assert_eq!(waiting.disc_copy_end, None);
+    let (_, ended) = stored_import_result(&fixture, &queued.import_id).await;
+    assert_eq!(ended.reason_code.as_deref(), Some(reason::DISC_REMUX_ENDED));
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// A picked disc title whose copy is cancelled settles the manual import
+/// the same way, on the manual import's own result; picking the title again
+/// queues a new copy.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_cancelled_copy_of_a_picked_disc_title_settles_its_manual_import() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010", "00011"]))
+        .expect("canonical disc");
+    let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010"]), ("00801", 42.0, &["00011"])]),
+    )]);
+    let import_id = queue_manual_import(&fixture).await;
+    pick_disc_title(&fixture, &import_id, &clip, "00801").await;
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    let job = jobs[0].clone();
+
+    fixture
+        .app
+        .cancel_transcode_job_now(&job.id)
+        .await
+        .expect("cancelled");
+
+    let record = fixture
+        .import_repo
+        .get_import_by_id(&import_id)
+        .await
+        .expect("read")
+        .expect("the import");
+    // The picked title's import result is the one the manual import keeps.
+    let settled: scryer_domain::ImportResult =
+        serde_json::from_str(record.result_json.as_deref().expect("a result"))
+            .unwrap_or_else(|error| panic!("{error}: {:?}", record.result_json));
+    assert_eq!(
+        settled.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_ENDED),
+        "{settled:?}"
+    );
+    assert_eq!(
+        settled.disc_copy_end,
+        Some(scryer_domain::DiscCopyEnd {
+            job_id: job.id.clone(),
+            state: "cancelled".to_string(),
+            reason_code: None,
+        })
+    );
+    assert!(!settled.release_burned, "{settled:?}");
+    assert_ne!(record.status, scryer_domain::ImportStatus::Completed);
+    assert_eq!(
+        crate::integration::workflow::import_record_result_overlay(&record)
+            .reason_code
+            .as_deref(),
+        Some(reason::DISC_REMUX_ENDED)
+    );
+    assert!(fixture.blocklist_repo.entries.lock().await.is_empty());
+    assert!(open_transcode_jobs(&fixture).await.is_empty());
+
+    // Picking the title again queues a new copy.
+    let results = pick_disc_title(&fixture, &import_id, &clip, "00801").await;
+    assert_eq!(
+        results[0].reason_code.as_deref(),
+        Some(reason::DISC_REMUX_QUEUED),
+        "{results:?}"
+    );
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    assert_ne!(jobs[0].id, job.id, "a new job, not the ended one");
+
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// The disc's film is clear, but nothing would copy it: the import is held
+/// and no job is queued. A disc that does not name its film is held the same
+/// way, and so is a download of two discs that could each be the film.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_disc_without_a_policy_or_a_clear_film_is_held_and_nothing_is_queued() {
+    use crate::error_reasons::import as reason;
+    for (case, discs, policy, why) in [
+        (
+            "no policy",
+            vec![("DISC", vec![("00800", 41.0, &["00010", "00011"][..])])],
+            false,
+            reason::DISC_NO_REMUX_POLICY,
+        ),
+        (
+            "two cuts",
+            vec![(
+                "DISC",
+                vec![
+                    ("00800", 41.0, &["00010"][..]),
+                    ("00801", 42.0, &["00011"][..]),
+                ],
+            )],
+            true,
+            reason::DISC_TITLE_UNCLEAR,
+        ),
+        (
+            "two film discs",
+            vec![
+                ("DISC1", vec![("00800", 41.0, &["00010"][..])]),
+                ("DISC2", vec![("00800", 41.0, &["00020"][..])]),
+            ],
+            true,
+            reason::DISC_TITLE_UNCLEAR,
+        ),
+        (
+            "an item without a range",
+            vec![("DISC", vec![("00800", 41.0, &["00010", "00011"][..])])],
+            true,
+            reason::DISC_SEAM_UNALIGNED,
+        ),
+    ] {
+        let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+        let mut installed = Vec::new();
+        for (name, titles) in &discs {
+            let clips: Vec<&str> = titles
+                .iter()
+                .flat_map(|(_, _, clips)| clips.iter().copied())
+                .collect();
+            let root = write_disc_folder(&fixture, name, &clips);
+            let mut disc = synthetic_film_disc(titles);
+            if case == "an item without a range" {
+                disc.titles[0].play_items[1].byte_offset = None;
+            }
+            installed.push((root, disc));
+        }
+        let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+        let before = tree_bytes(&download_dir);
+        if policy {
+            copy_discs_with_the_quality_profile(&fixture).await;
+        }
+        let roots: Vec<PathBuf> = installed.iter().map(|(root, _)| root.clone()).collect();
+        let _disc = crate::import_workflow::disc_import::disc_read_override::install(installed);
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+
+        let result = crate::import_workflow::import_completed_download(
+            &fixture.app,
+            &fixture.user,
+            &fixture.completed,
+        )
+        .await
+        .expect("the import runs to a decision");
+
+        assert_eq!(
+            result.decision,
+            scryer_domain::ImportDecision::Skipped,
+            "{case}: {result:?}"
+        );
+        assert_eq!(
+            result.reason_code.as_deref(),
+            Some(why),
+            "{case}: {result:?}"
+        );
+        assert!(!result.release_burned, "{case}: {result:?}");
+        let mut reads = crate::import_workflow::disc_import::disc_read_override::reads();
+        reads.sort();
+        assert_eq!(reads, roots, "{case}: each disc read once");
+        assert!(open_transcode_jobs(&fixture).await.is_empty(), "{case}");
+        assert!(primary_movie_files(&fixture).await.is_empty(), "{case}");
+        assert_eq!(
+            tree_bytes(&download_dir),
+            before,
+            "{case}: the disc is only read"
+        );
+        assert!(
+            fixture.blocklist_repo.entries.lock().await.is_empty(),
+            "{case}"
+        );
+    }
+}
+
+/// `synthetic_film_disc` whose titles each carry a Dolby Vision enhancement
+/// layer sub-path over their own clips.
+#[cfg(feature = "runtime-media-analysis")]
+fn synthetic_dolby_vision_disc(
+    titles: &[(&str, f64, &[&str])],
+) -> scryer_media_types::DiscMetadata {
+    let mut disc = synthetic_film_disc(titles);
+    for title in &mut disc.titles {
+        title.subpaths = vec![scryer_media_types::DiscSubpath {
+            kind: 10,
+            clips: title
+                .segments
+                .iter()
+                .map(|segment| segment.path.clone())
+                .collect(),
+        }];
+    }
+    disc
+}
+
+/// A Dolby Vision disc whose quality profile only copies: the copy carries
+/// the enhancement layer, last in every item.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_dolby_vision_disc_is_copied_with_its_enhancement_layer() {
+    use crate::error_reasons::import as reason;
+    use crate::transcoding::jobs::disc::RemuxTrack;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.2160p.BluRay-SYNTH").await;
+    let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_dolby_vision_disc(&[("00800", 41.0, &["00010", "00011"])]),
+    )]);
+    let _probe = probe_agrees_with_the_name(3840, 2160);
+
+    let result = crate::import_workflow::import_completed_download(
+        &fixture.app,
+        &fixture.user,
+        &fixture.completed,
+    )
+    .await
+    .expect("the import runs to a decision");
+
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_QUEUED),
+        "{result:?}"
+    );
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    let disc = jobs[0].disc.as_ref().expect("a disc job");
+    assert_eq!(disc.dolby_vision_layer, Some(0x1015));
+    for item in &disc.items {
+        assert_eq!(
+            item.tracks.last(),
+            Some(&RemuxTrack::Copy { stream_id: 0x1015 })
+        );
+        assert_eq!(item.tracks.len(), disc.tracks.len() + 1);
+    }
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// A Dolby Vision disc whose quality profile encodes 10-bit AV1 is queued:
+/// the copy carries the enhancement layer, and the encode carries Dolby
+/// Vision after it.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_dolby_vision_disc_whose_profile_encodes_av1_is_queued() {
+    use crate::error_reasons::import as reason;
+    use crate::transcode_profiles::tests::{simple_audio, simple_video};
+    use crate::transcode_profiles::{TranscodeLevel, TranscodeProfileDraft};
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.2160p.BluRay-SYNTH").await;
+    let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    discs_with_the_quality_profile(
+        &fixture,
+        TranscodeProfileDraft {
+            name: "Encode".to_string(),
+            kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
+            level: Some(TranscodeLevel::Simple),
+            video: Some(simple_video()),
+            audio: Some(simple_audio()),
+            expert: None,
+        },
+    )
+    .await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root,
+        synthetic_dolby_vision_disc(&[("00800", 41.0, &["00010", "00011"])]),
+    )]);
+    let _probe = probe_agrees_with_the_name(3840, 2160);
+
+    let result = crate::import_workflow::import_completed_download(
+        &fixture.app,
+        &fixture.user,
+        &fixture.completed,
+    )
+    .await
+    .expect("the import runs to a decision");
+
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_QUEUED),
+        "{result:?}"
+    );
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    let disc = jobs[0].disc.as_ref().expect("a disc job");
+    assert_eq!(disc.dolby_vision_layer, Some(0x1015));
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// A Dolby Vision disc whose quality profile encodes with settings no Dolby
+/// Vision encoder meets, or converts only its audio, is held, and so is one
+/// whose layer cannot be told apart; nothing is queued and the disc is only
+/// read.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_dolby_vision_disc_that_would_lose_its_layer_is_held() {
+    use crate::error_reasons::import as reason;
+    use crate::transcode_profiles::tests::{simple_audio, simple_video};
+    use crate::transcode_profiles::{
+        TranscodeHardware, TranscodeHdr, TranscodeLevel, TranscodeProfileDraft, TranscodeVideo,
+        TranscodeVideoFormat,
+    };
+    let draft = |video, audio| TranscodeProfileDraft {
+        name: "Convert".to_string(),
+        kind: crate::transcode_profiles::TranscodeProfileKind::Encode,
+        level: Some(TranscodeLevel::Simple),
+        video,
+        audio,
+        expert: None,
+    };
+    for (case, profile, unclear, why) in [
+        (
+            "video encoded to HEVC on a GPU",
+            TranscodeProfileDraft {
+                level: Some(TranscodeLevel::Intermediate),
+                ..draft(
+                    Some(TranscodeVideo {
+                        format: TranscodeVideoFormat::Hevc,
+                        hardware: TranscodeHardware::GpuOnly,
+                        quality_preset: None,
+                        quality_scale: Some(7),
+                        hdr: TranscodeHdr::Keep,
+                        ..simple_video()
+                    }),
+                    None,
+                )
+            },
+            false,
+            reason::DISC_DOLBY_VISION_NEEDS_REMUX,
+        ),
+        (
+            "audio only",
+            draft(None, Some(simple_audio())),
+            false,
+            reason::DISC_DOLBY_VISION_NEEDS_REMUX,
+        ),
+        (
+            "a layer path over other clips",
+            crate::transcode_profiles::tests::remux_draft("Convert"),
+            true,
+            reason::DISC_DOLBY_VISION_UNCLEAR,
+        ),
+    ] {
+        let fixture = disposition_fixture("Quillon", "Quillon.2026.2160p.BluRay-SYNTH").await;
+        let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+        let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+        let before = tree_bytes(&download_dir);
+        discs_with_the_quality_profile(&fixture, profile).await;
+        let mut disc = synthetic_dolby_vision_disc(&[("00800", 41.0, &["00010", "00011"])]);
+        if unclear {
+            disc.titles[0].subpaths[0].clips.reverse();
+        }
+        let _disc =
+            crate::import_workflow::disc_import::disc_read_override::install([(root, disc)]);
+        let _probe = probe_agrees_with_the_name(3840, 2160);
+
+        let result = crate::import_workflow::import_completed_download(
+            &fixture.app,
+            &fixture.user,
+            &fixture.completed,
+        )
+        .await
+        .expect("the import runs to a decision");
+
+        assert_eq!(
+            result.decision,
+            scryer_domain::ImportDecision::Skipped,
+            "{case}: {result:?}"
+        );
+        assert_eq!(
+            result.reason_code.as_deref(),
+            Some(why),
+            "{case}: {result:?}"
+        );
+        assert!(!result.release_burned, "{case}: {result:?}");
+        assert!(open_transcode_jobs(&fixture).await.is_empty(), "{case}");
+        assert!(primary_movie_files(&fixture).await.is_empty(), "{case}");
+        assert_eq!(
+            tree_bytes(&download_dir),
+            before,
+            "{case}: the disc is only read"
+        );
+    }
+}
+
+// Every placement test reads Unix permissions, links or file numbers.
+#[cfg(unix)]
+#[path = "downloads/transcode_placement.rs"]
+mod transcode_placement;
+
+/// A manual import record for the fixture's download, as the dialog queues
+/// one. Its id.
+#[cfg(feature = "runtime-media-analysis")]
+async fn queue_manual_import(fixture: &DispositionFixture) -> String {
+    fixture
+        .app
+        .services
+        .workflow
+        .imports
+        .queue_import_request(
+            ClientJobLocator::for_import_artifact(
+                Some(&fixture.completed.client_id),
+                &fixture.completed.client_type,
+                &fixture.completed.download_client_item_id,
+            ),
+            ImportType::ManualImport.as_str().to_string(),
+            "{}".to_string(),
+        )
+        .await
+        .expect("queue manual import record")
+}
+
+/// Sends the manual import of `clip` with `title_id` picked as the film.
+#[cfg(feature = "runtime-media-analysis")]
+async fn pick_disc_title(
+    fixture: &DispositionFixture,
+    import_id: &str,
+    clip: &std::path::Path,
+    title_id: &str,
+) -> Vec<crate::import_workflow::ManualImportFileResult> {
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    crate::import_workflow::execute_manual_import(
+        &fixture.app,
+        &fixture.user,
+        import_id,
+        &fixture.title.id,
+        Some(&fixture.completed),
+        vec![ManualImportFileMapping {
+            file_path: clip.to_string_lossy().into_owned(),
+            episode_id: None,
+            episode_ids: Vec::new(),
+            series_movie_link_id: None,
+            disc_selection: Some(scryer_media_types::DiscSelection {
+                title_id: Some(title_id.to_string()),
+                episode_mappings: Vec::new(),
+            }),
+            profile_slot: None,
+        }],
+        Some(std::fs::canonicalize(&fixture.completed.dest_dir).expect("canonical download")),
+    )
+    .await
+    .expect("the manual import runs")
+}
+
+/// A disc of two cuts of similar length, which the import holds: the
+/// listing says so, and the operator's pick queues the copy of that title
+/// exactly as a disc that names its film does. The disc is only read.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_picked_title_of_a_held_disc_is_copied_by_a_job() {
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010", "00011"]))
+        .expect("canonical disc");
+    let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    let profile_id = copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010"]), ("00801", 42.0, &["00011"])]),
+    )]);
+
+    let listed = crate::import_workflow::manual_import_disc_folder_titles(
+        &fixture.app,
+        &fixture.title,
+        &[(clip.clone(), 4096)],
+    )
+    .await;
+    let folder = listed.get(&0).expect("the disc is listed");
+    assert_eq!(
+        folder.hold_reason,
+        Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+    );
+    assert_eq!(folder.automatic_title_id, None);
+    assert_eq!(
+        folder
+            .titles
+            .iter()
+            .map(|title| title.id.as_str())
+            .collect::<Vec<_>>(),
+        ["00801", "00800"]
+    );
+
+    let import_id = queue_manual_import(&fixture).await;
+    let results = pick_disc_title(&fixture, &import_id, &clip, "00801").await;
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(results[0].dest_path.is_none(), "{results:?}");
+    // The queued copy says so by its code and is not an error.
+    assert_eq!(
+        results[0].reason_code.as_deref(),
+        Some(crate::error_reasons::import::DISC_REMUX_QUEUED),
+        "{results:?}"
+    );
+    assert_eq!(results[0].error_code, None, "{results:?}");
+
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    let job = &jobs[0];
+    assert_eq!(job.subject.import_id(), Some(import_id.as_str()));
+    assert_eq!(job.profile_id, profile_id);
+    assert_eq!(job.title_id, fixture.title.id);
+    let disc = job.disc.as_ref().expect("a disc job");
+    assert_eq!(disc.root, root.to_string_lossy());
+    assert_eq!(disc.title_id, "00801");
+    assert_eq!(
+        disc.items
+            .iter()
+            .map(|item| item.clip_path.as_str())
+            .collect::<Vec<_>>(),
+        ["BDMV/STREAM/00011.m2ts"]
+    );
+    assert!(
+        crate::import_workflow::disc_import::disc_read_override::reads()
+            .iter()
+            .all(|read| read == &root)
+    );
+    assert!(primary_movie_files(&fixture).await.is_empty());
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// While an import's disc copy is open, a second pick of the same title
+/// answers "queued" again, and a pick of another title is refused by its
+/// code: the open copy stays the only one and still copies the first pick.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_second_pick_of_another_title_is_refused_while_the_first_is_copied() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010", "00011"]))
+        .expect("canonical disc");
+    let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010"]), ("00801", 42.0, &["00011"])]),
+    )]);
+    let import_id = queue_manual_import(&fixture).await;
+    let copying = |jobs: Vec<crate::transcoding::jobs::TranscodeJob>| {
+        jobs.iter()
+            .map(|job| job.disc.as_ref().expect("a disc job").title_id.clone())
+            .collect::<Vec<_>>()
+    };
+
+    for (pick, why) in [
+        ("00801", reason::DISC_REMUX_QUEUED),
+        ("00801", reason::DISC_REMUX_QUEUED),
+        ("00800", reason::DISC_OTHER_TITLE_QUEUED),
+    ] {
+        let results = pick_disc_title(&fixture, &import_id, &clip, pick).await;
+        assert_eq!(results.len(), 1, "{pick}: {results:?}");
+        assert!(results[0].dest_path.is_none(), "{pick}: {results:?}");
+        assert_eq!(
+            results[0].reason_code.as_deref(),
+            Some(why),
+            "{pick}: {results:?}"
+        );
+        assert_eq!(
+            copying(open_transcode_jobs(&fixture).await),
+            ["00801"],
+            "{pick}"
+        );
+    }
+    assert!(primary_movie_files(&fixture).await.is_empty());
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// An import's record and its automatic result, as stored.
+async fn stored_record(
+    fixture: &DispositionFixture,
+    import_id: &str,
+) -> scryer_domain::ImportRecord {
+    fixture
+        .import_repo
+        .get_import_by_id(import_id)
+        .await
+        .expect("read")
+        .expect("the import")
+}
+
+/// A copy that ends before its import has written that it waits for it
+/// leaves the import saying how the copy ended, never that it is being
+/// copied: the late write finds no open copy.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_copy_that_ended_before_its_import_wrote_its_wait_is_recorded_as_ended() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let (queued, job) = queue_clear_disc_copy(&fixture, &root).await;
+    let wait = stored_record(&fixture, &queued.import_id).await.result_json;
+    // The import as it stood before its result was written: running.
+    fixture
+        .import_repo
+        .update_import_status(
+            &queued.import_id,
+            scryer_domain::ImportStatus::Processing,
+            None,
+        )
+        .await
+        .expect("running");
+
+    fixture
+        .app
+        .cancel_transcode_job_now(&job.id)
+        .await
+        .expect("cancelled");
+    // The import's own write of its wait arrives after the end.
+    fixture
+        .app
+        .update_import_status_and_notify(
+            &queued.import_id,
+            scryer_domain::ImportStatus::Skipped,
+            wait,
+        )
+        .await
+        .expect("written");
+
+    let (record, result) = stored_import_result(&fixture, &queued.import_id).await;
+    assert_eq!(record.status, scryer_domain::ImportStatus::Skipped);
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_ENDED),
+        "{result:?}"
+    );
+    assert_eq!(
+        result.disc_copy_end,
+        Some(scryer_domain::DiscCopyEnd {
+            job_id: job.id.clone(),
+            state: "cancelled".to_string(),
+            reason_code: None,
+        })
+    );
+}
+
+/// A retry that found the copy open writes its wait after the copy ended
+/// and settled the import: the import keeps saying how the copy ended.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_retry_whose_wait_lands_after_the_copy_ended_keeps_the_end() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let (queued, job) = queue_clear_disc_copy(&fixture, &root).await;
+    // The retry's answer, taken while the copy was open: the same wait.
+    let retry_wait = stored_record(&fixture, &queued.import_id).await.result_json;
+
+    fixture
+        .app
+        .cancel_transcode_job_now(&job.id)
+        .await
+        .expect("cancelled");
+    let (_, settled) = stored_import_result(&fixture, &queued.import_id).await;
+    assert_eq!(
+        settled.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_ENDED)
+    );
+
+    fixture
+        .app
+        .update_import_status_and_notify(
+            &queued.import_id,
+            scryer_domain::ImportStatus::Skipped,
+            retry_wait,
+        )
+        .await
+        .expect("written");
+    let (_, result) = stored_import_result(&fixture, &queued.import_id).await;
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_ENDED),
+        "{result:?}"
+    );
+    assert_eq!(
+        result.disc_copy_end.as_ref().map(|end| end.job_id.as_str()),
+        Some(job.id.as_str())
+    );
+    assert!(open_transcode_jobs(&fixture).await.is_empty());
+}
+
+/// A wait written after the copy placed the title never rewrites the
+/// imported record.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_late_wait_never_rewrites_an_imported_disc_import() {
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let (queued, job) = queue_clear_disc_copy(&fixture, &root).await;
+    let wait = stored_record(&fixture, &queued.import_id).await.result_json;
+    place_disc_copy(&fixture, &queued.import_id, &job).await;
+    let placed = stored_record(&fixture, &queued.import_id).await;
+    assert_eq!(placed.status, scryer_domain::ImportStatus::Completed);
+
+    let rejected = rejected_import_events(&fixture).await;
+
+    fixture
+        .app
+        .update_import_status_and_notify(
+            &queued.import_id,
+            scryer_domain::ImportStatus::Skipped,
+            wait,
+        )
+        .await
+        .expect("written");
+    let record = stored_record(&fixture, &queued.import_id).await;
+    assert_eq!(record.status, scryer_domain::ImportStatus::Completed);
+    assert_eq!(record.result_json, placed.result_json);
+    // An import left as it was is not reported rejected either.
+    assert_eq!(rejected_import_events(&fixture).await, rejected);
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+async fn rejected_import_events(fixture: &DispositionFixture) -> usize {
+    fixture
+        .app
+        .services
+        .events
+        .domain_events
+        .list(&DomainEventFilter {
+            event_types: Some(vec![DomainEventType::ImportRejected]),
+            title_id: Some(fixture.title.id.clone()),
+            facet: None,
+            stream_id: None,
+            media_request_ids: None,
+            after_sequence: Some(0),
+            before_sequence: None,
+            limit: 100,
+        })
+        .await
+        .expect("events")
+        .len()
+}
+
+/// A file importer whose volume is busy: every placement fails with an
+/// error that may pass.
+#[cfg(feature = "runtime-media-analysis")]
+struct BusyVolumeImporter;
+
+#[cfg(feature = "runtime-media-analysis")]
+#[async_trait::async_trait]
+impl FileImporter for BusyVolumeImporter {
+    async fn snapshot_import_source(
+        &self,
+        source: &std::path::Path,
+    ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
+        CopyingFileImporter.snapshot_import_source(source).await
+    }
+
+    async fn import_file(
+        &self,
+        _source: &std::path::Path,
+        _dest: &std::path::Path,
+        _mode: scryer_domain::ImportMode,
+        _expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        Err(AppError::Repository("synthetic busy volume".to_string()))
+    }
+
+    async fn remove_import_source_after_verified_import(
+        &self,
+        _guard: scryer_domain::ImportSourceCleanupGuard,
+        _final_dest_path: &std::path::Path,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+}
+
+/// A disc title whose placement fails in a way that may pass leaves its
+/// import waiting for the copy, so the job's next try can still place it.
+/// The import settles only when the job ends.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_disc_placement_that_may_pass_keeps_its_import_open_until_the_job_ends() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let root = write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let (queued, job) = queue_clear_disc_copy(&fixture, &root).await;
+    let waiting = stored_record(&fixture, &queued.import_id).await;
+
+    let scratch = tempfile::tempdir().expect("scratch");
+    let title_file = scratch.path().join(&job.id).join("title.mkv");
+    std::fs::create_dir_all(title_file.parent().expect("job folder")).expect("job folder");
+    std::fs::write(&title_file, b"synthetic copied title").expect("title");
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let app = fixture
+        .app
+        .with_test_overrides(|services| services.with_file_importer(Arc::new(BusyVolumeImporter)));
+    let placed = crate::import_workflow::disc_import::complete_disc_import(
+        &app,
+        &queued.import_id,
+        &fixture.title.id,
+        &title_file,
+        &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
+    )
+    .await;
+    assert!(
+        matches!(&placed, Err(AppError::Repository(_))),
+        "{placed:?}"
+    );
+    let (record, still) = stored_import_result(&fixture, &queued.import_id).await;
+    assert_eq!(record.status, waiting.status, "the import stays open");
+    assert_eq!(
+        still.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_QUEUED),
+        "{still:?}"
+    );
+    assert!(
+        title_file.exists(),
+        "the copied title is kept for the next try"
+    );
+
+    // The job's end settles the import.
+    fixture
+        .app
+        .cancel_transcode_job_now(&job.id)
+        .await
+        .expect("cancelled");
+    let (_, settled) = stored_import_result(&fixture, &queued.import_id).await;
+    assert_eq!(
+        settled.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_ENDED)
+    );
+}
+
+/// Place the copied title of `job` through the import `import_id`, as the
+/// job does when its copy is joined.
+#[cfg(feature = "runtime-media-analysis")]
+async fn place_disc_copy(
+    fixture: &DispositionFixture,
+    import_id: &str,
+    job: &crate::transcoding::jobs::TranscodeJob,
+) {
+    let scratch = tempfile::tempdir().expect("scratch");
+    let title_file = scratch.path().join(&job.id).join("title.mkv");
+    std::fs::create_dir_all(title_file.parent().expect("job folder")).expect("job folder");
+    std::fs::write(&title_file, b"synthetic copied title").expect("title");
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let app = fixture
+        .app
+        .with_test_overrides(|services| services.with_file_importer(Arc::new(GuardedMoveImporter)));
+    let placed = crate::import_workflow::disc_import::complete_disc_import(
+        &app,
+        import_id,
+        &fixture.title.id,
+        &title_file,
+        &crate::import_workflow::disc_import::DiscOriginalChoice::default(),
+    )
+    .await
+    .expect("placed");
+    assert!(
+        matches!(
+            placed,
+            crate::import_workflow::disc_import::DiscImportPlacement::Placed { released: false }
+        ),
+        "{placed:?}"
+    );
+}
+
+/// A disc download is let go only when its copy was queued to delete its
+/// original, the quality profile still says so, and the catalog lists the
+/// file the copy became. Every other case keeps it, and letting it go removes
+/// nothing by itself.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_placed_disc_download_is_let_go_only_when_the_profile_deletes_originals() {
+    use crate::import_workflow::disc_import::{DiscOriginalChoice, release_placed_disc_download};
+    use crate::transcode_profiles::TranscodeOriginal::{Delete, Keep};
+    // Queued with, the profile now, the queuing profile known, the placed
+    // file in the catalog, the cleanup told of the title, and whether the
+    // download is let go.
+    for (queued, now, named, cataloged, told, let_go) in [
+        (Some(Delete), Some(Delete), true, true, true, true),
+        (Some(Delete), Some(Keep), true, true, true, false),
+        (Some(Delete), None, true, true, true, false),
+        (Some(Keep), Some(Delete), true, true, true, false),
+        (None, Some(Delete), true, true, true, false),
+        (Some(Delete), Some(Delete), false, true, true, false),
+        (Some(Delete), Some(Delete), true, false, true, false),
+        (Some(Delete), Some(Delete), true, true, false, false),
+    ] {
+        let case = format!("{queued:?} {now:?} {named} {cataloged} {told}");
+        let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+        let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010"]))
+            .expect("canonical disc");
+        let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+        let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+        let before = tree_bytes(&download_dir);
+        let profile_id = copy_discs_with_the_quality_profile(&fixture).await;
+        let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+            root.clone(),
+            synthetic_film_disc(&[("00800", 41.0, &["00010"])]),
+        )]);
+        let import_id = queue_placeable_manual_import(&fixture).await;
+        pick_disc_title(&fixture, &import_id, &clip, "00800").await;
+        let jobs = open_transcode_jobs(&fixture).await;
+        place_disc_copy(&fixture, &import_id, &jobs[0]).await;
+        let held = |record: &scryer_domain::ImportRecord| {
+            crate::disc_download_held(&serde_json::from_str(&record.payload_json).expect("payload"))
+        };
+        assert!(held(&stored_record(&fixture, &import_id).await), "{case}");
+
+        let quality_profile_id = match now {
+            Some(original) => choose_for_originals(&fixture, &profile_id, original).await,
+            // Another quality profile than the one the choice is stored for.
+            None => {
+                choose_for_originals(&fixture, &profile_id, Delete).await;
+                "another-profile".to_string()
+            }
+        };
+        if !cataloged {
+            for file in primary_movie_files(&fixture).await {
+                fixture
+                    .app
+                    .services
+                    .library
+                    .media_files
+                    .delete_media_file(&file.id)
+                    .await
+                    .expect("the catalog row goes");
+            }
+        }
+        let download_id = scryer_domain::download_identity::DownloadId::new();
+        fixture
+            .import_repo
+            .canonical_ids
+            .lock()
+            .await
+            .insert(import_id.clone(), download_id);
+        fixture
+            .download_submissions
+            .cleanup_attribution_fails
+            .store(!told, std::sync::atomic::Ordering::Relaxed);
+        let released = release_placed_disc_download(
+            &fixture.app,
+            &import_id,
+            &DiscOriginalChoice {
+                original: queued,
+                quality_profile_id: named.then_some(quality_profile_id),
+            },
+        )
+        .await;
+
+        assert_eq!(released, let_go, "{case}");
+        // The removal settings are found by the title's facet, so a download
+        // is let go only with them.
+        let attributed = fixture
+            .download_submissions
+            .cleanup_attributions
+            .lock()
+            .await
+            .clone();
+        assert_eq!(
+            attributed,
+            if let_go {
+                vec![(
+                    download_id.to_string(),
+                    fixture.title.id.clone(),
+                    "movie".to_string(),
+                )]
+            } else {
+                Vec::new()
+            },
+            "{case}"
+        );
+        let record = stored_record(&fixture, &import_id).await;
+        assert_eq!(held(&record), !let_go, "{case}");
+        assert_eq!(
+            crate::disc_pick_refusal(
+                record.status,
+                Some(&record.payload_json),
+                record.result_json.as_deref(),
+                true,
+            )
+            .and_then(|refused| refused.validation_reason().map(str::to_string)),
+            Some(crate::error_reasons::import::DISC_TITLE_ALREADY_PLACED.to_string()),
+            "{case}: a placed disc still takes no other pick"
+        );
+        assert_eq!(
+            tree_bytes(&download_dir),
+            before,
+            "{case}: no file goes here"
+        );
+    }
+}
+
+/// A manual import of the fixture's download whose stored request can be
+/// placed: it names the download and carries its release evidence.
+#[cfg(feature = "runtime-media-analysis")]
+async fn queue_placeable_manual_import(fixture: &DispositionFixture) -> String {
+    let import_id = queue_manual_import(fixture).await;
+    let payload = crate::import_workflow::ManualImportRequestPayload {
+        requested_by_user_id: Some(fixture.user.id.clone()),
+        title_id: Some(fixture.title.id.clone()),
+        download_client_item_id: fixture.completed.download_client_item_id.clone(),
+        client_id: Some(fixture.completed.client_id.clone()),
+        client_type: fixture.completed.client_type.clone(),
+        files: Vec::new(),
+        selection_id: None,
+        release_evidence: Some(
+            crate::import_workflow::ReleaseEvidence::DownloaderObservation {
+                release_name: Some("Quillon.2026.1080p.BluRay-SYNTH".to_string()),
+                profile_slot: scryer_domain::ProfileSlot::main(),
+            },
+        ),
+        trusted_source_root: None,
+        archive_workspace_root: None,
+        requested_at: Utc::now().to_rfc3339(),
+    };
+    let mut records = fixture.import_repo.records.lock().await;
+    let record = records
+        .iter_mut()
+        .find(|record| record.id == import_id)
+        .expect("the manual import");
+    record.payload_json = serde_json::to_string(&payload).expect("payload");
+    drop(records);
+    import_id
+}
+
+/// A picked title is copied, a pick of another title is refused while it
+/// is, and the copy then fails: the import says the copy ended, not that
+/// another title is being copied.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_refused_second_pick_reads_as_ended_when_the_first_copy_fails() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010", "00011"]))
+        .expect("canonical disc");
+    let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010"]), ("00801", 42.0, &["00011"])]),
+    )]);
+    let import_id = queue_manual_import(&fixture).await;
+    pick_disc_title(&fixture, &import_id, &clip, "00801").await;
+    let refused = pick_disc_title(&fixture, &import_id, &clip, "00800").await;
+    assert_eq!(
+        refused[0].reason_code.as_deref(),
+        Some(reason::DISC_OTHER_TITLE_QUEUED)
+    );
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+
+    fixture
+        .app
+        .cancel_transcode_job_now(&jobs[0].id)
+        .await
+        .expect("cancelled");
+
+    let record = stored_record(&fixture, &import_id).await;
+    let overlay = crate::integration::workflow::import_record_result_overlay(&record);
+    assert_eq!(
+        overlay.reason_code.as_deref(),
+        Some(reason::DISC_REMUX_ENDED),
+        "{:?}",
+        record.result_json
+    );
+    assert_ne!(record.status, scryer_domain::ImportStatus::Completed);
+}
+
+/// A pick of another title refused while the first copies does not hold
+/// that copy back: it is placed and the import reads imported.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_refused_second_pick_does_not_stop_the_first_copy_placing() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010", "00011"]))
+        .expect("canonical disc");
+    let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010"]), ("00801", 42.0, &["00011"])]),
+    )]);
+    let import_id = queue_placeable_manual_import(&fixture).await;
+    pick_disc_title(&fixture, &import_id, &clip, "00801").await;
+    let refused = pick_disc_title(&fixture, &import_id, &clip, "00800").await;
+    assert_eq!(
+        refused[0].reason_code.as_deref(),
+        Some(reason::DISC_OTHER_TITLE_QUEUED)
+    );
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+
+    place_disc_copy(&fixture, &import_id, &jobs[0]).await;
+    let record = stored_record(&fixture, &import_id).await;
+    assert_eq!(record.status, scryer_domain::ImportStatus::Completed);
+    assert_eq!(primary_movie_files(&fixture).await.len(), 1);
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// A selection opened before a disc pick and queued after it is refused by
+/// the disc's own code, never answered with the import already queued, and
+/// the import is never reopened: while the copy waits it reads
+/// `IMPORT_DISC_OTHER_TITLE_QUEUED`, once placed
+/// `IMPORT_DISC_TITLE_ALREADY_PLACED`. Opening Manual Import is refused the
+/// same way, whatever the live row says.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_late_disc_pick_is_refused_and_never_reopens_the_import() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010", "00011"]))
+        .expect("canonical disc");
+    let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010"]), ("00801", 42.0, &["00011"])]),
+    )]);
+    let begin = || {
+        crate::begin_manual_import_selection(
+            &fixture.app,
+            &fixture.user,
+            &fixture.completed.client_id,
+            &fixture.completed.client_type,
+            &fixture.completed.download_client_item_id,
+            &fixture.title.id,
+            false,
+            true,
+        )
+    };
+    // The second dialog is opened before the first pick is queued.
+    let preview = begin().await.expect("the dialog opens");
+    let candidate_id = preview
+        .files
+        .iter()
+        .find(|file| file.disc_folder.is_some())
+        .expect("the dialog lists the disc clip")
+        .candidate_id
+        .clone();
+    let late_pick = || {
+        fixture.app.queue_manual_import_selection(
+            &fixture.user,
+            preview.selection_id.clone(),
+            vec![crate::ManualImportCandidateMapping {
+                candidate_id: candidate_id.clone(),
+                episode_ids: Vec::new(),
+                series_movie_link_id: None,
+                disc_selection: Some(scryer_media_types::DiscSelection {
+                    title_id: Some("00800".to_string()),
+                    episode_mappings: Vec::new(),
+                }),
+                profile_slot: None,
+            }],
+        )
+    };
+    let import_id = queue_placeable_manual_import(&fixture).await;
+    pick_disc_title(&fixture, &import_id, &clip, "00801").await;
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+
+    let waiting = stored_record(&fixture, &import_id).await;
+    for refused in [
+        late_pick()
+            .await
+            .expect_err("a pick while the copy waits is refused"),
+        begin()
+            .await
+            .err()
+            .expect("the dialog is refused while the copy waits"),
+    ] {
+        assert_eq!(
+            refused.validation_reason(),
+            Some(reason::DISC_OTHER_TITLE_QUEUED)
+        );
+    }
+    let unchanged = stored_record(&fixture, &import_id).await;
+    assert_eq!(unchanged.status, waiting.status);
+    assert_eq!(unchanged.payload_json, waiting.payload_json);
+    assert_eq!(open_transcode_jobs(&fixture).await.len(), 1);
+
+    place_disc_copy(&fixture, &import_id, &jobs[0]).await;
+    let placed = stored_record(&fixture, &import_id).await;
+    assert_eq!(placed.status, scryer_domain::ImportStatus::Completed);
+    for refused in [
+        late_pick()
+            .await
+            .expect_err("a pick after the placement is refused"),
+        begin()
+            .await
+            .err()
+            .expect("the dialog is refused after the placement"),
+    ] {
+        assert_eq!(
+            refused.validation_reason(),
+            Some(reason::DISC_TITLE_ALREADY_PLACED)
+        );
+    }
+    let after = stored_record(&fixture, &import_id).await;
+    assert_eq!(after.status, scryer_domain::ImportStatus::Completed);
+    assert_eq!(after.payload_json, placed.payload_json);
+    assert_eq!(after.result_json, placed.result_json);
+    assert!(
+        open_transcode_jobs(&fixture)
+            .await
+            .iter()
+            .all(|job| job.id == jobs[0].id),
+        "no other title is copied"
+    );
+    assert_eq!(primary_movie_files(&fixture).await.len(), 1);
+}
+
+/// A second manual import of an ordinary download, queued while the first is
+/// still active, is never answered as queued with its choices dropped: the
+/// same request gets the import already queued, another is refused by its
+/// own code, and only an import that asks for reconciliation takes it.
+#[tokio::test]
+async fn a_second_manual_import_is_never_queued_with_its_choices_dropped() {
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.WEB-SYNTH").await;
+    let root = std::fs::canonicalize(&fixture.completed.dest_dir).expect("canonical download");
+    for name in ["Quillon.2026.mkv", "Quillon.2026.Extended.mkv"] {
+        std::fs::write(root.join(name), b"synthetic").expect("write video");
+    }
+    let candidate = |id: &str, name: &str| crate::ManualImportSelectionCandidate {
+        id: id.to_string(),
+        canonical_path: root.join(name).to_string_lossy().into_owned(),
+        size_bytes: None,
+    };
+    let selection = crate::ManualImportSelection {
+        id: "selection-synthetic".to_string(),
+        actor_user_id: fixture.user.id.clone(),
+        title_id: fixture.title.id.clone(),
+        source_identity: ClientJobLocator {
+            client_id: Some(fixture.completed.client_id.clone()),
+            client_type: fixture.completed.client_type.clone(),
+            item_id: fixture.completed.download_client_item_id.clone(),
+        },
+        canonical_download_id: None,
+        release_evidence_json: None,
+        trusted_source_root: root.to_string_lossy().into_owned(),
+        archive_workspace_root: None,
+        candidates: vec![
+            candidate("theatrical", "Quillon.2026.mkv"),
+            candidate("extended", "Quillon.2026.Extended.mkv"),
+        ],
+    };
+    *fixture.import_repo.manual_import_selection.lock().await = Some(selection.clone());
+    let pick = |candidate: &str| {
+        fixture.app.queue_manual_import_selection(
+            &fixture.user,
+            selection.id.clone(),
+            vec![crate::ManualImportCandidateMapping {
+                candidate_id: candidate.to_string(),
+                episode_ids: Vec::new(),
+                series_movie_link_id: None,
+                disc_selection: None,
+                profile_slot: None,
+            }],
+        )
+    };
+
+    let first = pick("theatrical").await.expect("the first pick is queued");
+    let queued = stored_record(&fixture, &first.import_id).await;
+    let again = pick("theatrical").await.expect("the same pick again");
+    assert_eq!(again.import_id, first.import_id);
+    let refused = pick("extended")
+        .await
+        .expect_err("another pick is refused, not answered as queued");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(crate::error_reasons::integration::MANUAL_IMPORT_OTHER_PICK_QUEUED)
+    );
+    assert_eq!(
+        stored_record(&fixture, &first.import_id).await.payload_json,
+        queued.payload_json,
+        "the queued import keeps its choices"
+    );
+    assert_eq!(
+        fixture
+            .import_repo
+            .manual_import_selection_consume_calls
+            .load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "a refused pick leaves its selection open"
+    );
+
+    // The active import asks for reconciliation: another pick is queued.
+    let payload = serde_json::from_str::<crate::import_workflow::ManualImportRequestPayload>(
+        &queued.payload_json,
+    )
+    .expect("payload");
+    let reconciles = serde_json::json!({
+        "import_id": first.import_id,
+        "client_type": payload.client_type,
+        "download_client_item_id": payload.download_client_item_id,
+        "title_id": payload.title_id,
+        "status": "processing",
+        "error_code": null,
+        "error_message": null,
+        "requires_reconciliation": true,
+        "file_results": [],
+        "completed_at": Utc::now(),
+    });
+    fixture
+        .import_repo
+        .update_import_status(
+            &first.import_id,
+            scryer_domain::ImportStatus::Processing,
+            Some(reconciles.to_string()),
+        )
+        .await
+        .expect("store the result");
+    let reconciling = pick("extended").await.expect("a new pick reconciles");
+    assert!(
+        stored_record(&fixture, &reconciling.import_id)
+            .await
+            .payload_json
+            .contains("Quillon.2026.Extended.mkv")
+    );
+}
+
+/// A pick naming a title the disc does not have is refused for review, and
+/// nothing is queued.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_pick_naming_a_missing_title_queues_nothing() {
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010"]))
+        .expect("canonical disc");
+    let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010"])]),
+    )]);
+
+    let import_id = queue_manual_import(&fixture).await;
+    let results = pick_disc_title(&fixture, &import_id, &clip, "00999").await;
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(!results[0].success, "{results:?}");
+    assert_eq!(
+        results[0].reason_code.as_deref(),
+        Some(crate::error_reasons::media::REQUESTED_DISC_TITLE_DOES_NOT_EXIST),
+        "{results:?}"
+    );
+    assert!(results[0].dest_path.is_none(), "{results:?}");
+    assert!(open_transcode_jobs(&fixture).await.is_empty());
+    assert!(primary_movie_files(&fixture).await.is_empty());
+    assert_eq!(tree_bytes(&download_dir), before, "the disc is only read");
+}
+
+/// A download of more Blu-ray folders than the import reads: the listing
+/// reads only as many as the import would, holds each of them as unclear,
+/// and lists the rest as plain clips.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_download_of_more_discs_than_the_import_reads_lists_only_those_it_reads() {
+    use crate::import::disc_folder_pick::MAX_DISC_FOLDERS_READ;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let mut roots = Vec::new();
+    let mut clips = Vec::new();
+    for at in 0..=MAX_DISC_FOLDERS_READ {
+        let stem = format!("000{at}0");
+        let root = std::fs::canonicalize(write_disc_folder(
+            &fixture,
+            &format!("DISC{at}"),
+            &[stem.as_str()],
+        ))
+        .expect("canonical disc");
+        clips.push((
+            root.join("BDMV")
+                .join("STREAM")
+                .join(format!("{stem}.m2ts")),
+            4096,
+        ));
+        roots.push(root);
+    }
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install(
+        roots.iter().zip(&clips).map(|(root, (clip, _))| {
+            let stem = clip
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .expect("clip stem")
+                .to_string();
+            (
+                root.clone(),
+                synthetic_film_disc(&[("00800", 41.0, &[stem.as_str()])]),
+            )
+        }),
+    );
+
+    let listed = crate::import_workflow::manual_import_disc_folder_titles(
+        &fixture.app,
+        &fixture.title,
+        &clips,
+    )
+    .await;
+    assert_eq!(listed.len(), MAX_DISC_FOLDERS_READ, "{listed:?}");
+    for at in 0..MAX_DISC_FOLDERS_READ {
+        let folder = listed
+            .get(&at)
+            .expect("a folder the import reads is listed");
+        assert_eq!(
+            folder.hold_reason,
+            Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+        );
+        assert_eq!(folder.automatic_title_id, None);
+        assert_eq!(folder.titles.len(), 1, "its titles can still be picked");
+    }
+    assert!(!listed.contains_key(&MAX_DISC_FOLDERS_READ));
+    assert_eq!(
+        crate::import_workflow::disc_import::disc_read_override::reads(),
+        &roots[..MAX_DISC_FOLDERS_READ]
+    );
+    assert_eq!(tree_bytes(&download_dir), before, "the discs are only read");
+}
+
+/// A download of two discs that could each be the film: the listing holds
+/// both as unclear, and a pick copies the title of the picked file's disc,
+/// reading no other.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_pick_in_a_download_of_two_discs_copies_from_the_picked_files_disc() {
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let first = std::fs::canonicalize(write_disc_folder(&fixture, "DISC1", &["00010"]))
+        .expect("canonical disc");
+    let second = std::fs::canonicalize(write_disc_folder(&fixture, "DISC2", &["00020"]))
+        .expect("canonical disc");
+    let first_clip = first.join("BDMV").join("STREAM").join("00010.m2ts");
+    let second_clip = second.join("BDMV").join("STREAM").join("00020.m2ts");
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([
+        (
+            first.clone(),
+            synthetic_film_disc(&[("00800", 41.0, &["00010"])]),
+        ),
+        (
+            second.clone(),
+            synthetic_film_disc(&[("00800", 41.0, &["00020"])]),
+        ),
+    ]);
+
+    let listed = crate::import_workflow::manual_import_disc_folder_titles(
+        &fixture.app,
+        &fixture.title,
+        &[(first_clip.clone(), 4096), (second_clip.clone(), 4096)],
+    )
+    .await;
+    assert_eq!(listed.len(), 2, "{listed:?}");
+    for folder in listed.values() {
+        assert_eq!(
+            folder.hold_reason,
+            Some(crate::error_reasons::import::DISC_TITLE_UNCLEAR)
+        );
+        assert_eq!(folder.automatic_title_id, None);
+        assert_eq!(folder.titles.len(), 1);
+    }
+    let listing_reads = crate::import_workflow::disc_import::disc_read_override::reads();
+
+    let import_id = queue_manual_import(&fixture).await;
+    let results = pick_disc_title(&fixture, &import_id, &second_clip, "00800").await;
+    assert_eq!(results.len(), 1, "{results:?}");
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    let disc = jobs[0].disc.as_ref().expect("a disc job");
+    assert_eq!(disc.root, second.to_string_lossy());
+    assert_eq!(
+        disc.items
+            .iter()
+            .map(|item| item.clip_path.as_str())
+            .collect::<Vec<_>>(),
+        ["BDMV/STREAM/00020.m2ts"]
+    );
+    let reads = crate::import_workflow::disc_import::disc_read_override::reads();
+    assert!(
+        reads[listing_reads.len()..]
+            .iter()
+            .all(|read| read == &second),
+        "the pick reads only its own disc: {reads:?}"
+    );
+    assert_eq!(tree_bytes(&download_dir), before, "the discs are only read");
+}
+
+// ── operator removal: deleting the download's files ───────────────────────
+
+/// A plugin provider whose `qbittorrent` clients take torrents and delete
+/// their own files, so an operator removal can ask for the files to go.
+struct OperatorRemovalTorrentProvider;
+
+impl DownloadClientPluginProvider for OperatorRemovalTorrentProvider {
+    fn client_for_config(
+        &self,
+        _: &scryer_domain::DownloadClientConfig,
+    ) -> Option<Arc<dyn DownloadClient>> {
+        Some(Arc::new(StubDownloadClient {
+            native_data_removal: true,
+            ..Default::default()
+        }))
+    }
+
+    fn available_provider_types(&self) -> Vec<String> {
+        vec!["qbittorrent".to_string(), "torrent-blackhole".to_string()]
+    }
+
+    fn accepted_inputs_for_provider(&self, _: &str) -> Vec<String> {
+        vec!["magnet_uri".to_string(), "torrent_file".to_string()]
+    }
+}
+
+const OPERATOR_REMOVAL_JOB: &str = "removal-job";
+
+struct OperatorRemovalFixture {
+    app: AppUseCase,
+    user: User,
+    download_client: Arc<StubDownloadClient>,
+    commands: Arc<TrackingDownloadQueueCommandRepo>,
+}
+
+/// One bound download sitting in `client_type`'s client `client_id`.
+async fn operator_removal_fixture(client_id: &str, client_type: &str) -> OperatorRemovalFixture {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let commands = Arc::new(TrackingDownloadQueueCommandRepo::default());
+    let (mut base_app, user) =
+        bootstrap_with_delete_queue(download_client.clone(), commands.clone());
+    base_app
+        .services
+        .integrations
+        .download_client_plugin_provider = crate::RuntimeFeature::enabled(Arc::new(
+        OperatorRemovalTorrentProvider,
+    )
+        as Arc<dyn DownloadClientPluginProvider>);
+    base_app
+        .services
+        .integrations
+        .download_client_configs
+        .create(scryer_domain::DownloadClientConfig {
+            id: client_id.to_string(),
+            name: client_id.to_string(),
+            client_type: client_type.to_string(),
+            config_json: "{}".to_string(),
+            client_priority: 0,
+            is_enabled: true,
+            status: Default::default(),
+            last_error: None,
+            last_seen_at: None,
+            proxy_config_id: None,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        })
+        .await
+        .expect("create download client config");
+    let registry = Arc::new(RecordingDownloadRegistry::default());
+    registry
+        .bind(
+            ClientJobLocator::new(Some(client_id), client_type, OPERATOR_REMOVAL_JOB),
+            scryer_domain::download_identity::DownloadId::new(),
+        )
+        .await;
+    let app = base_app.with_test_overrides(|services| {
+        services
+            .with_download_registry(registry.clone())
+            .with_download_submissions(Arc::new(TrackingDownloadSubmissionRepo::default()))
+    });
+    OperatorRemovalFixture {
+        app,
+        user,
+        download_client,
+        commands,
+    }
+}
+
+impl OperatorRemovalFixture {
+    /// Run every queued removal and return what the client was asked to do.
+    async fn run_queued(&self, command_id: &str) -> Vec<(String, bool)> {
+        let token = tokio_util::sync::CancellationToken::new();
+        let handle = tokio::spawn(start_background_download_delete_poller(
+            self.app.clone(),
+            token.child_token(),
+        ));
+        crate::test_wait::within_deadline(
+            "operator removal completes",
+            self.commands.wait_completed(command_id),
+        )
+        .await;
+        token.cancel();
+        handle.await.expect("delete poller should stop cleanly");
+        self.download_client
+            .deleted_requests
+            .lock()
+            .await
+            .iter()
+            .map(|(_, _, id, _, remove_data)| (id.clone(), *remove_data))
+            .collect()
+    }
+
+    async fn remove(
+        &self,
+        client_id: &str,
+        client_type: &str,
+        remove_data: bool,
+    ) -> AppResult<DownloadQueueCommandRecord> {
+        self.app
+            .delete_download_queue_item(
+                &self.user,
+                Some(client_id),
+                client_type,
+                OPERATOR_REMOVAL_JOB,
+                false,
+                remove_data,
+            )
+            .await
+    }
+}
+
+#[tokio::test]
+async fn operator_removal_deletes_files_only_when_asked() {
+    for (client_id, client_type) in [
+        ("client-weaver", "weaver"),
+        ("client-sab", "sabnzbd"),
+        ("client-qbit", "qbittorrent"),
+    ] {
+        for remove_data in [true, false] {
+            let fixture = operator_removal_fixture(client_id, client_type).await;
+            let command = fixture
+                .remove(client_id, client_type, remove_data)
+                .await
+                .expect("queue removal");
+            assert_eq!(command.remove_data, remove_data, "{client_type}");
+            assert_eq!(
+                fixture.run_queued(&command.id).await,
+                vec![(OPERATOR_REMOVAL_JOB.to_string(), remove_data)],
+                "{client_type} remove_data={remove_data}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn operator_removal_refuses_to_delete_files_a_client_cannot_delete() {
+    for (client_id, client_type) in [
+        ("client-nzbget", "nzbget"),
+        ("client-blackhole", "torrent-blackhole"),
+    ] {
+        let fixture = operator_removal_fixture(client_id, client_type).await;
+        let error = fixture
+            .remove(client_id, client_type, true)
+            .await
+            .expect_err("deleting files is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::integration::DOWNLOAD_FILES_DELETE_UNSUPPORTED),
+            "{client_type}"
+        );
+        assert!(fixture.commands.queued.lock().await.is_empty());
+
+        let options = fixture
+            .app
+            .download_removal_options(
+                &fixture.user,
+                Some(client_id),
+                client_type,
+                OPERATOR_REMOVAL_JOB,
+            )
+            .await
+            .expect("removal options");
+        assert!(!options.delete_files_available);
+        assert!(!options.delete_files_by_default);
+        assert_eq!(
+            options.delete_files_unavailable_reason,
+            Some(crate::error_reasons::integration::DOWNLOAD_FILES_DELETE_UNSUPPORTED)
+        );
+    }
+}
+
+#[tokio::test]
+async fn operator_removal_without_a_binding_keeps_the_files() {
+    let fixture = operator_removal_fixture("client-weaver", "weaver").await;
+    let error = fixture
+        .app
+        .delete_download_queue_item(
+            &fixture.user,
+            Some("client-weaver"),
+            "weaver",
+            "unbound-job",
+            false,
+            true,
+        )
+        .await
+        .expect_err("files of an unknown download are not deleted");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::integration::DOWNLOAD_FILES_MAY_BE_LIBRARY_FILES)
+    );
+}
+
+#[tokio::test]
+async fn queued_removal_keeps_the_files_once_the_client_cannot_delete_them() {
+    // A removal queued before the client changed: the executor checks again
+    // and removes the entry alone.
+    let fixture = operator_removal_fixture("client-nzbget", "nzbget").await;
+    let id = fixture
+        .commands
+        .seed_pending(Some("client-nzbget"), "nzbget", OPERATOR_REMOVAL_JOB, false)
+        .await;
+    fixture
+        .commands
+        .queued
+        .lock()
+        .await
+        .iter_mut()
+        .for_each(|record| record.remove_data = true);
+    assert_eq!(
+        fixture.run_queued(&id).await,
+        vec![(OPERATOR_REMOVAL_JOB.to_string(), false)]
+    );
+}
+
+#[tokio::test]
+async fn removal_options_offer_file_deletion_for_a_client_that_deletes_its_files() {
+    let fixture = operator_removal_fixture("client-qbit", "qbittorrent").await;
+    let options = fixture
+        .app
+        .download_removal_options(
+            &fixture.user,
+            Some("client-qbit"),
+            "qbittorrent",
+            OPERATOR_REMOVAL_JOB,
+        )
+        .await
+        .expect("removal options");
+    assert!(options.delete_files_available);
+    assert_eq!(options.delete_files_unavailable_reason, None);
+    // No grab record ties the download to a title, so automatic cleanup has
+    // no "remove completed" setting to follow and the box starts unticked.
+    assert!(!options.delete_files_by_default);
+}
+
+// ── Disc imports while the host turned transcoding off ──────────────────────
+
+/// The fixture's instance with transcoding turned off by the environment,
+/// over the same stores and a queue not loaded yet, as a restart with
+/// `SCRYER_DISABLE_TRANSCODING` set finds them.
+#[cfg(feature = "runtime-media-analysis")]
+fn transcoding_disabled_app(fixture: &DispositionFixture) -> AppUseCase {
+    let mut app = fixture
+        .app
+        .with_test_overrides(|services| services.with_transcoding_disabled_by_environment(true));
+    app.services.config.transcode_queue = Arc::default();
+    app
+}
+
+/// A disc download that arrives while transcoding is off is held for review
+/// with its own reason. The disc is not read, nothing is queued or marked,
+/// and every file of the download is kept.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_disc_download_on_a_disabled_instance_is_held_and_kept_untouched() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    write_disc_folder(&fixture, "DISC", &["00010", "00011"]);
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install(Vec::<(
+        PathBuf,
+        scryer_media_types::DiscMetadata,
+    )>::new());
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let app = transcoding_disabled_app(&fixture);
+
+    let result =
+        crate::import_workflow::import_completed_download(&app, &fixture.user, &fixture.completed)
+            .await
+            .expect("the import runs to a decision");
+
+    assert_eq!(result.decision, scryer_domain::ImportDecision::Skipped);
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(reason::DISC_TRANSCODING_DISABLED),
+        "{result:?}"
+    );
+    assert!(!result.release_burned, "{result:?}");
+    assert!(
+        crate::import_workflow::disc_import::disc_read_override::reads().is_empty(),
+        "the disc is not read"
+    );
+    assert!(open_transcode_jobs(&fixture).await.is_empty());
+    let record = stored_record(&fixture, &result.import_id).await;
+    assert_ne!(
+        serde_json::from_str::<serde_json::Value>(&record.payload_json).expect("payload")
+            [crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY],
+        true,
+        "nothing is marked"
+    );
+    assert!(primary_movie_files(&fixture).await.is_empty());
+    assert!(fixture.blocklist_repo.entries.lock().await.is_empty());
+    assert_eq!(tree_bytes(&download_dir), before, "every file is kept");
+}
+
+/// A copy queued before the instance restarts with transcoding off keeps
+/// its download held as it waits for the copy: the job, the kept mark and
+/// the files are left as they were. A manual disc pick is refused with the
+/// switch's code before anything is queued or marked.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_queued_disc_copy_keeps_waiting_and_a_new_pick_is_refused_on_a_disabled_instance() {
+    use crate::error_reasons::import as reason;
+    let fixture = disposition_fixture("Quillon", "Quillon.2026.1080p.BluRay-SYNTH").await;
+    let root = std::fs::canonicalize(write_disc_folder(&fixture, "DISC", &["00010", "00011"]))
+        .expect("canonical disc");
+    let clip = root.join("BDMV").join("STREAM").join("00010.m2ts");
+    let download_dir = PathBuf::from(&fixture.completed.dest_dir);
+    let before = tree_bytes(&download_dir);
+    copy_discs_with_the_quality_profile(&fixture).await;
+    let _disc = crate::import_workflow::disc_import::disc_read_override::install([(
+        root.clone(),
+        synthetic_film_disc(&[("00800", 41.0, &["00010"]), ("00801", 42.0, &["00011"])]),
+    )]);
+    // The dialog is opened while transcoding is on.
+    let preview = crate::begin_manual_import_selection(
+        &fixture.app,
+        &fixture.user,
+        &fixture.completed.client_id,
+        &fixture.completed.client_type,
+        &fixture.completed.download_client_item_id,
+        &fixture.title.id,
+        false,
+        true,
+    )
+    .await
+    .expect("the dialog opens");
+    let candidate_id = preview
+        .files
+        .iter()
+        .find(|file| file.disc_folder.is_some())
+        .expect("the dialog lists the disc clip")
+        .candidate_id
+        .clone();
+    let import_id = queue_placeable_manual_import(&fixture).await;
+    pick_disc_title(&fixture, &import_id, &clip, "00801").await;
+    let jobs = open_transcode_jobs(&fixture).await;
+    assert_eq!(jobs.len(), 1, "{jobs:?}");
+    let waiting = stored_record(&fixture, &import_id).await;
+    let records_before = fixture.import_repo.records.lock().await.len();
+
+    let app = transcoding_disabled_app(&fixture);
+    let refused = app
+        .queue_manual_import_selection(
+            &fixture.user,
+            preview.selection_id.clone(),
+            vec![crate::ManualImportCandidateMapping {
+                candidate_id: candidate_id.clone(),
+                episode_ids: Vec::new(),
+                series_movie_link_id: None,
+                disc_selection: Some(scryer_media_types::DiscSelection {
+                    title_id: Some("00800".to_string()),
+                    episode_mappings: Vec::new(),
+                }),
+                profile_slot: None,
+            }],
+        )
+        .await
+        .expect_err("a disc pick is refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(crate::transcoding::availability::refusal::DISABLED_BY_ENVIRONMENT)
+    );
+    assert_eq!(
+        fixture.import_repo.records.lock().await.len(),
+        records_before,
+        "no import is queued"
+    );
+
+    // The waiting import, started again, still waits for its copy.
+    let _probe = probe_agrees_with_the_name(1920, 1080);
+    let results = crate::import_workflow::execute_manual_import(
+        &app,
+        &fixture.user,
+        &import_id,
+        &fixture.title.id,
+        Some(&fixture.completed),
+        vec![ManualImportFileMapping {
+            file_path: clip.to_string_lossy().into_owned(),
+            episode_id: None,
+            episode_ids: Vec::new(),
+            series_movie_link_id: None,
+            disc_selection: Some(scryer_media_types::DiscSelection {
+                title_id: Some("00801".to_string()),
+                episode_mappings: Vec::new(),
+            }),
+            profile_slot: None,
+        }],
+        Some(std::fs::canonicalize(&fixture.completed.dest_dir).expect("canonical download")),
+    )
+    .await
+    .expect("the manual import runs");
+    assert_eq!(
+        results[0].reason_code.as_deref(),
+        Some(reason::DISC_REMUX_QUEUED),
+        "{results:?}"
+    );
+    assert_eq!(open_transcode_jobs(&fixture).await, jobs, "the job is left");
+    let after = stored_record(&fixture, &import_id).await;
+    assert_eq!(after.status, waiting.status);
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&after.payload_json).expect("payload")
+            [crate::DISC_DOWNLOAD_KEPT_PAYLOAD_KEY],
+        true,
+        "the download stays kept"
+    );
+    assert!(primary_movie_files(&fixture).await.is_empty());
+    assert_eq!(tree_bytes(&download_dir), before, "every file is kept");
+}
+
+/// A disc import held for the operator lists on the import page with the
+/// hold's own code, read back from the stored import result on every poll.
+#[tokio::test]
+async fn a_held_disc_import_lists_on_the_import_page_with_its_code() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
+    let (base_app, user) = bootstrap_with_cleanup_tracking(
+        download_client.clone(),
+        download_submissions,
+        pending_releases,
+    );
+    let import_repo = Arc::new(TrackingImportRepo::default());
+    let app = base_app.with_test_overrides(|services| services.with_imports(import_repo.clone()));
+    create_enabled_download_client_config(&app, &user, "NZBGet", "nzbget").await;
+
+    let blocked = queue_history_fixture_item("disc-held-1", DownloadQueueState::Completed, 20);
+    download_client
+        .queue_items
+        .lock()
+        .await
+        .push(blocked.clone());
+    insert_tracked_download_snapshot(
+        &app,
+        "disc-held-1",
+        TrackedDownloadState::ImportBlocked,
+        blocked,
+    )
+    .await;
+    let now = Utc::now().to_rfc3339();
+    import_repo.records.lock().await.push(ImportRecord {
+        id: "import-disc-1".to_string(),
+        source_client_id: Some("primary".to_string()),
+        source_system: "nzbget".to_string(),
+        source_ref: "disc-held-1".to_string(),
+        import_type: ImportType::MovieDownload,
+        status: ImportStatus::Skipped,
+        payload_json: "{}".to_string(),
+        result_json: Some(format!(
+            r#"{{"import_id":"import-disc-1","decision":"skipped","skip_reason":"policy_mismatch","source_path":"/downloads/Disc/BDMV/STREAM/00001.m2ts","episode_ids":[],"error_message":"held","reason_code":"{}","started_at":"{now}","completed_at":"{now}"}}"#,
+            crate::error_reasons::import::DISC_NO_REMUX_POLICY
+        )),
+        download_id: None,
+        import_transfer_phase: None,
+        import_transfer_bytes: None,
+        import_transfer_total_bytes: None,
+        import_transfer_started_at: None,
+        import_transfer_updated_at: None,
+        started_at: Some(now.clone()),
+        finished_at: Some(now.clone()),
+        created_at: now.clone(),
+        updated_at: now,
+    });
+    let outcome = app
+        .collect_download_snapshot_items_excluding_client_types(true, true, true, &[])
+        .await
+        .expect("poll the download clients");
+    publish_test_download_queue_snapshot(&app, outcome.items).await;
+
+    let page = app
+        .list_download_import_page(&user, 50, 0, DownloadImportFilter::All)
+        .await
+        .expect("import page");
+    let row = page
+        .items
+        .iter()
+        .find(|item| item.download_client_item_id == "disc-held-1")
+        .expect("the held download lists on the import page");
+    assert_eq!(row.tracked_state, Some(TrackedDownloadState::ImportBlocked));
+    assert_eq!(
+        row.attention_reason_code.as_deref(),
+        Some(crate::error_reasons::import::DISC_NO_REMUX_POLICY)
+    );
 }

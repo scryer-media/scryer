@@ -610,7 +610,7 @@ async fn wait_for_snapshot(
 
 #[tokio::test]
 async fn dolby_vision_profile_edits_reach_fresh_interactive_searches() {
-    tokio::time::timeout(Duration::from_secs(120), async {
+    tokio::time::timeout(Duration::from_mins(2), async {
         let indexer = MockServer::start().await;
         let release = "Star.Trek.Discovery.S05E06.1080p.Hybrid.PMTP.WEB-DL.DDP5.1.HDR.DV.HEVC-NTb-AsRequested";
         mount_healthy(&indexer, release, "dv-diagnostic").await;
@@ -682,7 +682,7 @@ async fn dolby_vision_profile_edits_reach_fresh_interactive_searches() {
 
 #[tokio::test]
 async fn title_tags_reach_rule_tester_and_interactive_search() {
-    tokio::time::timeout(Duration::from_secs(120), async {
+    tokio::time::timeout(Duration::from_mins(2), async {
         let indexer = MockServer::start().await;
         let release = "Synthetic.Feature.2024.1080p.WEB-DL.DDP5.1-GROUPA";
         mount_healthy(&indexer, release, "tag-rule-fixture").await;
@@ -1058,13 +1058,9 @@ async fn raw_query_subject_issues_a_text_search_and_completes_with_the_release()
     assert_eq!(start.state, InteractiveReleaseSearchState::Running);
     assert_eq!(start.indexers.len(), 1, "{start:?}");
 
-    let done = wait_for_snapshot(
-        &app,
-        &user,
-        &start.id,
-        Duration::from_secs(120),
-        |snapshot| snapshot.state != InteractiveReleaseSearchState::Running,
-    )
+    let done = wait_for_snapshot(&app, &user, &start.id, Duration::from_mins(2), |snapshot| {
+        snapshot.state != InteractiveReleaseSearchState::Running
+    })
     .await;
     assert_eq!(
         done.state,

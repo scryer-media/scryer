@@ -19,6 +19,7 @@ import {
 import { useTranslate } from "@/lib/context/translate-context";
 import type { TitleRecord } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { selectorId } from "@/lib/utils/dom-ids";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { LoadingMark } from "@/components/common/loading-mark";
 
@@ -27,6 +28,8 @@ const SEARCH_DEBOUNCE_MS = 250;
 const MAX_RESULTS = 10;
 
 type TitleAutocompletePickerProps = {
+  /** The input's id; each option's id is built from it and the title's id. */
+  id?: string;
   selectedTitle: TitleRecord | null;
   selectedTitleId: string | null;
   onSelectedTitleChange: (title: TitleRecord | null) => void;
@@ -43,11 +46,24 @@ function formatTitleSecondaryLine(
   return title.year ? `${facetLabel} • ${title.year}` : facetLabel;
 }
 
+/** An option's id: from the picker's id and the title's id when it has one. */
+function optionId(
+  id: string | undefined,
+  listboxId: string,
+  index: number,
+  title: TitleRecord | undefined,
+): string {
+  return id && title
+    ? selectorId(id, "option", title.id)
+    : `${listboxId}-option-${index}`;
+}
+
 function formatSelectedTitleLabel(title: TitleRecord): string {
   return title.year ? `${title.name} (${title.year})` : title.name;
 }
 
 export function TitleAutocompletePicker({
+  id,
   selectedTitle,
   selectedTitleId,
   onSelectedTitleChange,
@@ -109,9 +125,11 @@ export function TitleAutocompletePicker({
   React.useEffect(() => {
     if (!open || activeResultIndex < 0) return;
     document
-      .getElementById(`${listboxId}-option-${activeResultIndex}`)
+      .getElementById(
+        optionId(id, listboxId, activeResultIndex, results[activeResultIndex]),
+      )
       ?.scrollIntoView({ block: "nearest" });
-  }, [activeResultIndex, listboxId, open]);
+  }, [activeResultIndex, id, listboxId, open, results]);
 
   React.useEffect(() => {
     if (!normalizedSelectedTitleId) {
@@ -263,7 +281,11 @@ export function TitleAutocompletePicker({
   return (
     <div className={cn("space-y-2", className)}>
       {resolvedSelectedTitle || unresolvedSelection ? (
-        <div className="flex min-h-10 flex-wrap items-center gap-2 rounded-md border border-border bg-card px-2 py-1.5">
+        <div
+          id={id ? selectorId(id, "selected") : undefined}
+          data-title-id={normalizedSelectedTitleId ?? undefined}
+          className="flex min-h-10 flex-wrap items-center gap-2 rounded-md border border-border bg-card px-2 py-1.5"
+        >
           <div className="inline-flex items-center overflow-hidden rounded-full bg-accent text-accent-foreground">
             <span className="px-3 py-1 text-sm">
               {resolvedSelectedTitle
@@ -294,6 +316,7 @@ export function TitleAutocompletePicker({
           <PopoverAnchor asChild>
             <div ref={anchorRef} className="w-full">
               <Input
+                id={id}
                 value={query}
                 onChange={(event) => {
                   const nextValue = event.target.value;
@@ -344,7 +367,12 @@ export function TitleAutocompletePicker({
                 aria-controls={open ? listboxId : undefined}
                 aria-activedescendant={
                   activeResultIndex >= 0
-                    ? `${listboxId}-option-${activeResultIndex}`
+                    ? optionId(
+                        id,
+                        listboxId,
+                        activeResultIndex,
+                        results[activeResultIndex],
+                      )
                     : undefined
                 }
                 disabled={disabled}
@@ -390,7 +418,7 @@ export function TitleAutocompletePicker({
                     return (
                       <button
                         key={title.id}
-                        id={`${listboxId}-option-${index}`}
+                        id={optionId(id, listboxId, index, title)}
                         type="button"
                         role="option"
                         aria-selected={index === activeResultIndex}

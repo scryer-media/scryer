@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { InfoHelp } from "@/components/common/info-help";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { useTranslate } from "@/lib/context/translate-context";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 // The pieces every rules pane is built from, so the Lifecycle and Request
 // Rules pages read like the Lists and History pages: a heading with its
@@ -16,7 +17,7 @@ export const SECTION_HEADING =
   "font-display text-[17px] font-bold text-[var(--scry-ink)]";
 
 /// Tables sit in the same rounded shell as the Lists tables.
-export const TABLE_SHELL = "rounded-[12px] border border-[var(--scry-border3)]";
+export const TABLE_SHELL = TABLE_FRAME_CLASS;
 
 /// The filter and toolbar band above a table, as on the History page.
 export const TOOLBAR_SHELL =

@@ -493,8 +493,7 @@ impl DownloadClient for HttpDownloadClient {
                     "{} needs the provider's own sign-in, which the HTTP downloader cannot supply",
                     file.final_path
                         .file_name()
-                        .map(|name| name.to_string_lossy().into_owned())
-                        .unwrap_or_default()
+                        .map_or_default(|name| name.to_string_lossy().into_owned())
                 ),
             ));
         }
@@ -793,7 +792,9 @@ pub(crate) fn queue_item_for(
             Vec::new()
         },
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding: None,
+        attention_declared_extent: None,
     }
 }
 

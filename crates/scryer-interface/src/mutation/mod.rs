@@ -8,11 +8,14 @@ mod lifecycle_rules;
 mod lists;
 mod location;
 mod notifications;
+mod overlays;
+mod quality_profiles;
 mod recycle_bin;
 mod request_rules;
 mod rules;
 mod subtitle;
 mod titles;
+mod toast_history;
 
 use scryer_interface_acquisition::{
     DownloadMutations, GrabMutations, JobMutations, MediaRequestMutations, PostProcessingMutations,
@@ -53,5 +56,12 @@ pub struct MutationRoot(
     filesystem::FilesystemMutations,
     interactive_search::InteractiveSearchMutations,
     scryer_interface_settings::IndexerClientMutations,
+    scryer_interface_settings::TranscodeProfileMutations,
+    scryer_interface_settings::TranscodeWorkerMutations,
+    scryer_interface_settings::TranscodeJobMutations,
+    scryer_interface_settings::TranscodeExecutorMutations,
     lists::ListMutations,
+    overlays::OverlayMutations,
+    quality_profiles::QualityProfileMutations,
+    toast_history::ToastHistoryMutations,
 );

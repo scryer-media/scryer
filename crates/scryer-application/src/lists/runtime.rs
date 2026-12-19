@@ -958,10 +958,21 @@ impl AppUseCase {
         }
     }
 
-    /// Job body for [`crate::jobs::JobKey::ListSync`].
+    /// [`Self::run_list_sync_job_until`] without a way to stop it early.
+    #[cfg(test)]
     pub(crate) async fn run_list_sync_job(
         &self,
         job_run_id: Option<String>,
+    ) -> AppResult<ListSyncReport> {
+        self.run_list_sync_job_until(job_run_id, None).await
+    }
+
+    /// Job body for [`crate::jobs::JobKey::ListSync`]. Stops between lists
+    /// once `stop` is cancelled; a list already started finishes its sync.
+    pub(crate) async fn run_list_sync_job_until(
+        &self,
+        job_run_id: Option<String>,
+        stop: Option<&tokio_util::sync::CancellationToken>,
     ) -> AppResult<ListSyncReport> {
         // Expired account links, and any provider grant one still held, go
         // even when nobody starts or polls another link.
@@ -989,6 +1000,6 @@ impl AppUseCase {
             actions: &actions,
             provider_configs: &provider_configs,
         };
-        sync_due_subscriptions(&context, Utc::now(), job_run_id).await
+        sync_due_subscriptions(&context, Utc::now(), job_run_id, stop).await
     }
 }

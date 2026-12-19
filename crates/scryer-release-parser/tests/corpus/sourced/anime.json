@@ -3461,7 +3461,7 @@
       },
       "expected": {
         "episode": {
-          "episode_numbers": [
+          "absolute_episode_numbers": [
             157
           ],
           "release_type": "single_episode",
@@ -3471,7 +3471,7 @@
         "release_group": "Groupa"
       },
       "evidence": {
-        "episode.episode_numbers": "Explicit inclusive episode number/range in the stated coordinate",
+        "episode.absolute_episode_numbers": "Explicit inclusive episode number/range in the stated coordinate",
         "episode.release_type": "Explicit episodic/pack syntax checked against the projection contract",
         "episode.full_season": "Coverage flag consistent with the declared pack or range representation",
         "quality": "Unambiguous technical token outside reviewed identity spans",
@@ -4030,7 +4030,7 @@
       },
       "expected": {
         "episode": {
-          "episode_numbers": [
+          "absolute_episode_numbers": [
             47
           ],
           "release_type": "single_episode",
@@ -4042,7 +4042,7 @@
         "release_group": "Groupa-Groupb"
       },
       "evidence": {
-        "episode.episode_numbers": "Explicit inclusive episode number/range in the stated coordinate",
+        "episode.absolute_episode_numbers": "Explicit inclusive episode number/range in the stated coordinate",
         "episode.release_type": "Explicit episodic/pack syntax checked against the projection contract",
         "episode.full_season": "Coverage flag consistent with the declared pack or range representation",
         "quality": "Unambiguous technical token outside reviewed identity spans",
@@ -15868,32 +15868,6 @@
         "source": "Unambiguous technical token outside reviewed identity spans",
         "is_dual_audio": "Unambiguous technical token outside reviewed identity spans",
         "release_group": "Reviewed unambiguous group position, replaced with a sentinel"
-      },
-      "accepted_failure": {
-        "reason": "A version token interrupts a compound title/collection construction before the season scope; this arrangement stays conservatively unresolved.",
-        "tradeoff": "Skipping version and intervening identity text risks treating numeric title suffixes or cour labels as season scope. No special version or punctuation exception is added; the original scope assertions remain accuracy failures.",
-        "mismatches": [
-          {
-            "field": "episode.season_numbers",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.season",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.is_multi_season",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.full_season",
-            "actual": null,
-            "missing_field": true
-          }
-        ]
       }
     },
     {
@@ -18580,22 +18554,6 @@
         "source": "Unambiguous technical token outside reviewed identity spans",
         "is_dual_audio": "Unambiguous technical token outside reviewed identity spans",
         "episode.absolute_episode_numbers": "Literal 1-200 range remains bounded despite the named season span"
-      },
-      "accepted_failure": {
-        "reason": "The bounded 1-200 identity is retained, but the trailing nested season/cour parenthetical is not attached as a season restriction.",
-        "tradeoff": "The annotation rule uses explicit season scope consumed by the selected identity. Reaching into a later nested title/cour block risks borrowing protected title numbers and requires a separate attachment grammar. Only the exact missing season annotations are accepted; bounds remain asserted and identity:unresolved_pack_scope prevents automatic coverage from ignoring the unattached restriction.",
-        "mismatches": [
-          {
-            "field": "episode.season_numbers",
-            "actual": [],
-            "missing_field": false
-          },
-          {
-            "field": "episode.is_multi_season",
-            "actual": false,
-            "missing_field": false
-          }
-        ]
       }
     },
     {
@@ -19627,34 +19585,9 @@
         "release_group": "Reviewed unambiguous group position, replaced with a sentinel"
       },
       "accepted_failure": {
-        "reason": "The version marker in Complete Batch v1 interrupts the otherwise supported parenthesized range form.",
-        "tradeoff": "Skipping unknown version words broadly could turn title or group text into episode identity, so this exact range and group miss remains narrowly accepted.",
+        "reason": "The trailing bracket holds several space-separated group names, so the release group is left unset.",
+        "tradeoff": "Reading a multi-word trailing bracket as a group risks taking title or tag text as the group. The exact group miss is accepted; the range assertions still pass.",
         "mismatches": [
-          {
-            "field": "episode.season",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.absolute_episode_numbers",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.episode_numbers",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.full_season",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.release_type",
-            "actual": null,
-            "missing_field": true
-          },
           {
             "field": "release_group",
             "actual": null,
@@ -20035,6 +19968,17 @@
         "video_codec": "Unambiguous technical token outside reviewed identity spans",
         "is_10bit": "Unambiguous technical token outside reviewed identity spans",
         "release_group": "Reviewed unambiguous group position, replaced with a sentinel"
+      },
+      "accepted_failure": {
+        "reason": "The two named seasons are read, but an episode range with extras beside them leaves the pack without the full-season flag.",
+        "tradeoff": "The written range bounds the coverage; marking every listed season full from it would claim episodes the name does not state. Only the exact flag difference is accepted.",
+        "mismatches": [
+          {
+            "field": "episode.full_season",
+            "actual": false,
+            "missing_field": false
+          }
+        ]
       }
     },
     {
@@ -20116,27 +20060,6 @@
         "video_codec": "Unambiguous technical token outside reviewed identity spans",
         "is_10bit": "Unambiguous technical token outside reviewed identity spans",
         "release_group": "Reviewed unambiguous group position, replaced with a sentinel"
-      },
-      "accepted_failure": {
-        "reason": "S2 is fused into the first title token and separated from the explicit episode range by a bracket containing several aliases, Part 2 and cour names. The parser deliberately leaves this identity unresolved.",
-        "tradeoff": "Splitting a title suffix and carrying its season across unrelated identity text would risk reading numeric title suffixes or cour numbers as season scope. Supporting that compound arrangement needs a separate title-boundary grammar; no token skipping or sentinel-specific exception is added. Original season and bounded episode facts remain asserted, and technical metadata must still pass.",
-        "mismatches": [
-          {
-            "field": "episode.season",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.season_numbers",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.$any",
-            "actual": null,
-            "missing_field": false
-          }
-        ]
       }
     },
     {
@@ -20420,37 +20343,6 @@
         "episode.release_type": "Explicit episodic/pack syntax checked against the projection contract",
         "quality": "Unambiguous technical token outside reviewed identity spans",
         "release_group": "Reviewed unambiguous group position, replaced with a sentinel"
-      },
-      "accepted_failure": {
-        "reason": "A stacked alias sequence before Complete 01-24 blocks the otherwise supported range qualifier.",
-        "tradeoff": "General alias skipping here could promote title text into episode identity, so the exact conservative miss remains accepted.",
-        "mismatches": [
-          {
-            "field": "episode.season",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.absolute_episode_numbers",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.episode_numbers",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.full_season",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.release_type",
-            "actual": null,
-            "missing_field": true
-          }
-        ]
       }
     },
     {
@@ -20646,37 +20538,6 @@
         "episode.release_type": "Explicit episodic/pack syntax checked against the projection contract",
         "quality": "Unambiguous technical token outside reviewed identity spans",
         "release_group": "Reviewed unambiguous group position, replaced with a sentinel"
-      },
-      "accepted_failure": {
-        "reason": "A stacked alias sequence before Complete 01-24 blocks the otherwise supported range qualifier.",
-        "tradeoff": "General alias skipping here could promote title text into episode identity, so the exact conservative miss remains accepted.",
-        "mismatches": [
-          {
-            "field": "episode.season",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.absolute_episode_numbers",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.episode_numbers",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.full_season",
-            "actual": null,
-            "missing_field": true
-          },
-          {
-            "field": "episode.release_type",
-            "actual": null,
-            "missing_field": true
-          }
-        ]
       }
     },
     {

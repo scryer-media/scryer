@@ -114,7 +114,7 @@ fn fixture_movie(id: i64, slug: &str, root_folder_path: &str) -> ArrMovie {
 #[tokio::test]
 async fn radarr_file_evidence_survives_warmup_finalize_and_mapped_library_scan() {
     tokio::time::timeout(
-        std::time::Duration::from_secs(120),
+        std::time::Duration::from_mins(2),
         migrate_renamed_radarr_movie(false),
     )
     .await
@@ -124,7 +124,7 @@ async fn radarr_file_evidence_survives_warmup_finalize_and_mapped_library_scan()
 #[tokio::test]
 async fn radarr_file_evidence_enriches_a_previously_scanned_movie() {
     tokio::time::timeout(
-        std::time::Duration::from_secs(120),
+        std::time::Duration::from_mins(2),
         migrate_renamed_radarr_movie(true),
     )
     .await
@@ -261,7 +261,7 @@ async fn migrate_renamed_radarr_movie(scan_first: bool) {
 #[tokio::test]
 async fn sonarr_file_evidence_survives_warmup_and_links_a_renamed_pack() {
     tokio::time::timeout(
-        std::time::Duration::from_secs(120),
+        std::time::Duration::from_mins(2),
         migrate_renamed_sonarr_pack(),
     )
     .await
@@ -847,7 +847,7 @@ impl ExternalImportMonitorSnapshotRepository for PausedApplySnapshotStore {
 
 #[tokio::test]
 async fn graphql_canceled_external_import_finalize_clears_written_apply_chunks() {
-    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
         let wrote_chunk = Arc::new(tokio::sync::Notify::new());
         let resume = Arc::new(tokio::sync::Notify::new());
         let paused = (wrote_chunk.clone(), resume.clone());

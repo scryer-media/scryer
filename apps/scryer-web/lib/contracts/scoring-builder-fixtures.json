@@ -281,7 +281,7 @@
         {
           "field": "input.release.streaming_service",
           "operator": "NOT_EQUALS",
-          "value": "sample-service"
+          "value": "Netflix"
         },
         {
           "field": "input.release.edition",
@@ -329,7 +329,7 @@
           "value": "0.75"
         },
         {
-          "field": "input.release.parse_confidence",
+          "field": "input.builtin_score.total",
           "operator": "NOT_EQUALS",
           "value": "-1"
         },
@@ -361,13 +361,13 @@
         }
       }
     },
-    "source": "package rules\nimport rego.v1\n\nrule_applies if {\n\tinput.release.release_group == \"SampleGroup\"\n\tis_string(input.release.streaming_service)\n\tinput.release.streaming_service != \"sample-service\"\n\tinput.release.edition != null\n\tnot input.release.protocol != null\n\tinput.context.media_type == \"movie\"\n\tinput.profile.name != \"Sample Profile\"\n\t\"en\" in input.release.languages_audio\n\tis_array(input.context.tags)\n\tnot \"sample-keep\" in input.context.tags\n\tcount(input.release.languages_subtitles) == 0\n\tcount(input.builtin_score.codes) > 0\n\tinput.release.parse_confidence == 0.75\n\tinput.release.parse_confidence != -1\n\tis_number(input.context.coverage_member_count)\n\tinput.context.coverage_member_count > 1\n\tis_number(input.release.anime_version)\n\tinput.release.anime_version < 3\n\tinput.release.revision > 0\n\tinput.builtin_score.total < 1000\n}\n\nscore_entry[\"sample_penalty\"] := -75 if rule_applies\n",
+    "source": "package rules\nimport rego.v1\n\nrule_applies if {\n\tinput.release.release_group == \"SampleGroup\"\n\tis_string(input.release.streaming_service)\n\tinput.release.streaming_service != \"Netflix\"\n\tinput.release.edition != null\n\tnot input.release.protocol != null\n\tinput.context.media_type == \"movie\"\n\tinput.profile.name != \"Sample Profile\"\n\t\"en\" in input.release.languages_audio\n\tis_array(input.context.tags)\n\tnot \"sample-keep\" in input.context.tags\n\tcount(input.release.languages_subtitles) == 0\n\tcount(input.builtin_score.codes) > 0\n\tinput.release.parse_confidence == 0.75\n\tinput.builtin_score.total != -1\n\tis_number(input.context.coverage_member_count)\n\tinput.context.coverage_member_count > 1\n\tis_number(input.release.anime_version)\n\tinput.release.anime_version < 3\n\tinput.release.revision > 0\n\tinput.builtin_score.total < 1000\n}\n\nscore_entry[\"sample_penalty\"] := -75 if rule_applies\n",
     "cases": [
       {
         "input": {
           "release": {
             "release_group": "SampleGroup",
-            "streaming_service": "sample-other-service",
+            "streaming_service": "Amazon",
             "edition": "Sample Edition",
             "protocol": null,
             "languages_audio": ["en"],
@@ -395,7 +395,7 @@
         "input": {
           "release": {
             "release_group": "SampleGroup",
-            "streaming_service": "sample-other-service",
+            "streaming_service": "Amazon",
             "edition": "Sample Edition",
             "protocol": null,
             "languages_audio": ["en"],
@@ -451,7 +451,7 @@
         "input": {
           "release": {
             "release_group": "SampleGroup",
-            "streaming_service": "sample-other-service",
+            "streaming_service": "Amazon",
             "edition": "Sample Edition",
             "protocol": null,
             "languages_audio": ["en"],
@@ -479,7 +479,7 @@
         "input": {
           "release": {
             "release_group": "SampleGroup",
-            "streaming_service": "sample-other-service",
+            "streaming_service": "Amazon",
             "edition": "Sample Edition",
             "protocol": null,
             "languages_audio": ["en"],
@@ -577,12 +577,12 @@
         {
           "field": "input.release.stereoscopy.presentation",
           "operator": "EQUALS",
-          "value": "full"
+          "value": "three_d"
         },
         {
           "field": "input.release.stereoscopy.layout",
           "operator": "NOT_EQUALS",
-          "value": "sample"
+          "value": "top_bottom"
         },
         {
           "field": "input.release.stereoscopy.sampling",
@@ -597,7 +597,7 @@
         }
       }
     },
-    "source": "package rules\nimport rego.v1\n\nrule_applies if {\n\tinput.profile.scoring_overrides.block_upscaled == true\n\tinput.release.stereoscopy.presentation == \"full\"\n\tis_string(input.release.stereoscopy.layout)\n\tinput.release.stereoscopy.layout != \"sample\"\n\tinput.release.stereoscopy.sampling != null\n}\n\nscore_entry[\"sample_floor\"] := -2147483648 if rule_applies\n",
+    "source": "package rules\nimport rego.v1\n\nrule_applies if {\n\tinput.profile.scoring_overrides.block_upscaled == true\n\tinput.release.stereoscopy.presentation == \"three_d\"\n\tis_string(input.release.stereoscopy.layout)\n\tinput.release.stereoscopy.layout != \"top_bottom\"\n\tinput.release.stereoscopy.sampling != null\n}\n\nscore_entry[\"sample_floor\"] := -2147483648 if rule_applies\n",
     "cases": [
       {
         "input": {
@@ -608,8 +608,8 @@
           },
           "release": {
             "stereoscopy": {
-              "presentation": "full",
-              "layout": "sample-other",
+              "presentation": "three_d",
+              "layout": "side_by_side",
               "sampling": "half"
             }
           }
@@ -625,8 +625,8 @@
           },
           "release": {
             "stereoscopy": {
-              "presentation": "full",
-              "layout": "sample-other",
+              "presentation": "three_d",
+              "layout": "side_by_side",
               "sampling": null
             }
           }
@@ -642,8 +642,8 @@
           },
           "release": {
             "stereoscopy": {
-              "presentation": "full",
-              "layout": "sample",
+              "presentation": "three_d",
+              "layout": "top_bottom",
               "sampling": "half"
             }
           }

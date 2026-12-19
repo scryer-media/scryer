@@ -1,4 +1,9 @@
 import { LifecycleRulesIcon } from "@/components/common/lifecycle-rules-icon";
+import {
+  PAGE_HEADER_ACTIONS_SLOT_ID,
+  PageHeaderActionsSlot,
+} from "@/components/common/page-header-actions-slot";
+import { PageHeader } from "@/components/common/page-header";
 import { userFacingGraphQlErrorMessage } from "../../../lib/graphql/error-message.ts";
 
 import {
@@ -17,7 +22,7 @@ import {
   Archive,
   Bell,
   Captions,
-  ChevronRight,
+  Repeat2,
   Database,
   Download,
   FolderCog,
@@ -36,6 +41,12 @@ import {
   Users,
 } from "lucide-react";
 import { INDEXER_SETTINGS_TAB_ITEMS } from "@/components/views/settings/indexer-settings-tabs";
+import {
+  isPosterOverlaysSection,
+  POSTER_OVERLAY_TABS,
+} from "@/components/views/settings/poster-overlay-tabs";
+import { RulePaneTabs } from "@/components/views/settings/rule-pane-tabs";
+import { PageTabStrip } from "@/components/common/page-tab-strip";
 import { UnderlineTabLink } from "@/components/common/underline-filter-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -63,8 +74,6 @@ import {
   lifecycleRulesSectionFromPath,
   requestRulesSectionFromPath,
   scoringRulesSectionFromPath,
-  BETA_RULES_SECTIONS,
-  rulesSectionFromPath,
 } from "@/lib/utils/routing";
 import {
   type ProviderCatalogFamily,
@@ -198,6 +207,16 @@ const SettingsSubtitlesContainer = lazy(async () => ({
     await import("@/components/containers/settings/settings-subtitles-container")
   ).SettingsSubtitlesContainer,
 }));
+const SettingsTranscodingContainer = lazy(async () => ({
+  default: (
+    await import("@/components/containers/settings/settings-transcoding-container")
+  ).SettingsTranscodingContainer,
+}));
+const SettingsPosterOverlaysContainer = lazy(async () => ({
+  default: (
+    await import("@/components/containers/settings/settings-poster-overlays-container")
+  ).SettingsPosterOverlaysContainer,
+}));
 const SettingsBackupsContainer = lazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-backups-container")
@@ -207,7 +226,7 @@ const SettingsBackupsContainer = lazy(async () => ({
 /** DOM id of the right reference rail. Inline plugin managers are portaled here
  * so they anchor to the top of the pane. */
 export const SETTINGS_REFERENCE_SLOT_ID = "settings-content-reference";
-export const SETTINGS_HEADER_ACTIONS_SLOT_ID = "settings-header-actions";
+export const SETTINGS_HEADER_ACTIONS_SLOT_ID = PAGE_HEADER_ACTIONS_SLOT_ID;
 const SETTINGS_PLUGINS_PANEL_ID = "settings-plugins-panel";
 
 /**
@@ -236,29 +255,25 @@ function IndexerSettingsTabs({
   t: ReturnType<typeof useTranslate>;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end gap-3 border-b border-[var(--scry-border3)]">
-      <div
-        id="settings-indexers-subnav"
-        role="tablist"
-        aria-label={t("settings.indexers")}
-        className="relative top-px flex min-h-12 flex-wrap gap-x-2"
-      >
-        {INDEXER_SETTINGS_TABS.map((tab) => {
-          const item = INDEXER_SETTINGS_TAB_ITEMS[tab];
-          return (
-            <UnderlineTabLink
-              key={tab}
-              id={selectorId("settings-indexers-subnav", tab)}
-              to={buildIndexerSettingsPath(tab)}
-              selected={activeTab === tab}
-              icon={<item.icon className="h-4 w-4" />}
-              label={t(item.labelKey)}
-              badge={item.beta ? t("settings.pluginBeta") : undefined}
-            />
-          );
-        })}
-      </div>
-    </div>
+    <PageTabStrip
+      id="settings-indexers-subnav"
+      ariaLabel={t("settings.indexers")}
+      className="mb-6"
+    >
+      {INDEXER_SETTINGS_TABS.map((tab) => {
+        const item = INDEXER_SETTINGS_TAB_ITEMS[tab];
+        return (
+          <UnderlineTabLink
+            key={tab}
+            id={selectorId("settings-indexers-subnav", tab)}
+            to={buildIndexerSettingsPath(tab)}
+            selected={activeTab === tab}
+            icon={<item.icon className="h-4 w-4" />}
+            label={t(item.labelKey)}
+          />
+        );
+      })}
+    </PageTabStrip>
   );
 }
 
@@ -458,13 +473,20 @@ export const SettingsContainer = memo(function SettingsContainer({
                                     ? t("settings.postProcessing")
                                     : settingsSection === "subtitles"
                                       ? t("settings.subtitles")
-                                      : settingsSection === "delayProfiles"
-                                        ? t("settings.delayProfiles")
-                                        : settingsSection === "titleTags"
-                                          ? t("settings.titleTags")
-                                          : settingsSection === "acquisition"
-                                            ? t("settings.acquisition")
-                                            : t("settings.qualityProfiles");
+                                      : settingsSection === "transcoding"
+                                        ? t("transcoding.title")
+                                        : isPosterOverlaysSection(
+                                              settingsSection,
+                                            )
+                                          ? t("settings.overlays.title")
+                                          : settingsSection === "delayProfiles"
+                                            ? t("settings.delayProfiles")
+                                            : settingsSection === "titleTags"
+                                              ? t("settings.titleTags")
+                                              : settingsSection ===
+                                                  "acquisition"
+                                                ? t("settings.acquisition")
+                                                : t("settings.qualityProfiles");
   const primarySettingsNav = [
     {
       section: "profile" as const,
@@ -523,12 +545,14 @@ export const SettingsContainer = memo(function SettingsContainer({
   const usesAutomationHeader =
     isRulesSection ||
     settingsSection === "subtitles" ||
-    settingsSection === "post-processing";
+    settingsSection === "post-processing" ||
+    settingsSection === "transcoding";
   const usesIntegrationsHeader =
     settingsSection === "downloadClients" ||
     settingsSection === "indexers" ||
     settingsSection === "proxies" ||
     settingsSection === "mediaServers" ||
+    isPosterOverlaysSection(settingsSection) ||
     settingsSection === "notifications";
   const usesAccessHeader =
     settingsSection === "security" || settingsSection === "users";
@@ -545,6 +569,8 @@ export const SettingsContainer = memo(function SettingsContainer({
         return FolderCog;
       case "subtitles":
         return Captions;
+      case "transcoding":
+        return Repeat2;
       case "acquisition":
         return Rss;
       case "indexers":
@@ -570,8 +596,15 @@ export const SettingsContainer = memo(function SettingsContainer({
         );
     }
   })();
-  const pageLabel = settingsSectionLabel;
-  const PageIcon = SettingsSectionIcon;
+  // An Overlays tab heads its page with its own name and icon, one breadcrumb
+  // below Overlays.
+  const posterOverlayTab = POSTER_OVERLAY_TABS.find(
+    (tab) => tab.section === settingsSection,
+  );
+  const pageLabel = posterOverlayTab
+    ? t(posterOverlayTab.labelKey)
+    : settingsSectionLabel;
+  const PageIcon = posterOverlayTab?.icon ?? SettingsSectionIcon;
   const breadcrumbRootLabel = usesAutomationHeader
     ? t("nav.group.automation")
     : usesIntegrationsHeader
@@ -598,6 +631,13 @@ export const SettingsContainer = memo(function SettingsContainer({
     subscribeToProviderCatalog,
   );
 
+  // These pages size their own columns, so the pane is not bounded. The
+  // rules pages keep to a 1280px list column, and the header keeps to it too.
+  const wideSettingsSection =
+    settingsSection === "rules" ||
+    settingsSection === "lifecycleRules" ||
+    settingsSection === "requestRules" ||
+    settingsSection === "post-processing";
   return (
     <div
       className={cn(
@@ -624,10 +664,7 @@ export const SettingsContainer = memo(function SettingsContainer({
             "mx-auto w-full px-4 py-5 pb-[calc(env(safe-area-inset-bottom)+5rem)] sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]",
             showReferenceRail
               ? null
-              : settingsSection === "rules" ||
-                  settingsSection === "lifecycleRules" ||
-                  settingsSection === "requestRules" ||
-                  settingsSection === "post-processing"
+              : wideSettingsSection
                 ? "max-w-none"
                 : settingsSection === "users"
                   ? "max-w-[1620px]"
@@ -636,87 +673,93 @@ export const SettingsContainer = memo(function SettingsContainer({
         >
           <div className="contents">
             <div className={showReferenceRail ? "min-w-0" : "contents"}>
-              <div className="mb-4 flex items-center gap-1.5 text-[12.5px] text-[var(--scry-faint)]">
-                <span>{breadcrumbRootLabel}</span>
-                <ChevronRight className="h-3.5 w-3.5" />
-                <span className="font-semibold text-[var(--scry-accent-text)]">
-                  {pageLabel}
-                </span>
-              </div>
-              <div
-                className={cn(
-                  "mb-6 flex gap-3",
-                  // The plugins button is small enough to share the title's row
-                  // on any screen; other header actions stack below it on phones.
-                  showReferenceRail
-                    ? "flex-row items-center justify-between"
-                    : "flex-col sm:flex-row sm:items-center sm:justify-between",
-                )}
-              >
-                <div className="flex min-w-0 items-center gap-4">
-                  <div className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.35),rgba(123,91,255,0.22))] text-[var(--scry-accent-text)]">
-                    <PageIcon className="h-[23px] w-[23px]" />
-                  </div>
-                  <div className="min-w-0">
-                    <h1 className="flex flex-wrap items-center gap-2.5 text-[25px] font-bold tracking-normal text-[var(--scry-ink2)]">
-                      {pageLabel}
-                      {isRulesSection &&
-                      BETA_RULES_SECTIONS.has(
-                        rulesSectionFromPath(pathname),
-                      ) ? (
-                        <Badge
-                          id="settings-rules-beta"
-                          tone="warning"
-                          className="text-[11px]"
-                        >
-                          {t("settings.pluginBeta")}
-                        </Badge>
-                      ) : null}
-                    </h1>
-                    {!usesAutomationHeader &&
-                    !usesIntegrationsHeader &&
-                    !usesSystemHeader &&
-                    settingsSection !== "profile" &&
-                    settingsSection !== "general" &&
-                    settingsSection !== "acquisition" &&
-                    settingsSection !== "qualityProfiles" &&
-                    settingsSection !== "delayProfiles" &&
-                    settingsSection !== "titleTags" &&
-                    settingsSection !== "plugins" &&
-                    settingsSection !== "scripts" ? (
-                      <p className="mt-1 max-w-[640px] text-[13.5px] text-[var(--scry-muted)]">
-                        {t("settings.sectionTitle", {
-                          section: settingsSectionLabel,
-                        })}
-                      </p>
+              <PageHeader
+                className={
+                  isRulesSection && !showReferenceRail
+                    ? "mx-auto max-w-[1280px]"
+                    : undefined
+                }
+                trail={[
+                  breadcrumbRootLabel,
+                  ...(posterOverlayTab ? [settingsSectionLabel] : []),
+                ]}
+                icon={PageIcon}
+                title={pageLabel}
+                badges={
+                  <>
+                    {settingsSection === "transcoding" ? (
+                      <Badge
+                        id="settings-transcoding-beta"
+                        tone="warning"
+                        className="text-[11px]"
+                      >
+                        {t("settings.pluginBeta")}
+                      </Badge>
                     ) : null}
-                  </div>
-                </div>
-                {showReferenceRail ? (
-                  <GutterPanelButton
-                    panelId={SETTINGS_PLUGINS_PANEL_ID}
-                    label={t("settings.plugins")}
-                    icon={<Puzzle className="h-4 w-4" />}
-                    open={referencePanel.open}
-                    onOpenChange={setReferencePanelOpen}
-                  />
-                ) : settingsSection === "plugins" ? (
-                  <div
-                    id={SETTINGS_HEADER_ACTIONS_SLOT_ID}
-                    className="flex min-h-10 shrink-0 flex-wrap items-center justify-end gap-2 sm:min-w-[29rem]"
-                  />
-                ) : showPluginsShortcut ? (
-                  <Button
-                    asChild
-                    variant="primary"
-                    className="h-10 shrink-0 rounded-[10px] px-3 text-[13px]"
-                  >
-                    <Link to="/settings/plugins">{t("settings.plugins")}</Link>
-                  </Button>
-                ) : null}
-              </div>
+                  </>
+                }
+                description={
+                  !usesAutomationHeader &&
+                  !usesIntegrationsHeader &&
+                  !usesSystemHeader &&
+                  settingsSection !== "profile" &&
+                  settingsSection !== "general" &&
+                  settingsSection !== "acquisition" &&
+                  settingsSection !== "qualityProfiles" &&
+                  settingsSection !== "delayProfiles" &&
+                  settingsSection !== "titleTags" &&
+                  settingsSection !== "plugins" &&
+                  settingsSection !== "scripts"
+                    ? t("settings.sectionTitle", {
+                        section: settingsSectionLabel,
+                      })
+                    : undefined
+                }
+                actions={
+                  showReferenceRail ? (
+                    <GutterPanelButton
+                      panelId={SETTINGS_PLUGINS_PANEL_ID}
+                      label={t("settings.plugins")}
+                      icon={<Puzzle className="h-4 w-4" />}
+                      open={referencePanel.open}
+                      onOpenChange={setReferencePanelOpen}
+                    />
+                  ) : settingsSection === "plugins" ? (
+                    <div
+                      id={SETTINGS_HEADER_ACTIONS_SLOT_ID}
+                      className="flex min-h-10 shrink-0 flex-wrap items-center justify-end gap-2 sm:min-w-[29rem]"
+                    />
+                  ) : (
+                    <>
+                      {showPluginsShortcut ? (
+                        <Button
+                          asChild
+                          variant="primary"
+                          className="h-10 shrink-0 rounded-[10px] px-3 text-[13px]"
+                        >
+                          <Link to="/settings/plugins">
+                            {t("settings.plugins")}
+                          </Link>
+                        </Button>
+                      ) : null}
+                      <PageHeaderActionsSlot />
+                    </>
+                  )
+                }
+              />
               {settingsSection === "indexers" ? (
                 <IndexerSettingsTabs activeTab={indexerSettingsTab} t={t} />
+              ) : null}
+              {posterOverlayTab ? (
+                <div className="mb-6">
+                  <RulePaneTabs
+                    id="settings-poster-overlays-subnav"
+                    tabIdPrefix="settings-poster-overlays-subnav"
+                    ariaLabel={t("settings.overlays.title")}
+                    tabs={POSTER_OVERLAY_TABS}
+                    activeSection={settingsSection}
+                  />
+                </div>
               ) : null}
               <GutterPanelContext.Provider
                 value={showReferenceRail ? referencePanelContext : null}
@@ -812,9 +855,22 @@ export const SettingsContainer = memo(function SettingsContainer({
                     />
                   ) : settingsSection === "post-processing" ? (
                     <SettingsPostProcessingContainer />
+                  ) : settingsSection === "transcoding" ? (
+                    <SettingsTranscodingContainer />
                   ) : settingsSection === "subtitles" ? (
                     <SettingsSubtitlesContainer
                       providerCatalogVersion={providerCatalogVersions.SUBTITLE}
+                    />
+                  ) : isPosterOverlaysSection(settingsSection) ? (
+                    <SettingsPosterOverlaysContainer
+                      canManageCatalogSettings={canManageCatalogSettings}
+                      pane={
+                        settingsSection === "posterOverlayCollections"
+                          ? "collections"
+                          : settingsSection === "posterOverlaySync"
+                            ? "sync"
+                            : "templates"
+                      }
                     />
                   ) : settingsSection === "delayProfiles" ? (
                     <SettingsDelayProfilesContainer />

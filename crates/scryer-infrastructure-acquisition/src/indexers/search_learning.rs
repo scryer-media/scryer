@@ -5113,9 +5113,7 @@ pub(crate) mod tests {
         // More admitted fingerprints than one statement can bind.
         let (store, pool) = sqlite_store().await;
         seed_finalize_sessions(&store, &pool, now).await;
-        let mut admissible = (0..40_000)
-            .map(|index| format!("hash-unseen-{index}"))
-            .collect::<Vec<_>>();
+        let mut admissible = Vec::from_fn(40_000, |index| format!("hash-unseen-{index}"));
         admissible.push("hash-E03".to_string());
         store
             .finalize_search_session(FINALIZE_SESSION, &admissible)

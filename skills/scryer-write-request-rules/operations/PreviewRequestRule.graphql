@@ -1,0 +1,31 @@
+# Run one request rule (draft or saved) against a sample request; saves nothing. Read-only.
+# Variables: {"input": {"regoSource": "..." | "ruleSetId": "<id>", "sample": {"userId": "<id>",
+#   "libraryId": "<id>", "externalIds": [{"source": "tmdb", "kind": "movie", "value": "..."}]}}}
+mutation PreviewRequestRule($input: PreviewRequestRuleInput!) {
+  previewRequestRule(input: $input) {
+    metadataPartial
+    undefinedTags
+    inputDocument
+    decision {
+      policyOutcome
+      fallbackReason
+      votes {
+        vote
+        held
+        reasonCodes
+        error
+      }
+      shaping {
+        qualityProfile { value }
+        leaseDays { value }
+        monitor { value }
+        monitorSeasons { value }
+        requiredAudioLanguages { value }
+        preferredAudioLanguages { value }
+        disabledQualityProfiles { value }
+        conflicts
+        invalid
+      }
+    }
+  }
+}

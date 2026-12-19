@@ -1,7 +1,18 @@
 import { useTranslate } from "@/lib/context/translate-context";
 import { DiscTitleDetails } from "@/components/common/media-analysis-details";
-import { discTitleLabel } from "@/lib/utils/disc-review";
+import { Badge } from "@/components/ui/badge";
+import {
+  discFolderAudioTracks,
+  discFolderLanguages,
+  discFolderSameClipsNote,
+  discFolderTitleLabel,
+  discTitleLabel,
+  formatDiscDuration,
+} from "@/lib/utils/disc-review";
+import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
+import { importHoldReasonKey } from "@/lib/utils/download-queue";
 import type {
+  ManualDiscFolder,
   ManualDiscInventory,
   ManualDiscSelection,
   ManualImportVideoFacts,
@@ -132,6 +143,137 @@ export function ManualDiscSelectionControl({
           {titles.map((title) => (
             <DiscTitleDetails key={title.id} title={title} />
           ))}
+        </details>
+      )}
+    </div>
+  );
+}
+
+type FolderProps = {
+  folder: ManualDiscFolder;
+  value: ManualDiscSelection | null;
+  onChange: (value: ManualDiscSelection | null) => void;
+};
+
+/**
+ * The film pick for a Blu-ray folder. The folder is imported as one film, so
+ * one title is chosen; the server lists the titles that could be the film, by
+ * the rules automatic import applies, and marks the one it would choose.
+ */
+export function ManualDiscFolderSelectionControl({
+  folder,
+  value,
+  onChange,
+}: FolderProps) {
+  const t = useTranslate();
+  // A disc folder becomes a movie file through a transcode job, so its title
+  // is picked only while transcoding is offered.
+  const transcodingAvailable = useTranscodingAvailable();
+  const holdKey = folder.holdReasonCode
+    ? importHoldReasonKey(folder.holdReasonCode)
+    : null;
+  return (
+    <div className="min-w-64 space-y-2 text-xs">
+      <p>{t("mediaInfo.discFolderImport")}</p>
+      {folder.holdReasonCode && (
+        <p className="text-amber-600">
+          {t("mediaInfo.discFolderHeld", {
+            reason: holdKey ? t(holdKey) : folder.holdReasonCode,
+          })}
+        </p>
+      )}
+      {transcodingAvailable ? (
+        <label className="flex flex-col gap-1">
+          {t("mediaInfo.discImportMovie")}
+          <select
+            className="rounded border bg-background p-2"
+            value={value?.titleId ?? ""}
+            onChange={(event) =>
+              onChange(
+                event.target.value
+                  ? { titleId: event.target.value, episodeMappings: [] }
+                  : null,
+              )
+            }
+          >
+            <option value="">{t("mediaInfo.discSkip")}</option>
+            {folder.titles.map((title) => (
+              <option key={title.id} value={title.id}>
+                {discFolderTitleLabel(title, folder, t)}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <p>{t("mediaInfo.discFolderTranscodingOff")}</p>
+      )}
+      {!folder.titles.length && <p>{t("mediaInfo.discNoTitles")}</p>}
+      {folder.titleCount > folder.titles.length && (
+        <p className="text-muted-foreground">
+          {t("mediaInfo.discFolderMoreTitles", {
+            shown: folder.titles.length,
+            count: folder.titleCount,
+          })}
+        </p>
+      )}
+      {folder.titles.length > 0 && (
+        <details className="border-t pt-2">
+          <summary className="cursor-pointer font-medium">
+            {t("mediaFile.discInspectTitles")}
+          </summary>
+          <ul className="mt-1 space-y-1">
+            {folder.titles.map((title) => {
+              const audio = discFolderAudioTracks(title.audioTracks, t);
+              const subtitles = discFolderLanguages(title.subtitleTracks);
+              const sameClips = discFolderSameClipsNote(title, t);
+              return (
+                <li key={title.id}>
+                  <span className="font-medium">
+                    {t("mediaFile.discTitleIdentity", { id: title.id })}
+                  </span>{" "}
+                  {formatDiscDuration(title.durationSeconds) ??
+                    t("label.unknown")}
+                  {title.dolbyVision && (
+                    <Badge tone="info" className="ml-1.5 px-1.5 text-[10px]">
+                      {t("mediaInfo.discFolderDolbyVision")}
+                    </Badge>
+                  )}
+                  <span className="block text-muted-foreground">
+                    {t("mediaInfo.discFolderTitleFacts", {
+                      chapters: title.chapterCount,
+                      clips: title.clipCount,
+                      angles: title.angleCount,
+                    })}
+                  </span>
+                  {audio && (
+                    <span className="block text-muted-foreground">
+                      {t("mediaInfo.discFolderAudio", { tracks: audio })}
+                    </span>
+                  )}
+                  {subtitles && (
+                    <span className="block text-muted-foreground">
+                      {t("mediaInfo.discFolderSubtitles", {
+                        languages: subtitles,
+                      })}
+                    </span>
+                  )}
+                  {sameClips && (
+                    <span className="block text-muted-foreground">
+                      {sameClips.text}
+                      {sameClips.fullest && (
+                        <Badge
+                          tone="positive"
+                          className="ml-1.5 px-1.5 text-[10px]"
+                        >
+                          {t("mediaInfo.discFolderFullestStreams")}
+                        </Badge>
+                      )}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </details>
       )}
     </div>

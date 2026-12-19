@@ -1,7 +1,8 @@
+import { publicAssetUrl } from "@/lib/runtime-config";
 import { cn } from "@/lib/utils";
 
-const LOADING_MARK_SRC = `${import.meta.env.BASE_URL}scryer-loading.webp`;
-const LOADING_MARK_STILL_SRC = `${import.meta.env.BASE_URL}scryer-loading-still.webp`;
+const LOADING_MARK_SRC = publicAssetUrl("scryer-loading.webp");
+const LOADING_MARK_STILL_SRC = publicAssetUrl("scryer-loading-still.webp");
 
 // Decode the mark as soon as the app loads and hold the image, so the overlay
 // shown while the backend restarts can still draw it with no server to fetch

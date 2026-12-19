@@ -86,7 +86,7 @@ export function ImportAssignSheet({
               fontFamily: "var(--font-space-grotesk)",
               fontSize: 17,
               fontWeight: 700,
-              color: "#fff",
+              color: "var(--scry-ink2)",
             }}
           >
             {t("setup.assignSheetTitle")}
@@ -185,7 +185,7 @@ export function ImportAssignSheet({
                     style={{
                       fontSize: 14.5,
                       fontWeight: 600,
-                      color: "#f1f5ff",
+                      color: "var(--scry-ink2)",
                       overflow: "hidden",
                       textOverflow: "ellipsis",
                       whiteSpace: "nowrap",

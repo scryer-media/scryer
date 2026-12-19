@@ -63,7 +63,7 @@ export default function SetupImportQualityView({
       className="rounded-2xl border border-border"
       style={{
         marginTop: 24,
-        background: "rgba(10, 17, 32, 0.5)",
+        background: "var(--scry-well, var(--scry-bg))",
         padding: "14px 22px",
       }}
     >
@@ -122,7 +122,7 @@ export default function SetupImportQualityView({
                   style={{
                     fontSize: 14,
                     fontWeight: 600,
-                    color: "#f1f5ff",
+                    color: "var(--scry-ink2)",
                   }}
                   title={lib.name}
                 >
@@ -204,7 +204,7 @@ export default function SetupImportQualityView({
                       style={{
                         fontSize: 13,
                         fontWeight: 600,
-                        color: "#f1f5ff",
+                        color: "var(--scry-ink2)",
                       }}
                     >
                       {t(

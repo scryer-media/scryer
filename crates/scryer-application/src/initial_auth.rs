@@ -256,7 +256,7 @@ impl SetupChallenge {
         state.failures.retain(|_, failures| {
             while failures
                 .front()
-                .is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(60))
+                .is_some_and(|at| now.duration_since(*at) >= Duration::from_mins(1))
             {
                 failures.pop_front();
             }
@@ -376,7 +376,7 @@ mod tests {
             Some(refusal::CODE_RATE_LIMITED)
         );
         challenge
-            .verify_at(CLIENT, Some(&code), now + Duration::from_secs(60))
+            .verify_at(CLIENT, Some(&code), now + Duration::from_mins(1))
             .unwrap();
         assert!(challenge.state.lock().unwrap().failures.is_empty());
     }

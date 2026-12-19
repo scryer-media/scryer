@@ -4,21 +4,6 @@ export const THEME_CYCLE_ORDER = [...SELECTABLE_THEMES, "system"] as const;
 
 export type ThemePreference = (typeof THEME_CYCLE_ORDER)[number];
 
-// Keep old browser preferences readable without retaining a separate theme.
-export const THEME_CLASS_NAMES = {
-  light: "light",
-  dark: "dark",
-  pride: "dark",
-};
-
-export function migrateStoredTheme(
-  storage: Pick<Storage, "getItem" | "setItem">,
-): void {
-  if (storage.getItem("theme") === "pride") {
-    storage.setItem("theme", "dark");
-  }
-}
-
 export function getNextTheme(theme?: string): ThemePreference {
   const currentTheme = THEME_CYCLE_ORDER.includes(theme as ThemePreference)
     ? (theme as ThemePreference)
@@ -28,7 +13,7 @@ export function getNextTheme(theme?: string): ThemePreference {
 }
 
 export function isDarkTheme(theme?: string): boolean {
-  return theme === "dark" || theme === "pride";
+  return theme === "dark";
 }
 
 /** Active server enum wire values emitted by the UI. */

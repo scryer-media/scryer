@@ -120,9 +120,11 @@ pub(crate) use scryer_infrastructure_identity::{
 #[cfg(feature = "image-processing")]
 pub(crate) use scryer_infrastructure_library::media::images::processor::HttpTitleImageProcessor;
 pub(crate) use scryer_infrastructure_library::media::{
+    arr_compat_store::ArrCompatStore,
     images::title_image_store::TitleImageStore,
     libraries::{
         location_operation_store::LocationOperationStore,
+        profile_slot_store::QualityProfileSlotStore,
         scan_unmatched_store::LibraryScanUnmatchedStore,
         state_store::{
             BlocklistStore, HousekeepingStore, LibraryProbeStore, PendingReleaseStore,
@@ -133,6 +135,7 @@ pub(crate) use scryer_infrastructure_library::media::{
     },
     lifecycle_claims::LifecycleClaimStore,
     lists::ListStore,
+    reference_bundle::ReferenceBundleStore,
     requests::MediaRequestStore,
     search::media_file_store::MediaFileStore,
     servers::MediaServerConnectionStore,

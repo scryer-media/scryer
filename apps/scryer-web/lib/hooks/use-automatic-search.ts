@@ -13,7 +13,11 @@ export function useAutomaticSearch() {
   const { runs, registerInteractiveJobRun } = useJobRunToasts();
   const [pending, setPending] = React.useState<Record<string, boolean>>({});
   const startAutomaticSearch = React.useCallback(
-    async (titleId: string, seasonNumber?: number) => {
+    async (
+      titleId: string,
+      seasonNumber?: number,
+      qualityProfileKey?: string,
+    ) => {
       const key = `${titleId}:${seasonNumber ?? "all"}`;
       setPending((current) => ({ ...current, [key]: true }));
       try {
@@ -23,6 +27,7 @@ export function useAutomaticSearch() {
               intent: "AUTOMATIC",
               titleId,
               ...(seasonNumber === undefined ? {} : { seasonNumber }),
+              ...(qualityProfileKey ? { qualityProfileKey } : {}),
             },
           })
           .toPromise();

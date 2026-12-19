@@ -7,7 +7,13 @@ import {
 } from "@/lib/utils/episode-subtitle-search";
 import { toast } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
+import { LoadingMark } from "@/components/common/loading-mark";
+import { notificationCenter } from "@/lib/notification-center";
 import { jobRunDisplayName } from "@/lib/i18n/native-jobs";
+import {
+  JobRunToastContext,
+  type JobRunToastContextValue,
+} from "@/lib/context/job-run-toast-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   acquisitionProgress,
@@ -40,26 +46,43 @@ import {
 import type { JobKey, JobRun } from "@/lib/types";
 
 const TERMINAL_TOAST_DURATION_MS = 6_000;
+// A running job's toast moves to the notification tray after this long; its
+// outcome is then listed there instead of popping up.
+const RUNNING_TOAST_DURATION_MS = 6_000;
+
+function trayKey(runId: string): string {
+  return `job-run:${runId}`;
+}
+
+type TrayCard = {
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+};
+
+/** A running job's live card in the notification tray. */
+function JobRunTrayCard({ card }: { card: TrayCard }) {
+  return (
+    <div className="flex items-start gap-2 rounded-[12px] border !border-[var(--scry-border2)] bg-[var(--background)] p-4 text-[13px] text-[var(--popover-foreground)]">
+      <LoadingMark className="mt-0.5 size-4 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <div className="font-medium break-words">{card.title}</div>
+        {card.description ? (
+          <div className="mt-0.5 break-words whitespace-pre-line opacity-90">
+            {card.description}
+          </div>
+        ) : null}
+        {card.action ? <div className="mt-2">{card.action}</div> : null}
+      </div>
+    </div>
+  );
+}
 // Waits between polls for runs this page waits on; the last one repeats.
 const INTERACTIVE_JOB_RECONCILE_DELAYS_MS = [
   1_000, 5_000, 15_000, 30_000,
 ] as const;
 const INTERACTIVE_JOB_RECONCILE_LIMIT = 25;
 const APPLICATION_UPGRADE_RUN_STORAGE_KEY = "scryer:application-upgrade-run";
-
-type JobRunToastContextValue = {
-  /** Every run the stream and the active-runs load have surfaced, newest state each. */
-  runs: JobRun[];
-  cancelAcquisitionSearch: (runId: string) => Promise<void>;
-  registerInteractiveJobRun: (
-    run: JobRun,
-    onTerminal?: (run: JobRun) => void,
-  ) => () => void;
-};
-
-const JobRunToastContext = React.createContext<JobRunToastContextValue | null>(
-  null,
-);
 
 // Jobs whose progress and outcome are shown where they were started, so the
 // shared job toast stays out of the way: library scans have their own toast,
@@ -197,6 +220,38 @@ export function JobRunProvider({
   const dismissTimersRef = React.useRef<
     Record<string, ReturnType<typeof setTimeout>>
   >({});
+  // Running runs whose toast has moved to the notification tray, with the
+  // card each shows there, and the timers that move the rest.
+  const trayCardsRef = React.useRef(new Map<string, TrayCard>());
+  const inTrayRef = React.useRef(new Set<string>());
+  // Runs that ended in the tray: their outcome is listed there, not shown.
+  const endedInTrayRef = React.useRef(new Set<string>());
+  const trayTimersRef = React.useRef<
+    Record<string, ReturnType<typeof setTimeout>>
+  >({});
+
+  const showInTray = React.useCallback((runId: string) => {
+    const card = trayCardsRef.current.get(runId);
+    if (!card) return;
+    notificationCenter.putBackground({
+      key: trayKey(runId),
+      render: () => <JobRunTrayCard card={card} />,
+    });
+  }, []);
+
+  const leaveTray = React.useCallback((runId: string): boolean => {
+    const timer = trayTimersRef.current[runId];
+    if (timer) {
+      clearTimeout(timer);
+      delete trayTimersRef.current[runId];
+    }
+    trayCardsRef.current.delete(runId);
+    const wasInTray = inTrayRef.current.delete(runId);
+    if (wasInTray) {
+      notificationCenter.removeBackground(trayKey(runId));
+    }
+    return wasInTray;
+  }, []);
   // Runs this page started and is waiting on. The job stream normally ends
   // them; the poll below corrects a missed end and lets go of runs it can no
   // longer see, so nothing waits on them for ever.
@@ -238,6 +293,7 @@ export function JobRunProvider({
     (run: JobRun) => {
       untrackRun(run.id);
       interactiveRunIdsRef.current.delete(run.id);
+      leaveTray(run.id);
       toast.dismiss(run.id);
       setRunsById((current) => {
         if (!(run.id in current)) return current;
@@ -249,7 +305,7 @@ export function JobRunProvider({
       delete terminalCallbacksRef.current[run.id];
       callbacks?.forEach((callback) => callback(run));
     },
-    [untrackRun],
+    [leaveTray, untrackRun],
   );
 
   const reconcileTrackedRuns = React.useCallback(async (): Promise<boolean> => {
@@ -536,6 +592,28 @@ export function JobRunProvider({
               })
             : (upgradeToast?.description ?? defaultDescription));
 
+      if (isTerminalJobRunStatus(run.status)) {
+        // An outcome of a run already in the tray is listed there, quietly.
+        if (endedInTrayRef.current.has(run.id)) continue;
+        if (leaveTray(run.id)) {
+          endedInTrayRef.current.add(run.id);
+          notificationCenter.recordDismissed({
+            key: run.id,
+            tone:
+              run.status === "FAILED"
+                ? "error"
+                : run.status === "WARNING"
+                  ? "warning"
+                  : run.status === "COMPLETED"
+                    ? "success"
+                    : "neutral",
+            title,
+            description,
+          });
+          continue;
+        }
+      }
+
       if (run.status === "FAILED") {
         toast.error(title, {
           id: run.id,
@@ -563,24 +641,41 @@ export function JobRunProvider({
         continue;
       }
 
+      const action =
+        run.jobKey === "ACQUISITION_SEARCH" && canCancelAcquisitionSearch ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="destructive"
+            aria-label={t("label.cancel")}
+            title={t("label.cancel")}
+            onClick={() => void cancelAcquisitionSearch(run.id)}
+          >
+            {t("label.cancel")}
+          </Button>
+        ) : undefined;
+      trayCardsRef.current.set(run.id, { title, description, action });
+      if (inTrayRef.current.has(run.id)) {
+        showInTray(run.id);
+        continue;
+      }
       toast.loading(title, {
         id: run.id,
         description,
         duration: Infinity,
-        action:
-          run.jobKey === "ACQUISITION_SEARCH" && canCancelAcquisitionSearch ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="destructive"
-              aria-label={t("label.cancel")}
-              title={t("label.cancel")}
-              onClick={() => void cancelAcquisitionSearch(run.id)}
-            >
-              {t("label.cancel")}
-            </Button>
-          ) : undefined,
+        history: false,
+        action,
       });
+      if (!trayTimersRef.current[run.id]) {
+        const runId = run.id;
+        trayTimersRef.current[runId] = setTimeout(() => {
+          delete trayTimersRef.current[runId];
+          if (!trayCardsRef.current.has(runId)) return;
+          inTrayRef.current.add(runId);
+          toast.dismiss(runId);
+          showInTray(runId);
+        }, RUNNING_TOAST_DURATION_MS);
+      }
     }
 
     if (idsToPrune.length > 0) {
@@ -600,6 +695,8 @@ export function JobRunProvider({
   }, [
     canCancelAcquisitionSearch,
     cancelAcquisitionSearch,
+    leaveTray,
+    showInTray,
     reconcilePoller,
     runsById,
     t,
@@ -612,6 +709,16 @@ export function JobRunProvider({
         clearTimeout(timer);
       }
       dismissTimersRef.current = {};
+      for (const timer of Object.values(trayTimersRef.current)) {
+        clearTimeout(timer);
+      }
+      trayTimersRef.current = {};
+      for (const runId of inTrayRef.current) {
+        notificationCenter.removeBackground(trayKey(runId));
+      }
+      inTrayRef.current.clear();
+      trayCardsRef.current.clear();
+      endedInTrayRef.current.clear();
       // Whoever still waits is handed the last state seen, so their wait
       // ends with the provider instead of never.
       const callbacksByRun = terminalCallbacksRef.current;

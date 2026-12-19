@@ -816,6 +816,13 @@ fn pack_member_episode_identity(
         .episode
         .clone()
         .or_else(|| parsed_release_from_file_stem(source_path).episode)?;
+    // `01. Words - 04`, `01_04. Words`: a leading ordinal and a different bare
+    // number later in the name. Neither reading is safe to pick.
+    if let Some((number, _)) = leading_numbered_pack_body(source_path)
+        && bare_absolute_number(&identity).is_some_and(|parsed| parsed != number)
+    {
+        return None;
+    }
     if let Some((number, _)) = leading_numbered_pack_body(source_path)
         && identity.season.is_none()
         && identity.season_numbers.is_empty()
@@ -836,6 +843,45 @@ fn pack_member_episode_identity(
         }
     }
     Some(identity)
+}
+
+/// The single bare absolute number a member's identity carries, if that is
+/// all it carries.
+fn bare_absolute_number(identity: &crate::ParsedEpisodeMetadata) -> Option<u32> {
+    (identity.season.is_none()
+        && identity.season_numbers.is_empty()
+        && identity.episode_numbers.is_empty()
+        && identity.special_kind.is_none()
+        && identity.special_absolute_episode_numbers.is_empty()
+        && identity.air_date.is_none())
+    .then_some(identity.absolute_episode_numbers.as_slice())
+    .and_then(|numbers| match numbers {
+        [number] if identity.absolute_episode == Some(*number) => Some(*number),
+        _ => None,
+    })
+}
+
+/// `04. Words - 04`: a leading ordinal that the body's own absolute number
+/// restates. The words between the two are the episode's label, not the name
+/// of a title.
+fn restated_ordinal_member(
+    title: &scryer_domain::Title,
+    source_path: &Path,
+    parsed_stem: &crate::ParsedReleaseMetadata,
+) -> bool {
+    let Some((number, body)) = leading_numbered_pack_body(source_path) else {
+        return false;
+    };
+    parsed_stem
+        .episode
+        .as_ref()
+        .and_then(bare_absolute_number)
+        .is_some_and(|parsed| parsed == number)
+        && parse_import_release_for_title(body, title)
+            .episode
+            .as_ref()
+            .and_then(bare_absolute_number)
+            .is_some_and(|parsed| parsed == number)
 }
 
 fn leading_numbered_pack_body(source_path: &Path) -> Option<(u32, &str)> {
@@ -1574,6 +1620,7 @@ fn member_names_different_title(
         && has_usable_release_title_signal(parsed_stem)
         && !parsed_title_matches_catalog_title(parsed_stem, title)
         && !parsed_title_romanizes_catalog_name(parsed_stem, title)
+        && !restated_ordinal_member(title, source_path, parsed_stem)
     {
         return true;
     }
@@ -1690,6 +1737,7 @@ fn is_disc_layout_directory(name: &str) -> bool {
 mod series_plan_tests {
     use super::*;
     use chrono::Utc;
+    use std::assert_matches;
 
     #[test]
     fn dotted_season_episode_set_members_resolve_one_to_one() {
@@ -1710,6 +1758,7 @@ mod series_plan_tests {
             scope: SubmissionScope::EpisodeSet {
                 episode_ids: catalog.iter().map(|ep| ep.id.clone()).collect(),
             },
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         // An unnumbered release is not a verified pack. Its durable episode
         // set bounds membership but cannot identify any individual file.
@@ -1765,6 +1814,7 @@ mod series_plan_tests {
             scope: SubmissionScope::Episode {
                 episode_id: "ep-1".into(),
             },
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -1815,13 +1865,13 @@ mod series_plan_tests {
             );
             let mut without_alias = title.clone();
             without_alias.tags.clear();
-            assert!(matches!(
+            assert_matches!(
                 plan(&without_alias),
                 PlannedMemberDraft::Hold {
                     reason_code: "member_title_mismatch",
                     ..
                 }
-            ));
+            );
         }
         for filename in [
             "[Judas] Show C Other - S01E01v2.mkv",
@@ -1838,14 +1888,12 @@ mod series_plan_tests {
                 None,
                 Some(&pack),
             );
-            assert!(
-                matches!(
-                    draft,
-                    PlannedMemberDraft::Hold {
-                        reason_code: "member_title_mismatch",
-                        ..
-                    }
-                ),
+            assert_matches!(
+                draft,
+                PlannedMemberDraft::Hold {
+                    reason_code: "member_title_mismatch",
+                    ..
+                },
                 "{filename}: {draft:?}"
             );
         }
@@ -2420,8 +2468,8 @@ mod series_plan_tests {
             None,
             Some(&pack),
         );
-        assert!(
-            matches!(&draft, PlannedMemberDraft::Resolved(episodes) if episodes[0].id == "ep-1"),
+        assert_matches!(
+            &draft, PlannedMemberDraft::Resolved(episodes) if episodes[0].id == "ep-1",
             "{draft:?}"
         );
         for file in [
@@ -2440,8 +2488,8 @@ mod series_plan_tests {
                 Some(&pack),
             );
             resolve_ambiguous_pack_numbering(std::slice::from_mut(&mut draft), &catalog, None);
-            assert!(
-                matches!(draft, PlannedMemberDraft::Hold { .. }),
+            assert_matches!(
+                draft, PlannedMemberDraft::Hold { .. },
                 "{file}: {draft:?}"
             );
         }
@@ -2485,8 +2533,8 @@ mod series_plan_tests {
             None,
             Some(&pack),
         );
-        assert!(
-            matches!(&draft, PlannedMemberDraft::Resolved(episodes) if episodes.len() == 1 && episodes[0].id == "ep-1"),
+        assert_matches!(
+            &draft, PlannedMemberDraft::Resolved(episodes) if episodes.len() == 1 && episodes[0].id == "ep-1",
             "{draft:?}"
         );
     }
@@ -2510,31 +2558,29 @@ mod series_plan_tests {
                     .join(folder)
                     .join("nested")
                     .join(filename);
-                assert!(
-                    matches!(
-                        plan_episode_pack_member(
-                            &title,
-                            root,
-                            &path,
-                            &catalog,
-                            None,
-                            None,
-                            Some(&pack)
-                        ),
-                        PlannedMemberDraft::Hold { .. }
+                assert_matches!(
+                    plan_episode_pack_member(
+                        &title,
+                        root,
+                        &path,
+                        &catalog,
+                        None,
+                        None,
+                        Some(&pack)
                     ),
+                    PlannedMemberDraft::Hold { .. },
                     "{}",
                     path.display()
                 );
             }
         }
         let path = root.join("Season 1/01 - Quiet Meridian.mkv");
-        assert!(matches!(
+        assert_matches!(
             plan_episode_pack_member(&title, root, &path, &catalog, None, None, Some(&pack)),
             PlannedMemberDraft::Resolved(_)
-        ));
+        );
         let conflicting = root.join("Season 2/01 - Quiet Meridian.mkv");
-        assert!(matches!(
+        assert_matches!(
             plan_episode_pack_member(
                 &title,
                 root,
@@ -2545,7 +2591,7 @@ mod series_plan_tests {
                 Some(&pack)
             ),
             PlannedMemberDraft::Hold { .. }
-        ));
+        );
         assert!(
             leading_numbered_pack_episode(
                 &title,
@@ -2644,16 +2690,16 @@ mod series_plan_tests {
     #[test]
     fn agreeing_hybrid_identity_resolves_one_catalog_episode() {
         let catalog = vec![catalog_episode("ep-1", 1, 1), catalog_episode("ep-2", 2, 2)];
-        assert!(matches!(
+        assert_matches!(
             plan_parsed_pack_identity(false, &hybrid_identity(1), MemberAbsoluteSource::Literal, None, &catalog),
             PlannedMemberDraft::Resolved(ref episodes) if episodes.len() == 1 && episodes[0].id == "ep-1"
-        ));
+        );
     }
 
     #[test]
     fn conflicting_hybrid_identity_is_held() {
         let catalog = vec![catalog_episode("ep-1", 1, 1), catalog_episode("ep-2", 2, 2)];
-        assert!(matches!(
+        assert_matches!(
             plan_parsed_pack_identity(
                 false,
                 &hybrid_identity(2),
@@ -2665,7 +2711,7 @@ mod series_plan_tests {
                 reason_code: "member_identity_conflict",
                 ..
             }
-        ));
+        );
     }
 
     /// A catalog episode whose contiguous absolute differs from its raw one,
@@ -2716,17 +2762,17 @@ mod series_plan_tests {
             scryer_domain::AbsoluteScale::Contiguous
         );
 
-        assert!(matches!(
+        assert_matches!(
             plan_parsed_pack_identity(true, &stamped_identity(&[51], &[53]), MemberAbsoluteSource::Stamped, None, &catalog),
             PlannedMemberDraft::Resolved(ref episodes)
                 if episodes.len() == 1 && episodes[0].id == "ep-51"
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             plan_parsed_pack_identity(true, &stamped_identity(&[51, 52], &[53, 54]), MemberAbsoluteSource::Stamped, None, &catalog),
             PlannedMemberDraft::Resolved(ref episodes)
                 if episodes.iter().map(|episode| episode.id.as_str()).collect::<Vec<_>>()
                     == ["ep-51", "ep-52"]
-        ));
+        );
     }
 
     #[test]
@@ -2734,7 +2780,7 @@ mod series_plan_tests {
         let catalog = contiguous_scaled_catalog();
 
         // 55 is S01E53's raw absolute, not S01E51's.
-        assert!(matches!(
+        assert_matches!(
             plan_parsed_pack_identity(
                 true,
                 &stamped_identity(&[51], &[55]),
@@ -2746,7 +2792,7 @@ mod series_plan_tests {
                 reason_code: "member_identity_conflict",
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -2754,7 +2800,7 @@ mod series_plan_tests {
         let catalog = contiguous_scaled_catalog();
 
         // 51 is S01E51's contiguous absolute; its raw one is 53.
-        assert!(matches!(
+        assert_matches!(
             plan_parsed_pack_identity(
                 true,
                 &stamped_identity(&[51], &[51]),
@@ -2764,7 +2810,7 @@ mod series_plan_tests {
             ),
             PlannedMemberDraft::Resolved(ref episodes)
                 if episodes.len() == 1 && episodes[0].id == "ep-51"
-        ));
+        );
     }
 
     #[test]
@@ -2772,7 +2818,7 @@ mod series_plan_tests {
         let catalog = contiguous_scaled_catalog();
 
         // 53 is S01E51's raw absolute; on the contiguous scale it is S01E53.
-        assert!(matches!(
+        assert_matches!(
             plan_parsed_pack_identity(
                 true,
                 &stamped_identity(&[51], &[53]),
@@ -2782,8 +2828,8 @@ mod series_plan_tests {
             ),
             PlannedMemberDraft::Resolved(ref episodes)
                 if episodes.len() == 1 && episodes[0].id == "ep-51"
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             plan_parsed_pack_identity(
                 true,
                 &stamped_identity(&[51, 52], &[53, 54]),
@@ -2794,7 +2840,7 @@ mod series_plan_tests {
             PlannedMemberDraft::Resolved(ref episodes)
                 if episodes.iter().map(|episode| episode.id.as_str()).collect::<Vec<_>>()
                     == ["ep-51", "ep-52"]
-        ));
+        );
     }
 
     #[test]
@@ -2802,7 +2848,7 @@ mod series_plan_tests {
         let catalog = contiguous_scaled_catalog();
 
         // 52 is S01E50 raw and S01E52 contiguous; neither is S01E51.
-        assert!(matches!(
+        assert_matches!(
             plan_parsed_pack_identity(
                 true,
                 &stamped_identity(&[51], &[52]),
@@ -2814,7 +2860,7 @@ mod series_plan_tests {
                 reason_code: "member_identity_conflict",
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -2872,7 +2918,7 @@ mod series_plan_tests {
             ..Default::default()
         };
 
-        assert!(matches!(
+        assert_matches!(
             plan_parsed_pack_identity(
                 false,
                 &date_only,
@@ -2884,11 +2930,11 @@ mod series_plan_tests {
                 reason_code: "episode_not_found_for_title",
                 ..
             }
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             plan_parsed_pack_identity(false, &part_two, MemberAbsoluteSource::Literal, None, &catalog),
             PlannedMemberDraft::Resolved(ref episodes) if episodes[0].id == "ep-2"
-        ));
+        );
     }
 
     // ── community-numbered anime pack members ─────────────────────────────
@@ -2992,11 +3038,11 @@ mod series_plan_tests {
             .join("Lantern Verge - S04E20 - 1080p WEB-DL-FIXTUREGRP.mkv");
 
         // Community S04E20 is official S01E56 (cour 4 starts at official 37).
-        assert!(matches!(
+        assert_matches!(
             plan_episode_pack_member(&title, root, &member, &catalog, Some(&bridge), None, None),
             PlannedMemberDraft::Resolved(ref episodes)
                 if episodes.len() == 1 && episodes[0].id == "ep-56"
-        ));
+        );
 
         // Without a bridge the member is unresolvable, exactly as today.
         assert!(!matches!(
@@ -3064,11 +3110,11 @@ mod series_plan_tests {
             _ => panic!("an official-numbered member must not be held or skipped"),
         }
         // And the bridge changed nothing: the answer matches the no-bridge one.
-        assert!(matches!(
+        assert_matches!(
             plan_episode_pack_member(&title, root, &member, &catalog, None, None, None),
             PlannedMemberDraft::Resolved(ref episodes)
                 if episodes.len() == 1 && episodes[0].id == "ep-5"
-        ));
+        );
     }
 
     fn catalog_episode_in_season(
@@ -3156,12 +3202,12 @@ mod series_plan_tests {
         let root = Path::new("/downloads/Lantern Verge Batch 1080p WEB-DL-FIXTUREGRP");
         let member = root.join("Lantern Verge - S03E05 - 1080p WEB-DL-FIXTUREGRP.mkv");
 
-        assert!(matches!(
+        assert_matches!(
             plan_episode_pack_member(&title, root, &member, &catalog, Some(&bridge), None, None),
             PlannedMemberDraft::Resolved(ref episodes)
                 if episodes.len() == 1 && episodes[0].id == "s3-e5"
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             plan_episode_pack_member(
                 &title,
                 root,
@@ -3173,7 +3219,7 @@ mod series_plan_tests {
             ),
             PlannedMemberDraft::Resolved(ref episodes)
                 if episodes.len() == 1 && episodes[0].id == "s2-e5"
-        ));
+        );
     }
 
     fn declared_season_pack(season: Option<u32>) -> VerifiedEpisodePack {
@@ -3203,6 +3249,7 @@ mod series_plan_tests {
             scope: SubmissionScope::EpisodeSet {
                 episode_ids: (28..=35).map(|number| format!("ep-{number}")).collect(),
             },
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let EpisodePackVerification::Verified(pack) =
             verified_episode_pack(&evidence, &title, &catalog, Some(&bridge), None, None)
@@ -3226,10 +3273,10 @@ mod series_plan_tests {
         ));
         let mut special = catalog_episode("special-1", 1, 1);
         special.episode_type = scryer_domain::EpisodeType::Special;
-        assert!(matches!(
+        assert_matches!(
             finalize_pack_member_disposition(PlannedMemberDraft::Resolved(vec![special]), &pack,),
             PlannedEpisodeMemberDisposition::Hold { .. }
-        ));
+        );
     }
 
     #[test]
@@ -3245,13 +3292,13 @@ mod series_plan_tests {
 
         assert!(pack.vouches_for(&in_scope));
         assert!(!pack.vouches_for(&adjacent));
-        assert!(matches!(
+        assert_matches!(
             finalize_pack_member_disposition(PlannedMemberDraft::Resolved(vec![adjacent]), &pack,),
             PlannedEpisodeMemberDisposition::Hold {
                 reason_code: "episode_outside_declared_pack_seasons",
                 ..
             }
-        ));
+        );
     }
 
     fn pack_member(file_name: &str) -> PathBuf {

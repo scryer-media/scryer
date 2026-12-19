@@ -628,21 +628,18 @@ fn json_item(result: &IndexerSearchResult) -> serde_json::Value {
 }
 
 fn json_attributes(item: &serde_json::Value, key: &str) -> Vec<(String, String)> {
-    item[key]
-        .as_array()
-        .map(|values| {
-            values
-                .iter()
-                .map(|value| {
-                    let attributes = &value["@attributes"];
-                    (
-                        attributes["name"].as_str().unwrap().to_string(),
-                        attributes["value"].as_str().unwrap().to_string(),
-                    )
-                })
-                .collect()
-        })
-        .unwrap_or_default()
+    item[key].as_array().map_or_default(|values| {
+        values
+            .iter()
+            .map(|value| {
+                let attributes = &value["@attributes"];
+                (
+                    attributes["name"].as_str().unwrap().to_string(),
+                    attributes["value"].as_str().unwrap().to_string(),
+                )
+            })
+            .collect()
+    })
 }
 
 fn typed_torrent() -> IndexerSearchResult {

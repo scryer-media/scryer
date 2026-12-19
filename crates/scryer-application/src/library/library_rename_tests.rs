@@ -1333,6 +1333,7 @@ fn test_media_file(path: &str) -> TitleMediaFile {
         episode_id: None,
         series_movie_link_ids: Vec::new(),
         role: crate::MediaFileRole::Primary,
+        profile_slot: crate::ProfileSlot::main(),
         file_path: path.to_string(),
         size_bytes: 1_000,
         announced_size_bytes: None,
@@ -1389,6 +1390,7 @@ fn test_media_file(path: &str) -> TitleMediaFile {
         release_hash: None,
         release_listing_json: None,
         arr_file_evidence: None,
+        source: None,
     }
 }
 
@@ -1515,6 +1517,69 @@ fn primary_audio_rename_uses_mono_main_track_instead_of_stereo_commentary() {
         resolve_rename_common_metadata(Some(&media), &parsed, "Movie", Some("2024"), "mkv");
     assert_eq!(resolved.common.audio_channels, "2.0");
     assert_eq!(resolved.common.audio_codec, "FLAC");
+}
+
+#[test]
+fn rename_tokens_expose_audio_languages_and_video_bit_depth() {
+    let title = test_movie_title("Movie");
+    let parsed = parse_release_metadata("Movie.2024.1080p.WEB-DL-GROUP");
+    let mut media_file = test_media_file("/library/Movie.2024.1080p.WEB-DL-GROUP.mkv");
+    media_file.video_bit_depth = Some(10);
+    media_file.audio_languages = vec!["jpn".into(), "eng".into(), "und".into(), "jpn".into()];
+
+    let tokens = title_rename_tokens(
+        &title,
+        Some(RenameMediaEvidence::from_media_file(&media_file)),
+        &parsed,
+        "mkv",
+    )
+    .0;
+    assert_eq!(
+        tokens.get("audio_languages").map(String::as_str),
+        Some("JPN+ENG")
+    );
+    assert_eq!(
+        tokens.get("video_bit_depth").map(String::as_str),
+        Some("10")
+    );
+
+    let analysis = crate::MediaFileAnalysis {
+        video_bit_depth: Some(8),
+        audio_languages: vec!["eng".into()],
+        ..Default::default()
+    };
+    let tokens = title_rename_tokens(
+        &title,
+        Some(RenameMediaEvidence::from_analysis(&analysis)),
+        &parsed,
+        "mkv",
+    )
+    .0;
+    assert_eq!(
+        tokens.get("audio_languages").map(String::as_str),
+        Some("ENG")
+    );
+    assert_eq!(tokens.get("video_bit_depth").map(String::as_str), Some("8"));
+
+    // Unknown facts render empty, like every other optional token.
+    media_file.video_bit_depth = None;
+    media_file.audio_languages.clear();
+    for evidence in [
+        None,
+        Some(RenameMediaEvidence::from_media_file(&media_file)),
+    ] {
+        let tokens = title_rename_tokens(&title, evidence, &parsed, "mkv").0;
+        assert_eq!(tokens.get("audio_languages").map(String::as_str), Some(""));
+        assert_eq!(tokens.get("video_bit_depth").map(String::as_str), Some(""));
+    }
+
+    for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        validate_rename_template_for_facet(
+            "{title} [{audio_languages}][{video_bit_depth}bit].{ext}",
+            &facet,
+        )
+        .expect("both tokens are offered for every facet");
+    }
 }
 
 #[test]
@@ -1691,6 +1756,8 @@ fn media_file_recorded_from_analysis(
     media_file.audio_profile = analysis.audio_profile.clone();
     media_file.audio_channels = analysis.audio_channels;
     media_file.audio_streams = analysis.audio_streams.clone();
+    media_file.audio_languages = analysis.audio_languages.clone();
+    media_file.video_bit_depth = analysis.video_bit_depth;
     media_file.quality_label = None;
     media_file.release_group = None;
     media_file.source_type = None;
@@ -2096,6 +2163,7 @@ fn movie_rename_items_render_title_year_tokens() {
         folder_template: "{title_with_year}",
         template: "{title_with_year} - {title_without_year}.{ext}",
         missing_metadata_policy: &RenameMissingMetadataPolicy::FallbackTitle,
+        quality_profile_names: &Default::default(),
         planning: &mut planning,
     };
 
@@ -2152,6 +2220,7 @@ fn movie_rename_items_use_matched_media_file_analysis_instead_of_path_parse() {
         folder_template: "{title} ({year})",
         template: "{title} ({year}) [{quality} {video_codec} {audio_codec} {audio_channels}].{ext}",
         missing_metadata_policy: &RenameMissingMetadataPolicy::FallbackTitle,
+        quality_profile_names: &Default::default(),
         planning: &mut planning,
     };
 
@@ -2197,6 +2266,7 @@ fn movie_rename_items_render_external_id_tokens() {
         folder_template: "{title} ({year}) [{tmdb_id}]",
         template: "{title} ({year}) [{imdb_id} {tmdb_id} {tvdb_id} {anidb_id} {mal_id} {anilist_id}].{ext}",
         missing_metadata_policy: &RenameMissingMetadataPolicy::FallbackTitle,
+        quality_profile_names: &Default::default(),
         planning: &mut planning,
     };
 
@@ -2229,6 +2299,7 @@ fn movie_rename_items_use_saved_hydrated_localized_title_name() {
         folder_template: "{title} ({year})",
         template: "{title}.{ext}",
         missing_metadata_policy: &RenameMissingMetadataPolicy::FallbackTitle,
+        quality_profile_names: &Default::default(),
         planning: &mut planning,
     };
 
@@ -2477,4 +2548,146 @@ fn a_layout_is_followed_only_when_every_laid_out_file_ended_in_place() {
     assert!(!check(&["/a.mkv", "/c.mkv"]).files_follow_layout(&placement));
     assert!(!check(&["/a.mkv", "/missing.mkv"]).files_follow_layout(&placement));
     assert!(!check(&["/d.mkv"]).files_follow_layout(&placement));
+}
+
+#[test]
+fn quality_profile_token_names_added_profiles_and_leaves_main_bare() {
+    let template = "{title} ({year}) - {quality}{?quality_profile: - {quality_profile}}.{ext}";
+    let added = scryer_domain::ProfileSlot::new_added();
+    let render = |profile_slot: &scryer_domain::ProfileSlot| {
+        let mut t = tokens(&[
+            ("title", "Quiet Meridian"),
+            ("year", "2024"),
+            ("quality", "2160p"),
+            ("ext", "mkv"),
+        ]);
+        t.insert(
+            QUALITY_PROFILE_RENAME_TOKEN.to_string(),
+            quality_profile_rename_token(profile_slot, "Ultra"),
+        );
+        render_rename_template(template, &t)
+    };
+
+    assert_eq!(
+        render(&scryer_domain::ProfileSlot::main()),
+        "Quiet Meridian (2024) - 2160p.mkv"
+    );
+    assert_eq!(render(&added), "Quiet Meridian (2024) - 2160p - Ultra.mkv");
+    for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        validate_rename_template_for_facet(template, &facet)
+            .unwrap_or_else(|error| panic!("{facet:?} accepts the token: {error}"));
+    }
+}
+
+#[test]
+fn a_template_names_the_quality_profile_directly_or_as_a_guard() {
+    assert!(rename_template_names_quality_profile(
+        "{title} - {quality_profile}.{ext}"
+    ));
+    assert!(rename_template_names_quality_profile(
+        "{title}{?quality_profile: - {quality_profile}}.{ext}"
+    ));
+    assert!(!rename_template_names_quality_profile(
+        "{title} ({year}) - {quality}.{ext}"
+    ));
+    assert!(!rename_template_names_quality_profile(
+        "{title} - {{quality_profile}}.{ext}"
+    ));
+}
+
+/// Whether either file's stem reads as the other's `<stem>.` sibling, the
+/// way subtitle attribution and rename companion matching read them.
+fn stems_read_as_siblings(first: &str, second: &str) -> bool {
+    let stem = |name: &str| {
+        Path::new(name)
+            .file_stem()
+            .expect("a file stem")
+            .to_string_lossy()
+            .into_owned()
+    };
+    let (first, second) = (stem(first), stem(second));
+    second.starts_with(&format!("{first}.")) || first.starts_with(&format!("{second}."))
+}
+
+#[test]
+fn an_accepted_template_keeps_each_quality_profiles_file_stem_apart() {
+    let refused = "{title} ({year}) - {quality}{?quality_profile:.{quality_profile}}.{ext}";
+    let accepted = "{title} ({year}) - {quality}{?quality_profile: - {quality_profile}}.{ext}";
+    let added = scryer_domain::ProfileSlot::new_added();
+    let main = scryer_domain::ProfileSlot::main();
+    let render = |template: &str, profile_slot: &scryer_domain::ProfileSlot, name: &str| {
+        let mut t = tokens(&[
+            ("title", "Movie"),
+            ("year", "2024"),
+            ("quality", "1080p"),
+            ("ext", "mkv"),
+        ]);
+        t.insert(
+            QUALITY_PROFILE_RENAME_TOKEN.to_string(),
+            quality_profile_rename_token(profile_slot, name),
+        );
+        render_rename_template(template, &t)
+    };
+
+    // The refused form names the added file as the main file's sibling.
+    assert!(rename_template_quality_profile_follows_dot(refused));
+    assert_eq!(render(refused, &main, "4K"), "Movie (2024) - 1080p.mkv");
+    assert_eq!(render(refused, &added, "4K"), "Movie (2024) - 1080p.4K.mkv");
+    assert!(stems_read_as_siblings(
+        &render(refused, &main, "4K"),
+        &render(refused, &added, "4K")
+    ));
+
+    assert!(!rename_template_quality_profile_follows_dot(accepted));
+    for name in ["4K", "Ultra.HD"] {
+        let main_file = render(accepted, &main, name);
+        let added_file = render(accepted, &added, name);
+        assert_eq!(main_file, "Movie (2024) - 1080p.mkv");
+        assert!(
+            !stems_read_as_siblings(&main_file, &added_file),
+            "{main_file} / {added_file}"
+        );
+
+        // The fixed series-movie name carries ` - <profile name>`.
+        let series_movie = |profile_name| {
+            crate::import::workflow::series_movie_import_filename_for_profile(
+                "Movie Series",
+                Some("S00E01"),
+                "Movie",
+                profile_name,
+                "mkv",
+            )
+        };
+        let (main_file, added_file) = (series_movie(None), series_movie(Some(name)));
+        assert_ne!(main_file, added_file);
+        assert!(
+            !stems_read_as_siblings(&main_file, &added_file),
+            "{main_file} / {added_file}"
+        );
+    }
+}
+
+#[test]
+fn the_quality_profile_directly_after_a_dot_is_detected() {
+    for template in [
+        "{title} - {quality}.{quality_profile}.{ext}",
+        "{title} - {quality}.{?quality_profile:{quality_profile}}.{ext}",
+        "{title} - {quality}{?quality_profile:.{quality_profile}}.{ext}",
+    ] {
+        assert!(
+            rename_template_quality_profile_follows_dot(template),
+            "{template}"
+        );
+    }
+    for template in [
+        "{title} - {quality}{?quality_profile: - {quality_profile}}.{ext}",
+        "{title}.{quality} - {quality_profile}.{ext}",
+        "{title} - {quality} {quality_profile}.{ext}",
+        "{title} - {quality}.{{quality_profile}}.{ext}",
+    ] {
+        assert!(
+            !rename_template_quality_profile_follows_dot(template),
+            "{template}"
+        );
+    }
 }

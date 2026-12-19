@@ -867,6 +867,7 @@ fn mask_from_db_value(mask: i64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     use sqlx::sqlite::SqlitePoolOptions;
 
@@ -1324,11 +1325,9 @@ mod tests {
             )
             .await
             .expect_err("dropping a referenced root must be refused");
-        assert!(
-            matches!(
-                refused,
-                AppError::Validation(_) | AppError::ValidationRefused { .. }
-            ),
+        assert_matches!(
+            refused,
+            AppError::Validation(_) | AppError::ValidationRefused { .. },
             "{refused:?}"
         );
 
@@ -1618,11 +1617,9 @@ mod tests {
             .set_root_path(&left, "/mnt/right")
             .await
             .expect_err("a configured root is not a root-change destination");
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_) | AppError::ValidationRefused { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_) | AppError::ValidationRefused { .. },
             "expected a validation refusal, got {error:?}"
         );
 
@@ -1631,11 +1628,9 @@ mod tests {
             .set_root_path("no-such-root", "/mnt/anywhere")
             .await
             .expect_err("an unknown root cannot be relocated");
-        assert!(
-            matches!(
-                missing,
-                AppError::NotFound(_) | AppError::NotFoundReason { .. }
-            ),
+        assert_matches!(
+            missing,
+            AppError::NotFound(_) | AppError::NotFoundReason { .. },
             "expected a not-found refusal, got {missing:?}"
         );
     }

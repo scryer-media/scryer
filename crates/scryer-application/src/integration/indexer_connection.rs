@@ -1199,7 +1199,10 @@ mod tests {
                 tokio::spawn(async move {
                     let mut buffer = vec![0u8; 4096];
                     let mut received = Vec::new();
-                    while !received.windows(4).any(|window| window == b"\r\n\r\n") {
+                    while !received
+                        .array_windows::<4>()
+                        .any(|window| window == b"\r\n\r\n")
+                    {
                         match stream.read(&mut buffer).await {
                             Ok(0) | Err(_) => return,
                             Ok(read) => received.extend_from_slice(&buffer[..read]),
@@ -1627,6 +1630,10 @@ mod tests {
         }
 
         async fn prune_scope(&self, _scope_key: &str) -> AppResult<()> {
+            Ok(())
+        }
+
+        async fn prune_scopes(&self, _scope_keys: &[String]) -> AppResult<()> {
             Ok(())
         }
 

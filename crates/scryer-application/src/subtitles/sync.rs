@@ -8,13 +8,14 @@
 
 use std::{
     fmt,
+    io::Read,
     path::{Path, PathBuf},
     sync::Arc,
 };
 
 use crate::{
     AppError, AppResult,
-    disk::{Access, Disk, Replace},
+    disk::{Access, Disk, Open, Replace},
     ports::{SubtitleSyncClient, SubtitleSyncJob, SubtitleSyncReferenceSubtitle},
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
@@ -84,6 +85,9 @@ pub enum SyncSkipReason {
     Disabled,
     ForcedSubtitle,
     ScoreAboveThreshold,
+    /// The optional sync plugin is not installed.
+    SubtitleSyncPluginNotInstalled,
+    /// The installed sync plugin is too old to use.
     SubtitleSyncPluginRequired,
     UnsupportedSubtitleFormat,
     AudioDecodeFailed,
@@ -100,6 +104,7 @@ impl SyncSkipReason {
             Self::Disabled => "disabled",
             Self::ForcedSubtitle => "forced_subtitle",
             Self::ScoreAboveThreshold => "score_above_threshold",
+            Self::SubtitleSyncPluginNotInstalled => "subtitle_sync_plugin_not_installed",
             Self::SubtitleSyncPluginRequired => "subtitle_sync_plugin_required",
             Self::UnsupportedSubtitleFormat => "unsupported_subtitle_format",
             Self::AudioDecodeFailed => "audio_decode_failed",
@@ -125,6 +130,10 @@ pub struct SyncPolicy {
     pub score: Option<i32>,
     pub threshold: Option<i32>,
     pub max_offset_seconds: i64,
+}
+
+pub(crate) fn policy_skip_reason(policy: SyncPolicy) -> Option<SyncSkipReason> {
+    policy.skip_reason()
 }
 
 impl SyncPolicy {
@@ -229,6 +238,7 @@ pub async fn sync_subtitle(
 
 struct PreparedSubtitleSyncJob {
     subtitle_content: Vec<u8>,
+    subtitle_access: Access,
     subtitle_format: SubtitleTimingFormat,
     subtitle_file_name: Option<String>,
     subtitle_encoding_hint: Option<String>,
@@ -246,6 +256,28 @@ pub async fn sync_subtitle_with_plugin_sync(
     reference_subtitle_path: Option<&Path>,
     media_metadata: Option<SubtitleSyncMediaMetadataSnapshot>,
 ) -> AppResult<SyncResult> {
+    let Some(subtitle_sync_client) = subtitle_sync_client else {
+        // The plugin is optional, so going without it is not worth a warning
+        // for every download. One that is too old to use is.
+        let reason = if plugin_installed {
+            tracing::warn!(
+                path = %video_path.display(),
+                plugin_id = ENHANCED_SUBTITLE_SYNC_PLUGIN_ID,
+                "{}",
+                missing_enhanced_sync_update_hint()
+            );
+            SyncSkipReason::SubtitleSyncPluginRequired
+        } else {
+            tracing::debug!(
+                path = %video_path.display(),
+                plugin_id = ENHANCED_SUBTITLE_SYNC_PLUGIN_ID,
+                "{}",
+                missing_enhanced_sync_install_hint()
+            );
+            SyncSkipReason::SubtitleSyncPluginNotInstalled
+        };
+        return Ok(skipped_sync_result(0, None, None, None, None, reason));
+    };
     let prepared = prepare_subtitle_sync_job_blocking(
         video_path.to_path_buf(),
         subtitle_path.to_path_buf(),
@@ -270,27 +302,6 @@ pub async fn sync_subtitle_with_plugin_sync(
     };
 
     let subtitle_format = prepared.subtitle_format;
-    let Some(subtitle_sync_client) = subtitle_sync_client else {
-        tracing::warn!(
-            path = %video_path.display(),
-            plugin_id = ENHANCED_SUBTITLE_SYNC_PLUGIN_ID,
-            "{}",
-            if plugin_installed {
-                missing_enhanced_sync_update_hint()
-            } else {
-                missing_enhanced_sync_install_hint()
-            }
-        );
-        return Ok(skipped_sync_result(
-            0,
-            Some(subtitle_format),
-            None,
-            None,
-            None,
-            SyncSkipReason::SubtitleSyncPluginRequired,
-        ));
-    };
-
     let response = match subtitle_sync_client
         .align_subtitle(SubtitleSyncJob {
             input_path: video_path.to_path_buf(),
@@ -350,9 +361,16 @@ pub async fn sync_subtitle_with_plugin_sync(
                 "subtitle sync plugin returned invalid rewritten subtitle base64: {error}"
             ))
         })?;
-    // Written with owner-only access, as the rewritten file always has been.
+    // The replacement is a new file, so it has to be given the permissions of
+    // the one it replaces for a media server running as another account to
+    // still read it.
     Disk::process()
-        .write_atomic(subtitle_path, bytes, Replace::Allowed, Access::OwnerOnly)
+        .write_atomic(
+            subtitle_path,
+            bytes,
+            Replace::Allowed,
+            prepared.subtitle_access,
+        )
         .await
         .map_err(|e| AppError::Repository(format!("cannot replace subtitle file: {e}")))?;
 
@@ -403,9 +421,22 @@ fn prepare_subtitle_sync_job(
     reference_subtitle_path: Option<&Path>,
     media_metadata: Option<SubtitleSyncMediaMetadataSnapshot>,
 ) -> AppResult<Option<PreparedSubtitleSyncJob>> {
-    let subtitle_content = Disk::process()
-        .read_blocking(subtitle_path)
-        .map_err(|e| AppError::Repository(format!("cannot read subtitle file: {e}")))?;
+    let cannot_read = |error: &dyn std::fmt::Display| {
+        AppError::Repository(format!("cannot read subtitle file: {error}"))
+    };
+    let mut subtitle_file = Disk::process()
+        .open_blocking(subtitle_path, Open::read())
+        .map_err(|error| cannot_read(&error))?;
+    let mut subtitle_content = Vec::new();
+    subtitle_file
+        .read_to_end(&mut subtitle_content)
+        .map_err(|error| cannot_read(&error))?;
+    // Taken from the open file, so it costs no second lookup of the path.
+    let subtitle_access = subtitle_file
+        .metadata()
+        .map_or(Access::Default, |metadata| {
+            Access::like(&metadata.permissions())
+        });
     let Some(subtitle_format) = detect_subtitle_format(subtitle_path, &subtitle_content) else {
         return Ok(None);
     };
@@ -422,6 +453,7 @@ fn prepare_subtitle_sync_job(
         expected_codec,
         media_metadata,
         subtitle_content,
+        subtitle_access,
         subtitle_format,
     }))
 }
@@ -511,9 +543,7 @@ fn targeted_audio_codec(
         "eac3" => Some(SubtitleSyncAudioCodec::Eac3),
         "truehd" | "mlp" => Some(SubtitleSyncAudioCodec::TrueHd),
         "dts" => {
-            if profile
-                .map(|profile| profile.to_ascii_lowercase().contains("dts-hd ma"))
-                .unwrap_or(false)
+            if profile.map_or_default(|profile| profile.to_ascii_lowercase().contains("dts-hd ma"))
             {
                 Some(SubtitleSyncAudioCodec::DtsHdMaCore)
             } else {
@@ -555,7 +585,7 @@ fn detect_subtitle_format(path: &Path, content: &[u8]) -> Option<SubtitleTimingF
     if contains_ascii_case_insensitive(content, b"WEBVTT") {
         return Some(SubtitleTimingFormat::Vtt);
     }
-    if content.windows(3).any(|window| window == b"-->") {
+    if content.array_windows::<3>().any(|window| window == b"-->") {
         return Some(SubtitleTimingFormat::Srt);
     }
     if contains_ascii_case_insensitive(content, b"[Events]")
@@ -795,6 +825,12 @@ mod tests {
         let original = b"1\n00:00:01,000 --> 00:00:02,000\nHello\n\n2\n00:00:03,000 --> 00:00:04,000\nWorld\n\n3\n00:00:05,000 --> 00:00:06,000\nAgain\n".to_vec();
         let rewritten = b"1\n00:00:00,000 --> 00:00:01,000\nHello\n\n2\n00:00:02,000 --> 00:00:03,000\nWorld\n\n3\n00:00:04,000 --> 00:00:05,000\nAgain\n".to_vec();
         std::fs::write(&subtitle_path, &original).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&subtitle_path, std::fs::Permissions::from_mode(0o664))
+                .unwrap();
+        }
 
         let result = sync_subtitle_with_policy_and_plugin_sync(
             Path::new("/tmp/video.mkv"),
@@ -823,6 +859,16 @@ mod tests {
         assert!(result.applied);
         assert_eq!(result.offset_ms, -1000);
         assert_eq!(std::fs::read(&subtitle_path).unwrap(), rewritten);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = |path: &Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(
+                mode(&subtitle_path),
+                0o664,
+                "a synced subtitle keeps the permissions it had"
+            );
+        }
     }
 
     #[tokio::test]
@@ -1027,9 +1073,8 @@ mod tests {
         assert!(!result.applied);
         assert_eq!(
             result.skipped_reason,
-            Some(SyncSkipReason::SubtitleSyncPluginRequired)
+            Some(SyncSkipReason::SubtitleSyncPluginNotInstalled)
         );
-        assert_eq!(result.format, Some(SubtitleTimingFormat::Srt));
     }
 
     #[tokio::test]

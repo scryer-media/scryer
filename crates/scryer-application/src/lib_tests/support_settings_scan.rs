@@ -1,5 +1,10 @@
 use super::*;
 
+/// A movie file name template that names an added quality profile, so a
+/// library can keep that profile's files beside the main profile's.
+pub(super) const PROFILE_NAMING_MOVIE_TEMPLATE: &str =
+    "{title} ({year}) - {quality}{?quality_profile: - {quality_profile}}.{ext}";
+
 #[derive(Default)]
 pub(super) struct MockIndexerConfigRepo {
     pub(super) store: Arc<Mutex<Vec<IndexerConfig>>>,

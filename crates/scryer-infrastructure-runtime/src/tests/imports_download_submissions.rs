@@ -355,9 +355,9 @@ async fn active_download_identity_unique_index_blocks_duplicate_active_rows() {
 
 #[test]
 fn download_submission_lookup_chunks_and_deduplicates_client_items() {
-    let mut client_items = (0..805)
-        .map(|idx| ClientJobLocator::new(None, "weaver", format!("job-{idx}")))
-        .collect::<Vec<_>>();
+    let mut client_items = Vec::from_fn(805, |idx| {
+        ClientJobLocator::new(None, "weaver", format!("job-{idx}"))
+    });
     client_items.push(ClientJobLocator::new(None, "weaver", "job-12"));
     client_items.push(ClientJobLocator::new(None, "weaver", "job-400"));
 
@@ -412,14 +412,15 @@ async fn list_download_submissions_for_client_items_handles_large_batched_lookup
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("record submission should succeed");
     }
 
-    let mut lookup = (0..805)
-        .map(|idx| ClientJobLocator::new(None, "weaver", format!("job-{idx}")))
-        .collect::<Vec<_>>();
+    let mut lookup = Vec::from_fn(805, |idx| {
+        ClientJobLocator::new(None, "weaver", format!("job-{idx}"))
+    });
     lookup.push(ClientJobLocator::new(None, "weaver", "job-12"));
     lookup.push(ClientJobLocator::new(None, "weaver", "job-400"));
 
@@ -466,6 +467,7 @@ async fn download_submission_identity_does_not_fall_back_to_legacy_rows() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("legacy submission should persist");
@@ -522,6 +524,7 @@ async fn record_download_submission_persists_episode_set_scope() {
                 episode_ids: vec!["ep-13".to_string(), "ep-1".to_string()],
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission should succeed");
@@ -579,6 +582,7 @@ async fn download_submission_signature_lookup_matches_scope() {
                     episode_id: episode_id.to_string(),
                 },
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("record submission should succeed");

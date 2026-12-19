@@ -7,6 +7,12 @@ import { SetupWizardContainer } from "@/components/setup/setup-wizard-container"
 import { useBackendRestarting } from "@/lib/hooks/use-backend-restarting";
 import { BackendRestartOverlay } from "@/components/common/backend-restart-overlay";
 import { SetupIntroLoading } from "@/components/setup/setup-intro";
+import { Toaster } from "@/components/ui/sonner";
+import { GlobalStatusContext } from "@/lib/context/global-status-context";
+import { useGlobalStatusToast } from "@/lib/hooks/use-global-status-toast";
+
+// Setup has no status line, so a status only shows as its toast.
+const ignoreStatusLine = () => {};
 
 export default function SetupPage() {
   const { serviceRestarting } = useBackendRestarting();
@@ -23,6 +29,9 @@ export default function SetupPage() {
   const { uiLanguage, t } = useLanguage(searchParams);
 
   const isReentry = searchParams.get("reentry") === "1";
+  // Shared components report through the app's status context; setup sits
+  // outside the app shell, so it provides its own.
+  const setGlobalStatus = useGlobalStatusToast(ignoreStatusLine);
 
   if (serviceRestarting) {
     return <BackendRestartOverlay />;
@@ -36,9 +45,13 @@ export default function SetupPage() {
 
   return (
     <ScryerGraphqlProvider language={uiLanguage}>
-      <div className="min-h-screen bg-fixed text-[var(--scry-body)] [background-image:var(--scry-shell-bg)]">
-        <SetupWizardContainer t={t} isReentry={isReentry} />
-      </div>
+      <GlobalStatusContext.Provider value={setGlobalStatus}>
+        {/* The app's frame slot, so the palette wallpapers show behind setup too. */}
+        <div data-slot="root-app-frame" className="text-[var(--scry-body)]">
+          <SetupWizardContainer t={t} isReentry={isReentry} />
+        </div>
+        <Toaster position="bottom-right" duration={10000} expand={false} />
+      </GlobalStatusContext.Provider>
     </ScryerGraphqlProvider>
   );
 }

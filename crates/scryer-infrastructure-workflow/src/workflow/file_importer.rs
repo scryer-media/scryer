@@ -3,18 +3,20 @@ use scryer_application::{
     AppError, AppResult, FileImporter, ImportFileExecutionContext, ImportFilePermissions,
     ImportFileTransferProgress, ImportFileTransferProgressSender, RefusalFact, RefusalFactValue,
     disk::{
-        self, AsideRemoval, Cancel, Disk, Done, Doubt, EntryAlias, EntryKind, LinkAfter, LinkProof,
-        Mark, Open, Parents, PathReading, Phase, Placed, Progress, Refused, Removal, Remove,
-        Sameness, StagedCause, StagedCopy, StagedCopyRefusal, StagedStep, Unproven, Watch,
+        self, AsideRemoval, Cancel, Disk, Done, Doubt, EntryAlias, EntryKind, Holding, LinkAfter,
+        LinkProof, Mark, Open, Parents, PathReading, Phase, Placed, Progress, Refused, Removal,
+        Remove, Sameness, StagedCause, StagedCopy, StagedCopyRefusal, StagedStep, Unproven, Watch,
+        Witness,
     },
-    fs_integrity::import_content_proof,
+    fs_integrity::recorded_content_proof,
     location::verify::persisted_hashes,
 };
 use scryer_domain::{
-    ImportDestinationDisposition, ImportFileIdentity, ImportFileResult, ImportLinkFallback,
-    ImportLinkFallbackCause, ImportMode, ImportPlacement, ImportSourceCleanupGuard,
-    ImportSourceDisposition, ImportSourceIdentity, ImportSourceIdentityKind, ImportSourceSnapshot,
-    ImportStrategy, ImportTransferPhase, ImportVerification, VerificationDepth,
+    ImportContentProof, ImportDestinationDisposition, ImportFileIdentity, ImportFileResult,
+    ImportLinkFallback, ImportLinkFallbackCause, ImportMode, ImportPlacement,
+    ImportSourceCleanupGuard, ImportSourceDisposition, ImportSourceIdentity,
+    ImportSourceIdentityKind, ImportSourceSnapshot, ImportStrategy, ImportTransferPhase,
+    ImportVerification, VerificationDepth,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -34,14 +36,8 @@ use std::os::unix::{
     ffi::OsStrExt,
     fs::{MetadataExt, PermissionsExt, symlink},
 };
-#[cfg(windows)]
-use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
 #[cfg(unix)]
 use std::path::Component;
-#[cfg(windows)]
-use windows_sys::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, GetFileInformationByHandle,
-};
 
 fn import_io_reason(error: &io::Error) -> &'static str {
     use scryer_application::error_reasons::import;
@@ -394,28 +390,21 @@ fn opaque_lane_key(key: &str) -> String {
     format!("{:016x}", hasher.finish())
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// What one read of an import source said about its version: its length,
+/// its modification time and, on unix, its owner. It never says which file
+/// the name holds; file numbers are the disk service's to read, and a
+/// fingerprint an earlier build wrote with them still loads, its numbers
+/// ignored.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct FileFingerprint {
     len: u64,
     modified: Option<SystemTime>,
     #[cfg(unix)]
-    dev: u64,
-    #[cfg(unix)]
-    ino: u64,
-    #[cfg(unix)]
     uid: u32,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct DirectoryFingerprint {
-    #[cfg(unix)]
-    dev: u64,
-    #[cfg(unix)]
-    ino: u64,
-    #[cfg(windows)]
-    volume_serial_number: u32,
-    #[cfg(windows)]
-    file_index: u64,
+    /// The disk service's opaque record of the file as read, which a later
+    /// read of the source is held to by the service alone.
+    #[serde(default)]
+    record: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -427,7 +416,7 @@ enum ImportSourceKind {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct ImportSourceFingerprint {
     file: FileFingerprint,
     kind: ImportSourceKind,
@@ -471,17 +460,24 @@ fn cleanup_guard_after_placement(
     if !source_cleanup_required {
         return Ok(None);
     }
-    // What was placed was just proven; the source must still be the file it
-    // was placed from, and the destination name must still hold the entry
+    // What was placed was just proven; the source must still hold what was
+    // placed from it, and the destination name must still hold what was
     // placed. Otherwise the guard is refused and the take-back decides what
-    // is kept. Probes: the source's identity read, and one read of the
-    // destination name, links not followed, where the placement left a mark.
-    ensure_same_source(source, source_fingerprint)
+    // is kept. Probes: the source's read, and one read of the destination
+    // name, links not followed, where the placement left a mark. Only where
+    // a name's numbers do not say: the content check of that name at
+    // `depth`.
+    let source_now = source_holds_what_landed(source, source_fingerprint, dest, landed)
         .map_err(|error| took_back(error, source, dest, landed))?;
     let still_placed = landed.mark().is_none_or(|placed| {
         Disk::process()
-            .fingerprint_blocking(dest)
-            .is_ok_and(|now| placed.still_marks(&now))
+            .still_holds_blocking(
+                dest,
+                placed,
+                &landed.dest_witness(source),
+                disk_depth(landed.depth()),
+            )
+            .holds()
     });
     if !still_placed {
         return Err(took_back(
@@ -495,7 +491,7 @@ fn cleanup_guard_after_placement(
         ));
     }
 
-    cleanup_guard(source, dest, source_fingerprint, size, depth)
+    cleanup_guard(source, dest, &source_now, size, depth)
         .map(Some)
         .map_err(|error| took_back(error, source, dest, landed))
 }
@@ -526,7 +522,7 @@ fn stable_import_source_snapshot(
         Some(fingerprint) => fingerprint.clone(),
         None => read_import_source_at_start(path, fingerprint_import_source)?,
     };
-    let proof = import_content_proof(path)?;
+    let proof = recorded_content_proof(path)?;
     ensure_same_source(path, &initial)?;
     Ok(ImportSourceSnapshot {
         identity: source_identity_from_fingerprint(&initial),
@@ -546,24 +542,60 @@ fn ensure_expected_source_snapshot(
     let Some(expected) = expected else {
         return Ok(());
     };
-    let actual = stable_import_source_snapshot(path, Some(current_fingerprint))?;
-    if &actual != expected {
-        return Err(AppError::Repository(format!(
+    // The gate recorded the source's content sample, and a link's target:
+    // the source must still hold that sample and name that target. Its
+    // length, times and numbers do not decide; the disk service holds the
+    // name to the recorded sample. Probes: one open of the source, its
+    // length read through the handle and its two sampled windows, then the
+    // source's read.
+    let changed = || {
+        AppError::Repository(format!(
             "import source changed after validation: {}",
             path.display()
-        )));
+        ))
+    };
+    if source_identity_from_fingerprint(current_fingerprint).kind != expected.identity.kind {
+        return Err(changed());
     }
-    Ok(())
+    hold_to_recorded_sample(path, &expected.proof, changed)?;
+    ensure_same_source(path, current_fingerprint)
 }
 
+/// `path` held by the disk service to the sample `proof` recorded: content
+/// that differs, or a file that changed while it was read, is `changed()`; a
+/// read that fails keeps its import I/O reason. Probes: one open of `path`,
+/// its length read through the handle twice and its two sampled windows.
+fn hold_to_recorded_sample(
+    path: &Path,
+    proof: &scryer_domain::ImportContentProof,
+    changed: impl Fn() -> AppError,
+) -> AppResult<()> {
+    match Disk::process().check_sample_or_error_blocking(path, &recorded_sample(proof)) {
+        Ok(disk::Check::Same) => Ok(()),
+        Ok(_) => Err(changed()),
+        Err(error) => Err(import_io_error(&error, error.to_string())),
+    }
+}
+
+/// A recorded import content proof as the disk service's content sample.
+fn recorded_sample(proof: &scryer_domain::ImportContentProof) -> disk::ContentSample {
+    disk::ContentSample {
+        size_bytes: proof.size_bytes,
+        sample_bytes: proof.sample_bytes,
+        sample_blake3: proof.sample_blake3.clone(),
+    }
+}
+
+/// The stored identity of a fingerprint. Its file numbers are written as
+/// zero: they are never read, in a guard or snapshot from any build.
 fn import_file_identity_from_fingerprint(file: &FileFingerprint) -> ImportFileIdentity {
     ImportFileIdentity {
         len: file.len,
         modified: file.modified,
         #[cfg(unix)]
-        dev: file.dev,
+        dev: 0,
         #[cfg(unix)]
-        ino: file.ino,
+        ino: 0,
     }
 }
 
@@ -644,8 +676,8 @@ fn read_import_source_marked(path: &Path) -> AppResult<(ImportSourceFingerprint,
     read_import_source_with(path, name_mark)
 }
 
-// disk-guard: the fingerprint holds the raw device, inode and owner uid, and a
-// failure's own error kind names the import reason; a reading carries neither.
+// disk-guard: the fingerprint holds the owner uid, and a failure's own error
+// kind names the import reason; a reading carries neither.
 #[allow(clippy::disallowed_methods)]
 fn read_import_source_with(
     path: &Path,
@@ -735,82 +767,27 @@ fn fingerprint_from_metadata(metadata: &std::fs::Metadata) -> AppResult<FileFing
         len: metadata.len(),
         modified: metadata.modified().ok(),
         #[cfg(unix)]
-        dev: metadata.dev(),
-        #[cfg(unix)]
-        ino: metadata.ino(),
-        #[cfg(unix)]
         uid: metadata.uid(),
+        record: Disk::process().record_of(metadata),
     })
 }
 
-// disk-guard: the persisted guard compares raw device and inode, or the Windows
-// volume serial and file index from the handle, which the owner does not serve.
-#[allow(clippy::disallowed_methods)]
-fn directory_fingerprint_from_path(path: &Path) -> AppResult<DirectoryFingerprint> {
-    let metadata = std::fs::metadata(path).map_err(|e| {
-        import_io_error(
-            &e,
-            format!(
-                "failed to stat destination directory {}: {}",
-                path.display(),
-                e
-            ),
-        )
-    })?;
-    if !metadata.is_dir() {
-        return Err(AppError::Repository(
-            "import destination parent is not a directory".into(),
-        ));
-    }
-    #[cfg(unix)]
-    {
-        Ok(DirectoryFingerprint {
-            dev: metadata.dev(),
-            ino: metadata.ino(),
-        })
-    }
-    #[cfg(windows)]
-    {
-        let directory = std::fs::OpenOptions::new()
-            .read(true)
-            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
-            .open(path)
-            .map_err(|e| {
-                import_io_error(
-                    &e,
-                    format!(
-                        "failed to open destination directory {} for identity check: {}",
-                        path.display(),
-                        e
-                    ),
-                )
-            })?;
-        let mut info = std::mem::MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::zeroed();
-        let result =
-            unsafe { GetFileInformationByHandle(directory.as_raw_handle(), info.as_mut_ptr()) };
-        if result == 0 {
-            return Err(AppError::Repository(format!(
-                "failed to read destination directory identity {}: {}",
-                path.display(),
-                std::io::Error::last_os_error()
-            )));
+/// Whether a later read of the source is the version `expected` read, with
+/// no second file to hold it to: the same kind and link target, and a file
+/// the disk service finds still fits the record it wrote of the first read.
+/// File numbers take no part. No probe beyond the read itself.
+fn still_the_source(actual: &ImportSourceFingerprint, expected: &ImportSourceFingerprint) -> bool {
+    actual.kind == expected.kind
+        && match (&actual.file.record, &expected.file.record) {
+            (Some(now), Some(record)) => Mark::from_stored(now)
+                .is_some_and(|now| Disk::process().read_fits_record(&now, record)),
+            _ => false,
         }
-        let info = unsafe { info.assume_init() };
-        let file_index = ((info.nFileIndexHigh as u64) << 32) | info.nFileIndexLow as u64;
-        Ok(DirectoryFingerprint {
-            volume_serial_number: info.dwVolumeSerialNumber,
-            file_index,
-        })
-    }
-    #[cfg(not(any(unix, windows)))]
-    {
-        Ok(DirectoryFingerprint {})
-    }
 }
 
 fn ensure_same_source(path: &Path, expected: &ImportSourceFingerprint) -> AppResult<()> {
     let actual = fingerprint_import_source(path)?;
-    if &actual != expected {
+    if !still_the_source(&actual, expected) {
         return Err(source_changed(path));
     }
     Ok(())
@@ -829,20 +806,62 @@ fn source_changed(path: &Path) -> AppError {
 /// source is still that file.
 fn same_source_mark(path: &Path, expected: &ImportSourceFingerprint) -> AppResult<Mark> {
     let (actual, mark) = read_import_source_marked(path)?;
-    if &actual != expected {
+    if !still_the_source(&actual, expected) {
         return Err(source_changed(path));
     }
     Ok(mark)
 }
 
-#[cfg(unix)]
-fn same_file_identity(actual: &FileFingerprint, expected: &FileFingerprint) -> bool {
-    actual.dev == expected.dev && actual.ino == expected.ino
+/// The source's read once the import placed something from it, after the
+/// source is shown to still hold what was placed: its numbers say it is the
+/// file read before the placement, or else its content matches at the
+/// operator's depth, a copy's source the bytes the copy streamed from it and
+/// a hard link's source the file at `dest`. A link holds no data, so its
+/// source must still name the target it named. Probes: the source's read;
+/// where its numbers do not say, one open of the source (and of `dest` for
+/// a hard link), read whole at full depth and sampled otherwise.
+fn source_holds_what_landed(
+    source: &Path,
+    expected: &ImportSourceFingerprint,
+    dest: &Path,
+    landed: Landed<'_>,
+) -> AppResult<ImportSourceFingerprint> {
+    let (actual, now) = read_import_source_marked(source)?;
+    let (held, witness) = match landed {
+        Landed::Copy {
+            source: held,
+            copied,
+            streamed,
+            ..
+        } => (
+            held,
+            Witness::Streamed {
+                hashes: copied.clone(),
+                sample: streamed.clone(),
+            },
+        ),
+        Landed::HardLink(held, _) => (held, Witness::File(dest.to_path_buf())),
+        Landed::Link(_) => {
+            return if actual.kind == expected.kind {
+                Ok(actual)
+            } else {
+                Err(source_changed(source))
+            };
+        }
+    };
+    let depth = disk_depth(landed.depth());
+    match Disk::process().still_holds_read_blocking(source, held, &now, &witness, depth) {
+        Holding::Numbered | Holding::Verified => Ok(actual),
+        Holding::Differs | Holding::Unsettled(_) => Err(source_changed(source)),
+    }
 }
 
-#[cfg(not(unix))]
-fn same_file_identity(actual: &FileFingerprint, expected: &FileFingerprint) -> bool {
-    actual == expected
+/// The disk service's depth for the operator's verification depth.
+fn disk_depth(depth: VerificationDepth) -> disk::Depth {
+    match depth {
+        VerificationDepth::Quick => disk::Depth::Quick,
+        VerificationDepth::Full => disk::Depth::Full,
+    }
 }
 
 /// A hard link that succeeded but whose destination reports a different file
@@ -1213,13 +1232,22 @@ thread_local! {
 /// before it answers; one it could not remove is an error, as is a new name
 /// that cannot be read or is no regular file. A name the service left alone
 /// because another writer's regular file holds it answers as an occupied
-/// destination. One read of the source's name, on the link lane only.
+/// destination.
+///
+/// A source whose numbers no longer say it is `seen` is held by content
+/// before it is linked: to `gate`, the sample the post-download gate took of
+/// it, where there is one, and otherwise to the record of `seen`, its length
+/// and modification time. Probes: one read of the source's name; where its
+/// numbers moved, one open and the two sampled windows of the source with a
+/// gate sample, or one more read of its name without one.
 #[cfg_attr(not(test), allow(unused_variables))]
 fn hard_link_import_source(
     source: &Path,
     dest: &Path,
     fingerprint: &ImportSourceFingerprint,
     seen: &Mark,
+    gate: Option<&ImportContentProof>,
+    depth: VerificationDepth,
     options: &ImportFileOptions,
 ) -> AppResult<ImportLink> {
     #[cfg(test)]
@@ -1233,11 +1261,32 @@ fn hard_link_import_source(
                 reading.absence()
             ))
         })?;
-    if !seen.still_marks(&read) {
-        return Err(AppError::Repository(format!(
-            "import source changed during import: {}",
-            source.display()
-        )));
+    // A read whose numbers differ from `seen`'s says nothing on its own:
+    // nothing is placed yet, so the source need only still hold what the
+    // import started from, and the service proves the link against this read.
+    let holds = match gate {
+        Some(gate) => Disk::process()
+            .still_holds_read_blocking(
+                source,
+                seen,
+                &read,
+                &Witness::Sampled(disk::ContentSample {
+                    size_bytes: gate.size_bytes,
+                    sample_bytes: gate.sample_bytes,
+                    sample_blake3: gate.sample_blake3.clone(),
+                }),
+                disk::Depth::Quick,
+            )
+            .holds(),
+        None => {
+            seen.numbers_say_one_file(&read)
+                || Disk::process().record_of_read(seen).is_some_and(|record| {
+                    Disk::process().still_fits_record_blocking(source, &record) == disk::Fit::Fits
+                })
+        }
+    };
+    if !holds {
+        return Err(source_changed(source));
     }
     let seen = &read;
     #[cfg(test)]
@@ -1256,7 +1305,8 @@ fn hard_link_import_source(
         None => {
             let policy = disk::placement::proven_link();
             let proof = LinkProof::NameAndLength;
-            match Disk::process().place_proven_blocking(source, dest, policy, seen, proof) {
+            let depth = disk_depth(depth);
+            match Disk::process().place_proven_blocking(source, dest, policy, seen, proof, depth) {
                 Ok(Placed {
                     done: Done::HardLinked,
                     ..
@@ -1741,12 +1791,48 @@ pub async fn missing_destination_dirs_off_runtime(parent: &Path) -> Vec<PathBuf>
     missing
 }
 
+/// An approved destination folder as it crosses to the import worker: its
+/// two paths and the disk service's own text for how the folder read.
+mod approved_folder_wire {
+    use super::disk::ApprovedFolder;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use std::path::PathBuf;
+
+    #[derive(Serialize, Deserialize)]
+    struct Wire {
+        path: PathBuf,
+        resolved: PathBuf,
+        read: String,
+    }
+
+    pub(super) fn serialize<S: Serializer>(
+        approved: &ApprovedFolder,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        Wire {
+            path: approved.path().to_path_buf(),
+            resolved: approved.resolved().to_path_buf(),
+            read: approved.to_stored(),
+        }
+        .serialize(serializer)
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<ApprovedFolder, D::Error> {
+        let wire = Wire::deserialize(deserializer)?;
+        ApprovedFolder::from_stored(wire.path, wire.resolved, &wire.read)
+            .ok_or_else(|| serde::de::Error::custom("unreadable approved destination folder"))
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct ImportDestinationGuard {
     requested_path: PathBuf,
-    parent_path: PathBuf,
-    approved_parent_canonical: PathBuf,
-    approved_parent_fingerprint: DirectoryFingerprint,
+    /// The destination folder as the disk service approved it. Only the
+    /// disk service reads it back.
+    #[serde(with = "approved_folder_wire")]
+    approved_parent: disk::ApprovedFolder,
     /// The folders above the destination that were missing when this import
     /// created its parent, outermost first. A placement that fails removes
     /// those still empty; see [`prune_created_dirs`].
@@ -1830,18 +1916,20 @@ fn prepare_destination_reading<M>(
     let missing_dirs = missing_destination_dirs(parent);
     let disk = Disk::process();
     let created = disk.create_dir_blocking(parent, Parents::Create);
-    created.map_err(io::Error::from).map_err(|e| {
-        import_io_error(
-            &e,
-            format!(
-                "failed to create destination directory {}: {}",
-                parent.display(),
-                e
-            ),
-        )
+    created.map_err(|error| {
+        let message = format!("failed to create destination directory: {error}");
+        // A title folder still a link stays so until a scan converts it,
+        // and keeps its own reason so the import waits for that.
+        if error.reason() == disk::reason::DISK_LINK_NOT_FOLLOWED {
+            return AppError::RepositoryFailed {
+                message,
+                reason: disk::reason::DISK_LINK_NOT_FOLLOWED,
+            };
+        }
+        import_io_error(&io::Error::from(error), message)
     })?;
-    let canonical = disk.canonicalize_blocking(parent).map_err(io::Error::from);
-    let approved_parent_canonical = canonical.map_err(|e| {
+    let approved = disk.approve_folder_blocking(parent);
+    let approved_parent = approved.map_err(io::Error::from).map_err(|e| {
         import_io_error(
             &e,
             format!(
@@ -1851,12 +1939,9 @@ fn prepare_destination_reading<M>(
             ),
         )
     })?;
-    let approved_parent_fingerprint = directory_fingerprint_from_path(parent)?;
     let destination_guard = ImportDestinationGuard {
         requested_path: dest.to_path_buf(),
-        parent_path: parent.to_path_buf(),
-        approved_parent_canonical,
-        approved_parent_fingerprint,
+        approved_parent,
         created_dirs: missing_dirs.clone(),
     };
 
@@ -1868,10 +1953,27 @@ fn prepare_destination_reading<M>(
     Ok((source_fingerprint, source_mark, size, destination_guard))
 }
 
+/// What the destination folder's own numbers say after it was approved.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ParentIdentity {
+    /// The folder reports the device and file numbers it was approved with.
+    Same,
+    /// The folder's path still resolves to the approved place, but it
+    /// reports other numbers. A union or FUSE mount (an Unraid user share,
+    /// mergerfs, sshfs) renumbers a folder while an import copies into it,
+    /// so the numbers alone do not say the folder was replaced. Before a
+    /// placement the path is what the import was asked to write to; after
+    /// one, the placed file is proven through the path instead.
+    Renumbered,
+}
+
+/// Holds the destination folder to what was approved: its path must still
+/// resolve to the same place. Whether its own numbers moved is handed back
+/// for the caller that has placed something to prove it through the path.
 fn validate_import_destination_parent(
     guard: &ImportDestinationGuard,
     returned_dest: &Path,
-) -> AppResult<()> {
+) -> AppResult<ParentIdentity> {
     if returned_dest != guard.requested_path {
         return Err(AppError::Repository(format!(
             "import destination changed during placement: expected {} got {}",
@@ -1880,34 +1982,35 @@ fn validate_import_destination_parent(
         )));
     }
 
-    let canonical = Disk::process().canonicalize_blocking(&guard.parent_path);
-    let current_parent_canonical = canonical.map_err(io::Error::from).map_err(|e| {
+    let parent = guard.approved_parent.path();
+    let standing = Disk::process().approved_folder_standing_blocking(&guard.approved_parent);
+    let standing = standing.map_err(io::Error::from).map_err(|e| {
         import_io_error(
             &e,
             format!(
                 "failed to re-check destination directory {}: {}",
-                guard.parent_path.display(),
+                parent.display(),
                 e
             ),
         )
     })?;
-    if current_parent_canonical != guard.approved_parent_canonical {
-        return Err(AppError::Repository(format!(
+    match standing {
+        disk::FolderStanding::Same => Ok(ParentIdentity::Same),
+        disk::FolderStanding::Renumbered => Ok(ParentIdentity::Renumbered),
+        disk::FolderStanding::Elsewhere { resolved } => Err(AppError::Repository(format!(
             "import destination parent changed during placement: {} resolved to {} before import and {} after import",
-            guard.parent_path.display(),
-            guard.approved_parent_canonical.display(),
-            current_parent_canonical.display()
-        )));
+            parent.display(),
+            guard.approved_parent.resolved().display(),
+            resolved.display()
+        ))),
     }
-    let current_parent_fingerprint = directory_fingerprint_from_path(&guard.parent_path)?;
-    if current_parent_fingerprint != guard.approved_parent_fingerprint {
-        return Err(AppError::Repository(format!(
-            "import destination parent changed during placement: {}",
-            guard.parent_path.display()
-        )));
-    }
+}
 
-    Ok(())
+fn destination_parent_changed(guard: &ImportDestinationGuard) -> AppError {
+    AppError::Repository(format!(
+        "import destination parent changed during placement: {}",
+        guard.approved_parent.path().display()
+    ))
 }
 
 fn ensure_import_destination_absent(dest: &Path) -> AppResult<()> {
@@ -2019,7 +2122,9 @@ fn validate_import_destination_guard(
     guard: &ImportDestinationGuard,
     returned_dest: &Path,
 ) -> AppResult<()> {
-    validate_import_destination_parent(guard, returned_dest)?;
+    if validate_import_destination_parent(guard, returned_dest)? == ParentIdentity::Renumbered {
+        return Err(destination_parent_changed(guard));
+    }
     validate_import_destination_file(guard)
 }
 
@@ -2029,7 +2134,32 @@ fn validate_import_destination_guard_after_placement(
     returned_dest: &Path,
     landed: Landed<'_>,
 ) -> AppResult<()> {
-    validate_import_destination_parent(guard, returned_dest)?;
+    if validate_import_destination_parent(guard, returned_dest)? == ParentIdentity::Renumbered {
+        // Nothing is taken back here: when the name does not hold what was
+        // placed, the placed file is wherever the folder went, and what the
+        // name holds now is not this import's.
+        // The name, read through its path, is held to what was placed there
+        // by the disk service: its numbers, or else its content at the
+        // operator's depth. A placement that kept no mark holds nothing.
+        let holds = landed.mark().is_some_and(|placed| {
+            Disk::process()
+                .still_holds_blocking(
+                    returned_dest,
+                    placed,
+                    &landed.dest_witness(source),
+                    disk_depth(landed.depth()),
+                )
+                .holds()
+        });
+        if !holds {
+            return Err(destination_parent_changed(guard));
+        }
+        tracing::info!(
+            parent = %guard.approved_parent.path().display(),
+            dest = %returned_dest.display(),
+            "the destination folder reports other device or file numbers than before the import; the placed file was proven through its path"
+        );
+    }
     validate_import_destination_file(guard)
         .map_err(|error| took_back(error, source, returned_dest, landed))
 }
@@ -2268,6 +2398,10 @@ fn copy_regular_source_to_destination(
         carry_permissions: false,
         bad_handle_pauses: &IMPORT_COPY_RETRY_PAUSES,
         chunk_bytes: IMPORT_COPY_BUFFER_BYTES,
+        depth: match depth {
+            VerificationDepth::Quick => disk::Depth::Quick,
+            VerificationDepth::Full => disk::Depth::Full,
+        },
     };
     let copied = Disk::process()
         .copy_staged_blocking(source, dest, &landing, &watch)
@@ -2358,7 +2492,21 @@ fn copy_regular_source_to_destination(
             ));
         }
     };
-    ensure_same_source(source, source_fingerprint)?;
+    // A source whose read changed since the copy started is held to the
+    // bytes the copy streamed from it, at the operator's depth; a source
+    // that holds them goes on, whatever its file number now reads.
+    source_holds_what_landed(
+        source,
+        source_fingerprint,
+        dest,
+        Landed::Copy {
+            placed: landed.as_ref(),
+            source: source_mark,
+            depth,
+            copied: &copied_hashes,
+            streamed: &streamed,
+        },
+    )?;
 
     if dest_fingerprint.len != size {
         return Err(took_back(
@@ -2466,8 +2614,8 @@ enum Landed<'a> {
         streamed: &'a disk::ContentSample,
     },
     /// A second name of the source's own file, marked as the source was
-    /// read before the link.
-    HardLink(&'a Mark),
+    /// read before the link, and the operator's verification depth.
+    HardLink(&'a Mark, VerificationDepth),
     /// The link this import made, as it was read once made.
     Link(&'a Mark),
 }
@@ -2476,7 +2624,31 @@ impl<'a> Landed<'a> {
     fn mark(self) -> Option<&'a Mark> {
         match self {
             Self::Copy { placed, .. } => placed,
-            Self::HardLink(mark) | Self::Link(mark) => Some(mark),
+            Self::HardLink(mark, _) | Self::Link(mark) => Some(mark),
+        }
+    }
+
+    /// What the destination name is held to by content: a copy's to the
+    /// bytes it streamed, a link's or hard link's to the source it shares.
+    fn dest_witness(self, source: &Path) -> Witness {
+        match self {
+            Self::Copy {
+                copied, streamed, ..
+            } => Witness::Streamed {
+                hashes: copied.clone(),
+                sample: streamed.clone(),
+            },
+            Self::HardLink(..) | Self::Link(_) => Witness::File(source.to_path_buf()),
+        }
+    }
+
+    /// The depth what was placed is held to by content: the operator's for
+    /// a copy or a hard link. A link holds no data, and its name is held to
+    /// the source it resolves to at quick depth.
+    fn depth(self) -> VerificationDepth {
+        match self {
+            Self::Copy { depth, .. } | Self::HardLink(_, depth) => depth,
+            Self::Link(_) => VerificationDepth::Quick,
         }
     }
 }
@@ -2517,29 +2689,31 @@ enum TakeBack {
 
 /// Removes what an import placed at `dest` after a check on it failed.
 ///
-/// The source is read first. While its name is gone, or holds another file
-/// than the one a copy read or a hard link shares, the destination may be
-/// the last copy of the data and is kept. A copy is removed only while the
-/// source reads and is still the file the copy was read from, so a copy
-/// whose source does not read is kept at its final name too. A hard link
-/// whose source does not read is kept, since it is the source's own file; a
-/// link, which holds no data, is taken back.
+/// The source is read first. While its name is gone, the destination may be
+/// the last copy of the data and is kept. A copy whose source does not read
+/// is kept too; a hard link whose source does not read is kept, since it is
+/// the source's own file; a link, which holds no data, is taken back.
 ///
-/// A copy is then removed only when a check at the operator's depth says the
-/// source still holds the bytes the copy streamed from it: on a volume that
-/// numbers no files, a look-alike of the source's length and times would pass
-/// the read of its name. The copy itself is never what the source is held
-/// to, so a damaged copy goes at every depth. At full depth the source is
-/// read whole and held to the streamed hashes; at quick depth a live sample
-/// of its head and tail is held to the sample taken of the streamed bytes,
-/// kept in memory only. A source that differs or does not read keeps the
-/// copy.
+/// The source must then still hold what was placed from it: numbers that
+/// say it is the file read before the placement settle it, and otherwise
+/// the content does, at the operator's depth: a copy's source is held to the
+/// bytes the copy streamed from it, a hard link's source to the file at
+/// `dest`. The copy itself is never what a copy's source is held to, so a
+/// damaged copy goes at every depth. A source that differs or does not read
+/// keeps the destination.
 ///
-/// Then the destination is removed only while its name still holds what
-/// `landed` marks. Anything else there, a name that does not read, or no
-/// mark, is kept. All on this failure path: two reads of the names; for a
-/// copy, one open of the source, read whole at full depth and sampled
-/// otherwise.
+/// Then the destination is removed only while its name still holds what was
+/// placed there, told the same way: its numbers, or else its content, a
+/// copy's to the streamed bytes and a link's or hard link's to the source. A
+/// copy whose content differs from what it streamed, a damaged one, is still
+/// the copy where its numbers say it is the file that landed, written since
+/// or not, or where it still fits the record of the file as it landed.
+/// Anything else there, a name that does not read, or no mark, is kept.
+///
+/// All on this failure path: one read of each name; where the numbers of a
+/// name do not say, one open of it (and of the file it is held to), read
+/// whole at full depth and sampled otherwise; for a damaged copy, one more
+/// read of its name.
 fn take_back_placed(source: &Path, dest: &Path, landed: Landed<'_>) -> TakeBack {
     let Some(placed) = landed.mark() else {
         tracing::warn!(
@@ -2547,13 +2721,6 @@ fn take_back_placed(source: &Path, dest: &Path, landed: Landed<'_>) -> TakeBack 
             "what the import placed carries no mark to tell it by; it is kept"
         );
         return TakeBack::Kept;
-    };
-    // What the source name must still hold for the destination to be only a
-    // copy; a link import placed no data of its own.
-    let held = match landed {
-        Landed::Copy { source, .. } => Some(source),
-        Landed::HardLink(mark) => Some(mark),
-        Landed::Link(_) => None,
     };
     let source_gone = || {
         tracing::warn!(
@@ -2563,11 +2730,10 @@ fn take_back_placed(source: &Path, dest: &Path, landed: Landed<'_>) -> TakeBack 
         );
         TakeBack::KeptForSource
     };
-    match Disk::process().fingerprint_blocking(source) {
-        Ok(now) if held.is_some_and(|held| !held.still_marks(&now)) => return source_gone(),
-        Ok(_) => {}
+    let source_now = match Disk::process().fingerprint_blocking(source) {
+        Ok(now) => Some(now),
         Err(PathReading::Missing { .. }) => return source_gone(),
-        Err(_) if matches!(landed, Landed::HardLink(_)) => {
+        Err(_) if matches!(landed, Landed::HardLink(..)) => {
             tracing::warn!(
                 source = %source.display(),
                 dest = %dest.display(),
@@ -2583,43 +2749,54 @@ fn take_back_placed(source: &Path, dest: &Path, landed: Landed<'_>) -> TakeBack 
             );
             return TakeBack::KeptSourceUnread;
         }
-        Err(_) => {}
-    }
-    if let Landed::Copy {
-        depth,
-        copied,
-        streamed,
-        ..
-    } = landed
-    {
-        let depth = match depth {
-            VerificationDepth::Quick => disk::Depth::Quick,
-            VerificationDepth::Full => disk::Depth::Full,
-        };
-        match Disk::process().check_copy_source_blocking(source, copied, streamed, depth) {
-            disk::Check::Same => {}
-            disk::Check::Differs | disk::Check::Changed => {
-                tracing::warn!(
-                    source = %source.display(),
-                    dest = %dest.display(),
-                    "the source no longer holds what the copy streamed from it, so the copy may be the only one; it is kept"
-                );
-                return TakeBack::KeptUnproven;
-            }
-            disk::Check::Unread(said) => {
+        Err(_) => None,
+    };
+    let depth = disk_depth(landed.depth());
+    // What the source name must still hold for the destination to be only a
+    // copy; a link import placed no data of its own.
+    let source_witness = match landed {
+        Landed::Copy {
+            source,
+            copied,
+            streamed,
+            ..
+        } => Some((
+            source,
+            Witness::Streamed {
+                hashes: copied.clone(),
+                sample: streamed.clone(),
+            },
+        )),
+        Landed::HardLink(mark, _) => Some((mark, Witness::File(dest.to_path_buf()))),
+        Landed::Link(_) => None,
+    };
+    if let (Some((held, witness)), Some(now)) = (source_witness, source_now.as_ref()) {
+        match Disk::process().still_holds_read_blocking(source, held, now, &witness, depth) {
+            Holding::Numbered | Holding::Verified => {}
+            Holding::Differs => return source_gone(),
+            Holding::Unsettled(said) => {
                 tracing::warn!(
                     source = %source.display(),
                     dest = %dest.display(),
                     error = %said,
-                    "the source could not be checked against what the copy streamed from it, so the copy may be the only one; it is kept"
+                    "the source could not be shown to hold what the import placed from it, so the destination may be the only copy; it is kept"
                 );
                 return TakeBack::KeptUnproven;
             }
         }
     }
-    let still_placed = Disk::process()
-        .fingerprint_blocking(dest)
-        .is_ok_and(|now| placed.still_marks(&now));
+    // A copy that failed its check holds other bytes than it streamed, and
+    // has no second file to be held to: its name is held to the record of
+    // the file as it landed instead.
+    let holding =
+        Disk::process().still_holds_blocking(dest, placed, &landed.dest_witness(source), depth);
+    let still_placed = holding.holds()
+        || (matches!(landed, Landed::Copy { .. })
+            && holding == Holding::Differs
+            && Disk::process().fingerprint_blocking(dest).is_ok_and(|now| {
+                placed.same_regular_file(&now) == Sameness::Same
+                    || Disk::process().read_fits_record(&now, &placed.to_stored())
+            }));
     if still_placed {
         match Disk::process().remove_blocking(dest, Remove::File) {
             Ok(_) => TakeBack::Removed,
@@ -2734,6 +2911,9 @@ struct AdoptedSourceCleanup {
     source_mark: Mark,
     dest: PathBuf,
     adopted: Mark,
+    /// The operator's depth, for the content check of a destination whose
+    /// numbers moved since it was adopted.
+    depth: disk::Depth,
 }
 
 impl SourceCleanup {
@@ -2749,15 +2929,17 @@ impl SourceCleanup {
                     source_mark,
                     dest,
                     adopted,
+                    depth,
                 } = cleanup.as_ref();
                 aside_removal_result(
                     source,
                     dest,
-                    Disk::process().remove_source_beside_blocking(
+                    Disk::process().remove_source_beside_checked_blocking(
                         source,
                         source_mark,
                         dest,
                         adopted,
+                        *depth,
                     ),
                 )
             }
@@ -2776,12 +2958,19 @@ impl SourceCleanup {
                     source_mark,
                     dest,
                     adopted,
+                    depth,
                 } = *cleanup;
                 let removal = tokio::spawn({
                     let (source, dest) = (source.clone(), dest.clone());
                     async move {
                         Disk::process()
-                            .remove_source_beside(&source, &source_mark, &dest, &adopted)
+                            .remove_source_beside_checked(
+                                &source,
+                                &source_mark,
+                                &dest,
+                                &adopted,
+                                depth,
+                            )
                             .await
                     }
                 })
@@ -2833,10 +3022,7 @@ fn prove_import_source_cleanup_blocking(
     // so there is nothing left to remove. Reads are added only on that
     // failure path: the set-aside name, and a rename and read again when a
     // file was put back.
-    let (source_fingerprint, source_mark) = match read_import_source_at_start(
-        &guard.source_path,
-        read_source,
-    ) {
+    let (_, source_mark) = match read_import_source_at_start(&guard.source_path, read_source) {
         Ok(read) => read,
         Err(error)
             if error.reason()
@@ -2859,21 +3045,15 @@ fn prove_import_source_cleanup_blocking(
             )));
         }
     };
-    if source_identity_from_fingerprint(&source_fingerprint) != guard.source_identity {
-        return Err(AppError::Repository(format!(
-            "import source cleanup failed because source changed: {}",
-            guard.source_path.display()
-        )));
-    }
+    // Neither the source's numbers nor its length or times decide: the
+    // content check below is the proof that the source holds what the
+    // destination holds, so a source whose time alone moved still goes.
     // The two files are compared as they are now, at the import's depth:
     // their lengths and live head and tail at quick depth, both read whole at
     // full depth. Samples an earlier build stored in the guard are not used.
     // Probes: one open and two stats of the handle for each file, then its
     // two sampled windows, or the whole of it at full depth.
-    let depth = match guard.depth.unwrap_or(VerificationDepth::Quick) {
-        VerificationDepth::Quick => disk::Depth::Quick,
-        VerificationDepth::Full => disk::Depth::Full,
-    };
+    let depth = disk_depth(guard.depth.unwrap_or(VerificationDepth::Quick));
     match Disk::process().check_blocking(&guard.source_path, &final_dest_path, depth) {
         disk::Check::Same => {}
         disk::Check::Differs => {
@@ -2903,6 +3083,7 @@ fn prove_import_source_cleanup_blocking(
             source_mark,
             &final_dest_path,
             stored,
+            depth,
             &options,
         );
     }
@@ -2926,13 +3107,14 @@ fn prove_import_source_cleanup_blocking(
 
 /// A move's source to remove beside a destination that was already there
 /// and was adopted, once the filesystem shows the two are separate entries.
-/// See [`Disk::remove_source_beside`]. `source_mark` is the read of the
+/// See [`Disk::remove_source_beside_checked`]. `source_mark` is the read of the
 /// source just proved current.
 fn beside_adopted_destination(
     source: &Path,
     source_mark: Mark,
     dest: &Path,
     stored: &str,
+    depth: disk::Depth,
     options: &ImportFileOptions,
 ) -> AppResult<SourceCleanup> {
     let Some(adopted) = Mark::from_stored(stored) else {
@@ -2953,6 +3135,7 @@ fn beside_adopted_destination(
         source_mark,
         dest: dest.to_path_buf(),
         adopted,
+        depth,
     };
     Ok(SourceCleanup::BesideAdopted(Box::new(cleanup)))
 }
@@ -3066,8 +3249,14 @@ struct PreparedImportPlacement {
     /// holds the source to it instead of reading the source's handle again.
     #[serde(default)]
     source_mark: Option<String>,
+    /// The content sample the post-download gate recorded of the source,
+    /// when it recorded one: what a source whose numbers moved before it
+    /// is linked is held to.
+    #[serde(default)]
+    gate_proof: Option<ImportContentProof>,
 }
 
+#[allow(clippy::large_enum_variant)]
 enum FastPlacementResult {
     Finished(ImportFileResult),
     CopyRequired {
@@ -3095,6 +3284,7 @@ fn prepare_import_placement_blocking(
     let (source_fingerprint, size, destination_guard) =
         prepare_import_destination(&source, &dest, &permissions)?;
     ensure_expected_source_snapshot(&source, &source_fingerprint, expected_source.as_ref())?;
+    let gate_proof = expected_source.map(|snapshot| snapshot.proof);
     let volume_key = destination_volume_key(&destination_guard);
     Ok(PreparedImportPlacement {
         source,
@@ -3112,6 +3302,7 @@ fn prepare_import_placement_blocking(
         archive_workspace_source: false,
         hard_link_identity_unverifiable: false,
         source_mark: None,
+        gate_proof,
     })
 }
 
@@ -3130,15 +3321,8 @@ fn copy_lane(volume_key: &str) -> Mark {
 
 /// The key the disk service writes for the volume the approved destination
 /// folder resolved to, from the number its fingerprint already holds.
-#[cfg_attr(not(any(unix, windows)), allow(unused_variables))]
 fn destination_volume_key(guard: &ImportDestinationGuard) -> String {
-    #[cfg(unix)]
-    let number = guard.approved_parent_fingerprint.dev;
-    #[cfg(windows)]
-    let number = u64::from(guard.approved_parent_fingerprint.volume_serial_number);
-    #[cfg(not(any(unix, windows)))]
-    let number = 0;
-    Mark::on_volume(number).to_stored()
+    guard.approved_parent.volume().to_stored()
 }
 
 /// `landed` is what this import placed at the destination; see
@@ -3200,6 +3384,7 @@ fn try_fast_import_placement_blocking(
 fn try_fast_import_placement_in(
     mut prepared: PreparedImportPlacement,
 ) -> AppResult<FastPlacementResult> {
+    let link_depth = prepared.verification_depth;
     let source_mark = same_source_mark(&prepared.source, &prepared.source_fingerprint)?;
     validate_import_destination_parent(&prepared.destination_guard, &prepared.dest)?;
     if let Some(existing) = reconcile_existing_destination(
@@ -3256,6 +3441,8 @@ fn try_fast_import_placement_in(
             &prepared.dest,
             &prepared.source_fingerprint,
             &source_mark,
+            prepared.gate_proof.as_ref(),
+            prepared.verification_depth,
             &prepared.options,
         )?;
         #[cfg(test)]
@@ -3275,7 +3462,7 @@ fn try_fast_import_placement_in(
                     error,
                     &prepared.source,
                     &prepared.dest,
-                    Landed::HardLink(&source_mark),
+                    Landed::HardLink(&source_mark, link_depth),
                 ));
             }
             return Err(error);
@@ -3286,7 +3473,7 @@ fn try_fast_import_placement_in(
                     &prepared.destination_guard,
                     &prepared.source,
                     &prepared.dest,
-                    Landed::HardLink(&source_mark),
+                    Landed::HardLink(&source_mark, link_depth),
                 )?;
                 finalize_imported_regular_destination(
                     &prepared.dest,
@@ -3296,7 +3483,7 @@ fn try_fast_import_placement_in(
                 return finish_prepared_import(
                     prepared,
                     ImportStrategy::HardLink,
-                    Landed::HardLink(&source_mark),
+                    Landed::HardLink(&source_mark, link_depth),
                 )
                 .map(FastPlacementResult::Finished);
             }
@@ -3362,11 +3549,13 @@ fn rename_archive_workspace_output(prepared: &PreparedImportPlacement) -> AppRes
         stable_import_source_snapshot(&prepared.source, Some(&prepared.source_fingerprint))?;
     // Reserve the name so a file that appeared since the destination was
     // checked is never replaced by the rename.
+    // The reservation's mark, from its own handle: the name may already hold
+    // another file by the time it is read again.
     let reservation = match Disk::process().open_blocking(&prepared.dest, Open::create_new()) {
         Ok(file) => file
             .metadata()
             .ok()
-            .and_then(|metadata| fingerprint_from_metadata(&metadata).ok()),
+            .map(|metadata| name_mark(&prepared.dest, &metadata)),
         Err(error) => {
             tracing::debug!(
                 error = %error,
@@ -3379,8 +3568,10 @@ fn rename_archive_workspace_output(prepared: &PreparedImportPlacement) -> AppRes
         return release_archive_rename_reservation(prepared, reservation.as_ref(), &error);
     }
 
+    // A renumbered folder is settled by the content proof that follows,
+    // which reads the destination through its path.
     let placed = validate_import_destination_parent(&prepared.destination_guard, &prepared.dest)
-        .and_then(|()| {
+        .and_then(|_| {
             let fingerprint = fingerprint_import_source(&prepared.dest)?;
             if !matches!(fingerprint.kind, ImportSourceKind::Regular) {
                 return Err(AppError::Repository(format!(
@@ -3388,14 +3579,17 @@ fn rename_archive_workspace_output(prepared: &PreparedImportPlacement) -> AppRes
                     prepared.dest.display()
                 )));
             }
-            let destination = stable_import_source_snapshot(&prepared.dest, Some(&fingerprint))?;
-            if destination.proof != source.proof {
-                return Err(AppError::Repository(format!(
+            // The source's name is gone: the destination is held by the disk
+            // service to the sample recorded of the source before the rename,
+            // and then to its own first read.
+            let mismatch = || {
+                AppError::Repository(format!(
                     "renamed import destination content does not match the source: {}",
                     prepared.dest.display()
-                )));
-            }
-            Ok(())
+                ))
+            };
+            hold_to_recorded_sample(&prepared.dest, &source.proof, mismatch)?;
+            ensure_same_source(&prepared.dest, &fingerprint)
         });
     let Err(error) = placed else {
         log_imported_destination_ownership(&prepared.dest, &prepared.options);
@@ -3415,13 +3609,11 @@ fn rename_archive_workspace_output(prepared: &PreparedImportPlacement) -> AppRes
 /// Settles a rename that reported failure. The empty reservation is removed
 /// only while the source is provably still in place: a network filesystem can
 /// report failure for a rename that took effect, and the destination is then
-/// the only copy of the output.
-// disk-guard: the reservation is matched on its raw device and inode, which a
-// reading keeps opaque.
-#[allow(clippy::disallowed_methods)]
+/// the only copy of the output. Probes: the source's read, and one read of the
+/// destination name, links not followed.
 fn release_archive_rename_reservation(
     prepared: &PreparedImportPlacement,
-    reservation: Option<&FileFingerprint>,
+    reservation: Option<&Mark>,
     rename_error: &io::Error,
 ) -> AppResult<bool> {
     if let Err(source_error) = ensure_same_source(&prepared.source, &prepared.source_fingerprint) {
@@ -3431,9 +3623,10 @@ fn release_archive_rename_reservation(
             prepared.dest.display()
         )));
     }
-    match std::fs::symlink_metadata(&prepared.dest) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-        Ok(metadata) if is_unused_rename_reservation(&metadata, reservation) => {
+    let unused = is_unused_rename_reservation(&prepared.dest, reservation);
+    match unused {
+        None => {}
+        Some(true) => {
             if let Err(error) = Disk::process().remove_blocking(&prepared.dest, Remove::File) {
                 return Err(AppError::Repository(format!(
                     "failed to release destination reservation {}: {}",
@@ -3442,7 +3635,7 @@ fn release_archive_rename_reservation(
                 )));
             }
         }
-        _ => {
+        Some(false) => {
             return Err(AppError::ManualReconciliationRequired(format!(
                 "destination {} changed while archive output was being renamed into it; nothing was removed",
                 prepared.dest.display()
@@ -3456,15 +3649,32 @@ fn release_archive_rename_reservation(
     Ok(false)
 }
 
-/// The destination is still the empty file the rename lane reserved.
-fn is_unused_rename_reservation(
-    metadata: &std::fs::Metadata,
-    reservation: Option<&FileFingerprint>,
-) -> bool {
-    fingerprint_from_metadata(metadata).is_ok_and(|current| {
-        current.len == 0
-            && reservation.is_none_or(|reserved| same_file_identity(&current, reserved))
-    })
+/// Whether `dest` is still the empty regular file the rename lane reserved,
+/// as the disk service tells a read of the name from the mark it was reserved
+/// with: its numbers, or, where the volume numbered it anew, the record of
+/// the reservation, its length and time. A reservation that kept no mark is
+/// any empty file there. `None` when the name is gone. Probes: one read of
+/// the name, and one more only where it is not the reservation, to tell a
+/// name that is gone.
+fn is_unused_rename_reservation(dest: &Path, reservation: Option<&Mark>) -> Option<bool> {
+    let disk = Disk::process();
+    let now = disk
+        .fingerprint_blocking(dest)
+        .ok()
+        .filter(|now| match reservation {
+            Some(reserved) => {
+                reserved.numbers_say_one_file(now)
+                    || disk.read_fits_record(now, &reserved.to_stored())
+            }
+            None => true,
+        });
+    if now.is_some_and(|now| now.kind() == Some(EntryKind::File) && now.is_len(0)) {
+        return Some(true);
+    }
+    match disk.uncached_blocking(dest).exists() {
+        Some(false) => None,
+        _ => Some(false),
+    }
 }
 
 /// An empty file at a library name that was last written less than this long
@@ -3602,17 +3812,17 @@ fn reconcile_existing_destination(
     // Probes: one open of each file and two stats of its handle; at full
     // depth each is read whole. The source's length is the one just
     // read, so a destination of the same content is of `size` bytes.
-    let check_depth = match depth {
-        VerificationDepth::Quick => disk::Depth::Quick,
-        VerificationDepth::Full => disk::Depth::Full,
-    };
-    match Disk::process().check_blocking(source, dest, check_depth) {
+    match Disk::process().check_blocking(source, dest, disk_depth(depth)) {
         disk::Check::Same => {}
         disk::Check::Differs => {
-            return Err(AppError::ManualReconciliationRequired(format!(
-                "import destination appeared with different content: {}",
-                dest.display()
-            )));
+            return Err(AppError::ManualReconciliationRefused {
+                message: format!(
+                    "import destination appeared with different content: {}",
+                    dest.display()
+                ),
+                reason: scryer_application::error_reasons::import::DESTINATION_CONTENT_DIFFERS,
+                facts: Vec::new(),
+            });
         }
         disk::Check::Changed => {
             return Err(adoption_unread(
@@ -3641,15 +3851,19 @@ fn reconcile_existing_destination(
     let source_mark = Disk::process()
         .fingerprint_blocking(source)
         .map_err(|_| import_destination_alias_unknown(source, dest, "the source did not read"))?;
-    let needs_set_aside =
-        Disk::process().adoption_needs_set_aside(source, &source_mark, dest, &existing);
-    let library_file_unsettled = needs_set_aside && !source_cleanup_required;
-    if needs_set_aside && source_cleanup_required {
-        match Disk::process().tell_apart_by_set_aside_blocking(
+    // Numbers that say one file, which the cheap look above found under a
+    // separate name, are a second name of the source's file: settled with no
+    // set-aside. Numbers that differ never show two entries apart, so any
+    // other matched pair is told apart this way.
+    let one_file = source_mark.numbers_say_one_file(&existing);
+    let library_file_unsettled = !one_file && !source_cleanup_required;
+    if source_cleanup_required && !one_file {
+        match Disk::process().tell_apart_by_set_aside_checked_blocking(
             source,
             &source_mark,
             dest,
             &existing,
+            disk_depth(depth),
         ) {
             AsideRemoval::Apart => {}
             AsideRemoval::SameEntry => {
@@ -3701,7 +3915,7 @@ fn reconcile_existing_destination(
 /// more, on this failure only.
 fn adoption_unread(source: &Path, dest: &Path, said: &str) -> AppError {
     for (path, which) in [(source, "source"), (dest, "destination")] {
-        if let Err(error) = import_content_proof(path) {
+        if let Err(error) = recorded_content_proof(path) {
             return import_error_context(
                 &error,
                 format!(
@@ -3891,6 +4105,8 @@ fn import_hardlink_or_copy_blocking(
                 &dest,
                 &source_fingerprint,
                 &source_mark,
+                expected_source.as_ref().map(|snapshot| &snapshot.proof),
+                verification_depth,
                 &options,
             )?;
             #[cfg(test)]
@@ -3912,7 +4128,7 @@ fn import_hardlink_or_copy_blocking(
                         error,
                         &source,
                         &dest,
-                        Landed::HardLink(&source_mark),
+                        Landed::HardLink(&source_mark, verification_depth),
                     ));
                 }
                 return Err(error);
@@ -3923,7 +4139,7 @@ fn import_hardlink_or_copy_blocking(
                         &destination_guard,
                         &source,
                         &dest,
-                        Landed::HardLink(&source_mark),
+                        Landed::HardLink(&source_mark, verification_depth),
                     )?;
                     if file_permission_metadata_changes(&permissions) {
                         tracing::info!(
@@ -3940,7 +4156,7 @@ fn import_hardlink_or_copy_blocking(
                         &source_fingerprint,
                         size,
                         verification_depth,
-                        Landed::HardLink(&source_mark),
+                        Landed::HardLink(&source_mark, verification_depth),
                     )?;
                     return Ok(ImportFileResult {
                         strategy: ImportStrategy::HardLink,
@@ -4121,7 +4337,7 @@ fn import_file_blocking_at_depth(
     }
 }
 
-const IMPORT_FILE_WORKER_PROTOCOL_VERSION: u16 = 5;
+const IMPORT_FILE_WORKER_PROTOCOL_VERSION: u16 = 6;
 static IMPORT_FILE_WORKER_NONCE: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -4139,6 +4355,10 @@ enum ImportFileWorkerRequest {
         nonce: u64,
         source: PathBuf,
         library_path: PathBuf,
+        /// The operator's verification depth for the content check; a
+        /// request without one checks at quick depth.
+        #[serde(default)]
+        depth: Option<VerificationDepth>,
     },
     Prepare {
         version: u16,
@@ -4484,6 +4704,7 @@ pub fn run_import_file_worker() -> i32 {
         ImportFileWorkerRequest::IsSource {
             source,
             library_path,
+            depth,
             ..
         } => {
             let _ = write_import_worker_event(
@@ -4493,15 +4714,19 @@ pub fn run_import_file_worker() -> i32 {
                     stage: "is_source".to_string(),
                 },
             );
-            scryer_application::library_file_is_import_source_blocking(&source, &library_path)
+            scryer_application::library_file_is_import_source_blocking(
+                &source,
+                &library_path,
+                depth.unwrap_or(VerificationDepth::Quick),
+            )
+            .map_err(ImportFileWorkerError::from)
+            .and_then(|is_source| {
+                write_import_worker_event(
+                    &output,
+                    &ImportFileWorkerEvent::IsSourceFinished { nonce, is_source },
+                )
                 .map_err(ImportFileWorkerError::from)
-                .and_then(|is_source| {
-                    write_import_worker_event(
-                        &output,
-                        &ImportFileWorkerEvent::IsSourceFinished { nonce, is_source },
-                    )
-                    .map_err(ImportFileWorkerError::from)
-                })
+            })
         }
         ImportFileWorkerRequest::Cleanup {
             guard,
@@ -5014,6 +5239,7 @@ impl FileImporter for FsFileImporter {
         &self,
         source: &Path,
         library_path: &Path,
+        depth: VerificationDepth,
     ) -> AppResult<bool> {
         // The set-aside test moves the source for a moment: no placement,
         // snapshot or cleanup of it runs meanwhile. With a worker executable
@@ -5027,6 +5253,7 @@ impl FileImporter for FsFileImporter {
                 nonce,
                 source: source.to_path_buf(),
                 library_path: library_path.to_path_buf(),
+                depth: Some(depth),
             };
             let mut session = spawn_import_file_worker(executable, &request).await?;
             loop {
@@ -5049,7 +5276,11 @@ impl FileImporter for FsFileImporter {
         }
         let (source, library_path) = (source.to_path_buf(), library_path.to_path_buf());
         tokio::task::spawn_blocking(move || {
-            scryer_application::library_file_is_import_source_blocking(&source, &library_path)
+            scryer_application::library_file_is_import_source_blocking(
+                &source,
+                &library_path,
+                depth,
+            )
         })
         .await
         .map_err(|error| AppError::Repository(format!("library file check failed: {error}")))?
@@ -5059,6 +5290,7 @@ impl FileImporter for FsFileImporter {
         &self,
         source: &Path,
         library_path: &Path,
+        depth: VerificationDepth,
     ) -> AppResult<scryer_application::LibraryFileSameness> {
         // Reads only, but a source an earlier check set aside is put back
         // first, so no placement, snapshot or cleanup of it runs meanwhile.
@@ -5068,6 +5300,7 @@ impl FileImporter for FsFileImporter {
             scryer_application::library_file_sameness_without_set_aside_blocking(
                 &source,
                 &library_path,
+                depth,
             )
         })
         .await
@@ -6245,6 +6478,78 @@ mod tests {
         assert!(!logs.contains("WARN"), "{logs}");
     }
 
+    /// A source swapped, before it is hard linked, for a look-alike of the
+    /// same length and modification time but other bytes no longer holds the
+    /// sample the gate took of it: nothing is linked and both files are left
+    /// as they are. A source the volume numbered anew with the same bytes, at
+    /// another time, still holds that sample and is linked.
+    #[test]
+    fn a_hard_link_source_swapped_after_the_gate_is_held_to_the_gate_sample() {
+        let swap_in = |source: &Path, bytes: &[u8], modified: SystemTime| {
+            let twin = source.with_extension("swap");
+            std::fs::write(&twin, bytes).expect("write twin");
+            std::fs::File::options()
+                .write(true)
+                .open(&twin)
+                .and_then(|file| file.set_modified(modified))
+                .expect("set the twin's time");
+            std::fs::rename(&twin, source).expect("swap the twin in");
+        };
+        for look_alike in [true, false] {
+            let temp = tempfile::tempdir().expect("tempdir");
+            if !hard_links_supported(temp.path()) {
+                return;
+            }
+            let source = temp.path().join("sample-source.mkv");
+            let dest = temp.path().join("Sample.Title.mkv");
+            let neighbour = temp.path().join("Sample.Other.mkv");
+            std::fs::write(&source, b"synthetic video bytes").expect("write source");
+            std::fs::write(&neighbour, b"unrelated").expect("write neighbour");
+            let gate = recorded_content_proof(&source).expect("gate sample");
+            let (fingerprint, seen) = read_import_source_marked(&source).expect("read source");
+            let modified = std::fs::metadata(&source)
+                .and_then(|metadata| metadata.modified())
+                .expect("time");
+            if look_alike {
+                swap_in(&source, b"other synthetic bytes", modified);
+            } else {
+                swap_in(
+                    &source,
+                    b"synthetic video bytes",
+                    modified + Duration::from_secs(90),
+                );
+            }
+            let source_bytes = std::fs::read(&source).expect("source");
+
+            let linked = hard_link_import_source(
+                &source,
+                &dest,
+                &fingerprint,
+                &seen,
+                Some(&gate),
+                VerificationDepth::Quick,
+                &ImportFileOptions::default(),
+            );
+
+            if look_alike {
+                let error = linked.err().expect("a swapped source is not linked");
+                assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+                assert!(!dest.exists(), "nothing is linked");
+            } else {
+                assert!(
+                    matches!(linked, Ok(ImportLink::Proven)),
+                    "a renumbered source with its bytes is linked"
+                );
+                assert_eq!(
+                    std::fs::read(&dest).expect("dest"),
+                    b"synthetic video bytes"
+                );
+            }
+            assert_eq!(std::fs::read(&source).expect("source"), source_bytes);
+            assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
+        }
+    }
+
     #[test]
     fn a_volume_with_unverifiable_link_identity_skips_the_hard_link() {
         let temp = tempfile::tempdir().expect("tempdir");
@@ -6610,6 +6915,46 @@ mod tests {
         );
     }
 
+    /// A reservation the volume numbered anew, still empty and of its time,
+    /// is still the reservation: releasing it raises no reconciliation. One
+    /// another writer filled is not.
+    #[test]
+    fn a_renumbered_empty_reservation_is_still_the_reservation() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let dest = temp.path().join("Sample.Title.mkv");
+        std::fs::write(&dest, b"").expect("reserve");
+        let reserved = Disk::process()
+            .fingerprint_blocking(&dest)
+            .expect("read reservation");
+        let modified = std::fs::metadata(&dest)
+            .and_then(|metadata| metadata.modified())
+            .expect("time");
+        let twin = temp.path().join("reservation.twin");
+        std::fs::write(&twin, b"").expect("write twin");
+        std::fs::File::options()
+            .write(true)
+            .open(&twin)
+            .and_then(|file| file.set_modified(modified))
+            .expect("set the twin's time");
+        std::fs::rename(&twin, &dest).expect("renumber the reservation");
+        assert!(
+            !reserved.numbers_say_one_file(&Disk::process().fingerprint_blocking(&dest).unwrap()),
+            "the volume gave the reservation new numbers"
+        );
+
+        assert_eq!(
+            is_unused_rename_reservation(&dest, Some(&reserved)),
+            Some(true)
+        );
+
+        std::fs::write(&dest, b"another writer").expect("fill");
+        assert_eq!(
+            is_unused_rename_reservation(&dest, Some(&reserved)),
+            Some(false)
+        );
+        assert_eq!(std::fs::read(&dest).expect("dest"), b"another writer");
+    }
+
     #[derive(Clone)]
     struct SharedLogWriter {
         buffer: Arc<Mutex<Vec<u8>>>,
@@ -6805,6 +7150,105 @@ mod tests {
 
         validate_import_destination_guard(&guard, &dest)
             .expect("normal child creation should not change parent identity");
+    }
+
+    /// A destination folder that reports other numbers after the placement,
+    /// as a union or FUSE mount does while a copy runs, with the placed file
+    /// still at its name: the import stands.
+    #[test]
+    fn destination_guard_after_placement_accepts_a_renumbered_parent_holding_the_placed_file() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let source = dir.path().join("source.mkv");
+        std::fs::write(&source, b"fake video bytes").expect("write source");
+        let parent = dir.path().join("library");
+        let dest = parent.join("Imported.Movie.mkv");
+        let (_source_fingerprint, _size, guard) =
+            prepare_import_destination(&source, &dest, &ImportFilePermissions::default())
+                .expect("prepare destination");
+
+        std::fs::write(&dest, b"fake video bytes").expect("write placed destination");
+        let source_mark = Disk::process()
+            .fingerprint_blocking(&source)
+            .expect("source mark");
+        let placed = Disk::process().fingerprint_blocking(&dest).ok();
+        // The folder gets new numbers; the placed file itself moves with its
+        // name, so its mark still reads back through the path.
+        let renumbered = dir.path().join("library-renumbered");
+        std::fs::create_dir_all(&renumbered).expect("create renumbered parent");
+        std::fs::rename(&dest, renumbered.join("Imported.Movie.mkv")).expect("carry placed file");
+        std::fs::remove_dir(&parent).expect("remove approved parent");
+        std::fs::rename(&renumbered, &parent).expect("renumber parent");
+        assert_eq!(
+            validate_import_destination_parent(&guard, &dest).expect("parent check"),
+            ParentIdentity::Renumbered
+        );
+
+        validate_import_destination_guard_after_placement(
+            &guard,
+            &source,
+            &dest,
+            Landed::Copy {
+                placed: placed.as_ref(),
+                source: &source_mark,
+                depth: VerificationDepth::Quick,
+                copied: &content_of(&source),
+                streamed: &sample_of_file(&source),
+            },
+        )
+        .expect("a renumbered parent that still holds the placed file is accepted");
+        assert_eq!(
+            std::fs::read(&dest).expect("read destination"),
+            b"fake video bytes"
+        );
+    }
+
+    /// The mount renumbers the placed file as well, so its mark does not read
+    /// back: the destination is held to the bytes the copy streamed, at both
+    /// depths.
+    #[test]
+    fn destination_guard_after_placement_proves_a_renumbered_copy_by_its_content() {
+        for depth in [VerificationDepth::Quick, VerificationDepth::Full] {
+            let dir = tempfile::tempdir().expect("tempdir");
+            let source = dir.path().join("source.mkv");
+            std::fs::write(&source, b"fake video bytes").expect("write source");
+            let parent = dir.path().join("library");
+            let dest = parent.join("Imported.Movie.mkv");
+            let (_source_fingerprint, _size, guard) =
+                prepare_import_destination(&source, &dest, &ImportFilePermissions::default())
+                    .expect("prepare destination");
+
+            std::fs::write(&dest, b"fake video bytes").expect("write placed destination");
+            let source_mark = Disk::process()
+                .fingerprint_blocking(&source)
+                .expect("source mark");
+            let placed = Disk::process().fingerprint_blocking(&dest).ok();
+            // Folder and file are both new objects holding the same bytes.
+            std::fs::remove_file(&dest).expect("remove placed file");
+            std::fs::remove_dir(&parent).expect("remove approved parent");
+            let renumbered = dir.path().join("library-renumbered");
+            std::fs::create_dir_all(&renumbered).expect("create renumbered parent");
+            std::fs::write(renumbered.join("Imported.Movie.mkv"), b"fake video bytes")
+                .expect("write renumbered file");
+            std::fs::rename(&renumbered, &parent).expect("renumber parent");
+            assert_eq!(
+                validate_import_destination_parent(&guard, &dest).expect("parent check"),
+                ParentIdentity::Renumbered
+            );
+
+            validate_import_destination_guard_after_placement(
+                &guard,
+                &source,
+                &dest,
+                Landed::Copy {
+                    placed: placed.as_ref(),
+                    source: &source_mark,
+                    depth,
+                    copied: &content_of(&source),
+                    streamed: &sample_of_file(&source),
+                },
+            )
+            .expect("a renumbered copy holding the streamed bytes is accepted");
+        }
     }
 
     #[test]
@@ -7377,7 +7821,14 @@ mod tests {
         )
         .expect_err("different destination must conflict");
 
-        assert!(matches!(error, AppError::ManualReconciliationRequired(_)));
+        assert!(
+            matches!(
+                &error,
+                AppError::ManualReconciliationRefused { reason, .. }
+                    if *reason == scryer_application::error_reasons::import::DESTINATION_CONTENT_DIFFERS
+            ),
+            "{error:?}"
+        );
         assert_eq!(
             std::fs::read(&source).expect("source"),
             b"source video bytes"
@@ -7408,7 +7859,14 @@ mod tests {
         )
         .expect_err("a fresh empty destination may be another operation's reservation");
 
-        assert!(matches!(error, AppError::ManualReconciliationRequired(_)));
+        assert!(
+            matches!(
+                &error,
+                AppError::ManualReconciliationRefused { reason, .. }
+                    if *reason == scryer_application::error_reasons::import::DESTINATION_CONTENT_DIFFERS
+            ),
+            "{error:?}"
+        );
         assert_eq!(std::fs::read(&dest).expect("destination"), b"");
         assert_eq!(
             std::fs::read(&source).expect("source"),
@@ -8508,6 +8966,65 @@ mod tests {
         );
     }
 
+    /// A source the volume gives a new file number while it is copied, with
+    /// the same bytes, still holds what the copy streamed: the import
+    /// completes with the copy recorded, and nothing beside it is touched.
+    #[test]
+    fn a_source_renumbered_while_it_was_copied_completes_the_import() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let source = temp.path().join("sample-source.mkv");
+        let dest = temp.path().join("Sample.Title.mkv");
+        let neighbour = temp.path().join("Sample.Other.mkv");
+        std::fs::write(&source, b"synthetic video bytes").expect("write source");
+        std::fs::write(&neighbour, b"unrelated").expect("write neighbour");
+        let (fingerprint, mark) = read_import_source_marked(&source).expect("read source");
+        let size = std::fs::metadata(&source).expect("source metadata").len();
+        let options = ImportFileOptions {
+            after_copy_promoted: Some(|source, _| {
+                // The same bytes put back under the name as a new file, with
+                // a modification time set apart from the source's, so only
+                // the content can say it still holds what was copied.
+                let modified = std::fs::metadata(source)
+                    .and_then(|metadata| metadata.modified())
+                    .expect("source time");
+                let twin = source.with_extension("renumbered");
+                std::fs::write(&twin, b"synthetic video bytes").expect("write twin");
+                std::fs::File::options()
+                    .write(true)
+                    .open(&twin)
+                    .and_then(|file| file.set_modified(modified + Duration::from_secs(90)))
+                    .expect("set the twin's time");
+                std::fs::rename(&twin, source).expect("renumber source");
+            }),
+            ..Default::default()
+        };
+
+        let (_verification, placed, _sample) = copy_regular_source_to_destination(
+            &source,
+            &dest,
+            &fingerprint,
+            &mark,
+            size,
+            options,
+            VerificationDepth::Quick,
+            None,
+            None,
+        )
+        .expect("a renumbered source with the copied bytes completes");
+
+        assert!(placed.is_some(), "the landed copy is recorded");
+        assert_eq!(
+            std::fs::read(&dest).expect("destination"),
+            b"synthetic video bytes"
+        );
+        assert_eq!(
+            std::fs::read(&source).expect("source"),
+            b"synthetic video bytes"
+        );
+        assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
+        assert!(!scryer_application::import_staging_path(&dest).exists());
+    }
+
     /// A copy whose name does not read once it landed cannot be proven, so
     /// it is taken back while the source is still the file it was copied
     /// from and the name still holds the copy; the source and everything
@@ -8602,10 +9119,13 @@ mod tests {
         }
     }
 
-    /// A copy whose name does not read once it landed is kept when the
-    /// source was swapped meanwhile for a look-alike of the same length and
-    /// modification time: the copy may hold the only original bytes. A copy
-    /// that is itself damaged beside the source it was read from goes.
+    /// On a volume that numbers no files, the take-back of a copy is decided
+    /// by content. A source swapped meanwhile for a look-alike of the same
+    /// length and modification time but other bytes no longer holds what the
+    /// copy streamed, so the copy is kept: it may hold the only original
+    /// bytes. A copy that is a proven duplicate of a source that still holds
+    /// its bytes goes, and so does a damaged copy beside such a source, held
+    /// to the record of the file as it landed.
     #[test]
     fn a_copy_take_back_on_a_volume_with_no_file_numbers_removes_only_a_proven_duplicate() {
         // The mark as a volume that numbers no files gives it: no volume, no
@@ -8618,11 +9138,6 @@ mod tests {
             }
             Mark::from_stored(&fields.join(":")).expect("an unnumbered mark")
         }
-        let modified_of = |path: &Path| {
-            std::fs::metadata(path)
-                .and_then(|metadata| metadata.modified())
-                .expect("modification time")
-        };
         let set_modified = |path: &Path, at| {
             std::fs::File::options()
                 .write(true)
@@ -8631,35 +9146,47 @@ mod tests {
                 .expect("set the time");
         };
 
+        #[derive(Clone, Copy, Debug, PartialEq)]
+        enum Case {
+            LookAlikeSource,
+            ProvenDuplicate,
+            DamagedCopy,
+        }
         for depth in [VerificationDepth::Quick, VerificationDepth::Full] {
-            for look_alike in [false, true] {
+            for case in [
+                Case::LookAlikeSource,
+                Case::ProvenDuplicate,
+                Case::DamagedCopy,
+            ] {
                 let temp = tempfile::tempdir().expect("tempdir");
                 let source = temp.path().join("sample-source.mkv");
                 let dest = temp.path().join("Sample.Title.mkv");
+                let neighbour = temp.path().join("Sample.Other.mkv");
                 std::fs::write(&source, b"synthetic video bytes").expect("write source");
                 std::fs::write(&dest, b"synthetic video bytes").expect("write the copy");
+                std::fs::write(&neighbour, b"unrelated").expect("write neighbour");
                 let copied = content_of(&source);
                 let streamed = sample_of_file(&source);
                 let source_mark =
                     unnumbered(&Disk::process().fingerprint_blocking(&source).unwrap());
-                if look_alike {
-                    let modified = modified_of(&source);
-                    let swap = source.with_extension("swap");
-                    std::fs::write(&swap, b"other synthetic bytes").expect("write look-alike");
-                    set_modified(&swap, modified);
-                    std::fs::rename(&swap, &source).expect("swap the look-alike in");
-                    assert!(
-                        source_mark.still_marks(&unnumbered(
-                            &Disk::process().fingerprint_blocking(&source).unwrap()
-                        )),
-                        "the look-alike passes the read of the source's name"
-                    );
-                } else {
-                    // The copy is damaged; the source still holds what it
-                    // streamed.
-                    std::fs::write(&dest, b"synthetic video bytez").expect("damage the copy");
+                match case {
+                    Case::LookAlikeSource => {
+                        let modified = std::fs::metadata(&source)
+                            .and_then(|metadata| metadata.modified())
+                            .expect("modification time");
+                        let swap = source.with_extension("swap");
+                        std::fs::write(&swap, b"other synthetic bytes").expect("write look-alike");
+                        set_modified(&swap, modified);
+                        std::fs::rename(&swap, &source).expect("swap the look-alike in");
+                    }
+                    Case::ProvenDuplicate => {}
+                    Case::DamagedCopy => {
+                        std::fs::write(&dest, b"synthetic video bytez").expect("damage the copy");
+                    }
                 }
                 let placed = unnumbered(&Disk::process().fingerprint_blocking(&dest).unwrap());
+                let landed_bytes = std::fs::read(&dest).expect("the copy");
+                let source_bytes = std::fs::read(&source).expect("the source");
 
                 let taken_back = take_back_placed(
                     &source,
@@ -8673,17 +9200,18 @@ mod tests {
                     },
                 );
 
-                if look_alike {
-                    assert_eq!(taken_back, TakeBack::KeptUnproven, "{depth:?}");
+                if case == Case::LookAlikeSource {
+                    assert_eq!(taken_back, TakeBack::KeptForSource, "{depth:?}");
                     assert_eq!(
                         std::fs::read(&dest).expect("the copy is kept"),
-                        b"synthetic video bytes"
+                        landed_bytes
                     );
                 } else {
-                    assert_eq!(taken_back, TakeBack::Removed, "{depth:?}");
-                    assert!(!dest.exists(), "a proven duplicate is taken back");
+                    assert_eq!(taken_back, TakeBack::Removed, "{depth:?} {case:?}");
+                    assert!(!dest.exists(), "{depth:?} {case:?}: the copy is taken back");
                 }
-                assert!(source.exists(), "the source is never touched");
+                assert_eq!(std::fs::read(&source).expect("source"), source_bytes);
+                assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
             }
         }
     }
@@ -9050,6 +9578,39 @@ mod tests {
         assert!(!missing.exists());
     }
 
+    /// A source held to the sample its snapshot recorded keeps the import's
+    /// I/O reason when it cannot be read, and changed content is refused as
+    /// a changed source. The source's bytes are never touched.
+    #[test]
+    fn a_source_held_to_its_snapshot_keeps_its_read_failure_reason() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let source = temp.path().join("sample-source.mkv");
+        std::fs::write(&source, b"synthetic video bytes").expect("source");
+        let snapshot = snapshot_import_source_blocking(source.clone()).expect("snapshot");
+        let fingerprint = fingerprint_import_source(&source).expect("read source");
+
+        ensure_expected_source_snapshot(&source, &fingerprint, Some(&snapshot))
+            .expect("the source still holds its sample");
+
+        std::fs::write(&source, b"synthetic other bytes").expect("rewrite source");
+        let changed = ensure_expected_source_snapshot(&source, &fingerprint, Some(&snapshot))
+            .expect_err("changed content");
+        assert_eq!(changed.reason(), None, "{changed:?}");
+        assert_eq!(
+            std::fs::read(&source).expect("source"),
+            b"synthetic other bytes"
+        );
+
+        std::fs::remove_file(&source).expect("remove fixture source");
+        let missing = ensure_expected_source_snapshot(&source, &fingerprint, Some(&snapshot))
+            .expect_err("missing source");
+        assert_eq!(
+            missing.reason(),
+            Some(scryer_application::error_reasons::import::FILE_NOT_FOUND),
+            "{missing:?}"
+        );
+    }
+
     /// A source an interrupted cleanup set aside that cannot be put back
     /// stops a cleanup-only retry, and an import, with the set-aside name in
     /// the kept-path fact: the file there may be the only copy, in the
@@ -9194,7 +9755,11 @@ mod tests {
         let importer = FsFileImporter::new();
 
         let cleanup_turn = SourceTurns::shared().take(&source).await;
-        let mut check = std::pin::pin!(importer.library_file_is_import_source(&source, &library));
+        let mut check = std::pin::pin!(importer.library_file_is_import_source(
+            &source,
+            &library,
+            VerificationDepth::Quick,
+        ));
         tokio::select! {
             biased;
             _ = &mut check => panic!("the check ran during the cleanup's turn"),
@@ -9583,9 +10148,15 @@ mod tests {
         )
         .expect_err("changed source should fail cleanup");
 
-        assert!(error.to_string().contains("source changed"));
-        assert!(source.exists());
-        assert!(dest.exists());
+        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_eq!(
+            std::fs::read(&source).ok(),
+            Some(b"different video bytes".to_vec())
+        );
+        assert_eq!(
+            std::fs::read(&dest).ok(),
+            Some(b"fake video bytes".to_vec())
+        );
     }
 
     /// A source already gone at cleanup leaves nothing to remove and nothing
@@ -9742,6 +10313,66 @@ mod tests {
         assert!(dest.exists());
     }
 
+    /// A guard an earlier build wrote carries the source's file numbers, and
+    /// the source may be numbered anew before cleanup runs. Numbers decide
+    /// nothing: a source of the same length and time that holds the
+    /// destination's bytes is removed, and the destination is kept.
+    #[cfg(unix)]
+    #[test]
+    fn a_cleanup_guard_with_numbers_from_an_earlier_build_removes_a_renumbered_source() {
+        let source_dir = tempfile::tempdir().expect("source tempdir");
+        let dest_dir = tempfile::tempdir().expect("dest tempdir");
+        let source = source_dir.path().join("source.mkv");
+        std::fs::write(&source, SYNTHETIC_PAYLOAD).expect("write source");
+        let dest = dest_dir.path().join("Imported.Movie.mkv");
+        let neighbour = source_dir.path().join("neighbour.nfo");
+        std::fs::write(&neighbour, b"unrelated").expect("write neighbour");
+        let result = import_file_blocking(
+            source.clone(),
+            dest.clone(),
+            ImportMode::Move,
+            ImportFileOptions {
+                force_cross_device_move: true,
+                ..Default::default()
+            },
+            None,
+            None,
+            ImportFilePermissions::default(),
+        )
+        .expect("place file");
+        let guard = result.source_cleanup.expect("cleanup guard");
+        let mut stored = serde_json::to_value(&guard).expect("guard serializes");
+        stored["source_identity"]["file"]["dev"] = serde_json::json!(4_242_u64);
+        stored["source_identity"]["file"]["ino"] = serde_json::json!(9_191_u64);
+        let earlier: ImportSourceCleanupGuard =
+            serde_json::from_value(stored).expect("a guard with numbers loads");
+
+        // The same bytes and time, put back under the name as a new file.
+        let modified = std::fs::metadata(&source)
+            .expect("source metadata")
+            .modified()
+            .expect("source mtime");
+        let twin = source_dir.path().join("source.renumbered");
+        std::fs::write(&twin, SYNTHETIC_PAYLOAD).expect("write twin");
+        std::fs::File::options()
+            .write(true)
+            .open(&twin)
+            .expect("open twin")
+            .set_modified(modified)
+            .expect("keep the source's time");
+        std::fs::rename(&twin, &source).expect("renumber source");
+
+        remove_import_source_after_verified_import_blocking(
+            earlier,
+            dest.clone(),
+            ImportFileOptions::default(),
+        )
+        .expect("a renumbered source of the same bytes is removed");
+        assert!(!source.exists());
+        assert_eq!(std::fs::read(&dest).expect("dest kept"), SYNTHETIC_PAYLOAD);
+        assert_eq!(std::fs::read(&neighbour).expect("neighbour"), b"unrelated");
+    }
+
     #[test]
     fn a_cleanup_guard_stores_no_sample_and_one_an_earlier_build_wrote_is_compared_live() {
         let source_dir = tempfile::tempdir().expect("source tempdir");
@@ -9800,6 +10431,7 @@ mod tests {
             nonce: 7,
             source: PathBuf::from("/synthetic/downloads/Synthetic.Show.S01E01.mkv"),
             library_path: PathBuf::from("/synthetic/library/Synthetic Show/S01E01.mkv"),
+            depth: Some(VerificationDepth::Full),
         };
         let line = serde_json::to_string(&request).expect("request serializes");
         let read: ImportFileWorkerRequest =
@@ -9901,6 +10533,93 @@ mod tests {
         );
         assert!(source.exists());
         assert!(dest.exists());
+    }
+
+    /// Every entry under `dir`, never followed, with each file's bytes.
+    #[cfg(unix)]
+    fn tree_of(dir: &Path) -> Vec<(PathBuf, Option<Vec<u8>>)> {
+        let mut tree = Vec::new();
+        let mut pending = vec![dir.to_path_buf()];
+        while let Some(folder) = pending.pop() {
+            for entry in std::fs::read_dir(&folder).expect("list") {
+                let path = entry.expect("entry").path();
+                if std::fs::symlink_metadata(&path).expect("kind").is_dir() {
+                    pending.push(path.clone());
+                    tree.push((path, None));
+                } else {
+                    tree.push((path.clone(), Some(std::fs::read(&path).expect("bytes"))));
+                }
+            }
+        }
+        tree.sort();
+        tree
+    }
+
+    /// An import into a title folder that is still a link below the library
+    /// root is refused with the link reason, and nothing is written through
+    /// the link; once the folder is a real folder the same import lands.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn import_into_a_linked_title_folder_is_refused_until_it_is_converted() {
+        let dirs = [(); 3].map(|()| tempfile::tempdir().expect("tempdir"));
+        let [root, outside, downloads] =
+            [0, 1, 2].map(|at| std::fs::canonicalize(dirs[at].path()).expect("resolve"));
+        let target = outside.join("store").join("Fixture Show");
+        std::fs::create_dir_all(target.join("Season 01")).expect("target");
+        std::fs::write(
+            target.join("Season 01").join("Fixture.Show.S01E01.mkv"),
+            b"one",
+        )
+        .expect("episode");
+        let folder = root.join("Fixture Show");
+        symlink(&target, &folder).expect("link");
+        let source = downloads.join("Fixture.Show.S01E02.mkv");
+        std::fs::write(&source, b"episode two").expect("source");
+        scryer_application::disk::Disk::process().set_volumes([(
+            root.clone(),
+            scryer_application::disk::VolumeClass::LibraryRoot,
+        )]);
+        let before = tree_of(&target);
+        let importer = FsFileImporter::new();
+
+        for dest in [
+            folder.join("Season 01").join("Fixture.Show.S01E02.mkv"),
+            folder.join("Season 02").join("Fixture.Show.S02E01.mkv"),
+        ] {
+            for mode in [ImportMode::HardlinkOrCopy, ImportMode::Move] {
+                let error = importer
+                    .import_file(&source, &dest, mode, None)
+                    .await
+                    .expect_err("refused behind a link");
+                assert_eq!(
+                    error.reason(),
+                    Some(scryer_application::disk::reason::DISK_LINK_NOT_FOLLOWED),
+                    "{error:?}"
+                );
+                assert!(
+                    error.to_string().contains("library scan or refresh"),
+                    "{error}"
+                );
+            }
+        }
+        assert_eq!(tree_of(&target), before);
+        assert_eq!(std::fs::read(&source).expect("source"), b"episode two");
+
+        // Converted as a scan does: a real folder holding links.
+        std::fs::remove_file(&folder).expect("unlink");
+        std::fs::create_dir_all(folder.join("Season 01")).expect("folder");
+        symlink(
+            target.join("Season 01").join("Fixture.Show.S01E01.mkv"),
+            folder.join("Season 01").join("Fixture.Show.S01E01.mkv"),
+        )
+        .expect("file link");
+        let dest = folder.join("Season 01").join("Fixture.Show.S01E02.mkv");
+        importer
+            .import_file(&source, &dest, ImportMode::HardlinkOrCopy, None)
+            .await
+            .expect("imported after conversion");
+        assert_eq!(std::fs::read(&dest).expect("placed"), b"episode two");
+        assert_eq!(tree_of(&target), before);
     }
 
     #[cfg(unix)]
@@ -10031,6 +10750,58 @@ mod tests {
             error
                 .to_string()
                 .contains("import symlink target not found")
+        );
+    }
+
+    /// A streaming client's handoff folder holds named links into its mount,
+    /// whose files are extensionless and named by id. The library link names
+    /// the mount file itself, so it keeps working once the client clears the
+    /// handoff folder, and it keeps the handoff link's name and extension.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_handoff_link_into_a_mount_imports_as_a_link_to_the_mount_file() {
+        let root = tempfile::tempdir().expect("tempdir");
+        let item = "0b1c2d3e-4f50-4617-8293-a4b5c6d7e8f9";
+        let shard = root.path().join("mount/.ids/0/b/1/c/2");
+        std::fs::create_dir_all(&shard).expect("create mount shard");
+        let mount_file = shard.join(item);
+        std::fs::write(&mount_file, b"synthetic streamed video").expect("write mount file");
+        let job = root
+            .path()
+            .join("mount/completed-symlinks/tv/Example.Show.S01E01.1080p.WEB-DL");
+        std::fs::create_dir_all(&job).expect("create handoff folder");
+        let handoff_link = job.join("Example.Show.S01E01.1080p.WEB-DL.mkv");
+        symlink(&mount_file, &handoff_link).expect("create handoff link");
+
+        let library = root.path().join("library/Example Show/Season 01");
+        std::fs::create_dir_all(&library).expect("create library folder");
+        let dest_path = library.join("Example Show - S01E01.mkv");
+        let result = FsFileImporter::new()
+            .import_file(&handoff_link, &dest_path, ImportMode::HardlinkOrCopy, None)
+            .await
+            .expect("import handoff link");
+
+        assert_eq!(result.strategy, ImportStrategy::Symlink);
+        let written = std::fs::read_link(&dest_path).expect("read library link");
+        assert!(
+            written.ends_with(format!(".ids/0/b/1/c/2/{item}")),
+            "the library link names the mount file: {}",
+            written.display()
+        );
+        assert!(
+            !written
+                .components()
+                .any(|part| part.as_os_str() == "completed-symlinks"),
+            "the library link must not pass through the handoff folder: {}",
+            written.display()
+        );
+
+        // The client clears its handoff folder once its history row goes.
+        std::fs::remove_file(&handoff_link).expect("remove handoff link");
+        std::fs::remove_dir(&job).expect("remove handoff folder");
+        assert_eq!(
+            std::fs::read(&dest_path).expect("library link still resolves"),
+            b"synthetic streamed video"
         );
     }
 }

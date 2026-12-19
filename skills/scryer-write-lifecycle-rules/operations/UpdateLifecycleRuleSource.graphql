@@ -1,0 +1,12 @@
+# Replace a lifecycle rule's source and grace period, appending a revision. Side effect: confirm first.
+# Variables: {"input": {"id": "<id>", "regoSource": "...", "graceDays": 30}}
+mutation UpdateLifecycleRuleSource($input: UpdateLifecycleRuleSourceInput!) {
+  updateLifecycleRuleSource(input: $input) {
+    ruleSet {
+      id
+      state
+      editedSinceEnabled
+      currentRevisionNumber
+    }
+  }
+}

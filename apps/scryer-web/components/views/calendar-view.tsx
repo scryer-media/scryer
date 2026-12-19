@@ -1,4 +1,14 @@
-import { useEffect, useMemo, useCallback, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useCallback,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { useTranslate } from "@/lib/context/translate-context";
 import FullCalendar from "@fullcalendar/react";
@@ -9,15 +19,18 @@ import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/classic/theme.css";
 import "@fullcalendar/react/themes/classic/palette.css";
 import type {
+  CalendarApi,
   DatesSetInfo,
   DayCellInfo,
   DayHeaderInfo,
   EventClickInfo,
   EventDisplayInfo,
   EventHoveringInfo,
+  MoreLinkAction,
   MoreLinkInfo,
   MountInfo,
 } from "@fullcalendar/react";
+import { CalendarDayPanel } from "@/components/views/calendar-day-panel";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import {
   WatchInMediaServerMenu,
@@ -30,6 +43,12 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import type { LibraryRecord } from "@/lib/types";
 import { artworkFallbackStyle } from "@/lib/utils/artwork-fallback";
+import {
+  episodeNumberLabel,
+  groupEpisodeRuns,
+  hasRealEpisodeTitle,
+  realText,
+} from "@/lib/utils/calendar-episode-runs";
 import { buildCalendarEventHref } from "@/lib/utils/calendar-event-href";
 import {
   readStoredCalendarViewMode,
@@ -63,6 +82,8 @@ export type CalendarEpisodeItem = {
   monitored: boolean;
   playbackLinks: MediaServerPlaybackLink[];
   mediaAvailability: EpisodeMediaAvailability;
+  /** Every episode of a run shown as this one item, this one first. */
+  run?: CalendarEpisodeItem[];
 };
 
 type CalendarMonitoringStatus = "monitored" | "unmonitored";
@@ -144,6 +165,8 @@ type CalendarViewProps = {
   onSelectedLibraryIdsChange: (value: string[]) => void;
   onDateRangeChange: (start: string, end: string) => void;
   onEpisodeClick?: (episode: CalendarEpisodeItem) => void;
+  /** The Filters button, shown with the library and facet filters. */
+  filterControl?: ReactNode;
 };
 
 const FACET_COLORS: Record<string, string> = {
@@ -158,12 +181,6 @@ const FACET_GRADIENTS: Record<string, string> = {
   series: "var(--scry-facet-series-grad)",
 };
 
-const FACET_GLOWS: Record<string, string> = {
-  anime: "rgba(var(--scry-facet-anime-rgb), .7)",
-  movie: "rgba(var(--scry-facet-movie-rgb), .7)",
-  series: "rgba(var(--scry-facet-series-rgb), .7)",
-};
-
 const FACET_RGB: Record<string, string> = {
   anime: "var(--scry-facet-anime-rgb)",
   movie: "var(--scry-facet-movie-rgb)",
@@ -176,17 +193,38 @@ const FACET_RGB: Record<string, string> = {
 const CALENDAR_PLUGINS = [dayGridPlugin, classicThemePlugin];
 const CALENDAR_LOCALES = [ruCalendarLocale];
 
+// A month grid scrolls to the row that holds the calendar's current date,
+// when it opens and when Today is pressed. Months are shown from their first
+// day, so the grid always opens at the top, while Today and Week still go to
+// the week that holds today.
+function startOfMonth(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
 function calendarButtonClass(arg: { isSelected: boolean }): string {
   return `fc-scryer-button${arg.isSelected ? " is-selected" : ""}`;
 }
 
-function calendarEventClass(arg: EventDisplayInfo): string {
-  const ep = arg.event.extendedProps as CalendarEpisodeItem;
+function episodeTileClass(ep: CalendarEpisodeItem): string {
   return [
     "fc-scryer-event",
     `fc-scryer-facet-${ep.titleFacet}`,
     ep.monitored ? "is-monitored" : "is-unmonitored",
   ].join(" ");
+}
+
+function calendarEventClass(arg: EventDisplayInfo): string {
+  return episodeTileClass(arg.event.extendedProps as CalendarEpisodeItem);
+}
+
+function episodeTileVars(ep: CalendarEpisodeItem): Record<string, string> {
+  const color = FACET_COLORS[ep.titleFacet] ?? "#6b7280";
+  return {
+    "--scryer-event-color": color,
+    "--scryer-event-accent": color,
+    "--scryer-event-gradient": FACET_GRADIENTS[ep.titleFacet] ?? color,
+    "--scryer-event-rgb": FACET_RGB[ep.titleFacet] ?? "107, 114, 128",
+  };
 }
 
 // Handoff orders the filter pills Anime · Movie · Series.
@@ -206,6 +244,7 @@ function CalendarLibraryFacetFilters({
   onSelectedLibraryIdsChange,
   facetFilter,
   onFacetFilterChange,
+  filterControl,
 }: {
   libraries: LibraryRecord[];
   librariesLoading: boolean;
@@ -213,6 +252,7 @@ function CalendarLibraryFacetFilters({
   onSelectedLibraryIdsChange: (value: string[]) => void;
   facetFilter: string[];
   onFacetFilterChange: (value: string[]) => void;
+  filterControl?: ReactNode;
 }) {
   const t = useTranslate();
   const { values: visibleFacetValues } = useFacets();
@@ -225,6 +265,7 @@ function CalendarLibraryFacetFilters({
         disabled={librariesLoading || libraries.length === 0}
         triggerClassName="h-8 w-full rounded-[10px] text-[12.5px] sm:w-[150px]"
       />
+      {filterControl}
       <ToggleGroup
         type="multiple"
         variant="outline"
@@ -248,11 +289,11 @@ function CalendarLibraryFacetFilters({
               className="flex-1 gap-1.5 sm:flex-none"
             >
               <span
+                data-ui="calendar-facet-dot"
                 className="h-[9px] w-[9px] rounded-full"
                 style={{
                   background: color,
                   opacity: active ? 1 : 0.35,
-                  boxShadow: active ? `0 0 7px ${FACET_GLOWS[facet]}` : "none",
                 }}
               />
               {t(FACET_LABELS[facet])}
@@ -278,12 +319,13 @@ function formatEpisodeLabel(
   t: ReturnType<typeof useTranslate>,
 ): string {
   const parts: string[] = [ep.titleName];
-  if (ep.seasonNumber && ep.episodeNumber) {
-    parts.push(`S${ep.seasonNumber}E${ep.episodeNumber}`);
-  } else if (ep.episodeNumber) {
-    parts.push(`E${ep.episodeNumber}`);
+  const number = episodeNumberLabel(ep);
+  if (ep.seasonNumber && number) {
+    parts.push(`S${ep.seasonNumber}E${number}`);
+  } else if (number) {
+    parts.push(`E${number}`);
   }
-  if (showsEpisodeTitle(ep)) {
+  if (!ep.run && showsEpisodeTitle(ep)) {
     parts.push(`- ${episodeTitleOrTba(ep.episodeTitle, t)}`);
   }
   return parts.join(" ");
@@ -293,13 +335,24 @@ function formatEpisodeBadge(
   ep: CalendarEpisodeItem,
   t: ReturnType<typeof useTranslate>,
 ): string | null {
-  if (ep.seasonNumber && ep.episodeNumber) {
-    return `S${ep.seasonNumber}E${ep.episodeNumber}`;
-  }
-  if (ep.episodeNumber) {
-    return `E${ep.episodeNumber}`;
-  }
+  const number = episodeNumberLabel(ep);
+  if (ep.seasonNumber && number) return `S${ep.seasonNumber}E${number}`;
+  if (number) return `E${number}`;
   return ep.titleFacet === "movie" ? t("calendar.type.movie") : null;
+}
+
+/** A run has a pill only when all of its episodes share it. */
+function availabilityPillOf(
+  ep: CalendarEpisodeItem,
+  t: ReturnType<typeof useTranslate>,
+) {
+  const pill = episodeAvailabilityPill(ep.mediaAvailability, t);
+  const shared = ep.run?.every(
+    (other) =>
+      episodeAvailabilityPill(other.mediaAvailability, t)?.label ===
+      pill?.label,
+  );
+  return shared === false ? null : pill;
 }
 
 // The comp chip shows an air time next to the code badge. Only render it when
@@ -322,17 +375,15 @@ function formatTooltip(
   t: ReturnType<typeof useTranslate>,
 ): string {
   const lines: string[] = [ep.titleName];
-  if (ep.seasonNumber && ep.episodeNumber) {
+  const number = episodeNumberLabel(ep);
+  if (ep.seasonNumber && number) {
     lines.push(
-      t("calendar.seasonEpisode", {
-        season: ep.seasonNumber,
-        episode: ep.episodeNumber,
-      }),
+      t("calendar.seasonEpisode", { season: ep.seasonNumber, episode: number }),
     );
-  } else if (ep.episodeNumber) {
-    lines.push(t("calendar.episode", { episode: ep.episodeNumber }));
+  } else if (number) {
+    lines.push(t("calendar.episode", { episode: number }));
   }
-  if (showsEpisodeTitle(ep)) {
+  if (!ep.run && showsEpisodeTitle(ep)) {
     lines.push(episodeTitleOrTba(ep.episodeTitle, t));
   }
   lines.push(
@@ -349,6 +400,56 @@ function formatTooltip(
     lines.push(t("calendar.notMonitored"));
   }
   return lines.join("\n");
+}
+
+function EpisodeTile({ ep }: { ep: CalendarEpisodeItem }) {
+  const t = useTranslate();
+  const badge = formatEpisodeBadge(ep, t);
+  const availabilityPill = availabilityPillOf(ep, t);
+  const time = formatAirTime(ep.airDate);
+
+  return (
+    <div className="fc-scryer-event-card">
+      <div className="fc-scryer-event-title-row">
+        <span
+          role="img"
+          aria-label={ep.monitored ? "Monitored" : "Unmonitored"}
+          className={`fc-scryer-event-monitoring-icon${
+            ep.monitored ? " is-monitored" : " is-unmonitored"
+          }`}
+        >
+          {ep.monitored ? (
+            <Eye aria-hidden="true" />
+          ) : (
+            <EyeOff aria-hidden="true" />
+          )}
+        </span>
+        <div className="fc-scryer-event-title">{ep.titleName}</div>
+      </div>
+      {badge || availabilityPill || time ? (
+        <div className="fc-scryer-event-meta">
+          {badge ? (
+            <span className="fc-scryer-event-badge">{badge}</span>
+          ) : null}
+          {ep.airDateEstimated ? (
+            <span className="fc-scryer-event-badge">
+              {t("settings.movieAvailability.estimated")}
+            </span>
+          ) : null}
+          {availabilityPill ? (
+            <span className="fc-scryer-event-badge">
+              {availabilityPill.label}
+            </span>
+          ) : null}
+          {time ? <span className="fc-scryer-event-time">{time}</span> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function renderEventContent(arg: EventDisplayInfo) {
+  return <EpisodeTile ep={arg.event.extendedProps as CalendarEpisodeItem} />;
 }
 
 export type CalendarHoverPreview = {
@@ -391,11 +492,19 @@ export function CalendarEventHoverCard({
   const t = useTranslate();
   const { episode, anchor } = preview;
   const [failedImages, setFailedImages] = useState<string[]>([]);
+  const cardRef = useRef<HTMLElement | null>(null);
+  const [measuredHeight, setMeasuredHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    setMeasuredHeight(cardRef.current?.offsetHeight ?? null);
+  }, [episode]);
   // The episode's own still first, then its title's background, then a poster.
   const imageUrl =
-    [episode.imageUrl, episode.titleBackgroundUrl, posterFallbackUrl].find(
-      (url) => url && !failedImages.includes(url),
-    ) ?? null;
+    [
+      episode.imageUrl,
+      ...(episode.run ?? []).map((ep) => ep.imageUrl),
+      episode.titleBackgroundUrl,
+      posterFallbackUrl,
+    ].find((url) => url && !failedImages.includes(url)) ?? null;
   const isPoster =
     imageUrl === posterFallbackUrl || episode.titleFacet === "movie";
 
@@ -413,7 +522,7 @@ export function CalendarEventHoverCard({
     isMovie ? 360 : 380,
     window.innerWidth - viewportPadding * 2,
   );
-  const estimatedHeight = isMovie ? 220 : 370;
+  const height = measuredHeight ?? (isMovie ? 220 : 370);
   const fitsOnRight =
     anchor.right + gap + width <= window.innerWidth - viewportPadding;
   const unclampedLeft = fitsOnRight
@@ -426,19 +535,24 @@ export function CalendarEventHoverCard({
   const top = Math.max(
     viewportPadding,
     Math.min(
-      anchor.top + (anchor.bottom - anchor.top - estimatedHeight) / 2,
-      window.innerHeight - estimatedHeight - viewportPadding,
+      anchor.top + (anchor.bottom - anchor.top - height) / 2,
+      window.innerHeight - height - viewportPadding,
     ),
   );
   const badge = formatEpisodeBadge(episode, t);
-  const availabilityPill = episodeAvailabilityPill(
-    episode.mediaAvailability,
-    t,
+  const availabilityPill = availabilityPillOf(episode, t);
+  // A run lists all of its episodes once any of them has details of its own.
+  const runHasDetails = episode.run?.some(
+    (ep) =>
+      hasRealEpisodeTitle(ep) ||
+      realText(ep.overview) ||
+      ep.playbackLinks.length,
   );
   const airDate = formatAirDateLabel(episode.airDate, t);
 
   return createPortal(
     <aside
+      ref={cardRef}
       role="dialog"
       aria-label={`Watch options for ${episode.titleName}`}
       className={`fc-scryer-hover-card${isMovie ? " is-movie" : " is-episode"}`}
@@ -489,19 +603,57 @@ export function CalendarEventHoverCard({
           ) : null}
         </div>
         <h3 className="fc-scryer-hover-card-title">{episode.titleName}</h3>
-        {!isMovie && showsEpisodeTitle(episode) ? (
-          <p className="fc-scryer-hover-card-episode-title">
-            {episodeTitleOrTba(episode.episodeTitle, t)}
-          </p>
-        ) : null}
-        {episode.overview ? (
-          <p className="fc-scryer-hover-card-overview">{episode.overview}</p>
-        ) : null}
-        <WatchInMediaServerMenu
-          links={episode.playbackLinks}
-          showLabel
-          className="mt-2"
-        />
+        {episode.run ? (
+          runHasDetails ? (
+            <ul className="fc-scryer-hover-card-episodes">
+              {episode.run.map((ep) => {
+                const overview = realText(ep.overview);
+                return (
+                  <li key={ep.id}>
+                    <span className="fc-scryer-hover-card-episode-number">
+                      E{ep.episodeNumber}
+                    </span>
+                    <div className="fc-scryer-hover-card-episode-copy">
+                      {hasRealEpisodeTitle(ep) ? (
+                        <span className="fc-scryer-hover-card-episode-name">
+                          {ep.episodeTitle}
+                        </span>
+                      ) : !overview ? (
+                        <span className="fc-scryer-hover-card-episode-name is-tba">
+                          {t("episode.titleTba")}
+                        </span>
+                      ) : null}
+                      {overview ? <p>{overview}</p> : null}
+                    </div>
+                    <WatchInMediaServerMenu links={ep.playbackLinks} compact />
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="fc-scryer-hover-card-episode-title">
+              {t("episode.titleTba")}
+            </p>
+          )
+        ) : (
+          <>
+            {!isMovie && showsEpisodeTitle(episode) ? (
+              <p className="fc-scryer-hover-card-episode-title">
+                {episodeTitleOrTba(episode.episodeTitle, t)}
+              </p>
+            ) : null}
+            {realText(episode.overview) ? (
+              <p className="fc-scryer-hover-card-overview">
+                {episode.overview}
+              </p>
+            ) : null}
+            <WatchInMediaServerMenu
+              links={episode.playbackLinks}
+              showLabel
+              className="mt-2"
+            />
+          </>
+        )}
         <div className="fc-scryer-hover-card-footer">
           {airDate ? (
             <span>
@@ -529,10 +681,17 @@ export function CalendarView({
   onSelectedLibraryIdsChange,
   onDateRangeChange,
   onEpisodeClick,
+  filterControl,
 }: CalendarViewProps) {
   const t = useTranslate();
   const isMobile = useIsMobile();
   const [initialCalendarView] = useState(readStoredCalendarViewMode);
+  const [initialCalendarDate] = useState(() =>
+    initialCalendarView === "dayGridMonth"
+      ? startOfMonth(new Date())
+      : new Date(),
+  );
+  const calendarApiRef = useRef<CalendarApi | null>(null);
   const [selectedFacetFilter, setFacetFilter] = useState<string[]>([
     ...FACET_ORDER,
   ]);
@@ -548,6 +707,9 @@ export function CalendarView({
   const [hoverPreview, setHoverPreview] = useState<CalendarHoverPreview | null>(
     null,
   );
+  const [calendarEl, setCalendarEl] = useState<HTMLDivElement | null>(null);
+  const [openDay, setOpenDay] = useState<string | null>(null);
+  const panelHoverRef = useRef<string | null>(null);
   const hoverTimerRef = useRef<number | null>(null);
 
   const clearHoverTimer = useCallback(() => {
@@ -573,7 +735,14 @@ export function CalendarView({
 
   useEffect(() => {
     if (!hoverPreview) return;
-    const closePreview = () => {
+    const closePreview = (event: Event) => {
+      // The card's own episode list scrolls without closing it.
+      if (
+        event.target instanceof Element &&
+        event.target.closest(".fc-scryer-hover-card")
+      ) {
+        return;
+      }
       setHoverPreview(null);
     };
     window.addEventListener("resize", closePreview);
@@ -608,18 +777,23 @@ export function CalendarView({
     [episodes, facetFilter, visibleMonitoringStatuses],
   );
 
+  const calendarItems = useMemo(
+    () => groupEpisodeRuns(filteredEpisodes),
+    [filteredEpisodes],
+  );
+
   const dayEventCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const ep of filteredEpisodes) {
+    for (const ep of calendarItems) {
       if (!ep.airDate) continue;
       counts.set(ep.airDate, (counts.get(ep.airDate) ?? 0) + 1);
     }
     return counts;
-  }, [filteredEpisodes]);
+  }, [calendarItems]);
 
   const events = useMemo(
     () =>
-      filteredEpisodes
+      calendarItems
         .filter((ep) => ep.airDate)
         .map((ep) => ({
           id: ep.id,
@@ -628,12 +802,13 @@ export function CalendarView({
           url: buildCalendarEventHref(ep) ?? undefined,
           extendedProps: ep,
         })),
-    [filteredEpisodes, t],
+    [calendarItems, t],
   );
 
   const lastDateRangeRef = useRef<string | null>(null);
   const handleDatesSet = useCallback(
     (arg: DatesSetInfo) => {
+      calendarApiRef.current = arg.view.calendar;
       if (arg.view.type === "dayGridMonth" || arg.view.type === "dayGridWeek") {
         writeStoredCalendarViewMode(arg.view.type);
       }
@@ -644,36 +819,41 @@ export function CalendarView({
       const rangeKey = `${start}/${end}`;
       if (lastDateRangeRef.current === rangeKey) return;
       lastDateRangeRef.current = rangeKey;
+      setOpenDay(null);
       onDateRangeChange(start, end);
     },
     [onDateRangeChange],
   );
 
-  const handleEventClick = useCallback(
-    (arg: EventClickInfo) => {
+  const openEpisode = useCallback(
+    (ep: CalendarEpisodeItem, event: MouseEvent) => {
       if (
         !onEpisodeClick ||
-        arg.jsEvent.button !== 0 ||
-        arg.jsEvent.metaKey ||
-        arg.jsEvent.ctrlKey ||
-        arg.jsEvent.shiftKey ||
-        arg.jsEvent.altKey
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
       ) {
         return;
       }
-      arg.jsEvent.preventDefault();
-      const ep = arg.event.extendedProps as CalendarEpisodeItem;
+      event.preventDefault();
       onEpisodeClick(ep);
     },
     [onEpisodeClick],
   );
 
-  const handleEventMouseEnter = useCallback(
-    (arg: EventHoveringInfo) => {
+  const handleEventClick = useCallback(
+    (arg: EventClickInfo) =>
+      openEpisode(arg.event.extendedProps as CalendarEpisodeItem, arg.jsEvent),
+    [openEpisode],
+  );
+
+  const scheduleHoverPreview = useCallback(
+    (episode: CalendarEpisodeItem, el: HTMLElement) => {
       if (isMobile) return;
       clearHoverTimer();
-      const episode = arg.event.extendedProps as CalendarEpisodeItem;
-      const rect = arg.el.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
       hoverTimerRef.current = window.setTimeout(() => {
         setHoverPreview({
           episode,
@@ -690,6 +870,15 @@ export function CalendarView({
     [clearHoverTimer, isMobile],
   );
 
+  const handleEventMouseEnter = useCallback(
+    (arg: EventHoveringInfo) =>
+      scheduleHoverPreview(
+        arg.event.extendedProps as CalendarEpisodeItem,
+        arg.el,
+      ),
+    [scheduleHoverPreview],
+  );
+
   const handleEventMouseLeave = useCallback(() => {
     scheduleHoverPreviewClose();
   }, [scheduleHoverPreviewClose]);
@@ -697,65 +886,10 @@ export function CalendarView({
   const handleEventDidMount = useCallback(
     (arg: MountInfo<EventDisplayInfo>) => {
       const ep = arg.event.extendedProps as CalendarEpisodeItem;
-      const facetColor = FACET_COLORS[ep.titleFacet] ?? "#6b7280";
-      const facetGradient = FACET_GRADIENTS[ep.titleFacet] ?? facetColor;
-      const facetRgb = FACET_RGB[ep.titleFacet] ?? "107, 114, 128";
       arg.el.setAttribute("aria-label", formatTooltip(ep, t));
-      arg.el.style.setProperty("--scryer-event-color", facetColor);
-      arg.el.style.setProperty("--scryer-event-accent", facetColor);
-      arg.el.style.setProperty("--scryer-event-gradient", facetGradient);
-      arg.el.style.setProperty("--scryer-event-rgb", facetRgb);
-    },
-    [t],
-  );
-
-  const renderEventContent = useCallback(
-    (arg: EventDisplayInfo) => {
-      const ep = arg.event.extendedProps as CalendarEpisodeItem;
-      const badge = formatEpisodeBadge(ep, t);
-      const availabilityPill = episodeAvailabilityPill(ep.mediaAvailability, t);
-      const time = formatAirTime(ep.airDate);
-
-      return (
-        <div className="fc-scryer-event-card">
-          <div className="fc-scryer-event-title-row">
-            <span
-              role="img"
-              aria-label={ep.monitored ? "Monitored" : "Unmonitored"}
-              className={`fc-scryer-event-monitoring-icon${
-                ep.monitored ? " is-monitored" : " is-unmonitored"
-              }`}
-            >
-              {ep.monitored ? (
-                <Eye aria-hidden="true" />
-              ) : (
-                <EyeOff aria-hidden="true" />
-              )}
-            </span>
-            <div className="fc-scryer-event-title">{ep.titleName}</div>
-          </div>
-          {badge || availabilityPill || time ? (
-            <div className="fc-scryer-event-meta">
-              {badge ? (
-                <span className="fc-scryer-event-badge">{badge}</span>
-              ) : null}
-              {ep.airDateEstimated ? (
-                <span className="fc-scryer-event-badge">
-                  {t("settings.movieAvailability.estimated")}
-                </span>
-              ) : null}
-              {availabilityPill ? (
-                <span className="fc-scryer-event-badge">
-                  {availabilityPill.label}
-                </span>
-              ) : null}
-              {time ? (
-                <span className="fc-scryer-event-time">{time}</span>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      );
+      for (const [name, value] of Object.entries(episodeTileVars(ep))) {
+        arg.el.style.setProperty(name, value);
+      }
     },
     [t],
   );
@@ -783,13 +917,45 @@ export function CalendarView({
     );
   }, []);
 
+  // The library's own popover is attached to the page and drifts out of the
+  // calendar, so the day opens in our panel. The library opens its popover for
+  // any falsy answer and changes view for a string; `true` does neither.
+  const handleMoreLinkClick = useMemo(
+    () =>
+      ((arg: { date: Date }) => {
+        setOpenDay(formatDateKey(arg.date));
+        return true;
+      }) as unknown as MoreLinkAction,
+    [],
+  );
+  const closeDay = useCallback(() => {
+    clearHoverTimer();
+    panelHoverRef.current = null;
+    setHoverPreview(null);
+    setOpenDay(null);
+  }, [clearHoverTimer]);
+
+  const openDayEpisodes = useMemo(
+    () =>
+      openDay
+        ? calendarItems
+            .filter((ep) => ep.airDate?.slice(0, 10) === openDay)
+            .map((ep) => ({ ep, label: formatEpisodeLabel(ep, t) }))
+            .sort((a, b) =>
+              a.label.localeCompare(b.label, undefined, { numeric: true }),
+            )
+            .map(({ ep }) => ep)
+        : [],
+    [calendarItems, openDay, t],
+  );
+
   const renderMoreLinkContent = useCallback(
     (arg: MoreLinkInfo) => (
       <span className="fc-scryer-more-link-text">
-        +{arg.num} {t("uiText.more")}
+        {isMobile ? `+${arg.num}` : `+${arg.num} ${t("uiText.more")}`}
       </span>
     ),
-    [t],
+    [isMobile, t],
   );
 
   const handleFacetChange = useCallback((values: string[]) => {
@@ -804,17 +970,50 @@ export function CalendarView({
       if ((dayEventCounts.get(formatDateKey(arg.date)) ?? 0) > 0) {
         classes.push("has-events");
       }
-      if (arg.view.type === "dayGridMonth") classes.push("is-month");
+      if (arg.view.type === "dayGridMonth") {
+        classes.push("is-month");
+        if (!isMobile) classes.push("is-condensed");
+      }
       return classes.join(" ");
     },
-    [dayEventCounts],
+    [dayEventCounts, isMobile],
   );
 
   const calendarButtons = useMemo(
     () => ({
-      today: { text: t("calendar.today") },
-      dayGridMonth: { text: t("calendar.month") },
-      dayGridWeek: { text: t("calendar.week") },
+      today: {
+        text: t("calendar.today"),
+        click: (event: MouseEvent) => {
+          const api = calendarApiRef.current;
+          if (!api) return;
+          event.preventDefault();
+          const now = new Date();
+          api.gotoDate(
+            api.view.type === "dayGridMonth" ? startOfMonth(now) : now,
+          );
+        },
+      },
+      dayGridMonth: {
+        text: t("calendar.month"),
+        click: (event: MouseEvent) => {
+          const api = calendarApiRef.current;
+          if (!api) return;
+          event.preventDefault();
+          api.changeView("dayGridMonth", startOfMonth(api.getDate()));
+        },
+      },
+      dayGridWeek: {
+        text: t("calendar.week"),
+        click: (event: MouseEvent) => {
+          const api = calendarApiRef.current;
+          if (!api) return;
+          event.preventDefault();
+          const now = new Date();
+          const showsToday =
+            api.view.currentStart <= now && now < api.view.currentEnd;
+          api.changeView("dayGridWeek", showsToday ? now : undefined);
+        },
+      },
     }),
     [t],
   );
@@ -829,6 +1028,7 @@ export function CalendarView({
           onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
           facetFilter={facetFilter}
           onFacetFilterChange={handleFacetChange}
+          filterControl={filterControl}
         />
       ),
       calendarMonitoringFilter: () => (
@@ -846,6 +1046,7 @@ export function CalendarView({
       onSelectedLibraryIdsChange,
       facetFilter,
       handleFacetChange,
+      filterControl,
       visibleMonitoringStatuses,
       monitoringCounts,
     ],
@@ -872,7 +1073,7 @@ export function CalendarView({
       dayGridMonth: {
         fixedWeekCount: !isMobile,
         showNonCurrentDates: true,
-        dayMaxEvents: isMobile ? 1 : 3,
+        dayMaxEvents: isMobile ? 1 : 6,
       },
       dayGridWeek: {
         dayMaxEvents: false,
@@ -883,7 +1084,7 @@ export function CalendarView({
 
   return (
     <>
-      <Card className="flex min-h-0 flex-1 flex-col rounded-none border-0 bg-transparent shadow-none">
+      <Card className="flex min-h-0 flex-1 flex-col rounded-none border-0 bg-transparent p-0 shadow-none">
         <CardContent className="flex min-h-0 flex-1 flex-col p-0">
           {isMobile ? (
             <div className="mb-3 flex w-full flex-col gap-2">
@@ -894,6 +1095,7 @@ export function CalendarView({
                 onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
                 facetFilter={facetFilter}
                 onFacetFilterChange={handleFacetChange}
+                filterControl={filterControl}
               />
               <CalendarMonitoringFilterControl
                 visibleStatuses={visibleMonitoringStatuses}
@@ -903,13 +1105,17 @@ export function CalendarView({
               />
             </div>
           ) : null}
-          <div className="fc-scryer min-h-0 flex-1">
+          <div
+            ref={setCalendarEl}
+            className="fc-scryer relative min-h-0 flex-1"
+          >
             <FullCalendar
               key={isMobile ? "calendar-mobile" : "calendar-desktop"}
               plugins={CALENDAR_PLUGINS}
               locales={CALENDAR_LOCALES}
               locale={t("calendar.locale")}
               initialView={initialCalendarView}
+              initialDate={initialCalendarDate}
               headerToolbarClass="fc-scryer-header-toolbar"
               toolbarSectionClass="fc-scryer-toolbar-section"
               toolbarTitleClass="fc-scryer-toolbar-title"
@@ -931,7 +1137,7 @@ export function CalendarView({
               dayCellInnerClass="fc-scryer-day-cell-inner"
               dayCellBottomClass="fc-scryer-day-cell-bottom"
               dayCellClass={dayCellClass}
-              popoverClass="fc-scryer-popover"
+              moreLinkClick={handleMoreLinkClick}
               moreLinkClass="fc-scryer-more-link"
               moreLinkContent={renderMoreLinkContent}
               buttonGroupClass="fc-scryer-button-group"
@@ -945,6 +1151,45 @@ export function CalendarView({
               eventDisplay="block"
               displayEventTime={false}
             />
+            {calendarEl && openDay && openDayEpisodes.length > 0 ? (
+              <CalendarDayPanel
+                key={openDay}
+                calendar={calendarEl}
+                dateKey={openDay}
+                onClose={closeDay}
+              >
+                {openDayEpisodes.map((ep) => (
+                  <a
+                    key={ep.id}
+                    href={buildCalendarEventHref(ep) ?? undefined}
+                    aria-label={formatTooltip(ep, t)}
+                    className={episodeTileClass(ep)}
+                    style={episodeTileVars(ep) as CSSProperties}
+                    onClick={(event: ReactMouseEvent) =>
+                      openEpisode(ep, event.nativeEvent)
+                    }
+                    onMouseMove={(event) => {
+                      // The panel opens under the pointer, so only a pointer
+                      // that moves onto a tile asks for its preview.
+                      if (
+                        panelHoverRef.current === ep.id ||
+                        (event.movementX === 0 && event.movementY === 0)
+                      ) {
+                        return;
+                      }
+                      panelHoverRef.current = ep.id;
+                      scheduleHoverPreview(ep, event.currentTarget);
+                    }}
+                    onMouseLeave={() => {
+                      panelHoverRef.current = null;
+                      scheduleHoverPreviewClose();
+                    }}
+                  >
+                    <EpisodeTile ep={ep} />
+                  </a>
+                ))}
+              </CalendarDayPanel>
+            ) : null}
           </div>
           {loading ? (
             <p

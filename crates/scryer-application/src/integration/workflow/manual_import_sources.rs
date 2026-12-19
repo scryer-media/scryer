@@ -129,6 +129,36 @@ async fn enrich_queue_item_import_states(app: &AppUseCase, items: &mut [Download
         }
     }
 }
+/// The files a pick of `selection` maps, with their targets.
+fn manual_pick_files(
+    selection: &crate::ManualImportSelection,
+    mappings: Vec<crate::ManualImportCandidateMapping>,
+) -> AppResult<Vec<crate::ManualImportFileMapping>> {
+    let candidates = selection
+        .candidates
+        .iter()
+        .map(|candidate| (candidate.id.as_str(), candidate))
+        .collect::<HashMap<_, _>>();
+    mappings
+        .into_iter()
+        .map(|mapping| {
+            let candidate = candidates
+                .get(mapping.candidate_id.as_str())
+                .ok_or_else(|| {
+                    AppError::validation_refused(crate::error_reasons::integration::MANUAL_IMPORT_CANDIDATE_UNAVAILABLE, "manual import candidate is unavailable".to_string())
+                })?;
+            Ok(crate::ManualImportFileMapping {
+                file_path: candidate.canonical_path.clone(),
+                episode_id: None,
+                episode_ids: mapping.episode_ids,
+                series_movie_link_id: mapping.series_movie_link_id,
+                disc_selection: mapping.disc_selection,
+                profile_slot: mapping.profile_slot,
+            })
+        })
+        .collect()
+}
+
 impl AppUseCase {
     pub async fn queue_manual_import_selection(
         &self,
@@ -231,6 +261,16 @@ impl AppUseCase {
             .filter(|candidate| mapped_candidate_ids.contains(candidate.id.as_str()))
             .collect::<Vec<_>>();
         drop(mapped_candidate_ids);
+        // A pick that maps a clip of a Blu-ray folder is a disc pick.
+        let pick_is_disc = mapped_candidates.iter().any(|candidate| {
+            let path = crate::stored_paths::stored_path_to_path_buf(&candidate.canonical_path);
+            crate::import::disc_folder_pick::blu_ray_folder_root(&path).is_some()
+        });
+        // A disc pick is copied by a transcode job: while the host turned
+        // transcoding off it is refused before anything is queued or marked.
+        if pick_is_disc {
+            self.ensure_transcoding_allowed()?;
+        }
         for candidate in mapped_candidates {
             let source = crate::stored_paths::stored_path_to_path_buf(&candidate.canonical_path);
             let qualified = crate::import_workflow::qualify_manual_import_video_under_roots(
@@ -247,6 +287,15 @@ impl AppUseCase {
             }
         }
 
+        // A disc import that placed its file, or waits for its copy, takes
+        // no other pick: refused by its own code, never answered with the
+        // import already queued. The queue's transaction decides it again.
+        self.require_disc_pick_allowed(
+            &source_identity,
+            selection.canonical_download_id.as_ref(),
+            pick_is_disc,
+        )
+        .await?;
         let active_manual_import = crate::import_workflow::find_active_manual_import_for_source(
             self,
             Some(client_id),
@@ -254,8 +303,17 @@ impl AppUseCase {
             &source_identity.item_id,
         )
         .await?;
+        // Answered with the import already queued only when that one asks for
+        // exactly this; one queued with other choices refuses it. The queue's
+        // transaction decides it again.
         if let Some(existing) = active_manual_import.as_ref()
-            && !crate::import_workflow::manual_import_record_requires_reconciliation(existing)
+            && crate::import_workflow::manual_pick_is_queued(
+                existing.status,
+                Some(&existing.payload_json),
+                existing.result_json.as_deref(),
+                Some(&selection.title_id),
+                &manual_pick_files(&selection, mappings.clone())?,
+            )?
         {
             self.refresh_import_record_queue_snapshot(&existing.id)
                 .await;
@@ -287,28 +345,7 @@ impl AppUseCase {
             .ok_or_else(|| {
                 AppError::validation_refused(crate::error_reasons::integration::MANUAL_IMPORT_SELECTION_CHANGED, "manual import selection changed; reopen the import dialog".to_string())
             })?;
-        let candidates = selection
-            .candidates
-            .iter()
-            .map(|candidate| (candidate.id.as_str(), candidate))
-            .collect::<HashMap<_, _>>();
-        let files = mappings
-            .into_iter()
-            .map(|mapping| {
-                let candidate = candidates
-                    .get(mapping.candidate_id.as_str())
-                    .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::integration::MANUAL_IMPORT_CANDIDATE_UNAVAILABLE, "manual import candidate is unavailable".to_string())
-                    })?;
-                Ok(crate::ManualImportFileMapping {
-                    file_path: candidate.canonical_path.clone(),
-                    episode_id: None,
-                    episode_ids: mapping.episode_ids,
-                    series_movie_link_id: mapping.series_movie_link_id,
-                    disc_selection: mapping.disc_selection,
-                })
-            })
-            .collect::<AppResult<Vec<_>>>()?;
+        let files = manual_pick_files(&selection, mappings)?;
         let source_identity = selection.source_identity.clone();
         let payload_json = serde_json::to_string(&crate::ManualImportRequestPayload {
             requested_by_user_id: Some(actor.id.clone()),

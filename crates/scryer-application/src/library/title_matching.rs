@@ -136,7 +136,7 @@ mod tests {
     fn canonical_lookup_key_normalizes_unicode_and_punctuation() {
         assert_eq!(
             canonical_lookup_key("Kelu\u{301}ne: Detective Kestrel"),
-            "kelúne detective kestrel"
+            "kelune detective kestrel"
         );
         assert_eq!(
             canonical_lookup_key("Kessler: The Courier"),

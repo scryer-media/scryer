@@ -272,6 +272,9 @@ pub struct TrackedDownloadQueueMetadata {
     pub status_messages: Vec<String>,
     pub match_type: TitleMatchType,
     pub import_hold: Option<ImportHold>,
+    /// When the next automatic import attempt is due, while one waits out its
+    /// backoff.
+    pub import_retry_at: Option<DateTime<Utc>>,
 }
 
 impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
@@ -292,6 +295,7 @@ impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
                 .collect(),
             match_type: value.match_type,
             import_hold: value.import_hold,
+            import_retry_at: value.import_retry_at(),
         }
     }
 }
@@ -367,6 +371,21 @@ impl TrackedDownload {
         self.manual_failure_cleanup = false;
         self.burned_by_import_gate = false;
         self.failed_without_grab_recheck = None;
+    }
+
+    /// When the next automatic import re-attempt is due, while one is
+    /// scheduled: the later of the no-video probe and the execution-failure
+    /// retry, since the attempt waits for both.
+    pub(crate) fn import_retry_at(&self) -> Option<DateTime<Utc>> {
+        let no_video = self
+            .no_video_import_retry
+            .as_ref()
+            .map(|retry| retry.next_retry_at);
+        let execution = self
+            .import_execution_retry
+            .as_ref()
+            .map(|retry| retry.next_retry_at);
+        no_video.max(execution)
     }
 
     /// Whether an automatic import re-attempt is still inside its backoff
@@ -1883,6 +1902,7 @@ impl TrackedDownloadService {
                     scope: SubmissionScope::Orphan,
                     // Adopted from the client, so there is no indexer listing.
                     release_listing_json: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 })
                 .await
             {
@@ -2477,6 +2497,26 @@ pub fn manual_import_recovery_verdict(
     ManualImportRecoveryVerdict::MarkImported
 }
 
+/// [`manual_import_recovery_verdict`] for a record that placed a file copied
+/// from this very download. A row restored after a restart carries no
+/// completed source, and the placement itself proves the import: a row that
+/// waits on import is marked imported.
+pub fn placed_import_recovery_verdict(
+    tracked: &TrackedDownload,
+    record_completed_at: DateTime<Utc>,
+) -> ManualImportRecoveryVerdict {
+    let awaiting_import = matches!(
+        tracked.state,
+        TrackedDownloadState::ImportPending
+            | TrackedDownloadState::Importing
+            | TrackedDownloadState::ImportBlocked
+    );
+    if awaiting_import && tracked.completed_source.is_none() {
+        return ManualImportRecoveryVerdict::MarkImported;
+    }
+    manual_import_recovery_verdict(tracked, record_completed_at)
+}
+
 /// What releasing a held import did to its tracked download.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HeldImportReleaseSettlement {
@@ -2544,6 +2584,10 @@ pub enum TrackedDownloadCommand {
         source_identity: ClientJobLocator,
         canonical_download_id: Option<DownloadId>,
         record_completed_at: DateTime<Utc>,
+        /// The record placed a file copied from this very download (a disc
+        /// import), so a row waiting on import is imported even when it was
+        /// restored without its completed source, as after a restart.
+        proven_by_placement: bool,
         reply: oneshot::Sender<AppResult<ManualImportRecoveryOutcome>>,
     },
     SetImportTrackingDismissed {
@@ -2929,6 +2973,7 @@ impl TrackedDownloadHandle {
             source_identity,
             None,
             record_completed_at,
+            false,
         )
         .await
     }
@@ -2938,6 +2983,7 @@ impl TrackedDownloadHandle {
         source_identity: ClientJobLocator,
         canonical_download_id: Option<DownloadId>,
         record_completed_at: DateTime<Utc>,
+        proven_by_placement: bool,
     ) -> AppResult<ManualImportRecoveryOutcome> {
         let (reply_tx, reply_rx) = oneshot::channel();
         self.tx
@@ -2945,6 +2991,7 @@ impl TrackedDownloadHandle {
                 source_identity,
                 canonical_download_id,
                 record_completed_at,
+                proven_by_placement,
                 reply: reply_tx,
             })
             .await
@@ -3518,6 +3565,7 @@ mod tests {
         CompletedDownload, DomainEvent, DomainEventFilter, DownloadQueueState, Id, ImportRecord,
         ImportStatus, ImportType, MediaFacet, NewDomainEvent, Title, TitleHistoryEventType,
     };
+    use std::assert_matches;
     use std::sync::Arc;
     use tokio::sync::Mutex;
 
@@ -3649,8 +3697,7 @@ mod tests {
             source_identity
                 .client_id
                 .as_deref()
-                .map(str::trim)
-                .unwrap_or_default(),
+                .map_or_default(str::trim),
             client_type.to_ascii_lowercase(),
             download_id
         ))
@@ -4352,6 +4399,7 @@ mod tests {
             title_scope: Option<crate::TitleHistoryTitleScope<'_>>,
             _include_titleless: bool,
             download_id: Option<&str>,
+            _conditions: &crate::TitleHistoryConditions,
             limit: usize,
             offset: usize,
         ) -> AppResult<Vec<DomainEvent>> {
@@ -4360,6 +4408,9 @@ mod tests {
                 crate::TitleHistoryTitleScope::Titles(title_ids) => title_ids,
                 crate::TitleHistoryTitleScope::Libraries(_) => {
                     unimplemented!("these tests never read history by library")
+                }
+                crate::TitleHistoryTitleScope::Matching(_) => {
+                    unimplemented!("these tests never read history by catalog filter")
                 }
             });
             let events = self.events.lock().await;
@@ -4875,7 +4926,9 @@ mod tests {
             tracked_status: None,
             tracked_status_messages: vec![],
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
+            attention_declared_extent: None,
         }
     }
 
@@ -5153,6 +5206,36 @@ mod tests {
         tracked.no_video_import_retry = Some(no_video_retry_state(1, now + Duration::seconds(30)));
         assert!(tracked.import_retry_deferred(now));
         assert!(!tracked.import_retry_deferred(now + Duration::seconds(30)));
+    }
+
+    #[test]
+    fn the_queue_snapshot_carries_when_the_next_import_attempt_is_due() {
+        let mut tracked = build_tracked_download("dl-retry-at");
+        let now = Utc::now();
+        assert_eq!(
+            TrackedDownloadQueueMetadata::from(&tracked).import_retry_at,
+            None
+        );
+
+        tracked.schedule_import_execution_retry(now, |_, _| String::new());
+        assert_eq!(
+            TrackedDownloadQueueMetadata::from(&tracked).import_retry_at,
+            Some(now + Duration::seconds(30))
+        );
+
+        // The attempt waits for both retry families, so the later one is due.
+        tracked.no_video_import_retry = Some(no_video_retry_state(1, now + Duration::minutes(5)));
+        assert_eq!(
+            TrackedDownloadQueueMetadata::from(&tracked).import_retry_at,
+            Some(now + Duration::minutes(5))
+        );
+
+        // Reaching the retry limit stops the automatic attempts.
+        tracked.block_import_after_retry_limit("stopped");
+        assert_eq!(
+            TrackedDownloadQueueMetadata::from(&tracked).import_retry_at,
+            None
+        );
     }
 
     #[test]
@@ -5695,6 +5778,7 @@ mod tests {
             request_signature: Some("canonical-observed-request".to_string()),
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let app = build_app(
             Arc::new(TestDownloadSubmissionRepo {
@@ -5739,6 +5823,7 @@ mod tests {
             request_signature: Some("canonical-failure-request".to_string()),
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let download_submissions = Arc::new(TestDownloadSubmissionRepo {
             canonical_submission: Some(canonical_submission),
@@ -5778,6 +5863,7 @@ mod tests {
                 request_signature: Some("legacy-failure-request".to_string()),
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
             ..Default::default()
         });
@@ -5813,6 +5899,7 @@ mod tests {
             request_signature: Some("canonical-failure-request".to_string()),
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let legacy_submission = crate::DownloadSubmission {
             download_id: DownloadId::new(),
@@ -5832,6 +5919,7 @@ mod tests {
             request_signature: Some("legacy-failure-request".to_string()),
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let download_submissions = TestDownloadSubmissionRepo {
             submission: Some(legacy_submission.clone()),
@@ -5874,6 +5962,7 @@ mod tests {
                 request_signature: None,
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
             canonical_submission: None,
             submission_identity: Some(crate::DownloadSubmissionIdentity {
@@ -5974,6 +6063,7 @@ mod tests {
             request_signature: None,
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let deleted_download_id = DownloadId::new();
         let regrab_download_id = DownloadId::new();
@@ -6046,6 +6136,7 @@ mod tests {
             request_signature: None,
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let imported_download_id = DownloadId::new();
         let regrab_download_id = DownloadId::new();
@@ -6388,6 +6479,7 @@ mod tests {
             request_signature: None,
             scope: crate::SubmissionScope::Orphan,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let managed = crate::DownloadSubmission {
             download_id: scryer_domain::download_identity::DownloadId::new(),
@@ -6407,6 +6499,7 @@ mod tests {
             request_signature: None,
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let download_submissions = Arc::new(TestDownloadSubmissionRepo {
             submission: Some(orphan),
@@ -6481,10 +6574,10 @@ mod tests {
         tracker.track(&app, item.clone()).await;
         let tracked = tracker.find(&tracked_id).expect("tracked download");
         assert!(tracked.title_id.is_none());
-        assert!(matches!(
+        assert_matches!(
             tracked.match_type,
             TitleMatchType::Unmatched | TitleMatchType::IdOnly | TitleMatchType::TitleParse
-        ));
+        );
 
         let tracked = tracker.find_mut(&tracked_id).expect("tracked download mut");
         tracked.state = TrackedDownloadState::ImportBlocked;
@@ -6508,6 +6601,7 @@ mod tests {
             request_signature: None,
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         });
         *mutable_submission_identity.lock().await = Some(crate::DownloadSubmissionIdentity {
             download_id: Some(download_id.to_string()),
@@ -6618,6 +6712,7 @@ mod tests {
                 request_signature: None,
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
             canonical_submission: None,
             submission_identity: Some(crate::DownloadSubmissionIdentity {
@@ -7446,6 +7541,32 @@ mod tests {
         tracked.client_item.state = DownloadQueueState::Failed;
         crate::failed_download_handler::check(&mut tracked);
         assert_eq!(tracked.state, TrackedDownloadState::FailedPending);
+    }
+
+    /// InfiniDysk reports a completed job as failed once its folder is gone,
+    /// which can happen after Scryer imported it. A download already imported
+    /// is never failed by that later report: no failure handling is queued.
+    #[test]
+    fn an_imported_download_is_not_failed_by_a_later_client_failure() {
+        for state in [
+            TrackedDownloadState::Imported,
+            TrackedDownloadState::ImportedSeeding,
+        ] {
+            let mut tracked = build_tracked_download("harbor-lights-job");
+            tracked.client_type = "infinidysk".to_string();
+            tracked.client_item.client_type = "infinidysk".to_string();
+            tracked.client_item.is_scryer_origin = true;
+            tracked.client_item.state = DownloadQueueState::Failed;
+            tracked.client_item.attention_required = true;
+            tracked.client_item.attention_reason =
+                Some("Download folder no longer exists.".to_string());
+            tracked.state = state;
+
+            crate::failed_download_handler::check(&mut tracked);
+
+            assert_eq!(tracked.state, state);
+            assert_eq!(tracked.status, TrackedDownloadStatus::Ok);
+        }
     }
 
     /// An operator's failure request is not held back by the remembered
@@ -8999,6 +9120,46 @@ mod tests {
     }
 
     #[test]
+    fn a_placed_import_marks_a_restored_row_without_its_completed_source() {
+        // After a restart a row waiting on import is restored without its
+        // completed source. A record that placed a file copied from this very
+        // download proves the import; an ordinary record does not.
+        for state in [
+            TrackedDownloadState::ImportPending,
+            TrackedDownloadState::Importing,
+            TrackedDownloadState::ImportBlocked,
+        ] {
+            let mut tracked = build_tracked_download("restored-disc");
+            tracked.state = state;
+            tracked.completed_source = None;
+            assert_eq!(
+                placed_import_recovery_verdict(&tracked, Utc::now()),
+                ManualImportRecoveryVerdict::MarkImported,
+                "{state:?}"
+            );
+            assert_eq!(
+                manual_import_recovery_verdict(&tracked, Utc::now()),
+                ManualImportRecoveryVerdict::Leave,
+                "{state:?}"
+            );
+        }
+        // Still never a row that is not waiting on import.
+        for state in [
+            TrackedDownloadState::Downloading,
+            TrackedDownloadState::Imported,
+            TrackedDownloadState::Failed,
+        ] {
+            let mut tracked = build_tracked_download("restored-disc");
+            tracked.state = state;
+            assert_eq!(
+                placed_import_recovery_verdict(&tracked, Utc::now()),
+                ManualImportRecoveryVerdict::Leave,
+                "{state:?}"
+            );
+        }
+    }
+
+    #[test]
     fn manual_import_recovery_leaves_fresh_downloads_that_reuse_an_item_id() {
         // A re-grab or cross-seed of the same release shares the old item id
         // (qBittorrent info-hash; NZBGet ids restart after a queue reset). A
@@ -9510,6 +9671,7 @@ mod tests {
                 request_signature: None,
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
             ..Default::default()
         });

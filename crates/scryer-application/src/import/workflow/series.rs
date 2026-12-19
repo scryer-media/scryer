@@ -27,7 +27,9 @@ fn base_completed_import_result(
         upgrade_previous_path: None,
         reason_code: None,
         needs_reconciliation: false,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent: None,
     }
 }
 fn facet_for_completed_download(completed: &CompletedDownload) -> Option<MediaFacet> {
@@ -88,7 +90,8 @@ async fn import_series_download(
     let full_folder_path = effective_title_folder_path(&media_root, title, &folder_template, None);
     ensure_import_title_folder_available(app, title, &full_folder_path).await?;
 
-    let quality_profile = resolve_import_quality_profile(app, title).await?;
+    let quality_profile =
+        resolve_import_quality_profile(app, title, release_evidence.profile_slot()).await?;
 
     let nfo_enabled = app
         .resolve_nfo_write_on_import(Some(&title.library_id), &title.facet)
@@ -111,10 +114,18 @@ async fn import_series_download(
     let mut refused_count: usize = 0;
     let mut failed_count: usize = 0;
     let mut last_error: Option<String> = None;
+    // The reason codes of failed members: a refusal only an operator can
+    // settle, and the last other failure that named one.
+    let mut reconciliation_code: Option<String> = None;
+    let mut needs_reconciliation = false;
+    let mut last_failure_code: Option<String> = None;
     let mut rejection_reasons: BTreeMap<String, usize> = BTreeMap::new();
     let mut last_rejection_skip_reason: Option<ImportSkipReason> = None;
     let mut last_skipped_message: Option<String> = None;
     let mut last_skipped_skip_reason: Option<ImportSkipReason> = None;
+    // Set when a member was held because it is shorter than its container
+    // declares, with that container's declared extent.
+    let mut truncation_hold: Option<Option<scryer_media_types::DeclaredExtent>> = None;
     let mut imported_updates: Vec<scryer_domain::MediaPathUpdate> = Vec::new();
     let mut imported_placements: Vec<scryer_domain::ImportFilePlacement> = Vec::new();
     let mut imported_upgrade = false;
@@ -223,12 +234,19 @@ async fn import_series_download(
             }
             Ok(EpisodeImportOutcome::Skipped {
                 message,
+                reason_code,
                 skip_reason,
                 episode_ids,
                 already_present_destination,
                 refused,
+                declared_extent,
                 ..
             }) => {
+                if reason_code.as_deref()
+                    == Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED)
+                {
+                    truncation_hold = Some(declared_extent);
+                }
                 refused_count += usize::from(refused);
                 if let Some((dest_path, _)) = already_present_destination {
                     subtitle_deliveries.push((
@@ -280,6 +298,13 @@ async fn import_series_download(
                     title = %title.name,
                     "failed to import episode file"
                 );
+                let code = err.reason().map(str::to_string);
+                if err.requires_manual_reconciliation() {
+                    needs_reconciliation = true;
+                    reconciliation_code = code.or(reconciliation_code);
+                } else if code.is_some() {
+                    last_failure_code = code;
+                }
                 last_error = Some(err.to_string());
                 failed_count += 1;
             }
@@ -324,6 +349,21 @@ async fn import_series_download(
         last_skipped_message,
     );
 
+    // A download with a member held because it is truncated names that hold,
+    // even when other members imported, so the queue can show it with the
+    // container's declared extent.
+    let (truncation_code, declared_extent) = match truncation_hold {
+        Some(declared_extent) => (
+            Some(crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED.to_string()),
+            declared_extent,
+        ),
+        None => (None, None),
+    };
+    // A refusal only an operator can settle names the result, as it does a
+    // single file's; then a truncation hold, then the last failure's code.
+    let reason_code = reconciliation_code
+        .or(truncation_code)
+        .or(last_failure_code);
     let result = ImportResult {
         import_id: import_id.to_string(),
         decision,
@@ -345,12 +385,19 @@ async fn import_series_download(
         completed_at: Utc::now(),
         upgrade: false,
         upgrade_previous_path: None,
-        reason_code: None,
-        needs_reconciliation: false,
+        reason_code,
+        needs_reconciliation,
+        disc_copy_end: None,
         source_cleanup_failed: false,
+        declared_extent,
     };
     let result_json = serde_json::to_string(&result).ok();
-    let status = completed_import_status_for_result(&result, status);
+    // A refusal an operator must settle is not queued again as a retry.
+    let status = if needs_reconciliation {
+        status
+    } else {
+        completed_import_status_for_result(&result, status)
+    };
     app.update_import_status_and_notify(import_id, status, result_json)
         .await?;
 
@@ -373,6 +420,7 @@ async fn import_series_download(
                 size_bytes: imported_size_bytes,
                 upgrade: imported_upgrade,
                 file_placements: imported_placements,
+                profile_slot: release_evidence.profile_slot().clone(),
             }),
         ))
         .await?;
@@ -405,6 +453,9 @@ enum EpisodeImportOutcome {
         /// per download: twelve members of a pack that all trip this must not
         /// write twelve identical blocklist rows. See [`DownloadBlocklistLedger`].
         blocklist_after_import: Option<crate::import_decide::BlocklistDirective>,
+        /// Set when an operator imported the file although it is shorter
+        /// than its container declares.
+        container_truncation: Option<crate::post_download_gate::ContainerTruncation>,
     },
     Skipped {
         message: String,
@@ -420,6 +471,9 @@ enum EpisodeImportOutcome {
         /// library. Reported, like `blocklist_after_import`, so a pack writes
         /// one row.
         blocklist: Option<crate::import_decide::BlocklistDirective>,
+        /// The container's declared extent when the file was held because it
+        /// is shorter than its container declares.
+        declared_extent: Option<scryer_media_types::DeclaredExtent>,
     },
     Ignored {
         message: String,
@@ -513,6 +567,7 @@ impl DownloadBlocklistLedger {
                 recycle_reason: rejection.recycle_reason,
                 skip_reason: rejection.skip_reason.clone(),
                 blocking_rule_codes: rejection.blocking_rule_codes.clone(),
+                declared_extent: None,
             });
         }
     }
@@ -1011,15 +1066,26 @@ async fn episode_ids_for_collection(
         }
     }
 }
-async fn cleanup_superseded_episode_incumbents(
+pub(crate) async fn cleanup_superseded_episode_incumbents(
     app: &AppUseCase,
     title: &scryer_domain::Title,
     superseded: &[crate::EpisodeScopedMediaFile],
     replacement_file_id: &str,
     replacement_path: &Path,
+    replacement_profile_slot: &scryer_domain::ProfileSlot,
 ) {
     let depth = app.resolve_verification_depth().await;
     for incumbent in superseded {
+        // A file another quality profile keeps is never this upgrade's to
+        // recycle, whatever admission handed in.
+        if incumbent.media_file.profile_slot != *replacement_profile_slot {
+            tracing::warn!(
+                file_id = %incumbent.media_file.id,
+                replacement_file_id,
+                "superseded episode incumbent is kept for another quality profile; leaving it in place"
+            );
+            continue;
+        }
         let mut recycle_result = None;
         let old_path =
             crate::stored_paths::stored_path_to_path_buf(&incumbent.media_file.file_path);
@@ -1126,6 +1192,7 @@ async fn cleanup_superseded_episode_incumbents(
                     file_id: Some(incumbent.media_file.id.clone()),
                     reason: scryer_domain::MediaFileDeletedReason::UpgradeCleanup,
                     episode_ids: incumbent.episode_ids.clone(),
+                    profile_slot: incumbent.media_file.profile_slot.clone(),
                 }),
             ))
             .await
@@ -1413,8 +1480,10 @@ fn parsed_title_matches_catalog_title(
     }
     // Numeric ordinal/range prefixes are not title words. A known alias must
     // account for the rest of the title zone, never just a contained name.
+    // The parser reads a written name past the alias (`Alias 2`) as its own.
     (matches_catalog_name && names_catalog_title)
-        || candidate.zones.title_zones.iter().all(|zone| {
+        || exact_catalog_title_name_matches(&candidate.projected.normalized_title, title)
+            && candidate.zones.title_zones.iter().all(|zone| {
             (zone.start_token..zone.end_token).all(|index| {
                 (index < first_match_start
                     && !analysis.tokens[index].raw.chars().any(char::is_alphabetic))
@@ -1666,6 +1735,7 @@ async fn import_single_episode_file(
                     recycle_reason: reason_code,
                     skip_reason: Some(ImportSkipReason::PolicyMismatch),
                     blocking_rule_codes: vec![(*reason_code).to_string()],
+                    declared_extent: None,
                 },
                 disposition: crate::import_decide::RejectionDisposition::Hold,
                 reason_code: Some((*reason_code).to_string()),
@@ -1746,6 +1816,7 @@ async fn import_single_episode_file(
                     recycle_reason: ANIME_NUMBERING_AMBIGUOUS_REASON,
                     skip_reason: Some(ImportSkipReason::PolicyMismatch),
                     blocking_rule_codes: vec![ANIME_NUMBERING_AMBIGUOUS_REASON.to_string()],
+                    declared_extent: None,
                 },
                 disposition: crate::import_decide::RejectionDisposition::Hold,
                 reason_code: Some(ANIME_NUMBERING_AMBIGUOUS_REASON.to_string()),
@@ -1781,6 +1852,7 @@ async fn import_single_episode_file(
                     recycle_reason: reason_code,
                     skip_reason: Some(ImportSkipReason::PolicyMismatch),
                     blocking_rule_codes: vec![reason_code.to_string()],
+                    declared_extent: None,
                 },
                 disposition: crate::import_decide::RejectionDisposition::Hold,
                 reason_code: Some(reason_code.to_string()),
@@ -1867,6 +1939,7 @@ async fn import_single_episode_file(
             skip_reason: Some(ImportSkipReason::UnparseableEpisode),
             episode_ids: Vec::new(),
             already_present_destination: None,
+            declared_extent: None,
         });
     };
     let target_episode_ids: Vec<String> = target_episodes
@@ -1907,6 +1980,7 @@ async fn import_single_episode_file(
                 recycle_reason: "episode_not_found_for_title",
                 skip_reason: Some(ImportSkipReason::PolicyMismatch),
                 blocking_rule_codes: vec!["episode_not_found_for_title".to_string()],
+                declared_extent: None,
             },
             // The file stays in the completed-download directory: leaving the
             // rest of the pack importable is Sonarr-compatible, and burning the
@@ -1952,6 +2026,7 @@ async fn import_single_episode_file(
                 recycle_reason: "episode_outside_grabbed_release",
                 skip_reason: Some(ImportSkipReason::PolicyMismatch),
                 blocking_rule_codes: vec!["episode_outside_grabbed_release".to_string()],
+                declared_extent: None,
             },
             disposition: crate::import_decide::RejectionDisposition::Hold,
             reason_code: Some("episode_outside_grabbed_release".to_string()),
@@ -2052,6 +2127,7 @@ async fn import_single_episode_file(
         None,
         placed_files,
         bad_files,
+        release_evidence.profile_slot(),
     )
     .await?;
 
@@ -2168,6 +2244,7 @@ async fn import_single_episode_file(
                     app,
                     &title.id,
                     &target_episode_ids,
+                    release_evidence.profile_slot(),
                     release_title.as_deref(),
                 )
                 .await;
@@ -2471,9 +2548,12 @@ pub(crate) fn episode_import_dest_path(
     episode_title: Option<&str>,
     quality_override: Option<&str>,
     season_name: Option<&str>,
+    // The `quality_profile` token's value for the quality profile the file is
+    // imported for.
+    quality_profile_token: &str,
 ) -> PathBuf {
     let rendered = if rename_enabled {
-        let tokens = episode_import_rename_tokens(
+        let mut tokens = episode_import_rename_tokens(
             title,
             parsed,
             analysis,
@@ -2484,6 +2564,10 @@ pub(crate) fn episode_import_dest_path(
             episode_title,
             quality_override,
             season_name,
+        );
+        tokens.insert(
+            crate::library::rename::QUALITY_PROFILE_RENAME_TOKEN.to_string(),
+            quality_profile_token.to_string(),
         );
         render_rename_template(rename_template, &tokens)
     } else {
@@ -2871,6 +2955,39 @@ pub(crate) async fn resolve_target_episodes(
                 }
                 Err(err) => {
                     tracing::warn!(error = %err, "episode absolute lookup failed during import")
+                }
+            }
+        }
+    }
+
+    // `Title - 01 - OVA`: the number beside an OVA marker is the OVA's own. A
+    // catalog that does not place it on the absolute track files it as a
+    // season 0 special of that number.
+    if episodes.is_empty()
+        && ep_meta.season.is_none()
+        && ep_meta.episode_numbers.is_empty()
+        && matches!(
+            ep_meta.special_kind,
+            Some(crate::ParsedSpecialKind::Ova | crate::ParsedSpecialKind::Oad)
+        )
+    {
+        for special_number in &ep_meta.absolute_episode_numbers {
+            let episode_str = special_number.to_string();
+            match app
+                .services
+                .catalog
+                .shows
+                .find_episode_by_title_and_numbers(&title.id, "0", &episode_str)
+                .await
+            {
+                Ok(Some(episode)) => {
+                    if seen.insert(episode.id.clone()) {
+                        episodes.push(episode);
+                    }
+                }
+                Ok(None) => {}
+                Err(err) => {
+                    tracing::warn!(error = %err, "special episode lookup failed during import")
                 }
             }
         }

@@ -1,4 +1,4 @@
-import { Check, Download, X } from "lucide-react";
+import { Check, Download, ExternalLink, X } from "lucide-react";
 import { DownloadClientConfigField } from "@/components/common/download-client-config-field";
 import { DownloadClientRemotePathMappingsField } from "@/components/common/download-client-remote-path-mappings-field";
 import { PluginVisualLabel } from "@/components/common/plugin-visual";
@@ -34,6 +34,7 @@ import {
   downloadClientConfigFieldValue,
   downloadClientConnectionTestBlocker,
   hasMissingRequiredDownloadClientConfigValue,
+  isApiKeyDownloadClientType,
   isBetaDownloadClientType,
   isHostlessDownloadClientType,
   localizedDownloadClientConfigFields,
@@ -41,6 +42,8 @@ import {
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
 import * as React from "react";
 import { LoadingMark } from "@/components/common/loading-mark";
+
+const WEAVER_WEBSITE_URL = "https://www.scryer.media/weaver";
 
 function DownloadClientTypeOptionContent({
   t,
@@ -125,7 +128,7 @@ export function SetupDownloadClientView({
     selectedFieldKeys.has("username") || selectedFieldKeys.has("password");
   const showApiKey =
     !hasDescriptorApiKeyField &&
-    (normalizedClientType === "sabnzbd" || normalizedClientType === "weaver");
+    isApiKeyDownloadClientType(normalizedClientType);
   const showCredentials =
     !hasDescriptorCredentialFields &&
     (normalizedClientType === "nzbget" ||
@@ -166,6 +169,22 @@ export function SetupDownloadClientView({
         title={t("setup.downloadClientTitle")}
         subtitle={t("setup.downloadClientDescription")}
       />
+      <p
+        id="setup-weaver-hook"
+        className="mx-auto w-full max-w-4xl rounded-[12px] border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.08)] px-4 py-3 text-center text-sm text-[var(--scry-text3)]"
+      >
+        {t("setup.weaverHook")}{" "}
+        <a
+          id="setup-weaver-link"
+          href={WEAVER_WEBSITE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 font-medium text-[var(--scry-accent-text)] underline-offset-4 hover:underline"
+        >
+          {t("setup.weaverHookLink")}
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        </a>
+      </p>
       <div className="mx-auto grid w-full max-w-4xl gap-x-6 gap-y-4 md:grid-cols-2">
         <div className="space-y-2 md:col-span-2">
           <Label htmlFor="setup-download-client-name">{t("label.name")}</Label>
@@ -287,6 +306,10 @@ export function SetupDownloadClientView({
                 <p>{t("settings.downloadClientSabnzbdAuthHelp")}</p>
                 <p>{t("settings.downloadClientSabnzbdNzbdavHelp")}</p>
               </div>
+            ) : normalizedClientType === "infinidysk" ? (
+              <p className="text-xs text-muted-foreground">
+                {t("settings.downloadClientInfinidyskApiKeyHelp")}
+              </p>
             ) : null}
           </div>
         )}

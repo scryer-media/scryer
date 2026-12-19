@@ -214,6 +214,7 @@ impl ExternalImportMonitorSnapshotRepository for ExternalImportMonitorStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
     use std::sync::Arc;
 
     async fn assert_snapshot_claim_behavior(store: ExternalImportMonitorStore) {
@@ -281,7 +282,7 @@ mod tests {
         .await
         .expect("concurrent claims must complete");
         let (a, b) = (a.unwrap(), b.unwrap());
-        assert!(matches!((a, b), (2, 0) | (0, 2)));
+        assert_matches!((a, b), (2, 0) | (0, 2));
         let winner = if a == 2 { "consumed-a" } else { "consumed-b" };
         assert_eq!(
             store

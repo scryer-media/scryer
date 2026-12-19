@@ -7,6 +7,7 @@ import type {
   ProviderTypeInfo,
 } from "../types/index.ts";
 import {
+  API_KEY_DOWNLOAD_CLIENT_TYPES,
   BUILT_IN_DOWNLOAD_CLIENT_CONFIG_FIELDS,
   BUILT_IN_DOWNLOAD_CLIENT_TYPE_LABELS,
   BUILT_IN_DOWNLOAD_CLIENT_TYPES,
@@ -53,6 +54,11 @@ export function supportsRoutingSeedingProfile(clientType: string): boolean {
 /// A built-in client with no server address (Scryer's own HTTP downloader).
 export function isHostlessDownloadClientType(value: string): boolean {
   return HOSTLESS_DOWNLOAD_CLIENT_TYPES.has(value.trim().toLowerCase());
+}
+
+/// A built-in server client that takes an API key.
+export function isApiKeyDownloadClientType(value: string): boolean {
+  return API_KEY_DOWNLOAD_CLIENT_TYPES.has(value.trim().toLowerCase());
 }
 
 /// A built-in client still in beta.
@@ -628,7 +634,7 @@ export function buildDownloadClientConfigValues(
     payload.password = draft.password.trim();
   }
   if (
-    (normalizedClientType === "sabnzbd" || normalizedClientType === "weaver") &&
+    isApiKeyDownloadClientType(normalizedClientType) &&
     !descriptorOwnsAnyField(descriptorFieldKeys, [
       "api_key",
       "apiKey",

@@ -46,6 +46,7 @@ import { APP_PERMISSIONS, hasAppPermission } from "@/lib/utils/permissions";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 type Props = {
   open: boolean;
@@ -438,7 +439,7 @@ export function SubtitleSearchModal({
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-auto rounded-md border border-border/70 bg-background/30">
+          <div className={`min-h-0 flex-1 overflow-auto ${TABLE_FRAME_CLASS}`}>
             {results.length > 0 ? (
               <Table className="w-full min-w-[760px] table-fixed">
                 <TableHeader>

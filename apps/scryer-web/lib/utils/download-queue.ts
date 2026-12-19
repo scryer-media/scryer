@@ -5,7 +5,10 @@ import type {
   DownloadQueueItem,
 } from "@/lib/types";
 import type { Translate } from "@/components/root/types";
-import { MEDIA_REFUSAL_KEYS } from "./media-error-message.ts";
+import {
+  MEDIA_REFUSAL_KEYS,
+  containerTruncatedDetail,
+} from "./media-error-message.ts";
 import { HTTP_RELEASE_REFUSAL_KEYS } from "./http-release-error-message.ts";
 import { TORBOX_REFUSAL_KEYS } from "./torbox-error-message.ts";
 
@@ -23,6 +26,7 @@ export type DownloadQueueDisplayStateInput = Pick<
   | "state"
   | "attentionReason"
   | "attentionReasonCode"
+  | "attentionDeclaredExtent"
   | "importStatus"
   | "importErrorMessage"
   | "deleteStatus"
@@ -33,7 +37,10 @@ export type DownloadQueueDisplayStateInput = Pick<
 
 type QueueItemValueKey = Exclude<
   keyof DownloadQueueItem,
-  "trackedStatusMessages" | "queueScope" | "heldImportSources"
+  | "trackedStatusMessages"
+  | "queueScope"
+  | "heldImportSources"
+  | "attentionDeclaredExtent"
 >;
 
 const QUEUE_ITEM_VALUE_KEYS: readonly QueueItemValueKey[] = [
@@ -98,7 +105,9 @@ export function sameDownloadQueueItem(
       ) &&
       JSON.stringify(current.queueScope) === JSON.stringify(next.queueScope) &&
       JSON.stringify(current.heldImportSources ?? null) ===
-        JSON.stringify(next.heldImportSources ?? null))
+        JSON.stringify(next.heldImportSources ?? null) &&
+      JSON.stringify(current.attentionDeclaredExtent ?? null) ===
+        JSON.stringify(next.attentionDeclaredExtent ?? null))
   );
 }
 
@@ -343,6 +352,8 @@ function fillMissingQueueItemFields(
     attentionReason: primary.attentionReason ?? secondary.attentionReason,
     attentionReasonCode:
       primary.attentionReasonCode ?? secondary.attentionReasonCode,
+    attentionDeclaredExtent:
+      primary.attentionDeclaredExtent ?? secondary.attentionDeclaredExtent,
     importStatus: primary.importStatus ?? secondary.importStatus,
     importTransferPhase: primaryHasImportOverlay
       ? primary.importTransferPhase
@@ -489,6 +500,40 @@ const IMPORT_ATTENTION_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   IMPORT_RETRY_LIMIT_REACHED: "error.reason.IMPORT_RETRY_LIMIT_REACHED",
   IMPORT_UPGRADE_PREPARATION_FAILED:
     "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED",
+  IMPORT_DESTINATION_OTHER_QUALITY_PROFILE:
+    "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE",
+  IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE:
+    "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE",
+  IMPORT_QUALITY_PROFILE_NOT_ON_TITLE:
+    "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE",
+  IMPORT_DISC_TITLE_UNCLEAR: "error.reason.IMPORT_DISC_TITLE_UNCLEAR",
+  IMPORT_DISC_STREAMS_UNCLEAR: "error.reason.IMPORT_DISC_STREAMS_UNCLEAR",
+  IMPORT_DISC_SCRAMBLED: "error.reason.IMPORT_DISC_SCRAMBLED",
+  IMPORT_DISC_NAVIGATION_INCOMPLETE:
+    "error.reason.IMPORT_DISC_NAVIGATION_INCOMPLETE",
+  IMPORT_DISC_MULTI_ANGLE: "error.reason.IMPORT_DISC_MULTI_ANGLE",
+  IMPORT_DISC_BDJ_UNRESOLVED: "error.reason.IMPORT_DISC_BDJ_UNRESOLVED",
+  IMPORT_DISC_STILL_OR_INTERACTIVE:
+    "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE",
+  IMPORT_DISC_FORMAT_UNSUPPORTED: "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED",
+  IMPORT_DISC_REMUX_QUEUED: "error.reason.IMPORT_DISC_REMUX_QUEUED",
+  IMPORT_DISC_REMUX_ENDED: "error.reason.IMPORT_DISC_REMUX_ENDED",
+  IMPORT_DISC_NO_REMUX_POLICY: "error.reason.IMPORT_DISC_NO_REMUX_POLICY",
+  IMPORT_DISC_SEAM_UNALIGNED: "error.reason.IMPORT_DISC_SEAM_UNALIGNED",
+  IMPORT_DISC_LAYOUT_TOO_LARGE: "error.reason.IMPORT_DISC_LAYOUT_TOO_LARGE",
+  IMPORT_DISC_DOLBY_VISION_UNCLEAR:
+    "error.reason.IMPORT_DISC_DOLBY_VISION_UNCLEAR",
+  IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX:
+    "error.reason.IMPORT_DISC_DOLBY_VISION_NEEDS_REMUX",
+  IMPORT_DISC_OTHER_TITLE_QUEUED: "error.reason.IMPORT_DISC_OTHER_TITLE_QUEUED",
+  IMPORT_DISC_TITLE_ALREADY_PLACED:
+    "error.reason.IMPORT_DISC_TITLE_ALREADY_PLACED",
+  IMPORT_DISC_TRANSCODING_DISABLED:
+    "error.reason.IMPORT_DISC_TRANSCODING_DISABLED",
+  IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD:
+    "error.reason.IMPORT_INCUMBENT_PLACED_BY_THIS_DOWNLOAD",
+  MEDIA_REQUESTED_DISC_TITLE_DOES_NOT_EXIST:
+    "error.reason.MEDIA_REQUESTED_DISC_TITLE_DOES_NOT_EXIST",
   ARCHIVE_EXTRACTION_IN_PROGRESS: "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS",
   ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED:
     "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED",
@@ -498,6 +543,13 @@ const IMPORT_ATTENTION_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   ARCHIVE_EXTRACTION_FAILED: "error.reason.ARCHIVE_EXTRACTION_FAILED",
   ARCHIVE_EXTRACTION_TIMED_OUT: "error.reason.ARCHIVE_EXTRACTION_TIMED_OUT",
 };
+
+/** The i18n key for an import hold's reason code, or null for a code the web does not know. */
+export function importHoldReasonKey(code: string): string | null {
+  return Object.hasOwn(IMPORT_ATTENTION_REFUSAL_KEYS, code)
+    ? IMPORT_ATTENTION_REFUSAL_KEYS[code]
+    : null;
+}
 
 const QUEUE_ATTENTION_REASON_KEYS: Readonly<Record<string, string>> = {
   ...HTTP_RELEASE_REFUSAL_KEYS,
@@ -517,6 +569,10 @@ export function buildQueueStatusDetail(
     code && Object.hasOwn(QUEUE_ATTENTION_REASON_KEYS, code)
       ? QUEUE_ATTENTION_REASON_KEYS[code]
       : null;
+  const truncated =
+    code === "MEDIA_PROBE_CONTAINER_TRUNCATED" && t
+      ? containerTruncatedDetail(queueItem.attentionDeclaredExtent, t)
+      : null;
   const messages = [
     // A refusal the web translates replaces the client's own status lines;
     // other attention codes keep them (the password-retry hint is additive).
@@ -528,7 +584,7 @@ export function buildQueueStatusDetail(
       Object.hasOwn(IMPORT_ATTENTION_REFUSAL_KEYS, code))
       ? []
       : (queueItem.trackedStatusMessages ?? [])),
-    key && t ? t(key) : reason,
+    truncated ?? (key && t ? t(key) : reason),
     queueItem.deleteErrorMessage,
     code &&
     t &&

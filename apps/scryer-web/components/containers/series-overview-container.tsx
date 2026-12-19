@@ -3,6 +3,11 @@ import { useScoreRefreshUpdates } from "@/components/common/refresh-scores-butto
 import { useSearchParams } from "react-router";
 import { useJobRunToasts } from "@/components/root/job-run-provider";
 import { useAutomaticSearch } from "@/lib/hooks/use-automatic-search";
+import { useQualityProfileSearchChoice } from "@/components/common/quality-profile-search-picker";
+import type {
+  QualityProfileAssignment,
+  TitleQualityProfile,
+} from "@/lib/types/title-quality-profiles";
 import { parseSearchSeason } from "@/lib/utils/automatic-search";
 import { facetById } from "@/lib/facets/registry";
 import {
@@ -166,6 +171,7 @@ export type TitleDetail = {
   effectivePreferredAudioLanguages?: string[];
   inheritsPreferredAudioLanguages?: boolean;
   qualityProfileId?: string | null;
+  qualityProfiles?: TitleQualityProfile[] | null;
   qualityTier?: string | null;
   rootFolderId?: string;
   rootFolderPath?: string;
@@ -338,6 +344,7 @@ export type EpisodeMediaFile = {
     language: string | null;
     bitrateKbps: number | null;
   }[];
+  qualityProfile?: QualityProfileAssignment | null;
   subtitleLanguages: string[];
   subtitleCodecs: string[];
   subtitleStreams: {
@@ -568,10 +575,16 @@ export const SeriesOverviewContainer = React.memo(
       libraryId: title?.libraryId ?? null,
       hasDownloadClients,
     });
+    const searchQualityProfile = useQualityProfileSearchChoice(
+      title?.id,
+      title?.qualityProfiles,
+    );
+    const searchQualityProfileKey = searchQualityProfile.qualityProfileKey;
     const searchAction = useTitleSearchAction({
       titleId: title?.id ?? null,
       titleName: title?.name ?? "",
       hasDownloadClients,
+      qualityProfileKey: searchQualityProfileKey,
     });
 
     const titleDeletePreviewVariables = React.useMemo(
@@ -2095,7 +2108,11 @@ export const SeriesOverviewContainer = React.memo(
           [collection.id]: true,
         }));
         try {
-          await startAutomaticSearch(title.id, seasonNum);
+          await startAutomaticSearch(
+            title.id,
+            seasonNum,
+            searchQualityProfileKey,
+          );
         } catch (error: unknown) {
           setGlobalStatus(
             userFacingGraphQlErrorMessage(error, t("status.apiError"), t),
@@ -2108,7 +2125,13 @@ export const SeriesOverviewContainer = React.memo(
           }));
         }
       },
-      [startAutomaticSearch, setGlobalStatus, t, title],
+      [
+        startAutomaticSearch,
+        searchQualityProfileKey,
+        setGlobalStatus,
+        t,
+        title,
+      ],
     );
 
     // An interactive search of the whole season. Its releases carry candidate
@@ -2143,10 +2166,11 @@ export const SeriesOverviewContainer = React.memo(
 
         runIterativeReleaseSearch(
           client,
-          titleReleaseSearchInput(title.id, {
-            kind: "season",
-            season: String(seasonNum),
-          }),
+          titleReleaseSearchInput(
+            title.id,
+            { kind: "season", season: String(seasonNum) },
+            searchQualityProfileKey,
+          ),
           {
             signal: abortController.signal,
             onError: () => {
@@ -2191,7 +2215,7 @@ export const SeriesOverviewContainer = React.memo(
             }
           });
       },
-      [client, setGlobalStatus, t, title],
+      [client, searchQualityProfileKey, setGlobalStatus, t, title],
     );
 
     const handleQueueFromSeasonSearch = React.useCallback(
@@ -2291,7 +2315,14 @@ export const SeriesOverviewContainer = React.memo(
 
     const manualImportTitle = React.useMemo(
       () =>
-        title ? { id: title.id, name: title.name, facet: title.facet } : null,
+        title
+          ? {
+              id: title.id,
+              name: title.name,
+              facet: title.facet,
+              qualityProfiles: title.qualityProfiles,
+            }
+          : null,
       [title],
     );
     const manualImport = useManualImportLauncher({
@@ -2306,6 +2337,8 @@ export const SeriesOverviewContainer = React.memo(
       <>
         <SeriesOverviewView
           canManageTitle={canManageTitle}
+          searchQualityProfilePicker={searchQualityProfile.picker}
+          searchQualityProfileKey={searchQualityProfileKey}
           fullBleedHero={fullBleedHero}
           heroLeadingAction={heroLeadingAction}
           loading={loading}

@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn session_duration_controls_new_tokens_for_both_persistence_modes() {
@@ -2017,8 +2018,8 @@ async fn passkey_registration_allows_external_user() {
 
     let result = app.webauthn_register_start(&user, true).await;
 
-    assert!(
-        matches!(&result, Err(AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. }) if message == "not configured"),
+    assert_matches!(
+        &result, Err(AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. }) if message == "not configured",
         "the external user should pass eligibility checks before reaching the WebAuthn repository: {result:?}"
     );
 }
@@ -2033,10 +2034,10 @@ async fn passkey_registration_requires_own_account_capability() {
 
     let result = app.webauthn_register_start(&user, true).await;
 
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
+    );
 }
 
 #[tokio::test]
@@ -2456,11 +2457,9 @@ async fn verified_old_password_cannot_continue_after_password_epoch_changes() {
             Some(&verified.auth_session_version),
         )
         .await;
-    assert!(
-        matches!(
-            old_login,
-            Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-        ),
+    assert_matches!(
+        old_login,
+        Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }),
         "the paused old-password request must not issue a token or challenge"
     );
     assert!(
@@ -2696,10 +2695,10 @@ async fn failed_local_login_logs_username_client_ip_and_reason_without_the_passw
         .await;
     drop(guard);
 
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
+    );
     let events = captured.0.lock().unwrap().clone();
     let failures = events
         .iter()

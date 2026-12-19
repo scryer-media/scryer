@@ -580,15 +580,29 @@ impl RequestFactsDoc {
 /// | 3 | `R` |
 /// | 4 | `NC-17`, `TV-MA` |
 pub fn certification_rank_for_label(label: &str) -> Option<i64> {
-    match label.trim().to_ascii_uppercase().as_str() {
-        "G" | "TV-Y" | "TV-Y7" | "TV-G" => Some(0),
-        "PG" | "TV-PG" => Some(1),
-        "PG-13" | "TV-14" => Some(2),
-        "R" => Some(3),
-        "NC-17" | "TV-MA" => Some(4),
-        _ => None,
-    }
+    let label = label.trim().to_ascii_uppercase();
+    CERTIFICATION_LADDER
+        .iter()
+        .find(|(rung, _)| *rung == label)
+        .map(|(_, rank)| *rank)
 }
+
+/// Every label [`certification_rank_for_label`] places, upper case, with its
+/// rank. Catalog filters compare a stored certification against it in SQL,
+/// so the ladder is spelled once.
+pub const CERTIFICATION_LADDER: [(&str, i64); 11] = [
+    ("G", 0),
+    ("TV-Y", 0),
+    ("TV-Y7", 0),
+    ("TV-G", 0),
+    ("PG", 1),
+    ("TV-PG", 1),
+    ("PG-13", 2),
+    ("TV-14", 2),
+    ("R", 3),
+    ("NC-17", 4),
+    ("TV-MA", 4),
+];
 
 /// The vertical resolution one quality tier names, if it names one.
 ///
@@ -1193,6 +1207,7 @@ mod tests {
     use crate::runtime;
     use core::num::NonZeroU32;
     use core::time::Duration;
+    use std::assert_matches;
 
     fn policy(id: &str, body: &str) -> RequestPolicy {
         RequestPolicy {
@@ -1695,7 +1710,7 @@ mod tests {
             .evaluator()
             .evaluate(&synthetic_request_input())
             .expect_err("input should exceed the bound");
-        assert!(matches!(err, RulesError::InputTooLarge { .. }), "{err:?}");
+        assert_matches!(err, RulesError::InputTooLarge { .. }, "{err:?}");
     }
 
     #[test]
@@ -1838,6 +1853,7 @@ mod tests {
              \t\"set_monitor_seasons\": object.get(data.scryer.request.user.rule_1, \"set_monitor_seasons\", null),\n\
              \t\"set_required_audio_languages\": object.get(data.scryer.request.user.rule_1, \"set_required_audio_languages\", null),\n\
              \t\"set_preferred_audio_languages\": object.get(data.scryer.request.user.rule_1, \"set_preferred_audio_languages\", null),\n\
+             \t\"disable_quality_profiles\": object.get(data.scryer.request.user.rule_1, \"disable_quality_profiles\", null),\n\
              \t\"add_tags\": object.get(data.scryer.request.user.rule_1, \"add_tags\", []),\n\
              \t\"notify\": object.get(data.scryer.request.user.rule_1, \"notify\", null),\n\
              \t\"mark_bad\": object.get(data.scryer.request.user.rule_1, \"mark_bad\", false),\n\

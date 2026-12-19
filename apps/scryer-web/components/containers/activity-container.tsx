@@ -7,6 +7,7 @@ import { useSearchParams } from "react-router";
 import { AssignTrackedDownloadTitleDialog } from "@/components/dialogs/assign-tracked-download-title-dialog";
 import { useManualImportLauncher } from "@/components/common/manual-import-launcher";
 import { ActivityView } from "@/components/views/activity-view";
+import { RunningJobsContainer } from "@/components/containers/running-jobs-container";
 import { LocationOperationPanel } from "@/components/views/activity/location-operation-panel";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
@@ -17,6 +18,7 @@ import {
   setTrackedDownloadImportDismissedMutation,
   ignoreTrackedDownloadMutation,
   markTrackedDownloadFailedMutation,
+  retryTrackedDownloadImportMutation,
   cancelActiveImportMutation,
   pauseDownloadMutation,
   resumeDownloadMutation,
@@ -50,7 +52,7 @@ import {
   matchesImportStatuses,
 } from "@/lib/utils/download-queue";
 
-type ActivityTab = Exclude<ActivitySection, "history">;
+type ActivityTab = Exclude<ActivitySection, "history" | "jobs">;
 type SortConfigByTab = Record<ActivityTab, SortConfig>;
 
 const ACTIVITY_STATUS_OPTIONS: DownloadActivityStatus[] = [
@@ -119,8 +121,11 @@ function mergeDownloadClientFilterOptions(
 
 export const ActivityContainer = memo(function ActivityContainer({
   activitySection,
+  canManageSystemSettings = false,
 }: {
   activitySection: ActivityTab;
+  /** Who may cancel shared runs and open a run in System > Jobs. */
+  canManageSystemSettings?: boolean;
 }) {
   const setGlobalStatus = useGlobalStatus();
   const t = useTranslate();
@@ -143,6 +148,9 @@ export const ActivityContainer = memo(function ActivityContainer({
   );
   const [, executeMarkTrackedDownloadFailed] = useMutation(
     markTrackedDownloadFailedMutation,
+  );
+  const [, executeRetryTrackedDownloadImport] = useMutation(
+    retryTrackedDownloadImportMutation,
   );
   const [, executePauseDownload] = useMutation(pauseDownloadMutation);
   const [, executeResumeDownload] = useMutation(resumeDownloadMutation);
@@ -471,6 +479,32 @@ export const ActivityContainer = memo(function ActivityContainer({
     [executeIgnoreTrackedDownload, refreshVisibleTab, setGlobalStatus, t],
   );
 
+  const requestRetryImportNow = useCallback(
+    async (item: DownloadQueueItem) => {
+      const result = await executeRetryTrackedDownloadImport({
+        input: {
+          clientId: item.clientId,
+          clientType: item.clientType,
+          downloadClientItemId: item.downloadClientItemId,
+        },
+      });
+      if (result.error) {
+        setGlobalStatus(
+          userFacingGraphQlErrorMessage(
+            result.error,
+            t("queue.retryImportNowFailed"),
+            t,
+          ),
+          { level: "ERROR" },
+        );
+        return;
+      }
+      setGlobalStatus(t("queue.retryImportNowSuccess"), { level: "SUCCESS" });
+      await refreshVisibleTab();
+    },
+    [executeRetryTrackedDownloadImport, refreshVisibleTab, setGlobalStatus, t],
+  );
+
   const requestSetImportDismissed = useCallback(
     async (item: DownloadQueueItem, dismissed: boolean) => {
       if (!item.downloadId) return;
@@ -657,13 +691,14 @@ export const ActivityContainer = memo(function ActivityContainer({
   );
 
   const requestDelete = useCallback(
-    async (item: DownloadQueueItem) => {
+    async (item: DownloadQueueItem, removeData: boolean) => {
       const result = await executeDeleteDownload({
         input: {
           clientId: item.clientId,
           clientType: item.clientType,
           downloadClientItemId: item.downloadClientItemId,
           isHistory: isHistoryQueueState(item.state),
+          removeData,
         },
       });
       if (result.error) {
@@ -798,6 +833,13 @@ export const ActivityContainer = memo(function ActivityContainer({
             />
           ) : null
         }
+        runningJobs={
+          activeTab === "activity" ? (
+            <RunningJobsContainer
+              canManageSystemSettings={canManageSystemSettings}
+            />
+          ) : null
+        }
         state={{
           queueItems: visibleItems,
           queueLoading: visibleLoading,
@@ -818,6 +860,7 @@ export const ActivityContainer = memo(function ActivityContainer({
             setAssignTitleItem(item);
           },
           requestIgnore,
+          requestRetryImportNow,
           requestSetImportDismissed,
           requestMarkFailed,
           requestIgnoreItems,

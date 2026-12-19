@@ -1,0 +1,9 @@
+# The quality profiles a library adds beside each title's main one. Read-only.
+# Show names only; keys are for disabledQualityProfileKeys and never shown.
+# Variables: {"libraryId": "<library id>"}
+query LibraryAddedQualityProfiles($libraryId: ID!) {
+  libraryAddedQualityProfiles(libraryId: $libraryId) {
+    key
+    qualityProfileName
+  }
+}

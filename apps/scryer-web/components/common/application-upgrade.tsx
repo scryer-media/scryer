@@ -1,4 +1,5 @@
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
+import { Panel } from "@/components/common/panel";
 import * as React from "react";
 import { useClient } from "urql";
 
@@ -21,6 +22,7 @@ import { formatByteCount } from "@/lib/utils/activity-utils";
 import { normalizeApplicationUpgradeProgress } from "@/lib/utils/application-upgrade-progress";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { normalizeJobRun } from "@/lib/utils/job-runs";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
 
 const INSTALLATION_KIND_KEYS: Record<ApplicationInstallationKind, string> = {
   PORTABLE: "appUpgrade.installationKind.portable",
@@ -41,6 +43,9 @@ const RUN_STATUS_KEYS: Record<JobRunStatus, string> = {
   COMPLETED: "appUpgrade.runStatus.completed",
   WARNING: "appUpgrade.runStatus.warning",
   FAILED: "appUpgrade.runStatus.failed",
+  PAUSED: "jobs.status.paused",
+  CANCELLING: "jobs.status.cancelling",
+  CANCELLED: "jobs.status.cancelled",
 };
 
 function phaseLabelKey(phase: ApplicationUpgradePhase | null): string {
@@ -216,7 +221,7 @@ function OperatorGuidance({ status }: { status: ApplicationUpgradeStatus }) {
         : null;
 
   return (
-    <div className="rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3 text-sm">
+    <div className={`${PANEL_INSET_CLASS} p-3 text-sm`}>
       <p className="font-medium text-[var(--scry-ink2)]">
         {t("appUpgrade.operatorGuidance")}
       </p>
@@ -260,125 +265,119 @@ export function ApplicationUpgradeSection() {
     latestProgress?.phase === "reboot_required";
 
   return (
-    <section className="overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]">
-      <div className="flex flex-col gap-3 border-b border-[var(--scry-border3)] bg-[linear-gradient(180deg,rgba(255,255,255,0.035),rgba(255,255,255,0))] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-[15px] font-semibold text-[var(--scry-ink2)]">
-            {t("appUpgrade.title")}
-          </h2>
-          <p className="mt-1 text-sm text-[var(--scry-muted3)]">
-            {t("appUpgrade.subtitle")}
-          </p>
-        </div>
-        {status?.eligible ? (
+    <Panel
+      title={t("appUpgrade.title")}
+      description={t("appUpgrade.subtitle")}
+      actions={
+        status?.eligible ? (
           <ApplicationUpgradeAction
             status={status}
             className="w-full sm:w-auto"
             refreshStatus={refresh}
             onStatusChanged={() => void refresh()}
           />
-        ) : null}
-      </div>
-      <div className="space-y-4 p-4 sm:p-5">
-        {loading && !status ? (
-          <p className="text-sm text-[var(--scry-muted3)]">
-            {t("appUpgrade.loading")}
-          </p>
-        ) : null}
-        {status ? (
-          <>
-            <dl className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3">
-                <dt className="text-xs uppercase tracking-[0.12em] text-[var(--scry-muted3)]">
-                  {t("appUpgrade.currentVersion")}
-                </dt>
-                <dd className="mt-1 font-semibold text-[var(--scry-ink2)]">
-                  {status.currentVersion || t("label.unknown")}
-                </dd>
-              </div>
-              <div className="rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3">
-                <dt className="text-xs uppercase tracking-[0.12em] text-[var(--scry-muted3)]">
-                  {t("appUpgrade.availableVersion")}
-                </dt>
-                <dd className="mt-1 font-semibold text-[var(--scry-ink2)]">
-                  {status.updateVersion ?? t("appUpgrade.noUpdate")}
-                </dd>
-              </div>
-              <div className="rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3">
-                <dt className="text-xs uppercase tracking-[0.12em] text-[var(--scry-muted3)]">
-                  {t("appUpgrade.installationKind")}
-                </dt>
-                <dd className="mt-1 font-semibold text-[var(--scry-ink2)]">
-                  {t(INSTALLATION_KIND_KEYS[status.installationKind])}
-                </dd>
-              </div>
-            </dl>
+        ) : null
+      }
+      bodyClassName="space-y-4"
+    >
+      {loading && !status ? (
+        <p className="text-sm text-[var(--scry-muted3)]">
+          {t("appUpgrade.loading")}
+        </p>
+      ) : null}
+      {status ? (
+        <>
+          <dl className="grid gap-3 sm:grid-cols-3">
+            <div className={`${PANEL_INSET_CLASS} p-3`}>
+              <dt className="text-xs uppercase tracking-[0.12em] text-[var(--scry-muted3)]">
+                {t("appUpgrade.currentVersion")}
+              </dt>
+              <dd className="mt-1 font-semibold text-[var(--scry-ink2)]">
+                {status.currentVersion || t("label.unknown")}
+              </dd>
+            </div>
+            <div className={`${PANEL_INSET_CLASS} p-3`}>
+              <dt className="text-xs uppercase tracking-[0.12em] text-[var(--scry-muted3)]">
+                {t("appUpgrade.availableVersion")}
+              </dt>
+              <dd className="mt-1 font-semibold text-[var(--scry-ink2)]">
+                {status.updateVersion ?? t("appUpgrade.noUpdate")}
+              </dd>
+            </div>
+            <div className={`${PANEL_INSET_CLASS} p-3`}>
+              <dt className="text-xs uppercase tracking-[0.12em] text-[var(--scry-muted3)]">
+                {t("appUpgrade.installationKind")}
+              </dt>
+              <dd className="mt-1 font-semibold text-[var(--scry-ink2)]">
+                {t(INSTALLATION_KIND_KEYS[status.installationKind])}
+              </dd>
+            </div>
+          </dl>
 
-            {rebootRequired ? (
-              <div className="rounded-[12px] border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-3 text-sm text-[var(--scry-warning-text)]">
-                {t("appUpgrade.rebootRequired")}
-              </div>
-            ) : null}
+          {rebootRequired ? (
+            <div className="rounded-[12px] border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-3 text-sm text-[var(--scry-warning-text)]">
+              {t("appUpgrade.rebootRequired")}
+            </div>
+          ) : null}
 
-            {activeRun ? (
-              <div className="rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3 text-sm">
-                <p className="font-medium text-[var(--scry-ink2)]">
-                  {t("appUpgrade.activeRun")}
-                </p>
+          {activeRun ? (
+            <div className={`${PANEL_INSET_CLASS} p-3 text-sm`}>
+              <p className="font-medium text-[var(--scry-ink2)]">
+                {t("appUpgrade.activeRun")}
+              </p>
+              <p className="mt-1 text-[var(--scry-muted3)]">
+                {t("appUpgrade.runStatusLabel", {
+                  status: runStatusLabel(activeRun, t),
+                })}
+                {" · "}
+                {t(phaseLabelKey(activeProgress?.phase ?? null))}
+              </p>
+              {activeProgress?.phase === "downloading" &&
+              activeProgress.downloadedBytes !== null ? (
                 <p className="mt-1 text-[var(--scry-muted3)]">
-                  {t("appUpgrade.runStatusLabel", {
-                    status: runStatusLabel(activeRun, t),
-                  })}
-                  {" · "}
-                  {t(phaseLabelKey(activeProgress?.phase ?? null))}
+                  {activeProgress.totalBytes !== null
+                    ? t("appUpgrade.downloadProgress", {
+                        downloaded: formatByteCount(
+                          activeProgress.downloadedBytes,
+                        ),
+                        total: formatByteCount(activeProgress.totalBytes),
+                      })
+                    : t("appUpgrade.downloadedBytes", {
+                        downloaded: formatByteCount(
+                          activeProgress.downloadedBytes,
+                        ),
+                      })}
                 </p>
-                {activeProgress?.phase === "downloading" &&
-                activeProgress.downloadedBytes !== null ? (
-                  <p className="mt-1 text-[var(--scry-muted3)]">
-                    {activeProgress.totalBytes !== null
-                      ? t("appUpgrade.downloadProgress", {
-                          downloaded: formatByteCount(
-                            activeProgress.downloadedBytes,
-                          ),
-                          total: formatByteCount(activeProgress.totalBytes),
-                        })
-                      : t("appUpgrade.downloadedBytes", {
-                          downloaded: formatByteCount(
-                            activeProgress.downloadedBytes,
-                          ),
-                        })}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
+              ) : null}
+            </div>
+          ) : null}
 
-            {latestRun ? (
-              <div className="rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-3 text-sm">
-                <p className="font-medium text-[var(--scry-ink2)]">
-                  {t("appUpgrade.latestRun")}
-                </p>
+          {latestRun ? (
+            <div className={`${PANEL_INSET_CLASS} p-3 text-sm`}>
+              <p className="font-medium text-[var(--scry-ink2)]">
+                {t("appUpgrade.latestRun")}
+              </p>
+              <p className="mt-1 text-[var(--scry-muted3)]">
+                {t("appUpgrade.runStatusLabel", {
+                  status: runStatusLabel(latestRun, t),
+                })}
+                {` · ${formatUiDateTime(latestRun.completedAt ?? latestRun.startedAt, dateTimeFormat)}`}
+              </p>
+              {(latestRun.errorText ??
+              latestProgress?.error ??
+              latestRun.summaryText) ? (
                 <p className="mt-1 text-[var(--scry-muted3)]">
-                  {t("appUpgrade.runStatusLabel", {
-                    status: runStatusLabel(latestRun, t),
-                  })}
-                  {` · ${formatUiDateTime(latestRun.completedAt ?? latestRun.startedAt, dateTimeFormat)}`}
+                  {latestRun.errorText ??
+                    latestProgress?.error ??
+                    latestRun.summaryText}
                 </p>
-                {(latestRun.errorText ??
-                latestProgress?.error ??
-                latestRun.summaryText) ? (
-                  <p className="mt-1 text-[var(--scry-muted3)]">
-                    {latestRun.errorText ??
-                      latestProgress?.error ??
-                      latestRun.summaryText}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
+              ) : null}
+            </div>
+          ) : null}
 
-            <OperatorGuidance status={status} />
-          </>
-        ) : null}
-      </div>
-    </section>
+          <OperatorGuidance status={status} />
+        </>
+      ) : null}
+    </Panel>
   );
 }

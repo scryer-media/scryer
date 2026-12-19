@@ -248,6 +248,7 @@ pub fn movie_to_hydration_result(movie: MovieMetadata, language: &str) -> Hydrat
         content_ratings: Some(movie.content_ratings),
         awards: Some(movie.awards),
         credits: Some(movie.credits),
+        artworks: Some(movie.artworks),
         extra_external_ids,
         ..Default::default()
     };
@@ -385,6 +386,7 @@ pub fn series_to_hydration_result(series: SeriesMetadata, language: &str) -> Hyd
         content_ratings: Some(series.content_ratings),
         awards: Some(series.awards),
         credits: Some(series.credits),
+        artworks: Some(series.artworks),
         extra_external_ids,
         ..Default::default()
     };

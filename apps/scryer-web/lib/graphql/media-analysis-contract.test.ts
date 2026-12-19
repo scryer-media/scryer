@@ -14,6 +14,7 @@ import {
 } from "../types/media-analysis.ts";
 import {
   TITLE_MEDIA_FILE_FIELDS,
+  TITLE_MEDIA_FILE_SOURCE_FIELDS,
   TITLE_MEDIA_FILE_SCORE_FIELDS,
 } from "./queries.ts";
 
@@ -33,7 +34,9 @@ for (const [type, fields] of [
   ["TitleMediaFilePayload", TITLE_MEDIA_FILE_FIELDS],
   [
     "TitleMediaFilePayload",
-    TITLE_MEDIA_FILE_FIELDS + TITLE_MEDIA_FILE_SCORE_FIELDS,
+    TITLE_MEDIA_FILE_FIELDS +
+      TITLE_MEDIA_FILE_SCORE_FIELDS +
+      TITLE_MEDIA_FILE_SOURCE_FIELDS,
   ],
 ]) {
   test(`${type} frontend fragment matches the exported API schema`, () => {

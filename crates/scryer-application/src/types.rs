@@ -56,6 +56,17 @@ pub enum MovieAvailabilityStatus {
     Unknown,
 }
 
+impl MovieAvailabilityStatus {
+    /// The status as the API reports it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Available => "available",
+            Self::Waiting => "waiting",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MovieAvailabilityDecision {
     pub status: MovieAvailabilityStatus,
@@ -161,6 +172,11 @@ pub struct TitleMetadataUpdate {
     /// Complete credit set returned by SMG. `Some(vec![])` clears the stale cache;
     /// `None` leaves the existing rows untouched for callers that do not hydrate.
     pub credits: Option<Vec<TitleCredit>>,
+    /// Every poster and background SMG lists for the title, in its order.
+    /// `Some` replaces the stored artworks and lets them decide the title's
+    /// addresses, `poster_url` and `background_url` being SMG's own pick;
+    /// `None` keeps the stored artworks and writes the two addresses as given.
+    pub artworks: Option<Vec<TitleArtworkListing>>,
     /// Additional external IDs to merge onto the title (e.g. MAL, AniList from anime mappings).
     pub extra_external_ids: Vec<ExternalId>,
     /// Additional tags to merge onto the title (e.g. MAL score, anime media type).
@@ -228,6 +244,8 @@ pub struct CutoffUnmetItem {
     pub digital_release_date: Option<String>,
     pub metadata_fetched: bool,
     pub movie_release_dates: Option<scryer_domain::MovieReleaseDates>,
+    /// The quality profile whose cutoff the scope's file falls short of.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 /// One bounded page of cutoff-unmet targets. `total` is
@@ -246,6 +264,9 @@ pub struct RecycleBinSettings {
     /// each library root.
     pub path: Option<String>,
     pub retention_days: u32,
+    /// Whether, and below how much free space, the oldest items are purged
+    /// before their retention ends.
+    pub free_space: RecycleBinFreeSpaceClearing,
     /// Directories deleted files are moved to, one per distinct bin.
     pub effective_paths: Vec<String>,
     /// Why the configured bin cannot be purged, when it cannot.
@@ -263,6 +284,107 @@ pub struct UpdateRecycleBinSettings {
     /// `Some(None)` or a blank path restores the per-root default.
     pub path: Option<Option<String>>,
     pub retention_days: Option<i64>,
+    /// Replaces the free-space clearing choice as a whole.
+    pub free_space: Option<RecycleBinFreeSpaceClearing>,
+}
+
+/// What a recycle bin's free-space threshold is measured in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecycleBinFreeSpaceUnit {
+    /// A share of the disk's total size.
+    Percent,
+    /// A fixed amount, in gibibytes.
+    Gigabytes,
+}
+
+impl RecycleBinFreeSpaceUnit {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Percent => "percent",
+            Self::Gigabytes => "gigabytes",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "percent" => Some(Self::Percent),
+            "gigabytes" => Some(Self::Gigabytes),
+            _ => None,
+        }
+    }
+
+    /// The largest threshold this unit accepts.
+    pub fn max_value(self) -> u32 {
+        match self {
+            Self::Percent => RECYCLE_BIN_FREE_SPACE_MAX_PERCENT,
+            Self::Gigabytes => RECYCLE_BIN_FREE_SPACE_MAX_GIGABYTES,
+        }
+    }
+}
+
+/// A bin is never asked to keep the whole disk free.
+pub const RECYCLE_BIN_FREE_SPACE_MAX_PERCENT: u32 = 95;
+pub const RECYCLE_BIN_FREE_SPACE_MAX_GIGABYTES: u32 = 10_000_000;
+
+/// Purging the oldest recycled items early when the bin's disk runs low. Off
+/// unless an operator turns it on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RecycleBinFreeSpaceClearing {
+    pub enabled: bool,
+    pub unit: RecycleBinFreeSpaceUnit,
+    /// How much of the disk stays free, in `unit`.
+    pub value: u32,
+}
+
+impl Default for RecycleBinFreeSpaceClearing {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            unit: RecycleBinFreeSpaceUnit::Percent,
+            value: 10,
+        }
+    }
+}
+
+impl RecycleBinFreeSpaceClearing {
+    /// The stored form: one JSON object.
+    pub(crate) fn to_stored(self) -> serde_json::Value {
+        serde_json::json!({
+            "enabled": self.enabled,
+            "unit": self.unit.as_str(),
+            "value": self.value,
+        })
+    }
+
+    /// Reads the stored form. `None` for anything that is not a complete,
+    /// in-range choice.
+    pub(crate) fn from_stored(stored: &str) -> Option<Self> {
+        let stored: serde_json::Value = serde_json::from_str(stored).ok()?;
+        let unit = RecycleBinFreeSpaceUnit::parse(stored.get("unit")?.as_str()?)?;
+        let value = u32::try_from(stored.get("value")?.as_u64()?).ok()?;
+        (1..=unit.max_value()).contains(&value).then_some(Self {
+            enabled: stored.get("enabled")?.as_bool()?,
+            unit,
+            value,
+        })
+    }
+
+    /// Bytes that must be free on a disk of `total_bytes`.
+    pub fn required_free_bytes(&self, total_bytes: u64) -> u64 {
+        match self.unit {
+            RecycleBinFreeSpaceUnit::Percent => {
+                (u128::from(total_bytes) * u128::from(self.value) / 100) as u64
+            }
+            RecycleBinFreeSpaceUnit::Gigabytes => u64::from(self.value).saturating_mul(1 << 30),
+        }
+    }
+
+    /// Bytes still to free on a disk with these figures; zero at or above
+    /// the threshold.
+    pub fn shortfall_bytes(&self, total_bytes: u64, available_bytes: u64) -> u64 {
+        self.required_free_bytes(total_bytes)
+            .saturating_sub(available_bytes)
+    }
 }
 
 /// How thoroughly a copied file is proven before its source may be touched:
@@ -565,7 +687,7 @@ thread_local! {
 #[inline]
 fn note_library_scan_hint_examined() {
     #[cfg(test)]
-    LIBRARY_SCAN_HINTS_EXAMINED.with(|count| count.set(count.get() + 1));
+    LIBRARY_SCAN_HINTS_EXAMINED.update(|count| count + 1);
 }
 
 /// Runs `work` and returns how many stored hints it examined on this thread.
@@ -860,6 +982,10 @@ pub struct DownloadQueueCommandRecord {
     pub client_type: String,
     pub download_client_item_id: String,
     pub is_history: bool,
+    /// The operator asked the download client to delete the download's files
+    /// along with its entry. False keeps the files on disk.
+    #[serde(default)]
+    pub remove_data: bool,
     pub status: scryer_domain::DownloadQueueDeleteStatus,
     pub error_text: Option<String>,
     pub requested_by_user_id: Option<String>,
@@ -869,7 +995,7 @@ pub struct DownloadQueueCommandRecord {
     pub updated_at: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TitleImageKind {
     Poster,
@@ -922,6 +1048,32 @@ pub struct TitleImageSourceResult {
     pub variants: Vec<TitleImageVariantRecord>,
 }
 
+/// What storing a fetched title image did.
+#[derive(Clone, Debug)]
+pub struct TitleImageUpsert {
+    /// `false` when the title presents another address by now and nothing
+    /// was stored.
+    pub stored: bool,
+    /// The change event, appended when the presented image changed.
+    pub event: Option<scryer_domain::DomainEvent>,
+}
+
+impl TitleImageUpsert {
+    pub fn stored(event: Option<scryer_domain::DomainEvent>) -> Self {
+        Self {
+            stored: true,
+            event,
+        }
+    }
+
+    pub fn superseded() -> Self {
+        Self {
+            stored: false,
+            event: None,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct TitleImageSyncTask {
     pub title_id: String,
@@ -935,6 +1087,97 @@ pub struct TitleImageBlob {
     pub content_type: String,
     pub etag: String,
     pub bytes: Vec<u8>,
+}
+
+/// The variants Scryer stores of a title's poster and background, in the
+/// order the nightly artwork run fills them: key and width.
+pub const TITLE_IMAGE_VARIANTS: &[(TitleImageKind, &str, u32)] = &[
+    (TitleImageKind::Poster, "w250", 250),
+    (TitleImageKind::Poster, "w70", 70),
+    (TitleImageKind::Fanart, "w1280", 1280),
+];
+
+/// Every variant stored for `kind`.
+pub fn title_image_variant_specs(kind: TitleImageKind) -> Vec<TitleImageVariantSpec> {
+    TITLE_IMAGE_VARIANTS
+        .iter()
+        .filter(|(candidate, _, _)| *candidate == kind)
+        .map(|(_, variant_key, width)| TitleImageVariantSpec {
+            variant_key: (*variant_key).to_string(),
+            width: *width,
+        })
+        .collect()
+}
+
+/// Most artworks kept for one title and kind. The gateway lists them in rank
+/// order; past this many, the lowest ranks are kept.
+pub const TITLE_ARTWORK_LIMIT_PER_KIND: usize = 500;
+
+/// One artwork the metadata gateway lists for a title, as hydration hands it
+/// to the catalog. `rank` orders it within its kind, lowest first.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleArtworkListing {
+    pub kind: TitleImageKind,
+    pub url: String,
+    pub thumbnail_url: Option<String>,
+    pub source: String,
+    pub language: Option<String>,
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+    pub rank: i32,
+}
+
+/// One stored artwork of a title, with what the picker shows about it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleArtworkRecord {
+    pub id: String,
+    pub title_id: String,
+    pub kind: TitleImageKind,
+    pub url: String,
+    pub thumbnail_url: Option<String>,
+    pub source: String,
+    pub language: Option<String>,
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+    pub rank: i32,
+    /// Whether the gateway still lists it. A chosen artwork the gateway
+    /// stopped listing is kept, unlisted, so the choice still resolves.
+    pub listed: bool,
+    /// Set when the image host answered that the image is gone.
+    pub unavailable: bool,
+}
+
+/// A title's artworks of one kind, in rank order, and its choice.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TitleArtworkCatalog {
+    pub artworks: Vec<TitleArtworkRecord>,
+    /// The id of the chosen artwork, when a choice is saved.
+    pub chosen_artwork_id: Option<String>,
+}
+
+/// What the catalog says a title's address of one kind should be, when a
+/// rule picked one: the chosen artwork, else the best listed one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleArtworkResolution {
+    pub kind: TitleImageKind,
+    /// The address the title holds after the resolution.
+    pub url: Option<String>,
+    /// Whether the title's address changed.
+    pub changed: bool,
+}
+
+/// The identity of one artwork: the title, the kind and the address.
+pub fn title_artwork_id(title_id: &str, kind: TitleImageKind, url: &str) -> String {
+    crate::helpers::blake3_identity_hex_of_parts(
+        crate::helpers::HashDomain::TitleArtworkIdentity,
+        &[
+            title_id.as_bytes(),
+            &[0u8],
+            kind.as_str().as_bytes(),
+            &[0u8],
+            url.as_bytes(),
+        ],
+    )
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -960,10 +1203,18 @@ pub struct MediaFileCutoffSummary {
     /// has no quality label.
     pub resolution: Option<String>,
     pub created_at: String,
+    /// The quality profile the file is filed under.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 impl From<&TitleMediaFile> for MediaFileCutoffSummary {
+    /// A file produced from another carries its source's quality, as the
+    /// store's cutoff read does.
     fn from(file: &TitleMediaFile) -> Self {
+        let (quality_label, resolution) = match file.source.as_deref() {
+            Some(source) => (&source.quality_label, &source.resolution),
+            None => (&file.quality_label, &file.resolution),
+        };
         Self {
             id: file.id.clone(),
             file_path: file.file_path.clone(),
@@ -972,9 +1223,10 @@ impl From<&TitleMediaFile> for MediaFileCutoffSummary {
             grabbed_release_title: file.grabbed_release_title.clone(),
             episode_id: file.episode_id.clone(),
             series_movie_link_ids: file.series_movie_link_ids.clone(),
-            quality_label: file.quality_label.clone(),
-            resolution: file.resolution.clone(),
+            quality_label: quality_label.clone(),
+            resolution: resolution.clone(),
             created_at: file.created_at.clone(),
+            profile_slot: file.profile_slot.clone(),
         }
     }
 }
@@ -997,6 +1249,8 @@ pub struct TitleMediaFile {
     /// files, adopted downloads, and files that landed short of the band.
     pub announced_size_bytes: Option<i64>,
     pub role: crate::MediaFileRole,
+    /// The quality profile the file is filed under.
+    pub profile_slot: scryer_domain::ProfileSlot,
     pub source_signature_scheme: Option<String>,
     pub source_signature_value: Option<String>,
     /// Persisted full-file hashes (migration 0205, FR-041/046/047), separate
@@ -1052,6 +1306,9 @@ pub struct TitleMediaFile {
     pub release_listing_json: Option<String>,
     /// Supplemental release and media facts reported by Arr for this file.
     pub arr_file_evidence: Option<Box<crate::ArrFileEvidence>>,
+    /// What this file was produced from, when it is an encode of another
+    /// file. The upgrade ladder judges the file by it.
+    pub source: Option<Box<crate::MediaFileSourceFacts>>,
 }
 
 impl TitleMediaFile {
@@ -1120,6 +1377,9 @@ impl TitleMediaFile {
         self.release_listing_json = None;
         self.arr_file_evidence = None;
         self.grabbed_at = None;
+        self.source = self
+            .source
+            .map(|source| Box::new(source.redacted_for_viewer()));
         self
     }
 }
@@ -1219,6 +1479,18 @@ pub struct DownloadHistoryPage {
     pub available_clients: Vec<DownloadClientFilterOption>,
 }
 
+/// What an operator's removal of one download may do with its files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DownloadRemovalOptions {
+    /// The download client can be asked to delete the download's files.
+    pub delete_files_available: bool,
+    /// Why the files cannot be deleted with the removal, when they cannot.
+    pub delete_files_unavailable_reason: Option<&'static str>,
+    /// Whether "delete the files" starts ticked: the download client's
+    /// "remove completed" setting for the download's library and facet.
+    pub delete_files_by_default: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct DownloadQueuePage {
     pub items: Vec<scryer_domain::DownloadQueueItem>,
@@ -1309,6 +1581,23 @@ pub enum DownloadHistorySortKey {
 pub enum SortDirection {
     Asc,
     Desc,
+}
+
+impl SortDirection {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Asc => "asc",
+            Self::Desc => "desc",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim() {
+            "asc" => Some(Self::Asc),
+            "desc" => Some(Self::Desc),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1451,6 +1740,420 @@ pub struct TitleCatalogFilter {
     /// it may keep titles whose dates turn out not to matter, never the
     /// reverse. Implementations that cannot evaluate it may ignore it.
     pub release_date_window: Option<TitleReleaseDateWindow>,
+    /// The finer conditions a catalog's filter panel builds. All of them are
+    /// combined with AND, with each other and with the fields above.
+    pub conditions: TitleCatalogConditions,
+}
+
+/// Conditions on stored title, metadata and file data, ANDed together.
+///
+/// Within one multi-value condition the included values are any-of and every
+/// excluded value must be absent. Only the ratings may be combined any-of,
+/// through [`Self::ratings_match_any`].
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TitleCatalogConditions {
+    pub exclude_genre_tag_keys: Vec<String>,
+    pub exclude_theme_tag_keys: Vec<String>,
+    /// Normalized user-tag labels a title must not carry.
+    pub exclude_user_tags: Vec<String>,
+    pub exclude_content_statuses: Vec<TitleCatalogContentStatus>,
+    pub ratings: Vec<TitleCatalogRatingCondition>,
+    /// `true` keeps a title that passes any rating condition, `false` one that
+    /// passes all of them.
+    pub ratings_match_any: bool,
+    /// `true` lets a title without a rating from a condition's source pass that
+    /// condition; `false` fails it.
+    pub ratings_keep_unrated: bool,
+    pub values: Vec<TitleCatalogValueCondition>,
+    pub dates: Vec<TitleCatalogDateCondition>,
+    pub texts: Vec<TitleCatalogTextCondition>,
+    pub numbers: Vec<TitleCatalogNumberCondition>,
+    pub seasons_monitored: Vec<TitleCatalogMonitoredShare>,
+    pub episodes_monitored: Vec<TitleCatalogMonitoredShare>,
+    /// `Some(true)` keeps series with a monitored, numbered season that holds
+    /// no episode file at all; `Some(false)` keeps the rest.
+    pub has_missing_season: Option<bool>,
+    /// The day relative date conditions count from. `None` reads today's UTC
+    /// date at query time.
+    pub today: Option<chrono::NaiveDate>,
+    /// The viewer's clock offset from UTC in minutes, east positive. Days in
+    /// date conditions are the viewer's: [`Self::stamp_today`] takes today in
+    /// this offset, and the added date, a stored instant, is compared with
+    /// the instants the viewer's days start at. Date-only fields compare as
+    /// days. `0` is UTC.
+    pub utc_offset_minutes: i32,
+    /// Each scope's effective quality profile id, lowercased, for a quality
+    /// profile condition. Resolved by the application; a store given a
+    /// quality profile condition without it matches no title on that
+    /// condition's include side.
+    pub quality_profile_ids: Option<TitleCatalogProfileNames>,
+}
+
+impl TitleCatalogConditions {
+    pub fn is_empty(&self) -> bool {
+        let Self {
+            exclude_genre_tag_keys,
+            exclude_theme_tag_keys,
+            exclude_user_tags,
+            exclude_content_statuses,
+            ratings,
+            ratings_match_any: _,
+            ratings_keep_unrated: _,
+            values,
+            dates,
+            texts,
+            numbers,
+            seasons_monitored,
+            episodes_monitored,
+            has_missing_season,
+            today: _,
+            utc_offset_minutes: _,
+            quality_profile_ids: _,
+        } = self;
+        exclude_genre_tag_keys.is_empty()
+            && exclude_theme_tag_keys.is_empty()
+            && exclude_user_tags.is_empty()
+            && exclude_content_statuses.is_empty()
+            && ratings.is_empty()
+            && values.is_empty()
+            && dates.is_empty()
+            && texts.is_empty()
+            && numbers.is_empty()
+            && seasons_monitored.is_empty()
+            && episodes_monitored.is_empty()
+            && has_missing_season.is_none()
+    }
+
+    /// The viewer's clock, from [`Self::utc_offset_minutes`]. An offset no
+    /// clock has reads UTC.
+    pub fn viewer_offset(&self) -> chrono::FixedOffset {
+        chrono::FixedOffset::east_opt(self.utc_offset_minutes.saturating_mul(60))
+            .unwrap_or_else(|| chrono::FixedOffset::east_opt(0).expect("UTC is an offset"))
+    }
+
+    /// The instant the viewer's `day` starts at, in UTC.
+    pub fn viewer_day_start(&self, day: chrono::NaiveDate) -> chrono::DateTime<chrono::Utc> {
+        let midnight = day.and_time(chrono::NaiveTime::MIN);
+        (midnight - self.viewer_offset()).and_utc()
+    }
+
+    /// Fixes the day relative conditions count from to the viewer's date at
+    /// `now`, the application clock, when any condition is set and no day was
+    /// given. Dates, episode progress and missing seasons all read it.
+    pub fn stamp_today(&mut self, now: chrono::DateTime<chrono::Utc>) {
+        if self.today.is_none() && !self.is_empty() {
+            self.today = Some(now.with_timezone(&self.viewer_offset()).date_naive());
+        }
+    }
+}
+
+#[cfg(test)]
+mod title_catalog_conditions_tests {
+    use super::*;
+
+    #[test]
+    fn every_condition_family_reads_the_application_clock() {
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 2).unwrap();
+        let now = today.and_hms_opt(12, 0, 0).unwrap().and_utc();
+        let cases = [
+            TitleCatalogConditions {
+                numbers: vec![TitleCatalogNumberCondition {
+                    field: TitleCatalogNumberField::EpisodeProgress,
+                    comparison: TitleCatalogNumberComparison::AtLeast(50.0),
+                }],
+                ..Default::default()
+            },
+            TitleCatalogConditions {
+                has_missing_season: Some(true),
+                ..Default::default()
+            },
+        ];
+        for mut conditions in cases {
+            conditions.stamp_today(now);
+            assert_eq!(conditions.today, Some(today), "{conditions:?}");
+        }
+
+        let mut empty = TitleCatalogConditions::default();
+        empty.stamp_today(now);
+        assert_eq!(empty.today, None, "no condition needs a day");
+
+        let given = chrono::NaiveDate::from_ymd_opt(2025, 1, 1).unwrap();
+        let mut fixed = TitleCatalogConditions {
+            has_missing_season: Some(false),
+            today: Some(given),
+            ..Default::default()
+        };
+        fixed.stamp_today(now);
+        assert_eq!(fixed.today, Some(given), "a given day stays");
+    }
+
+    #[test]
+    fn today_and_day_starts_are_the_viewers() {
+        // 03:30 UTC on 2 December is still 1 December at UTC-7 and already
+        // 2 December at UTC+9.
+        let now = chrono::NaiveDate::from_ymd_opt(2026, 12, 2)
+            .unwrap()
+            .and_hms_opt(3, 30, 0)
+            .unwrap()
+            .and_utc();
+        let stamped = |utc_offset_minutes: i32| {
+            let mut conditions = TitleCatalogConditions {
+                has_missing_season: Some(true),
+                utc_offset_minutes,
+                ..Default::default()
+            };
+            conditions.stamp_today(now);
+            conditions
+        };
+        let day = |d: u32| chrono::NaiveDate::from_ymd_opt(2026, 12, d).unwrap();
+        assert_eq!(stamped(0).today, Some(day(2)));
+        assert_eq!(stamped(-420).today, Some(day(1)));
+        assert_eq!(stamped(540).today, Some(day(2)));
+
+        let instant = |d: u32, h: u32| {
+            chrono::NaiveDate::from_ymd_opt(2026, 12, d)
+                .unwrap()
+                .and_hms_opt(h, 0, 0)
+                .unwrap()
+                .and_utc()
+        };
+        assert_eq!(stamped(0).viewer_day_start(day(2)), instant(2, 0));
+        // The viewer's 2 December starts at 07:00 UTC at UTC-7 ...
+        assert_eq!(stamped(-420).viewer_day_start(day(2)), instant(2, 7));
+        // ... and at 15:00 UTC on 1 December at UTC+9.
+        assert_eq!(stamped(540).viewer_day_start(day(2)), instant(1, 15));
+    }
+}
+
+/// One rating source compared on its own scale.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TitleCatalogRatingCondition {
+    /// Canonical source name, as [`crate::lists::rating_source`] returns it.
+    pub source: String,
+    /// Normalized source spellings stored ratings may carry for this source.
+    pub source_aliases: Vec<String>,
+    /// The source's full scale, such as 10 for IMDb or 100 for Metacritic.
+    pub scale: f64,
+    pub comparison: TitleCatalogNumberComparison,
+    pub minimum_votes: Option<i64>,
+}
+
+/// A numeric comparison. Bounds are inclusive.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TitleCatalogNumberComparison {
+    AtLeast(f64),
+    AtMost(f64),
+    Exactly(f64),
+    Between(f64, f64),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleCatalogValueCondition {
+    pub field: TitleCatalogValueField,
+    /// Any-of. Empty keeps every title.
+    pub include: Vec<String>,
+    /// None-of.
+    pub exclude: Vec<String>,
+}
+
+/// The most distinct values one value-options read returns.
+pub const TITLE_CATALOG_VALUE_OPTION_LIMIT: usize = 2_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TitleCatalogValueField {
+    OriginalLanguage,
+    Country,
+    Studio,
+    Network,
+    AgeRating,
+    MinimumAvailability,
+    /// Effective quality profile ids. The application resolves the profile
+    /// scopes before the store sees the condition.
+    QualityProfile,
+    ReleaseGroup,
+    Resolution,
+    HdrFormat,
+    AudioCodec,
+}
+
+impl TitleCatalogValueField {
+    pub const ALL: [Self; 11] = [
+        Self::OriginalLanguage,
+        Self::Country,
+        Self::Studio,
+        Self::Network,
+        Self::AgeRating,
+        Self::MinimumAvailability,
+        Self::QualityProfile,
+        Self::ReleaseGroup,
+        Self::Resolution,
+        Self::HdrFormat,
+        Self::AudioCodec,
+    ];
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleCatalogDateCondition {
+    pub kind: TitleCatalogDateKind,
+    pub range: TitleCatalogDateRange,
+    /// Keep the titles the range does not match instead.
+    pub negate: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TitleCatalogDateKind {
+    /// Any stored release date: first aired, digital, and every movie release
+    /// date list.
+    Release,
+    DigitalRelease,
+    FirstAired,
+    /// Any episode's air date.
+    EpisodeAired,
+    Added,
+}
+
+/// Inclusive day ranges. Relative ranges count from
+/// [`TitleCatalogConditions::today`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TitleCatalogDateRange {
+    /// Today through today plus the days.
+    Next(u32),
+    /// Today minus the days through today.
+    Last(u32),
+    Before(chrono::NaiveDate),
+    After(chrono::NaiveDate),
+    Between(chrono::NaiveDate, chrono::NaiveDate),
+}
+
+impl TitleCatalogDateRange {
+    /// Inclusive first and last day, `None` for an open side.
+    pub fn bounds(
+        &self,
+        today: chrono::NaiveDate,
+    ) -> (Option<chrono::NaiveDate>, Option<chrono::NaiveDate>) {
+        let shift = |days: u32| chrono::Days::new(u64::from(days));
+        match self {
+            Self::Next(days) => (Some(today), today.checked_add_days(shift(*days))),
+            Self::Last(days) => (today.checked_sub_days(shift(*days)), Some(today)),
+            Self::Before(day) => (None, day.pred_opt()),
+            Self::After(day) => (day.succ_opt(), None),
+            Self::Between(first, last) => (Some(*first), Some(*last)),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleCatalogTextCondition {
+    pub field: TitleCatalogTextField,
+    pub operator: TitleCatalogTextOperator,
+    pub value: String,
+    /// Keep the titles the operator does not match instead.
+    pub negate: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TitleCatalogTextField {
+    Title,
+    Path,
+    ReleaseGroup,
+    FileName,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TitleCatalogTextOperator {
+    Contains,
+    StartsWith,
+    EndsWith,
+    Equals,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct TitleCatalogNumberCondition {
+    pub field: TitleCatalogNumberField,
+    pub comparison: TitleCatalogNumberComparison,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TitleCatalogNumberField {
+    /// Bytes of the title's live primary files.
+    SizeOnDisk,
+    RuntimeMinutes,
+    /// Numbered seasons, specials left out.
+    SeasonCount,
+    /// Episodes on disk over episodes expected, as a percentage.
+    EpisodeProgress,
+    /// Bytes of live primary files over the episodes they cover.
+    AverageEpisodeSize,
+    /// The minimum age the title's content ratings imply: the US rating's,
+    /// else the first rating that gives one.
+    MinimumAge,
+    /// The title's US certification placed on the 0–4 ladder of
+    /// `scryer_rules::request::certification_rank_for_label`. A title whose
+    /// certification is off the ladder has no level.
+    CertificationLevel,
+}
+
+/// What the calendar can be narrowed to beyond its dates and libraries.
+///
+/// A read-side view only: it never changes what the calendar feed holds.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CalendarFilter {
+    /// Conditions on each entry's title, the ones the catalog takes.
+    pub title: TitleCatalogFilter,
+    /// Entry kinds to keep, any-of. Empty keeps every kind.
+    pub kinds: Vec<CalendarEntryKind>,
+    /// Entry kinds to drop.
+    pub exclude_kinds: Vec<CalendarEntryKind>,
+    /// Conditions on an episode's own title, ANDed. A movie has no episode
+    /// title, so it passes only negated conditions.
+    pub episode_title: Vec<CalendarTextCondition>,
+}
+
+impl CalendarFilter {
+    pub fn is_empty(&self) -> bool {
+        self.title == TitleCatalogFilter::default()
+            && self.kinds.is_empty()
+            && self.exclude_kinds.is_empty()
+            && self.episode_title.is_empty()
+    }
+
+    /// Whether a movie entry passes the kind and episode-title conditions.
+    /// Movies carry no episode kind, so any kind to keep drops them.
+    pub fn keeps_movie_entries(&self) -> bool {
+        self.kinds.is_empty() && self.episode_title.iter().all(|condition| condition.negate)
+    }
+}
+
+/// What kind of episode a calendar entry is, from the stored season and
+/// episode numbers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CalendarEntryKind {
+    /// Season 1, episode 1.
+    SeriesPremiere,
+    /// Episode 1 of a numbered season.
+    SeasonPremiere,
+    /// The last stored episode of a numbered season, once a later season
+    /// has an episode or the title has ended.
+    SeasonFinale,
+    /// An episode of season 0.
+    Special,
+}
+
+/// A text match on a calendar entry's episode title.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CalendarTextCondition {
+    pub operator: TitleCatalogTextOperator,
+    pub value: String,
+    /// Keep the entries the operator does not match instead.
+    pub negate: bool,
+}
+
+/// How much of a series is monitored.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TitleCatalogMonitoredShare {
+    All,
+    Some,
+    None,
 }
 
 /// Inclusive `YYYY-MM-DD` bounds on the release dates a title stores: the
@@ -1477,15 +2180,16 @@ pub struct TitleReleaseDateWindow {
 /// second place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TitleCatalogPresence {
-    /// Nothing usable is on disk: no primary file at all.
+    /// Nothing usable is on disk: no live file of any role.
     Missing,
-    /// Something is on disk and the run is not finished: a live primary file, and at
-    /// least one monitored episode that has aired without one.
+    /// Something is on disk and the run is not finished: a live file, and at least
+    /// one monitored episode that has aired without a primary one.
     ///
     /// A movie holds a single file, so it is never partial.
     Partial,
-    /// Everything monitored is on disk: a live primary file, and no monitored episode
-    /// that has aired without one.
+    /// Everything monitored is on disk: a live file, and no monitored episode that
+    /// has aired without a primary one. A movie whose only file is an alternate
+    /// cut recorded as Additional counts here.
     ///
     /// Episodes nobody monitors, and ones that have not aired yet, are not outstanding
     /// work, so a title holding an unmonitored backlog or waiting on an announced
@@ -1594,6 +2298,16 @@ pub struct LibraryManagedBytes {
     pub managed_bytes: i64,
 }
 
+/// The bytes of a library's tracked media files whose titles record one root
+/// folder. A library's rows add up to its [`LibraryManagedBytes`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LibraryRootManagedBytes {
+    pub library_id: String,
+    /// The root folder the titles record; `None` when they record none.
+    pub root_folder_id: Option<String>,
+    pub managed_bytes: i64,
+}
+
 #[derive(Clone, Debug)]
 pub struct TitleCatalogResult {
     pub items: Vec<Title>,
@@ -1650,8 +2364,24 @@ pub struct ReassignEpisodeFileResult {
     pub episode_ids: Vec<String>,
     /// Files that were primary for a target episode and are now additional.
     pub demoted_file_ids: Vec<String>,
-    /// Files that became primary for an episode the reassigned file left.
+    /// Always empty: a reassignment promotes no other file. Kept for clients of
+    /// earlier releases.
     pub promoted_file_ids: Vec<String>,
+}
+
+/// What a move of one media file to another quality profile of its title did.
+#[derive(Clone, Debug)]
+pub struct MoveMediaFileProfileResult {
+    /// The file as stored now: its quality profile, role and path.
+    pub file: TitleMediaFile,
+    pub previous_path: String,
+    pub previous_profile_slot: scryer_domain::ProfileSlot,
+    /// Whether the file serves as a primary file under its new quality
+    /// profile. It arrives additional where that profile already had one.
+    pub arrived_as_primary: bool,
+    /// Whether the file was a primary file under the quality profile it left.
+    /// Nothing takes its place there, so that profile wants the file again.
+    pub left_primary: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -1947,6 +2677,10 @@ pub struct LibraryScanUnmatchedItem {
     /// folder-shaped items and for rows recorded before the column existed;
     /// readers fall back to a filesystem stat rather than backfilling.
     pub size_bytes: Option<i64>,
+    /// For a refused linked folder conversion, the targets its links read
+    /// when it was refused, so a later refresh can tell whether a link was
+    /// pointed elsewhere since. `None` for every other item.
+    pub linked_target: Option<String>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -1984,6 +2718,9 @@ pub struct AcquisitionScopeState {
     pub landed_bar: Option<i32>,
     pub latest_release_decision: Option<ReleaseDecision>,
     pub mismatch_recovery_eligible: bool,
+    /// The quality profile this scope is wanted under; the main one for every
+    /// row written before titles could keep more than one.
+    pub profile_slot: scryer_domain::ProfileSlot,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -2198,6 +2935,8 @@ pub struct PendingRelease {
     /// parked, so the delayed grab can resolve and submit it. `None` for
     /// every other protocol family and for rows parked before the column.
     pub http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
+    /// The quality profile the release waits for; always its wanted row's.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 impl PendingReleaseObservation {
@@ -2695,7 +3434,7 @@ impl IndexerSearchResult {
                     .sum(),
             }
         }
-        let optional = |value: &Option<String>| value.as_ref().map_or(0, String::len);
+        let optional = |value: &Option<String>| value.as_ref().map_or_default(String::len);
         let extra = self
             .extra
             .iter()
@@ -2718,8 +3457,14 @@ impl IndexerSearchResult {
                 .map(|attribute| {
                     attribute.name.capacity()
                         + attribute.value.capacity()
-                        + attribute.namespace.as_ref().map_or(0, String::capacity)
-                        + attribute.namespace_uri.as_ref().map_or(0, String::capacity)
+                        + attribute
+                            .namespace
+                            .as_ref()
+                            .map_or_default(String::capacity)
+                        + attribute
+                            .namespace_uri
+                            .as_ref()
+                            .map_or_default(String::capacity)
                 })
                 .sum::<usize>()
             + extra
@@ -4269,6 +5014,10 @@ pub(crate) struct ReleaseCandidateTokenClaims {
     /// that token's short TTL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seeders: Option<i64>,
+    /// The quality profile key the candidate was searched for. Empty for the
+    /// title's main profile and on tokens minted before added profiles existed.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub profile_slot: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -4338,17 +5087,24 @@ pub struct CutoffUnmetQualitySummary {
     pub season_number: Option<String>,
     pub episode_number: Option<String>,
     pub quality_tier: String,
+    /// The quality profile the primary file is kept for; each profile's
+    /// best primary file is its own row.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
-/// The two derived acquisition-target kinds. `Missing` scopes have
-/// no primary file; `CutoffUpgrade` scopes have a file whose quality is strictly
-/// below the effective profile cutoff. Both converge the same way — they differ
-/// only in which derived query produces them and in recency lane (upgrades are
-/// always cold: the file already plays).
+/// The two derived acquisition-target kinds, and the movies search waits on.
+/// `Missing` scopes have no primary file; `CutoffUpgrade` scopes have a file
+/// whose quality is strictly below the effective profile cutoff. Both converge
+/// the same way — they differ only in which derived query produces them and in
+/// recency lane (upgrades are always cold: the file already plays).
+/// `AwaitingAvailability` lists the monitored movies with no file whose
+/// availability gate has not opened; they are not targets, so nothing searches
+/// them until they become `Missing`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum WantedKind {
     Missing,
     CutoffUpgrade,
+    AwaitingAvailability,
 }
 
 impl WantedKind {
@@ -4356,6 +5112,7 @@ impl WantedKind {
         match self {
             Self::Missing => "missing",
             Self::CutoffUpgrade => "cutoff_upgrade",
+            Self::AwaitingAvailability => "awaiting_availability",
         }
     }
 
@@ -4363,6 +5120,7 @@ impl WantedKind {
         match value.trim().to_ascii_lowercase().as_str() {
             "missing" => Some(Self::Missing),
             "cutoff_upgrade" => Some(Self::CutoffUpgrade),
+            "awaiting_availability" => Some(Self::AwaitingAvailability),
             _ => None,
         }
     }
@@ -4860,8 +5618,7 @@ impl UiTheme {
     pub fn parse(value: &str) -> Option<Self> {
         match value.trim() {
             "light" => Some(Self::Light),
-            // Normalize the retired theme when reading existing preferences.
-            "dark" | "pride" => Some(Self::Dark),
+            "dark" => Some(Self::Dark),
             "system" => Some(Self::System),
             _ => None,
         }
@@ -5123,11 +5880,21 @@ pub struct UiTableColumnSetting {
     pub visible: bool,
 }
 
+/// The order a catalog is listed in. The key names a title sort the web
+/// offers, kept as the web's identifier like a column id.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UiCatalogSort {
+    pub key: String,
+    pub direction: SortDirection,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UiCatalogViewSetting {
     pub device_class: UiDeviceClass,
     pub facet: UiSettingsFacet,
     pub view_mode: UiCatalogViewMode,
+    /// `None` when no sort was saved; the web then uses its default.
+    pub sort: Option<UiCatalogSort>,
 }
 
 /// Saves one device class and facet's catalog layout without touching the others.
@@ -5137,6 +5904,9 @@ pub struct UiCatalogViewUpdate {
     pub facet: UiSettingsFacet,
     /// `None` keeps the stored view mode.
     pub view_mode: Option<UiCatalogViewMode>,
+    /// `None` keeps the stored sort. A sort alone updates a saved layout; a
+    /// layout is created with a view mode.
+    pub sort: Option<UiCatalogSort>,
     /// `None` keeps the stored columns; a list replaces every column row of this
     /// device class and facet.
     pub columns: Option<Vec<UiTableColumnSetting>>,
@@ -5207,6 +5977,18 @@ pub enum UiPalette {
     Ember,
     Graphite,
     Papyrus,
+    Terminal,
+    Arctic,
+    HighContrast,
+    Dune,
+    Sequoia,
+    Dusk,
+    Lagoon,
+    Psychosis,
+    Neon,
+    Reactor,
+    Acid,
+    Synthwave,
 }
 
 impl UiPalette {
@@ -5221,6 +6003,18 @@ impl UiPalette {
             Self::Ember => "EMBER",
             Self::Graphite => "GRAPHITE",
             Self::Papyrus => "PAPYRUS",
+            Self::Terminal => "TERMINAL",
+            Self::Arctic => "ARCTIC",
+            Self::HighContrast => "HIGH_CONTRAST",
+            Self::Dune => "DUNE",
+            Self::Sequoia => "SEQUOIA",
+            Self::Dusk => "DUSK",
+            Self::Lagoon => "LAGOON",
+            Self::Psychosis => "PSYCHOSIS",
+            Self::Neon => "NEON",
+            Self::Reactor => "REACTOR",
+            Self::Acid => "ACID",
+            Self::Synthwave => "SYNTHWAVE",
         }
     }
 
@@ -5235,6 +6029,46 @@ impl UiPalette {
             "EMBER" => Some(Self::Ember),
             "GRAPHITE" => Some(Self::Graphite),
             "PAPYRUS" => Some(Self::Papyrus),
+            "TERMINAL" => Some(Self::Terminal),
+            "ARCTIC" => Some(Self::Arctic),
+            "HIGH_CONTRAST" => Some(Self::HighContrast),
+            "DUNE" => Some(Self::Dune),
+            "SEQUOIA" => Some(Self::Sequoia),
+            "DUSK" => Some(Self::Dusk),
+            "LAGOON" => Some(Self::Lagoon),
+            "PSYCHOSIS" => Some(Self::Psychosis),
+            "NEON" => Some(Self::Neon),
+            "REACTOR" => Some(Self::Reactor),
+            "ACID" => Some(Self::Acid),
+            "SYNTHWAVE" => Some(Self::Synthwave),
+            _ => None,
+        }
+    }
+}
+
+/// Shape and material of the interface, chosen apart from its colours.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum UiStyle {
+    #[default]
+    Standard,
+    Square,
+    Glass,
+}
+
+impl UiStyle {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Standard => "STANDARD",
+            Self::Square => "SQUARE",
+            Self::Glass => "GLASS",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "STANDARD" => Some(Self::Standard),
+            "SQUARE" => Some(Self::Square),
+            "GLASS" => Some(Self::Glass),
             _ => None,
         }
     }
@@ -5278,6 +6112,7 @@ pub struct UiSettings {
     pub user_id: String,
     pub theme: UiTheme,
     pub palette: UiPalette,
+    pub style: UiStyle,
     pub date_time_format: UiDateTimeFormat,
     pub highlight_color: Option<String>,
     pub secondary_color: Option<String>,
@@ -5288,6 +6123,9 @@ pub struct UiSettings {
     pub discovery_grid_hide_owned: bool,
     /// Discovery section grids leave out titles with a pending request.
     pub discovery_grid_hide_requested: bool,
+    /// Where no saved filter is the default, a catalog reopens with the
+    /// filters and sort last used.
+    pub restore_last_catalog_filters: bool,
     pub density: UiDensity,
     pub sidebar_mode: UiSidebarMode,
     pub default_landing_view: UiDefaultLandingView,
@@ -5310,6 +6148,7 @@ pub struct UiSettings {
 pub struct UiSettingsUpdate {
     pub theme: UiTheme,
     pub palette: UiPalette,
+    pub style: UiStyle,
     pub date_time_format: UiDateTimeFormat,
     pub highlight_color: Option<String>,
     pub secondary_color: Option<String>,
@@ -5320,6 +6159,9 @@ pub struct UiSettingsUpdate {
     pub discovery_grid_hide_owned: bool,
     /// Discovery section grids leave out titles with a pending request.
     pub discovery_grid_hide_requested: bool,
+    /// Where no saved filter is the default, a catalog reopens with the
+    /// filters and sort last used.
+    pub restore_last_catalog_filters: bool,
     pub density: UiDensity,
     pub sidebar_mode: UiSidebarMode,
     pub default_landing_view: UiDefaultLandingView,
@@ -5337,6 +6179,7 @@ impl UiSettings {
             user_id: user_id.into(),
             theme: UiTheme::default(),
             palette: UiPalette::default(),
+            style: UiStyle::default(),
             date_time_format: UiDateTimeFormat::default(),
             highlight_color: None,
             secondary_color: None,
@@ -5345,6 +6188,7 @@ impl UiSettings {
             hide_sponsor_button: false,
             discovery_grid_hide_owned: true,
             discovery_grid_hide_requested: false,
+            restore_last_catalog_filters: true,
             density: UiDensity::default(),
             sidebar_mode: UiSidebarMode::default(),
             default_landing_view: UiDefaultLandingView::default(),
@@ -5358,6 +6202,90 @@ impl UiSettings {
             updated_at: None,
         }
     }
+}
+
+/// What a saved filter applies to. More scopes can join without changing
+/// stored rows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SavedFilterScope {
+    Movies,
+    Series,
+    Anime,
+    /// The Discover page's filters.
+    Discover,
+    /// The Wanted page's filters.
+    Wanted,
+    /// The Calendar's filters.
+    Calendar,
+    /// The History page's filters.
+    History,
+}
+
+impl SavedFilterScope {
+    pub const ALL: [Self; 7] = [
+        Self::Movies,
+        Self::Series,
+        Self::Anime,
+        Self::Discover,
+        Self::Wanted,
+        Self::Calendar,
+        Self::History,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Movies => "movies",
+            Self::Series => "series",
+            Self::Anime => "anime",
+            Self::Discover => "discover",
+            Self::Wanted => "wanted",
+            Self::Calendar => "calendar",
+            Self::History => "history",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|scope| scope.as_str() == value)
+    }
+}
+
+/// A named filter one user saved for one scope. Private to that user.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SavedFilter {
+    pub id: String,
+    pub user_id: String,
+    pub scope: SavedFilterScope,
+    pub name: String,
+    /// The catalog filter as the web sends it. Opaque here: the catalog query
+    /// validates it when it is applied.
+    pub conditions: serde_json::Value,
+    /// The sort and layout to restore with the filter, when the user chose to.
+    pub view: Option<serde_json::Value>,
+    /// The pages that open with this filter. A filter saved on one page can
+    /// be the default of any page.
+    pub default_for: Vec<SavedFilterScope>,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub updated_at: chrono::DateTime<chrono::Utc>,
+}
+
+/// A saved filter to create.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SavedFilterDraft {
+    pub scope: SavedFilterScope,
+    pub name: String,
+    pub conditions: serde_json::Value,
+    pub view: Option<serde_json::Value>,
+    /// Makes the filter the default of the page it is saved on.
+    pub is_default: bool,
+}
+
+/// Changes to a saved filter. `None` keeps a field; `view: Some(None)` stops
+/// remembering the sort and layout.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SavedFilterUpdate {
+    pub name: Option<String>,
+    pub conditions: Option<serde_json::Value>,
+    pub view: Option<Option<serde_json::Value>>,
 }
 
 /// A server-owned file candidate. `canonical_path` never crosses the public API boundary.

@@ -18,7 +18,7 @@ export const boxedActionButtonToneClass = {
   neutral:
     "border-[var(--scry-border2)] bg-[var(--scry-chip)] text-[var(--scry-muted)] hover:border-[var(--scry-bhover)] hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]",
   install:
-    "border-[rgba(var(--scry-accent-rgb),0.55)] bg-[rgb(var(--scry-accent-rgb))] text-white hover:border-[rgba(var(--scry-accent-rgb),0.72)] hover:bg-[var(--scry-accent-dark)] hover:text-white",
+    "border-[rgba(var(--scry-accent-rgb),0.55)] bg-[rgb(var(--scry-accent-rgb))] text-primary-foreground hover:border-[rgba(var(--scry-accent-rgb),0.72)] hover:bg-[var(--scry-accent-dark)] hover:text-primary-foreground",
   upgrade:
     "border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)] hover:border-[var(--scry-warning-border-strong)] hover:bg-[var(--scry-warning-bg-strong)] hover:text-[var(--scry-warning-text)]",
   enabled:

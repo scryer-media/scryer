@@ -658,7 +658,9 @@ fn map_queue_item(
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         seeding,
+        attention_declared_extent: None,
     }
 }
 
@@ -804,9 +806,11 @@ fn map_history_item_from_completed(
         tracked_status: None,
         tracked_status_messages: Vec::new(),
         tracked_match_type: None,
+        tracked_import_retry_at: None,
         // A completed-download envelope carries no seeding fields; the
         // adapter stamps the last queue observation on afterwards.
         seeding: None,
+        attention_declared_extent: None,
     }
 }
 
@@ -1722,6 +1726,7 @@ mod tests {
     use super::*;
     use chrono::Utc;
     use scryer_plugin_sdk::PluginTorrentItem;
+    use std::assert_matches;
 
     #[test]
     fn parse_timestamp_accepts_rfc3339_and_unix_seconds() {
@@ -2247,11 +2252,11 @@ mod tests {
         .expect_err("permanent plugin error should reject the submission");
 
         assert!(!error.is_retryable_download_submit_failure());
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::DownloadSubmitRejected(message)
                 if message.contains("rTorrent add requires an info hash from the release")
-        ));
+        );
     }
 
     #[test]
@@ -2292,12 +2297,12 @@ mod tests {
         .expect_err("an unknown plugin code should fail the submission");
 
         assert!(!error.is_retryable_download_submit_failure());
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::DownloadSubmitRejected(message)
                 if message.contains("quota_exhausted_for_today")
                     && message.contains("the client refused the job")
-        ));
+        );
     }
 
     #[test]
@@ -2315,12 +2320,12 @@ mod tests {
         .expect_err("a rejected download should fail the submission");
 
         assert!(!error.is_retryable_download_submit_failure());
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::DownloadSubmitRejected(message)
                 if message.contains("download_rejected")
                     && message.contains("the client refused the job")
-        ));
+        );
     }
 
     #[test]
@@ -2364,10 +2369,7 @@ mod tests {
             .expect_err("a refusal code should fail the submission");
 
             assert!(!error.is_retryable_download_submit_failure(), "{code}");
-            assert!(
-                matches!(error, AppError::DownloadSubmitRejected(_)),
-                "{code}"
-            );
+            assert_matches!(error, AppError::DownloadSubmitRejected(_), "{code}");
         }
     }
 
@@ -2426,7 +2428,7 @@ mod tests {
         .expect_err("a permanent plugin error should reject the submission");
 
         assert!(!error.is_retryable_download_submit_failure());
-        assert!(matches!(error, AppError::DownloadSubmitRejected(_)));
+        assert_matches!(error, AppError::DownloadSubmitRejected(_));
     }
 
     #[test]
@@ -2913,7 +2915,7 @@ mod tests {
             !request.remove_data,
             "a plugin that declares it cannot delete data must never be asked to"
         );
-        assert!(matches!(request.action, DownloadControlAction::Remove));
+        assert_matches!(request.action, DownloadControlAction::Remove);
         assert_eq!(request.client_item_id, "torrent-1");
         assert!(request.is_history);
     }

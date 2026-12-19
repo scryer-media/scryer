@@ -1,0 +1,28 @@
+# Candidates a rule has recorded, soonest due first. Empty while lifecycle is off. Read-only.
+# Variables: {"ruleSetId": "<id>", "states": ["OBSERVING", "DUE"], "libraryId": null, "limit": 50}
+query LifecycleCandidates($ruleSetId: ID, $states: [LifecycleCandidateState!], $libraryId: ID, $limit: Int) {
+  lifecycleCandidates(ruleSetId: $ruleSetId, states: $states, libraryId: $libraryId, limit: $limit) {
+    id
+    titleName
+    subjectKind
+    subjectLabel
+    state
+    stateReason
+    stateCauseCode
+    reasonCodes
+    firstMatchedAt
+    dueAt
+    heldSince
+    fileCount
+    totalSizeBytes
+    actions {
+      heads
+      qualityProfile
+    }
+    actionsConflict {
+      head
+      otherSubjectKind
+      otherHead
+    }
+  }
+}

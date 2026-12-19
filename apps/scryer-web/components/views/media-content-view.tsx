@@ -1,4 +1,5 @@
 import * as React from "react";
+import { PANEL_ICON_TILE_CLASS } from "@/lib/utils/panel-styles";
 import {
   RefreshScoresButton,
   useScoreRefreshUpdates,
@@ -64,6 +65,9 @@ import {
   type MediaFileOnDisk,
 } from "@/components/common/media-files-on-disk-panel";
 import { TitleFilesOnDiskRail } from "@/components/common/title-files-on-disk-rail";
+import { useQualityProfileMove } from "@/components/common/media-file-quality-profile-move";
+import { TitleQualityProfilesControl } from "@/components/common/title-quality-profiles-control";
+import { useQualityProfileSearchChoice } from "@/components/common/quality-profile-search-picker";
 import { MovieOverviewDownloadList } from "@/components/common/download-queue-overview";
 import { TitleHistoryModal } from "@/components/common/title-history-modal";
 import { WatchInMediaServerMenu } from "@/components/common/watch-in-media-server-menu";
@@ -115,7 +119,10 @@ import type {
   CatalogDiscoveryItem,
   TitleCatalogFilterOptionsRecord,
 } from "@/lib/types";
-import type { TitleCatalogAdvancedFilters } from "@/lib/utils/title-catalog-query";
+import {
+  titleCatalogAdvancedFiltersActive,
+  type TitleCatalogAdvancedFilters,
+} from "@/lib/utils/title-catalog-query";
 import type {
   InteractiveSearchIndexerProgress,
   InteractiveSearchProgress,
@@ -132,7 +139,12 @@ import { RenameSettingsPanel } from "./media-content/rename-settings-panel";
 import { FacetSettingsSection } from "./media-content/facet-settings-section";
 import { AddTitleForm } from "./media-content/add-title-form";
 import { PosterGrid } from "./media-content/poster-grid";
-import { CatalogFiltersPanel } from "./media-content/catalog-filters-panel";
+import {
+  CatalogFiltersPanel,
+  ScrollEdgeFades,
+  useScrollOverflow,
+} from "./media-content/catalog-filters-panel";
+import type { CatalogSavedFiltersBinding } from "./media-content/catalog-saved-filters-bar";
 import { TitleTable } from "./media-content/title-table";
 import { CompactTitleTable } from "./media-content/compact-title-table";
 import {
@@ -176,6 +188,7 @@ import type {
   ScoringPersonaId,
 } from "@/lib/types/quality-profiles";
 import { buildViewPath } from "@/lib/utils/routing";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import {
   selectedOverviewEscapeClosesOverview,
   selectedSeriesSidePanelTitleId,
@@ -203,6 +216,8 @@ import {
 } from "@/lib/utils/library-graph-paging";
 import { TitleSettingsPanel } from "./title-settings-panel";
 import { TitleOverviewActions } from "./title-overview-actions";
+import { TitleOverviewPosterEdit } from "./title-overview-poster-edit";
+import { useTitleSettingsFocusRequest } from "@/lib/hooks/use-title-settings-focus";
 import { TitleBlockedReleasesSection } from "@/components/common/title-blocked-releases-section";
 import { useMediaFileDeletion } from "@/components/common/media-file-deletion";
 import {
@@ -331,11 +346,12 @@ function mediaTitleLabel(view: ViewId, t: Translate): string {
 }
 
 function managedStorageSummary(rawBytes: number): string {
-  const gigabytes = rawBytes / (1024 * 1024 * 1024);
-  if (gigabytes >= 2000) {
-    return `${(gigabytes / 1024).toFixed(2)} TB`;
-  }
-  return `${gigabytes.toFixed(2)} GB`;
+  const unit = rawBytes >= 2000 * 1024 ** 3 ? "TiB" : "GiB";
+  return formatByteCount(rawBytes, {
+    fractionDigits: 2,
+    minUnit: unit,
+    maxUnit: unit,
+  });
 }
 
 function useMinViewportWidth(query: string) {
@@ -670,90 +686,163 @@ function TitleContextMoreLikeThisStrip({
   );
 }
 
+const CATALOG_DISCOVER_COLLAPSED_KEY = "scryer.catalogDiscoverCollapsed";
+
+function readCatalogDiscoverCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(CATALOG_DISCOVER_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function useCatalogDiscoverCollapsed(): [boolean, () => void] {
+  const [collapsed, setCollapsed] = React.useState(
+    readCatalogDiscoverCollapsed,
+  );
+  const toggle = React.useCallback(() => {
+    setCollapsed((current) => {
+      const next = !current;
+      try {
+        window.localStorage.setItem(
+          CATALOG_DISCOVER_COLLAPSED_KEY,
+          next ? "1" : "0",
+        );
+      } catch {
+        // Storage is unavailable; the choice lasts for this visit only.
+      }
+      return next;
+    });
+  }, []);
+  return [collapsed, toggle];
+}
+
 function TitleContextForYouPanel({
   discoveryGroups,
   view,
   canManageTitle,
   canRequestMedia,
   onDiscoveryAction,
+  collapsed = false,
+  onToggleCollapsed,
 }: {
   discoveryGroups: CatalogDiscoveryGroup[];
   view: ViewId;
   canManageTitle: boolean;
   canRequestMedia: boolean;
   onDiscoveryAction: (item: CatalogDiscoveryItem) => void;
+  /** Collapsing is offered only when a toggle is given. */
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
 }) {
   const t = useTranslate();
   const recommendationGroups = React.useMemo(
     () => titleContextRecommendationGroupsFromPayload(discoveryGroups, view, t),
     [discoveryGroups, t, view],
   );
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+
+  const heading = (
+    <>
+      <div className={`flex size-9 rounded-[10px] ${PANEL_ICON_TILE_CLASS}`}>
+        <Sparkles className="h-[18px] w-[18px]" />
+      </div>
+      <span className="min-w-0 flex-1 text-[16px] font-semibold text-[var(--scry-ink2)]">
+        {t("title.contextForYouTitle")}
+      </span>
+    </>
+  );
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto bg-[var(--scry-surf)] p-[18px] shadow-[inset_0_1px_0_rgba(255,255,255,0.035),inset_0_0_0_1px_rgba(var(--scry-accent-rgb),0.035)]">
+    <div
+      className={cn(
+        "relative flex min-h-0 flex-col overflow-hidden bg-[var(--scry-surf)] shadow-[inset_0_1px_0_rgba(255,255,255,0.035),inset_0_0_0_1px_rgba(var(--scry-accent-rgb),0.035)]",
+        collapsed ? "shrink-0" : "flex-1",
+      )}
+    >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(var(--scry-accent-rgb),0.34),transparent)]"
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-px bg-[linear-gradient(90deg,transparent,rgba(var(--scry-accent-rgb),0.34),transparent)]"
       />
-      <div className="flex items-center gap-3">
-        <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--scry-baccent)] bg-[linear-gradient(135deg,rgba(var(--scry-accent-rgb),0.32),rgba(155,91,255,0.2))] text-[var(--scry-accent-text)]">
-          <Sparkles className="h-[18px] w-[18px]" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-[16px] font-semibold text-[var(--scry-ink2)]">
-            {t("title.contextForYouTitle")}
-          </p>
-        </div>
-      </div>
+      <div
+        ref={scrollRef}
+        data-slot="catalog-discover-scroll"
+        className={cn(
+          "flex min-h-0 flex-1 flex-col p-[18px]",
+          !collapsed &&
+            "overflow-y-auto [scrollbar-color:var(--scry-muted3)_transparent] [scrollbar-width:thin]",
+        )}
+      >
+        {onToggleCollapsed ? (
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            onClick={onToggleCollapsed}
+            className="-m-1 flex items-center gap-3 rounded-[12px] p-1 text-left transition-colors hover:bg-[var(--scry-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--scry-focus)]"
+          >
+            {heading}
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                "mr-1 h-4 w-4 shrink-0 text-[var(--scry-muted3)] transition-transform",
+                collapsed && "-rotate-90",
+              )}
+            />
+          </button>
+        ) : (
+          <div className="flex items-center gap-3">{heading}</div>
+        )}
 
-      {recommendationGroups.length === 0 ? (
-        <div className="flex min-h-[42rem] flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
-          <div className="flex size-12 items-center justify-center rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[var(--scry-muted2)]">
-            <LayoutList className="h-5 w-5" />
+        {collapsed ? null : recommendationGroups.length === 0 ? (
+          <div className="flex min-h-[12rem] flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+            <div className="flex size-12 items-center justify-center rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[var(--scry-muted2)]">
+              <LayoutList className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-[var(--scry-ink2)]">
+                {t("title.contextForYouEmptyTitle")}
+              </p>
+              <p className="mt-1 text-[12px] leading-5 text-[var(--scry-muted3)]">
+                {t("title.contextForYouEmptyBody")}
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-sm font-semibold text-[var(--scry-ink2)]">
-              {t("title.contextForYouEmptyTitle")}
-            </p>
-            <p className="mt-1 text-[12px] leading-5 text-[var(--scry-muted3)]">
-              {t("title.contextForYouEmptyBody")}
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-5 min-h-[42rem] space-y-5">
-          {recommendationGroups.map((group) => (
-            <section
-              key={group.id}
-              className="rounded-[15px] border border-[var(--scry-border)] bg-[var(--scry-card2)] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.025)]"
-            >
-              <h3 className="mx-0.5 mb-3.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--scry-muted3)]">
-                {group.label}
-              </h3>
-              <HorizontalRail
-                className="flex gap-3.5 overflow-x-auto pb-1.5 pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                fadeClassName="to-[var(--scry-card2)]"
+        ) : (
+          <div className="mt-5 space-y-5">
+            {recommendationGroups.map((group) => (
+              <section
+                key={group.id}
+                className="rounded-[15px] border border-[var(--scry-border)] bg-[var(--scry-card2)] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.025)]"
               >
-                {group.recommendations.map((recommendation) => (
-                  <div
-                    key={`${group.id}-${recommendation.item.id}`}
-                    className="w-24 shrink-0"
-                  >
-                    <TitleContextRecommendationButton
-                      recommendation={recommendation}
-                      view={view}
-                      t={t}
-                      canManageTitle={canManageTitle}
-                      canRequestMedia={canRequestMedia}
-                      onAction={onDiscoveryAction}
-                    />
-                  </div>
-                ))}
-              </HorizontalRail>
-            </section>
-          ))}
-        </div>
-      )}
+                <h3 className="mx-0.5 mb-3.5 text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--scry-muted3)]">
+                  {group.label}
+                </h3>
+                <HorizontalRail
+                  className="flex gap-3.5 overflow-x-auto pb-1.5 pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                  fadeClassName="to-[var(--scry-card2)]"
+                >
+                  {group.recommendations.map((recommendation) => (
+                    <div
+                      key={`${group.id}-${recommendation.item.id}`}
+                      className="w-24 shrink-0"
+                    >
+                      <TitleContextRecommendationButton
+                        recommendation={recommendation}
+                        view={view}
+                        t={t}
+                        canManageTitle={canManageTitle}
+                        canRequestMedia={canRequestMedia}
+                        onAction={onDiscoveryAction}
+                      />
+                    </div>
+                  ))}
+                </HorizontalRail>
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
+      <ScrollEdgeFades scrollRef={scrollRef} hidden={collapsed} />
     </div>
   );
 }
@@ -766,11 +855,13 @@ function TitleContextReleaseSearchPanel({
   disabled = false,
   runRequestId = 0,
   onLoadingChange,
+  qualityProfileKey,
 }: {
   title: TitleRecord;
   onInteractiveSearch: (
     title: TitleRecord,
     onUpdate?: (snapshot: InteractiveSearchProgress) => void,
+    qualityProfileKey?: string,
   ) => Promise<Release[]> | Release[];
   onQueueFromInteractive: (
     title: TitleRecord,
@@ -783,6 +874,8 @@ function TitleContextReleaseSearchPanel({
   disabled?: boolean;
   runRequestId?: number;
   onLoadingChange?: (loading: boolean) => void;
+  /** Key of the title's quality profile to search for; omitted for the main one. */
+  qualityProfileKey?: string;
 }) {
   const t = useTranslate();
   const requestIdRef = React.useRef(0);
@@ -872,7 +965,9 @@ function TitleContextReleaseSearchPanel({
       setIndexerProgress(snapshot.indexers);
     };
 
-    void Promise.resolve(onInteractiveSearch(title, onUpdate))
+    void Promise.resolve(
+      onInteractiveSearch(title, onUpdate, qualityProfileKey),
+    )
       .then((nextResults) => {
         if (requestIdRef.current !== requestId) {
           return;
@@ -891,7 +986,7 @@ function TitleContextReleaseSearchPanel({
           setLoading(false);
         }
       });
-  }, [disabled, loading, onInteractiveSearch, title]);
+  }, [disabled, loading, onInteractiveSearch, qualityProfileKey, title]);
 
   React.useEffect(() => {
     if (runRequestId <= 0 || lastRunRequestIdRef.current === runRequestId) {
@@ -1031,6 +1126,7 @@ function TitleContextPanel({
   onRetryFilterOptions,
   onAdvancedFiltersChange,
   onClearAdvancedFilters,
+  savedFilters,
   view,
   blocklistEntries,
   onBlocklistChanged,
@@ -1082,6 +1178,7 @@ function TitleContextPanel({
     updates: Partial<TitleCatalogAdvancedFilters>,
   ) => void;
   onClearAdvancedFilters: () => void;
+  savedFilters: CatalogSavedFiltersBinding;
   view: ViewId;
   blocklistEntries: TitleReleaseBlocklistEntry[];
   /** Reloads the blocklist of the title with this id. */
@@ -1109,6 +1206,7 @@ function TitleContextPanel({
   onInteractiveSearch: (
     title: TitleRecord,
     onUpdate?: (snapshot: InteractiveSearchProgress) => void,
+    qualityProfileKey?: string,
   ) => Promise<Release[]> | Release[];
   onQueueFromInteractive: (
     title: TitleRecord,
@@ -1153,6 +1251,7 @@ function TitleContextPanel({
   // on this title's library gets no bar rather than a row of failing buttons.
   const canManageThisTitle = useCanManageOverviewTitle(title?.libraryId);
   const titleId = title?.id ?? null;
+  const settingsFocus = useTitleSettingsFocusRequest(titleId ?? "");
   const hasDownloadClients = useDownloadClientsConfigured(titleId);
   const downloadFeedback = useTitleDownloadFeedback({
     titleId,
@@ -1160,10 +1259,15 @@ function TitleContextPanel({
     hasDownloadClients,
   });
   const refreshDownloadFeedback = downloadFeedback.refresh;
+  const searchQualityProfile = useQualityProfileSearchChoice(
+    title?.id,
+    title?.qualityProfiles,
+  );
   const searchAction = useTitleSearchAction({
     titleId,
     titleName: title?.name ?? "",
     hasDownloadClients,
+    qualityProfileKey: searchQualityProfile.qualityProfileKey,
   });
   const rename = useTitleRename({
     title,
@@ -1197,13 +1301,35 @@ function TitleContextPanel({
   });
   const manualImportTitle = React.useMemo(
     () =>
-      title ? { id: title.id, name: title.name, facet: title.facet } : null,
+      title
+        ? {
+            id: title.id,
+            name: title.name,
+            facet: title.facet,
+            qualityProfiles: title.qualityProfiles,
+          }
+        : null,
     [title],
   );
   const manualImport = useManualImportLauncher({
     title: manualImportTitle,
     onImportQueued: reloadTitleAndDownloads,
   });
+  const qualityProfileMove = useQualityProfileMove({
+    qualityProfiles: title?.qualityProfiles,
+    onMoved: reloadTitleAndDownloads,
+  });
+  const qualityProfileWantedKeys = React.useMemo(
+    () =>
+      new Set(
+        (title?.wantedItems?.items ?? [])
+          .filter((item) => item.status === "WANTED")
+          .map((item) => item.qualityProfile?.key ?? ""),
+      ),
+    [title?.wantedItems],
+  );
+  const [discoverCollapsed, toggleDiscoverCollapsed] =
+    useCatalogDiscoverCollapsed();
   const panelClassName = cn(
     "min-h-0 w-full min-w-0 flex-col overflow-visible min-[1024px]:overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
     className,
@@ -1323,6 +1449,7 @@ function TitleContextPanel({
           searchValue={titleFilterValue}
           onSearchValueChange={onTitleFilterValueChange}
           onClear={onClearAdvancedFilters}
+          savedFilters={savedFilters}
           quickFilters={quickFilters}
           quickFilterCounts={quickFilterCounts}
           quickFilterView={quickFilterView}
@@ -1330,15 +1457,22 @@ function TitleContextPanel({
           onToggleQuickStatus={onToggleQuickStatus}
           onClearQuickFilters={onClearQuickFilters}
           onCollapse={onCollapseCatalogRail}
-          className="shrink-0 border-b border-[var(--scry-border2)]"
+          className="min-h-0 flex-1 border-b border-[var(--scry-border2)]"
         />
-        <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div
+          className={cn(
+            "flex min-h-0 overflow-hidden",
+            discoverCollapsed ? "shrink-0" : "flex-1",
+          )}
+        >
           <TitleContextForYouPanel
             discoveryGroups={discoveryGroups}
             view={view}
             canManageTitle={canManageTitle}
             canRequestMedia={canRequestMedia}
             onDiscoveryAction={onDiscoveryAction}
+            collapsed={discoverCollapsed}
+            onToggleCollapsed={toggleDiscoverCollapsed}
           />
         </div>
       </aside>
@@ -1346,6 +1480,19 @@ function TitleContextPanel({
   }
 
   const posterUrl = selectPosterVariantUrl(title.posterUrl, "w250");
+  const moviePoster = (
+    <TitlePosterSlot
+      src={posterUrl}
+      metadataFetchedAt={title.metadataFetchedAt}
+      createdAt={title.createdAt}
+      alt={t("media.posterAlt", { name: title.name })}
+      className="h-full w-full object-cover"
+      placeholderClassName="flex h-full w-full items-center justify-center px-2 text-center text-[11px] text-[var(--scry-muted3)]"
+      emptyLabel={t("label.noArt")}
+      loading="lazy"
+      decoding="async"
+    />
+  );
   const backgroundUrl =
     title.backgroundUrl ?? title.backgroundSourceUrl ?? null;
   const yearLabel = formatTitleYear(title);
@@ -1428,20 +1575,20 @@ function TitleContextPanel({
             <TitleWorkspacePosterFrame
               belowLeadingAction={Boolean(titleListDisclosure)}
             >
-              <TitlePosterSlot
-                src={posterUrl}
-                metadataFetchedAt={title.metadataFetchedAt}
-                createdAt={title.createdAt}
-                alt={t("media.posterAlt", { name: title.name })}
-                className="h-full w-full object-cover"
-                placeholderClassName="flex h-full w-full items-center justify-center px-2 text-center text-[11px] text-[var(--scry-muted3)]"
-                emptyLabel={t("label.noArt")}
-                loading="lazy"
-                decoding="async"
-              />
+              {canManageThisTitle ? (
+                <TitleOverviewPosterEdit
+                  className="h-full w-full rounded-[inherit]"
+                  disabled={bulkActionBusy}
+                  onEdit={() => settingsFocus.focusRow("artwork")}
+                >
+                  {moviePoster}
+                </TitleOverviewPosterEdit>
+              ) : (
+                moviePoster
+              )}
             </TitleWorkspacePosterFrame>
             <div className="flex w-full min-w-0 flex-1 flex-col sm:w-auto">
-              <h2 className="text-[21px] font-bold leading-[1.1] tracking-normal text-white sm:pr-12">
+              <h2 className="text-[21px] font-bold leading-[1.1] tracking-normal text-foreground dark:text-white sm:pr-12">
                 {title.name}
                 {yearLabel ? (
                   <span className="font-medium text-[var(--scry-muted3)]">
@@ -1480,7 +1627,7 @@ function TitleContextPanel({
                   <span
                     id={selectorId("title-hero-certification", title.id)}
                     title={title.certificationLabel}
-                    className="inline-flex h-6 max-w-[8rem] items-center truncate rounded-[5px] border border-white/25 px-1.5 text-[11px] font-bold tracking-wide text-[#e6ebf7]"
+                    className="inline-flex h-6 max-w-[8rem] items-center truncate rounded-[5px] border border-[var(--scry-border2)] px-1.5 text-[11px] font-bold tracking-wide text-[var(--scry-ink2)] dark:border-white/25 dark:text-[#e6ebf7]"
                   >
                     {title.certificationLabel}
                   </span>
@@ -1519,7 +1666,7 @@ function TitleContextPanel({
                   {heroGenreLabels.map((genre) => (
                     <span
                       key={genre}
-                      className="inline-flex h-6 max-w-[9.5rem] items-center rounded-[7px] border border-white/10 bg-white/[0.06] px-2.5 text-[11px] font-semibold text-[#cfd7ee]"
+                      className="inline-flex h-6 max-w-[9.5rem] items-center rounded-[7px] border border-[var(--scry-border2)] bg-[var(--scry-soft)] px-2.5 text-[11px] font-semibold text-[var(--scry-ink2)] dark:border-white/10 dark:bg-white/[0.06] dark:text-[#cfd7ee]"
                     >
                       <span className="min-w-0 truncate">{genre}</span>
                     </span>
@@ -1543,7 +1690,7 @@ function TitleContextPanel({
                 sentence={t("title.sameFilmAsSeriesMovie", {
                   titles: SAME_FILM_TITLES_SLOT,
                 })}
-                className="mt-2 text-[#b7c0dd]"
+                className="mt-2 text-[var(--scry-muted)] dark:text-[#b7c0dd]"
               />
               {title.sameFilmElsewhere
                 ?.filter((pairing) => pairing.movieTitleId === title.id)
@@ -1558,12 +1705,12 @@ function TitleContextPanel({
                     }
                   />
                 ))}
-              <p className="mt-3 min-h-[6.25rem] line-clamp-5 text-[12.5px] leading-5 text-[#b7c0dd]">
+              <p className="mt-3 min-h-[6.25rem] line-clamp-5 text-[12.5px] leading-5 text-[var(--scry-muted)] dark:text-[#b7c0dd]">
                 {overviewText}
               </p>
               <div className="mt-auto flex min-h-11 flex-wrap items-center gap-2 pt-3 text-[11px] text-[var(--scry-faint2)]">
                 {hasExternalLinks ? (
-                  <div className="hidden flex-wrap items-center gap-2 sm:flex [&_a]:h-8 [&_a]:rounded-[8px] [&_a]:border-white/10 [&_a]:bg-white/[0.07] [&_a]:px-2.5 [&_a]:py-1 [&_a]:text-[11px] [&_a]:text-[#dbe4fb] [&_a:hover]:bg-white/[0.12] [&_img]:h-4 [&_img]:w-4 [&_span]:text-[#dbe4fb]">
+                  <div className="hidden flex-wrap items-center gap-2 sm:flex [&_a]:h-8 [&_a]:rounded-[8px] [&_a]:border-[var(--scry-border2)] [&_a]:bg-[var(--scry-soft)] [&_a]:px-2.5 [&_a]:py-1 [&_a]:text-[11px] [&_a]:text-[var(--scry-ink2)] [&_a:hover]:bg-[var(--scry-hover)] [&_img]:h-4 [&_img]:w-4 [&_span]:text-[var(--scry-ink2)] dark:[&_a]:border-white/10 dark:[&_a]:bg-white/[0.07] dark:[&_a]:text-[#dbe4fb] dark:[&_a:hover]:bg-white/[0.12] dark:[&_span]:text-[#dbe4fb]">
                     <ImdbExternalLink imdbId={imdbId} />
                     {view === "movies" ? (
                       <TvdbMovieExternalLink
@@ -1593,6 +1740,7 @@ function TitleContextPanel({
           </TitleWorkspaceHero>
         </div>
 
+        {canManageThisTitle ? searchQualityProfile.picker : null}
         {canManageThisTitle ? (
           <TitleOverviewActions
             key={title.id}
@@ -1621,10 +1769,13 @@ function TitleContextPanel({
             refreshLoading={refreshAndScan.loading}
             onRefresh={() => void refreshAndScan.refreshAndScan()}
             onHistory={() => setHistoryOpen(true)}
+            openSettingsRequest={settingsFocus.request?.nonce ?? null}
             settingsPanel={
               <TitleSettingsPanel
                 idPrefix="title-overview-settings"
                 title={title}
+                focusRequest={settingsFocus.request}
+                onFocusRequestHandled={settingsFocus.handled}
                 libraries={libraries}
                 onUpdateTitleOptions={(options) =>
                   Promise.resolve(onUpdateTitleOptions(title, options))
@@ -1667,6 +1818,7 @@ function TitleContextPanel({
                 disabled={bulkActionBusy}
                 runRequestId={releaseSearchRequestId}
                 onLoadingChange={setReleaseSearchLoading}
+                qualityProfileKey={searchQualityProfile.qualityProfileKey}
               />
             )}
           </div>
@@ -1712,6 +1864,12 @@ function TitleContextPanel({
               />
             }
           >
+            <TitleQualityProfilesControl
+              titleId={title.id}
+              libraryId={title.libraryId ?? null}
+              qualityProfiles={title.qualityProfiles}
+              onChanged={reloadTitleAndDownloads}
+            />
             <MediaFilesOnDiskPanel
               emptyMessage={t("title.noFilesTracked")}
               emptyHint={t("title.noFilesTrackedHint")}
@@ -1742,6 +1900,25 @@ function TitleContextPanel({
                   : undefined
               }
               primaryFileUpdatingId={primaryMediaFileUpdatingId}
+              qualityProfiles={title.qualityProfiles}
+              qualityProfileWantedKeys={qualityProfileWantedKeys}
+              onMoveFileToQualityProfile={
+                canManageThisTitle
+                  ? (fileId) => {
+                      const file = titleMediaFiles.find(
+                        (candidate) => candidate.id === fileId,
+                      );
+                      if (file) {
+                        qualityProfileMove.openMove({
+                          fileId: file.id,
+                          filePath: file.filePath,
+                          qualityProfile: file.qualityProfile,
+                        });
+                      }
+                    }
+                  : undefined
+              }
+              moveQualityProfileIdPrefix={`title-context-file-move-quality-profile-${title.id}`}
               showPrimaryRoleBadge
               fileRowIdPrefix={`title-context-file-row-${title.id}`}
               filePathIdPrefix={`title-context-file-path-${title.id}`}
@@ -1753,6 +1930,7 @@ function TitleContextPanel({
               presentation="selected-title"
             />
           </TitleFilesOnDiskRail>
+          {qualityProfileMove.moveDialog}
 
           <TitleContextMoreLikeThisStrip
             items={moreLikeThisItems}
@@ -1764,12 +1942,9 @@ function TitleContextPanel({
           />
 
           <HorizontalRailScrollGroup>
-            <TitleCastStrip
-              credits={titleCastOriginalCredits(title.credits)}
-              variant="workspace"
-            />
+            <TitleCastStrip credits={titleCastOriginalCredits(title.credits)} />
 
-            <TitleDubCastStrip credits={title.credits} variant="workspace" />
+            <TitleDubCastStrip credits={title.credits} />
           </HorizontalRailScrollGroup>
 
           <TitleBlockedReleasesSection
@@ -2040,6 +2215,7 @@ export function MediaContentView({
       updates: Partial<TitleCatalogAdvancedFilters>,
     ) => void;
     clearAdvancedTitleFilters: () => void;
+    catalogSavedFilters: CatalogSavedFiltersBinding;
     toggleTitleQuickMonitoringFilter: (
       filter: "monitored" | "unmonitored",
     ) => void;
@@ -2053,6 +2229,7 @@ export function MediaContentView({
     runInteractiveSearchForTitle: (
       title: TitleRecord,
       onUpdate?: (snapshot: InteractiveSearchProgress) => void,
+      qualityProfileKey?: string,
     ) => Promise<Release[]> | Release[];
     queueExistingFromRelease: (
       title: TitleRecord,
@@ -2324,6 +2501,7 @@ export function MediaContentView({
     retryTitleCatalogFilterOptions,
     updateAdvancedTitleFilters,
     clearAdvancedTitleFilters,
+    catalogSavedFilters,
     toggleTitleQuickMonitoringFilter,
     toggleTitleQuickStatusFilter,
     clearTitleQuickFilters,
@@ -2809,6 +2987,12 @@ export function MediaContentView({
   const collectionViewMode: ContentViewMode = effectiveViewMode;
   const selectedTitlePosterLayoutActive =
     selectedTitleLayoutActive && collectionViewMode === "poster";
+  // Beside an open title the poster list scrolls in its own column, which
+  // fades its tiles out at an edge with more past it, as the grid does.
+  useScrollOverflow(selectedTitleListDrawerRef, {
+    enabled: selectedTitlePosterLayoutActive,
+    attributesOnly: true,
+  });
   // The design never sheds table columns — the table always keeps the chosen
   // columns and scrolls horizontally when the overview pane squeezes it. The
   // narrow "compact drawer" (title/mon/size) is a separate width-gated layout,
@@ -2829,7 +3013,9 @@ export function MediaContentView({
   const showTitleBulkSelectionBar =
     multiSelectActive &&
     !contextPanelAvailable &&
-    (collectionViewMode === "compact" || collectionViewMode === "poster-table");
+    (collectionViewMode === "compact" ||
+      collectionViewMode === "poster-table" ||
+      collectionViewMode === "poster");
 
   // The graph draws the whole filtered catalog, so it keeps paging until every
   // title of the listing in view is loaded and builds once paging is over.
@@ -3546,40 +3732,44 @@ export function MediaContentView({
         <ToggleGroupItem
           id={titleOverviewViewModeId(view, "compact")}
           value="compact"
+          variant="outline"
           size="sm"
           aria-label={t("title.viewModeCompact")}
           title={t("title.viewModeCompact")}
-          className="h-9 w-9 rounded-[9px] px-0 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:!border-transparent data-[state=on]:!bg-[var(--scry-accent)] data-[state=on]:!text-primary-foreground data-[state=on]:!shadow-none"
+          className="h-9 w-9 px-0"
         >
           <TableIcon className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
         <ToggleGroupItem
           id={titleOverviewViewModeId(view, "poster-table")}
           value="poster-table"
+          variant="outline"
           size="sm"
           aria-label={t("title.viewModePosterTable")}
           title={t("title.viewModePosterTable")}
-          className="h-9 w-9 rounded-[9px] px-0 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:!border-transparent data-[state=on]:!bg-[var(--scry-accent)] data-[state=on]:!text-primary-foreground data-[state=on]:!shadow-none"
+          className="h-9 w-9 px-0"
         >
           <LayoutList className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
         <ToggleGroupItem
           id={titleOverviewViewModeId(view, "poster")}
           value="poster"
+          variant="outline"
           size="sm"
           aria-label={t("title.viewModePoster")}
           title={t("title.viewModePoster")}
-          className="h-9 w-9 rounded-[9px] px-0 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:!border-transparent data-[state=on]:!bg-[var(--scry-accent)] data-[state=on]:!text-primary-foreground data-[state=on]:!shadow-none"
+          className="h-9 w-9 px-0"
         >
           <LayoutGrid className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
         <ToggleGroupItem
           id={titleOverviewViewModeId(view, "graph")}
           value="graph"
+          variant="outline"
           size="sm"
           aria-label={t("title.viewModeGraph")}
           title={t("title.viewModeGraph")}
-          className="h-9 w-9 rounded-[9px] px-0 text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)] data-[state=on]:!border-transparent data-[state=on]:!bg-[var(--scry-accent)] data-[state=on]:!text-primary-foreground data-[state=on]:!shadow-none"
+          className="h-9 w-9 px-0"
         >
           <GraphStar className="h-[1.125rem] w-[1.125rem]" />
         </ToggleGroupItem>
@@ -3946,7 +4136,10 @@ export function MediaContentView({
                   <>
                     {catalogDiscoveryFlyoutAvailable ? (
                       <div className="my-3 flex shrink-0 justify-end">
-                        <div className="flex min-w-0 flex-[999_1_28rem] overflow-hidden rounded-[11px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] shadow-none">
+                        <div
+                          data-slot="button-group"
+                          className="flex min-w-0 flex-[999_1_28rem] overflow-hidden rounded-[11px] border !border-[rgba(var(--scry-accent-rgb),0.55)] bg-[var(--scry-inset)] shadow-none"
+                        >
                           {catalogDiscoveryFlyoutAvailable ? (
                             <Sheet>
                               <SheetTrigger asChild>
@@ -3988,6 +4181,7 @@ export function MediaContentView({
                                     handleTitleFilterValueChange
                                   }
                                   onClear={clearAdvancedTitleFilters}
+                                  savedFilters={catalogSavedFilters}
                                   quickFilters={titleQuickFilters}
                                   quickFilterCounts={titleQuickFilterCounts}
                                   quickFilterView={view}
@@ -4134,6 +4328,10 @@ export function MediaContentView({
                       scanLibraryNotice={libraryScanNotice}
                       scrollContainer={!selectedTitleLayoutActive}
                       activeDownloadTitleIds={activeDownloadTitleIds}
+                      selectedTitleIds={selectedTitleIds}
+                      onToggleSelected={toggleTitleSelection}
+                      selectionMode={multiSelectActive}
+                      bulkActionBusy={bulkActionBusy}
                     />
                   );
                 } else if (collectionViewMode === "graph") {
@@ -4159,10 +4357,8 @@ export function MediaContentView({
                         titlesComplete={graphTitlesAreComplete}
                         allowOverviewPreview={
                           !hasActiveTitleDisplayFilters &&
-                          !Object.values(advancedTitleFilters).some((value) =>
-                            Array.isArray(value)
-                              ? value.length > 0
-                              : value !== null && value !== false,
+                          !titleCatalogAdvancedFiltersActive(
+                            advancedTitleFilters,
                           )
                         }
                         totalTitles={catalogTotalTitleCount}
@@ -4471,6 +4667,7 @@ export function MediaContentView({
                     onRetryFilterOptions={retryTitleCatalogFilterOptions}
                     onAdvancedFiltersChange={updateAdvancedTitleFilters}
                     onClearAdvancedFilters={clearAdvancedTitleFilters}
+                    savedFilters={catalogSavedFilters}
                     view={view}
                     blocklistEntries={selectedOverviewBlocklistEntries}
                     onBlocklistChanged={reloadSelectedOverviewBlocklist}

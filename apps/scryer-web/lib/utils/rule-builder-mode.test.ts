@@ -98,6 +98,7 @@ function lifecycleDetail(
     libraries: [],
     roots: [],
     notifications: [],
+    transcodeProfiles: [],
   };
   return {
     ruleSet: {

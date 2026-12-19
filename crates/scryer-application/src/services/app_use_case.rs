@@ -124,7 +124,8 @@ impl AppUseCase {
         Ok(Arc::new(
             crate::import_title_resolution::MonitoredTitleMatcher::new(
                 self.services.catalog.titles.clone(),
-            ),
+            )
+            .with_reference_names(self.services.library.reference_bundle.clone()),
         ))
     }
 
@@ -151,12 +152,6 @@ impl AppUseCase {
             Arc::new(probe_runtime_performance_snapshot),
         )
         .await
-    }
-
-    pub(crate) async fn artwork_cpu_performance(&self) -> (RuntimePerformanceClass, Option<u64>) {
-        tokio::task::spawn_blocking(probe_cpu_performance)
-            .await
-            .unwrap_or((RuntimePerformanceClass::Slow, None))
     }
 
     pub fn warm_runtime_performance(&self) {
@@ -237,6 +232,9 @@ impl AppUseCase {
         // of silently leaving leases dormant.
         self.maybe_activate_lifecycle_claims_for_import(stored)
             .await;
+        // The quality profile's transcode is queued for what an import
+        // brought in, once the import is stored.
+        self.maybe_queue_transcodes_for_import(stored).await;
     }
 
     pub async fn append_domain_events(
@@ -309,6 +307,7 @@ impl AppUseCase {
             self.maybe_accelerate_discovery_sync_for_scan_completion(event)
                 .await;
             self.maybe_activate_lifecycle_claims_for_import(event).await;
+            self.maybe_queue_transcodes_for_import(event).await;
         }
         Ok(stored)
     }
@@ -376,12 +375,11 @@ impl AppUseCase {
                 return;
             }
         };
-        let (error_code, error_message, reason_code) =
-            crate::integration::workflow::import_record_error_overlay(&record);
+        let overlay = crate::integration::workflow::import_record_result_overlay(&record);
         self.runtime
             .acquisition
             .download_queue_snapshot
-            .stage_import_record(&record, error_code, error_message, reason_code)
+            .stage_import_record(&record, overlay)
             .await;
     }
 
@@ -391,6 +389,15 @@ impl AppUseCase {
         status: ImportStatus,
         result_json: Option<String>,
     ) -> AppResult<()> {
+        // A result that waits for a disc copy is written where the copy's
+        // end is decided, so the two never cross.
+        if let Some(json) = result_json.as_deref()
+            && crate::import::workflow::disc_import::result_waits_for_disc_copy(json)
+        {
+            return self
+                .write_disc_import_wait(import_id, status, json.to_string())
+                .await;
+        }
         self.services
             .workflow
             .imports
@@ -415,72 +422,110 @@ impl AppUseCase {
                     .map(|title| crate::domain_events::title_context_snapshot(&title)),
                 None => None,
             };
-            let reason = result.error_message.clone().or_else(|| {
-                result
-                    .skip_reason
-                    .as_ref()
-                    .map(|reason| reason.as_str().to_string())
-            });
-
-            let event = if let Some(title_id) = result.title_id.as_ref() {
-                let facet = title.as_ref().map(|snapshot| snapshot.facet.clone());
-                NewDomainEvent {
-                    event_id: Id::new().0,
-                    occurred_at: Utc::now(),
-                    actor_kind: scryer_domain::DomainEventActorKind::System,
-                    actor_user_id: None,
-                    actor_display_name: "System".to_string(),
-                    title_id: Some(title_id.clone()),
-                    facet,
-                    correlation_id: None,
-                    causation_id: None,
-                    schema_version: 1,
-                    stream: scryer_domain::DomainEventStream::Title {
-                        title_id: title_id.clone(),
-                    },
-                    payload: scryer_domain::DomainEventPayload::ImportRejected(
-                        scryer_domain::ImportRejectedEventData {
-                            title,
-                            status,
-                            import_id: Some(result.import_id.clone()),
-                            source_system: result.source_system.clone(),
-                            source_ref: result.source_ref.clone(),
-                            source_title: result.source_title.clone(),
-                            source_path: Some(result.source_path.clone()),
-                            dest_path: result.dest_path.clone(),
-                            quality: result.quality.clone(),
-                            reason,
-                            skip_reason: result.skip_reason.clone(),
-                            episode_ids: result.episode_ids.clone(),
-                            reason_code: None,
-                        },
-                    ),
-                }
-            } else {
-                crate::domain_events::new_global_domain_event(
-                    None,
-                    scryer_domain::DomainEventPayload::ImportRejected(
-                        scryer_domain::ImportRejectedEventData {
-                            title: None,
-                            status,
-                            import_id: Some(result.import_id.clone()),
-                            source_system: result.source_system.clone(),
-                            source_ref: result.source_ref.clone(),
-                            source_title: result.source_title.clone(),
-                            source_path: Some(result.source_path.clone()),
-                            dest_path: result.dest_path.clone(),
-                            quality: result.quality.clone(),
-                            reason,
-                            skip_reason: result.skip_reason.clone(),
-                            episode_ids: result.episode_ids.clone(),
-                            reason_code: None,
-                        },
-                    ),
-                )
-            };
-
-            let _ = self.append_domain_event(event).await;
+            let _ = self
+                .append_domain_event(import_rejected_event(&result, status, title))
+                .await;
         }
+        Ok(())
+    }
+
+    /// [`Self::update_import_status_and_notify`] for several imports: one
+    /// write, one read back for the queue, one read of their titles and one
+    /// append of their events.
+    pub(crate) async fn update_import_statuses_and_notify(
+        &self,
+        updates: Vec<crate::ImportStatusUpdate>,
+    ) -> AppResult<()> {
+        if updates.is_empty() {
+            return Ok(());
+        }
+        let imports = &self.services.workflow.imports;
+        imports.update_import_statuses(&updates).await?;
+        let ids: Vec<String> = updates
+            .iter()
+            .map(|update| update.import_id.clone())
+            .collect();
+        // Imports a write left completed were not rejected: no event for them.
+        let mut kept_completed = std::collections::HashSet::new();
+        match imports.get_imports_by_ids(&ids).await {
+            Ok(records) => {
+                for record in &records {
+                    if record.status == ImportStatus::Completed {
+                        kept_completed.insert(record.id.clone());
+                    }
+                    let overlay =
+                        crate::integration::workflow::import_record_result_overlay(record);
+                    self.runtime
+                        .acquisition
+                        .download_queue_snapshot
+                        .stage_import_record(record, overlay)
+                        .await;
+                }
+            }
+            Err(error) => {
+                tracing::warn!(error = %error, "failed to refresh queue snapshot from import records");
+            }
+        }
+        if updates.iter().any(|update| {
+            matches!(
+                update.status,
+                ImportStatus::Completed | ImportStatus::Failed
+            )
+        }) {
+            let _ = self.runtime.events.import_history_broadcast.send(());
+        }
+        let rejected: Vec<(ImportResult, ImportStatus)> = updates
+            .iter()
+            .filter(|update| matches!(update.status, ImportStatus::Failed | ImportStatus::Skipped))
+            .filter(|update| !(update.keep_completed && kept_completed.contains(&update.import_id)))
+            .filter_map(|update| {
+                let json = update.result_json.as_deref()?;
+                // A disc title queued for its copy was not rejected: the
+                // disc job places it when the copy ends.
+                if crate::import::workflow::disc_import::result_waits_for_disc_copy(json) {
+                    return None;
+                }
+                let result = serde_json::from_str::<ImportResult>(json).ok()?;
+                Some((result, update.status))
+            })
+            .collect();
+        if rejected.is_empty() {
+            return Ok(());
+        }
+        let mut title_ids: Vec<String> = rejected
+            .iter()
+            .filter_map(|(result, _)| result.title_id.clone())
+            .collect();
+        title_ids.sort_unstable();
+        title_ids.dedup();
+        let titles: std::collections::HashMap<String, _> = if title_ids.is_empty() {
+            std::collections::HashMap::new()
+        } else {
+            self.services
+                .catalog
+                .titles
+                .get_by_ids(&title_ids)
+                .await?
+                .into_iter()
+                .map(|title| {
+                    (
+                        title.id.clone(),
+                        crate::domain_events::title_context_snapshot(&title),
+                    )
+                })
+                .collect()
+        };
+        let events = rejected
+            .iter()
+            .map(|(result, status)| {
+                let title = result
+                    .title_id
+                    .as_ref()
+                    .and_then(|title_id| titles.get(title_id).cloned());
+                import_rejected_event(result, *status, title)
+            })
+            .collect();
+        let _ = self.append_domain_events(events).await;
         Ok(())
     }
 
@@ -1930,6 +1975,77 @@ pub(super) fn probe_config_io_performance(
     let elapsed = start.elapsed();
     let elapsed_ms = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
     (classify_config_io_elapsed(elapsed), Some(elapsed_ms))
+}
+
+/// The event of an import that was rejected or held, from its result.
+fn import_rejected_event(
+    result: &ImportResult,
+    status: ImportStatus,
+    title: Option<scryer_domain::TitleContextSnapshot>,
+) -> NewDomainEvent {
+    let reason = result.error_message.clone().or_else(|| {
+        result
+            .skip_reason
+            .as_ref()
+            .map(|reason| reason.as_str().to_string())
+    });
+
+    if let Some(title_id) = result.title_id.as_ref() {
+        let facet = title.as_ref().map(|snapshot| snapshot.facet.clone());
+        NewDomainEvent {
+            event_id: Id::new().0,
+            occurred_at: Utc::now(),
+            actor_kind: scryer_domain::DomainEventActorKind::System,
+            actor_user_id: None,
+            actor_display_name: "System".to_string(),
+            title_id: Some(title_id.clone()),
+            facet,
+            correlation_id: None,
+            causation_id: None,
+            schema_version: 1,
+            stream: scryer_domain::DomainEventStream::Title {
+                title_id: title_id.clone(),
+            },
+            payload: scryer_domain::DomainEventPayload::ImportRejected(
+                scryer_domain::ImportRejectedEventData {
+                    title,
+                    status,
+                    import_id: Some(result.import_id.clone()),
+                    source_system: result.source_system.clone(),
+                    source_ref: result.source_ref.clone(),
+                    source_title: result.source_title.clone(),
+                    source_path: Some(result.source_path.clone()),
+                    dest_path: result.dest_path.clone(),
+                    quality: result.quality.clone(),
+                    reason,
+                    skip_reason: result.skip_reason.clone(),
+                    episode_ids: result.episode_ids.clone(),
+                    reason_code: None,
+                },
+            ),
+        }
+    } else {
+        crate::domain_events::new_global_domain_event(
+            None,
+            scryer_domain::DomainEventPayload::ImportRejected(
+                scryer_domain::ImportRejectedEventData {
+                    title: None,
+                    status,
+                    import_id: Some(result.import_id.clone()),
+                    source_system: result.source_system.clone(),
+                    source_ref: result.source_ref.clone(),
+                    source_title: result.source_title.clone(),
+                    source_path: Some(result.source_path.clone()),
+                    dest_path: result.dest_path.clone(),
+                    quality: result.quality.clone(),
+                    reason,
+                    skip_reason: result.skip_reason.clone(),
+                    episode_ids: result.episode_ids.clone(),
+                    reason_code: None,
+                },
+            ),
+        )
+    }
 }
 
 #[cfg(test)]

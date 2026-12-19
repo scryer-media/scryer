@@ -20,6 +20,7 @@ import { listIntervalParts, listKindLabelKey } from "@/lib/utils/lists";
 import { ListPreviewPoster } from "./list-preview-summary";
 import { SimklAttribution } from "./simkl-attribution";
 import { SortableHead } from "./sortable-head";
+import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
 
 /** How many of a list's titles its row previews. */
 const PREVIEW_TITLES = 5;
@@ -146,7 +147,7 @@ export function CatalogListTable({
       id={id}
       data-ui="list-catalog-table"
       density="dense"
-      wrapperClassName="rounded-[12px] border border-[var(--scry-border3)]"
+      wrapperClassName={TABLE_FRAME_CLASS}
     >
       <TableHeader>
         <TableRow>

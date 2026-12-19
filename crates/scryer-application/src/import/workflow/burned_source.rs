@@ -20,7 +20,7 @@ pub(crate) async fn delete_burned_download_data_with_roots(
     protected_roots: &[PathBuf],
     container_roots: &[PathBuf],
 ) -> BurnedDataCleanupOutcome {
-    if job_dir.as_os_str().is_empty() {
+    if job_dir.is_empty() {
         return skipped_burned_data_cleanup(job_dir, "job_dir_empty");
     }
     if !job_dir.is_absolute() {
@@ -166,14 +166,14 @@ fn path_is_under_root(path: &Path, root: &Path) -> bool {
 fn job_dir_overlaps_protected_root(job_dir: &Path, protected_roots: &[PathBuf]) -> bool {
     protected_roots
         .iter()
-        .filter(|root| !root.as_os_str().is_empty())
+        .filter(|root| !root.is_empty())
         .any(|root| path_is_under_root(job_dir, root) || path_is_under_root(root, job_dir))
 }
 
 fn container_root_is_within_job_dir(job_dir: &Path, container_roots: &[PathBuf]) -> bool {
     container_roots
         .iter()
-        .filter(|root| !root.as_os_str().is_empty())
+        .filter(|root| !root.is_empty())
         .any(|root| path_is_under_root(root, job_dir))
 }
 

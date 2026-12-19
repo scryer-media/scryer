@@ -181,3 +181,58 @@ async fn prune_scope_removes_all_rows_for_only_that_scope() {
 
     let _ = std::fs::remove_file(db);
 }
+
+#[tokio::test]
+async fn prune_scopes_removes_only_the_named_scopes() {
+    let (services, db) = temp_services("scryer_scope_coverage_prune_scopes").await;
+    let store = ScopeIndexerCoverageStore::new(services.datastore());
+    for (scope_key, indexer_id) in [
+        ("episode-1", "indexer-a"),
+        ("episode-1", "indexer-b"),
+        ("episode-2", "indexer-a"),
+        ("episode-3", "indexer-a"),
+    ] {
+        store
+            .record_coverage(scope_key, "series", indexer_id, "fp")
+            .await
+            .unwrap();
+    }
+    let all_keys = ["episode-1", "episode-2", "episode-3"]
+        .map(str::to_string)
+        .to_vec();
+
+    store
+        .prune_scopes(&[])
+        .await
+        .expect("an empty list is a no-op");
+    assert_eq!(
+        store
+            .list_coverage_for_scope_keys(&all_keys)
+            .await
+            .unwrap()
+            .len(),
+        4
+    );
+
+    // Long enough to span several statements, with the named scopes in
+    // different ones.
+    let mut named = vec!["episode-1".to_string()];
+    named.extend((0..1200).map(|index| format!("absent-scope-{index}")));
+    named.push("episode-3".to_string());
+    store.prune_scopes(&named).await.expect("prune scopes");
+
+    let mut left = store
+        .list_coverage_for_scope_keys(&all_keys)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|row| (row.scope_key, row.indexer_id))
+        .collect::<Vec<_>>();
+    left.sort();
+    assert_eq!(
+        left,
+        vec![("episode-2".to_string(), "indexer-a".to_string())]
+    );
+
+    let _ = std::fs::remove_file(db);
+}

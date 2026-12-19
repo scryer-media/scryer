@@ -6,6 +6,7 @@ use scryer_plugin_sdk::{
     ListProviderGroup, ListProviderItem, ListSourceParam, ListSourceParamType, ListUrlPattern,
     ListUrlPatternCapture, PluginDescriptor, ProviderDescriptor,
 };
+use std::assert_matches;
 
 use super::*;
 use crate::lists::gateway::ListChartCatalogEntry;
@@ -336,9 +337,9 @@ fn imdb_charts_can_be_followed_but_imdb_lists_cannot() {
         "user_list",
         &BTreeMap::from([("list_id".to_string(), "ls000000123".to_string())]),
     );
-    assert!(
-        matches!(&list, Err(error) if error.validation_reason() == Some(refusal::SOURCE_NOT_OFFERED)
-            && error.to_string() == "validation: that provider has no such list"),
+    assert_matches!(
+        &list, Err(error) if error.validation_reason() == Some(refusal::SOURCE_NOT_OFFERED)
+            && error.to_string() == "validation: that provider has no such list",
         "an IMDb list is refused: {list:?}"
     );
 }

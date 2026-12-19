@@ -735,7 +735,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Admin-defined title tags add the `titleTagDefinitions` registry read,
     // which any authenticated caller may make because the tag picker and the
     // catalog filter both need the vocabulary: query 151->152.
-    // Request rules (spec 0003 section 7) add nine query roots: the three
+    // Request rules add nine query roots: the three
     // authoring reads (`requestRuleSets`, `requestRuleSet`,
     // `requestRuleRevisions`), the instance gate, the two decision reads
     // (`requestRuleDecision`, `requestRuleDecisions`), the Rules Context
@@ -831,16 +831,121 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Switching a title's library numbering previews its moves through
     // `libraryNumberingSwitchPreview`: 210->211.
     assert!(query_field_names.contains(&"libraryNumberingSwitchPreview"));
+    // Poster overlays add the settings overview, template validation, the
+    // editor's live template preview and `overlayPass`, Plex collections
+    // from lists add `plexCollectionLists`, and their posters
+    // `previewPlexCollectionPoster`: 211->217.
+    assert!(query_field_names.contains(&"previewOverlayTemplate"));
+    assert!(query_field_names.contains(&"overlayPass"));
+    assert!(query_field_names.contains(&"plexCollectionLists"));
+    assert!(query_field_names.contains(&"previewPlexCollectionPoster"));
+    // Each media-server connection has its own push switch, listed through
+    // `posterPushTargets`: 217->218.
+    assert!(query_field_names.contains(&"posterPushTargets"));
+    // The template list carries names only; one template is read whole
+    // through `overlayTemplate`: 218->219.
+    assert!(query_field_names.contains(&"overlayTemplate"));
+    // Catalog filter pickers list stored values through
+    // `titleCatalogValueOptions`, and saved filters are read through
+    // `mySavedFilters`, and the quality profile filter lists its choices
+    // through `titleCatalogQualityProfileOptions`: 219->222.
+    assert!(query_field_names.contains(&"titleCatalogValueOptions"));
+    assert!(query_field_names.contains(&"mySavedFilters"));
+    assert!(query_field_names.contains(&"titleCatalogQualityProfileOptions"));
+    // Discover's filter pickers list stored values through
+    // `discoveryValueOptions`: 222->223.
+    assert!(query_field_names.contains(&"discoveryValueOptions"));
+    // A library's added quality profiles are read through
+    // `libraryAddedQualityProfiles`: 223->224.
+    assert!(query_field_names.contains(&"libraryAddedQualityProfiles"));
+    // A title manager confirms the delete preview before marking a file bad
+    // through `mediaFileBadRecyclePreview`: 224->225.
+    assert!(query_field_names.contains(&"mediaFileBadRecyclePreview"));
+    // The request queue pages bad-media reports across the selected
+    // libraries through `mediaIssueQueue`: 225->226.
+    assert!(query_field_names.contains(&"mediaIssueQueue"));
+    // Transcoding reads saved profiles, a quality profile's choice of one,
+    // the pause switch and schedule, and the registered workers: 226->230.
+    for name in [
+        "transcodeProfiles",
+        "qualityProfileTranscodings",
+        "transcodeSettings",
+        "transcodeWorkers",
+    ] {
+        assert!(query_field_names.contains(&name), "missing query {name}");
+    }
+    // The background services' status is read through `services`: 230->231.
+    // Transcode jobs and their executors add a worker's capabilities and
+    // parked jobs, the job list and one job, SSH hosts and a host's probe,
+    // and storage mappings: 231->238.
+    for name in [
+        "transcodeWorkerCapabilities",
+        "transcodeWorkerParkedJobs",
+        "transcodeJobs",
+        "transcodeJob",
+        "transcodeSshHosts",
+        "transcodeStorageMappings",
+    ] {
+        assert!(query_field_names.contains(&name), "missing query {name}");
+    }
+    // Poster overlay settings read their disk estimate through
+    // `overlayDiskEstimate` and episode still progress through
+    // `overlayEpisodeMasters`: 226->228.
+    assert!(query_field_names.contains(&"overlayDiskEstimate"));
+    assert!(query_field_names.contains(&"overlayEpisodeMasters"));
+    // The overlay settings and collection posters read the server's input
+    // limits through `overlayLimits`: 228->229.
+    assert!(query_field_names.contains(&"overlayLimits"));
+    // Merged with release 0.23.4: its three overlay queries on top of the
+    // transcode queries, 238 + 3 = 241; later transcode queries made 243.
+    // The transcode record reads through `transcodeJobRecord` and
+    // `mediaFileTranscodeRecord`: 245.
+    assert!(query_field_names.contains(&"transcodeJobRecord"));
+    assert!(query_field_names.contains(&"mediaFileTranscodeRecord"));
+    // Activity reads the transcodes no run shows yet through
+    // `waitingTranscodeJobs`: 246.
+    assert!(query_field_names.contains(&"waitingTranscodeJobs"));
+    // The removal dialog reads what removing one download may do with its
+    // files through `downloadRemovalOptions`: 247.
+    assert!(query_field_names.contains(&"downloadRemovalOptions"));
+    // Activity reads the failed runs nobody dismissed through
+    // `failedJobRuns`: 248.
+    assert!(query_field_names.contains(&"failedJobRuns"));
+    // The overlay template list shows a picture of each saved template
+    // through `overlayTemplateThumbnails`: 249.
+    assert!(query_field_names.contains(&"overlayTemplateThumbnails"));
+    // The Expert profile editor previews the ffmpeg command its arguments
+    // run in through `transcodeCommandPreview`: 250.
+    assert!(query_field_names.contains(&"transcodeCommandPreview"));
+    // An SSH host runs Scryer's worker, which reports like any worker, so
+    // `transcodeSshHostProbe` goes. Scryer's own worker reads through
+    // `transcodeLocalWorker`, and profiles are offered what the machines
+    // can encode through `transcodeProfileVideoChoices`: 251.
+    assert!(query_field_names.contains(&"transcodeLocalWorker"));
+    assert!(query_field_names.contains(&"transcodeProfileVideoChoices"));
+    // Encoding in the Scryer process will not be built, so a profile names
+    // no encoder and `transcodeProfileEncoders` goes: 250.
+    // Starting a default template again reads the shipped one through
+    // `overlayShippedTemplate`: 251.
+    assert!(query_field_names.contains(&"overlayShippedTemplate"));
+    // A profile's encode is compared with its source through
+    // `transcodeComparison`: 252.
+    assert!(query_field_names.contains(&"transcodeComparison"));
+    // A title's poster and background are chosen among `titleArtwork`: 253.
+    assert!(query_field_names.contains(&"titleArtwork"));
+    // The script settings show which interpreters the host can run through
+    // `scriptInterpreterAvailability`: 254.
+    assert!(query_field_names.contains(&"scriptInterpreterAvailability"));
     assert_eq!(
-        query_field_count, 211,
+        query_field_count, 254,
         "query fields: {query_field_names:?}"
     );
-    // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
-    // keys are pinned on trust-on-first-use, so a legitimate server rekey needs
-    // an explicit operator-driven way to forget the pin. Every other proxy and
-    // download-client change in that work package is additive fields on types
-    // that already existed. 215->216.
-    // Indexer search (spec 0002) adds two mutations on the interactive-search
+    // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
+    // are pinned on trust-on-first-use, so a legitimate server rekey needs an
+    // explicit operator-driven way to forget the pin. Every other proxy and
+    // download-client change is additive fields on types that already
+    // existed. 215->216.
+    // Indexer search adds two mutations on the interactive-search
     // job: issueInteractiveReleaseCandidateToken and queueUnlinkedRelease.
     // 216->218.
     // Admin-defined title tags add four mutations: the per-title patch
@@ -995,8 +1100,122 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
+    // Poster overlays add six mutations: per-library enablement, render
+    // settings, template save and delete, rebuild, and revert all. Plex
+    // collections from lists add `setPlexCollectionList` and
+    // `syncPlexCollections`, ordering them `movePlexCollectionList` and
+    // `movePlexCollectionProvider`, their posters `setPlexCollectionPoster`,
+    // and custom logos `uploadPlexCollectionLogo`: 310->322. Each
+    // media-server connection's push switch adds `setPosterPushConnection`:
+    // 322->323. Lifecycle deletion dates on posters are a poster overlay
+    // setting, not a mutation of their own.
+    assert!(mutation_field_names.contains(&"setPosterPushConnection"));
+    assert!(!mutation_field_names.contains(&"setLifecycleRuleShowDeletionDateOnPosters"));
+    // Saved filters add create, update, delete and set-default: 323->327.
+    // More than one quality profile per title adds the library's add/change
+    // and remove, the title's own choice and its clearing, moving a file to
+    // another quality profile, and switching an added quality profile for
+    // many titles: 327->333.
+    // The toast history records, marks seen, removes and clears toasts:
+    // 333->337.
+    for name in [
+        "createMySavedFilter",
+        "updateMySavedFilter",
+        "deleteMySavedFilter",
+        "setMyDefaultSavedFilter",
+        "setLibraryAddedQualityProfile",
+        "removeLibraryAddedQualityProfile",
+        "setTitleQualityProfileChoice",
+        "clearTitleQualityProfileChoice",
+        "moveMediaFileToQualityProfile",
+        "setTitlesAddedQualityProfileEnabled",
+        "recordToast",
+        "markToastsSeen",
+        "removeToast",
+        "clearToastHistory",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
+    // Transcoding adds profile create, update and delete, a quality profile's
+    // choice, the settings update and four worker mutations, and toast
+    // history's four mutations arrived without a census update: 333->346.
+    for name in [
+        "createTranscodeProfile",
+        "updateTranscodeProfile",
+        "deleteTranscodeProfile",
+        "setQualityProfileTranscoding",
+        "updateTranscodeSettings",
+        "registerTranscodeWorker",
+        "renameTranscodeWorker",
+        "revokeTranscodeWorker",
+        "removeTranscodeWorker",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
+    // Run controls add `cancelJobRun`, `pauseJobRun` and `resumeJobRun`:
+    // 346->349.
+    // Transcode jobs and their executors add releasing a parked job,
+    // queueing and cancelling a job, setting storage mappings, and creating,
+    // updating, turning on or off, probing and removing an SSH host: 349->358.
+    // Setting an executor's CPU threads adds `setTranscodeExecutorThreads`:
+    // 358->359.
+    for name in [
+        "releaseTranscodeWorkerParkedJob",
+        "queueTranscodeJob",
+        "cancelTranscodeJob",
+        "setTranscodeStorageMappings",
+        "createTranscodeSshHost",
+        "updateTranscodeSshHost",
+        "setTranscodeSshHostEnabled",
+        "removeTranscodeSshHost",
+        "setTranscodeExecutorThreads",
+        "resetTranscodeSshHostWorkerKey",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
+    // Later transcode mutations made 363. Pausing and resuming a transcode
+    // job no run shows yet add `pauseTranscodeJob` and `resumeTranscodeJob`:
+    // 365.
+    assert!(mutation_field_names.contains(&"pauseTranscodeJob"));
+    assert!(mutation_field_names.contains(&"resumeTranscodeJob"));
+    // Running an import that waits out its retry backoff now adds
+    // `retryTrackedDownloadImport`: 366.
+    assert!(mutation_field_names.contains(&"retryTrackedDownloadImport"));
+    // Activity dismisses failed runs through `dismissFailedJobRuns`: 366->367.
+    assert!(mutation_field_names.contains(&"dismissFailedJobRuns"));
+    // Turning Scryer's own ffmpeg on or off adds
+    // `setTranscodeLocalFfmpegEnabled`: 367->368.
+    assert!(mutation_field_names.contains(&"setTranscodeLocalFfmpegEnabled"));
+    // Queueing a failed or cancelled transcode job again adds
+    // `retryTranscodeJob`: 368->369.
+    assert!(mutation_field_names.contains(&"retryTranscodeJob"));
+    // Testing Expert arguments on a worker adds `testTranscodeArguments`:
+    // 369->370.
+    assert!(mutation_field_names.contains(&"testTranscodeArguments"));
+    // Comparing a profile's encode with its source adds
+    // `startTranscodeComparison`: 370->371.
+    assert!(mutation_field_names.contains(&"startTranscodeComparison"));
+    // Stopping a running comparison adds `cancelTranscodeComparison`:
+    // 371->372.
+    assert!(mutation_field_names.contains(&"cancelTranscodeComparison"));
+    // Choosing a title's artwork and clearing the choice add
+    // `setTitleArtwork` and `clearTitleArtworkChoice`: 372->374.
+    assert!(mutation_field_names.contains(&"setTitleArtwork"));
+    assert!(mutation_field_names.contains(&"clearTitleArtworkChoice"));
+    // Stopping a test of Expert arguments adds
+    // `cancelTranscodeArgumentsTest`: 374->375.
+    assert!(mutation_field_names.contains(&"cancelTranscodeArgumentsTest"));
     assert_eq!(
-        mutation_field_count, 310,
+        mutation_field_count, 375,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1051,8 +1270,17 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Live transfer progress (0.20.0) adds three subscriptions that mirror the
     // summary, page, and files reads so Activity can follow a transfer without
     // polling: subscription 14->17.
-    assert_eq!(subscription_field_count, 17);
-    // Indexer search (spec 0002): the query subject on the interactive-search
+    // Toast history's `toastHistory` subscription arrived without a census
+    // update: 17->18.
+    // Background service status adds `serviceEvents`: subscription 18->19.
+    // Activity follows the transcodes no run shows yet through
+    // `waitingTranscodeJobsChanged`: 19->20.
+    // The transcoding settings follow Scryer's own worker through
+    // `localTranscodeWorkerChanged`: 20->21.
+    // The lists of transcode workers and SSH hosts follow
+    // `transcodeWorkersChanged`: 21->22.
+    assert_eq!(subscription_field_count, 22);
+    // Indexer search: the query subject on the interactive-search
     // job and the unlinked grab add the types below on top of the proxies
     // census. Combined with the location-surface fold above, the totals are
     // public types 720->724, OBJECT 379->380, INPUT_OBJECT 191->193, and
@@ -1688,9 +1916,182 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Poster overlays add ten payloads (overview, settings,
+    // library, template, counts, validation, preview, the two sample-option
+    // types, and the rebuild pass) and four inputs (library, settings,
+    // template save, preview); Plex collections from lists add their list
+    // payload; their posters add the design input and the preview payload:
+    // public types 1098->1115, OBJECT 593->605, INPUT_OBJECT 263->268.
+    assert!(public_type_names.contains(&"OverlayTemplatePreview"));
+    assert!(public_type_names.contains(&"PreviewOverlayTemplateInput"));
+    assert!(public_type_names.contains(&"OverlayPass"));
+    assert!(public_type_names.contains(&"PlexCollectionList"));
+    assert!(public_type_names.contains(&"PlexCollectionPosterInput"));
+    assert!(public_type_names.contains(&"PlexCollectionPosterPreview"));
+    // Per-connection poster push adds PosterPushTarget: public types
+    // 1115->1116, OBJECT 605->606.
+    assert!(public_type_names.contains(&"PosterPushTarget"));
+    // Poster countdowns add PosterItemBadgeCounts, TitlePosterCountdownPayload
+    // and PosterItemKind: public types 1116->1119, OBJECT 606->608, ENUM
+    // 230->231. Tracked rule pack tag filters add
+    // TrackedRulePackTagFilterInput, and a remembered catalog sort adds
+    // UiCatalogSortInput and UiCatalogSortPayload: public types 1119->1122,
+    // OBJECT 608->609, INPUT_OBJECT 268->270.
+    // Countdowns drawn into Scryer's stored images take
+    // TitlePosterCountdownPayload away again.
+    for name in [
+        "PosterItemBadgeCounts",
+        "PosterItemKind",
+        "TrackedRulePackTagFilterInput",
+        "UiCatalogSortInput",
+        "UiCatalogSortPayload",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // Catalog conditions add five inputs and nine enums; saved filters add
+    // SavedFilterPayload, SavedFilterScopeValue and three inputs: 1122->1141.
+    for name in [
+        "TitleCatalogRatingConditionInput",
+        "TitleCatalogValueFieldValue",
+        "SavedFilterPayload",
+        "SavedFilterScopeValue",
+        "CreateSavedFilterInput",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // The quality profile filter lists its choices as
+    // TitleCatalogQualityProfileOptionPayload, and Discover conditions add
+    // DiscoveryValueConditionInput, DiscoveryTextConditionInput and their two
+    // field enums: 1141->1146.
+    for name in [
+        "TitleCatalogQualityProfileOptionPayload",
+        "DiscoveryValueConditionInput",
+        "DiscoveryValueFieldValue",
+        "DiscoveryTextConditionInput",
+        "DiscoveryTextFieldValue",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // Filters on Wanted, the calendar and history add WantedItemTypeValue,
+    // CalendarEntryKindValue, CalendarFilterInput,
+    // CalendarTextConditionInput and TitleHistoryEventTimeInput: 1146->1151.
+    for name in [
+        "WantedItemTypeValue",
+        "CalendarEntryKindValue",
+        "CalendarFilterInput",
+        "CalendarTextConditionInput",
+        "TitleHistoryEventTimeInput",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // Discover's age and certification conditions add
+    // DiscoveryNumberConditionInput and DiscoveryNumberFieldValue: 1151->1153.
+    for name in ["DiscoveryNumberConditionInput", "DiscoveryNumberFieldValue"] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // A media file's source adds MediaFileSourcePayload and
+    // MediaFileSourceKindValue, poster countdowns add PosterCountdownStyle and
+    // PosterCountdownStyleOption, transcoding adds 46 types, and toast
+    // history's six types arrived without a census update: 1167->1223.
+    for name in [
+        "MediaFileSourcePayload",
+        "MediaFileSourceKindValue",
+        "TranscodeProfilePayload",
+        "TranscodeSettingsPayload",
+        "TranscodeWorkers",
+        "TranscodeWorkerProblem",
+        "RegisterTranscodeWorkerPayload",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // Episode overlays add OverlayDiskEstimate, OverlayDiskUsage
+    // and OverlayEpisodeMasters: 1175->1178.
+    for name in [
+        "OverlayDiskEstimate",
+        "OverlayDiskUsage",
+        "OverlayEpisodeMasters",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // Episode templates add OverlayTemplateShape: 1178->1179.
+    assert!(
+        public_type_names.contains(&"OverlayTemplateShape"),
+        "missing type OverlayTemplateShape"
+    );
+    // Overlay input limits add OverlayLimits: 1179->1180.
+    assert!(
+        public_type_names.contains(&"OverlayLimits"),
+        "missing type OverlayLimits"
+    );
+    // Run controls, typed run progress, run history paging and background
+    // services add four objects, two inputs and three enums: 1223->1232.
+    // Transcode jobs and their executors add 21 objects, two inputs and 15
+    // enums (listed with the OBJECT, INPUT_OBJECT and ENUM counts below):
+    // 1232->1270. An SSH host's source forward condition replaces the
+    // probe's forward check enum: one object in, one enum out, still 1270.
+    // Merged with release 0.23.4: its five overlay types (1175->1180) on
+    // top of the transcode branch's 1270: 1270 + 5 = 1275. Executor CPU
+    // threads add TranscodeExecutorThreads, TranscodeExecutorThreadsInput and
+    // TranscodeThreadsModeValue, and a rule's output choice adds
+    // RuleBuilderOutputChoice: 1275 + 4 = 1279. Later transcode types made
+    // 1283, and the transcode record adds nine objects and nine enums
+    // (listed with the OBJECT and ENUM counts below): 1283 + 18 = 1301.
+    // A tuning skip with its reason adds TranscodeRecordTuningSkip: 1302.
+    // Countdowns drawn into Scryer's stored images remove
+    // TitlePosterCountdownPayload: 1301.
+    assert!(!public_type_names.contains(&"TitlePosterCountdownPayload"));
+    // A transcode job no run shows yet adds WaitingTranscodeJob and
+    // WaitingTranscodeJobPage (listed with the OBJECT count below): 1303.
+    // A Blu-ray folder's titles in manual import add
+    // ManualImportDiscFolderPayload and ManualImportDiscFolderTitlePayload
+    // (listed with the OBJECT count below): 1305. Its audio and subtitle
+    // tracks add ManualImportDiscAudioTrackPayload,
+    // ManualImportDiscSubtitleTrackPayload, ManualImportDiscAudioCodecValue
+    // and ManualImportDiscAudioLayoutValue (listed with the OBJECT and ENUM
+    // counts below): 1309.
+    // Removing a download with its files adds DownloadRemovalOptionsInput and
+    // DownloadRemovalOptionsPayload, and running a waiting import now adds
+    // RetryTrackedDownloadImportInput: 1312.
+    // What a job works on adds JobSubject: 1313.
+    // Pictures of the saved overlay templates add OverlayTemplateThumbnail
+    // and OverlayTemplateThumbnailsInput: 1315.
+    // An ffmpeg a transcode run stopped that has not ended adds
+    // TranscodeLingeringFfmpeg: 1316.
+    // Transcode profile kinds and Expert arguments remove the ffmpeg video
+    // and audio settings objects and inputs (-4) and add TranscodeExpert,
+    // TranscodeExpertInput, TranscodeProfileKindValue, TranscodeProfileUsage
+    // and TranscodeProfileUser (+5): 1317.
+    // The Expert command preview adds TranscodeCommandPreview and
+    // TranscodeCommandSegment, and testing Expert arguments adds
+    // TranscodeArgumentsTestPayload, TranscodeTestMachineInput and
+    // TranscodeTestMachineKind: 1322.
+    // An SSH host runs Scryer's worker, so its probe goes:
+    // TranscodeSshHostProbe, TranscodeSshHostCondition and
+    // TranscodeSshScratchCheckValue (listed with the OBJECT and ENUM counts
+    // below): 1319. Scryer's own worker, the machines a profile is offered
+    // and the profiles a quality profile uses arrived without a census
+    // update: 1322. A profile names no encoder and has no rav1e settings:
+    // Rav1ESettings, Rav1eSettingsInput, Rav1ETuneValue and
+    // TranscodeEncoderValue go (listed with the counts below): 1318.
+    // Starting a default overlay template again adds
+    // OverlayShippedTemplate, and the interface style apart from its colours
+    // adds UiStyleValue: 1320.
+    // Comparing a profile's encode with its source adds
+    // TranscodeComparisonPayload, TranscodeComparisonInput and
+    // TranscodeComparisonState (listed with the counts below): 1323.
+    // Choosing a title's artwork adds TitleArtworkPayload,
+    // TitleArtworkOption, SetTitleArtworkInput, ClearTitleArtworkChoiceInput
+    // and TitleArtworkKindValue, and the script interpreters the host can
+    // run add ScriptInterpreterAvailabilityPayload,
+    // ScriptInterpreterAvailability and ScriptInterpreterStatusValue: 1331.
+    // Clearing the recycle bin when free space runs low adds
+    // RecycleBinFreeSpaceClearingPayload, RecycleBinFreeSpaceClearingInput
+    // and RecycleBinFreeSpaceUnitValue: 1334.
+    // Sending a single media-file delete to the recycle bin adds
+    // MediaFileDisposalValue: 1335.
     assert_eq!(
         public_types.len(),
-        1098,
+        1335,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1711,22 +2112,267 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Rule-picked seasons add RequestShapedNumberList: OBJECT 591->592.
     // The library numbering switch adds SwitchLibraryNumberingPayload:
     // OBJECT 592->593.
-    assert_eq!(kind_count("OBJECT"), 593);
+    // Saved filters add SavedFilterPayload: OBJECT 609->610, and the quality
+    // profile filter adds TitleCatalogQualityProfileOptionPayload: 610->611.
+    // More than one quality profile per title adds seven objects, four inputs
+    // and two enums: OBJECT 611->618, INPUT_OBJECT 284->288, ENUM 246->248,
+    // public types 1153->1166.
+    for name in [
+        "LibraryQualityProfilePayload",
+        "TitleQualityProfilePayload",
+        "QualityProfileAssignmentPayload",
+        "MoveMediaFileToQualityProfilePayload",
+        "LocationMergeQualityProfileBlockPayload",
+        "BulkQualityProfileSwitchPayload",
+        "BulkQualityProfileSwitchSkipPayload",
+        "SetLibraryAddedQualityProfileInput",
+        "SetTitleQualityProfileChoiceInput",
+        "MoveMediaFileToQualityProfileInput",
+        "SetTitlesAddedQualityProfileEnabledInput",
+        "QualityProfilePlacementValue",
+        "TitleQualityProfileOriginValue",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // A media file's source adds one object, poster countdowns one, and
+    // transcoding fourteen, and toast history's three arrived without a
+    // census update: OBJECT 618->637.
+    // Run controls, typed run progress, where a run executes and background
+    // service status: OBJECT 637->641.
+    // Transcode jobs and their executors: the job, its page, facts, notices
+    // and subject; a run's queue position and source read; SSH hosts, a
+    // host's probe and storage mappings; a worker's parked job and its
+    // reported capabilities (ffmpeg listings, build, library versions,
+    // codecs, video encoders, GPUs and hardware probes); and the declared
+    // extent of a truncated container: OBJECT 641->662. An SSH host's
+    // source forward condition adds TranscodeSshHostCondition: 662->663.
+    for name in [
+        "TranscodeJob",
+        "TranscodeJobPage",
+        "TranscodeJobFact",
+        "TranscodeJobNotice",
+        "TranscodeJobSubject",
+        "JobRunQueuePayload",
+        "JobRunSourceReadPayload",
+        "TranscodeSshHost",
+        "TranscodeStorageMapping",
+        "TranscodeWorkerParkedJob",
+        "TranscodeWorkerCapabilities",
+        "TranscodeWorkerFfmpegCapabilities",
+        "TranscodeWorkerFfmpegBuild",
+        "TranscodeWorkerLibraryVersion",
+        "TranscodeWorkerLibVersion",
+        "TranscodeWorkerCodec",
+        "TranscodeWorkerVideoEncoderDetail",
+        "TranscodeWorkerGpuDevice",
+        "TranscodeWorkerHardwareProbe",
+        "MediaDeclaredExtentPayload",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // Episode overlays add three objects: 622->625 on release 0.23.4, and
+    // overlay input limits add one: 625->626. Merged: 663 + 4 = 667.
+    // TranscodeExecutorThreads and RuleBuilderOutputChoice: 667 + 2 = 669.
+    // The transcode record, its profile, quality, rate, choices, content
+    // type, tuning change, encoder input and tool: 672->681 (later
+    // transcode objects made 672). The tuning skip with its reason: 682.
+    for name in [
+        "TranscodeRecord",
+        "TranscodeRecordProfile",
+        "TranscodeRecordQuality",
+        "TranscodeRecordRate",
+        "TranscodeRecordChoices",
+        "TranscodeRecordContent",
+        "TranscodeRecordTuningChange",
+        "TranscodeRecordTuningSkip",
+        "TranscodeRecordInput",
+        "TranscodeRecordTool",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    assert!(query_field_names.contains(&"transcodeJobRecord"));
+    assert!(query_field_names.contains(&"mediaFileTranscodeRecord"));
+    // TitlePosterCountdownPayload goes: 682->681.
+    // A transcode job no run shows yet and its page add WaitingTranscodeJob
+    // and WaitingTranscodeJobPage: 681->683.
+    assert!(public_type_names.contains(&"WaitingTranscodeJob"));
+    assert!(public_type_names.contains(&"WaitingTranscodeJobPage"));
+    // A Blu-ray folder's titles in manual import: 683->685.
+    assert!(public_type_names.contains(&"ManualImportDiscFolderPayload"));
+    assert!(public_type_names.contains(&"ManualImportDiscFolderTitlePayload"));
+    // Their audio and subtitle tracks: 685->687.
+    assert!(public_type_names.contains(&"ManualImportDiscAudioTrackPayload"));
+    assert!(public_type_names.contains(&"ManualImportDiscSubtitleTrackPayload"));
+    // The removal dialog's options add DownloadRemovalOptionsPayload: 687->688.
+    assert!(public_type_names.contains(&"DownloadRemovalOptionsPayload"));
+    // What a job works on adds JobSubject: 688->689.
+    assert!(public_type_names.contains(&"JobSubject"));
+    // Saved overlay template pictures add OverlayTemplateThumbnail: 689->690.
+    assert!(public_type_names.contains(&"OverlayTemplateThumbnail"));
+    // An ffmpeg a transcode run stopped that has not ended added
+    // TranscodeLingeringFfmpeg: 690->691. It went with the runs Scryer drove
+    // in its own process: 691->690.
+    // TranscodeExpert, TranscodeProfileUsage and TranscodeProfileUser in, the
+    // ffmpeg video and audio settings out: 691->692.
+    for name in [
+        "TranscodeExpert",
+        "TranscodeProfileUsage",
+        "TranscodeProfileUser",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // The command preview's TranscodeCommandPreview and
+    // TranscodeCommandSegment, and TranscodeArgumentsTestPayload: 692->695.
+    for name in [
+        "TranscodeCommandPreview",
+        "TranscodeCommandSegment",
+        "TranscodeArgumentsTestPayload",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // An SSH host runs Scryer's worker, which reports like any worker:
+    // TranscodeSshHostProbe and TranscodeSshHostCondition go, 695->693.
+    // Less TranscodeLingeringFfmpeg above: 692. Scryer's own worker
+    // (TranscodeLocalWorker) and the machines a profile is offered
+    // (TranscodeVideoChoices, TranscodeVideoFormatChoice and
+    // TranscodeEncodingMachine) arrived without a census update: 696.
+    for name in [
+        "TranscodeLocalWorker",
+        "TranscodeVideoChoices",
+        "TranscodeVideoFormatChoice",
+        "TranscodeEncodingMachine",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // Rav1ESettings goes with the encoder in the Scryer process: 695.
+    // Starting a default overlay template again adds OverlayShippedTemplate:
+    // 696.
+    assert!(public_type_names.contains(&"OverlayShippedTemplate"));
+    // TranscodeComparisonPayload: 696->697.
+    assert!(public_type_names.contains(&"TranscodeComparisonPayload"));
+    // The artwork choice and the script interpreters add two objects each:
+    // 697->701.
+    // RecycleBinFreeSpaceClearingPayload: 701->702.
+    assert_eq!(kind_count("OBJECT"), 702);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
     // TrackedDownloadImportTrackingInput is the dismissal command's new input.
     assert!(public_type_names.contains(&"SetLibraryFullHashBackfillInput"));
     // Library numbering adds its switch, preview and pending-choice inputs:
-    // INPUT_OBJECT 260->263.
-    assert_eq!(kind_count("INPUT_OBJECT"), 263);
+    // INPUT_OBJECT 260->263, and poster overlays add five: 263->268.
+    // Catalog conditions add five condition inputs, and saved filters add
+    // their create, update and set-default inputs: 270->278. Discover adds its
+    // value and text condition inputs: 278->280. Calendar and history
+    // filters add three: 280->283. Discover's number conditions add one:
+    // 283->284.
+    // Transcoding adds eight inputs, and toast history's two arrived without
+    // a census update: 288->298.
+    // Run history filtering and paging: INPUT_OBJECT 298->300.
+    // SSH host settings and storage mappings: INPUT_OBJECT 300->302.
+    for name in [
+        "TranscodeSshHostSettingsInput",
+        "TranscodeStorageMappingInput",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // TranscodeExecutorThreadsInput: 302->303.
+    assert!(public_type_names.contains(&"TranscodeExecutorThreadsInput"));
+    // DownloadRemovalOptionsInput and RetryTrackedDownloadImportInput:
+    // 303->305.
+    assert!(public_type_names.contains(&"DownloadRemovalOptionsInput"));
+    assert!(public_type_names.contains(&"RetryTrackedDownloadImportInput"));
+    // Saved overlay template pictures add OverlayTemplateThumbnailsInput:
+    // 305->306.
+    assert!(public_type_names.contains(&"OverlayTemplateThumbnailsInput"));
+    // TranscodeExpertInput in, the ffmpeg video and audio settings inputs
+    // out: 306->305.
+    assert!(public_type_names.contains(&"TranscodeExpertInput"));
+    // TranscodeTestMachineInput: 305->306.
+    assert!(public_type_names.contains(&"TranscodeTestMachineInput"));
+    // Rav1eSettingsInput goes with the encoder in the Scryer process: 305.
+    // TranscodeComparisonInput: 305->306.
+    assert!(public_type_names.contains(&"TranscodeComparisonInput"));
+    // SetTitleArtworkInput and ClearTitleArtworkChoiceInput: 306->308.
+    // RecycleBinFreeSpaceClearingInput: 308->309.
+    assert_eq!(kind_count("INPUT_OBJECT"), 309);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
     // outcome enums, and manual-import verdicts add ManualImportVerdictValue:
     // ENUM 223->229.
     // Library numbering adds LibraryNumberingValue: ENUM 229->230.
-    assert_eq!(kind_count("ENUM"), 230);
+    // Catalog conditions add nine field, operator and match enums, and saved
+    // filters add SavedFilterScopeValue: ENUM 231->241. Discover adds its value
+    // and text field enums: 241->243. Wanted item types and calendar entry
+    // kinds: 243->245. Discover's number field enum: 245->246.
+    // The storage capacity caveat adds StorageCapacityCaveatValue: ENUM
+    // 248->249, public types 1166->1167.
+    // A media file's source kind, the poster countdown style and transcoding's
+    // 24 enums, and ToastTone arrived without a census update: ENUM 249->276.
+    // Run progress units and background service keys and states: ENUM
+    // 276->279.
+    // Transcode jobs and their executors add the job state, the executor and
+    // executor kind, a run's source read mode, an SSH host's forward and
+    // scratch checks, a worker's media kinds, hardware families, video
+    // encoders, ffmpeg licence and listings, GPU vendors and probe kinds and
+    // failures, and the structure behind a declared extent: ENUM 279->294.
+    // The probe's forward check gives way to the host's source forward:
+    // TranscodeSshForwardCheckValue goes, 294->293.
+    for name in [
+        "TranscodeJobState",
+        "TranscodeExecutor",
+        "TranscodeExecutorKindValue",
+        "JobRunSourceModeValue",
+        "TranscodeWorkerMediaKind",
+        "TranscodeWorkerHardwareFamily",
+        "TranscodeWorkerVideoEncoder",
+        "TranscodeWorkerFfmpegLicence",
+        "TranscodeWorkerFfmpegListing",
+        "TranscodeWorkerGpuVendor",
+        "TranscodeWorkerProbeKind",
+        "TranscodeWorkerProbeFailure",
+        "MediaExtentStructureValue",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // OverlayTemplateShape: 251->252 on release 0.23.4. Merged: 293 + 1 =
+    // 294. TranscodeThreadsModeValue: 294->295.
+    assert!(public_type_names.contains(&"TranscodeThreadsModeValue"));
+    // The transcode record's quality kind, rate kind, preset source, HDR
+    // outcome, bit depth, content type, arguments origin, executor and
+    // ffmpeg distribution: 296->305 (a later transcode enum made 296).
+    for name in [
+        "TranscodeRecordQualityKind",
+        "TranscodeRecordRateKind",
+        "TranscodeRecordPresetSource",
+        "TranscodeRecordHdr",
+        "TranscodeRecordBitDepth",
+        "TranscodeRecordContentType",
+        "TranscodeRecordArgumentsOrigin",
+        "TranscodeRecordExecutor",
+        "TranscodeRecordFfmpegDistribution",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // A Blu-ray folder title's audio codec and layout: 305->307.
+    assert!(public_type_names.contains(&"ManualImportDiscAudioCodecValue"));
+    assert!(public_type_names.contains(&"ManualImportDiscAudioLayoutValue"));
+    // A transcode profile's kind: 307->308.
+    assert!(public_type_names.contains(&"TranscodeProfileKindValue"));
+    // TranscodeTestMachineKind: 308->309.
+    assert!(public_type_names.contains(&"TranscodeTestMachineKind"));
+    // The SSH host probe's scratch check goes with the probe: 309->308.
+    // Rav1ETuneValue and TranscodeEncoderValue go with the encoder in the
+    // Scryer process: 306.
+    // The interface style apart from its colours: 307.
+    assert!(public_type_names.contains(&"UiStyleValue"));
+    // TranscodeComparisonState: 307->308.
+    assert!(public_type_names.contains(&"TranscodeComparisonState"));
+    // TitleArtworkKindValue and ScriptInterpreterStatusValue: 308->310.
+    // RecycleBinFreeSpaceUnitValue: 310->311.
+    // MediaFileDisposalValue: 311->312.
+    assert_eq!(kind_count("ENUM"), 312);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
@@ -2911,6 +3557,12 @@ async fn graphql_introspection_begin_manual_import_selection_uses_input_object()
           manualImportVideoFacts: __type(name: "ManualImportVideoFactsPayload") {
             fields { name }
           }
+          manualImportDiscFolder: __type(name: "ManualImportDiscFolderPayload") {
+            fields { name }
+          }
+          manualImportDiscFolderTitle: __type(name: "ManualImportDiscFolderTitlePayload") {
+            fields { name }
+          }
         }
         "#,
         json!({}),
@@ -2990,6 +3642,40 @@ async fn graphql_introspection_begin_manual_import_selection_uses_input_object()
     let extract_archives = input_field("extractArchives");
     assert_eq!(extract_archives["type"]["kind"], "SCALAR");
     assert_eq!(extract_archives["type"]["name"], "Boolean");
+
+    let disc_folder = preview_fields
+        .iter()
+        .find(|field| field["name"] == "discFolder")
+        .expect("manual import preview should expose a Blu-ray folder's titles");
+    assert_eq!(disc_folder["type"]["kind"], "OBJECT");
+    assert_eq!(disc_folder["type"]["name"], "ManualImportDiscFolderPayload");
+    let names = |alias: &str| {
+        body["data"][alias]["fields"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{alias} should expose fields"))
+            .iter()
+            .filter_map(|field| field["name"].as_str())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        names("manualImportDiscFolder"),
+        vec!["holdReasonCode", "automaticTitleId", "titleCount", "titles"]
+    );
+    assert_eq!(
+        names("manualImportDiscFolderTitle"),
+        vec![
+            "id",
+            "durationSeconds",
+            "chapterCount",
+            "clipCount",
+            "angleCount",
+            "audioTracks",
+            "subtitleTracks",
+            "dolbyVision",
+            "sameClipsAs",
+            "sameClipsCopiedTitleId",
+        ]
+    );
 }
 
 #[tokio::test]
@@ -3056,6 +3742,17 @@ async fn graphql_introspection_title_history_filter_uses_event_type_enum() {
     let collection_id = id_list_input("collectionId");
     assert_eq!(collection_id["type"]["kind"], "SCALAR");
     assert_eq!(collection_id["type"]["name"], "ID");
+    let event_time = id_list_input("eventTime");
+    assert_eq!(event_time["type"]["kind"], "INPUT_OBJECT");
+    assert_eq!(event_time["type"]["name"], "TitleHistoryEventTimeInput");
+    for name in ["actorKinds", "excludeActorKinds"] {
+        let field = id_list_input(name);
+        assert_eq!(field["type"]["kind"], "LIST", "{name}");
+        assert_eq!(
+            field["type"]["ofType"]["ofType"]["name"], "ActorKindValue",
+            "{name}"
+        );
+    }
 
     let names: Vec<&str> = body["data"]["eventType"]["enumValues"]
         .as_array()
@@ -4448,7 +5145,8 @@ async fn graphql_introspection_media_file_delete_uses_payload_result() {
             "previewFingerprint",
             "typedConfirmation",
             "linkedFilmChoice",
-            "linkedFilmOthers"
+            "linkedFilmOthers",
+            "disposal"
         ]
     );
 
@@ -5275,6 +5973,7 @@ async fn graphql_introspection_title_acquisition_inputs_use_id_fields() {
           retryImport: __type(name: "RetryImportInput") { inputFields { name type { ...TypeRef } } }
           ignoreTrackedDownload: __type(name: "IgnoreTrackedDownloadInput") { inputFields { name type { ...TypeRef } } }
           markTrackedDownloadFailed: __type(name: "MarkTrackedDownloadFailedInput") { inputFields { name type { ...TypeRef } } }
+          retryTrackedDownloadImport: __type(name: "RetryTrackedDownloadImportInput") { inputFields { name type { ...TypeRef } } }
           assignTrackedDownloadTitle: __type(name: "AssignTrackedDownloadTitleInput") { inputFields { name type { ...TypeRef } } }
           resolvePendingImport: __type(name: "ResolvePendingImportInput") { inputFields { name type { ...TypeRef } } }
           bindPendingImport: __type(name: "BindPendingImportInput") { inputFields { name type { ...TypeRef } } }
@@ -5419,7 +6118,7 @@ async fn graphql_introspection_title_acquisition_inputs_use_id_fields() {
     }
 
     for (input_alias, field_name) in [
-        // Nullable since spec 0002: a search names either a title or a query.
+        // Nullable: a search names either a title or a query.
         ("searchReleases", "titleId"),
         ("searchReleases", "seriesMovieLinkId"),
         ("pauseDownload", "clientId"),
@@ -5427,6 +6126,7 @@ async fn graphql_introspection_title_acquisition_inputs_use_id_fields() {
         ("deleteDownload", "clientId"),
         ("ignoreTrackedDownload", "clientId"),
         ("markTrackedDownloadFailed", "clientId"),
+        ("retryTrackedDownloadImport", "clientId"),
         ("assignTrackedDownloadTitle", "clientId"),
         ("bindPendingImport", "collectionId"),
         ("manualImportCandidateMapping", "episodeId"),
@@ -6958,6 +7658,7 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     assert!(general_names.contains(&"apiExplorerEnabled"));
     assert!(general_names.contains(&"personalizedDiscoveryEnabled"));
     assert!(general_names.contains(&"srrdbFilenameRecoveryEnabled"));
+    assert!(general_names.contains(&"thediscdbLookupEnabled"));
 
     let media_fields = body["data"]["mediaSettings"]["fields"]
         .as_array()
@@ -7174,4 +7875,5 @@ async fn graphql_introspection_exposes_typed_settings_fields() {
     assert!(general_input_names.contains(&"apiExplorerEnabled"));
     assert!(general_input_names.contains(&"personalizedDiscoveryEnabled"));
     assert!(general_input_names.contains(&"srrdbFilenameRecoveryEnabled"));
+    assert!(general_input_names.contains(&"thediscdbLookupEnabled"));
 }

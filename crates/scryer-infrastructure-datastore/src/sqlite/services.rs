@@ -195,9 +195,7 @@ impl SqliteServices {
             let db_file = std::path::Path::new(file_path);
             if let Some(parent) = db_file.parent() {
                 let disk = Disk::process();
-                if !parent.as_os_str().is_empty()
-                    && disk.follow(parent).await.exists() != Some(true)
-                {
+                if !parent.is_empty() && disk.follow(parent).await.exists() != Some(true) {
                     tracing::info!(path = %parent.display(), "creating database directory");
                     disk.create_dir(parent, Parents::Create)
                         .await
@@ -233,7 +231,7 @@ impl SqliteServices {
                 // An acquire that times out while it is checking the only
                 // connection drops that connection, and the database with it.
                 // Tests that jump the paused clock would trip the default.
-                .acquire_timeout(std::time::Duration::from_secs(24 * 60 * 60))
+                .acquire_timeout(std::time::Duration::from_hours(24))
         } else {
             sqlx::sqlite::SqlitePoolOptions::new()
                 .max_connections(sqlite_max_connections_from_env())

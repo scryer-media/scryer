@@ -136,6 +136,7 @@ export const EpisodePanelContent = React.memo(function EpisodePanelContent({
       </TabsContent>
       <TabsContent value="blocklist">
         <EpisodeBlocklistPanel
+          episodeId={episode.id}
           entries={filteredBlocklistEntries}
           canClear={canClearBlocklistEntries}
           clearingEntryId={clearingReleaseBlocklistEntryId}

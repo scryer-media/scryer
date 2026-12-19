@@ -8,7 +8,9 @@ import {
   discoverySectionIdFromPath,
   buildOverviewDetailPath,
   buildRulesPath,
+  buildTranscodingPath,
   indexerSettingsTabFromPath,
+  transcodingSectionFromPath,
   INDEXER_SETTINGS_TABS,
   listsSectionFromPath,
   lifecycleRulesSectionFromPath,
@@ -16,7 +18,6 @@ import {
   scoringRulesSectionFromPath,
   resolveAppRoute,
   rulesSectionFromPath,
-  BETA_RULES_SECTIONS,
   RULES_SECTIONS,
   type ParsedAppRoute,
 } from "./routing.ts";
@@ -67,6 +68,7 @@ test("canonical route families resolve to typed application state", () => {
     "/lists",
     "/lists/exclusions",
     "/automation/wanted/items",
+    "/automation/wanted/waiting",
     "/automation/wanted/cutoff-unmet",
     "/automation/wanted/pending",
     "/settings/acquisition",
@@ -302,6 +304,29 @@ test("the indexers page carries its panes as a third path segment", () => {
   });
 });
 
+test("the transcoding page carries its profiles pane as a third path segment", () => {
+  for (const path of [
+    "/automation/transcoding",
+    "/automation/transcoding/profiles",
+  ]) {
+    const route = canonical(path);
+    assert.equal(route.canonicalPath, path, path);
+    assert.equal(route.settingsSection, "transcoding", path);
+  }
+  for (const section of ["settings", "profiles"] as const) {
+    assert.equal(
+      transcodingSectionFromPath(buildTranscodingPath(section)),
+      section,
+    );
+  }
+  assert.deepEqual(resolveAppRoute("/automation/transcoding/nope"), {
+    kind: "not-found",
+  });
+  assert.deepEqual(resolveAppRoute("/automation/subtitles/profiles"), {
+    kind: "not-found",
+  });
+});
+
 test("seeding profiles are no longer a settings section of their own", () => {
   assert.deepEqual(resolveAppRoute("/settings/seeding-profiles"), {
     kind: "not-found",
@@ -454,10 +479,8 @@ test("indexer settings always offer the search and client panes", () => {
   assert.equal(buildIndexerSettingsPath("indexers"), "/integrations/indexers");
 });
 
-test("every rule kind is offered, with lifecycle and request badged beta", () => {
+test("every rule kind is offered", () => {
   assert.deepEqual(RULES_SECTIONS, ["scoring", "request", "lifecycle"]);
-  assert.deepEqual([...BETA_RULES_SECTIONS].sort(), ["lifecycle", "request"]);
-  assert.equal(BETA_RULES_SECTIONS.has("scoring"), false);
   assert.equal(buildRulesPath("scoring"), "/automation/rules/scoring");
   assert.equal(buildRulesPath("request"), "/automation/rules/request");
 });
@@ -486,6 +509,21 @@ test("the Lists page resolves its panes and redirects the default pane's alias",
     );
   }
   assert.equal(listsSectionFromPath("/lists/unknown"), "public");
+});
+
+test("the poster overlays settings page has a canonical path", () => {
+  const route = canonical("/settings/overlays");
+  assert.equal(route.view, "settings");
+  assert.equal(route.settingsSection, "posterOverlays");
+  redirects("/settings/poster-overlays", "/settings/overlays");
+  assert.equal(
+    canonical("/settings/overlay-collections").settingsSection,
+    "posterOverlayCollections",
+  );
+  assert.equal(
+    canonical("/settings/overlay-sync").settingsSection,
+    "posterOverlaySync",
+  );
 });
 
 test("discovery section grids round-trip their section id", () => {

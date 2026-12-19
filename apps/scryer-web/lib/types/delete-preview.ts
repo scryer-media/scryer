@@ -12,7 +12,25 @@ export type DeletePreview = {
   samplePaths: string[];
   /** Present when the film file is shared with another title; only selected where a choice is shown. */
   linkedFilm?: LinkedFilmPreview | null;
+  /** Whether the file's recycle bin is on; selected only by the single-file delete preview. */
+  recycleBinEnabled?: boolean | null;
 };
+
+/** What a single media-file delete does with the file on disk. */
+export type MediaFileDisposal = "PERMANENT" | "RECYCLE";
+
+/**
+ * The delete choices the single-file dialog offers: with the recycle bin on,
+ * recycling is the default and a permanent delete is the secondary choice;
+ * with it off, only the permanent delete it has always made.
+ */
+export function mediaFileDisposalChoices(
+  preview: Pick<DeletePreview, "recycleBinEnabled"> | null | undefined,
+): { primary: MediaFileDisposal; secondary: MediaFileDisposal | null } {
+  return preview?.recycleBinEnabled === true
+    ? { primary: "RECYCLE", secondary: "PERMANENT" }
+    : { primary: "PERMANENT", secondary: null };
+}
 
 /** How a delete treats a film file shared by a movie and a series movie. */
 export type LinkedFilmChoice = "THIS_NAME_ONLY" | "BOTH_NAMES";
@@ -108,6 +126,12 @@ export type LinkedFilmOtherTitlePreview = {
   fileCount: number | null;
   sizeBytes: number | null;
   previewFingerprint: string | null;
+  /**
+   * The other title's film file. A bulk delete can reach several film files
+   * of one title, so each is confirmed by its own file id. Null when hidden
+   * or when the title holds more than one film file.
+   */
+  fileId: string | null;
 };
 
 /**
@@ -123,6 +147,22 @@ export function linkedFilmOthersRemovable(
       other.titleId !== null &&
       other.previewFingerprint !== null,
   );
+}
+
+/**
+ * The other film files a multi-title both-names delete confirms. Each is named
+ * by its film file, so two film files of one other title stay distinct; a
+ * title that holds more than one film file is named by the title.
+ */
+export function linkedFilmOthersInput(
+  others: readonly LinkedFilmOtherTitlePreview[],
+): { id: string; previewFingerprint: string }[] {
+  return others.flatMap((other) => {
+    const id = other.fileId ?? other.titleId;
+    return id && other.previewFingerprint
+      ? [{ id, previewFingerprint: other.previewFingerprint }]
+      : [];
+  });
 }
 
 export type DeleteEpisodeFilePreviewResult = {

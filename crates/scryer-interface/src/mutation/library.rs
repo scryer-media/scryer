@@ -712,21 +712,41 @@ impl LibraryMutations {
             input.linked_film_choice,
             input.linked_film_others,
         );
-        let accepted = app
-            .start_delete_media_file_job_with_linked_film(
-                &actor,
-                &file_id,
-                input.delete_from_disk.unwrap_or(false),
-                input
-                    .preview_fingerprint
-                    .map(|preview_fingerprint| DeleteExecutionConfirmation {
-                        preview_fingerprint,
-                        typed_confirmation: input.typed_confirmation,
-                    }),
-                linked,
-            )
-            .await
-            .map_err(to_gql_error)?;
+        let delete_from_disk = input.delete_from_disk.unwrap_or(false);
+        let confirmation =
+            input
+                .preview_fingerprint
+                .map(|preview_fingerprint| DeleteExecutionConfirmation {
+                    preview_fingerprint,
+                    typed_confirmation: input.typed_confirmation,
+                });
+        let accepted = match confirmation {
+            // A confirmed delete from disk checks the recycle bin state the
+            // preview recorded; an omitted disposal is permanent.
+            Some(confirmation) if delete_from_disk => {
+                let disposal = match input.disposal {
+                    Some(MediaFileDisposalValue::Recycle) => {
+                        scryer_application::MediaFileDisposal::Recycle
+                    }
+                    Some(MediaFileDisposalValue::Permanent) | None => {
+                        scryer_application::MediaFileDisposal::Permanent
+                    }
+                };
+                app.start_dispose_media_file_job(&actor, &file_id, confirmation, linked, disposal)
+                    .await
+            }
+            confirmation => {
+                app.start_delete_media_file_job_with_linked_film(
+                    &actor,
+                    &file_id,
+                    delete_from_disk,
+                    confirmation,
+                    linked,
+                )
+                .await
+            }
+        }
+        .map_err(to_gql_error)?;
         Ok(DeleteMediaFilePayload {
             id: ID::from(file_id),
             job_run: from_job_run(accepted.job_run),
@@ -899,7 +919,8 @@ impl LibraryMutations {
         })
     }
 
-    /// Submit a bad-media report for one existing media file.
+    /// Submit a bad-media report for one existing media file. A title
+    /// manager's report is applied at once and never waits for review.
     async fn submit_media_issue(
         &self,
         ctx: &Context<'_>,
@@ -916,8 +937,14 @@ impl LibraryMutations {
                 scryer_domain::MediaIssueRemediation::RecycleAndSearch
             }
         };
+        let confirmation = input.preview_fingerprint.map(|preview_fingerprint| {
+            scryer_application::media_issues::MediaFileRecycleConfirmation {
+                preview_fingerprint,
+                recycle_both_names: input.recycle_both_names,
+            }
+        });
         let issue = app
-            .submit_media_issue(
+            .submit_media_issue_confirmed(
                 &actor,
                 scryer_application::media_issues::SubmitMediaIssueInput {
                     media_file_id: input.media_file_id.to_string(),
@@ -928,6 +955,7 @@ impl LibraryMutations {
                     details: input.details,
                     remediation,
                 },
+                confirmation,
             )
             .await
             .map_err(to_gql_error)?;

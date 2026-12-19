@@ -1,0 +1,13 @@
+# Save a new lifecycle rule; it is created Disabled. Side effect: confirm with the operator first.
+# Variables: {"input": {"name": "...", "description": "", "regoSource": "...", "graceDays": 30,
+#   "libraryIds": ["<id>"], "maxTitlesPerRun": 10}}
+mutation CreateLifecycleRule($input: CreateLifecycleRuleSetInput!) {
+  createLifecycleRuleSet(input: $input) {
+    ruleSet {
+      id
+      name
+      state
+      currentRevisionNumber
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Panel } from "@/components/common/panel";
 import {
   ChevronDown,
   ChevronRight,
@@ -11,7 +12,6 @@ import {
 import { AddNewButton } from "@/components/common/add-new-button";
 import { FacetTags } from "@/components/common/facet-select";
 import { IconButton } from "@/components/ui/icon-button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LazyCodeEditor } from "@/components/common/lazy-code-editor";
 import { RenderBooleanIcon } from "@/components/common/boolean-icon";
 import { ScriptEditorForm } from "@/components/common/script-editor-form";
@@ -94,17 +94,23 @@ export const SettingsPostProcessingSection = React.memo(
           <div className="min-w-0 flex-1">
             <div className="mx-auto w-full max-w-[1280px] space-y-4">
               {/* Scripts Table */}
-              <div className="rounded border border-border">
-                <div className="flex items-center justify-between border-b border-border px-3 py-2">
-                  <div>
-                    <CardTitle className="text-base">
-                      {t("settings.pp.title")}
-                    </CardTitle>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {t("settings.pp.description")}
-                    </p>
-                  </div>
-                </div>
+              <Panel
+                actions={
+                  !isEditorOpen || editorMode === "edit" ? (
+                    <AddNewButton
+                      id="settings-post-processing-create"
+                      size="header"
+                      icon={Plus}
+                      label={t("settings.pp.createNewScript")}
+                      onClick={startCreateScript}
+                      disabled={mutatingScriptId !== null}
+                    />
+                  ) : null
+                }
+                title={t("settings.pp.title")}
+                description={t("settings.pp.description")}
+                flush
+              >
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
@@ -256,57 +262,35 @@ export const SettingsPostProcessingSection = React.memo(
                     </TableBody>
                   </Table>
                 </div>
-              </div>
+              </Panel>
 
               {isEditorOpen ? (
                 <>
                   {/* Create / Edit Form */}
-                  <Card>
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2 text-base">
+                  <Panel
+                    title={
+                      <span className="flex items-center gap-2">
                         <Plus className="h-4 w-4" />
                         {editingScriptId
                           ? t("label.update")
                           : t("label.create")}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <ScriptEditorForm
-                        trigger="POST_IMPORT"
-                        formId="settings-post-processing-form"
-                        legacyIdPrefix="settings-post-processing"
-                        draft={scriptDraft}
-                        setDraft={setScriptDraft}
-                        isEditing={editingScriptId !== null}
-                        isSaving={mutatingScriptId !== null}
-                        onSubmit={submitScript}
-                        onCancel={resetDraft}
-                      />
-                    </CardContent>
-                  </Card>
-                  {editorMode === "edit" ? (
-                    <div className="flex justify-center">
-                      <AddNewButton
-                        id="settings-post-processing-create-new"
-                        icon={Plus}
-                        label={t("settings.pp.createNewScript")}
-                        onClick={startCreateScript}
-                        disabled={mutatingScriptId !== null}
-                      />
-                    </div>
-                  ) : null}
+                      </span>
+                    }
+                  >
+                    <ScriptEditorForm
+                      trigger="POST_IMPORT"
+                      formId="settings-post-processing-form"
+                      legacyIdPrefix="settings-post-processing"
+                      draft={scriptDraft}
+                      setDraft={setScriptDraft}
+                      isEditing={editingScriptId !== null}
+                      isSaving={mutatingScriptId !== null}
+                      onSubmit={submitScript}
+                      onCancel={resetDraft}
+                    />
+                  </Panel>
                 </>
-              ) : (
-                <div className="flex justify-center">
-                  <AddNewButton
-                    id="settings-post-processing-create"
-                    icon={Plus}
-                    label={t("settings.pp.createNewScript")}
-                    onClick={startCreateScript}
-                    disabled={mutatingScriptId !== null}
-                  />
-                </div>
-              )}
+              ) : null}
             </div>
           </div>
           <div className="@container w-full space-y-4 xl:w-[44%] xl:max-w-[880px] xl:shrink-0">
@@ -353,24 +337,26 @@ function EnvVarsReference() {
   const [open, setOpen] = React.useState(true);
 
   return (
-    <Card>
-      <CardHeader
-        className="cursor-pointer select-none"
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <CardTitle className="flex items-center gap-2 text-base">
+    <Panel
+      title={
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((prev) => !prev)}
+          className="flex items-center gap-2 text-left"
+        >
           <Terminal className="h-4 w-4" />
           {t("settings.pp.envHeading")}
           <ChevronDown
-            className={`ml-auto h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
+            className={`h-4 w-4 text-[var(--scry-muted3)] transition-transform ${open ? "rotate-180" : ""}`}
           />
-        </CardTitle>
-        <p className="text-xs text-muted-foreground">
-          {t("settings.pp.envDescription")}
-        </p>
-      </CardHeader>
+        </button>
+      }
+      description={t("settings.pp.envDescription")}
+      bodyClassName="space-y-3 text-sm"
+    >
       {open ? (
-        <CardContent className="space-y-3 text-sm">
+        <>
           <LazyCodeEditor
             id="settings-post-processing-env-metadata-example"
             value={ENV_METADATA_EXAMPLE}
@@ -389,8 +375,8 @@ function EnvVarsReference() {
             minLines={8}
             maxLines={8}
           />
-        </CardContent>
+        </>
       ) : null}
-    </Card>
+    </Panel>
   );
 }

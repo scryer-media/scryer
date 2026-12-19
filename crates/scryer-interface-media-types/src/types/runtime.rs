@@ -198,12 +198,16 @@ pub struct IndexerQueryStatsPayload {
     /// Configured indexer name.
     pub indexer_name: String,
     /// Queries during the trailing 24 hours.
+    #[graphql(name = "queriesLast24H")]
     pub queries_last_24h: i32,
     /// Successful queries during the trailing 24 hours.
+    #[graphql(name = "successfulLast24H")]
     pub successful_last_24h: i32,
     /// Failed queries during the trailing 24 hours.
+    #[graphql(name = "failedLast24H")]
     pub failed_last_24h: i32,
     /// Releases grabbed through this indexer during the trailing 24 hours, counted by Scryer rather than reported by the provider.
+    #[graphql(name = "grabsLast24H")]
     pub grabs_last_24h: i32,
     /// UTC time of the most recent query, or null when never queried.
     pub last_query_at: Option<DateTime<Utc>>,
@@ -317,6 +321,10 @@ pub struct InstanceFeaturesPayload {
     /// Facets the current user can view, request into, add titles to or
     /// manage a library of.
     pub viewable_facets: Vec<MediaFacetValue>,
+    /// Whether the host that runs Scryer turned transcoding off for this
+    /// instance with `SCRYER_DISABLE_TRANSCODING`. Nothing saved in Scryer
+    /// turns it back on.
+    pub transcoding_disabled_by_environment: bool,
 }
 
 #[derive(SimpleObject, Clone)]

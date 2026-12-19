@@ -103,7 +103,7 @@ fn disk_space_verdict_for_measurement(available: Option<u64>, source_size: u64) 
 
 fn destination_directory(dest_path: &Path) -> &Path {
     match dest_path.parent() {
-        Some(parent) if parent.as_os_str().is_empty() => Path::new("."),
+        Some(parent) if parent.is_empty() => Path::new("."),
         Some(parent) => parent,
         None => dest_path,
     }
@@ -115,19 +115,15 @@ fn available_disk_space(path: &Path) -> std::io::Result<u64> {
         .available_bytes)
 }
 
-/// Prove a same-sized destination holds the source's bytes with the shared
-/// sampled import content proof (size plus first/last-window BLAKE3), the
-/// same proof additional imports use. This check runs inline on the async
-/// runtime, so it must never read whole files.
-fn files_have_identical_contents(source_path: &Path, dest_path: &Path) -> bool {
-    let proof = |path: &Path| crate::fs_integrity::import_content_proof(path).ok();
-    match (proof(source_path), proof(dest_path)) {
-        (Some(source), Some(destination)) => {
-            source.size_bytes == destination.size_bytes
-                && source.sample_blake3 == destination.sample_blake3
-        }
-        _ => false,
-    }
+/// Prove a same-sized destination holds the source's bytes, through the disk
+/// service at the operator's verification depth: at full depth both are read
+/// whole, otherwise their sampled head and tail. Runs on the blocking pool.
+fn files_have_identical_contents(
+    source_path: &Path,
+    dest_path: &Path,
+    depth: crate::disk::Depth,
+) -> bool {
+    Disk::process().check_blocking(source_path, dest_path, depth) == crate::disk::Check::Same
 }
 
 // ── Individual checks ────────────────────────────────────────────────────────
@@ -157,8 +153,7 @@ pub fn check_not_sample(ctx: &ImportCheckContext<'_>) -> ImportVerdict {
     let filename = ctx
         .source_path
         .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default()
+        .map_or_default(|s| s.to_string_lossy().into_owned())
         .to_ascii_lowercase();
 
     if filename.contains("sample") {
@@ -172,8 +167,7 @@ pub fn check_not_sample(ctx: &ImportCheckContext<'_>) -> ImportVerdict {
     if let Some(parent) = ctx.source_path.parent() {
         let dir_name = parent
             .file_name()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_default()
+            .map_or_default(|s| s.to_string_lossy().into_owned())
             .to_ascii_lowercase();
         if dir_name == "sample" || dir_name == "samples" {
             return ImportVerdict::Reject {
@@ -220,26 +214,52 @@ pub fn check_not_unpacking(ctx: &ImportCheckContext<'_>) -> ImportVerdict {
     ImportVerdict::Accept
 }
 
-/// Skip a destination only when its same-sized contents are identical.
-pub fn check_not_already_imported(ctx: &ImportCheckContext<'_>) -> ImportVerdict {
-    // A failed catalog write can leave verified bytes at the destination. Let
-    // the coordinated importer prove their content and claim catalog ownership
-    // before it can remove the source on retry.
-    if ctx.import_mode == scryer_domain::ImportMode::Move
-        && !ctx
-            .existing_files
-            .iter()
-            .any(|file| Path::new(&file.file_path) == ctx.dest_path)
-    {
-        return ImportVerdict::Accept;
-    }
-    let PathReading::Known { len, .. } = Disk::process().follow_blocking(ctx.dest_path) else {
+/// Skip a destination only when its same-sized contents are identical, at
+/// the operator's verification `depth`.
+pub fn check_not_already_imported(
+    ctx: &ImportCheckContext<'_>,
+    depth: crate::disk::Depth,
+) -> ImportVerdict {
+    // A run that failed after it placed its file, before the catalog
+    // recorded it, leaves that file at the destination. Whatever the import
+    // mode, a destination no catalog row holds, of any title, slot or role,
+    // goes to the importer, which adopts it as this import's result only when
+    // its content is the source's at the operator's verification depth, and
+    // refuses a different file with a reason of its own. A destination a row
+    // already holds is a duplicate here; the runner adds that row.
+    //
+    // Rows are matched by exact path, and a case- or normalization-
+    // insensitive volume opens a row's file under another spelling too. So
+    // a destination no row holds is adopted only when its folder lists its
+    // name byte for byte as spelled; one the folder lists in another
+    // spelling may be a row's file, and is judged as one held: a duplicate
+    // when its content is the source's. One listing of the destination's
+    // folder, only for a destination that is there and no row holds.
+    let held = ctx
+        .existing_files
+        .iter()
+        .any(|file| Path::new(&file.file_path) == ctx.dest_path);
+    let disk = Disk::process();
+    let PathReading::Known { len, .. } = disk.follow_blocking(ctx.dest_path) else {
         return ImportVerdict::Accept;
     };
+    if !held {
+        match disk.listed_as_spelled_blocking(ctx.dest_path) {
+            Ok(true) => return ImportVerdict::Accept,
+            Ok(false) => {}
+            Err(error) => tracing::debug!(
+                dest = %ctx.dest_path.display(),
+                reason = error.reason(),
+                "the import destination's folder could not be listed; it is not adopted"
+            ),
+        }
+    }
     let existing_size = len.unwrap_or(0);
 
+    // Files of other lengths hold other content: that is answered here
+    // rather than by reading both whole at full depth.
     if existing_size == ctx.source_size
-        && files_have_identical_contents(ctx.source_path, ctx.dest_path)
+        && files_have_identical_contents(ctx.source_path, ctx.dest_path, depth)
     {
         ImportVerdict::Reject {
             reason: format!(
@@ -283,8 +303,7 @@ fn measured_disk_space(ctx: &ImportCheckContext<'_>) -> (ImportVerdict, Option<(
             use std::os::unix::fs::MetadataExt;
             std::fs::metadata(stat_path)
                 .ok()
-                .map(|metadata| format!("device:{}", metadata.dev()))
-                .unwrap_or_default()
+                .map_or_default(|metadata| format!("device:{}", metadata.dev()))
         };
         #[cfg(not(unix))]
         let volume = String::new();
@@ -301,17 +320,21 @@ fn measured_disk_space(ctx: &ImportCheckContext<'_>) -> (ImportVerdict, Option<(
 /// Run all pre-import checks in order. Short-circuits on the first `Reject`.
 #[cfg(test)]
 pub fn run_import_checks(ctx: &ImportCheckContext<'_>) -> ImportVerdict {
-    run_observed_checks(ctx).0
+    run_observed_checks(ctx, crate::disk::Depth::Quick).0
 }
 
-fn run_observed_checks(ctx: &ImportCheckContext<'_>) -> (ImportVerdict, Option<(u64, String)>) {
-    run_checks_with_measurement(ctx, measured_disk_space)
+fn run_observed_checks(
+    ctx: &ImportCheckContext<'_>,
+    depth: crate::disk::Depth,
+) -> (ImportVerdict, Option<(u64, String)>) {
+    run_checks_with_measurement(ctx, depth, measured_disk_space)
 }
 
 /// `run_observed_checks` on the blocking pool: the checks stat the source,
 /// the destination and its volume, and may compare file contents.
 async fn run_observed_checks_off_runtime(
     ctx: &ImportCheckContext<'_>,
+    depth: crate::disk::Depth,
 ) -> (ImportVerdict, Option<(u64, String)>) {
     let source_path = ctx.source_path.to_path_buf();
     let dest_path = ctx.dest_path.to_path_buf();
@@ -323,15 +346,18 @@ async fn run_observed_checks_off_runtime(
     let span = tracing::Span::current();
     match tokio::task::spawn_blocking(move || {
         span.in_scope(|| {
-            run_observed_checks(&ImportCheckContext {
-                source_path: &source_path,
-                dest_path: &dest_path,
-                source_size,
-                import_mode,
-                parsed: &parsed,
-                existing_files: &existing_files,
-                content_qualified_video,
-            })
+            run_observed_checks(
+                &ImportCheckContext {
+                    source_path: &source_path,
+                    dest_path: &dest_path,
+                    source_size,
+                    import_mode,
+                    parsed: &parsed,
+                    existing_files: &existing_files,
+                    content_qualified_video,
+                },
+                depth,
+            )
         })
     })
     .await
@@ -339,12 +365,13 @@ async fn run_observed_checks_off_runtime(
         Ok(result) => result,
         Err(error) if error.is_panic() => std::panic::resume_unwind(error.into_panic()),
         // The blocking pool refused the task (runtime shutting down).
-        Err(_) => run_observed_checks(ctx),
+        Err(_) => run_observed_checks(ctx, depth),
     }
 }
 
 fn run_checks_with_measurement(
     ctx: &ImportCheckContext<'_>,
+    depth: crate::disk::Depth,
     measure: impl FnOnce(&ImportCheckContext<'_>) -> (ImportVerdict, Option<(u64, String)>),
 ) -> (ImportVerdict, Option<(u64, String)>) {
     let checks: &[fn(&ImportCheckContext<'_>) -> ImportVerdict] = &[
@@ -366,7 +393,7 @@ fn run_checks_with_measurement(
     if !verdict.is_accept() {
         return (verdict, measurement);
     }
-    (check_not_already_imported(ctx), measurement)
+    (check_not_already_imported(ctx, depth), measurement)
 }
 
 /// Observation and retirement read `client_type` from different records, so
@@ -442,6 +469,55 @@ pub(crate) async fn retire_space_blocks(
     }
 }
 
+/// The title's rows the checks see, with the catalog row that holds the
+/// destination added when it belongs elsewhere: another title, another slot,
+/// or a role the caller did not pass. A destination any row holds is never
+/// adopted as an earlier run's uncataloged copy. A lookup that fails counts
+/// as held. None when the caller's rows already hold the destination or no
+/// row does. One indexed lookup of the destination's path.
+async fn destination_rows(
+    app: &crate::AppUseCase,
+    ctx: &ImportCheckContext<'_>,
+) -> Option<Vec<TitleMediaFile>> {
+    if ctx
+        .existing_files
+        .iter()
+        .any(|file| Path::new(&file.file_path) == ctx.dest_path)
+    {
+        return None;
+    }
+    let stored = crate::stored_paths::path_to_stored_string(ctx.dest_path);
+    let row = match app
+        .services
+        .library
+        .media_files
+        .get_media_file_by_path(&stored)
+        .await
+    {
+        Ok(row) => row?,
+        Err(error) => {
+            tracing::warn!(
+                dest = %ctx.dest_path.display(),
+                %error,
+                "whether a catalog row holds the import destination could not be read; it counts as held"
+            );
+            TitleMediaFile {
+                file_path: stored,
+                ..Default::default()
+            }
+        }
+    };
+    let mut rows = ctx.existing_files.to_vec();
+    rows.push(row);
+    Some(rows)
+}
+
+/// The operator's verification setting as the disk service's depth: one read
+/// of the setting, made when the returned future is awaited.
+pub(crate) async fn verification_disk_depth(app: &crate::AppUseCase) -> crate::disk::Depth {
+    crate::location::verify::disk_depth(app.resolve_verification_depth().await)
+}
+
 /// Observability is best effort and never changes an admission decision.
 pub(crate) async fn run_import_checks_and_report(
     app: &crate::AppUseCase,
@@ -450,7 +526,13 @@ pub(crate) async fn run_import_checks_and_report(
     title: &scryer_domain::Title,
 ) -> ImportVerdict {
     use scryer_domain::import_space::{SpaceIncidentUpdate, SpaceMeasurement};
-    let (verdict, measured) = run_observed_checks_off_runtime(ctx).await;
+    let held = destination_rows(app, ctx).await;
+    let ctx = &ImportCheckContext {
+        existing_files: held.as_deref().unwrap_or(ctx.existing_files),
+        ..*ctx
+    };
+    let depth = verification_disk_depth(app).await;
+    let (verdict, measured) = run_observed_checks_off_runtime(ctx, depth).await;
     if let Some((available_bytes, volume)) = measured {
         let destination = destination_directory(ctx.dest_path)
             .to_string_lossy()
@@ -520,6 +602,7 @@ pub(crate) async fn run_import_checks_and_report(
 mod tests {
     use super::*;
     use crate::release_parser::parse_release_metadata;
+    use std::assert_matches;
     use std::path::PathBuf;
 
     #[test]
@@ -593,13 +676,13 @@ mod tests {
         assert!(check_valid_extension(&ctx).is_accept());
         let sample_src = PathBuf::from("/tmp/sample/dXRUKoYEAJ58jradJdxMKKxgczVTvt");
         ctx.source_path = &sample_src;
-        assert!(matches!(
+        assert_matches!(
             run_import_checks(&ctx),
             ImportVerdict::Reject {
                 code: ImportCheckCode::SampleDirectory,
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -639,13 +722,13 @@ mod tests {
         let src = PathBuf::from("/tmp/movie.mkv.!qB");
         let dst = PathBuf::from("/data/movie.mkv");
         let ctx = dummy_ctx(&src, &dst, 1_000_000, &parsed, &[]);
-        assert!(matches!(
+        assert_matches!(
             run_import_checks(&ctx),
             ImportVerdict::Reject {
                 code: ImportCheckCode::StillUnpacking,
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -658,13 +741,13 @@ mod tests {
         let dst = temp.path().join("destination.mkv");
         let ctx = dummy_ctx(&src, &dst, 1_000_000, &parsed, &[]);
 
-        assert!(matches!(
+        assert_matches!(
             run_import_checks(&ctx),
             ImportVerdict::Reject {
                 code: ImportCheckCode::StillUnpacking,
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -676,24 +759,94 @@ mod tests {
         assert!(check_not_unpacking(&ctx).is_accept());
     }
 
+    fn cataloged(path: &Path) -> TitleMediaFile {
+        TitleMediaFile {
+            id: "cataloged-file".to_string(),
+            file_path: path.to_string_lossy().into_owned(),
+            size_bytes: 5,
+            ..Default::default()
+        }
+    }
+
+    /// A destination the catalog does not hold reaches the importer in every
+    /// mode, which adopts it only when its content is the source's; one the
+    /// catalog holds with the source's content is a duplicate.
     #[test]
-    fn uncataloged_move_destination_reaches_content_verification() {
+    fn uncataloged_destination_reaches_content_verification_in_every_mode() {
         let dir = tempfile::tempdir().unwrap();
         let source = dir.path().join("source.mkv");
         let dest = dir.path().join("destination.mkv");
         std::fs::write(&source, b"video").unwrap();
         std::fs::write(&dest, b"video").unwrap();
         let parsed = parse_release_metadata("movie");
-        let mut ctx = dummy_ctx(&source, &dest, 5, &parsed, &[]);
-        assert!(matches!(
-            check_not_already_imported(&ctx),
-            ImportVerdict::Reject {
-                code: ImportCheckCode::DuplicateFile,
-                ..
+        for mode in [
+            scryer_domain::ImportMode::HardlinkOrCopy,
+            scryer_domain::ImportMode::Move,
+        ] {
+            let mut ctx = dummy_ctx(&source, &dest, 5, &parsed, &[]);
+            ctx.import_mode = mode;
+            assert!(
+                check_not_already_imported(&ctx, crate::disk::Depth::Quick).is_accept(),
+                "{mode:?}"
+            );
+        }
+
+        let rows = [cataloged(&dest)];
+        for mode in [
+            scryer_domain::ImportMode::HardlinkOrCopy,
+            scryer_domain::ImportMode::Move,
+        ] {
+            let mut ctx = dummy_ctx(&source, &dest, 5, &parsed, &rows);
+            ctx.import_mode = mode;
+            assert_matches!(
+                check_not_already_imported(&ctx, crate::disk::Depth::Quick),
+                ImportVerdict::Reject {
+                    code: ImportCheckCode::DuplicateFile,
+                    ..
+                },
+                "{mode:?}"
+            );
+        }
+        assert_eq!(std::fs::read(&dest).unwrap(), b"video");
+        assert_eq!(std::fs::read(&source).unwrap(), b"video");
+    }
+
+    /// A destination its folder lists only in another spelling may be an
+    /// existing row's file opened through a case-insensitive volume: it is
+    /// not sent to adoption, and is judged as a held destination, a
+    /// duplicate when its content is the source's, at either depth. Where
+    /// the volume tells the spellings apart nothing is there and the import
+    /// goes ahead as for an empty destination. Nothing is changed.
+    #[test]
+    fn a_destination_listed_only_in_another_spelling_is_not_adopted() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("source.mkv");
+        let listed = dir.path().join("Destination.mkv");
+        let respelled = dir.path().join("destination.mkv");
+        std::fs::write(&source, b"video").unwrap();
+        std::fs::write(&listed, b"video").unwrap();
+        let parsed = parse_release_metadata("movie");
+        let insensitive = std::fs::metadata(&respelled).is_ok();
+        for depth in [crate::disk::Depth::Quick, crate::disk::Depth::Full] {
+            // The spelling the folder lists is adopted.
+            let ctx = dummy_ctx(&source, &listed, 5, &parsed, &[]);
+            assert!(check_not_already_imported(&ctx, depth).is_accept());
+            let ctx = dummy_ctx(&source, &respelled, 5, &parsed, &[]);
+            if insensitive {
+                assert_matches!(
+                    check_not_already_imported(&ctx, depth),
+                    ImportVerdict::Reject {
+                        code: ImportCheckCode::DuplicateFile,
+                        ..
+                    },
+                    "{depth:?}"
+                );
+            } else {
+                assert!(check_not_already_imported(&ctx, depth).is_accept());
             }
-        ));
-        ctx.import_mode = scryer_domain::ImportMode::Move;
-        assert!(check_not_already_imported(&ctx).is_accept());
+        }
+        assert_eq!(std::fs::read(&listed).unwrap(), b"video");
+        assert_eq!(std::fs::read(&source).unwrap(), b"video");
     }
 
     #[test]
@@ -706,7 +859,7 @@ mod tests {
         let parsed = parse_release_metadata("movie");
         let ctx = dummy_ctx(&source, &dest, 4, &parsed, &[]);
 
-        assert!(check_not_already_imported(&ctx).is_accept());
+        assert!(check_not_already_imported(&ctx, crate::disk::Depth::Quick).is_accept());
     }
 
     #[test]
@@ -728,13 +881,13 @@ mod tests {
     #[test]
     fn disk_space_zero_length_source_still_requires_reserve() {
         assert!(disk_space_verdict(DISK_SPACE_RESERVE_BYTES, 0).is_accept());
-        assert!(matches!(
+        assert_matches!(
             disk_space_verdict(DISK_SPACE_RESERVE_BYTES - 1, 0),
             ImportVerdict::Reject {
                 code: ImportCheckCode::InsufficientDiskSpace,
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -774,7 +927,9 @@ mod tests {
         let dest = dir.path().join("destination.mkv");
         let ctx = dummy_ctx(&src, &dest, 5, &parsed, &[]);
         let (verdict, measurement) =
-            run_checks_with_measurement(&ctx, |_| (ImportVerdict::Accept, None));
+            run_checks_with_measurement(&ctx, crate::disk::Depth::Quick, |_| {
+                (ImportVerdict::Accept, None)
+            });
         assert!(verdict.is_accept());
         assert!(measurement.is_none());
     }
@@ -787,17 +942,19 @@ mod tests {
         let dest = dir.path().join("destination.mkv");
         std::fs::write(&src, b"video").unwrap();
         std::fs::write(&dest, b"video").unwrap();
-        let ctx = dummy_ctx(&src, &dest, 5, &parsed, &[]);
-        let (verdict, measurement) = run_checks_with_measurement(&ctx, |_| {
-            (ImportVerdict::Accept, Some((123, "device:fixture".into())))
-        });
-        assert!(matches!(
+        let rows = [cataloged(&dest)];
+        let ctx = dummy_ctx(&src, &dest, 5, &parsed, &rows);
+        let (verdict, measurement) =
+            run_checks_with_measurement(&ctx, crate::disk::Depth::Quick, |_| {
+                (ImportVerdict::Accept, Some((123, "device:fixture".into())))
+            });
+        assert_matches!(
             verdict,
             ImportVerdict::Reject {
                 code: ImportCheckCode::DuplicateFile,
                 ..
             }
-        ));
+        );
         assert_eq!(measurement, Some((123, "device:fixture".into())));
         assert_eq!(std::fs::read(&dest).unwrap(), b"video");
     }
@@ -806,31 +963,31 @@ mod tests {
     fn disk_space_rejects_one_byte_below_requirement() {
         let source_size = 1_000_000;
         let available = source_size + DISK_SPACE_RESERVE_BYTES - 1;
-        assert!(matches!(
+        assert_matches!(
             disk_space_verdict(available, source_size),
             ImportVerdict::Reject {
                 code: ImportCheckCode::InsufficientDiskSpace,
                 ..
             }
-        ));
+        );
     }
 
     #[test]
     fn disk_space_requirement_does_not_overflow_for_large_sources() {
-        assert!(matches!(
+        assert_matches!(
             disk_space_verdict(u64::MAX - 1, u64::MAX),
             ImportVerdict::Reject {
                 code: ImportCheckCode::InsufficientDiskSpace,
                 ..
             }
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             disk_space_verdict(u64::MAX, u64::MAX),
             ImportVerdict::Reject {
                 code: ImportCheckCode::InsufficientDiskSpace,
                 ..
             }
-        ));
+        );
     }
 
     #[test]
@@ -874,6 +1031,7 @@ mod tests {
         std::fs::write(&sample, b"emberfall bytes").unwrap();
         std::fs::write(&text, b"ashgrove").unwrap();
         let parsed = parse_release_metadata("Emberfall.S01E01.1080p");
+        let rows = [cataloged(&duplicate), cataloged(&different)];
         for (src, dest) in [
             (&source, &duplicate),
             (&source, &different),
@@ -881,14 +1039,14 @@ mod tests {
             (&sample, &missing),
             (&text, &missing),
         ] {
-            let ctx = dummy_ctx(src, dest, 15, &parsed, &[]);
+            let ctx = dummy_ctx(src, dest, 15, &parsed, &rows);
             // Free space moves between calls; compare the verdict and volume.
             let observed = |(verdict, measured): (ImportVerdict, Option<(u64, String)>)| {
                 (verdict, measured.map(|(_, volume)| volume))
             };
             assert_eq!(
-                observed(run_observed_checks_off_runtime(&ctx).await),
-                observed(run_observed_checks(&ctx)),
+                observed(run_observed_checks_off_runtime(&ctx, crate::disk::Depth::Quick).await),
+                observed(run_observed_checks(&ctx, crate::disk::Depth::Quick)),
                 "{} -> {}",
                 src.display(),
                 dest.display()

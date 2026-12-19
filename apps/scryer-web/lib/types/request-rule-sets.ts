@@ -41,6 +41,9 @@ export type RequestDeclaredActions = {
   monitorSeasons: number[];
   requiredAudioLanguages: string[];
   preferredAudioLanguages: string[];
+  /// Names of the added quality profiles `disable_quality_profiles` can
+  /// switch off.
+  disabledQualityProfiles: string[];
   addTags: string[];
   notifications: string[];
 };
@@ -65,6 +68,9 @@ export type RequestShaping = {
   monitorSeasons: RequestShapedValue<number[]> | null;
   requiredAudioLanguages: RequestShapedValue<string[]> | null;
   preferredAudioLanguages: RequestShapedValue<string[]> | null;
+  /// Names of the added quality profiles the created title starts with
+  /// switched off. Not selected on the requester's pre-flight.
+  disabledQualityProfiles?: RequestShapedValue<string[]> | null;
   /// Not selected on the requester's pre-flight.
   notifications?: RequestShapedValue<string>[];
   conflicts: RequestActionHead[];

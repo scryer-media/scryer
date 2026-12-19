@@ -21,9 +21,9 @@ use scryer_application::{
 use super::{
     catalog_view_update_from_input, dashboard_layout_from_input, from_api_key,
     from_oauth_client_registration, from_plugin_auto_update_settings, from_recycle_bin_settings,
-    from_title_tag_definition, from_title_tag_rewrite_counts, from_ui_settings,
-    from_verification_settings, into_oauth_client_kind, to_app_ui_dashboard_breakpoint,
-    to_verification_depth, ui_settings_update_from_input,
+    from_saved_filter, from_title_tag_definition, from_title_tag_rewrite_counts, from_ui_settings,
+    from_verification_settings, into_oauth_client_kind, to_app_saved_filter_scope,
+    to_app_ui_dashboard_breakpoint, to_verification_depth, ui_settings_update_from_input,
 };
 use scryer_interface_core::{
     AuthlessDefaultSession, LoginAttemptPrincipal, LoginErrorClassification,
@@ -124,6 +124,7 @@ fn from_general_settings(settings: scryer_application::GeneralSettings) -> Gener
             .collect(),
         personalized_discovery_enabled: settings.personalized_discovery_enabled,
         srrdb_filename_recovery_enabled: settings.srrdb_filename_recovery_enabled,
+        thediscdb_lookup_enabled: settings.thediscdb_lookup_enabled,
         keep_history_forever: settings.keep_history_forever,
         history_retention_days: settings.history_retention_days,
         image_cache_max_size_mb: settings.image_cache_max_size_mb,
@@ -133,6 +134,7 @@ fn from_general_settings(settings: scryer_application::GeneralSettings) -> Gener
         effective_image_cache_max_size_mb: settings.effective_image_cache_max_size_mb,
         image_cache_max_size_env_override_active: settings.image_cache_max_size_env_override_active,
         plugin_http_ca_bundle_pem: settings.plugin_http_ca_bundle_pem,
+        metadata_language: settings.metadata_language,
         plugin_http_trusted_certificates: settings
             .plugin_http_trusted_certificates
             .into_iter()
@@ -290,6 +292,7 @@ fn media_server_draft(input: CreateMediaServerConnectionInput) -> MediaServerCon
         emby_connect_username_or_email: input.emby_connect_username_or_email,
         emby_connect_password: input.emby_connect_password,
         emby_connect_server_id: input.emby_connect_server_id,
+        silo_api_url: input.silo_api_url,
         path_mappings: media_server_path_mappings(input.path_mappings),
     }
 }
@@ -325,6 +328,7 @@ fn media_server_patch(input: UpdateMediaServerConnectionInput) -> MediaServerCon
         emby_connect_username_or_email: input.emby_connect_username_or_email,
         emby_connect_password: input.emby_connect_password,
         emby_connect_server_id: input.emby_connect_server_id,
+        silo_api_url: input.silo_api_url,
         path_mappings: input
             .path_mappings
             .map(|mappings| media_server_path_mappings(Some(mappings))),
@@ -763,9 +767,7 @@ fn quality_profile_from_input(
             video_codec_blocklist,
             audio_codec_allowlist,
             audio_codec_blocklist,
-            atmos_preferred: existing
-                .map(|profile| profile.criteria.atmos_preferred)
-                .unwrap_or(false),
+            atmos_preferred: existing.map_or_default(|profile| profile.criteria.atmos_preferred),
             dolby_vision_allowed: criteria.dolby_vision_allowed,
             detected_hdr_allowed: criteria.detected_hdr_allowed,
             prefer_remux: criteria.prefer_remux,
@@ -798,8 +800,7 @@ fn quality_profile_from_input(
                 }),
             // Settled below from the input, else kept from the stored profile.
             decision_pipeline: existing
-                .map(|profile| profile.criteria.decision_pipeline)
-                .unwrap_or_default(),
+                .map_or_default(|profile| profile.criteria.decision_pipeline),
             facet_persona_overrides: std::collections::HashMap::new(),
         },
     });
@@ -904,7 +905,7 @@ impl SettingsMutations {
         &self,
         ctx: &Context<'_>,
         #[graphql(
-            desc = "Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, hidden_facets, language or table_columns keeps its current value."
+            desc = "Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value."
         )]
         input: SetMyUiSettingsInput,
     ) -> GqlResult<UiSettingsPayload> {
@@ -987,6 +988,93 @@ impl SettingsMutations {
             .await
             .map_err(to_gql_error)?;
         Ok(from_ui_settings(settings))
+    }
+
+    /// Saves a named filter for the authenticated user.
+    async fn create_my_saved_filter(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Filter to save.")] input: CreateSavedFilterInput,
+    ) -> GqlResult<SavedFilterPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let filter = app
+            .create_my_saved_filter(
+                &actor,
+                scryer_application::SavedFilterDraft {
+                    scope: to_app_saved_filter_scope(input.scope),
+                    name: input.name,
+                    conditions: input.conditions.0,
+                    view: input.view.map(|view| view.0),
+                    is_default: input.is_default.unwrap_or(false),
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_saved_filter(filter))
+    }
+
+    /// Renames one of the authenticated user's saved filters or replaces its conditions or view.
+    async fn update_my_saved_filter(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Changes to apply; omitted fields keep their saved values.")]
+        input: UpdateSavedFilterInput,
+    ) -> GqlResult<SavedFilterPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let view = match input.view {
+            MaybeUndefined::Undefined => None,
+            MaybeUndefined::Null => Some(None),
+            MaybeUndefined::Value(view) => Some(Some(view.0)),
+        };
+        let filter = app
+            .update_my_saved_filter(
+                &actor,
+                input.id.as_str(),
+                scryer_application::SavedFilterUpdate {
+                    name: input.name,
+                    conditions: input.conditions.map(|conditions| conditions.0),
+                    view,
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_saved_filter(filter))
+    }
+
+    /// Deletes one of the authenticated user's saved filters.
+    async fn delete_my_saved_filter(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Identifier of the saved filter.")] id: ID,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.delete_my_saved_filter(&actor, id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
+    }
+
+    /// Chooses the saved filter a page opens with, or clears it, and returns every saved filter. The filter may be one saved on any page.
+    async fn set_my_default_saved_filter(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Scope and saved filter; a null id clears the default.")]
+        input: SetDefaultSavedFilterInput,
+    ) -> GqlResult<Vec<SavedFilterPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let scope = to_app_saved_filter_scope(input.scope);
+        app.set_my_default_saved_filter(&actor, scope, input.id.as_ref().map(|id| id.as_str()))
+            .await
+            .map_err(to_gql_error)?;
+        let filters = app
+            .list_my_saved_filters(&actor, None)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(filters.into_iter().map(from_saved_filter).collect())
     }
 
     /// Saves subtitle preferences after checking the catalog-settings permission.
@@ -1115,6 +1203,7 @@ impl SettingsMutations {
                     }),
                     personalized_discovery_enabled: input.personalized_discovery_enabled,
                     srrdb_filename_recovery_enabled: input.srrdb_filename_recovery_enabled,
+                    thediscdb_lookup_enabled: input.thediscdb_lookup_enabled,
                     keep_history_forever: input.keep_history_forever,
                     history_retention_days: input.history_retention_days,
                     image_cache_max_size_mb: input.image_cache_max_size_mb,
@@ -1166,6 +1255,22 @@ impl SettingsMutations {
                         MaybeUndefined::Value(path) => Some(Some(path)),
                     },
                     retention_days: input.retention_days.map(i64::from),
+                    free_space: input.free_space.map(|free_space| {
+                        scryer_application::RecycleBinFreeSpaceClearing {
+                            enabled: free_space.enabled,
+                            unit: match free_space.unit {
+                                RecycleBinFreeSpaceUnitValue::Percent => {
+                                    scryer_application::RecycleBinFreeSpaceUnit::Percent
+                                }
+                                RecycleBinFreeSpaceUnitValue::Gigabytes => {
+                                    scryer_application::RecycleBinFreeSpaceUnit::Gigabytes
+                                }
+                            },
+                            // A negative value is out of range for either
+                            // unit; zero is refused the same way.
+                            value: u32::try_from(free_space.value).unwrap_or(0),
+                        }
+                    }),
                 },
             )
             .await
@@ -1640,8 +1745,7 @@ impl SettingsMutations {
                 .map_err(to_gql_error)?
                 .into_iter()
                 .find(|profile| profile.id.trim() == profile_id.trim())
-                .map(|profile| profile.library_ids)
-                .unwrap_or_default(),
+                .map_or_default(|profile| profile.library_ids),
         };
         let profile = app
             .upsert_delay_profile(
@@ -2887,6 +2991,7 @@ impl SettingsMutations {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn pack_threshold_input(criteria: serde_json::Value) -> QualityProfileInput {
         use async_graphql::InputType;
@@ -3119,10 +3224,10 @@ mod tests {
     fn media_server_login_requires_effective_form_login() {
         let error = ensure_media_server_login_allowed(Some(true), false).unwrap_err();
 
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::ValidationRefused { message, .. } if message == MEDIA_SERVER_LOGIN_REQUIRES_FORM_LOGIN
-        ));
+        );
     }
 
     #[test]

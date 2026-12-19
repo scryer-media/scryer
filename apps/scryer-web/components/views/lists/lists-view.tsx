@@ -1,7 +1,9 @@
 import * as React from "react";
+import { PageHeader } from "@/components/common/page-header";
 import { ListPlus, Puzzle, RefreshCw } from "lucide-react";
 
 import { LoadingMark } from "@/components/common/loading-mark";
+import { PageTabStrip } from "@/components/common/page-tab-strip";
 import { UnderlineFilterButton } from "@/components/common/underline-filter-button";
 import type { ListsSection } from "@/components/root/types";
 import { Badge } from "@/components/ui/badge";
@@ -228,86 +230,80 @@ export function ListsView(props: ListsViewProps) {
       id="lists-view"
       className="scry-scroll flex min-h-0 flex-1 overflow-y-auto bg-transparent [scrollbar-gutter:stable]"
     >
-      <div className="w-full px-4 py-6 sm:px-6 lg:px-8">
+      <div className="w-full px-4 py-5 pb-[calc(env(safe-area-inset-bottom)+5rem)] sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
         <div
           ref={contentRef}
           className="mx-auto flex max-w-[1280px] flex-col gap-4"
         >
-          <div className="flex items-center gap-4">
-            <div className="flex h-11 w-11 flex-none items-center justify-center rounded-[13px] border border-[var(--scry-baccent)] bg-[rgba(var(--scry-accent-rgb),0.16)] text-[var(--scry-accent-text)]">
-              <ListPlus className="h-5 w-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h1 className="flex flex-wrap items-center gap-2.5 font-display text-[25px] font-bold leading-tight text-[var(--scry-ink)]">
-                {t("nav.lists")}
-                <Badge id="lists-beta" tone="warning" className="text-[11px]">
-                  {t("settings.pluginBeta")}
-                </Badge>
-              </h1>
-            </div>
-            {showPlugins ? (
-              <GutterPanelButton
-                panelId="lists-plugins-panel"
-                label={t("settings.plugins")}
-                icon={<Puzzle className="h-4 w-4" />}
-                open={pluginsPanel.open}
-                onOpenChange={pluginsPanel.setOpen}
+          <PageHeader
+            className="mb-2"
+            trail={[t("nav.group.automation")]}
+            icon={ListPlus}
+            title={t("nav.lists")}
+            badges={
+              <Badge id="lists-beta" tone="warning" className="text-[11px]">
+                {t("settings.pluginBeta")}
+              </Badge>
+            }
+            actions={
+              showPlugins ? (
+                <GutterPanelButton
+                  panelId="lists-plugins-panel"
+                  label={t("settings.plugins")}
+                  icon={<Puzzle className="h-4 w-4" />}
+                  open={pluginsPanel.open}
+                  onOpenChange={pluginsPanel.setOpen}
+                />
+              ) : undefined
+            }
+          />
+
+          <PageTabStrip ariaLabel={t("nav.lists")}>
+            <UnderlineFilterButton
+              id="lists-tab-public"
+              role="tab"
+              size="lg"
+              aria-selected={section === "public"}
+              selected={section === "public"}
+              label={t("lists.tab.public")}
+              count={tabCounts.public}
+              onClick={() => onSectionChange("public")}
+            />
+            <UnderlineFilterButton
+              id="lists-tab-personal"
+              role="tab"
+              size="lg"
+              aria-selected={section === "personal"}
+              selected={section === "personal"}
+              label={t("lists.tab.personal")}
+              count={tabCounts.personal}
+              onClick={() => onSectionChange("personal")}
+            />
+            {canManageLists ? (
+              <UnderlineFilterButton
+                id="lists-tab-exclusions"
+                role="tab"
+                size="lg"
+                aria-selected={section === "exclusions"}
+                selected={section === "exclusions"}
+                label={t("lists.tab.exclusions")}
+                count={tabCounts.exclusions}
+                onClick={() => onSectionChange("exclusions")}
               />
             ) : null}
-          </div>
-
-          <div className="flex flex-wrap items-end gap-3 border-b border-[var(--scry-border3)]">
-            <div
-              role="tablist"
-              aria-label={t("nav.lists")}
-              className="relative top-px flex min-h-12 flex-wrap gap-x-2"
-            >
+            {props.canManageProviderApps ? (
               <UnderlineFilterButton
-                id="lists-tab-public"
+                id="lists-tab-provider-apps"
                 role="tab"
                 size="lg"
-                aria-selected={section === "public"}
-                selected={section === "public"}
-                label={t("lists.tab.public")}
-                count={tabCounts.public}
-                onClick={() => onSectionChange("public")}
+                aria-selected={section === "providerApps"}
+                selected={section === "providerApps"}
+                label={t("lists.providerApps.heading")}
+                badge={t("label.advanced")}
+                onClick={() => onSectionChange("providerApps")}
               />
-              <UnderlineFilterButton
-                id="lists-tab-personal"
-                role="tab"
-                size="lg"
-                aria-selected={section === "personal"}
-                selected={section === "personal"}
-                label={t("lists.tab.personal")}
-                count={tabCounts.personal}
-                onClick={() => onSectionChange("personal")}
-              />
-              {canManageLists ? (
-                <UnderlineFilterButton
-                  id="lists-tab-exclusions"
-                  role="tab"
-                  size="lg"
-                  aria-selected={section === "exclusions"}
-                  selected={section === "exclusions"}
-                  label={t("lists.tab.exclusions")}
-                  count={tabCounts.exclusions}
-                  onClick={() => onSectionChange("exclusions")}
-                />
-              ) : null}
-              {props.canManageProviderApps ? (
-                <UnderlineFilterButton
-                  id="lists-tab-provider-apps"
-                  role="tab"
-                  size="lg"
-                  aria-selected={section === "providerApps"}
-                  selected={section === "providerApps"}
-                  label={t("lists.providerApps.heading")}
-                  badge={t("label.advanced")}
-                  onClick={() => onSectionChange("providerApps")}
-                />
-              ) : null}
-            </div>
-          </div>
+            ) : null}
+          </PageTabStrip>
 
           {section === "providerApps" && props.canManageProviderApps ? (
             <ProviderAppsPanel />

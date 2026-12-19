@@ -4,7 +4,6 @@ import * as React from "react";
 import { useClient, type CombinedError } from "urql";
 
 import { RequestsView } from "@/components/views/requests-view";
-import { MediaIssueReview } from "@/components/views/media-issue-review";
 import {
   approveMediaRequestMutation,
   cancelMyMediaRequestMutation,
@@ -42,6 +41,7 @@ import {
 import { normalizeLibraryFilterSelection } from "@/lib/utils/library-filter";
 import {
   requesterFilterOptions,
+  type RequestQueueType,
   type RequesterFilterOption,
 } from "@/lib/utils/media-request-filters";
 import {
@@ -78,6 +78,9 @@ type ApproveRequestValues = {
     requiredAudioLanguages?: string[] | null;
     preferredAudioLanguages?: string[] | null;
   };
+  /// Keys of the library's added quality profiles the created title starts
+  /// with switched off. Left out, the request's rules decide.
+  disabledQualityProfileKeys?: string[];
 };
 
 /// A manager-queue row may stand for several overlapping requests of one
@@ -245,6 +248,7 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
   const [statusFilter, setStatusFilter] = React.useState<RequestStatusFilter>(
     canManageAnyTitle ? "PENDING" : "all",
   );
+  const [queueType, setQueueType] = React.useState<RequestQueueType>("all");
   const [adminLibraries, setAdminLibraries] = React.useState<LibraryRecord[]>(
     [],
   );
@@ -314,6 +318,7 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
   React.useEffect(() => {
     setMode(canManageAnyTitle ? "admin" : "mine");
     setStatusFilter(canManageAnyTitle ? "PENDING" : "all");
+    setQueueType("all");
     setAdminLibraries([]);
     setRequesterLibraries([]);
     adminLibrariesRef.current = [];
@@ -645,6 +650,11 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
               /// Spread, not defaulted: an omitted field grants what the
               /// requester asked, and `null` inherits the library's.
               ...values.audioLanguages,
+              /// Sent only once the approver's switches loaded, an empty
+              /// list included; `null` applies what the request's rules
+              /// chose.
+              disabledQualityProfileKeys:
+                values.disabledQualityProfileKeys ?? null,
             },
           })
           .toPromise();
@@ -939,11 +949,12 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
       mode={mode}
       canShowAdminMode={canShowAdminMode}
       canShowRequesterMode={canShowRequesterMode}
-      mediaIssueReview={
-        canManageAnyTitle && canShowAdminMode && mode === "admin" ? (
-          <MediaIssueReview key={librariesKey} libraries={adminLibraries} />
-        ) : undefined
+      canReviewMediaIssues={
+        canManageAnyTitle && canShowAdminMode && mode === "admin"
       }
+      reportContextKey={librariesKey}
+      queueType={queueType}
+      onQueueTypeChange={setQueueType}
       onModeChange={changeMode}
       statusFilter={statusFilter}
       onStatusFilterChange={setStatusFilter}

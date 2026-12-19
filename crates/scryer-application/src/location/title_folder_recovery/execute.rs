@@ -281,6 +281,7 @@ impl AppUseCase {
                 operation_id,
                 1,
                 super::super::operations::LocationJobRunActor::Resumed(None),
+                false,
             )
             .await?;
         self.point_location_operation_at_job_run(operation_id, &job)
@@ -437,7 +438,7 @@ impl TitleAdmissionCheck for RecoveryExecution<'_> {
             if let Some(expected) = &file.source_version {
                 let path = stored_path_to_path_buf(&file.media.file_path);
                 inspect_path(&path, false).await?;
-                if recovery_file_version(&path).await? != *expected {
+                if !recovery_file_holds(&path, expected).await? {
                     return Ok(TitleAdmission::Stale(
                         "Source changed; originals preserved".into(),
                     ));
@@ -480,7 +481,9 @@ impl TitleFileMover for RecoveryExecution<'_> {
         inspect_path(destination, true).await?;
         if file.source_version.is_some() {
             inspect_path(source, false).await?;
-            if Some(recovery_file_version(source).await?) != file.source_version {
+            if !recovery_file_holds(source, file.source_version.as_deref().unwrap_or_default())
+                .await?
+            {
                 return Err(fail(
                     crate::error_reasons::location::RECOVERY_SOURCE_CHANGED,
                     "Source changed before copying",
@@ -687,7 +690,7 @@ async fn name_and_size_prove_file(file: &RecoveryFile) -> AppResult<()> {
         .await
         .map_err(unreadable)?
         .is_len(file.media.size_bytes.max(0) as u64);
-    if !named || !sized || recovery_file_version(&destination).await? != before {
+    if !named || !sized || !recovery_file_holds(&destination, &before).await? {
         return Err(fail(
             crate::error_reasons::location::RECOVERY_DESTINATION_CONTENT_MISMATCH,
             "Destination no longer has the missing source's name and size; files preserved",
@@ -708,7 +711,7 @@ async fn quick_prove_file(file: &RecoveryFile, version: &str) -> AppResult<()> {
             "Recovery requires an independent destination copy, not a hardlink",
         ));
     }
-    if recovery_file_version(&source).await? != version {
+    if !recovery_file_holds(&source, version).await? {
         return Err(fail(
             crate::error_reasons::location::RECOVERY_SOURCE_CHANGED,
             "Source changed during recovery",
@@ -721,7 +724,7 @@ async fn quick_prove_file(file: &RecoveryFile, version: &str) -> AppResult<()> {
             crate::disk::Depth::Quick,
         )
         .await;
-    if recovery_file_version(&source).await? != version {
+    if !recovery_file_holds(&source, version).await? {
         return Err(fail(
             crate::error_reasons::location::RECOVERY_SOURCE_CHANGED,
             "Source changed while verifying",
@@ -739,7 +742,7 @@ async fn quick_prove_file(file: &RecoveryFile, version: &str) -> AppResult<()> {
         .await
         .map_err(unreadable)?
         .is_len(file.media.size_bytes.max(0) as u64);
-    if !same || !sized || recovery_file_version(&destination).await? != dest_before {
+    if !same || !sized || !recovery_file_holds(&destination, &dest_before).await? {
         return Err(fail(
             crate::error_reasons::location::RECOVERY_DESTINATION_CONTENT_MISMATCH,
             "Destination content does not match; both files preserved",
@@ -766,14 +769,14 @@ async fn full_prove_file(
                 "Recovery requires an independent destination copy, not a hardlink",
             ));
         }
-        if recovery_file_version(&source).await? != *version {
+        if !recovery_file_holds(&source, version).await? {
             return Err(fail(
                 crate::error_reasons::location::RECOVERY_SOURCE_CHANGED,
                 "Source changed during recovery",
             ));
         }
         let hashes = hash_existing_file_with_progress(&source, progress).await?;
-        if recovery_file_version(&source).await? != *version {
+        if !recovery_file_holds(&source, version).await? {
             return Err(fail(
                 crate::error_reasons::location::RECOVERY_SOURCE_CHANGED,
                 "Source changed while verifying",
@@ -790,7 +793,7 @@ async fn full_prove_file(
     };
     if destination_hash.full_blake3 != expected
         || destination_hash.size_bytes != file.media.size_bytes.max(0) as u64
-        || recovery_file_version(&destination).await? != dest_before
+        || !recovery_file_holds(&destination, &dest_before).await?
     {
         return Err(fail(
             crate::error_reasons::location::RECOVERY_DESTINATION_CONTENT_MISMATCH,

@@ -6,19 +6,22 @@
 //! Grammar, per whitespace-separated field (minute, hour, day of month,
 //! month, day of week):
 //! - `*`, a number, a range `a-b`, a stepped range `a-b/n` or `*/n`, and
-//!   comma-separated lists of those. A bare `a/n` or `/n` is refused.
-//! - Month and weekday names (`JAN`..`DEC`, `SUN`..`SAT`), in any case.
+//!   comma-separated lists of those. A bare `a/n` or `/n` is refused, and so
+//!   is an empty list entry (`1,`, `1,,2`).
+//! - Month and weekday names (`JAN`..`DEC`, `SUN`..`SAT`), in any case. A
+//!   name has to stand alone: `SUN6`, `JANFEB` and `*/FRI` are refused.
 //!   Weekdays count from Sunday as 0; 7 is also Sunday.
 //! - `?` in the day fields reads as `*`.
 //! - Day of month: `L` (last day), `LW` (last weekday), `nW` (weekday
-//!   closest to day n, never leaving the month).
+//!   closest to day n, never leaving the month). `W` ends its entry.
 //! - Day of week: `d#n` (nth such weekday of the month), `dL` or `d#L` (last
 //!   such weekday), and a leading `+` to require both day fields to match.
-//! - `@yearly`, `@annually`, `@monthly`, `@weekly`, `@daily`, `@hourly`.
+//! - `@yearly`, `@annually`, `@monthly`, `@weekly`, `@daily`, `@midnight`,
+//!   `@hourly`. `@reboot` is refused.
 //!
 //! When both day fields are restricted a day matches if either does, unless
-//! the day-of-week field starts with `+`. A day field written as exactly `*`
-//! is ignored.
+//! the day-of-week field starts with `+`. A day field whose first list entry
+//! is `*` is ignored.
 //!
 //! The search walks the wall clock of the given time zone. An expression
 //! whose minute and hour are each one plain value is a fixed-time job: it
@@ -26,7 +29,8 @@
 //! the first real instant after a gap that swallows it if the date still matches. Any other expression
 //! fires on both instants of a repeated time and skips times inside a gap.
 
-// The parser and the search are ported from croner 4.0.3
+// The parser and the search are ported from croner 4.0.3, with the grammar
+// fixes of croner 5.1.0
 // (https://github.com/hexagon/croner-rust), which is distributed under the
 // following licence:
 //
@@ -224,6 +228,16 @@ impl Field {
         for part in field.split(',') {
             let part = part.trim();
             if part.is_empty() {
+                // Like `1,`, `,1`, `1,,2`, or an empty day-of-week after `+`.
+                return Err(component_error("Empty field or list entry."));
+            }
+
+            // A wildcard can also be one entry of a list, like `*,5`.
+            if part == "*" {
+                self.from_wildcard = true;
+                for value in self.min..=self.max {
+                    self.set_bit(value, ALL_BIT)?;
+                }
                 continue;
             }
 
@@ -293,8 +307,15 @@ impl Field {
             return self.parse_number(part);
         };
         let day = &part[..position];
+        // `W` ends the entry, so `15W5` is not read as `15W`.
+        if position + 1 != part.len() {
+            return Err(component_error(
+                "W has to be the last character, like 15W or LW.",
+            ));
+        }
+        // As a field-wide feature, the closest-weekday flag means "last
+        // weekday". It is kept apart from `L`, so `L,LW` keeps both meanings.
         if day == "L" {
-            self.enable_feature(LAST_BIT)?;
             self.enable_feature(CLOSEST_WEEKDAY_BIT)?;
             return Ok(());
         }
@@ -415,9 +436,9 @@ pub(crate) struct CronExpression {
     days: Field,
     months: Field,
     days_of_week: Field,
-    /// The day-of-month field is exactly `*`.
+    /// The day-of-month field's first list entry is `*`.
     star_dom: bool,
-    /// The day-of-week field is exactly `*`.
+    /// The day-of-week field's first list entry is `*`.
     star_dow: bool,
     /// Both day fields must match, from a `+` before the day-of-week field.
     dom_and_dow: bool,
@@ -430,24 +451,36 @@ impl CronExpression {
         if pattern.is_empty() {
             return Err(CronError::EmptyPattern);
         }
+        if pattern == "@REBOOT" {
+            return Err(CronError::InvalidPattern(
+                "@reboot is not supported: it is an event, not a time. Run the job at application startup instead.".to_string(),
+            ));
+        }
         if pattern.contains('@') {
             pattern = expand_nickname(&pattern).to_string();
         }
-        let parts: Vec<&str> = pattern.split_whitespace().collect();
-        let [minute, hour, day, month, day_of_week] = parts[..] else {
+        let mut fields: Vec<String> = pattern.split_whitespace().map(str::to_string).collect();
+        // Names are replaced before the field count is checked, in the fields
+        // a five-, six- or seven-field pattern gives the month and weekday.
+        let (month_index, weekday_index) = match fields.len() {
+            5 => (Some(3), Some(4)),
+            6 | 7 => (Some(4), Some(5)),
+            _ => (None, None),
+        };
+        if let Some(index) = month_index {
+            fields[index] = replace_month_names(&fields[index])?;
+        }
+        if let Some(index) = weekday_index {
+            fields[index] = replace_weekday_names(&fields[index])?;
+        }
+        let [minute, hour, day, month, day_of_week] = &fields[..] else {
             return Err(CronError::InvalidPattern(
                 "Pattern must have 5 fields when seconds are disallowed.".to_string(),
             ));
         };
-        let mut month = month.to_string();
-        for (name, value) in MONTH_NAMES {
-            month = month.replace(name, value);
-        }
+        let (minute, hour, month) = (minute.as_str(), hour.as_str(), month.clone());
         let day = day.replace('?', "*");
-        let mut day_of_week = day_of_week.replace('?', "*").replace("SUN-SUN", "0-0");
-        for (name, value) in WEEKDAY_NAMES {
-            day_of_week = day_of_week.replace(name, value);
-        }
+        let mut day_of_week = day_of_week.replace('?', "*");
         let dom_and_dow = day_of_week.starts_with('+');
         if dom_and_dow {
             day_of_week.remove(0);
@@ -486,8 +519,8 @@ impl CronExpression {
             seconds,
             minutes,
             hours,
-            star_dom: day == "*",
-            star_dow: day_of_week == "*",
+            star_dom: first_entry_is_star(&day),
+            star_dow: first_entry_is_star(&day_of_week),
             days,
             months,
             days_of_week,
@@ -543,20 +576,18 @@ impl CronExpression {
         let weekday = date.weekday().num_days_from_sunday();
 
         let mut dom_matches = self.days.has(day, ALL_BIT);
-        let last = self.days.is_feature_enabled(LAST_BIT);
-        let closest_weekday = self.days.is_feature_enabled(CLOSEST_WEEKDAY_BIT);
-        if !dom_matches && last {
-            dom_matches = if closest_weekday {
-                // "LW": the last Monday-to-Friday day of the month.
-                let last_weekday = match shift_weekday(weekday, month_length - day) {
-                    6 => month_length - 1,
-                    0 => month_length - 2,
-                    _ => month_length,
-                };
-                day == last_weekday
-            } else {
-                day == month_length
+        if !dom_matches && self.days.is_feature_enabled(CLOSEST_WEEKDAY_BIT) {
+            // "LW": the last Monday-to-Friday day of the month.
+            let last_weekday = match shift_weekday(weekday, month_length - day) {
+                6 => month_length - 1,
+                0 => month_length - 2,
+                _ => month_length,
             };
+            dom_matches = day == last_weekday;
+        }
+        if !dom_matches && self.days.is_feature_enabled(LAST_BIT) {
+            // "L": the last day of the month.
+            dom_matches = day == month_length;
         }
         if !dom_matches {
             dom_matches = self.closest_weekday_matches(month_length, day, weekday);
@@ -902,32 +933,93 @@ fn days_in_month(year: i32, month: u32) -> u32 {
     }
 }
 
-/// `-SUN` comes first so a range ending on Sunday reads as `-7`.
-const WEEKDAY_NAMES: [(&str, &str); 8] = [
-    ("-SUN", "-7"),
-    ("SUN", "0"),
-    ("MON", "1"),
-    ("TUE", "2"),
-    ("WED", "3"),
-    ("THU", "4"),
-    ("FRI", "5"),
-    ("SAT", "6"),
+const WEEKDAY_NAMES: [&str; 7] = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+const WEEKDAY_VALUES: [&str; 7] = ["0", "1", "2", "3", "4", "5", "6"];
+
+const MONTH_NAMES: [&str; 12] = [
+    "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+];
+const MONTH_VALUES: [&str; 12] = [
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12",
 ];
 
-const MONTH_NAMES: [(&str, &str); 12] = [
-    ("JAN", "1"),
-    ("FEB", "2"),
-    ("MAR", "3"),
-    ("APR", "4"),
-    ("MAY", "5"),
-    ("JUN", "6"),
-    ("JUL", "7"),
-    ("AUG", "8"),
-    ("SEP", "9"),
-    ("OCT", "10"),
-    ("NOV", "11"),
-    ("DEC", "12"),
-];
+/// The weekday field with its names replaced by numbers. `-SUN` ends a range,
+/// so it reads as 7 to make ranges like `SAT-SUN` work; `SUN-SUN` stays
+/// Sunday only.
+fn replace_weekday_names(field: &str) -> Result<String, CronError> {
+    let bytes = field.as_bytes();
+    replace_names(field, "day-of-week", &WEEKDAY_NAMES, |index, start| {
+        if index == 0
+            && start > 0
+            && bytes[start - 1] == b'-'
+            && !(start >= 4 && &bytes[start - 4..start - 1] == b"SUN")
+        {
+            "7"
+        } else {
+            WEEKDAY_VALUES[index]
+        }
+    })
+}
+
+/// The month field with its names replaced by numbers.
+fn replace_month_names(field: &str) -> Result<String, CronError> {
+    replace_names(field, "month", &MONTH_NAMES, |index, _| MONTH_VALUES[index])
+}
+
+/// `field` with every name in `names` replaced by `value(index, start)`. A
+/// name has to stand alone: one that follows a letter, digit, `/` or `#`, or
+/// is followed by a digit or a letter other than `L`, is refused, so `SUN6`
+/// or `JANFEB` is never read as a number.
+fn replace_names<'a>(
+    field: &str,
+    kind: &str,
+    names: &[&str],
+    value: impl Fn(usize, usize) -> &'a str,
+) -> Result<String, CronError> {
+    let bytes = field.as_bytes();
+    let mut out = String::with_capacity(field.len());
+    let mut position = 0;
+    while position < bytes.len() {
+        let found = bytes
+            .get(position..position + 3)
+            .and_then(|word| names.iter().position(|name| name.as_bytes() == word));
+        let Some(index) = found else {
+            let ch = field[position..].chars().next().unwrap_or_default();
+            out.push(ch);
+            position += ch.len_utf8().max(1);
+            continue;
+        };
+        let alone_before = position == 0 || {
+            let before = bytes[position - 1];
+            !(before.is_ascii_alphanumeric() || before == b'/' || before == b'#')
+        };
+        let alone_after = match bytes.get(position + 3) {
+            Some(&after) => {
+                !(after.is_ascii_digit() || (after.is_ascii_alphabetic() && after != b'L'))
+            }
+            None => true,
+        };
+        if !alone_before || !alone_after {
+            return Err(CronError::IllegalCharacters(format!(
+                "The {kind} name '{}' in part '{field}' has to stand alone: \
+                 it can not be joined to a letter, digit, '/' or '#'",
+                names[index]
+            )));
+        }
+        out.push_str(value(index, position));
+        position += 3;
+    }
+    Ok(out)
+}
+
+/// Whether a day field is unrestricted: its first list entry is `*`, so `*,1`
+/// is unrestricted but `1,*` is not.
+fn first_entry_is_star(field: &str) -> bool {
+    field
+        .split(',')
+        .next()
+        .is_some_and(|entry| entry.trim() == "*")
+}
 
 /// The five-field form of an `@nickname`, or the pattern unchanged.
 fn expand_nickname(pattern: &str) -> &str {
@@ -935,7 +1027,7 @@ fn expand_nickname(pattern: &str) -> &str {
         "@YEARLY" | "@ANNUALLY" => "0 0 1 1 *",
         "@MONTHLY" => "0 0 1 * *",
         "@WEEKLY" => "0 0 * * SUN",
-        "@DAILY" => "0 0 * * *",
+        "@DAILY" | "@MIDNIGHT" => "0 0 * * *",
         "@HOURLY" => "0 * * * *",
         other => other,
     }
@@ -1158,7 +1250,14 @@ mod tests {
         "0 0 1W,15W,LW * *",
         "0 0 L,15 * *",
         "0 0 15W,L * *",
-        "0 0 1W5 * *",
+        "0 0 L,LW * *",
+        "0 0 LW,L * *",
+        "0 12 *,1 * MON",
+        "0 12 1 * *,MON",
+        "0 12 1,* * MON",
+        "0 0 * * FRIL",
+        "0 0 * JAN,FEB sun-SUN",
+        "@midnight",
         "0 0 */10 * *",
         "0 0 1-7 * *",
         "0 0 10-20/3 * *",
@@ -1237,10 +1336,6 @@ mod tests {
         "0 9-17 * * MON-FRI",
         "*/5 9-17 * * 1-5",
         "0 0 1,15 * 3",
-        "0 0 ,1 * *",
-        "0 0 1,,15 * *",
-        "0 ,0 * * *",
-        "0, 0 * * *",
         "0 0 1 DEC *",
         "0 0 1 sep,OCT,nov *",
         "0 0 * JAN-MAR MON-WED",
@@ -1312,6 +1407,31 @@ mod tests {
         "** * * * *",
         "*,5 * * * *",
         "5,* * * * *",
+        "0 0 1W5 * *",
+        "0 0 15W5 * *",
+        "0 0 LW5 * *",
+        "0 0 ,1 * *",
+        "0 0 1,,15 * *",
+        "0 0 5, * *",
+        "0 ,0 * * *",
+        "0, 0 * * *",
+        "0 0 , * *",
+        "0 0 * * ,",
+        "0 0 * , *",
+        "0 0 * * +",
+        ", * * * *",
+        "* , * * *",
+        ", , * * *",
+        ",, 3 1 1 *",
+        "0 0 * * SUN6",
+        "0 0 * JANFEB *",
+        "0 0 * * */FRI",
+        "0 0 * * 5#FRI",
+        "0 0 * DEC1 *",
+        "0 0 * * MONTUE",
+        "0 0 * 1JAN *",
+        "0 0 * * SUN6 *",
+        "@reboot",
         "1.5 * * * *",
         "a * * * *",
         "L * * * *",
@@ -1389,15 +1509,8 @@ mod tests {
         "0 0 31 2,4,6,9,11 *",
         "0 0 31 4 *",
         "0 0 1 * +5#5",
-        "0 0 , * *",
-        "0 0 * * ,",
-        "0 0 * , *",
         "0 0 30 2 +1",
     ];
-
-    /// Accepted expressions whose minute or hour field selects nothing, so
-    /// the search steps an hour or a day at a time to the year limit.
-    const NEVER_BY_TIME: &[&str] = &[", * * * *", "* , * * *", ", , * * *", ",, 3 1 1 *"];
 
     #[test]
     fn corrected_schedule_boundaries() {
@@ -1501,7 +1614,7 @@ mod tests {
         for (index, expression) in NEVER.iter().enumerate() {
             let (ours, theirs) = assert_same_parse(expression)
                 .unwrap_or_else(|| panic!("{expression:?} should be accepted"));
-            let start = if index % 2 == 0 {
+            let start = if index.is_multiple_of(2) {
                 instant("2026-01-14T10:07:00Z").with_timezone(&Tz::UTC)
             } else {
                 instant("2026-11-01T05:30:00Z").with_timezone(&Tz::America__New_York)
@@ -1518,22 +1631,6 @@ mod tests {
                 Err(CronError::TimeSearchLimitExceeded.to_string()),
                 "{expression:?}"
             );
-        }
-        // These step through every hour or day to the limit, so they start
-        // close to it.
-        for expression in NEVER_BY_TIME {
-            let (ours, theirs) = assert_same_parse(expression)
-                .unwrap_or_else(|| panic!("{expression:?} should be accepted"));
-            for tz in [Tz::UTC, Tz::Europe__Paris] {
-                assert_same_occurrences(
-                    expression,
-                    &ours,
-                    &theirs,
-                    tz,
-                    instant("4999-03-01T00:00:00Z"),
-                    1,
-                );
-            }
         }
     }
 

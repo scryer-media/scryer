@@ -9,6 +9,8 @@ export const DELETE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   DELETE_TYPED_CONFIRMATION_REQUIRED: "titleDelete.refusal.confirmation",
   DELETE_ROOT_UNAVAILABLE: "titleDelete.refusal.unavailable",
   DELETE_PATH_OUTSIDE_ROOTS: "titleDelete.refusal.outsideRoots",
+  DELETE_RECYCLE_BIN_CHANGED: "titleDelete.refusal.recycleBinChanged",
+  DELETE_RECYCLE_BIN_DISABLED: "titleDelete.refusal.recycleBinDisabled",
 };
 
 export function deleteErrorMessage(

@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn graphql_indexers_empty() {
@@ -78,11 +79,9 @@ async fn graphql_runtime_browse_and_download_client_permissions() {
     )
     .await;
     assert_no_errors(&runtime_body);
-    assert!(
-        matches!(
-            runtime_body["data"]["runtimeInfo"]["runtimePathStyle"].as_str(),
-            Some("UNIX") | Some("WINDOWS")
-        ),
+    assert_matches!(
+        runtime_body["data"]["runtimeInfo"]["runtimePathStyle"].as_str(),
+        Some("UNIX") | Some("WINDOWS"),
         "runtimeInfo should be readable by authenticated non-admin users"
     );
 

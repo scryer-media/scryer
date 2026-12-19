@@ -82,14 +82,15 @@ export function graphPosterInViewport(
   );
 }
 
-// Stored poster heights, in pixels; `original` is whatever the source was.
+// Stored poster heights, in pixels.
 const GRAPH_POSTER_VARIANT_HEIGHTS: readonly [LocalPosterVariant, number][] = [
   ["w70", 102],
   ["w250", 367],
 ];
 
 /** The smallest stored variant that covers the poster's drawn height on the
- * device, allowing a slight upscale before stepping to the next one. */
+ * device, allowing a slight upscale before stepping to the next one; w250
+ * past that, the largest there is. */
 export function graphPosterVariant(
   size: number,
   pixelRatio: number,
@@ -97,7 +98,7 @@ export function graphPosterVariant(
   const height = size * 2 * (pixelRatio > 0 ? pixelRatio : 1);
   for (const [variant, stored] of GRAPH_POSTER_VARIANT_HEIGHTS)
     if (height <= stored * 1.25) return variant;
-  return "original";
+  return "w250";
 }
 
 // Variant addresses are resolved once per poster; parsing them on every frame
@@ -113,7 +114,6 @@ export function graphPosterVariantUrls(
     urls = {
       w70: selectPosterVariantUrl(url, "w70") ?? url,
       w250: selectPosterVariantUrl(url, "w250") ?? url,
-      original: selectPosterVariantUrl(url, "original") ?? url,
     };
     variantUrls.set(url, urls);
   }
@@ -129,12 +129,13 @@ export function graphPosterUrls(
 ): string[] {
   const variants = graphPosterVariantUrls(url);
   const urls = [variants[graphPosterVariant(size, pixelRatio)]];
-  for (const other of [variants.original, variants.w250, variants.w70])
+  for (const other of [variants.w250, variants.w70])
     if (!urls.includes(other)) urls.push(other);
   return urls;
 }
 
-/** Whether a poster URL names the full-size source image. */
+/** Whether a poster URL names a full-size image, as a stored title poster
+ * URL from before the smaller variants can. */
 export function isOriginalGraphPosterUrl(url: string): boolean {
   return /\/original(?:[?#]|$)/.test(url);
 }

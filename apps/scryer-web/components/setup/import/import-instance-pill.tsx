@@ -1,3 +1,4 @@
+import { publicAssetUrl } from "@/lib/runtime-config";
 import type { CSSProperties } from "react";
 
 import type { ImportInstanceKind } from "@/lib/hooks/use-external-import-setup";
@@ -38,13 +39,12 @@ const KIND_COLORS: Record<PillKind, KindColors> = {
   },
 };
 
-// Product logos live in public/ (served under import.meta.env.BASE_URL, which is
-// "./" in production builds). Sonarr/Radarr sit at the root; Prowlarr under
+// Product logos live in public/. Sonarr/Radarr sit at the root; Prowlarr under
 // media-sites/.
 const PRODUCT_LOGOS: Partial<Record<PillKind, string>> = {
-  SONARR: `${import.meta.env.BASE_URL}sonarr.svg`,
-  RADARR: `${import.meta.env.BASE_URL}radarr.svg`,
-  PROWLARR: `${import.meta.env.BASE_URL}media-sites/prowlarr.svg`,
+  SONARR: publicAssetUrl("sonarr.svg"),
+  RADARR: publicAssetUrl("radarr.svg"),
+  PROWLARR: publicAssetUrl("media-sites/prowlarr.svg"),
 };
 
 export function productLogoUrl(kind: PillKind): string | null {

@@ -1120,7 +1120,7 @@ pub(super) fn discovery_pool_median_base_rank(items: &[DiscoveryItemRecord]) -> 
     }
     ranks.sort_by(f64::total_cmp);
     let middle = ranks.len() / 2;
-    if ranks.len() % 2 == 0 {
+    if ranks.len().is_multiple_of(2) {
         Some((ranks[middle - 1] + ranks[middle]) / 2.0)
     } else {
         Some(ranks[middle])

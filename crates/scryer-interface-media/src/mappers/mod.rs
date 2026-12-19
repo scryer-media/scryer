@@ -3,13 +3,15 @@ use async_graphql::ID;
 use chrono::{DateTime, Utc};
 use scryer_application::stored_paths::stored_path_to_path_buf;
 use scryer_application::{
-    ActivityEvent, ActivityWindowCounts, AppUseCase, BackupInfo, CatalogDiscoveryGroup,
-    CatalogDiscoveryGroupKind, CatalogDiscoveryQuery, CatalogDiscoveryResult,
-    CatalogDiscoverySurface, DashboardActivityStats, DeletePreview, DiscoveryBrowseLabel,
-    DiscoveryBrowseLabelFamily, DiscoveryFacetRecord, DiscoveryHomeFilterOptions,
-    DiscoveryHomeFilters, DiscoveryHomeQuery, DiscoveryHomeResult, DiscoveryItemDetailQuery,
-    DiscoveryItemRecord, DiscoveryItemsQuery, DiscoveryItemsResult, DiscoverySectionItemsQuery,
+    ActivityEvent, ActivityWindowCounts, AppUseCase, BackupInfo, CapacityCaveat,
+    CatalogDiscoveryGroup, CatalogDiscoveryGroupKind, CatalogDiscoveryQuery,
+    CatalogDiscoveryResult, CatalogDiscoverySurface, DashboardActivityStats, DeletePreview,
+    DiscoveryBrowseLabel, DiscoveryBrowseLabelFamily, DiscoveryConditions, DiscoveryFacetRecord,
+    DiscoveryHomeFilterOptions, DiscoveryHomeFilters, DiscoveryHomeQuery, DiscoveryHomeResult,
+    DiscoveryItemDetailQuery, DiscoveryItemRecord, DiscoveryItemsQuery, DiscoveryItemsResult,
+    DiscoveryNumberCondition, DiscoveryNumberField, DiscoverySectionItemsQuery,
     DiscoverySectionResult, DiscoverySectionSort, DiscoverySyncStateRecord, DiscoverySyncStatus,
+    DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition, DiscoveryValueField,
     DownloadClientRoutingSettingsEntry, EpisodeMediaAvailability, EpisodeMediaAvailabilityState,
     FacetScoringPersonaSelection, IgnorePendingImportResult, ImageProxyKind,
     IndexerRoutingSettingsEntry, IndexerSearchResult, JobDefinition, JobRun, LibraryPathsSettings,
@@ -34,6 +36,7 @@ use scryer_rules;
 use serde_json::Value;
 
 mod acquisition;
+pub mod condition_inputs;
 mod configuration;
 mod discovery;
 mod identity;
@@ -44,6 +47,7 @@ mod location;
 mod request_rules;
 mod runtime;
 mod scalars;
+pub mod title_catalog_filter;
 
 pub use acquisition::*;
 pub use configuration::*;
@@ -74,8 +78,18 @@ mod tests {
         PluginConfigFieldTypeValue, ProviderConfigFieldValue, ProviderConfigValueInput,
         SecretConfigValuePayload,
     };
+    use crate::types::{
+        DiscoveryNumberConditionInput, DiscoveryNumberFieldValue, DiscoveryTextConditionInput,
+        DiscoveryTextFieldValue, DiscoveryValueConditionInput, DiscoveryValueFieldValue,
+        TitleCatalogMatchValue, TitleCatalogNumberOperatorValue, TitleCatalogRatingConditionInput,
+        TitleCatalogTextOperatorValue,
+    };
     use chrono::Utc;
-    use scryer_application::{AcquisitionScopeState, AcquisitionScopeStatus};
+    use scryer_application::{
+        AcquisitionScopeState, AcquisitionScopeStatus, DiscoveryNumberCondition,
+        DiscoveryNumberField, DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
+        DiscoveryValueField,
+    };
     use scryer_domain::{
         ChallengeSolverProtocol, CompletedDownload, ConfigFieldDef, ConfigFieldType,
         ConfigFieldValueSource, ImportRecord, ImportStatus, ImportType, IndexerConfig, ProxyConfig,
@@ -157,6 +171,7 @@ mod tests {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: "2026-06-19T00:00:00Z".to_string(),
             updated_at: "2026-06-19T00:00:00Z".to_string(),
         }
@@ -270,10 +285,9 @@ mod tests {
                 value: 3
             }))
         ));
-        assert!(matches!(
-            field("ratio").value,
-            Some(ProviderConfigFieldValue::Float(FloatConfigValuePayload { value })) if value == 1.5
-        ));
+        assert!(
+            matches!(field("ratio").value, Some(ProviderConfigFieldValue::Float(FloatConfigValuePayload { value })) if value == 1.5)
+        );
         let metadata = field("metadata");
         assert!(metadata.value.is_none());
     }
@@ -340,15 +354,13 @@ mod tests {
             &[config_field("host", "Host", ConfigFieldType::String)],
             None,
         );
-        assert!(matches!(
-            value_of(&loaded, "host"),
-            Some(ProviderConfigFieldValue::String(payload)) if payload.value == "h.invalid"
-        ));
+        assert!(
+            matches!(value_of(&loaded, "host"), Some(ProviderConfigFieldValue::String(payload)) if payload.value == "h.invalid")
+        );
         let native = super::from_download_client_config_with_fields(client("nzbget"), &[], None);
-        assert!(matches!(
-            value_of(&native, "host"),
-            Some(ProviderConfigFieldValue::String(payload)) if payload.value == "h.invalid"
-        ));
+        assert!(
+            matches!(value_of(&native, "host"), Some(ProviderConfigFieldValue::String(payload)) if payload.value == "h.invalid")
+        );
     }
 
     #[test]
@@ -439,6 +451,22 @@ mod tests {
                 .contains("invalid title history occurred_at timestamp"),
             "{err}"
         );
+    }
+
+    #[test]
+    fn title_history_mapper_reads_the_recorded_quality_profile_key() {
+        let mut record = title_history_record_fixture();
+        record.data_json = Some(
+            r#"{"type":"release_grabbed","data":{"profile_slot":"q00000000000000c1"}}"#.to_string(),
+        );
+        let payload = from_title_history_record(record).expect("record should map");
+        assert_eq!(payload.profile_slot.as_str(), "q00000000000000c1");
+        assert!(payload.quality_profile.is_none());
+
+        let mut record = title_history_record_fixture();
+        record.data_json = Some(r#"{"type":"release_grabbed","data":{}}"#.to_string());
+        let payload = from_title_history_record(record).expect("record should map");
+        assert!(payload.profile_slot.is_main());
     }
 
     #[test]
@@ -551,6 +579,135 @@ mod tests {
     }
 
     #[test]
+    fn discovery_home_filters_map_builder_conditions() {
+        let filters = |filters: DiscoveryHomeFiltersInput| {
+            discovery_home_query_from_input(Some(DiscoveryHomeInput {
+                filters: Some(filters),
+                ..Default::default()
+            }))
+        };
+        let query = filters(DiscoveryHomeFiltersInput {
+            exclude_genre_tag_keys: Some(vec![" canonical:genre:comedy ".to_string()]),
+            ratings: Some(vec![TitleCatalogRatingConditionInput {
+                source: "IMDb".to_string(),
+                operator: TitleCatalogNumberOperatorValue::AtLeast,
+                value: 7.5,
+                maximum: None,
+                minimum_votes: Some(0),
+            }]),
+            ratings_match: Some(TitleCatalogMatchValue::Any),
+            ratings_include_unrated: Some(true),
+            values: Some(vec![
+                DiscoveryValueConditionInput {
+                    field: DiscoveryValueFieldValue::AgeRating,
+                    include: None,
+                    exclude: Some(vec!["R".to_string(), " R ".to_string()]),
+                },
+                DiscoveryValueConditionInput {
+                    field: DiscoveryValueFieldValue::Country,
+                    include: Some(Vec::new()),
+                    exclude: None,
+                },
+            ]),
+            texts: Some(vec![DiscoveryTextConditionInput {
+                field: DiscoveryTextFieldValue::OriginalTitle,
+                operator: TitleCatalogTextOperatorValue::DoesNotStartWith,
+                value: " The ".to_string(),
+            }]),
+            numbers: Some(vec![DiscoveryNumberConditionInput {
+                field: DiscoveryNumberFieldValue::CertificationLevel,
+                operator: TitleCatalogNumberOperatorValue::Between,
+                value: 1.0,
+                maximum: Some(2.0),
+            }]),
+            ..Default::default()
+        })
+        .expect("builder conditions should map");
+        let conditions = query.filters.conditions;
+        assert_eq!(
+            conditions.exclude_genre_tag_keys,
+            ["canonical:genre:comedy"]
+        );
+        assert_eq!(conditions.ratings.len(), 1);
+        assert_eq!(conditions.ratings[0].source, "imdb");
+        assert_eq!(conditions.ratings[0].minimum_votes, None);
+        assert!(conditions.ratings_match_any && conditions.ratings_keep_unrated);
+        assert_eq!(
+            conditions.values,
+            [DiscoveryValueCondition {
+                field: DiscoveryValueField::AgeRating,
+                include: Vec::new(),
+                exclude: vec!["R".to_string()],
+            }],
+            "an empty condition is dropped and values are deduplicated"
+        );
+        assert_eq!(
+            conditions.texts,
+            [DiscoveryTextCondition {
+                field: DiscoveryTextField::OriginalTitle,
+                operator: scryer_application::TitleCatalogTextOperator::StartsWith,
+                value: "The".to_string(),
+                negate: true,
+            }]
+        );
+        assert_eq!(
+            conditions.numbers,
+            [DiscoveryNumberCondition {
+                field: DiscoveryNumberField::CertificationLevel,
+                comparison: scryer_application::TitleCatalogNumberComparison::Between(1.0, 2.0),
+            }]
+        );
+
+        let refused = |input: DiscoveryHomeFiltersInput| {
+            filters(input)
+                .expect_err("the input should be refused")
+                .validation_reason()
+        };
+        assert_eq!(
+            refused(DiscoveryHomeFiltersInput {
+                ratings: Some(vec![TitleCatalogRatingConditionInput {
+                    source: "example-source".to_string(),
+                    operator: TitleCatalogNumberOperatorValue::AtLeast,
+                    value: 1.0,
+                    maximum: None,
+                    minimum_votes: None,
+                }]),
+                ..Default::default()
+            }),
+            Some(scryer_interface_core::refusal::INTERFACE_FILTER_RATING_SOURCE_UNKNOWN)
+        );
+        assert_eq!(
+            refused(DiscoveryHomeFiltersInput {
+                texts: Some(vec![DiscoveryTextConditionInput {
+                    field: DiscoveryTextFieldValue::Title,
+                    operator: TitleCatalogTextOperatorValue::Contains,
+                    value: "  ".to_string(),
+                }]),
+                ..Default::default()
+            }),
+            Some(scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK)
+        );
+        assert_eq!(
+            refused(DiscoveryHomeFiltersInput {
+                exclude_genre_tag_keys: Some(vec![" ".to_string()]),
+                ..Default::default()
+            }),
+            Some(scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK)
+        );
+        assert_eq!(
+            refused(DiscoveryHomeFiltersInput {
+                exclude_theme_tag_keys: Some(
+                    (0..=500)
+                        .map(|index| format!("canonical:theme:{index}"))
+                        .collect()
+                ),
+                ..Default::default()
+            }),
+            Some(scryer_interface_core::refusal::INTERFACE_FILTER_CONDITIONS_TOO_MANY)
+        );
+    }
+
+    #[test]
     fn discovery_home_section_maps_mixed_surface() {
         let surface =
             discovery_surface_value("mixed").expect("mixed is a supported discovery home surface");
@@ -619,7 +776,9 @@ mod tests {
             tracked_status: None,
             tracked_status_messages: Vec::new(),
             tracked_match_type: None,
+            tracked_import_retry_at: None,
             seeding: None,
+            attention_declared_extent: None,
         }
     }
 
@@ -927,5 +1086,58 @@ mod tests {
         assert!(payload.tunnel_dns_servers.is_empty());
         assert_eq!(payload.tunnel_mtu, None);
         assert_eq!(payload.tunnel_keepalive_seconds, None);
+    }
+}
+
+#[cfg(test)]
+mod media_file_source_tests {
+    use super::{from_media_file_source, from_title_media_file};
+    use crate::types::MediaFileSourceKindValue;
+    use scryer_application::{
+        MediaFileAnalysis, MediaFileSourceFacts, MediaFileSourceKind, TitleMediaFile, VideoCodec,
+    };
+
+    #[test]
+    fn a_media_file_carries_the_facts_of_the_file_it_was_made_from() {
+        let source_row = TitleMediaFile {
+            id: "source-file".into(),
+            file_path: "/data/movies/Sample.Film.2026.1080p.BluRay.REMUX-SYNTH.mkv".into(),
+            size_bytes: 30_000,
+            quality_label: Some("1080p".into()),
+            release_group: Some("SYNTH".into()),
+            video_codec_parsed: Some(VideoCodec::H264),
+            acquisition_score: Some(1_234),
+            created_at: "2026-01-02T03:04:05Z".into(),
+            ..Default::default()
+        };
+        let mut facts = MediaFileSourceFacts::of(&source_row, MediaFileSourceKind::ExternalEncode);
+        facts.analysis = Some(MediaFileAnalysis {
+            video_codec: Some(VideoCodec::H264),
+            video_height: Some(1080),
+            duration_seconds: Some(5_400),
+            ..Default::default()
+        });
+
+        let plain = from_title_media_file(source_row.clone());
+        assert!(plain.source.is_none());
+
+        let encode = from_title_media_file(TitleMediaFile {
+            id: "encoded-file".into(),
+            size_bytes: 9_000,
+            source: Some(Box::new(facts)),
+            ..source_row
+        });
+        let payload = from_media_file_source(encode.source.as_deref().expect("source carried"));
+        assert!(payload.kind == MediaFileSourceKindValue::ExternalEncode);
+        assert_eq!(i64::from(payload.size_bytes), 30_000);
+        assert_eq!(payload.release_group.as_deref(), Some("SYNTH"));
+        assert_eq!(payload.quality_label.as_deref(), Some("1080p"));
+        assert_eq!(payload.acquisition_score, Some(1_234));
+        assert_eq!(
+            payload.video_codec.as_deref(),
+            Some(VideoCodec::H264.to_string().as_str())
+        );
+        assert_eq!(payload.video_height, Some(1080));
+        assert_eq!(payload.duration_seconds, Some(5_400));
     }
 }
