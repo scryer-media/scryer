@@ -201,11 +201,27 @@ fn built_key_file_id(name: &str) -> Option<&str> {
     (id.len() == 32 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))).then_some(id)
 }
 
+/// Whether `name` is the disk service's staging name for a file written
+/// into the folder: `.scryer-`, nine lowercase hex digits, `.partial`.
+fn built_staging_name(name: &str) -> bool {
+    name.strip_prefix(".scryer-")
+        .and_then(|rest| rest.strip_suffix(".partial"))
+        .is_some_and(|digits| {
+            digits.len() == 9
+                && digits
+                    .bytes()
+                    .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        })
+}
+
 /// Remove, with one listing of `dir`, every file under a name Scryer builds
 /// for a key file whose id is not in `kept`: a copy left by an add that
 /// stopped before its row was stored, or by a removal that stopped after
-/// its row was deleted. Nothing else in the folder is touched, and a
-/// folder that does not exist yet holds nothing. Returns how many went.
+/// its row was deleted. A staged upload an add left unfinished goes too:
+/// the sweep runs at start-up, before the transcode link starts and before
+/// the web app takes any upload, so no staging file in the folder is live.
+/// Nothing else in the folder is touched, and a folder that does not exist
+/// yet holds nothing. Returns how many went.
 fn remove_orphan_key_files_blocking(dir: &Path, kept: &BTreeSet<String>) -> usize {
     let disk = Disk::process();
     let listed = match disk.list_blocking(dir) {
@@ -222,12 +238,17 @@ fn remove_orphan_key_files_blocking(dir: &Path, kept: &BTreeSet<String>) -> usiz
     };
     let mut removed = 0;
     for entry in listed {
-        let Some(id) = entry
-            .path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .and_then(built_key_file_id)
-        else {
+        let Some(name) = entry.path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if built_staging_name(name) {
+            match disk.remove_blocking(&dir.join(name), Remove::File) {
+                Ok(_) => removed += 1,
+                Err(error) => warn!(error = %error.words(), "could not remove a staged key file"),
+            }
+            continue;
+        }
+        let Some(id) = built_key_file_id(name) else {
             continue;
         };
         if kept.contains(id) {
@@ -631,7 +652,16 @@ mod tests {
             "0123456789abcdef0123456789abcde.key",
             "fedcba9876543210fedcba9876543210.key.bak",
             "fedcba9876543210fedcba9876543210",
+            ".scryer-0123456789.partial",
+            ".scryer-01234567.partial",
+            ".scryer-0123456AB.partial",
+            ".scryer-012345678.partial.bak",
+            "scryer-012345678.partial",
+            ".scry-sf-012345678.partial",
+            ".scryer-01234567g.partial",
         ];
+        let staged = ".scryer-0a1b2c3d4.partial";
+        std::fs::write(dir.join(staged), b"synthetic staged upload").unwrap();
         for stray in strays {
             std::fs::write(dir.join(stray), b"kept").unwrap();
         }
@@ -639,8 +669,9 @@ mod tests {
         std::fs::write(&sibling, b"kept").unwrap();
 
         let rows = BTreeSet::from([kept.to_string()]);
-        assert_eq!(remove_orphan_key_files_blocking(&dir, &rows), 1);
+        assert_eq!(remove_orphan_key_files_blocking(&dir, &rows), 2);
         assert!(!key_path(&dir, orphan).exists());
+        assert!(!dir.join(staged).exists());
         assert_eq!(
             std::fs::read(key_path(&dir, kept)).unwrap(),
             b"synthetic kept"
