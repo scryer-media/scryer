@@ -16545,6 +16545,9 @@ const en: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut": "The worker did not finish reading the disc's menus in time.",
+  "optical.refusal.importNotFound": "This disc import no longer exists.",
+  "optical.refusal.importNotReady": "The disc is not inspected yet, or its read has already started.",
 };
 
 export default en;

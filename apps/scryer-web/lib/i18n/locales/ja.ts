@@ -16857,6 +16857,9 @@ const ja: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut": "ワーカーがディスクのメニューを時間内に読み終えませんでした。",
+  "optical.refusal.importNotFound": "このディスクのインポートは存在しません。",
+  "optical.refusal.importNotReady": "ディスクがまだ検査されていないか、読み取りがすでに始まっています。",
 };
 
 export default ja;

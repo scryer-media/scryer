@@ -26049,9 +26049,10 @@ type MutationRoot {
 		input: UpdateOpticalSettingsInput!
 	): OpticalSettings!
 	"""
-	Read the navigation files of the disc in a drive and record the
-	disc, without reading its streams or starting an import. Returns the
-	optical import's id. Refusals carry an `OPTICAL_*` reason with
+	Start inspecting the disc in a drive: its navigation files are read
+	and the disc recorded, without reading its streams. Returns the
+	optical import's id at once; `opticalImportChanged` names it when
+	the inspection ends. Refusals carry an `OPTICAL_*` reason with
 	`driveId` or `workerId` beside it.
 	"""
 	inspectOpticalDisc(
@@ -26059,6 +26060,24 @@ type MutationRoot {
 		The drive, as `opticalDrives` names it.
 		"""
 		driveId: ID!
+	): ID!
+	"""
+	Queue the read of an inspected disc for a library title and return
+	the read job's id. Scryer's share of the space is reserved first. A
+	start while the read is queued or running returns that read's job.
+	Needs the import resolving permission in the title's library.
+	Refusals carry an `OPTICAL_*` reason; a space refusal has
+	`requiredBytes` and `availableBytes` beside it.
+	"""
+	startOpticalImport(
+		"""
+		The optical import, as `inspectOpticalDisc` returned it.
+		"""
+		importId: ID!,
+		"""
+		The library title the disc is read for.
+		"""
+		titleId: ID!
 	): ID!
 	"""
 	Checks and saves the single sign-on provider. The provider's discovery document and keys must load. A new issuer removes every account link and the memberships the provider set, and is refused when that would leave no administrator. Requires the manage-users and manage-permissions permissions.
@@ -38947,6 +38966,12 @@ type SubscriptionRoot {
 	changed. Carries nothing else.
 	"""
 	transcodeWorkersChanged: Long!
+	"""
+	The id of an optical import each time it changes: inspection,
+	read, cancel or expiry. Read the import again to see what changed.
+	Needs the import resolving permission in some library.
+	"""
+	opticalImportChanged: ID!
 	"""
 	Each background service's status as it changes, starting with every
 	service's current status. Carries nothing for callers without the

@@ -16877,6 +16877,9 @@ const nb: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut": "Workeren rakk ikke å lese platens menyer i tide.",
+  "optical.refusal.importNotFound": "Denne plateimporten finnes ikke lenger.",
+  "optical.refusal.importNotReady": "Platen er ikke undersøkt ennå, eller lesingen har allerede startet.",
 };
 
 export default nb;

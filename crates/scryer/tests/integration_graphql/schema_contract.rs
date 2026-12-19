@@ -1241,10 +1241,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(mutation_field_names.contains(&"completeOidcSignIn"));
     // Making text subtitles from image subtitles adds
     // `startSubtitleGeneration`: 403. Optical disc import adds
-    // `updateOpticalSettings` and `inspectOpticalDisc`: 403->405.
-    assert!(mutation_field_names.contains(&"inspectOpticalDisc"));
+    // `updateOpticalSettings`, `inspectOpticalDisc` and
+    // `startOpticalImport`: 403->406.
+    assert!(mutation_field_names.contains(&"startOpticalImport"));
     assert_eq!(
-        mutation_field_count, 405,
+        mutation_field_count, 406,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1308,7 +1309,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `localTranscodeWorkerChanged`: 20->21.
     // The lists of transcode workers and SSH hosts follow
     // `transcodeWorkersChanged`: 21->22.
-    assert_eq!(subscription_field_count, 22);
+    // Optical imports announce their changes through
+    // `opticalImportChanged`: 22->23.
+    assert_eq!(subscription_field_count, 23);
     // Indexer search: the query subject on the interactive-search
     // job and the unlinked grab add the types below on top of the proxies
     // census. Combined with the location-surface fold above, the totals are

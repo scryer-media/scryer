@@ -16819,6 +16819,9 @@ const fi: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut": "Worker ei ehtinyt lukea levyn valikoita ajoissa.",
+  "optical.refusal.importNotFound": "Tätä levyn tuontia ei enää ole.",
+  "optical.refusal.importNotReady": "Levyä ei ole vielä tarkastettu, tai sen lukeminen on jo alkanut.",
 };
 
 export default fi;

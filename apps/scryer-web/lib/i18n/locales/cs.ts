@@ -16651,6 +16651,9 @@ const cs: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut": "Worker nestihl včas načíst nabídky disku.",
+  "optical.refusal.importNotFound": "Tento import z disku již neexistuje.",
+  "optical.refusal.importNotReady": "Disk ještě nebyl prozkoumán nebo jeho čtení již začalo.",
 };
 
 export default cs;

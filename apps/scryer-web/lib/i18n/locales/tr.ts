@@ -16600,6 +16600,9 @@ const tr: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut": "Worker diskin menülerini zamanında okuyamadı.",
+  "optical.refusal.importNotFound": "Bu disk içe aktarımı artık mevcut değil.",
+  "optical.refusal.importNotReady": "Disk henüz incelenmedi veya okuması zaten başladı.",
 };
 
 export default tr;

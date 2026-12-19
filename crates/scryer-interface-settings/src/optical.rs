@@ -232,9 +232,10 @@ impl OpticalMutations {
             .map_err(to_gql_error)
     }
 
-    /// Read the navigation files of the disc in a drive and record the
-    /// disc, without reading its streams or starting an import. Returns the
-    /// optical import's id. Refusals carry an `OPTICAL_*` reason with
+    /// Start inspecting the disc in a drive: its navigation files are read
+    /// and the disc recorded, without reading its streams. Returns the
+    /// optical import's id at once; `opticalImportChanged` names it when
+    /// the inspection ends. Refusals carry an `OPTICAL_*` reason with
     /// `driveId` or `workerId` beside it.
     async fn inspect_optical_disc(
         &self,
@@ -244,6 +245,26 @@ impl OpticalMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         app.inspect_optical_disc(&actor, drive_id.as_str())
+            .await
+            .map(ID)
+            .map_err(to_gql_error)
+    }
+
+    /// Queue the read of an inspected disc for a library title and return
+    /// the read job's id. Scryer's share of the space is reserved first. A
+    /// start while the read is queued or running returns that read's job.
+    /// Needs the import resolving permission in the title's library.
+    /// Refusals carry an `OPTICAL_*` reason; a space refusal has
+    /// `requiredBytes` and `availableBytes` beside it.
+    async fn start_optical_import(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import, as `inspectOpticalDisc` returned it.")] import_id: ID,
+        #[graphql(desc = "The library title the disc is read for.")] title_id: ID,
+    ) -> GqlResult<ID> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.start_optical_import(&actor, import_id.as_str(), title_id.as_str())
             .await
             .map(ID)
             .map_err(to_gql_error)

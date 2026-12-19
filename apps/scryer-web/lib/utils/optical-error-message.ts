@@ -29,6 +29,7 @@ export const OPTICAL_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "optical.refusal.workerScratchInsufficient",
   OPTICAL_SCRATCH_INSUFFICIENT: "optical.refusal.scratchInsufficient",
   OPTICAL_WORKER_DISCONNECTED: "optical.refusal.workerDisconnected",
+  OPTICAL_NAVIGATION_TIMED_OUT: "optical.refusal.navigationTimedOut",
   OPTICAL_READ_INCOMPLETE: "optical.refusal.readIncomplete",
   OPTICAL_UPLOAD_VERIFICATION_FAILED:
     "optical.refusal.uploadVerificationFailed",
@@ -38,11 +39,16 @@ export const OPTICAL_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   OPTICAL_PREVIEW_UNAVAILABLE: "optical.refusal.previewUnavailable",
   OPTICAL_PREVIEW_LIMIT: "optical.refusal.previewLimit",
   OPTICAL_SETTING_INVALID: "optical.refusal.settingInvalid",
+  OPTICAL_IMPORT_NOT_FOUND: "optical.refusal.importNotFound",
+  OPTICAL_IMPORT_NOT_READY: "optical.refusal.importNotReady",
 };
 
 /** An optical refusal's reason, when the server named one. */
 export function opticalRefusalReason(error: unknown): string | null {
-  return graphQlErrorExtension(error, "VALIDATION_ERROR", "reason");
+  return (
+    graphQlErrorExtension(error, "VALIDATION_ERROR", "reason") ??
+    graphQlErrorExtension(error, "NOT_FOUND", "reason")
+  );
 }
 
 /**

@@ -16885,6 +16885,9 @@ const hu: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut": "A worker nem olvasta be időben a lemez menüit.",
+  "optical.refusal.importNotFound": "Ez a lemezimportálás már nem létezik.",
+  "optical.refusal.importNotReady": "A lemez még nincs megvizsgálva, vagy az olvasása már elkezdődött.",
 };
 
 export default hu;

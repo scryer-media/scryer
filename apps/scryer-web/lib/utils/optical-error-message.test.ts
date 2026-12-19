@@ -60,6 +60,17 @@ test("a reason under another coarse code is not taken as an optical refusal", ()
   );
 });
 
+test("an optical import that is gone is named by its not-found reason", () => {
+  const error = refusal("not found: optical import 7", {
+    code: "NOT_FOUND",
+    reason: "OPTICAL_IMPORT_NOT_FOUND",
+  });
+  assert.equal(
+    opticalErrorMessage(error, t, "Import failed"),
+    dictionary["optical.refusal.importNotFound"],
+  );
+});
+
 const SAVED = {
   enabled: true,
   autoFallback: true,

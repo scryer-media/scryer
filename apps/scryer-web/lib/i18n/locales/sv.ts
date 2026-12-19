@@ -16901,6 +16901,9 @@ const sv: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut": "Workern hann inte läsa skivans menyer i tid.",
+  "optical.refusal.importNotFound": "Den här skivimporten finns inte längre.",
+  "optical.refusal.importNotReady": "Skivan är inte undersökt ännu, eller så har läsningen redan börjat.",
 };
 
 export default sv;

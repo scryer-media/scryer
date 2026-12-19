@@ -16929,6 +16929,9 @@ const nl: LocaleDictionary = {
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
+  "optical.refusal.navigationTimedOut": "De worker heeft de menu's van de schijf niet op tijd gelezen.",
+  "optical.refusal.importNotFound": "Deze schijfimport bestaat niet meer.",
+  "optical.refusal.importNotReady": "De schijf is nog niet geïnspecteerd, of het lezen is al begonnen.",
 };
 
 export default nl;
