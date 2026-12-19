@@ -165,6 +165,7 @@ Fix a violation you touch when it is in scope. Otherwise report it.
 - **Every remote call has a timeout.** Retries are bounded, with backoff and jitter, and only for idempotent operations.
 - **Concurrency is owned and bounded.** Every channel and queue has a bound and a backpressure answer. Every spawned task has an owner that cancels it on shutdown; no detached task. State cancel-safety for anything raced in a `select!`.
 - **Crash safe.** A multi-step operation survives a kill at any point and resumes or rolls back on restart. A file is written to a temporary name, synced, then renamed.
+- **Memory follows use.** Never pre-allocate because a limit allows it: no table, buffer, pool or channel sized to a cap or a setting up front. A structure starts small, grows as the feature is used, and gives memory back to the host when use falls. A limit is a ceiling, not a reservation. State what does not shrink and why.
 - **Memory is bounded.** Stream, do not buffer. Every cache has a size bound and eviction. No collection sized by external input.
 - **Untrusted input is bounded before parsing:** indexer and provider responses, plugin output, NFO and sidecar files, images, archives.
 - **Time.** Store UTC. Measure durations with a monotonic clock. Inject the clock.
