@@ -184,10 +184,24 @@ Library paths are operator data on arbitrary filesystems.
 - **A new dependency earns its place:** stated reason, licence checked, maintained. No `path` or `git` dependency on a crate outside the repository, and no `[patch]`, in a release.
 - **`unsafe` carries a written safety argument** at the block.
 
-## Authorization and plugins
+## Security and access
 
-- **Every resolver and mutation checks permission.** Default deny. Check the object, not only the type.
-- **Plugins are untrusted.** A plugin gets only the host capabilities it declared, under resource limits, through a versioned interface.
+`SECURITY.md` is the threat model. These rules are how code stays inside it.
+
+- **One path for all of it.** Authentication, sessions, API keys, local-network trust, permissions, roles and user management live in the one security module and are reached only through it. No second login check, session reader, key parser, password or token routine, role table or permission test anywhere else. New need: extend that path. Found a second one: report it.
+- **Every entry point is guarded:** every resolver, mutation, subscription, REST route, webhook, socket, MCP tool, background job acting for a user, and plugin host call. Default deny. A new entry point with no explicit decision is a defect.
+- **The guard is declared, not improvised.** An entry point states the permission it needs through the shared guard, beside its definition. No inline `if admin` logic, no permission decided from a string, a UI flag or the request's shape.
+- **Check the object, not only the type.** Permission to do a thing to some records is checked against the record asked for (its library, owner, facet). Ids from a client are never trusted to be the caller's.
+- **Permissions are a closed enum,** typed from storage to the web. One place maps roles to permissions. A new permission lands with: its guard uses, its default for each role, its place in the user-management UI, its translation, its skill update.
+- **Filter in the query.** What a caller may not see is excluded in SQL, with the same paging and counts. Never loaded and dropped in Rust, never hidden only by the web.
+- **The web hides, the server decides.** A hidden control is a convenience. The server refuses the call with a reason code either way.
+- **User management goes through the same path:** create, invite, role and permission changes, disable, delete, password and key changes. Each is authorized, audited, and takes effect for live sessions and keys at once. No escalation: a caller grants nothing it lacks, cannot edit a peer above it, and cannot remove the last administrator.
+- **Credentials:** passwords hashed with the one approved routine; tokens and API keys stored hashed, shown once, compared in constant time, revocable; sessions expire and are revoked on password change, disable and delete. Secrets never in logs, errors, events, URLs or diagnostics.
+- **Trust by network path** (open admin mode, skip for local addresses, trusted proxies, allowed hosts) is decided in that one path only. No other code reads a peer or forwarded address to grant anything.
+- **Security events are audited:** sign-in and failure, key create and revoke, role and permission change, user create, disable and delete. Who, what, when; no secrets, no PII beyond the actor and target ids.
+- **Fail closed.** An error, a timeout, a missing row or an unknown role or permission value denies.
+- **Tests per permission:** allowed, denied, and wrong-object cases, through the real entry point.
+- **Plugins are untrusted.** A plugin gets only the host capabilities it declared, under resource limits, through a versioned interface. It never receives a user's session, key or another plugin's data.
 
 ## Web
 
