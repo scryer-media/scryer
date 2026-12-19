@@ -29,23 +29,10 @@ import {
 } from "./library-graph-spiral-slots.ts";
 
 /**
- * Above this many nodes, the overview uses the packed neighbourhood layout and
- * clusters collapse to one node each until expanded. The force layout below it
- * only stays legible for small libraries: a library of a thousand or so
- * densely linked titles, typical of anime, crushes into one overlapping pile.
+ * Above this many nodes, the overview's neighbourhoods collapse to one node
+ * each until expanded; at or below it every title is drawn.
  */
 export const LIBRARY_GRAPH_COLLAPSE_THRESHOLD = 500;
-
-export type LibraryGraphSizeMetric = "ratingEvidence" | "rating" | "popularity";
-
-export const LIBRARY_GRAPH_SIZE_METRICS: readonly LibraryGraphSizeMetric[] = [
-  "ratingEvidence",
-  "rating",
-  "popularity",
-];
-
-export const LIBRARY_GRAPH_MIN_NODE_SIZE = 4;
-export const LIBRARY_GRAPH_MAX_NODE_SIZE = 18;
 
 type Translate = (
   key: string,
@@ -242,119 +229,6 @@ export function titleForTargetKey(
 }
 
 /** The raw value a title has for a size metric, or null when it has none. */
-export function titleSizeMetricValue(
-  title: TitleRecord,
-  metric: LibraryGraphSizeMetric,
-): number | null {
-  switch (metric) {
-    case "rating": {
-      const rating = title.ratings?.rating;
-      return typeof rating === "number" && Number.isFinite(rating)
-        ? rating
-        : null;
-    }
-    case "popularity": {
-      const popularity = title.popularity;
-      return typeof popularity === "number" && Number.isFinite(popularity)
-        ? popularity
-        : null;
-    }
-    default: {
-      // How much rating evidence backs the title: the votes behind its
-      // external ratings, or the number of rating sources when no source
-      // reports votes. Log-scaled so a few huge titles do not dwarf the rest.
-      const ratings = title.ratings;
-      if (!ratings) {
-        return null;
-      }
-      const votes = ratings.externalRatings.reduce(
-        (total, rating) =>
-          total +
-          (typeof rating.votes === "number" && rating.votes > 0
-            ? rating.votes
-            : 0),
-        0,
-      );
-      if (votes > 0) {
-        return Math.log10(1 + votes);
-      }
-      const sources = Math.max(
-        ratings.ratingSources.length,
-        ratings.externalRatings.length,
-      );
-      return sources > 0 ? Math.log10(1 + sources) : null;
-    }
-  }
-}
-
-/**
- * Node sizes for the given titles: the metric scaled between the minimum and
- * maximum node size (popularity by rank, so one outlier cannot flatten it). A title with no value, or a set where every value is the
- * same, sits at the minimum and the midpoint respectively.
- */
-export function nodeSizesByTitleId(
-  titles: readonly TitleRecord[],
-  metric: LibraryGraphSizeMetric,
-): Map<string, number> {
-  const values = new Map<string, number | null>();
-  let min = Number.POSITIVE_INFINITY;
-  let max = Number.NEGATIVE_INFINITY;
-  for (const title of titles) {
-    const value = titleSizeMetricValue(title, metric);
-    values.set(title.id, value);
-    if (value !== null) {
-      min = Math.min(min, value);
-      max = Math.max(max, value);
-    }
-  }
-  const sizes = new Map<string, number>();
-  const span = LIBRARY_GRAPH_MAX_NODE_SIZE - LIBRARY_GRAPH_MIN_NODE_SIZE;
-  if (metric === "popularity") {
-    // Popularity is heavy-tailed: one huge title would shrink the rest to
-    // nothing on a straight scale. Size by rank among the shown titles
-    // instead, so a library of popular titles still spreads out.
-    const ranked = [...values.values()]
-      .filter((value): value is number => value !== null)
-      .sort((a, b) => a - b);
-    // Tied values share the middle of their ranks.
-    const ranks = new Map<number, number>();
-    for (let first = 0; first < ranked.length;) {
-      let last = first;
-      while (last + 1 < ranked.length && ranked[last + 1] === ranked[first])
-        last += 1;
-      ranks.set(ranked[first], (first + last) / 2);
-      first = last + 1;
-    }
-    for (const [id, value] of values) {
-      if (value === null) {
-        sizes.set(id, LIBRARY_GRAPH_MIN_NODE_SIZE);
-      } else if (ranked[0] === ranked[ranked.length - 1]) {
-        sizes.set(id, LIBRARY_GRAPH_MIN_NODE_SIZE + span / 2);
-      } else {
-        sizes.set(
-          id,
-          LIBRARY_GRAPH_MIN_NODE_SIZE +
-            (span * ranks.get(value)!) / (ranked.length - 1),
-        );
-      }
-    }
-    return sizes;
-  }
-  for (const [id, value] of values) {
-    if (value === null) {
-      sizes.set(id, LIBRARY_GRAPH_MIN_NODE_SIZE);
-    } else if (max <= min) {
-      sizes.set(id, LIBRARY_GRAPH_MIN_NODE_SIZE + span / 2);
-    } else {
-      sizes.set(
-        id,
-        LIBRARY_GRAPH_MIN_NODE_SIZE + (span * (value - min)) / (max - min),
-      );
-    }
-  }
-  return sizes;
-}
-
 export type LibraryGraphJoin = {
   graph: GraphState;
   titleBySubjectKey: Map<string, TitleRecord>;
