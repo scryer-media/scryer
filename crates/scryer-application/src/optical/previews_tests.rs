@@ -26,6 +26,7 @@ fn kept(harness: &Harness) -> KeptPreviews {
     read_kept_blocking(harness.scratch(), IMPORT_ID).unwrap()
 }
 
+#[cfg(feature = "runtime-media-analysis")]
 fn pass_end(outcome: TranscodePassOutcome) -> TranscodePassEnd {
     TranscodePassEnd {
         outcome,
