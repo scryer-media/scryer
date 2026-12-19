@@ -268,6 +268,7 @@ fn report(end: PassEnd) -> PassReport {
         attachments: None,
         ran: None,
         fault: None,
+        hashes_unverified: false,
     }
 }
 
