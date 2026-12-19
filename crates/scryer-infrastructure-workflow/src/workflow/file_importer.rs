@@ -7222,13 +7222,15 @@ mod tests {
                 .fingerprint_blocking(&source)
                 .expect("source mark");
             let placed = Disk::process().fingerprint_blocking(&dest).ok();
-            // Folder and file are both new objects holding the same bytes.
-            std::fs::remove_file(&dest).expect("remove placed file");
-            std::fs::remove_dir(&parent).expect("remove approved parent");
+            // Folder and file are both new objects holding the same bytes. They
+            // are made while the originals still exist, so the file system
+            // cannot hand them the originals' numbers again.
             let renumbered = dir.path().join("library-renumbered");
             std::fs::create_dir_all(&renumbered).expect("create renumbered parent");
             std::fs::write(renumbered.join("Imported.Movie.mkv"), b"fake video bytes")
                 .expect("write renumbered file");
+            std::fs::remove_file(&dest).expect("remove placed file");
+            std::fs::remove_dir(&parent).expect("remove approved parent");
             std::fs::rename(&renumbered, &parent).expect("renumber parent");
             assert_eq!(
                 validate_import_destination_parent(&guard, &dest).expect("parent check"),

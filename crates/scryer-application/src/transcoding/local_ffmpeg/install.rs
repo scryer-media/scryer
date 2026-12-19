@@ -436,11 +436,7 @@ impl AppUseCase {
             last_checked_at,
             last_failure,
             enabled: self.local_ffmpeg_enabled().await?,
-            available: self
-                .transcode_queue()
-                .local
-                .host_tier()
-                .transcodes_locally(),
+            available: self.transcode_host_tier().transcodes_locally(),
         })
     }
 
@@ -473,7 +469,7 @@ impl AppUseCase {
         self.require_transcode_executor_admin(actor, &ExecutorRef::LocalFfmpeg)
             .await?;
         self.ensure_transcoding_allowed()?;
-        super::available_on(self.transcode_queue().local.host_tier())?;
+        super::available_on(self.transcode_host_tier())?;
         let target = Self::this_platform()?;
         // Decided while holding the flight: no other install can change the
         // record before this one runs.

@@ -1384,6 +1384,8 @@ impl TestContext {
             option_env!("CARGO_BIN_EXE_scryer").map(std::path::PathBuf::from),
         )
         .with_managed_ffmpeg(managed_ffmpeg.clone())
+        // Scryer's own worker is tested whatever the runner's size.
+        .with_transcode_host_tier(Some(scryer_application::host_tier::HostTier::Standard))
         .with_proxy_config_store(proxy_config_store)
         .with_transcode_assembler(Arc::new(KeepJoinedCopy {
             copies: app_data_dir.path().join(JOINED_COPIES_DIR),

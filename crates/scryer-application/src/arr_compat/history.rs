@@ -291,7 +291,7 @@ impl AppUseCase {
             .await?
             .iter()
             .any(|title| title.id == episode.title_id && scope.allows(title));
-        Ok(readable.then(|| ArrHistoryEpisode {
+        Ok(readable.then_some(ArrHistoryEpisode {
             episode_id: episode.id,
             title_id: episode.title_id,
         }))
