@@ -41,3 +41,32 @@ export function opticalKeyFileRefusal(
   if (keptCount >= OPTICAL_KEY_FILE_MAX_COUNT) return "OPTICAL_KEY_FILE_LIMIT";
   return null;
 }
+
+/** A refused or failed upload, with the server's reason code when it sent one. */
+export class OpticalKeyFileUploadError extends Error {
+  readonly reason: string | null;
+
+  constructor(message: string, reason: string | null) {
+    super(message);
+    this.name = "OpticalKeyFileUploadError";
+    this.reason = reason;
+  }
+}
+
+/** The reason and sentence of a refusal body, `{ error, reason }`. */
+export function opticalKeyFileUploadRefusal(
+  body: string,
+  fallback: string,
+): OpticalKeyFileUploadError {
+  try {
+    const parsed = JSON.parse(body) as { error?: unknown; reason?: unknown };
+    const message =
+      typeof parsed.error === "string" && parsed.error.trim()
+        ? parsed.error.trim()
+        : fallback;
+    const reason = typeof parsed.reason === "string" ? parsed.reason : null;
+    return new OpticalKeyFileUploadError(message, reason);
+  } catch {
+    return new OpticalKeyFileUploadError(fallback, null);
+  }
+}

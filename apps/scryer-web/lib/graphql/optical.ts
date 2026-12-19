@@ -3,12 +3,6 @@ export type OpticalSettings = {
   enabled: boolean;
   autoFallback: boolean;
   ejectAfterRead: boolean;
-  localWorkerEnabled: boolean;
-  /** Device paths Scryer's own worker is limited to; empty for every drive. */
-  localWorkerDrives: string[];
-  freemkvKeydbPath: string | null;
-  makemkvPath: string | null;
-  makemkvRegistered: boolean;
 };
 
 export type OpticalDriveState =
@@ -36,12 +30,7 @@ export type OpticalDrive = {
 const SETTINGS_FIELDS = `
     enabled
     autoFallback
-    ejectAfterRead
-    localWorkerEnabled
-    localWorkerDrives
-    freemkvKeydbPath
-    makemkvPath
-    makemkvRegistered`;
+    ejectAfterRead`;
 
 export const opticalSettingsQuery = `query OpticalSettings {
   opticalSettings {${SETTINGS_FIELDS}
@@ -188,4 +177,58 @@ export const ejectOpticalDiscMutation = `mutation EjectOpticalDisc($driveId: ID!
 
 export const opticalImportChangedSubscription = `subscription OpticalImportChanged {
   opticalImportChanged
+}`;
+
+/** One of the operator's own disc key files. Its id is not for display. */
+export type OpticalKeyFileRecord = {
+  id: string;
+  name: string;
+  sizeBytes: number;
+  createdAt: string;
+  /** Connected workers that hold the file and use it. */
+  heldBy: number;
+};
+
+const KEY_FILE_FIELDS = `
+    id
+    name
+    sizeBytes
+    createdAt
+    heldBy`;
+
+export const opticalKeyFilesQuery = `query OpticalKeyFiles {
+  opticalKeyFiles {${KEY_FILE_FIELDS}
+  }
+}`;
+
+export const removeOpticalKeyFileMutation = `mutation RemoveOpticalKeyFile($id: ID!) {
+  removeOpticalKeyFile(id: $id)
+}`;
+
+export type OpticalWorkerReading =
+  "ON" | "OFF" | "NOT_UNDERSTOOD" | "DISCONNECTED";
+
+/** One worker's disc reading: Scryer's switch and what the worker reports. */
+export type OpticalWorker = {
+  enabled: boolean;
+  reading: OpticalWorkerReading;
+  readers: {
+    kind: OpticalReaderKind;
+    missing: "NONE" | "KEYS" | "REGISTRATION" | "EXECUTABLE" | "UNKNOWN";
+  }[];
+};
+
+export const opticalWorkerQuery = `query OpticalWorker($workerId: ID!) {
+  opticalWorker(workerId: $workerId) {
+    enabled
+    reading
+    readers {
+      kind
+      missing
+    }
+  }
+}`;
+
+export const setOpticalWorkerEnabledMutation = `mutation SetOpticalWorkerEnabled($workerId: ID!, $enabled: Boolean!) {
+  setOpticalWorkerEnabled(workerId: $workerId, enabled: $enabled)
 }`;

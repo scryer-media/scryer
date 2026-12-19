@@ -5,6 +5,7 @@ import {
   OPTICAL_KEY_FILE_MAX_COUNT,
   opticalKeyFileNameValid,
   opticalKeyFileRefusal,
+  opticalKeyFileUploadRefusal,
 } from "./optical-key-files.ts";
 
 test("a key file name is a plain file name", () => {
@@ -51,4 +52,22 @@ test("a key file is refused before upload as the server would refuse it", () => 
     opticalKeyFileRefusal(ok, OPTICAL_KEY_FILE_MAX_COUNT),
     "OPTICAL_KEY_FILE_LIMIT",
   );
+});
+
+test("an upload refusal keeps the server's reason beside its sentence", () => {
+  const refused = opticalKeyFileUploadRefusal(
+    JSON.stringify({
+      error: "The key file is empty.",
+      reason: "OPTICAL_KEY_FILE_EMPTY",
+    }),
+    "fallback",
+  );
+  assert.equal(refused.reason, "OPTICAL_KEY_FILE_EMPTY");
+  assert.equal(refused.message, "The key file is empty.");
+
+  for (const body of ["", "not json", JSON.stringify({ error: " " })]) {
+    const failed = opticalKeyFileUploadRefusal(body, "fallback");
+    assert.equal(failed.reason, null, body);
+    assert.equal(failed.message, "fallback", body);
+  }
 });

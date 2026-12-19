@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useClient } from "urql";
-import { InfoHelp } from "@/components/common/info-help";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { OpticalKeyFilesSection } from "@/components/views/settings/transcoding/optical-settings-sections";
 import {
   SECTION_FOOTER_CLASS,
   SwitchRow,
@@ -13,8 +11,11 @@ import {
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
+  opticalKeyFilesQuery,
   opticalSettingsQuery,
+  removeOpticalKeyFileMutation,
   updateOpticalSettingsMutation,
+  type OpticalKeyFileRecord,
   type OpticalSettings,
 } from "@/lib/graphql/optical";
 import { cn } from "@/lib/utils";
@@ -22,38 +23,21 @@ import {
   opticalSettingsDirty,
   opticalSettingsInput,
 } from "@/lib/utils/optical-settings";
-import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
+import {
+  opticalErrorMessage,
+  opticalReasonMessage,
+} from "@/lib/utils/optical-error-message";
+import { uploadOpticalKeyFile } from "@/lib/utils/optical-key-file-upload";
+import { OpticalKeyFileUploadError } from "@/lib/utils/optical-key-files";
 
 type SettingsResult = { opticalSettings?: OpticalSettings | null };
 type UpdateResult = { updateOpticalSettings?: OpticalSettings | null };
-
-/** A labelled text field on its own line, its explanation behind an icon. */
-function FieldRow({
-  id,
-  label,
-  help,
-  children,
-}: {
-  id: string;
-  label: string;
-  help: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1.5 border-t border-[var(--scry-border3)] px-4 py-3">
-      <span className="flex items-center gap-2 text-sm font-medium leading-none">
-        <label htmlFor={id}>{label}</label>
-        <InfoHelp text={help} ariaLabel={label} />
-      </span>
-      {children}
-    </div>
-  );
-}
+type KeyFilesResult = { opticalKeyFiles?: OpticalKeyFileRecord[] | null };
 
 /**
- * Whether Scryer imports from optical discs, how workers read them, and the
- * reader paths of Scryer's own worker. Everything saves together; the paths
- * reach only Scryer's own worker.
+ * Whether Scryer imports from optical discs and how workers read them, which
+ * save together, and the operator's own key files, which each worker that
+ * reads discs is sent.
  */
 export function OpticalSettingsPane({
   canManageSystem,
@@ -65,16 +49,29 @@ export function OpticalSettingsPane({
   const setGlobalStatus = useGlobalStatus();
   const [saved, setSaved] = useState<OpticalSettings | null>(null);
   const [draft, setDraft] = useState<OpticalSettings | null>(null);
-  /** The drives field as typed, one device path per line. */
-  const [drivesText, setDrivesText] = useState("");
+  const [keyFiles, setKeyFiles] = useState<OpticalKeyFileRecord[]>([]);
+  const [keyFilesBusy, setKeyFilesBusy] = useState(false);
+  // How much of the key file being added has been sent, from 0 to 1.
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [loading, setLoading] = useState(canManageSystem);
   const [saving, setSaving] = useState(false);
 
   const show = useCallback((next: OpticalSettings) => {
     setSaved(next);
     setDraft(next);
-    setDrivesText(next.localWorkerDrives.join("\n"));
   }, []);
+
+  const loadKeyFiles = useCallback(async () => {
+    const { data, error } = await client
+      .query<KeyFilesResult>(
+        opticalKeyFilesQuery,
+        {},
+        { requestPolicy: "network-only" },
+      )
+      .toPromise();
+    if (error) throw error;
+    setKeyFiles(data?.opticalKeyFiles ?? []);
+  }, [client]);
 
   useEffect(() => {
     if (!canManageSystem) return;
@@ -90,6 +87,7 @@ export function OpticalSettingsPane({
           .toPromise();
         if (error) throw error;
         if (live && data?.opticalSettings) show(data.opticalSettings);
+        if (live) await loadKeyFiles();
       } catch (error) {
         if (live)
           setGlobalStatus(
@@ -103,7 +101,7 @@ export function OpticalSettingsPane({
     return () => {
       live = false;
     };
-  }, [canManageSystem, client, setGlobalStatus, show, t]);
+  }, [canManageSystem, client, loadKeyFiles, setGlobalStatus, show, t]);
 
   if (!canManageSystem) {
     return (
@@ -124,7 +122,7 @@ export function OpticalSettingsPane({
     );
   }
 
-  const current = { ...draft, localWorkerDrives: drivesText.split("\n") };
+  const current = draft;
   const dirty = opticalSettingsDirty(saved, current);
   const patch = (next: Partial<OpticalSettings>) =>
     setDraft((value) => (value ? { ...value, ...next } : value));
@@ -149,6 +147,44 @@ export function OpticalSettingsPane({
       setSaving(false);
     }
   };
+
+  const keyFileChange = async (change: () => Promise<void>, done: string) => {
+    setKeyFilesBusy(true);
+    try {
+      await change();
+      setGlobalStatus(done, { level: "SUCCESS" });
+    } catch (error) {
+      const fallback = t("status.failedToUpdate");
+      setGlobalStatus(
+        error instanceof OpticalKeyFileUploadError
+          ? ((error.reason && opticalReasonMessage(error.reason, t)) ??
+              fallback)
+          : opticalErrorMessage(error, t, fallback),
+        { level: "ERROR" },
+      );
+    } finally {
+      // The list shows what Scryer keeps, whichever way the change went.
+      await loadKeyFiles().catch(() => undefined);
+      setUploadProgress(null);
+      setKeyFilesBusy(false);
+    }
+  };
+  const addKeyFile = (file: File) =>
+    keyFileChange(async () => {
+      setUploadProgress(0);
+      await uploadOpticalKeyFile({
+        file,
+        fallback: t("status.failedToUpdate"),
+        onProgress: setUploadProgress,
+      });
+    }, t("optical.keyFiles.addedStatus"));
+  const removeKeyFile = (id: string) =>
+    keyFileChange(async () => {
+      const { error } = await client
+        .mutation(removeOpticalKeyFileMutation, { id })
+        .toPromise();
+      if (error) throw error;
+    }, t("optical.keyFiles.removedStatus"));
 
   return (
     <div className="space-y-4 text-sm">
@@ -185,77 +221,6 @@ export function OpticalSettingsPane({
           onChange={(ejectAfterRead) => patch({ ejectAfterRead })}
           className="px-4 py-2.5"
         />
-      </TranscodeSectionCard>
-
-      <TranscodeSectionCard
-        id="settings-optical-local-worker"
-        title={t("optical.settings.localWorker")}
-        help={t("optical.settings.localWorkerHelp")}
-      >
-        <SwitchRow
-          id="settings-optical-local-worker-enabled"
-          label={t("optical.settings.localWorkerEnabled")}
-          help={t("optical.settings.localWorkerEnabledHelp")}
-          checked={draft.localWorkerEnabled}
-          disabled={saving}
-          onChange={(localWorkerEnabled) => patch({ localWorkerEnabled })}
-          first
-          className="px-4 py-2.5"
-        />
-        <FieldRow
-          id="settings-optical-local-worker-drives"
-          label={t("optical.settings.localWorkerDrives")}
-          help={t("optical.settings.localWorkerDrivesHelp")}
-        >
-          <Textarea
-            id="settings-optical-local-worker-drives"
-            rows={2}
-            spellCheck={false}
-            className="font-mono text-xs"
-            value={drivesText}
-            disabled={saving}
-            onChange={(event) => setDrivesText(event.target.value)}
-          />
-        </FieldRow>
-        <FieldRow
-          id="settings-optical-keydb-path"
-          label={t("optical.settings.keydbPath")}
-          help={t("optical.settings.keydbPathHelp")}
-        >
-          <Input
-            id="settings-optical-keydb-path"
-            spellCheck={false}
-            className="h-8 font-mono text-xs"
-            value={draft.freemkvKeydbPath ?? ""}
-            disabled={saving}
-            onChange={(event) =>
-              patch({ freemkvKeydbPath: event.target.value })
-            }
-          />
-        </FieldRow>
-        <FieldRow
-          id="settings-optical-makemkv-path"
-          label={t("optical.settings.makemkvPath")}
-          help={t("optical.settings.makemkvPathHelp")}
-        >
-          <Input
-            id="settings-optical-makemkv-path"
-            spellCheck={false}
-            className="h-8 font-mono text-xs"
-            value={draft.makemkvPath ?? ""}
-            disabled={saving}
-            onChange={(event) => patch({ makemkvPath: event.target.value })}
-          />
-        </FieldRow>
-        <SwitchRow
-          id="settings-optical-makemkv-registered"
-          label={t("optical.settings.makemkvRegistered")}
-          help={t("optical.settings.makemkvRegisteredHelp")}
-          checked={draft.makemkvRegistered}
-          disabled={saving}
-          onChange={(makemkvRegistered) => patch({ makemkvRegistered })}
-          className="px-4 py-2.5"
-        />
         <div
           className={cn(
             SECTION_FOOTER_CLASS,
@@ -285,6 +250,14 @@ export function OpticalSettingsPane({
           </Button>
         </div>
       </TranscodeSectionCard>
+      <OpticalKeyFilesSection
+        files={keyFiles}
+        busy={keyFilesBusy}
+        uploadProgress={uploadProgress}
+        canManage={canManageSystem}
+        onAdd={(file) => void addKeyFile(file)}
+        onRemove={(file) => void removeKeyFile(file.id)}
+      />
     </div>
   );
 }

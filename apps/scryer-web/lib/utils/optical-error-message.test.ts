@@ -75,33 +75,13 @@ const SAVED = {
   enabled: true,
   autoFallback: true,
   ejectAfterRead: false,
-  localWorkerEnabled: true,
-  localWorkerDrives: ["/dev/sr0"],
-  freemkvKeydbPath: null,
-  makemkvPath: "/opt/makemkv/bin/makemkvcon",
-  makemkvRegistered: false,
 };
 
-test("blank drive lines and blank reader paths do not count as edits", () => {
-  const edited = {
-    ...SAVED,
-    localWorkerDrives: ["  /dev/sr0 ", "", "   "],
-    freemkvKeydbPath: "  ",
-  };
-  assert.equal(opticalSettingsDirty(SAVED, edited), false);
-  assert.deepEqual(opticalSettingsInput(edited), SAVED);
-});
-
-test("a changed drive list or path is an edit", () => {
-  assert.equal(
-    opticalSettingsDirty(SAVED, {
-      ...SAVED,
-      localWorkerDrives: ["/dev/sr0", "/dev/sr1"],
-    }),
-    true,
-  );
-  assert.equal(
-    opticalSettingsDirty(SAVED, { ...SAVED, makemkvPath: "" }),
-    true,
-  );
+test("each optical setting counts as an edit and saves as edited", () => {
+  assert.equal(opticalSettingsDirty(SAVED, { ...SAVED }), false);
+  for (const key of ["enabled", "autoFallback", "ejectAfterRead"] as const) {
+    const edited = { ...SAVED, [key]: !SAVED[key] };
+    assert.equal(opticalSettingsDirty(SAVED, edited), true, key);
+    assert.deepEqual(opticalSettingsInput(edited), edited);
+  }
 });
