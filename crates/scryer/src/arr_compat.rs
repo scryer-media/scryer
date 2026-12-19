@@ -45,6 +45,7 @@ pub(crate) fn router(auth: AuthState) -> Router {
             .route("/api/v3/system/status", get(status))
             .route("/api/v3/release/push", post(push))
             .route("/api/v3/tag", get(tags))
+            .route("/api/v3/downloadclient", get(download_clients))
             .route("/api/v3/rootfolder", get(repair::root_folders))
             .route("/api/v3/rootFolder", get(repair::root_folders))
             .route("/api/v3/command", get(commands::list).post(commands::start))
@@ -224,6 +225,96 @@ async fn tags(State(state): State<CompatState>, path: LibraryPath, headers: Head
         return *error;
     }
     Json(json!([])).into_response()
+}
+
+/// The configured download clients, in Sonarr's and Radarr's shape. A
+/// client that registers Scryer as its Arr reads this to find the clients
+/// that point at it. Reported settings are the address and the category;
+/// secrets are never sent.
+async fn download_clients(
+    State(state): State<CompatState>,
+    path: LibraryPath,
+    headers: HeaderMap,
+) -> Response {
+    let actor = match actor(&state, &headers).await {
+        Ok(actor) => actor,
+        Err(error) => return *error,
+    };
+    // The list names where downloads land, so it is for a key that may
+    // manage titles in a library of the flavor; any other key is refused.
+    let (library_id, libraries) = match scoped_libraries(
+        &state,
+        &actor,
+        path,
+        scryer_domain::LibraryPermission::ManageTitles,
+    )
+    .await
+    {
+        Ok(scope) => scope,
+        Err(error) => return *error,
+    };
+    if libraries.is_empty() {
+        return repair::arr_error(scryer_application::AppError::unauthorized_reason(
+            scryer_application::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+            "This key may not manage titles in any library of this endpoint".to_string(),
+        ));
+    }
+    // A library endpoint files downloads under its own facet's category.
+    let facet = match (&library_id, state.flavor) {
+        (Some(_), _) => libraries[0].facet.clone(),
+        (None, Flavor::Sonarr) => MediaFacet::Series,
+        (None, Flavor::Radarr) => MediaFacet::Movie,
+    };
+    match state
+        .auth
+        .app
+        .arr_compat_download_clients(&facet, library_id.as_deref())
+        .await
+    {
+        Ok(clients) => Json(
+            clients
+                .into_iter()
+                .map(|client| download_client_json(state.flavor, client))
+                .collect::<Vec<_>>(),
+        )
+        .into_response(),
+        Err(error) => map_app_error(error),
+    }
+}
+
+fn download_client_json(
+    flavor: Flavor,
+    client: scryer_application::arr_compat::ArrDownloadClientView,
+) -> Value {
+    let category_field = match flavor {
+        Flavor::Sonarr => "tvCategory",
+        Flavor::Radarr => "movieCategory",
+    };
+    let fields = [
+        ("host", json!(client.host)),
+        ("port", json!(client.port)),
+        ("useSsl", json!(client.use_ssl)),
+        ("urlBase", json!(client.url_base)),
+        (category_field, json!(client.category)),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(order, (name, value))| json!({ "order": order, "name": name, "value": value }))
+    .collect::<Vec<_>>();
+    json!({
+        "id": client.arr_id,
+        "name": client.name,
+        "enable": client.enabled,
+        "protocol": client.protocol.wire_name(),
+        "priority": client.priority,
+        "removeCompletedDownloads": client.remove_completed,
+        "removeFailedDownloads": client.remove_failed,
+        "implementation": client.implementation,
+        "implementationName": client.implementation,
+        "configContract": format!("{}Settings", client.implementation),
+        "fields": fields,
+        "tags": [],
+    })
 }
 
 #[derive(Deserialize, Default)]
@@ -549,6 +640,10 @@ async fn titles(
     )
         .into_response()
 }
+
+#[cfg(test)]
+#[path = "arr_compat/download_clients_tests.rs"]
+mod download_clients_tests;
 
 #[cfg(test)]
 mod tests {

@@ -52,6 +52,28 @@ fn download_key_of(record_key: &str) -> &str {
         .map_or(record_key, |(download, _)| download)
 }
 
+/// The protocol a client type downloads, from the inputs it accepts: one
+/// family names it; both families, or none, leave it unknown.
+pub(super) fn client_protocol(inputs: &[DownloadSourceKind]) -> ArrQueueProtocol {
+    let usenet = inputs.iter().any(|kind| {
+        matches!(
+            kind,
+            DownloadSourceKind::NzbFile | DownloadSourceKind::NzbUrl
+        )
+    });
+    let torrent = inputs.iter().any(|kind| {
+        matches!(
+            kind,
+            DownloadSourceKind::TorrentFile | DownloadSourceKind::MagnetUri
+        )
+    });
+    match (usenet, torrent) {
+        (true, false) => ArrQueueProtocol::Usenet,
+        (false, true) => ArrQueueProtocol::Torrent,
+        _ => ArrQueueProtocol::Unknown,
+    }
+}
+
 /// A download protocol as Sonarr and Radarr name it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ArrQueueProtocol {
@@ -464,23 +486,7 @@ impl AppUseCase {
                         .download_client_plugin_provider
                         .available(),
                 );
-                let usenet = inputs.iter().any(|kind| {
-                    matches!(
-                        kind,
-                        DownloadSourceKind::NzbFile | DownloadSourceKind::NzbUrl
-                    )
-                });
-                let torrent = inputs.iter().any(|kind| {
-                    matches!(
-                        kind,
-                        DownloadSourceKind::TorrentFile | DownloadSourceKind::MagnetUri
-                    )
-                });
-                match (usenet, torrent) {
-                    (true, false) => ArrQueueProtocol::Usenet,
-                    (false, true) => ArrQueueProtocol::Torrent,
-                    _ => ArrQueueProtocol::Unknown,
-                }
+                client_protocol(&inputs)
             });
         match (client, item.client_job_protocol) {
             (ArrQueueProtocol::Unknown, Some(ClientJobProtocol::Usenet)) => {

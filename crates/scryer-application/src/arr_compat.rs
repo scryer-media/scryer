@@ -14,6 +14,7 @@ use scryer_domain::{Library, MediaFacet, Title};
 use crate::{AppError, AppResult, AppUseCase, TitleListProjection, TitleRowProjection};
 
 mod commands;
+mod download_clients;
 mod files;
 mod history;
 mod history_failed;
@@ -23,6 +24,7 @@ pub mod refusal;
 pub use commands::{
     ARR_COMMAND_MAX_IDS, ArrCommandName, ArrCommandStarted, ArrCommandStatus, ArrCommandView,
 };
+pub use download_clients::ArrDownloadClientView;
 pub use files::{ARR_FILE_DELETE_MAX_IDS, ArrFileDeleteOutcome};
 pub use history::{
     ARR_HISTORY_DEFAULT_PAGE_SIZE, ARR_HISTORY_MAX_MOVIE_IDS, ARR_HISTORY_MAX_PAGE_SIZE,
@@ -53,6 +55,8 @@ pub enum ArrIdKind {
     /// A queue record: one download in a client's queue, and for a series one
     /// of its episodes. Keyed as [`queue_record_key`] builds it.
     Queue,
+    /// A configured download client, keyed by its Scryer id.
+    DownloadClient,
 }
 
 impl ArrIdKind {
@@ -69,6 +73,7 @@ impl ArrIdKind {
             Self::HistoryFailed => "history_failed",
             Self::HistoryImport => "history_import",
             Self::Queue => "queue",
+            Self::DownloadClient => "download_client",
         }
     }
 }

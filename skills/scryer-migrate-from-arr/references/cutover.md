@@ -62,7 +62,7 @@ the file `DELETE`s:
 - both: `api/v3/system/status`, `api/v3/release/push`, `api/v3/tag`,
   `api/v3/rootfolder` (also `rootFolder`), `api/v3/command`,
   `api/v3/command/{id}`, `api/v3/history`, `api/v3/history/failed/{id}`,
-  `api/v3/queue`, `api/v3/queue/details`
+  `api/v3/queue`, `api/v3/queue/details`, `api/v3/downloadclient`
 - Sonarr: `api/v3/series`, `api/v3/series/{id}`,
   `api/v3/episodefile?seriesId=`, `api/v3/episodefile/{id}` (also
   `episodeFile`; `DELETE` too), `api/v3/episode/{id}`,
@@ -77,6 +77,13 @@ search as Search on that episode or movie, and the key needs Manage Titles on
 its library. `GET api/v3/command` lists only commands still searching. Any
 other command, including `RefreshMonitoredDownloads`, `RescanSeries` and
 `RescanMovie`, answers 400 with `errorCode` `ARR_COMPAT_COMMAND_UNSUPPORTED`.
+
+Download clients: `api/v3/downloadclient` lists Scryer's download clients with
+each one's host, port, `useSsl`, `urlBase` and the category Scryer files the
+flavor's downloads under (`tvCategory` or `movieCategory`). Keys and passwords
+are never sent. InfiniDysk reports as `Sabnzbd`. The key needs Manage Titles on
+a library of the flavor; otherwise 403 with `reason`
+`AUTHORIZATION_LIBRARY_ACCESS_DENIED`.
 
 History: grabs (`eventType` 1), imports (3) and failed downloads (4), newest
 first, paged by `page` and `pageSize` (default 10, at most 1,000). Filters:
