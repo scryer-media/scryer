@@ -3,6 +3,7 @@ import { backendClient } from "@/lib/graphql/urql-client";
 import { decodeJwtPayload, isTokenExpired } from "@/lib/utils/jwt";
 import { authRuntimeStateQuery, meQuery } from "@/lib/graphql/queries";
 import { loginMutation } from "@/lib/graphql/mutations";
+import { notificationCenter } from "@/lib/notification-center";
 import type { AuthRuntimeState } from "@/lib/types/settings";
 import type { UserAccountKind } from "@/lib/types/users";
 import {
@@ -236,6 +237,7 @@ function rememberAuthBootstrapSession(
   user: AuthUser | null,
 ) {
   authBootstrapPromise = null;
+  notificationCenter.adoptAccount(user?.id ?? null);
   authBootstrapSnapshot = {
     token,
     user,
