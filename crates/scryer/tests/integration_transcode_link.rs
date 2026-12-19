@@ -270,6 +270,7 @@ fn check_in() -> CheckIn {
         optical: None,
         optical_off: false,
         previews: false,
+        key_files_held: None,
     }
 }
 

@@ -271,6 +271,11 @@ impl LinkHandler {
         self.registry
             .note_optical(id, check_in.optical_off, check_in.optical.clone());
         self.offer_key_files(id).await;
+        // The key files the worker already holds, so a reconnect knows them
+        // before its next notice.
+        if let Some(ids) = check_in.key_files_held.clone() {
+            self.registry.key_files_held(id, ids);
+        }
         self.app.transcode_worker_probed(&worker.worker_id);
         let record = convert::check_in(&check_in);
         let version = check_in.worker_version.to_string();
