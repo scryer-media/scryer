@@ -17,11 +17,13 @@ pub(crate) fn lock(
 }
 
 impl AppUseCase {
-    /// Changes to optical imports, by id, for those who may see them.
+    /// Changes to optical imports, each with the library and owner that
+    /// decide who may see it, for those who may see any. A subscriber reads
+    /// its own permissions once and passes on only the changes it may see.
     pub async fn subscribe_optical_import_changes(
         &self,
         actor: &User,
-    ) -> AppResult<tokio::sync::broadcast::Receiver<String>> {
+    ) -> AppResult<tokio::sync::broadcast::Receiver<super::OpticalImportChanged>> {
         self.require_any_library_permission(
             actor,
             scryer_domain::LibraryPermission::ResolveImports,
@@ -34,12 +36,33 @@ impl AppUseCase {
             .subscribe())
     }
 
-    pub(crate) fn announce_optical_import(&self, id: &str) {
-        let _ = self
-            .runtime
-            .events
-            .optical_import_changed_broadcast
-            .send(id.to_owned());
+    /// Announce that the import `id` changed, with its library and owner.
+    /// Read only while someone listens; an import no longer there is not
+    /// announced.
+    pub(crate) async fn announce_optical_import(&self, id: &str) {
+        let events = &self.runtime.events.optical_import_changed_broadcast;
+        if events.receiver_count() == 0 {
+            return;
+        }
+        match self
+            .services
+            .workflow
+            .imports
+            .optical_import_summary(id)
+            .await
+        {
+            Ok(Some(row)) => {
+                let _ = events.send(super::OpticalImportChanged {
+                    id: row.id,
+                    library_id: row.library_id,
+                    created_by: row.created_by,
+                });
+            }
+            Ok(None) => {}
+            Err(error) => {
+                warn!(optical_import_id = id, error = %error, "could not read a changed optical import")
+            }
+        }
     }
 
     /// End the navigations an earlier process, or a worker's earlier
@@ -65,7 +88,7 @@ impl AppUseCase {
                 for id in ended {
                     debug!(optical_import_id = %id, reason = refusal::WORKER_DISCONNECTED, "ended an optical inspection no worker connection runs");
                     self.remove_optical_folder(&id).await;
-                    self.announce_optical_import(&id);
+                    self.announce_optical_import(&id).await;
                 }
             }
             Err(error) => {
@@ -90,7 +113,7 @@ impl AppUseCase {
                 for id in expired {
                     debug!(optical_import_id = %id, reason = refusal::COPY_EXPIRED, "an optical import's copy expired");
                     self.remove_optical_folder(&id).await;
-                    self.announce_optical_import(&id);
+                    self.announce_optical_import(&id).await;
                 }
             }
             Err(error) => warn!(error = %error, "could not expire optical imports"),
@@ -188,7 +211,7 @@ impl AppUseCase {
             {
                 Ok(true) => {
                     debug!(optical_import_id = %id, reason = refusal::READ_INCOMPLETE, "an optical import's read files are no longer all there");
-                    self.announce_optical_import(&id);
+                    self.announce_optical_import(&id).await;
                 }
                 Ok(false) => {}
                 Err(error) => {

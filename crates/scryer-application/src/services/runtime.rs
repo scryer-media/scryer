@@ -41,9 +41,9 @@ pub struct AppRuntimeEventState {
     pub indexers_changed_broadcast: broadcast::Sender<()>,
     pub provider_catalog_changed_broadcast: broadcast::Sender<Vec<ProviderCatalogFamily>>,
     pub settings_changed_broadcast: broadcast::Sender<Vec<String>>,
-    /// The id of an optical import whose state changed. Lossy: a receiver
-    /// that lags reads the row again.
-    pub optical_import_changed_broadcast: broadcast::Sender<String>,
+    /// An optical import whose state changed, with who may see it. Lossy:
+    /// a receiver that lags reads the row again.
+    pub optical_import_changed_broadcast: broadcast::Sender<crate::optical::OpticalImportChanged>,
 }
 
 #[derive(Clone)]
@@ -3018,7 +3018,8 @@ impl AppRuntimeState {
         let (indexers_changed_tx, _) = broadcast::channel::<()>(16);
         let (provider_catalog_changed_tx, _) = broadcast::channel::<Vec<ProviderCatalogFamily>>(16);
         let (settings_changed_tx, _) = broadcast::channel::<Vec<String>>(16);
-        let (optical_import_changed_tx, _) = broadcast::channel::<String>(64);
+        let (optical_import_changed_tx, _) =
+            broadcast::channel::<crate::optical::OpticalImportChanged>(64);
 
         Self {
             environment: AppRuntimeEnvironmentState::new(

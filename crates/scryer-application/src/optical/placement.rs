@@ -197,7 +197,7 @@ impl AppUseCase {
                 "A chosen title already runs or was placed; the selection stays as it is.",
             ));
         }
-        self.announce_optical_import(&row.id);
+        self.announce_optical_import(&row.id).await;
         self.queue_optical_titles_if_ready(&row.id).await;
         self.optical_import(actor, id).await
     }
@@ -237,7 +237,7 @@ impl AppUseCase {
             .update_import_status(&import_id, ImportStatus::Running, None)
             .await?;
         self.refresh_import_record_queue_snapshot(&import_id).await;
-        self.announce_optical_import(&row.id);
+        self.announce_optical_import(&row.id).await;
         self.queue_optical_titles_if_ready(&row.id).await;
         self.optical_import(actor, id).await
     }
@@ -345,9 +345,8 @@ impl AppUseCase {
             Ok(discs) => discs,
             Err(reason) => {
                 self.hold_optical_titles(&import_id, &pending, reason).await;
-                self.announce_optical_import(&row.id);
-                crate::import::workflow::disc_import::finish_optical_import(self, &import_id)
-                    .await;
+                self.announce_optical_import(&row.id).await;
+                crate::import::workflow::disc_import::finish_optical_import(self, &import_id).await;
                 return Ok(());
             }
         };
@@ -366,7 +365,7 @@ impl AppUseCase {
                     Utc::now(),
                 )
                 .await?;
-            self.announce_optical_import(&row.id);
+            self.announce_optical_import(&row.id).await;
             return Ok(());
         }
         let title = self
@@ -392,7 +391,7 @@ impl AppUseCase {
         let Some(policy) = policy else {
             self.hold_optical_titles(&import_id, &pending, refusal::NO_TRANSCODE_POLICY)
                 .await;
-            self.announce_optical_import(&row.id);
+            self.announce_optical_import(&row.id).await;
             crate::import::workflow::disc_import::finish_optical_import(self, &import_id).await;
             return Ok(());
         };

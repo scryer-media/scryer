@@ -1640,7 +1640,7 @@ pub(crate) async fn finish_optical_import(app: &AppUseCase, import_id: &str) {
         {
             app.remove_optical_folder(&optical_id).await;
         }
-        app.announce_optical_import(&optical_id);
+        app.announce_optical_import(&optical_id).await;
         Ok(())
     }
     .await;

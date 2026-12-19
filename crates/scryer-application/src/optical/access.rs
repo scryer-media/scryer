@@ -427,7 +427,7 @@ impl AppUseCase {
         self.remove_optical_folder(id).await;
         if closed {
             info!(optical_import_id = id, "an optical import was cancelled");
-            self.announce_optical_import(id);
+            self.announce_optical_import(id).await;
         }
         self.optical_import(actor, id).await
     }

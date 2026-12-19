@@ -36,6 +36,15 @@ pub const NAVIGATION_JOB_PREFIX: &str = "optical-nav-";
 /// The only bound on it: the link waits for the worker without one.
 pub const NAVIGATION_DEADLINE: Duration = Duration::from_secs(600);
 
+/// An optical import whose state changed, with what decides who may see
+/// it: the library it imports into, or before that its owner.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpticalImportChanged {
+    pub id: String,
+    pub library_id: Option<String>,
+    pub created_by: String,
+}
+
 /// A fresh navigation job id.
 pub fn navigation_job_id() -> String {
     format!("{NAVIGATION_JOB_PREFIX}{}", uuid::Uuid::new_v4())

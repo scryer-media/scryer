@@ -61,13 +61,13 @@ impl AppUseCase {
                 return Err(error);
             }
         }
-        self.announce_optical_import(&id);
+        self.announce_optical_import(&id).await;
         let app = self.clone();
         let task_id = id.clone();
         tokio::spawn(async move {
             app.inspect_drive(row, drive).await;
             lock(&running).remove(&task_id);
-            app.announce_optical_import(&task_id);
+            app.announce_optical_import(&task_id).await;
         });
         Ok(id)
     }

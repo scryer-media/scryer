@@ -494,7 +494,7 @@ impl AppUseCase {
             .change_optical_read(&change)
             .await
         {
-            Ok(true) => self.announce_optical_import(id),
+            Ok(true) => self.announce_optical_import(id).await,
             Ok(false) => {
                 debug!(optical_import_id = id, job_id = %job.id, "an optical import no longer waits for this read");
             }

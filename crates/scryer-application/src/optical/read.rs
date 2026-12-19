@@ -267,7 +267,7 @@ impl AppUseCase {
                 available,
             } => return Err(short(refusal::SCRATCH_INSUFFICIENT, required, available)),
         }
-        self.announce_optical_import(&row.id);
+        self.announce_optical_import(&row.id).await;
         let job_id = job.id.clone();
         let queued = match self
             .link_optical_import_record(&row, &title, quality_profile_id, &scratch)
@@ -374,7 +374,7 @@ impl AppUseCase {
         if !taken {
             return Err(not_ready());
         }
-        self.announce_optical_import(id);
+        self.announce_optical_import(id).await;
         self.optical_import(actor, id).await
     }
 
