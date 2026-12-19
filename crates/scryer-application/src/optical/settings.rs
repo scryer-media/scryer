@@ -18,14 +18,6 @@ pub const DISABLED_WORKERS: &str = "optical.disabled_workers";
 /// The most workers the disabled list holds.
 pub const MAX_DISABLED_WORKERS: usize = 4096;
 
-// Read by Scryer's own worker's launch until it passes only the disc
-// reading flag.
-pub const LOCAL_WORKER_ENABLED: &str = "optical.local_worker_enabled";
-pub const LOCAL_WORKER_DRIVES: &str = "optical.local_worker_drives";
-pub const FREEMKV_KEYDB_PATH: &str = "optical.freemkv_keydb_path";
-pub const MAKEMKV_PATH: &str = "optical.makemkv_path";
-pub const MAKEMKV_REGISTERED: &str = "optical.makemkv_registered";
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpticalSettings {
     pub enabled: bool,

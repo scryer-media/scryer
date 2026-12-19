@@ -170,43 +170,14 @@ pub(crate) struct LocalWorkerWanted {
     /// Scryer's transcode scratch; the worker gets
     /// [`local_worker_scratch`] inside it.
     pub scratch: PathBuf,
-    /// Disc reading, when optical imports and the local worker's disc
-    /// reading are both on. `None` passes no optical argument at all.
-    pub optical: Option<LocalOptical>,
+    /// Started with disc reading: optical imports are on and Scryer reads
+    /// discs on its own worker. The worker finds its drives and readers
+    /// itself.
+    pub optical: bool,
 }
 
-/// The optical arguments of the local worker, from Scryer's optical settings.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct LocalOptical {
-    /// The drives it may read; empty reads every optical drive it finds.
-    pub drives: Vec<String>,
-    pub keydb: Option<String>,
-    pub makemkv: Option<String>,
-    pub makemkv_registered: bool,
-}
-
-impl LocalOptical {
-    /// The worker's arguments, in the order they are passed.
-    fn args(&self) -> Vec<OsString> {
-        let mut args: Vec<OsString> = vec!["--optical".into()];
-        for device in &self.drives {
-            args.push("--optical-drive".into());
-            args.push(device.into());
-        }
-        if let Some(keydb) = &self.keydb {
-            args.push("--keydb".into());
-            args.push(keydb.into());
-        }
-        if let Some(makemkv) = &self.makemkv {
-            args.push("--makemkv".into());
-            args.push(makemkv.into());
-        }
-        if self.makemkv_registered {
-            args.push("--makemkv-registered".into());
-        }
-        args
-    }
-}
+/// The one optical argument of the local worker.
+const OPTICAL_ARG: &str = "--optical";
 
 /// Reason codes for how the local worker last ended.
 pub mod exit_reason {
@@ -439,15 +410,17 @@ fn launch_key(wanted: &LocalWorkerWanted) -> String {
     let mut key = [&wanted.executable, &wanted.ffmpeg, &wanted.scratch]
         .map(|path| path.to_string_lossy())
         .join("\n");
-    for arg in wanted.optical.iter().flat_map(LocalOptical::args) {
+    if wanted.optical {
         key.push('\n');
-        key.push_str(&arg.to_string_lossy());
+        key.push_str(OPTICAL_ARG);
     }
     key
 }
 
 fn append_optical_args(args: &mut Vec<OsString>, wanted: &LocalWorkerWanted) {
-    args.extend(wanted.optical.iter().flat_map(LocalOptical::args));
+    if wanted.optical {
+        args.push(OPTICAL_ARG.into());
+    }
 }
 
 impl AppUseCase {
@@ -469,33 +442,10 @@ impl AppUseCase {
         if !self.local_ffmpeg_enabled().await? {
             return Ok(None);
         }
-        use crate::optical::settings::{
-            FREEMKV_KEYDB_PATH, LOCAL_WORKER_DRIVES, LOCAL_WORKER_ENABLED, MAKEMKV_PATH,
-            MAKEMKV_REGISTERED,
-        };
-        let optical = if self.optical_enabled().await?
+        let optical = self.optical_enabled().await?
             && self
-                .read_setting_bool_value(LOCAL_WORKER_ENABLED, None)
-                .await?
-                .unwrap_or(false)
-        {
-            Some(LocalOptical {
-                drives: self
-                    .read_setting_json_value(LOCAL_WORKER_DRIVES, None)
-                    .await?
-                    .unwrap_or_default(),
-                keydb: self
-                    .read_setting_string_value(FREEMKV_KEYDB_PATH, None)
-                    .await?,
-                makemkv: self.read_setting_string_value(MAKEMKV_PATH, None).await?,
-                makemkv_registered: self
-                    .read_setting_bool_value(MAKEMKV_REGISTERED, None)
-                    .await?
-                    .unwrap_or(false),
-            })
-        } else {
-            None
-        };
+                .optical_worker_enabled(crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID)
+                .await?;
         Ok(Some(LocalWorkerWanted {
             optical,
             executable,
@@ -829,54 +779,25 @@ mod tests {
     }
 
     #[test]
-    fn optical_launch_follows_every_optical_setting_the_worker_is_given() {
+    fn optical_launch_passes_only_the_disc_reading_flag() {
         let mut wanted = LocalWorkerWanted {
             executable: "worker".into(),
             scratch: "scratch".into(),
             ffmpeg: "ffmpeg".into(),
-            optical: None,
+            optical: false,
         };
         let mut args = Vec::new();
         append_optical_args(&mut args, &wanted);
         assert!(args.is_empty());
-        let mut keys = vec![launch_key(&wanted)];
-        wanted.optical = Some(LocalOptical::default());
-        keys.push(launch_key(&wanted));
-        let optical = wanted.optical.as_mut().unwrap();
-        optical.drives = vec!["/dev/sr0".into(), "/dev/sr2".into()];
-        keys.push(launch_key(&wanted));
-        let optical = wanted.optical.as_mut().unwrap();
-        optical.keydb = Some("/keys/keydb.cfg".into());
-        keys.push(launch_key(&wanted));
-        let optical = wanted.optical.as_mut().unwrap();
-        optical.makemkv = Some("/opt/makemkvcon".into());
-        keys.push(launch_key(&wanted));
-        let optical = wanted.optical.as_mut().unwrap();
-        optical.makemkv_registered = true;
-        keys.push(launch_key(&wanted));
-        let distinct: std::collections::HashSet<_> = keys.iter().collect();
-        assert_eq!(
-            distinct.len(),
-            keys.len(),
-            "each change starts the worker again"
+        let off = launch_key(&wanted);
+        wanted.optical = true;
+        assert_ne!(
+            launch_key(&wanted),
+            off,
+            "turning it on starts the worker again"
         );
         append_optical_args(&mut args, &wanted);
-        assert_eq!(
-            args,
-            [
-                "--optical",
-                "--optical-drive",
-                "/dev/sr0",
-                "--optical-drive",
-                "/dev/sr2",
-                "--keydb",
-                "/keys/keydb.cfg",
-                "--makemkv",
-                "/opt/makemkvcon",
-                "--makemkv-registered",
-            ]
-            .map(OsString::from)
-        );
+        assert_eq!(args, [OsString::from("--optical")]);
     }
 
     #[test]
