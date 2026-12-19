@@ -17,10 +17,7 @@ import type { DiscoveryItem, DiscoveryNeighbors } from "@/lib/types/discovery";
 import { discoveryItemFacet } from "@/lib/utils/discovery-actions";
 import { discoveryErrorMessage } from "@/lib/utils/discovery-error-message";
 import { discoveryItemDisplayTitle } from "@/lib/utils/discovery-display";
-import {
-  createRectIndex,
-  showOverviewTitleLabels,
-} from "@/lib/utils/library-graph-labels";
+import { createRectIndex } from "@/lib/utils/library-graph-labels";
 import { graphSelectionCatalogTitle } from "@/lib/utils/library-graph-selection";
 import {
   LIBRARY_PERMISSIONS,
@@ -551,9 +548,44 @@ function viewportProjection(sigma: Sigma<NodeAttributes, EdgeAttributes>) {
   };
 }
 
-function withAlpha(hex: string, alpha: number): string {
-  const value = Number.parseInt(hex.slice(1), 16);
-  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
+/** Channels of the CSS colours `withAlpha` has resolved, one per theme
+ * colour, so the set stays as small as the palette. */
+const resolvedColorChannels = new Map<string, string>();
+
+/** A colour's red, green and blue as `r, g, b`. Hex is read directly; any
+ * other CSS colour (a palette's `color-mix`, say) is painted once onto a
+ * one-pixel canvas and read back. */
+function colorChannels(color: string): string {
+  if (/^#[0-9a-f]{6}$/i.test(color)) {
+    const value = Number.parseInt(color.slice(1), 16);
+    return `${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}`;
+  }
+  const known = resolvedColorChannels.get(color);
+  if (known) return known;
+  let channels = "122, 132, 153";
+  const context = document
+    .createElement("canvas")
+    .getContext("2d", { willReadFrequently: true });
+  if (context) {
+    context.canvas.width = 1;
+    context.canvas.height = 1;
+    context.fillStyle = color;
+    context.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+    // A translucent colour is stored premultiplied; undo it so the colour
+    // keeps its hue and the caller's alpha sets how strong it is.
+    if (a > 0) {
+      const scale = 255 / a;
+      channels = `${Math.round(r * scale)}, ${Math.round(g * scale)}, ${Math.round(b * scale)}`;
+    }
+  }
+  resolvedColorChannels.set(color, channels);
+  return channels;
+}
+
+/** `color` at `alpha`, replacing any alpha of its own. */
+function withAlpha(color: string, alpha: number): string {
+  return `rgba(${colorChannels(color)}, ${alpha})`;
 }
 
 /**
@@ -2054,24 +2086,15 @@ export default function LibraryGraphView({
     });
     context.restore();
 
-    // Title labels require a close zoom as well as an uncrowded view.
-    // A small library at overview scale must not reveal labels just because
-    // there are few nodes. Require most visible posters to be readable too.
-    const visibleDiscs = nodeDiscs.filter(
-      ({ x, y, r }) =>
-        x + r >= 0 && y + r >= 0 && x - r <= width && y - r <= height,
-    );
-    const showOverviewLabels = showOverviewTitleLabels(
-      visibleDiscs,
-      width,
-      height,
-    );
     // A focused view names the nodes it shows, each label pointing away
-    // from the centre so the ring stays clear. Labels are placed centre
-    // first, then the keyboard-focused node, then outward; one that would
-    // overlap a placed label is left off, and the hover card names it.
-    const centerPoint = (focusCenter !== null
-      ? viewportByNode.get(focusCenter)
+    // from the centre so the ring stays clear; a hovered overview title
+    // names itself and its links the same way, pointing away from it.
+    // Labels are placed centre first, then the keyboard-focused node, then
+    // outward; one that would overlap a placed label is left off, and the
+    // hover card names it.
+    const labelCenter = focusCenter ?? hoverFocusRef.current?.key ?? null;
+    const centerPoint = (labelCenter !== null
+      ? viewportByNode.get(labelCenter)
       : undefined) ?? {
       x: width / 2,
       y: height / 2,
@@ -2094,14 +2117,16 @@ export default function LibraryGraphView({
         "#e6e8ef",
       );
       const keyboardKey = focusedKeyRef.current;
+      // The overview names no titles until one is hovered; then it names
+      // the titles that one links to. The hover card names the hovered one.
+      const hoverNamed = focusCenter === null ? hoverFocusRef.current : null;
       const order: string[] = [];
       graph.forEachNode((key) => {
         if (graph.getNodeAttribute(key, "collapsedClusterId") !== undefined)
           return;
         if (
           focusCenter === null &&
-          !showOverviewLabels &&
-          graph.getNodeAttribute(key, "collapsedClusterId") === undefined
+          (!hoverNamed?.near.has(key) || key === hoverNamed.key)
         )
           return;
         const point = viewportByNode.get(key);
@@ -2827,15 +2852,13 @@ export default function LibraryGraphView({
         ? (0.3 + weight * 0.4) * (toGhost ? 0.7 : 1) * (ring ? 0.55 : 1)
         : collapsing
           ? (0.18 + weight * 0.4) * (toGhost ? 0.6 : 1)
-          : (0.06 + weight * 0.18) * (toGhost ? 0.6 : 1) * (across ? 0.4 : 1);
+          : (0.035 + weight * 0.09) * (toGhost ? 0.6 : 1) * (across ? 0.45 : 1);
       const attributes: EdgeAttributes = {
         size:
           focusing || collapsing
             ? (0.4 + weight * 2.2) * (ring ? 0.6 : 1)
-            : 0.3 + weight * 0.9,
-        color: mutedEdge.startsWith("#")
-          ? withAlpha(mutedEdge, alpha)
-          : mutedEdge,
+            : 0.25 + weight * 0.5,
+        color: withAlpha(mutedEdge, alpha),
         kinds: edge.kinds,
       };
       relations.add(edge.from, edge.to, attributes);
@@ -3802,10 +3825,16 @@ export default function LibraryGraphView({
         {shownHover && hoverTitle.length + hoverLines.length > 0 ? (
           <div
             role="tooltip"
-            className="pointer-events-none absolute z-10 max-w-[16rem] rounded-[8px] border border-[var(--scry-border2)] bg-[var(--scry-card2)] px-2.5 py-1.5 text-[12px] text-[var(--scry-ink2)] shadow-[var(--scry-hover-card-shadow)]"
+            className="pointer-events-none absolute z-10 max-w-[16rem] rounded-[8px] border border-[var(--scry-border2)] px-2.5 py-1.5 text-[12px] text-[var(--popover-foreground)] shadow-[var(--scry-hover-card-shadow)]"
             style={{
               left: shownHover.x + 12,
               top: shownHover.y + 12,
+              // The popover tint over the page colour, as the calendar's
+              // hover card does: glass tints are see-through, and lines
+              // behind a card would cross its text.
+              backgroundColor: "var(--background)",
+              backgroundImage:
+                "linear-gradient(var(--popover), var(--popover))",
             }}
           >
             {hoverKindsOnly ? (

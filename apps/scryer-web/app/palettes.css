@@ -1897,7 +1897,9 @@ html[data-style="GLASS"]
   :is(section, div, details, article, aside):is(
     [class*="bg-[var(--scry-surf"],
     [class*="bg-[var(--scry-card"]
-  )[class*="rounded"]:not([class*="aspect-"]) {
+  )[class*="rounded"]:not([class*="aspect-"]):not(
+    [data-slot="floating-panel"]
+  ) {
   background-color: color-mix(
     in srgb,
     var(--palette-ink) 4%,
