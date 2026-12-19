@@ -17182,6 +17182,28 @@ pub trait SubtitleWantedRepository: Send + Sync {
         media_file_id: &str,
         due_at: DateTime<Utc>,
     ) -> AppResult<()>;
+    /// Monitored rows in `state`, in media file order, after `after`, at
+    /// most `limit`, leaving out the facets in `skip_facets`.
+    async fn list_subtitle_missing_by_ocr_state(
+        &self,
+        state: crate::subtitles::missing::SubtitleOcrState,
+        skip_facets: &[String],
+        after: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<crate::subtitles::missing::SubtitleMissingRow>>;
+    /// How many monitored rows are in `state`.
+    async fn count_subtitle_missing_by_ocr_state(
+        &self,
+        state: crate::subtitles::missing::SubtitleOcrState,
+    ) -> AppResult<i64>;
+    /// Set one row's OCR state and failure reason, writing only when they
+    /// differ from the stored ones.
+    async fn set_subtitle_missing_ocr_state(
+        &self,
+        media_file_id: &str,
+        state: Option<crate::subtitles::missing::SubtitleOcrState>,
+        failure_reason: Option<&str>,
+    ) -> AppResult<()>;
     /// Ask for these titles' rows to be worked out again. `version` orders
     /// marks: a later mark replaces an earlier one.
     async fn mark_subtitle_missing_titles(

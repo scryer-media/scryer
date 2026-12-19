@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::subtitles::missing::{
     SubtitleMissingCursor, SubtitleMissingPageCursor, SubtitleMissingPageRow,
-    SubtitleMissingRebuild, SubtitleMissingRow, rebuild_scope,
+    SubtitleMissingRebuild, SubtitleMissingRow, SubtitleOcrState, rebuild_scope,
 };
 use scryer_application::subtitles::profiles::{
     SubtitleLanguageProfile, SubtitleProfileCutoff, SubtitleProfileItem,
@@ -44,6 +44,8 @@ struct MissingWrite {
     sort_title: String,
     missing: String,
     due_at: String,
+    ocr_state: Option<&'static str>,
+    ocr_failure_reason: Option<String>,
 }
 
 fn placeholders(count: usize) -> String {
@@ -92,15 +94,22 @@ fn missing_from_row(row: &SqlRow) -> AppResult<SubtitleMissingRow> {
         sort_title: row.text("sort_title")?,
         missing,
         due_at: row.timestamp("due_at")?,
+        // A state this build does not know reads as none: providers are
+        // searched for the file as before.
+        ocr_state: row
+            .opt_text("ocr_state")?
+            .as_deref()
+            .and_then(SubtitleOcrState::parse),
+        ocr_failure_reason: row.opt_text("ocr_failure_reason")?,
     })
 }
 
-const MISSING_COLUMNS: &str =
-    "media_file_id, title_id, library_id, facet, monitored, sort_title, missing_json, due_at";
+const MISSING_COLUMNS: &str = "media_file_id, title_id, library_id, facet, monitored, sort_title,
+     missing_json, due_at, ocr_state, ocr_failure_reason";
 
 /// [`MISSING_COLUMNS`] qualified by the `m` alias, for joined reads.
 const MISSING_COLUMNS_M: &str = "m.media_file_id, m.title_id, m.library_id, m.facet, m.monitored,
-     m.sort_title, m.missing_json, m.due_at";
+     m.sort_title, m.missing_json, m.due_at, m.ocr_state, m.ocr_failure_reason";
 
 #[async_trait]
 impl SubtitleWantedRepository for SubtitleWantedStore {
@@ -339,6 +348,8 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                 sort_title: row.sort_title.clone(),
                 missing: serde_json::to_string(&row.missing).map_err(json_err)?,
                 due_at: due_text(row.due_at),
+                ocr_state: row.ocr_state.map(SubtitleOcrState::as_str),
+                ocr_failure_reason: row.ocr_failure_reason.clone(),
             });
         }
         let removed = removed.to_vec();
@@ -376,14 +387,16 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                             SqlArg::Text(row.missing),
                             tx.timestamp_text_arg(&row.due_at)?,
                             tx.timestamp_text_arg(&now)?,
+                            SqlArg::OptText(row.ocr_state.map(str::to_string)),
+                            SqlArg::OptText(row.ocr_failure_reason),
                         ]);
                     }
                     SqlRuntime::execute_batch_insert(
                         tx,
                         "INSERT INTO subtitle_missing
                              (media_file_id, title_id, library_id, facet, monitored, sort_title,
-                              missing_json, due_at, updated_at)",
-                        9,
+                              missing_json, due_at, updated_at, ocr_state, ocr_failure_reason)",
+                        11,
                         values,
                         "ON CONFLICT (media_file_id) DO UPDATE SET
                              title_id = excluded.title_id,
@@ -393,7 +406,9 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
                              sort_title = excluded.sort_title,
                              missing_json = excluded.missing_json,
                              due_at = excluded.due_at,
-                             updated_at = excluded.updated_at",
+                             updated_at = excluded.updated_at,
+                             ocr_state = excluded.ocr_state,
+                             ocr_failure_reason = excluded.ocr_failure_reason",
                     )
                     .await?;
                     Ok(())
@@ -547,6 +562,83 @@ impl SubtitleWantedRepository for SubtitleWantedStore {
             "set_subtitle_missing_due_at",
             "UPDATE subtitle_missing SET due_at = {} WHERE media_file_id = {} AND due_at <> {}",
             vec![due.clone(), SqlArg::Text(media_file_id.to_string()), due],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn list_subtitle_missing_by_ocr_state(
+        &self,
+        state: SubtitleOcrState,
+        skip_facets: &[String],
+        after: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<SubtitleMissingRow>> {
+        // The state is written into the statement, so the partial index on
+        // OCR rows serves the read on both stores.
+        let state = state.as_str();
+        let mut args = vec![SqlArg::Bool(true)];
+        let skip = if skip_facets.is_empty() {
+            String::new()
+        } else {
+            args.extend(skip_facets.iter().cloned().map(SqlArg::Text));
+            format!("AND facet NOT IN ({})", placeholders(skip_facets.len()))
+        };
+        let keyset = match after {
+            Some(after) => {
+                args.push(SqlArg::Text(after.to_string()));
+                "AND media_file_id > {}"
+            }
+            None => "",
+        };
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        let sql = format!(
+            "SELECT {MISSING_COLUMNS}
+               FROM subtitle_missing
+              WHERE ocr_state = '{state}' AND monitored = {{}} {skip} {keyset}
+              ORDER BY ocr_state, media_file_id
+              LIMIT {{}}"
+        );
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .iter()
+            .map(missing_from_row)
+            .collect()
+    }
+
+    async fn count_subtitle_missing_by_ocr_state(&self, state: SubtitleOcrState) -> AppResult<i64> {
+        let state = state.as_str();
+        let sql = format!(
+            "SELECT COUNT(*) AS total FROM subtitle_missing
+              WHERE ocr_state = '{state}' AND monitored = {{}}"
+        );
+        SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, &[SqlArg::Bool(true)])
+            .await?
+            .map_or(Ok(0), |row| row.i64("total"))
+    }
+
+    async fn set_subtitle_missing_ocr_state(
+        &self,
+        media_file_id: &str,
+        state: Option<SubtitleOcrState>,
+        failure_reason: Option<&str>,
+    ) -> AppResult<()> {
+        let state = SqlArg::OptText(state.map(|state| state.as_str().to_string()));
+        let reason = SqlArg::OptText(failure_reason.map(str::to_string));
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "set_subtitle_missing_ocr_state",
+            "UPDATE subtitle_missing SET ocr_state = {}, ocr_failure_reason = {}
+              WHERE media_file_id = {}
+                AND (COALESCE(ocr_state, '') <> COALESCE({}, '')
+                     OR COALESCE(ocr_failure_reason, '') <> COALESCE({}, ''))",
+            vec![
+                state.clone(),
+                reason.clone(),
+                SqlArg::Text(media_file_id.to_string()),
+                state,
+                reason,
+            ],
         )
         .await?;
         Ok(())
@@ -891,3 +983,7 @@ async fn fetch_in(
     }
     Ok(rows)
 }
+
+#[cfg(test)]
+#[path = "subtitle_wanted_store_ocr_tests.rs"]
+mod ocr_tests;
