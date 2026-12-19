@@ -2,295 +2,226 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  MENU_TITLE_FIRST_PLAY,
-  MENU_TITLE_TOP_MENU,
   type DiscMenu,
-  type MenuDiscTitle,
-  type MenuTarget,
+  type MenuButton,
+  type MenuPage,
+  type MenuResolvedTarget,
+  choicePageOf,
+  choicePages,
+  menuButtonChoice,
+  menuChoiceActive,
+  menuChoiceActs,
   menuNavBack,
   menuNavOpen,
   menuNavReconcile,
   menuNavStart,
+  menuPageByNumber,
+  menuPicture,
   menuRectPercent,
-  resolveMenuButton,
-  scaleMenuRect,
 } from "./optical-menu.ts";
 
-function target(
-  kind: MenuTarget["kind"],
+const RECT = { x: 100, y: 100, width: 200, height: 50 };
+
+function resolved(
+  kind: MenuResolvedTarget["kind"],
+  extra: Partial<MenuResolvedTarget> = {},
+): MenuResolvedTarget {
+  return { kind, titleIds: [], chapter: null, page: null, ...extra };
+}
+
+function button(
   number: number,
-  computed = false,
-  extra: Partial<Pick<MenuTarget, "chapter" | "titleSet">> = {},
-): MenuTarget {
+  targets: MenuResolvedTarget[],
+  autoAction = false,
+): MenuButton {
   return {
-    kind,
     number,
-    chapter: null,
-    titleSet: null,
-    audio: null,
-    subtitle: null,
-    computed,
-    ...extra,
+    autoAction,
+    rect: RECT,
+    pictures: [
+      { state: "NORMAL", rect: RECT, url: `/b${number}/normal` },
+      { state: "SELECTED", rect: RECT, url: `/b${number}/selected` },
+    ],
+    targets: targets.map((target) => ({
+      kind: "PLAYLIST",
+      number: null,
+      chapter: null,
+      computed: target.kind === "UNRESOLVED",
+      resolved: target,
+    })),
   };
 }
 
-const NO_COMPOSITES = { normal: null, selected: null, activated: null };
+function page(
+  number: number,
+  buttons: MenuButton[],
+  passesOn = false,
+): MenuPage {
+  return {
+    number,
+    passesOn,
+    width: 1920,
+    height: 1080,
+    hasBackground: true,
+    composites: [],
+    buttons,
+  };
+}
 
 /**
- * A synthetic two-page episode menu: page 10 has two episode buttons and a
- * "more" button to page 11; page 11 has a third episode, a button whose
- * target is computed while the disc plays, and one back to page 10.
+ * A synthetic episodic Blu-ray menu as such discs are drawn: page 0 is a
+ * single invisible auto-action button that passes on to page 1; page 1 has
+ * a play-all button, two episodes and a button to page 2; page 2 has a
+ * third episode at a chapter, a button the disc computes, a menu that is
+ * not a page, and one back to page 1.
  */
 const MENU: DiscMenu = {
   status: "AVAILABLE",
   pages: [
-    {
-      id: 10,
-      width: 1920,
-      height: 1080,
-      backgroundUrl: "bg-10.jpg",
-      composites: {
-        normal: "page-10.png",
-        selected: "page-10-selected.png",
-        activated: "page-10-activated.png",
-      },
-      programChain: null,
-      buttons: [
-        {
-          id: 1,
-          rect: { x: 192, y: 108, width: 384, height: 108 },
-          imageUrl: "b1.png",
-          selectedImageUrl: "b1s.png",
-          activatedImageUrl: "b1a.png",
-          targets: [target("PLAYLIST", 801)],
-        },
-        {
-          id: 2,
-          rect: { x: 192, y: 324, width: 384, height: 108 },
-          imageUrl: "b2.png",
-          selectedImageUrl: "b2s.png",
-          activatedImageUrl: "b2a.png",
-          targets: [target("PLAYLIST", 802)],
-        },
-        {
-          id: 3,
-          rect: { x: 1700, y: 1000, width: 400, height: 200 },
-          imageUrl: "b3.png",
-          selectedImageUrl: null,
-          activatedImageUrl: null,
-          targets: [target("PAGE", 11)],
-        },
-      ],
-    },
-    {
-      id: 11,
-      width: 1920,
-      height: 1080,
-      backgroundUrl: "bg-11.jpg",
-      composites: NO_COMPOSITES,
-      programChain: 2,
-      buttons: [
-        {
-          id: 1,
-          rect: { x: 192, y: 108, width: 384, height: 108 },
-          imageUrl: "c1.png",
-          selectedImageUrl: "c1s.png",
-          activatedImageUrl: "c1a.png",
-          targets: [target("TITLE", 3)],
-        },
-        {
-          id: 2,
-          rect: { x: 192, y: 324, width: 384, height: 108 },
-          imageUrl: "c2.png",
-          selectedImageUrl: "c2s.png",
-          activatedImageUrl: null,
-          targets: [target("PLAYLIST", 803, true)],
-        },
-        {
-          id: 3,
-          rect: { x: 0, y: 0, width: 100, height: 50 },
-          imageUrl: null,
-          selectedImageUrl: null,
-          activatedImageUrl: null,
-          targets: [target("PAGE", 10)],
-        },
-      ],
-    },
+    page(0, [button(0, [resolved("PAGE", { page: 1 })], true)], true),
+    page(1, [
+      button(0, [
+        resolved("TITLES", { titleIds: ["00801", "00802", "00803"] }),
+      ]),
+      button(1, [resolved("TITLES", { titleIds: ["00801"] })]),
+      button(2, [resolved("TITLES", { titleIds: ["00802"] })]),
+      button(3, [resolved("PAGE", { page: 2 })]),
+    ]),
+    page(2, [
+      button(0, [resolved("TITLES", { titleIds: ["00803"], chapter: 3 })]),
+      button(1, [resolved("UNRESOLVED")]),
+      button(2, [resolved("MENU")]),
+      button(3, [resolved("PAGE", { page: 0 })]),
+    ]),
   ],
 };
 
-const TITLES: MenuDiscTitle[] = [
-  { id: "ep1", playlist: 801, titleNumber: 1 },
-  { id: "ep2", playlist: 802, titleNumber: 2 },
-  { id: "ep3", playlist: 803, titleNumber: 3 },
-  // The same playlist offered with another stream table.
-  { id: "ep2-alt", playlist: 802, titleNumber: null },
-];
-
-const page10 = MENU.pages[0];
-const page11 = MENU.pages[1];
-
-test("a button keeps its place and aspect at any width", () => {
-  const rect = page10.buttons[0].rect;
-  assert.deepEqual(menuRectPercent(rect, page10), {
-    left: 10,
-    top: 10,
-    width: 20,
-    height: 10,
-  });
-  assert.deepEqual(scaleMenuRect(rect, page10, 960), {
-    x: 96,
-    y: 54,
-    width: 192,
-    height: 54,
-  });
-  assert.deepEqual(scaleMenuRect(rect, page10, 480), {
-    x: 48,
-    y: 27,
-    width: 96,
-    height: 27,
-  });
-});
-
-test("a button reaching past the page is clipped to it", () => {
-  const place = menuRectPercent(page10.buttons[2].rect, page10);
-  assert.ok(Math.abs(place.left + place.width - 100) < 1e-9);
-  assert.ok(Math.abs(place.top + place.height - 100) < 1e-9);
-  assert.ok(place.width < (400 / 1920) * 100);
+test("pages that only pass on are never offered", () => {
   assert.deepEqual(
-    menuRectPercent(
-      { x: 0, y: 0, width: 10, height: 10 },
-      { width: 0, height: 0 },
-    ),
-    { left: 0, top: 0, width: 0, height: 0 },
+    choicePages(MENU).map((candidate) => candidate.number),
+    [1, 2],
   );
+  assert.equal(menuNavStart(MENU).page, 1);
+  assert.equal(menuPageByNumber(MENU, 0), null);
 });
 
-test("a playlist target finds every title that plays it, once", () => {
-  const resolution = resolveMenuButton(
-    {
-      targets: [
-        target("PLAYLIST", 802),
-        target("TITLE", 2),
-        target("PLAYLIST", 802),
-      ],
-    },
-    TITLES,
-    MENU.pages,
+test("a page that passes on leads to the page it passes on to", () => {
+  assert.equal(choicePageOf(MENU, 0), 1);
+  assert.equal(choicePageOf(MENU, 2), 2);
+  assert.equal(choicePageOf(MENU, 9), null);
+  const loop: DiscMenu = {
+    status: "AVAILABLE",
+    pages: [
+      page(0, [button(0, [resolved("PAGE", { page: 1 })], true)], true),
+      page(1, [button(0, [resolved("PAGE", { page: 0 })], true)], true),
+    ],
+  };
+  assert.equal(
+    choicePageOf(loop, 0),
+    null,
+    "a loop of pass-on pages ends nowhere",
   );
-  assert.deepEqual(resolution.titleIds, ["ep2", "ep2-alt"]);
-  assert.deepEqual(resolution.unresolved, []);
+  assert.equal(menuNavStart(loop).page, null);
 });
 
-test("a title-number target finds its title", () => {
-  const resolution = resolveMenuButton(page11.buttons[0], TITLES, MENU.pages);
-  assert.deepEqual(resolution.titleIds, ["ep3"]);
-});
-
-test("a computed target stays unresolved even when its number matches", () => {
-  const resolution = resolveMenuButton(page11.buttons[1], TITLES, MENU.pages);
-  assert.deepEqual(resolution.titleIds, []);
-  assert.equal(resolution.unresolved.length, 1);
-  assert.equal(resolution.unresolved[0].computed, true);
-});
-
-test("objects, unknown numbers and missing pages are unresolved", () => {
-  const resolution = resolveMenuButton(
-    {
-      targets: [
-        target("OBJECT", 4),
-        target("PLAYLIST", 999),
-        target("PAGE", 99),
-        target("PAGE", 11),
-      ],
-    },
-    TITLES,
-    MENU.pages,
-  );
-  assert.deepEqual(resolution.titleIds, []);
-  assert.deepEqual(resolution.pageIds, [11]);
-  assert.deepEqual(
-    resolution.unresolved.map((item) => item.kind),
-    ["OBJECT", "PLAYLIST", "PAGE"],
-  );
-});
-
-test("pages open forward and come back in order", () => {
-  let nav = menuNavStart(MENU);
-  assert.deepEqual(nav, { pageId: 10, history: [] });
-  nav = menuNavOpen(nav, MENU, 11);
-  assert.deepEqual(nav, { pageId: 11, history: [10] });
-  nav = menuNavOpen(nav, MENU, 10);
-  assert.deepEqual(nav, { pageId: 10, history: [10, 11] });
-  nav = menuNavBack(nav);
-  assert.deepEqual(nav, { pageId: 11, history: [10] });
-  nav = menuNavBack(nav);
-  nav = menuNavBack(nav);
-  assert.deepEqual(nav, { pageId: 10, history: [] });
-});
-
-test("opening the shown page or a page the menu lacks changes nothing", () => {
-  const nav = menuNavOpen(menuNavStart(MENU), MENU, 11);
-  assert.equal(menuNavOpen(nav, MENU, 11), nav);
-  assert.equal(menuNavOpen(nav, MENU, 42), nav);
-});
-
-test("a menu read again keeps the place it still has", () => {
-  const nav = { pageId: 11, history: [10, 12] };
-  assert.deepEqual(menuNavReconcile(nav, MENU), {
-    pageId: 11,
-    history: [10],
+test("a button selects one title, is a play-all, opens a page, or selects nothing", () => {
+  const [, choices, more] = MENU.pages;
+  assert.deepEqual(menuButtonChoice(choices.buttons[0], MENU), {
+    kind: "PLAY_ALL",
+    titleIds: ["00801", "00802", "00803"],
   });
-  assert.deepEqual(menuNavReconcile(nav, { pages: [page10] }), {
-    pageId: 10,
-    history: [],
+  assert.deepEqual(menuButtonChoice(choices.buttons[1], MENU), {
+    kind: "TITLE",
+    titleId: "00801",
+    chapter: null,
   });
-  assert.deepEqual(menuNavStart({ pages: [] }), { pageId: null, history: [] });
+  assert.deepEqual(menuButtonChoice(choices.buttons[3], MENU), {
+    kind: "PAGE",
+    page: 2,
+  });
+  assert.deepEqual(menuButtonChoice(more.buttons[0], MENU), {
+    kind: "TITLE",
+    titleId: "00803",
+    chapter: 3,
+  });
+  assert.deepEqual(menuButtonChoice(more.buttons[1], MENU), { kind: "NONE" });
+  assert.deepEqual(menuButtonChoice(more.buttons[2], MENU), { kind: "NONE" });
+  // Back to the pass-on page lands on the page it passes on to.
+  assert.deepEqual(menuButtonChoice(more.buttons[3], MENU), {
+    kind: "PAGE",
+    page: 1,
+  });
 });
 
-test("a chapter resolves to its title, with the chapter beside it", () => {
-  const resolution = resolveMenuButton(
-    {
-      targets: [
-        target("CHAPTER", 2, false, { chapter: 5 }),
-        target("TITLE", 2),
-        target("CHAPTER", 2, false, { chapter: 9 }),
-        target("CHAPTER", 9, false, { chapter: 1 }),
-      ],
-    },
-    TITLES,
-    MENU.pages,
-  );
-  assert.deepEqual(resolution.titleIds, ["ep2"]);
-  assert.deepEqual(resolution.chapters, { ep2: 5 });
-  assert.deepEqual(
-    resolution.unresolved.map((item) => [item.kind, item.number]),
-    [["CHAPTER", 9]],
-  );
-});
-
-test("the top menu, first play and unread menus are menus, not titles", () => {
-  const resolution = resolveMenuButton(
-    {
-      targets: [
-        target("TITLE", MENU_TITLE_TOP_MENU),
-        target("TITLE", MENU_TITLE_FIRST_PLAY),
-        target("MENU", 0, false, { titleSet: 3 }),
-        target("MENU", 0, true, { titleSet: 4 }),
-      ],
-    },
-    // A title numbered 0 would be the top menu, never this title.
-    [...TITLES, { id: "zero", playlist: null, titleNumber: 0 }],
-    MENU.pages,
-  );
-  assert.deepEqual(resolution.titleIds, []);
-  assert.deepEqual(resolution.menus, [
-    { kind: "TOP_MENU" },
-    { kind: "FIRST_PLAY" },
-    { kind: "MENU", titleSet: 3 },
+test("the same title named twice is one title, not a play-all", () => {
+  const twice = button(0, [
+    resolved("TITLES", { titleIds: ["00801"] }),
+    resolved("TITLES", { titleIds: ["00801"], chapter: 2 }),
   ]);
-  assert.deepEqual(
-    resolution.unresolved.map((item) => item.kind),
-    ["MENU"],
+  assert.deepEqual(menuButtonChoice(twice, MENU), {
+    kind: "TITLE",
+    titleId: "00801",
+    chapter: 2,
+  });
+});
+
+test("only title and page choices act, and a title's button is active while it is selected", () => {
+  const title = { kind: "TITLE", titleId: "00801", chapter: null } as const;
+  assert.equal(menuChoiceActs(title), true);
+  assert.equal(menuChoiceActs({ kind: "PAGE", page: 2 }), true);
+  assert.equal(
+    menuChoiceActs({ kind: "PLAY_ALL", titleIds: ["a", "b"] }),
+    false,
   );
+  assert.equal(menuChoiceActs({ kind: "NONE" }), false);
+  assert.equal(menuChoiceActive(title, new Set(["00801"])), true);
+  assert.equal(menuChoiceActive(title, new Set(["00802"])), false);
+  assert.equal(
+    menuChoiceActive(
+      { kind: "PLAY_ALL", titleIds: ["00801"] },
+      new Set(["00801"]),
+    ),
+    false,
+  );
+});
+
+test("a button's picture is found by state", () => {
+  const pictures = MENU.pages[1].buttons[1].pictures;
+  assert.equal(menuPicture(pictures, "SELECTED")?.url, "/b1/selected");
+  assert.equal(menuPicture(pictures, "ACTIVATED"), null);
+});
+
+test("menu navigation moves between offered pages and back", () => {
+  let nav = menuNavStart(MENU);
+  nav = menuNavOpen(nav, MENU, 2);
+  assert.deepEqual(nav, { page: 2, history: [1] });
+  assert.deepEqual(
+    menuNavOpen(nav, MENU, 0),
+    nav,
+    "a pass-on page is not opened",
+  );
+  assert.deepEqual(menuNavBack(nav), { page: 1, history: [] });
+  const shorter: DiscMenu = { status: "AVAILABLE", pages: [MENU.pages[1]] };
+  assert.deepEqual(menuNavReconcile(nav, shorter), { page: 1, history: [] });
+  assert.deepEqual(menuNavReconcile({ page: 2, history: [1, 7] }, MENU), {
+    page: 2,
+    history: [1],
+  });
+});
+
+test("a rectangle is placed as percentages of its page and clipped to it", () => {
+  const where = menuRectPercent(
+    { x: 960, y: 540, width: 1920, height: 54 },
+    {
+      width: 1920,
+      height: 1080,
+    },
+  );
+  assert.deepEqual(where, { left: 50, top: 50, width: 50, height: 5 });
+  assert.deepEqual(menuRectPercent(RECT, { width: 0, height: 0 }), {
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+  });
 });

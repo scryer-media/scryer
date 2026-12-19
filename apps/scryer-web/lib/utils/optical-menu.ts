@@ -1,74 +1,58 @@
 /**
- * A disc's menu as the mapping screen draws it: pages in the disc's own
- * coordinates, each with a background still and buttons drawn over it, and
- * what each button leads to. Menus are read from the disc, never run, so a
- * target the disc only works out while it plays stays unresolved.
+ * A disc's menu as the import form uses it: an aid to choosing the disc's
+ * titles, never a player. Pages that only pass on to another are skipped,
+ * and a button stands for what it would select: one disc title, another
+ * page of the menu, or nothing the form can take (a play-all button, a
+ * menu Scryer did not read as a page, a target the disc works out while it
+ * plays). The server resolves every target to disc title ids.
  */
 
-/** Whether a disc's menu could be read, and why not. */
-export type DiscMenuStatus = "AVAILABLE" | "JAVA" | "NONE" | "UNREADABLE";
+/** What Scryer knows of an import's menu. */
+export type DiscMenuStatus =
+  "AVAILABLE" | "JAVA" | "NONE" | "UNREADABLE" | "NOT_READY";
 
-/**
- * What a button's target names: a Blu-ray playlist, a disc title, a chapter
- * of a title, a DVD menu that was not read as a page, a menu page, or a
- * movie object the reader did not follow further.
- */
-export type MenuTargetKind =
-  "PLAYLIST" | "TITLE" | "CHAPTER" | "MENU" | "PAGE" | "OBJECT";
+export type MenuButtonState = "NORMAL" | "SELECTED" | "ACTIVATED";
 
-/** The title number of a disc's top menu. */
-export const MENU_TITLE_TOP_MENU = 0;
-/** The title number of a disc's first play. */
-export const MENU_TITLE_FIRST_PLAY = 0xffff;
-
-/** One thing a button leads to. */
-export type MenuTarget = {
-  kind: MenuTargetKind;
-  /**
-   * The playlist, title, page or object number. A chapter's title, and for
-   * a title 0 is the top menu and 0xffff the first play.
-   */
-  number: number;
-  /** The chapter a CHAPTER target starts at. */
-  chapter: number | null;
-  /** The title set whose menu a MENU target opens; 0 for the disc's own. */
-  titleSet: number | null;
-  /** The audio stream the button selects, if it selects one. */
-  audio: number | null;
-  /** The subtitle stream the button selects, if it selects one. */
-  subtitle: number | null;
-  /** The disc works the target out while it plays; it is not resolved. */
-  computed: boolean;
-};
-
-/** A rectangle in page coordinates. */
+/** A rectangle in the page's pixels. */
 export type MenuRect = { x: number; y: number; width: number; height: number };
 
-/** A button's pictures: as drawn, while highlighted, and while pressed. */
-export type MenuButton = {
-  id: number;
+/** One PNG of the menu, drawn at `rect` on its page. */
+export type MenuPicture = {
+  state: MenuButtonState;
   rect: MenuRect;
-  imageUrl: string | null;
-  selectedImageUrl: string | null;
-  activatedImageUrl: string | null;
+  url: string;
+};
+
+export type MenuResolvedTarget = {
+  kind: "TITLES" | "PAGE" | "MENU" | "UNRESOLVED";
+  titleIds: readonly string[];
+  chapter: number | null;
+  page: number | null;
+};
+
+export type MenuTarget = {
+  kind: "PLAYLIST" | "TITLE" | "PAGE" | "OBJECT" | "CHAPTER" | "MENU";
+  number: number | null;
+  chapter: number | null;
+  computed: boolean;
+  resolved: MenuResolvedTarget;
+};
+
+export type MenuButton = {
+  number: number;
+  autoAction: boolean;
+  rect: MenuRect;
+  pictures: readonly MenuPicture[];
   targets: readonly MenuTarget[];
 };
 
-/** The whole page with every button drawn in one state. */
-export type MenuPageComposites = {
-  normal: string | null;
-  selected: string | null;
-  activated: string | null;
-};
-
 export type MenuPage = {
-  id: number;
+  number: number;
+  passesOn: boolean;
   width: number;
   height: number;
-  backgroundUrl: string | null;
-  composites: MenuPageComposites;
-  /** The program chain the page belongs to (DVD). */
-  programChain: number | null;
+  hasBackground: boolean;
+  composites: readonly MenuPicture[];
   buttons: readonly MenuButton[];
 };
 
@@ -77,38 +61,16 @@ export type DiscMenu = {
   pages: readonly MenuPage[];
 };
 
-/** A disc title a button can start, as the mapping table names it. */
-export type MenuDiscTitle = {
-  id: string;
-  /** The playlist the title plays (Blu-ray). */
-  playlist: number | null;
-  /** The title's number on the disc (DVD, or a Blu-ray index title). */
-  titleNumber: number | null;
-};
-
-/** A menu a button opens that was not read as a page. */
-export type MenuLink =
-  | { kind: "TOP_MENU" }
-  | { kind: "FIRST_PLAY" }
-  | { kind: "MENU"; titleSet: number | null };
-
-/** A button's targets, sorted into what the panel and the table act on. */
-export type MenuButtonResolution = {
-  /** The disc titles the button starts, in target order, without repeats. */
-  titleIds: string[];
-  /** The chapter a title starts at, by title id, when a chapter target names it. */
-  chapters: Record<string, number>;
-  /** The menu pages the button opens, that the menu has. */
-  pageIds: number[];
-  /** The menus it opens that were not read as pages, in target order. */
-  menus: MenuLink[];
-  /**
-   * Targets that lead to no known title or page: computed ones, movie
-   * objects the reader did not follow further, and numbers the disc does
-   * not have.
-   */
-  unresolved: MenuTarget[];
-};
+/** What choosing a button does in the import form. */
+export type MenuButtonChoice =
+  /** Selects one disc title; `chapter` is shown as information only. */
+  | { kind: "TITLE"; titleId: string; chapter: number | null }
+  /** Plays several disc titles in turn; selects nothing. */
+  | { kind: "PLAY_ALL"; titleIds: readonly string[] }
+  /** Opens another page that offers a choice. */
+  | { kind: "PAGE"; page: number }
+  /** Leads to nothing the form can take. */
+  | { kind: "NONE" };
 
 /** A rectangle as percentages of the page, clipped to the page. */
 export type MenuRectPercent = {
@@ -123,9 +85,9 @@ function clamp(value: number, low: number, high: number): number {
 }
 
 /**
- * Where a button sits on its page as percentages, so the page scales to any
- * width with its aspect kept. A rectangle reaching past the page is clipped
- * to it; a page without a size gives an empty rectangle.
+ * Where a rectangle sits on its page as percentages, so the page scales to
+ * any width with its aspect kept. A rectangle reaching past the page is
+ * clipped to it; a page without a size gives an empty rectangle.
  */
 export function menuRectPercent(
   rect: MenuRect,
@@ -146,128 +108,122 @@ export function menuRectPercent(
   };
 }
 
-/** A rectangle in pixels for a page drawn `containerWidth` pixels wide. */
-export function scaleMenuRect(
-  rect: MenuRect,
-  page: Pick<MenuPage, "width" | "height">,
-  containerWidth: number,
-): MenuRect {
-  const percent = menuRectPercent(rect, page);
-  const containerHeight =
-    page.width > 0 ? (containerWidth * page.height) / page.width : 0;
-  return {
-    x: (percent.left / 100) * containerWidth,
-    y: (percent.top / 100) * containerHeight,
-    width: (percent.width / 100) * containerWidth,
-    height: (percent.height / 100) * containerHeight,
-  };
+/** The picture of `state` among `pictures`, if there is one. */
+export function menuPicture(
+  pictures: readonly MenuPicture[],
+  state: MenuButtonState,
+): MenuPicture | null {
+  return pictures.find((picture) => picture.state === state) ?? null;
+}
+
+/** The pages that offer a choice, in menu order. */
+export function choicePages(menu: Pick<DiscMenu, "pages">): MenuPage[] {
+  return menu.pages.filter((page) => !page.passesOn);
 }
 
 /**
- * Sort a button's targets into the titles it starts, the pages and menus it
- * opens and what stays unresolved. A computed target is never matched to a
- * title. A chapter resolves to its title, with the chapter kept beside it.
+ * The page that offers a choice a page leads to: itself, or for a page
+ * that only passes on, the page its buttons pass on to, followed as far as
+ * the menu goes. Null when the chain ends nowhere or comes back on itself.
  */
-export function resolveMenuButton(
+export function choicePageOf(
+  menu: Pick<DiscMenu, "pages">,
+  pageNumber: number,
+): number | null {
+  const byNumber = new Map(menu.pages.map((page) => [page.number, page]));
+  const seen = new Set<number>();
+  let current: number | null = pageNumber;
+  while (current !== null && !seen.has(current)) {
+    seen.add(current);
+    const page = byNumber.get(current);
+    if (!page) return null;
+    if (!page.passesOn) return page.number;
+    current = null;
+    for (const button of page.buttons) {
+      const next = button.targets.find(
+        (target) =>
+          target.resolved.kind === "PAGE" && target.resolved.page !== null,
+      );
+      if (next) {
+        current = next.resolved.page;
+        break;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * What a button would select. The disc titles of every target count
+ * together: one title selects it, several are a play-all button. Without a
+ * title, a page target opens the page that offers a choice it leads to.
+ */
+export function menuButtonChoice(
   button: Pick<MenuButton, "targets">,
-  titles: readonly MenuDiscTitle[],
-  pages: readonly Pick<MenuPage, "id">[],
-): MenuButtonResolution {
-  const byPlaylist = new Map<number, string[]>();
-  const byNumber = new Map<number, string[]>();
-  for (const title of titles) {
-    if (title.playlist !== null) {
-      const list = byPlaylist.get(title.playlist) ?? [];
-      list.push(title.id);
-      byPlaylist.set(title.playlist, list);
-    }
-    if (title.titleNumber !== null) {
-      const list = byNumber.get(title.titleNumber) ?? [];
-      list.push(title.id);
-      byNumber.set(title.titleNumber, list);
-    }
-  }
-  const pageIds = new Set(pages.map((page) => page.id));
-
+  menu: Pick<DiscMenu, "pages">,
+): MenuButtonChoice {
   const titleIds: string[] = [];
-  const chapters: Record<string, number> = {};
-  const seenTitles = new Set<string>();
-  const openedPages: number[] = [];
-  const menus: MenuLink[] = [];
-  const unresolved: MenuTarget[] = [];
+  let chapter: number | null = null;
   for (const target of button.targets) {
-    if (target.computed) {
-      unresolved.push(target);
-      continue;
+    if (target.resolved.kind !== "TITLES") continue;
+    for (const id of target.resolved.titleIds) {
+      if (!titleIds.includes(id)) titleIds.push(id);
     }
-    if (target.kind === "MENU") {
-      menus.push({ kind: "MENU", titleSet: target.titleSet });
-      continue;
-    }
-    if (target.kind === "TITLE" && target.number === MENU_TITLE_TOP_MENU) {
-      menus.push({ kind: "TOP_MENU" });
-      continue;
-    }
-    if (target.kind === "TITLE" && target.number === MENU_TITLE_FIRST_PLAY) {
-      menus.push({ kind: "FIRST_PLAY" });
-      continue;
-    }
-    if (target.kind === "PAGE") {
-      if (pageIds.has(target.number)) {
-        if (!openedPages.includes(target.number)) {
-          openedPages.push(target.number);
-        }
-      } else {
-        unresolved.push(target);
-      }
-      continue;
-    }
-    const matches =
-      target.kind === "PLAYLIST"
-        ? byPlaylist.get(target.number)
-        : target.kind === "TITLE" || target.kind === "CHAPTER"
-          ? byNumber.get(target.number)
-          : undefined;
-    if (!matches || matches.length === 0) {
-      unresolved.push(target);
-      continue;
-    }
-    for (const id of matches) {
-      if (
-        target.kind === "CHAPTER" &&
-        target.chapter !== null &&
-        !(id in chapters)
-      ) {
-        chapters[id] = target.chapter;
-      }
-      if (seenTitles.has(id)) continue;
-      seenTitles.add(id);
-      titleIds.push(id);
+    if (chapter === null && target.resolved.chapter !== null) {
+      chapter = target.resolved.chapter;
     }
   }
-  return { titleIds, chapters, pageIds: openedPages, menus, unresolved };
+  if (titleIds.length === 1) {
+    return { kind: "TITLE", titleId: titleIds[0], chapter };
+  }
+  if (titleIds.length > 1) return { kind: "PLAY_ALL", titleIds };
+  for (const target of button.targets) {
+    if (target.resolved.kind !== "PAGE" || target.resolved.page === null)
+      continue;
+    const page = choicePageOf(menu, target.resolved.page);
+    if (page !== null) return { kind: "PAGE", page };
+  }
+  return { kind: "NONE" };
 }
 
-/** Which menu page the panel shows, and the pages to go back through. */
-export type MenuNavState = { pageId: number | null; history: number[] };
+/** Whether choosing the button does something in the form. */
+export function menuChoiceActs(choice: MenuButtonChoice): boolean {
+  return choice.kind === "TITLE" || choice.kind === "PAGE";
+}
 
-/** The first page of a menu, or none when it has no pages. */
+/**
+ * Whether a button is drawn in its selected look: its title is among those
+ * the form has selected or highlighted.
+ */
+export function menuChoiceActive(
+  choice: MenuButtonChoice,
+  selected: ReadonlySet<string>,
+): boolean {
+  return choice.kind === "TITLE" && selected.has(choice.titleId);
+}
+
+/** Which page the panel shows, and the pages to go back through. */
+export type MenuNavState = { page: number | null; history: number[] };
+
+/** The first page that offers a choice, or none. */
 export function menuNavStart(menu: Pick<DiscMenu, "pages">): MenuNavState {
-  return { pageId: menu.pages[0]?.id ?? null, history: [] };
+  return { page: choicePages(menu)[0]?.number ?? null, history: [] };
 }
 
-/** Open a page of the menu, remembering the one left. */
+/** Open a page that offers a choice, remembering the one left. */
 export function menuNavOpen(
   state: MenuNavState,
   menu: Pick<DiscMenu, "pages">,
-  pageId: number,
+  page: number,
 ): MenuNavState {
-  if (pageId === state.pageId) return state;
-  if (!menu.pages.some((page) => page.id === pageId)) return state;
+  if (page === state.page) return state;
+  if (!choicePages(menu).some((candidate) => candidate.number === page)) {
+    return state;
+  }
   return {
-    pageId,
+    page,
     history:
-      state.pageId === null ? state.history : [...state.history, state.pageId],
+      state.page === null ? state.history : [...state.history, state.page],
   };
 }
 
@@ -275,34 +231,37 @@ export function menuNavOpen(
 export function menuNavBack(state: MenuNavState): MenuNavState {
   if (state.history.length === 0) return state;
   return {
-    pageId: state.history[state.history.length - 1],
+    page: state.history[state.history.length - 1],
     history: state.history.slice(0, -1),
   };
 }
 
 /**
- * Keep the panel's place when the menu is read again: pages it no longer has
- * leave the history, and a missing current page returns to the first page.
+ * Keep the panel's place when the menu is read again: pages it no longer
+ * offers leave the history, and a missing current page returns to the
+ * first.
  */
 export function menuNavReconcile(
   state: MenuNavState,
   menu: Pick<DiscMenu, "pages">,
 ): MenuNavState {
-  const known = new Set(menu.pages.map((page) => page.id));
-  if (state.pageId === null || !known.has(state.pageId)) {
+  const known = new Set(choicePages(menu).map((page) => page.number));
+  if (state.page === null || !known.has(state.page)) {
     return menuNavStart(menu);
   }
-  const history = state.history.filter((id) => known.has(id));
+  const history = state.history.filter((page) => known.has(page));
   return history.length === state.history.length
     ? state
-    : { pageId: state.pageId, history };
+    : { page: state.page, history };
 }
 
-/** The page the panel shows, if the menu has it. */
-export function menuPageById(
+/** The page the panel shows, if the menu offers it. */
+export function menuPageByNumber(
   menu: Pick<DiscMenu, "pages">,
-  pageId: number | null,
+  page: number | null,
 ): MenuPage | null {
-  if (pageId === null) return null;
-  return menu.pages.find((page) => page.id === pageId) ?? null;
+  if (page === null) return null;
+  return (
+    choicePages(menu).find((candidate) => candidate.number === page) ?? null
+  );
 }

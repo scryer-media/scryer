@@ -232,3 +232,64 @@ export const opticalWorkerQuery = `query OpticalWorker($workerId: ID!) {
 export const setOpticalWorkerEnabledMutation = `mutation SetOpticalWorkerEnabled($workerId: ID!, $enabled: Boolean!) {
   setOpticalWorkerEnabled(workerId: $workerId, enabled: $enabled)
 }`;
+
+const opticalMenuPictureFields = `state rect { x y width height } url`;
+
+export const opticalDiscMenuQuery = `query OpticalDiscMenu($importId: ID!) {
+  opticalDiscMenu(importId: $importId) {
+    status
+    pages {
+      number
+      passesOn
+      width
+      height
+      hasBackground
+      composites { ${opticalMenuPictureFields} }
+      buttons {
+        number
+        autoAction
+        rect { x y width height }
+        pictures { ${opticalMenuPictureFields} }
+        targets {
+          kind
+          number
+          chapter
+          computed
+          resolved { kind titleIds chapter page }
+        }
+      }
+    }
+  }
+}`;
+
+export type OpticalPreviewKind =
+  "BACKGROUND" | "CHAPTER_FRAMES" | "SCRUB_STRIP" | "CLIP";
+
+export type OpticalPreviewState = "WAITING" | "RUNNING" | "READY" | "FAILED";
+
+export type OpticalPreview = {
+  number: number;
+  kind: OpticalPreviewKind;
+  page: number | null;
+  titleId: string | null;
+  startMs: number | null;
+  state: OpticalPreviewState;
+  reasonCode: string | null;
+  files: { index: number; url: string }[];
+};
+
+const opticalPreviewFields = `number kind page titleId startMs state reasonCode files { index url }`;
+
+export const opticalPreviewsQuery = `query OpticalPreviews($importId: ID!) {
+  opticalPreviews(importId: $importId) { ${opticalPreviewFields} }
+}`;
+
+export type OpticalPreviewRequestInput =
+  | { background: { page: number } }
+  | { chapterFrames: { titleId: string } }
+  | { scrubStrip: { titleId: string } }
+  | { clip: { titleId: string; startMs: number } };
+
+export const requestOpticalPreviewMutation = `mutation RequestOpticalPreview($importId: ID!, $request: OpticalPreviewRequestInput!) {
+  requestOpticalPreview(importId: $importId, request: $request) { ${opticalPreviewFields} }
+}`;

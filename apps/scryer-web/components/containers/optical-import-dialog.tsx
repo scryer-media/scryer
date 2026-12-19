@@ -10,6 +10,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  useOpticalDiscMenu,
+  useOpticalPreviews,
+} from "@/components/containers/optical-disc-menu";
+import { DiscMenuPanel } from "@/components/views/optical/disc-menu-panel";
+import { OpticalTitlePreviews } from "@/components/views/optical/optical-title-previews";
+import {
   OpticalFilmTitleList,
   OpticalReadBanner,
   OpticalTargetSummary,
@@ -28,6 +34,7 @@ import type {
   ManualDiscSelection,
 } from "@/lib/utils/manual-import-video-facts";
 import { useRefreshOnChange } from "@/lib/hooks/use-refresh-on-change";
+import { discFolderTitleLabel } from "@/lib/utils/disc-review";
 import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
 import {
   opticalImportAwaitsStart,
@@ -198,6 +205,25 @@ export function OpticalImportDialog({
     };
   }, [client, titleId]);
 
+  const menu = useOpticalDiscMenu(titlesImportId, titlesFromRead);
+  const previews = useOpticalPreviews(row?.id ?? null, titlesFromRead);
+  const menuTitles = useMemo(
+    () =>
+      folder
+        ? folder.titles.map((title) => ({
+            id: title.id,
+            label: discFolderTitleLabel(title, folder, t),
+          }))
+        : [],
+    [folder, t],
+  );
+  const selectedTitles = useMemo(
+    () => new Set(selection?.titleId ? [selection.titleId] : []),
+    [selection],
+  );
+  const selectedTitle =
+    folder?.titles.find((title) => title.id === selection?.titleId) ?? null;
+
   const facts = useMemo(() => (row ? opticalImportFacts(row) : null), [row]);
   const presentation = facts ? opticalImportPresentation(facts) : null;
   const progress = facts ? opticalReadProgress(facts) : null;
@@ -246,6 +272,32 @@ export function OpticalImportDialog({
                 folder={folder}
                 value={selection}
                 onChange={setSelection}
+              />
+            ) : null}
+            {folder ? (
+              <section id="optical-import-menu" className="space-y-2">
+                <h3 className="text-xs font-medium text-muted-foreground">
+                  {t("optical.menu.heading")}
+                </h3>
+                <DiscMenuPanel
+                  idPrefix="optical-import-menu-panel"
+                  menu={menu}
+                  titles={menuTitles}
+                  selected={selectedTitles}
+                  backgroundPath={previews.backgroundPath}
+                  onPageShown={previews.requestBackground}
+                  onChooseTitle={(titleId) =>
+                    setSelection({ titleId, episodeMappings: [] })
+                  }
+                />
+              </section>
+            ) : null}
+            {selectedTitle && titlesFromRead ? (
+              <OpticalTitlePreviews
+                id="optical-import-title-previews"
+                titleId={selectedTitle.id}
+                durationSeconds={selectedTitle.durationSeconds}
+                previews={previews}
               />
             ) : null}
           </div>

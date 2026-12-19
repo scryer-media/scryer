@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from "react";
-import { ImageOff, Play } from "lucide-react";
+import { Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";
@@ -11,10 +11,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import type { OpticalPreviews } from "@/components/containers/optical-disc-menu";
 import {
   DiscMenuPanel,
   type DiscMenuTitle,
 } from "@/components/views/optical/disc-menu-panel";
+import { OpticalTitlePreviews } from "@/components/views/optical/optical-title-previews";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
 import { formatDiscDuration } from "@/lib/utils/disc-review";
@@ -26,39 +28,12 @@ import {
   opticalMappingFlags,
 } from "@/lib/utils/optical-mapping";
 
-/** The number of frame slots a mapping row shows. */
-const FRAME_SLOTS = 3;
-
 /** One disc title in the mapping table. */
 export type OpticalMappingTitle = DiscMenuTitle & {
   durationSeconds: number | null;
-  /** The menu button that leads to this title, when the menu has one. */
-  buttonImageUrl: string | null;
-  /** Up to three frames; a missing one is an empty slot. */
-  frameUrls: readonly (string | null)[];
-  clipUrl: string | null;
 };
 
 export type OpticalMappingEpisode = { id: string; label: string };
-
-/** A frame of a title, or an empty slot until one exists. */
-function FrameSlot({ url, label }: { url: string | null; label: string }) {
-  return url ? (
-    <img
-      src={url}
-      alt={label}
-      className="aspect-video w-20 shrink-0 rounded-sm object-cover"
-    />
-  ) : (
-    <div
-      role="img"
-      aria-label={label}
-      className="flex aspect-video w-20 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground"
-    >
-      <ImageOff className="h-3.5 w-3.5" aria-hidden="true" />
-    </div>
-  );
-}
 
 /** The table of disc titles and the episodes each holds. */
 export function OpticalMappingTable({
@@ -67,6 +42,7 @@ export function OpticalMappingTable({
   episodes,
   assignments,
   highlighted,
+  previews,
   onAssignmentsChange,
 }: {
   id: string;
@@ -75,6 +51,8 @@ export function OpticalMappingTable({
   assignments: OpticalEpisodeAssignments;
   /** Titles the chosen menu button leads to. */
   highlighted: ReadonlySet<string>;
+  /** Null until the disc's read is ready. */
+  previews: OpticalPreviews | null;
   onAssignmentsChange: (next: OpticalEpisodeAssignments) => void;
 }) {
   const t = useTranslate();
@@ -107,7 +85,6 @@ export function OpticalMappingTable({
         <TableRow>
           <TableHead>{t("optical.mapping.discTitle")}</TableHead>
           <TableHead>{t("label.duration")}</TableHead>
-          <TableHead>{t("optical.mapping.frames")}</TableHead>
           <TableHead>{t("optical.mapping.episodes")}</TableHead>
           <TableHead />
         </TableRow>
@@ -116,7 +93,7 @@ export function OpticalMappingTable({
         {titles.map((title, index) => {
           const rowId = selectorId(id, "title", index);
           const chosen = assignments.get(title.id) ?? [];
-          const isPlaying = playing === title.id && title.clipUrl !== null;
+          const isPlaying = playing === title.id && previews !== null;
           return (
             <Fragment key={title.id}>
               <TableRow
@@ -129,13 +106,6 @@ export function OpticalMappingTable({
               >
                 <TableCell className="align-top">
                   <div className="space-y-1">
-                    {title.buttonImageUrl ? (
-                      <img
-                        src={title.buttonImageUrl}
-                        alt={t("optical.mapping.menuButton")}
-                        className="max-h-8 max-w-40 object-contain"
-                      />
-                    ) : null}
                     <div className="font-medium text-[var(--scry-ink2)]">
                       {title.label}
                     </div>
@@ -156,19 +126,6 @@ export function OpticalMappingTable({
                 <TableCell className="align-top tabular-nums">
                   {formatDiscDuration(title.durationSeconds) ??
                     t("label.unknown")}
-                </TableCell>
-                <TableCell className="align-top">
-                  <div className="flex gap-1">
-                    {Array.from({ length: FRAME_SLOTS }, (_, slot) => (
-                      <FrameSlot
-                        key={slot}
-                        url={title.frameUrls[slot] ?? null}
-                        label={t("optical.mapping.frame", {
-                          number: slot + 1,
-                        })}
-                      />
-                    ))}
-                  </div>
                 </TableCell>
                 <TableCell className="w-56 align-top">
                   <MultiSelectDropdown
@@ -201,7 +158,7 @@ export function OpticalMappingTable({
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={title.clipUrl === null}
+                    disabled={previews === null}
                     aria-expanded={isPlaying}
                     onClick={() =>
                       setPlaying((current) =>
@@ -209,21 +166,21 @@ export function OpticalMappingTable({
                       )
                     }
                   >
-                    <Play aria-hidden="true" />
+                    <Eye aria-hidden="true" />
                     {isPlaying
-                      ? t("optical.mapping.hideClip")
-                      : t("optical.mapping.playClip")}
+                      ? t("optical.preview.hide")
+                      : t("optical.preview.show")}
                   </Button>
                 </TableCell>
               </TableRow>
-              {isPlaying && title.clipUrl ? (
-                <TableRow id={selectorId(rowId, "player")}>
-                  <TableCell colSpan={5}>
-                    <video
-                      src={title.clipUrl}
-                      controls
-                      autoPlay
-                      className="aspect-video w-full max-w-xl rounded-md bg-black"
+              {isPlaying && previews ? (
+                <TableRow id={selectorId(rowId, "previews")}>
+                  <TableCell colSpan={4}>
+                    <OpticalTitlePreviews
+                      id={selectorId(rowId, "preview")}
+                      titleId={title.id}
+                      durationSeconds={title.durationSeconds}
+                      previews={previews}
                     />
                   </TableCell>
                 </TableRow>
@@ -237,21 +194,25 @@ export function OpticalMappingTable({
 }
 
 /**
- * The series mapping layout: the disc's menu beside its titles. Choosing a
- * menu button highlights the titles it starts. Side by side on a wide
- * screen, stacked on a narrow one.
+ * The series mapping layout: the disc's menu beside its titles. Choosing an
+ * episode's menu button highlights the disc title it plays, so it can be
+ * mapped to the right episode. Side by side on a wide screen, stacked on a
+ * narrow one.
  */
 export function OpticalSeriesMapping({
   id = "optical-series-mapping",
   menu,
+  previews,
   titles,
   episodes,
   assignments,
   onAssignmentsChange,
 }: {
   id?: string;
-  /** Null while the disc is still being read. */
+  /** Null until it is first read. */
   menu: DiscMenu | null;
+  /** Null until the disc's read is ready. */
+  previews: OpticalPreviews | null;
   titles: readonly OpticalMappingTitle[];
   episodes: readonly OpticalMappingEpisode[];
   assignments: OpticalEpisodeAssignments;
@@ -268,8 +229,11 @@ export function OpticalSeriesMapping({
       <DiscMenuPanel
         menu={menu}
         titles={titles}
+        selected={highlighted}
+        backgroundPath={(page) => previews?.backgroundPath(page) ?? null}
+        onPageShown={previews?.requestBackground}
         idPrefix={selectorId(id, "menu")}
-        onChoose={(resolution) => setHighlighted(new Set(resolution.titleIds))}
+        onChooseTitle={(titleId) => setHighlighted(new Set([titleId]))}
       />
       <OpticalMappingTable
         id={selectorId(id, "titles")}
@@ -277,6 +241,7 @@ export function OpticalSeriesMapping({
         episodes={episodes}
         assignments={assignments}
         highlighted={highlighted}
+        previews={previews}
         onAssignmentsChange={onAssignmentsChange}
       />
     </div>
