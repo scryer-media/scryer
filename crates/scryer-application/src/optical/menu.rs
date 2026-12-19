@@ -123,6 +123,8 @@ pub struct OpticalMenuButton {
     pub number: u32,
     /// The disc's id for the button.
     pub id: u16,
+    /// Whether the button acts as soon as it is selected (Blu-ray).
+    pub auto_action: bool,
     /// Its hot zone.
     pub rect: OpticalMenuRect,
     /// Its pictures, one per state it has one in.
@@ -137,6 +139,13 @@ pub struct OpticalMenuPage {
     pub number: u32,
     /// The disc's id for the page.
     pub id: u8,
+    /// Blu-ray: the playlist whose graphics carry the page, and the index
+    /// titles found to play it (0 the top menu, 65535 first play).
+    pub playlist: Option<u32>,
+    pub menu_titles: Vec<u32>,
+    /// Whether the page only passes on to another: it has buttons and every
+    /// one acts as soon as it is selected. It is never shown for a choice.
+    pub passes_on: bool,
     pub width: u16,
     pub height: u16,
     /// `None` when the disc names no clip.
@@ -268,11 +277,11 @@ pub fn menu_picture_blocking(
 mod reading {
     use super::*;
     use scryer_disk::{Access, Disk, Replace};
-    use std::collections::BTreeMap;
     use scryer_media_types::{
         DiscMenu, DiscMenuStatus, DiscMetadata, MenuPage, MenuTarget, MenuTargetKind,
     };
     use scryer_transcode_menu::{ButtonState, RenderedPage};
+    use std::collections::BTreeMap;
 
     use super::super::menu_targets::resolve_menu_target;
     use super::super::titles;
@@ -296,7 +305,12 @@ mod reading {
         }
     }
 
-    fn target_of(target: &MenuTarget, disc: &DiscMetadata, page_ids: &[u8]) -> OpticalMenuTarget {
+    fn target_of(
+        target: &MenuTarget,
+        disc: &DiscMetadata,
+        page_ids: &[u8],
+        title_pages: &[(u32, u32)],
+    ) -> OpticalMenuTarget {
         OpticalMenuTarget {
             kind: kind_of(target.kind),
             number: target.number,
@@ -305,8 +319,33 @@ mod reading {
             audio: target.audio,
             subtitle: target.subtitle,
             computed: target.computed,
-            resolved: resolve_menu_target(target, disc, page_ids),
+            resolved: resolve_menu_target(target, disc, page_ids, title_pages),
         }
+    }
+
+    fn passes_on(page: &MenuPage) -> bool {
+        !page.buttons.is_empty() && page.buttons.iter().all(|button| button.auto_action)
+    }
+
+    /// For each index title that plays pages of the menu, the page it
+    /// shows: the first of its pages that offers a choice, or its first
+    /// page when every one passes on.
+    fn title_pages(pages: &[MenuPage]) -> Vec<(u32, u32)> {
+        let mut shown: Vec<(u32, u32, bool)> = Vec::new();
+        for (number, page) in pages.iter().enumerate() {
+            let choice = !passes_on(page);
+            for title in &page.titles {
+                match shown.iter_mut().find(|(known, ..)| known == title) {
+                    Some(entry) if !entry.2 && choice => *entry = (*title, number as u32, true),
+                    Some(_) => {}
+                    None => shown.push((*title, number as u32, choice)),
+                }
+            }
+        }
+        shown
+            .into_iter()
+            .map(|(title, page, _)| (title, page))
+            .collect()
     }
 
     /// What the stored navigation files say of the menu: a Java menu or none
@@ -357,11 +396,8 @@ mod reading {
         ensure_folder_blocking(&folder.join(PREVIEWS_FOLDER))?;
         ensure_folder_blocking(&menus)?;
         let kept = match menu.status {
-            DiscMenuStatus::Available => {
-                draw_pages(&menus, &menu.pages, disc)?.unwrap_or_else(|| {
-                    OpticalDiscMenu::of(OpticalMenuStatus::Unreadable)
-                })
-            }
+            DiscMenuStatus::Available => draw_pages(&menus, &menu.pages, disc)?
+                .unwrap_or_else(|| OpticalDiscMenu::of(OpticalMenuStatus::Unreadable)),
             DiscMenuStatus::Java => OpticalDiscMenu::of(OpticalMenuStatus::Java),
             DiscMenuStatus::None => OpticalDiscMenu::of(OpticalMenuStatus::None),
             _ => OpticalDiscMenu::of(OpticalMenuStatus::Unreadable),
@@ -385,6 +421,7 @@ mod reading {
         disc: &DiscMetadata,
     ) -> Result<Option<OpticalDiscMenu>, &'static str> {
         let page_ids: Vec<u8> = pages.iter().map(|page| page.id).collect();
+        let title_pages = title_pages(pages);
         let disk = Disk::process();
         let mut written = 0_u64;
         let mut kept = Vec::with_capacity(pages.len());
@@ -462,7 +499,7 @@ mod reading {
                 let targets: Vec<OpticalMenuTarget> = button
                     .targets
                     .iter()
-                    .map(|target| target_of(target, disc, &page_ids))
+                    .map(|target| target_of(target, disc, &page_ids, &title_pages))
                     .collect();
                 for target in &targets {
                     if let ResolvedMenuTarget::Titles { title_ids, .. } = &target.resolved {
@@ -481,6 +518,7 @@ mod reading {
                 buttons.push(OpticalMenuButton {
                     number: index,
                     id: button.id,
+                    auto_action: button.auto_action,
                     rect: OpticalMenuRect {
                         x: button.rect.x,
                         y: button.rect.y,
@@ -494,6 +532,9 @@ mod reading {
             kept.push(OpticalMenuPage {
                 number,
                 id: page.id,
+                playlist: page.playlist,
+                menu_titles: page.titles.clone(),
+                passes_on: passes_on(page),
                 width: page.width,
                 height: page.height,
                 background: (!page.background.clip.is_empty()).then(|| OpticalMenuBackground {
@@ -544,7 +585,12 @@ impl AppUseCase {
         let counted = previews.clone();
         tokio::task::spawn_blocking(move || menu_of_blocking(&scratch, &id, ready, &counted))
             .await
-            .map_err(|_| AppError::validation_refused(refusal::READ_INCOMPLETE, "The menu could not be read."))?
+            .map_err(|_| {
+                AppError::validation_refused(
+                    refusal::READ_INCOMPLETE,
+                    "The menu could not be read.",
+                )
+            })?
             .map_err(menu_refusal)
     }
 

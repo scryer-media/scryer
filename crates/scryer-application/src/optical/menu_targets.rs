@@ -32,11 +32,15 @@ pub enum ResolvedMenuTarget {
 }
 
 /// Resolve `target` against the disc `disc` as its navigation describes it.
-/// `page_ids` are the menu's page ids in page order.
+/// `page_ids` are the menu's page ids in page order. `title_pages` names,
+/// for each Blu-ray index title whose playlist carries pages of the menu,
+/// the page it shows: a target that moves to such a title is that page,
+/// not the titles it plays.
 pub fn resolve_menu_target(
     target: &MenuTarget,
     disc: &DiscMetadata,
     page_ids: &[u8],
+    title_pages: &[(u32, u32)],
 ) -> ResolvedMenuTarget {
     if target.computed {
         return ResolvedMenuTarget::Unresolved;
@@ -55,16 +59,26 @@ pub fn resolve_menu_target(
             }
         }
     };
+    let shown = (!dvd && target.kind == MenuTargetKind::Title)
+        .then(|| title_pages.iter().find(|(title, _)| *title == number))
+        .flatten();
+    if let Some((_, page)) = shown {
+        return ResolvedMenuTarget::Page { page: *page };
+    }
     match target.kind {
-        MenuTargetKind::Playlist if !dvd => {
-            titles(title_of(disc, &format!("{number:05}")).into_iter().collect(), None)
-        }
+        MenuTargetKind::Playlist if !dvd => titles(
+            title_of(disc, &format!("{number:05}"))
+                .into_iter()
+                .collect(),
+            None,
+        ),
         MenuTargetKind::Title if number == FIRST_PLAY || (!dvd && number == TOP_MENU) => {
             ResolvedMenuTarget::Menu
         }
-        MenuTargetKind::Title if dvd => {
-            titles(title_of(disc, &number.to_string()).into_iter().collect(), None)
-        }
+        MenuTargetKind::Title if dvd => titles(
+            title_of(disc, &number.to_string()).into_iter().collect(),
+            None,
+        ),
         MenuTargetKind::Title => titles(index_title_playlists(disc, number), None),
         MenuTargetKind::Chapter if dvd => titles(
             title_of(disc, &number.to_string()).into_iter().collect(),
@@ -101,7 +115,10 @@ fn index_title_playlists(disc: &DiscMetadata, number: u32) -> Vec<String> {
         .and_then(|entry| entry.movie_object)
         .and_then(|object| disc.movie_objects.get(usize::from(object)));
     let mut ids = Vec::new();
-    for playlist in object.map(|object| object.playlists.as_slice()).unwrap_or_default() {
+    for playlist in object
+        .map(|object| object.playlists.as_slice())
+        .unwrap_or_default()
+    {
         if let Some(id) = title_of(disc, &format!("{playlist:05}"))
             && !ids.contains(&id)
         {
@@ -188,7 +205,12 @@ mod tests {
     fn a_blu_ray_playlist_resolves_to_the_title_kept_for_it() {
         let disc = bluray();
         let resolve = |number| {
-            resolve_menu_target(&target(MenuTargetKind::Playlist, Some(number)), &disc, &[])
+            resolve_menu_target(
+                &target(MenuTargetKind::Playlist, Some(number)),
+                &disc,
+                &[],
+                &[],
+            )
         };
         assert_eq!(resolve(2), played(&["00002"], None));
         // An alias names the title kept for it.
@@ -199,8 +221,14 @@ mod tests {
     #[test]
     fn a_blu_ray_index_title_resolves_through_its_movie_object() {
         let disc = bluray();
-        let resolve =
-            |number| resolve_menu_target(&target(MenuTargetKind::Title, Some(number)), &disc, &[]);
+        let resolve = |number| {
+            resolve_menu_target(
+                &target(MenuTargetKind::Title, Some(number)),
+                &disc,
+                &[],
+                &[],
+            )
+        };
         // In the object's order, each title once, unknown playlists left out.
         assert_eq!(resolve(1), played(&["00002", "00001", "00003"], None));
         // A Java title and an object the disc does not have resolve to nothing.
@@ -215,7 +243,7 @@ mod tests {
     fn dvd_titles_and_chapters_resolve_by_title_number() {
         let disc = dvd();
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Title, Some(2)), &disc, &[]),
+            resolve_menu_target(&target(MenuTargetKind::Title, Some(2)), &disc, &[], &[]),
             played(&["2"], None)
         );
         let chapter = MenuTarget {
@@ -223,26 +251,66 @@ mod tests {
             ..target(MenuTargetKind::Chapter, Some(1))
         };
         assert_eq!(
-            resolve_menu_target(&chapter, &disc, &[]),
+            resolve_menu_target(&chapter, &disc, &[], &[]),
             played(&["1"], Some(4))
         );
         // On a DVD, title 0 is no top menu and names no title.
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Title, Some(0)), &disc, &[]),
+            resolve_menu_target(&target(MenuTargetKind::Title, Some(0)), &disc, &[], &[]),
             ResolvedMenuTarget::Unresolved
         );
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Title, Some(FIRST_PLAY)), &disc, &[]),
+            resolve_menu_target(
+                &target(MenuTargetKind::Title, Some(FIRST_PLAY)),
+                &disc,
+                &[],
+                &[]
+            ),
             ResolvedMenuTarget::Menu
         );
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Menu, Some(3)), &disc, &[]),
+            resolve_menu_target(&target(MenuTargetKind::Menu, Some(3)), &disc, &[], &[]),
             ResolvedMenuTarget::Menu
         );
         // A playlist is a Blu-ray target.
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Playlist, Some(1)), &disc, &[]),
+            resolve_menu_target(&target(MenuTargetKind::Playlist, Some(1)), &disc, &[], &[]),
             ResolvedMenuTarget::Unresolved
+        );
+    }
+
+    #[test]
+    fn a_blu_ray_title_that_shows_a_page_resolves_to_it() {
+        let disc = bluray();
+        let shown = [(TOP_MENU, 1), (1, 3)];
+        let resolve =
+            |kind, number| resolve_menu_target(&target(kind, Some(number)), &disc, &[], &shown);
+        assert_eq!(
+            resolve(MenuTargetKind::Title, TOP_MENU),
+            ResolvedMenuTarget::Page { page: 1 }
+        );
+        assert_eq!(
+            resolve(MenuTargetKind::Title, 1),
+            ResolvedMenuTarget::Page { page: 3 }
+        );
+        // First play shows no page here, and a playlist is never a page.
+        assert_eq!(
+            resolve(MenuTargetKind::Title, FIRST_PLAY),
+            ResolvedMenuTarget::Menu
+        );
+        assert_eq!(
+            resolve(MenuTargetKind::Playlist, 2),
+            played(&["00002"], None)
+        );
+        // A DVD's title numbers are not index titles.
+        assert_eq!(
+            resolve_menu_target(
+                &target(MenuTargetKind::Title, Some(2)),
+                &dvd(),
+                &[],
+                &[(2, 0)]
+            ),
+            played(&["2"], None)
         );
     }
 
@@ -251,15 +319,15 @@ mod tests {
         let disc = bluray();
         let ids = [4, 7];
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Page, Some(7)), &disc, &ids),
+            resolve_menu_target(&target(MenuTargetKind::Page, Some(7)), &disc, &ids, &[]),
             ResolvedMenuTarget::Page { page: 1 }
         );
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Page, Some(5)), &disc, &ids),
+            resolve_menu_target(&target(MenuTargetKind::Page, Some(5)), &disc, &ids, &[]),
             ResolvedMenuTarget::Unresolved
         );
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Page, Some(260)), &disc, &ids),
+            resolve_menu_target(&target(MenuTargetKind::Page, Some(260)), &disc, &ids, &[]),
             ResolvedMenuTarget::Unresolved
         );
         let computed = MenuTarget {
@@ -267,15 +335,15 @@ mod tests {
             ..target(MenuTargetKind::Playlist, Some(2))
         };
         assert_eq!(
-            resolve_menu_target(&computed, &disc, &ids),
+            resolve_menu_target(&computed, &disc, &ids, &[]),
             ResolvedMenuTarget::Unresolved
         );
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Playlist, None), &disc, &ids),
+            resolve_menu_target(&target(MenuTargetKind::Playlist, None), &disc, &ids, &[]),
             ResolvedMenuTarget::Unresolved
         );
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Object, Some(1)), &disc, &ids),
+            resolve_menu_target(&target(MenuTargetKind::Object, Some(1)), &disc, &ids, &[]),
             ResolvedMenuTarget::Unresolved
         );
     }

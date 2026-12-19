@@ -163,7 +163,13 @@ async fn a_caller_without_import_permission_is_refused() {
     );
     let error = harness
         .app
-        .optical_menu_picture(&stranger(), IMPORT_ID, 0, None, OpticalMenuButtonState::Normal)
+        .optical_menu_picture(
+            &stranger(),
+            IMPORT_ID,
+            0,
+            None,
+            OpticalMenuButtonState::Normal,
+        )
         .await
         .unwrap_err();
     assert_eq!(
@@ -258,7 +264,13 @@ mod drawn {
         assert!(normal.starts_with(b"\x89PNG\r\n\x1a\n"));
         let composite = harness
             .app
-            .optical_menu_picture(&harness.admin, IMPORT_ID, 0, None, OpticalMenuButtonState::Normal)
+            .optical_menu_picture(
+                &harness.admin,
+                IMPORT_ID,
+                0,
+                None,
+                OpticalMenuButtonState::Normal,
+            )
             .await
             .unwrap();
         assert!(composite.starts_with(b"\x89PNG\r\n\x1a\n"));
@@ -311,5 +323,59 @@ mod drawn {
             b"kept"
         );
         assert_eq!(std::fs::read(&beside).unwrap(), b"kept");
+    }
+
+    #[tokio::test]
+    async fn a_title_that_plays_menu_pages_leads_to_its_first_page_with_a_choice() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        store_navigation(&harness, None);
+        finish_read(&harness);
+        let base = synthetic_menu().pages.remove(0);
+        let to_title = |number| scryer_media_types::MenuTarget {
+            kind: scryer_media_types::MenuTargetKind::Title,
+            number: Some(number),
+            ..Default::default()
+        };
+        let mut top = base.clone();
+        top.titles = vec![0];
+        top.playlist = Some(0);
+        top.buttons[0].targets = vec![to_title(7)];
+        // Title 7 shows a page that passes straight on, then its real one.
+        let mut passing = base.clone();
+        passing.id = 1;
+        passing.titles = vec![7];
+        passing.playlist = Some(6);
+        passing.buttons[0].auto_action = true;
+        let mut extras = base.clone();
+        extras.id = 2;
+        extras.titles = vec![7];
+        extras.playlist = Some(6);
+        extras.buttons[0].targets = vec![to_title(0)];
+        let menu = DiscMenu {
+            status: DiscMenuStatus::Available,
+            pages: vec![top, passing, extras],
+        };
+        let kept = cache_menu_blocking(
+            harness.scratch(),
+            IMPORT_ID,
+            &menu,
+            &DiscMetadata::default(),
+        )
+        .unwrap();
+        let resolved = |page: usize| kept.pages[page].buttons[0].targets[0].resolved.clone();
+        assert_eq!(resolved(0), ResolvedMenuTarget::Page { page: 2 });
+        assert_eq!(resolved(2), ResolvedMenuTarget::Page { page: 0 });
+        assert_eq!(
+            kept.pages
+                .iter()
+                .map(|page| page.passes_on)
+                .collect::<Vec<_>>(),
+            [false, true, false]
+        );
+        assert!(kept.pages[1].buttons[0].auto_action);
+        assert_eq!(
+            (kept.pages[1].playlist, kept.pages[1].menu_titles.clone()),
+            (Some(6), vec![7])
+        );
     }
 }
