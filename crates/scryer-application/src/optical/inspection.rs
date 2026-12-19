@@ -28,17 +28,7 @@ impl AppUseCase {
         // The inventory checks ResolveImports before disclosing drive facts.
         let drives = self.optical_drives(actor).await?;
         let Some(drive) = drives.into_iter().find(|d| d.id == drive_id) else {
-            if !self.optical_enabled().await? {
-                return Err(AppError::validation_refused(
-                    refusal::DISABLED,
-                    "Optical imports are disabled.",
-                ));
-            }
-            return Err(AppError::validation_refused_with_facts(
-                refusal::DRIVE_NOT_FOUND,
-                "No connected worker offers this drive.",
-                vec![RefusalFact::new("driveId", drive_id)],
-            ));
+            return Err(self.unlisted_drive_refusal(drive_id).await?);
         };
         drive.ensure_ready()?;
         let id = Uuid::new_v4().to_string();

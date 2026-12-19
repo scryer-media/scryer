@@ -74,6 +74,7 @@ impl AppUseCase {
             OpticalReadPhase::None | OpticalReadPhase::Failed => {}
             _ => return Err(not_ready()),
         }
+        self.ensure_optical_worker_enabled(&row.worker_id).await?;
         let (Some(fingerprint), Some(disc_type)) = (row.disc_fingerprint.clone(), row.disc_type)
         else {
             return Err(not_ready());

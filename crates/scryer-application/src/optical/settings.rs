@@ -1,13 +1,25 @@
-//! Typed optical settings. The worker receives paths only through its
-//! launch arguments, never from a job or a navigation request.
+//! Typed optical settings. Every worker, Scryer's own among them, finds its
+//! drives and readers itself; Scryer stores only whether optical imports are
+//! on, how a read falls back and ends, and which workers it reads no disc
+//! on.
+use std::collections::BTreeSet;
+
 use super::refusal;
 use crate::{AppError, AppResult, AppUseCase, User};
 use scryer_domain::AppPermission;
-use scryer_transcode_link::checkin::MAX_DEVICES;
 
 pub const ENABLED: &str = "optical.enabled";
 pub const AUTO_FALLBACK: &str = "optical.auto_fallback";
 pub const EJECT_AFTER_READ: &str = "optical.eject_after_read";
+/// The ids of the workers Scryer reads no disc on, as a JSON list. A worker
+/// not listed reads discs.
+pub const DISABLED_WORKERS: &str = "optical.disabled_workers";
+
+/// The most workers the disabled list holds.
+pub const MAX_DISABLED_WORKERS: usize = 4096;
+
+// Read by Scryer's own worker's launch until it passes only the disc
+// reading flag.
 pub const LOCAL_WORKER_ENABLED: &str = "optical.local_worker_enabled";
 pub const LOCAL_WORKER_DRIVES: &str = "optical.local_worker_drives";
 pub const FREEMKV_KEYDB_PATH: &str = "optical.freemkv_keydb_path";
@@ -19,11 +31,6 @@ pub struct OpticalSettings {
     pub enabled: bool,
     pub auto_fallback: bool,
     pub eject_after_read: bool,
-    pub local_worker_enabled: bool,
-    pub local_worker_drives: Vec<String>,
-    pub freemkv_keydb_path: Option<String>,
-    pub makemkv_path: Option<String>,
-    pub makemkv_registered: bool,
 }
 
 impl Default for OpticalSettings {
@@ -32,36 +39,13 @@ impl Default for OpticalSettings {
             enabled: false,
             auto_fallback: true,
             eject_after_read: false,
-            local_worker_enabled: false,
-            local_worker_drives: Vec::new(),
-            freemkv_keydb_path: None,
-            makemkv_path: None,
-            makemkv_registered: false,
         }
     }
 }
 
 impl OpticalSettings {
-    /// The stored value of every optical setting, checked first.
+    /// The stored value of every optical setting.
     pub fn setting_values(&self) -> AppResult<Vec<(String, String)>> {
-        let mut paths = self
-            .local_worker_drives
-            .iter()
-            .chain(self.freemkv_keydb_path.iter())
-            .chain(self.makemkv_path.iter());
-        if self.local_worker_drives.len() > MAX_DEVICES
-            || paths.any(|p| {
-                p.len() > 4096
-                    || p.trim().is_empty()
-                    || p.trim() != p
-                    || p.chars().any(char::is_control)
-            })
-        {
-            return Err(AppError::validation_refused(
-                refusal::SETTING_INVALID,
-                "Check the optical device and reader paths.",
-            ));
-        }
         Ok(vec![
             (
                 ENABLED.to_owned(),
@@ -75,28 +59,26 @@ impl OpticalSettings {
                 EJECT_AFTER_READ.to_owned(),
                 serde_json::json!(self.eject_after_read).to_string(),
             ),
-            (
-                LOCAL_WORKER_ENABLED.to_owned(),
-                serde_json::json!(self.local_worker_enabled).to_string(),
-            ),
-            (
-                LOCAL_WORKER_DRIVES.to_owned(),
-                serde_json::json!(self.local_worker_drives).to_string(),
-            ),
-            (
-                FREEMKV_KEYDB_PATH.to_owned(),
-                serde_json::json!(self.freemkv_keydb_path).to_string(),
-            ),
-            (
-                MAKEMKV_PATH.to_owned(),
-                serde_json::json!(self.makemkv_path).to_string(),
-            ),
-            (
-                MAKEMKV_REGISTERED.to_owned(),
-                serde_json::json!(self.makemkv_registered).to_string(),
-            ),
         ])
     }
+}
+
+/// A worker id as the disabled list keeps it: what a worker's id can be.
+fn valid_worker_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 256
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':'))
+}
+
+/// The refusal for a worker whose disc reading Scryer has turned off.
+pub fn worker_disabled(worker_id: &str) -> AppError {
+    AppError::validation_refused_with_facts(
+        refusal::WORKER_DISABLED,
+        "Disc reading is turned off for this worker.",
+        vec![crate::RefusalFact::new("workerId", worker_id)],
+    )
 }
 
 impl AppUseCase {
@@ -107,36 +89,85 @@ impl AppUseCase {
             .unwrap_or(false))
     }
 
+    /// The workers Scryer reads no disc on. A stored list that does not
+    /// read is an empty one: every worker reads.
+    pub(crate) async fn optical_disabled_workers(&self) -> AppResult<BTreeSet<String>> {
+        Ok(self
+            .read_setting_string_value(DISABLED_WORKERS, None)
+            .await?
+            .and_then(|json| serde_json::from_str(&json).ok())
+            .unwrap_or_default())
+    }
+
+    /// Whether Scryer reads discs on the worker `worker_id`; on unless an
+    /// administrator turned it off.
+    pub async fn optical_worker_enabled(&self, worker_id: &str) -> AppResult<bool> {
+        Ok(!self.optical_disabled_workers().await?.contains(worker_id))
+    }
+
+    /// Refuses with `OPTICAL_WORKER_DISABLED` when Scryer reads no disc on
+    /// the worker.
+    pub(crate) async fn ensure_optical_worker_enabled(&self, worker_id: &str) -> AppResult<()> {
+        if self.optical_worker_enabled(worker_id).await? {
+            Ok(())
+        } else {
+            Err(worker_disabled(worker_id))
+        }
+    }
+
+    /// Turn disc reading on or off for one worker, Scryer's own included.
+    /// Off, Scryer lists none of its drives and inspects or reads none, and
+    /// Scryer's own worker is started without disc reading. Refuses with
+    /// `OPTICAL_SETTING_INVALID` for an id no worker can have, or when the
+    /// list is full.
+    pub async fn set_optical_worker_enabled(
+        &self,
+        actor: &User,
+        worker_id: &str,
+        enabled: bool,
+    ) -> AppResult<bool> {
+        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
+            .await?;
+        let invalid = || {
+            AppError::validation_refused(
+                refusal::SETTING_INVALID,
+                "Check the worker the setting is for.",
+            )
+        };
+        if !valid_worker_id(worker_id) {
+            return Err(invalid());
+        }
+        let mut disabled = self.optical_disabled_workers().await?;
+        let changed = if enabled {
+            disabled.remove(worker_id)
+        } else {
+            disabled.insert(worker_id.to_owned())
+        };
+        if !changed {
+            return Ok(enabled);
+        }
+        if disabled.len() > MAX_DISABLED_WORKERS {
+            return Err(invalid());
+        }
+        let values = vec![(
+            DISABLED_WORKERS.to_owned(),
+            serde_json::json!(disabled).to_string(),
+        )];
+        self.store_optical_settings(actor, values).await?;
+        Ok(enabled)
+    }
+
     pub async fn optical_settings(&self, actor: &User) -> AppResult<OpticalSettings> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
         Ok(OpticalSettings {
-            enabled: self
-                .read_setting_bool_value(ENABLED, None)
-                .await?
-                .unwrap_or(false),
+            enabled: self.optical_enabled().await?,
             auto_fallback: self
                 .read_setting_bool_value(AUTO_FALLBACK, None)
                 .await?
                 .unwrap_or(true),
             eject_after_read: self
                 .read_setting_bool_value(EJECT_AFTER_READ, None)
-                .await?
-                .unwrap_or(false),
-            local_worker_enabled: self
-                .read_setting_bool_value(LOCAL_WORKER_ENABLED, None)
-                .await?
-                .unwrap_or(false),
-            local_worker_drives: self
-                .read_setting_json_value(LOCAL_WORKER_DRIVES, None)
-                .await?
-                .unwrap_or_default(),
-            freemkv_keydb_path: self
-                .read_setting_string_value(FREEMKV_KEYDB_PATH, None)
-                .await?,
-            makemkv_path: self.read_setting_string_value(MAKEMKV_PATH, None).await?,
-            makemkv_registered: self
-                .read_setting_bool_value(MAKEMKV_REGISTERED, None)
                 .await?
                 .unwrap_or(false),
         })
@@ -149,7 +180,16 @@ impl AppUseCase {
     ) -> AppResult<OpticalSettings> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
-        let values = input.setting_values()?;
+        self.store_optical_settings(actor, input.setting_values()?)
+            .await?;
+        Ok(input)
+    }
+
+    async fn store_optical_settings(
+        &self,
+        actor: &User,
+        values: Vec<(String, String)>,
+    ) -> AppResult<()> {
         self.services
             .config
             .settings
@@ -173,7 +213,7 @@ impl AppUseCase {
             .events
             .settings_changed_broadcast
             .send(values.into_iter().map(|(key, _)| key).collect());
-        Ok(input)
+        Ok(())
     }
 }
 
@@ -181,17 +221,19 @@ impl AppUseCase {
 mod tests {
     use super::*;
     #[test]
-    fn disabled_by_default_and_invalid_device_lists_are_rejected() {
-        let mut settings = OpticalSettings::default();
-        assert!(!settings.enabled && !settings.local_worker_enabled && !settings.eject_after_read);
+    fn disabled_by_default_and_worker_ids_are_checked() {
+        let settings = OpticalSettings::default();
+        assert!(!settings.enabled && !settings.eject_after_read);
         assert!(settings.auto_fallback);
-        assert_eq!(settings.setting_values().unwrap().len(), 8);
-        settings.local_worker_drives = vec!["/dev/sr0".into(); MAX_DEVICES + 1];
+        assert_eq!(settings.setting_values().unwrap().len(), 3);
+        assert!(valid_worker_id("local"));
+        assert!(valid_worker_id("worker-1.lan:7"));
+        for bad in ["", "a b", "../x", "a\nb", &"w".repeat(257)] {
+            assert!(!valid_worker_id(bad), "{bad}");
+        }
         assert_eq!(
-            settings.setting_values().unwrap_err().validation_reason(),
-            Some(refusal::SETTING_INVALID)
+            worker_disabled("w").validation_reason(),
+            Some(refusal::WORKER_DISABLED)
         );
-        settings.local_worker_drives = vec!["/dev/sr0\n".into()];
-        assert!(settings.setting_values().is_err());
     }
 }

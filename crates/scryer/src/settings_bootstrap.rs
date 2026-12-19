@@ -1587,8 +1587,7 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "false",
             is_sensitive: false,
         },
-        // Optical imports are off until an administrator turns them on, and
-        // Scryer's own worker reads no drive until that is turned on too.
+        // Optical imports are off until an administrator turns them on.
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_TRANSCODING,
             scope: SETTINGS_SCOPE_SYSTEM,
@@ -1613,45 +1612,13 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "false",
             is_sensitive: false,
         },
+        // Empty: Scryer reads discs on every worker that offers them.
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_TRANSCODING,
             scope: SETTINGS_SCOPE_SYSTEM,
-            key_name: scryer_application::optical::settings::LOCAL_WORKER_ENABLED,
-            data_type: "boolean",
-            default_value_json: "false",
-            is_sensitive: false,
-        },
-        // Empty: every optical drive the local worker finds.
-        ServiceSettingSeed {
-            category: SETTINGS_CATEGORY_TRANSCODING,
-            scope: SETTINGS_SCOPE_SYSTEM,
-            key_name: scryer_application::optical::settings::LOCAL_WORKER_DRIVES,
+            key_name: scryer_application::optical::settings::DISABLED_WORKERS,
             data_type: "json",
             default_value_json: "[]",
-            is_sensitive: false,
-        },
-        ServiceSettingSeed {
-            category: SETTINGS_CATEGORY_TRANSCODING,
-            scope: SETTINGS_SCOPE_SYSTEM,
-            key_name: scryer_application::optical::settings::FREEMKV_KEYDB_PATH,
-            data_type: "string",
-            default_value_json: "null",
-            is_sensitive: false,
-        },
-        ServiceSettingSeed {
-            category: SETTINGS_CATEGORY_TRANSCODING,
-            scope: SETTINGS_SCOPE_SYSTEM,
-            key_name: scryer_application::optical::settings::MAKEMKV_PATH,
-            data_type: "string",
-            default_value_json: "null",
-            is_sensitive: false,
-        },
-        ServiceSettingSeed {
-            category: SETTINGS_CATEGORY_TRANSCODING,
-            scope: SETTINGS_SCOPE_SYSTEM,
-            key_name: scryer_application::optical::settings::MAKEMKV_REGISTERED,
-            data_type: "boolean",
-            default_value_json: "false",
             is_sensitive: false,
         },
         ServiceSettingSeed {
@@ -3050,7 +3017,11 @@ mod tests {
     async fn optical_settings_are_defined_and_saved() {
         use scryer_application::optical::settings::OpticalSettings;
         let (_temp, store) = bootstrap_settings_store().await;
-        let defaults = OpticalSettings::default().setting_values().unwrap();
+        let mut defaults = OpticalSettings::default().setting_values().unwrap();
+        defaults.push((
+            scryer_application::optical::settings::DISABLED_WORKERS.to_owned(),
+            "[]".to_owned(),
+        ));
         for (key, value) in &defaults {
             let stored = store
                 .get_setting_json(SETTINGS_SCOPE_SYSTEM, key, None)
@@ -3067,13 +3038,12 @@ mod tests {
             enabled: true,
             auto_fallback: false,
             eject_after_read: true,
-            local_worker_enabled: true,
-            local_worker_drives: vec!["/dev/sr0".into(), "/dev/sr1".into()],
-            freemkv_keydb_path: Some("/keys/keydb.cfg".into()),
-            makemkv_path: Some("/opt/makemkv/bin/makemkvcon".into()),
-            makemkv_registered: true,
         };
-        let values = changed.setting_values().unwrap();
+        let mut values = changed.setting_values().unwrap();
+        values.push((
+            scryer_application::optical::settings::DISABLED_WORKERS.to_owned(),
+            json!(["local", "worker-2"]).to_string(),
+        ));
         store
             .upsert_global_settings_json(SETTINGS_SCOPE_SYSTEM, &values, "typed_graphql", None)
             .await

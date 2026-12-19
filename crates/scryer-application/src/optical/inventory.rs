@@ -75,11 +75,38 @@ impl AppUseCase {
         if !self.optical_enabled().await? {
             return Ok(Vec::new());
         }
-        Ok(drives(
-            self.services
-                .config
-                .transcode_worker_connections
-                .optical_workers(),
+        let disabled = self.optical_disabled_workers().await?;
+        let mut workers = self
+            .services
+            .config
+            .transcode_worker_connections
+            .optical_workers();
+        workers.retain(|worker| !disabled.contains(&worker.worker_id));
+        Ok(drives(workers))
+    }
+
+    /// The refusal for a drive id no listed drive has: `OPTICAL_DISABLED`
+    /// while optical imports are off, `OPTICAL_WORKER_DISABLED` when it
+    /// names a drive of a worker Scryer reads no disc on, else
+    /// `OPTICAL_DRIVE_NOT_FOUND`.
+    pub(crate) async fn unlisted_drive_refusal(&self, drive_id: &str) -> AppResult<AppError> {
+        if !self.optical_enabled().await? {
+            return Ok(AppError::validation_refused(
+                refusal::DISABLED,
+                "Optical imports are disabled.",
+            ));
+        }
+        // A drive's own id has no colon, so the worker's id is all before
+        // the last one.
+        if let Some((worker_id, _)) = drive_id.rsplit_once(':')
+            && !self.optical_worker_enabled(worker_id).await?
+        {
+            return Ok(super::settings::worker_disabled(worker_id));
+        }
+        Ok(AppError::validation_refused_with_facts(
+            refusal::DRIVE_NOT_FOUND,
+            "No connected worker offers this drive.",
+            vec![RefusalFact::new("driveId", drive_id)],
         ))
     }
 }

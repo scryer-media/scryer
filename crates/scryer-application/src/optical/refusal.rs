@@ -58,6 +58,8 @@ pub const SETTING_INVALID: &str = "OPTICAL_SETTING_INVALID";
 pub const IMPORT_NOT_FOUND: &str = "OPTICAL_IMPORT_NOT_FOUND";
 /// The import is not inspected yet, or its read cannot start now.
 pub const IMPORT_NOT_READY: &str = "OPTICAL_IMPORT_NOT_READY";
+/// Scryer reads no disc on this worker: an administrator turned it off.
+pub const WORKER_DISABLED: &str = "OPTICAL_WORKER_DISABLED";
 /// The import completed or expired; it cannot be cancelled or changed.
 pub const IMPORT_ENDED: &str = "OPTICAL_IMPORT_ENDED";
 /// A page cursor that no listing gave.
@@ -95,6 +97,7 @@ pub const ALL: &[&str] = &[
     SETTING_INVALID,
     IMPORT_NOT_FOUND,
     IMPORT_NOT_READY,
+    WORKER_DISABLED,
     IMPORT_ENDED,
     CURSOR_INVALID,
     EJECT_FAILED,

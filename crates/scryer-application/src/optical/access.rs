@@ -52,6 +52,9 @@ pub enum OpticalWorkerReading {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpticalWorkerView {
     pub worker_id: String,
+    /// Scryer's own switch: whether it reads discs on this worker. On
+    /// unless an administrator turned it off.
+    pub enabled: bool,
     pub reading: OpticalWorkerReading,
     /// The readers the worker has, each with its version, whether it is
     /// ready, and what it misses. Empty unless `reading` is `On`.
@@ -395,16 +398,9 @@ impl AppUseCase {
     /// with its code when it is an optical one, else `OPTICAL_EJECT_FAILED`.
     pub async fn eject_optical_disc(&self, actor: &User, drive_id: &str) -> AppResult<()> {
         let drives = self.optical_drives(actor).await?;
-        let drive = drives
-            .into_iter()
-            .find(|drive| drive.id == drive_id)
-            .ok_or_else(|| {
-                AppError::validation_refused_with_facts(
-                    refusal::DRIVE_NOT_FOUND,
-                    "No connected worker offers this drive.",
-                    vec![RefusalFact::new("driveId", drive_id)],
-                )
-            })?;
+        let Some(drive) = drives.into_iter().find(|drive| drive.id == drive_id) else {
+            return Err(self.unlisted_drive_refusal(drive_id).await?);
+        };
         if let Some((_, owner, phase)) = self
             .services
             .workflow
@@ -460,7 +456,9 @@ impl AppUseCase {
         ))
     }
 
-    /// The worker's disc reading as it reports it, for its detail screen.
+    /// The worker's disc reading for its detail screen, the same for every
+    /// worker, Scryer's own included: Scryer's switch, and what the worker
+    /// reports.
     pub async fn optical_worker(
         &self,
         actor: &User,
@@ -486,6 +484,7 @@ impl AppUseCase {
         };
         Ok(OpticalWorkerView {
             worker_id: worker_id.to_owned(),
+            enabled: self.optical_worker_enabled(worker_id).await?,
             reading,
             readers,
             drives,
