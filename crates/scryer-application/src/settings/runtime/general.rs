@@ -332,6 +332,11 @@ impl AppUseCase {
     /// off facet is hidden for every user and its background work does not
     /// run; its titles and files stay as they are. This is the single place
     /// the default (every facet on) lives.
+    ///
+    /// A background pass that acts on titles (the wanted walk, RSS, title
+    /// hydration, subtitle search, pending releases, and any new per-facet
+    /// job) reads this once per pass and leaves the facet out. It is never
+    /// read once per title.
     pub async fn disabled_facets(&self) -> AppResult<Vec<MediaFacet>> {
         let stored = self
             .read_setting_json_value::<Vec<String>>(DISABLED_FACETS_KEY, None)
