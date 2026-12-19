@@ -1,3 +1,4 @@
+import { useTitleDiscImport } from "@/components/containers/optical-disc-import";
 import * as React from "react";
 import { RefreshScoresButton } from "@/components/common/refresh-scores-button";
 import { useAuth } from "@/lib/hooks/use-auth";
@@ -534,6 +535,13 @@ function SeriesOverviewViewImpl({
   }, [onRequestDeleteEpisodeFiles, selectedEpisodeIds]);
 
   const { user } = useAuth();
+  // The series' import opens for its episodes to be mapped; it never starts
+  // a read on its own.
+  const discImport = useTitleDiscImport(
+    canManageTitle && title
+      ? { id: title.id, facet: title.facet, libraryId: title.libraryId }
+      : null,
+  );
   const episodeActions = episodeSelectionActions(
     canManageTitle && Boolean(onRequestDeleteEpisodeFiles),
     canManageLibrarySubtitles(user, title?.libraryId),
@@ -1622,7 +1630,11 @@ function SeriesOverviewViewImpl({
               }
               deleteLoading={deleteLoading}
               onDelete={onRequestDeleteTitle}
+              discImport={
+                discImport.available ? { onClick: discImport.open } : null
+              }
             />
+            {discImport.dialogs}
           </div>
         ) : null}
 

@@ -1,31 +1,24 @@
 import type { Translate } from "@/components/root/types";
 import { formatByteCount } from "./byte-size.ts";
 import { opticalReasonMessage } from "./optical-error-message.ts";
+import type {
+  OpticalImport,
+  OpticalImportState,
+  OpticalReaderKind,
+  OpticalReadPhase,
+  OpticalSelectionPhase,
+} from "../graphql/optical.ts";
 
-/** Whether an optical import is still live. */
-export type OpticalImportState =
-  "OPEN" | "COMPLETED" | "CANCELLED" | "EXPIRED" | "FAILED";
-
-/** Where the disc's read stands. */
-export type OpticalReadPhase =
-  | "NONE"
-  | "NAVIGATING"
-  | "NAVIGATION_FAILED"
-  | "QUEUED"
-  | "READING"
-  | "HELD_FOR_DISC"
-  | "WAITING_FOR_WORKER"
-  | "READY"
-  | "FAILED";
-
-/** Whether the operator has confirmed which titles to import. */
-export type OpticalSelectionPhase = "AWAITING" | "CONFIRMED";
+export type {
+  OpticalImportState,
+  OpticalReaderKind,
+  OpticalReadPhase,
+  OpticalSelectionPhase,
+};
 
 /** Where one selected disc title stands after the read. */
 export type OpticalTitleState =
   "PENDING" | "RUNNING" | "PLACED" | "HELD" | "FAILED" | "CANCELLED";
-
-export type OpticalReaderKind = "FREE_MKV" | "MAKE_MKV";
 
 /** The facts of an import that its status is shown from. */
 export type OpticalImportFacts = {
@@ -224,4 +217,65 @@ export function opticalAttentionMessage(
 ): string | null {
   if (!code) return null;
   return opticalReasonMessage(code, t) ?? t("optical.status.attentionUnknown");
+}
+
+/** A Long the API sent, as a number of bytes. */
+function byteCount(value: number | string): number {
+  const bytes = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
+}
+
+/**
+ * The facts of an import as the API serves it. Title states and whether the
+ * worker has MakeMKV ready are not served for an import yet, so they read as
+ * none.
+ */
+export function opticalImportFacts(
+  row: Pick<
+    OpticalImport,
+    | "state"
+    | "readPhase"
+    | "selectionPhase"
+    | "attentionCode"
+    | "totalBytes"
+    | "receivedBytes"
+    | "readersTried"
+  >,
+): OpticalImportFacts {
+  return {
+    state: row.state,
+    readPhase: row.readPhase,
+    selectionPhase: row.selectionPhase,
+    attentionCode: row.attentionCode,
+    totalBytes: byteCount(row.totalBytes),
+    receivedBytes: byteCount(row.receivedBytes),
+    readersTried: row.readersTried.map((tried) => tried.reader),
+    makemkvReady: false,
+    titleStates: [],
+  };
+}
+
+/** Whether an import can still be cancelled. */
+export function opticalImportCanCancel(row: Pick<OpticalImport, "state">) {
+  return row.state === "OPEN";
+}
+
+/**
+ * Whether an import is inspected and waits for the library title its read
+ * starts for.
+ */
+export function opticalImportAwaitsStart(
+  row: Pick<OpticalImport, "state" | "readPhase" | "titleId">,
+): boolean {
+  return row.state === "OPEN" && row.readPhase === "NONE" && row.titleId === null;
+}
+
+/**
+ * The title a disc's read starts for once it is inspected: a film's own. Any
+ * other title only opens the import, since its episodes are mapped first.
+ */
+export function opticalStartsReadFor(
+  title: { id: string; facet: string },
+): string | null {
+  return title.facet === "MOVIE" ? title.id : null;
 }

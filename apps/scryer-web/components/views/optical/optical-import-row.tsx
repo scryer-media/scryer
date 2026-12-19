@@ -116,6 +116,7 @@ export function OpticalImportRow({
   discLabel,
   discFormat,
   libraryTitle,
+  titleChosen = libraryTitle !== null,
   presentation,
   progress,
   expiresAt,
@@ -127,6 +128,8 @@ export function OpticalImportRow({
   discFormat: OpticalDiscFormat | null;
   /** The library title the disc is read for, once one is chosen. */
   libraryTitle: string | null;
+  /** Whether a library title is chosen, when its name is not at hand. */
+  titleChosen?: boolean;
   presentation: OpticalImportPresentation;
   progress: OpticalReadProgress | null;
   /** When an idle copy of the disc lapses. */
@@ -155,11 +158,12 @@ export function OpticalImportRow({
         ) : null}
       </TableCell>
       <TableCell className="align-top">
-        {libraryTitle ?? (
-          <span className="text-muted-foreground">
-            {t("optical.import.noTitle")}
-          </span>
-        )}
+        {libraryTitle ??
+          (titleChosen ? null : (
+            <span className="text-muted-foreground">
+              {t("optical.import.noTitle")}
+            </span>
+          ))}
       </TableCell>
       <TableCell className="space-y-1 align-top">
         <OpticalStatusChip presentation={presentation} />

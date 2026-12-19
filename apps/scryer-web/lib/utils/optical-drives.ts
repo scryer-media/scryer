@@ -2,6 +2,7 @@ import type {
   OpticalDiscFormat,
   OpticalDrive,
   OpticalDriveState,
+  OpticalImport,
 } from "../graphql/optical.ts";
 
 export const OPTICAL_DRIVE_STATE_KEYS: Record<OpticalDriveState, string> = {
@@ -45,6 +46,41 @@ export function opticalDriveTone(
 /** Only a drive holding a disc that is not being read can be inspected. */
 export function opticalDriveCanInspect(drive: Pick<OpticalDrive, "state">) {
   return drive.state === "READY";
+}
+
+/** The open import of each drive, by drive id. One pass over the imports. */
+export function opticalOpenImportsByDrive<
+  T extends Pick<OpticalImport, "driveId" | "state">,
+>(imports: readonly T[]): Map<string, T> {
+  const byDrive = new Map<string, T>();
+  for (const row of imports) {
+    if (row.state === "OPEN" && !byDrive.has(row.driveId)) {
+      byDrive.set(row.driveId, row);
+    }
+  }
+  return byDrive;
+}
+
+/**
+ * The actions a drive offers. A disc ready in a drive with no open import is
+ * imported; a drive with one opens or cancels it. The tray opens while the
+ * disc is neither inspected nor read; the server has the last word.
+ */
+export function opticalDriveActions(
+  drive: Pick<OpticalDrive, "state">,
+  openImport: Pick<OpticalImport, "readPhase"> | null,
+): { import: boolean; view: boolean; cancel: boolean; eject: boolean } {
+  const busy =
+    drive.state === "READING" ||
+    drive.state === "LOADING" ||
+    openImport?.readPhase === "NAVIGATING" ||
+    openImport?.readPhase === "READING";
+  return {
+    import: openImport === null && opticalDriveCanInspect(drive),
+    view: openImport !== null,
+    cancel: openImport !== null,
+    eject: !busy && (drive.state === "READY" || drive.state === "EMPTY"),
+  };
 }
 
 export type OpticalWorkerDrives = {

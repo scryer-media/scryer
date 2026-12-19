@@ -37,6 +37,8 @@ type TitleAutocompletePickerProps = {
   ariaLabel?: string;
   className?: string;
   disabled?: boolean;
+  /** Keeps only the found titles this choice may take. */
+  keepResult?: (title: TitleRecord) => boolean;
 };
 
 function formatTitleSecondaryLine(
@@ -71,6 +73,7 @@ export function TitleAutocompletePicker({
   ariaLabel,
   className,
   disabled = false,
+  keepResult,
 }: TitleAutocompletePickerProps) {
   const client = useClient();
   const t = useTranslate();
@@ -78,6 +81,10 @@ export function TitleAutocompletePicker({
   const searchRequestId = React.useRef(0);
   const hydrateRequestId = React.useRef(0);
   const listboxId = React.useId();
+  const keepResultRef = React.useRef(keepResult);
+  React.useEffect(() => {
+    keepResultRef.current = keepResult;
+  });
 
   const [query, setQuery] = React.useState("");
   const [open, setOpen] = React.useState(false);
@@ -214,11 +221,12 @@ export function TitleAutocompletePicker({
           if (error) {
             throw error;
           }
+          const found = (data?.titles?.items ?? []) as TitleRecord[];
           setResults(
-            ((data?.titles?.items ?? []) as TitleRecord[]).slice(
-              0,
-              MAX_RESULTS,
-            ),
+            (keepResultRef.current
+              ? found.filter(keepResultRef.current)
+              : found
+            ).slice(0, MAX_RESULTS),
           );
           setOpen(true);
           refreshMenuWidth();

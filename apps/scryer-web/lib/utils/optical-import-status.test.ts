@@ -5,10 +5,18 @@ import en from "../i18n/locales/en.ts";
 import {
   type OpticalImportFacts,
   opticalAttentionMessage,
+  opticalImportAwaitsStart,
+  opticalImportCanCancel,
+  opticalImportFacts,
   opticalImportPresentation,
+  opticalStartsReadFor,
   opticalReadProgress,
   opticalReadProgressLabel,
 } from "./optical-import-status.ts";
+import {
+  opticalDriveActions,
+  opticalOpenImportsByDrive,
+} from "./optical-drives.ts";
 import {
   assignOpticalEpisodes,
   opticalMappingFlags,
@@ -203,4 +211,100 @@ test("an episode repeated within one title is not an overlap", () => {
   const assignments = assignOpticalEpisodes(new Map(), "t1", ["e1", "e1"]);
   assert.deepEqual(assignments.get("t1"), ["e1"]);
   assert.equal(opticalMappingFlags(["t1"], assignments).overlapping.size, 0);
+});
+
+test("an import as the API serves it reads as its facts", () => {
+  const read = opticalImportFacts({
+    state: "OPEN",
+    readPhase: "READING",
+    selectionPhase: "AWAITING",
+    attentionCode: null,
+    totalBytes: "50000000000",
+    receivedBytes: 12_500_000_000,
+    readersTried: [{ reader: "FREE_MKV", endCode: null }],
+  });
+  assert.equal(read.totalBytes, 50_000_000_000);
+  assert.equal(read.receivedBytes, 12_500_000_000);
+  assert.deepEqual(read.readersTried, ["FREE_MKV"]);
+  assert.equal(opticalReadProgress(read)?.fraction, 0.25);
+  assert.equal(opticalImportPresentation(read).status, "reading");
+});
+
+test("only an open import can be cancelled", () => {
+  assert.equal(opticalImportCanCancel({ state: "OPEN" }), true);
+  for (const state of [
+    "COMPLETED",
+    "CANCELLED",
+    "EXPIRED",
+    "FAILED",
+  ] as const) {
+    assert.equal(opticalImportCanCancel({ state }), false);
+  }
+});
+
+test("a drive imports a ready disc, and opens or cancels its open import", () => {
+  const imports = [
+    {
+      id: "a",
+      driveId: "w:1",
+      state: "CANCELLED" as const,
+      readPhase: "NONE" as const,
+    },
+    {
+      id: "b",
+      driveId: "w:1",
+      state: "OPEN" as const,
+      readPhase: "READING" as const,
+    },
+    {
+      id: "c",
+      driveId: "w:2",
+      state: "OPEN" as const,
+      readPhase: "NONE" as const,
+    },
+  ];
+  const open = opticalOpenImportsByDrive(imports);
+  assert.equal(open.get("w:1")?.id, "b");
+  assert.equal(open.get("w:3"), undefined);
+
+  assert.deepEqual(opticalDriveActions({ state: "READY" }, null), {
+    import: true,
+    view: false,
+    cancel: false,
+    eject: true,
+  });
+  assert.deepEqual(
+    opticalDriveActions({ state: "READING" }, open.get("w:1")!),
+    {
+      import: false,
+      view: true,
+      cancel: true,
+      eject: false,
+    },
+  );
+  assert.deepEqual(opticalDriveActions({ state: "READY" }, open.get("w:2")!), {
+    import: false,
+    view: true,
+    cancel: true,
+    eject: true,
+  });
+  assert.equal(opticalDriveActions({ state: "EMPTY" }, null).eject, true);
+  assert.equal(opticalDriveActions({ state: "FAULTED" }, null).eject, false);
+});
+
+test("only an inspected import without a title waits for its read to start", () => {
+  const row = { state: "OPEN" as const, readPhase: "NONE" as const, titleId: null };
+  assert.equal(opticalImportAwaitsStart(row), true);
+  assert.equal(opticalImportAwaitsStart({ ...row, titleId: "t1" }), false);
+  assert.equal(
+    opticalImportAwaitsStart({ ...row, readPhase: "NAVIGATING" }),
+    false,
+  );
+  assert.equal(opticalImportAwaitsStart({ ...row, state: "CANCELLED" }), false);
+});
+
+test("a film's read starts for it; a series only opens the import", () => {
+  assert.equal(opticalStartsReadFor({ id: "m1", facet: "MOVIE" }), "m1");
+  assert.equal(opticalStartsReadFor({ id: "s1", facet: "SERIES" }), null);
+  assert.equal(opticalStartsReadFor({ id: "a1", facet: "ANIME" }), null);
 });

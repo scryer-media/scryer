@@ -1,3 +1,4 @@
+import { useTitleDiscImport } from "@/components/containers/optical-disc-import";
 import * as React from "react";
 import { PANEL_ICON_TILE_CLASS } from "@/lib/utils/panel-styles";
 import {
@@ -1258,6 +1259,12 @@ function TitleContextPanel({
   // on this title's library gets no bar rather than a row of failing buttons.
   const canManageThisTitle = useCanManageOverviewTitle(title?.libraryId);
   const titleId = title?.id ?? null;
+  // Offered in the action bar, so only to a viewer who sees the bar.
+  const discImport = useTitleDiscImport(
+    canManageThisTitle && title
+      ? { id: title.id, facet: title.facet, libraryId: title.libraryId }
+      : null,
+  );
   const settingsFocus = useTitleSettingsFocusRequest(titleId ?? "");
   const hasDownloadClients = useDownloadClientsConfigured(titleId);
   const downloadFeedback = useTitleDownloadFeedback({
@@ -1795,9 +1802,13 @@ function TitleContextPanel({
             }
             deleteLoading={isDeleting}
             onDelete={() => onDelete(title)}
+            discImport={
+              discImport.available ? { onClick: discImport.open } : null
+            }
             busy={bulkActionBusy}
           />
         ) : null}
+        {discImport.dialogs}
 
         <InteractiveSearchDialog
           id={releaseSearchPanelId}
