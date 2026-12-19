@@ -109,6 +109,8 @@ export type MetadataCatalogAddOptions = {
   preferredAudioLanguages?: string[];
   /** A series movie of the same film whose file the new movie shares on disk. */
   linkSameFilm?: string;
+  /** Keys of the library's added quality profiles the new title starts with switched off. */
+  disabledQualityProfileKeys?: string[];
 };
 
 export type CatalogAddFeedback = {
@@ -1822,6 +1824,12 @@ export function useGlobalSearch({
               contentStatus: result.status || undefined,
               ...(facet === "MOVIE" && options.linkSameFilm
                 ? { linkSameFilm: options.linkSameFilm }
+                : {}),
+              ...(options.disabledQualityProfileKeys?.length
+                ? {
+                    disabledQualityProfileKeys:
+                      options.disabledQualityProfileKeys,
+                  }
                 : {}),
             },
           })

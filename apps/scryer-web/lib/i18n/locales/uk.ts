@@ -15425,8 +15425,6 @@ const uk: LocaleDictionary = {
     "Цей бажаний елемент належить іншому тайтлу. Перезавантажте сторінку й спробуйте ще раз.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Неможливо вилучити цей профіль якості, бо бібліотека додає його поруч зі своїм основним профілем якості або тайтл зберігає під ним файли.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Цей пошук не може вибрати профіль якості. Використайте натомість інтерактивний пошук.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Шаблон перейменування ставить {quality_profile} або необов'язкову групу з ним одразу після крапки. Поставте перед ним пробіл або дефіс.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15522,15 +15520,23 @@ const uk: LocaleDictionary = {
     "Цей тайтл не має профілю якості {{name}}, або його для цього тайтлу вимкнено.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Цей тайтл не має профілю якості {{name}}, або його для цього тайтлу вимкнено.",
-  "qualityProfiles.search.label": "Профіль якості для пошуку",
-  "qualityProfiles.title.heading": "Профілі якості",
   "qualityProfiles.title.help":
     "Виберіть, для яких доданих профілів якості цей тайтл зберігає файли. Основний профіль якості застосовується завжди.",
   "qualityProfiles.title.keepFiles": "Зберігати файли для {{name}}",
-  "qualityProfiles.title.offConfirm": "Припинити зберігати файли",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Завжди ввімкнено",
+  "qualityProfiles.newTitle.help":
+    "Тайтл додається з основним профілем якості та кожним профілем, який додає його бібліотека, і зберігає файл для кожного. Вимкніть ті, для яких він не має зберігати файли.",
+  "qualityProfiles.newTitle.heading":
+    "Профілі якості, для яких цей тайтл зберігає файли",
+  "qualityProfiles.title.fromLibrary": "З бібліотеки",
+  "qualityProfiles.searchResults.filterLabel": "Результати для",
+  "qualityProfiles.mainBadge": "Основний",
+  "qualityProfiles.autoSearch.forProfile": "Шукати для {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Для якого профілю якості шукати",
+  "qualityProfiles.title.offConfirm": "Вимкнути",
   "qualityProfiles.title.offDescription":
-    "Цей тайтл припинить шукати для {{name}}. Бажані елементи тайтлу й релізи в очікуванні для нього скасовуються, а завантаження, що ще триває для нього, чекатиме ручного імпорту. Файли, уже закріплені за ним, залишаються на диску; нічого не видаляється.",
-  "qualityProfiles.title.offTitle": "Припинити зберігати файли для {{name}}?",
+    "Цей тайтл припинить шукати для {{name}}. Бажані елементи тайтлу й релізи в очікуванні для нього скасовуються, а завантаження, що ще триває для нього, чекатиме ручного імпорту. Його можна знову ввімкнути будь-коли.",
+  "qualityProfiles.title.offTitle": "Вимкнути {{name}} для цього тайтлу?",
   "qualityProfiles.title.ownChoice": "Задано для цього тайтлу",
   "qualityProfiles.title.saveFailed":
     "Не вдалося зберегти вибір профілю якості.",

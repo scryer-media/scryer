@@ -15647,8 +15647,6 @@ const es: LocaleDictionary = {
     "Ese elemento buscado pertenece a otro título. Recarga la página e inténtalo de nuevo.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "No se puede eliminar este perfil de calidad porque una biblioteca lo añade junto a su perfil de calidad principal o un título guarda archivos para él.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Esta búsqueda no puede elegir un perfil de calidad. Usa la búsqueda interactiva en su lugar.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "La plantilla de renombrado pone {quality_profile}, o el grupo opcional que lo contiene, justo después de un punto. Pon un espacio o un guion delante en su lugar.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15744,15 +15742,23 @@ const es: LocaleDictionary = {
     "Este título no tiene el perfil de calidad {{name}}, o está desactivado para este título.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Este título no tiene el perfil de calidad {{name}}, o está desactivado para este título.",
-  "qualityProfiles.search.label": "Perfil de calidad que buscar",
-  "qualityProfiles.title.heading": "Perfiles de calidad",
   "qualityProfiles.title.help":
     "Elige para qué perfiles de calidad añadidos guarda archivos este título. El perfil de calidad principal se aplica siempre.",
   "qualityProfiles.title.keepFiles": "Guardar archivos para {{name}}",
-  "qualityProfiles.title.offConfirm": "Dejar de guardar",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Siempre activado",
+  "qualityProfiles.newTitle.help":
+    "El título se añade con su perfil de calidad principal y cada perfil que añade su biblioteca, y guarda un archivo para cada uno. Desactiva los que no deba guardar archivos.",
+  "qualityProfiles.newTitle.heading":
+    "Perfiles de calidad para los que este título guarda archivos",
+  "qualityProfiles.title.fromLibrary": "De la biblioteca",
+  "qualityProfiles.searchResults.filterLabel": "Resultados para",
+  "qualityProfiles.mainBadge": "Principal",
+  "qualityProfiles.autoSearch.forProfile": "Buscar para {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Buscar para qué perfil de calidad",
+  "qualityProfiles.title.offConfirm": "Desactivar",
   "qualityProfiles.title.offDescription":
-    "Este título deja de buscar {{name}}. Sus elementos buscados y lanzamientos pendientes para él se descartan, y una descarga aún en curso para él espera una importación manual. Los archivos ya guardados para él se quedan en el disco; no se elimina nada.",
-  "qualityProfiles.title.offTitle": "¿Dejar de guardar archivos para {{name}}?",
+    "Este título deja de buscar {{name}}. Sus elementos buscados y lanzamientos pendientes para él se descartan, y una descarga aún en curso para él espera una importación manual. Puedes volver a activarlo en cualquier momento.",
+  "qualityProfiles.title.offTitle": "¿Desactivar {{name}} para este título?",
   "qualityProfiles.title.ownChoice": "Definido para este título",
   "qualityProfiles.title.saveFailed":
     "No se pudo guardar la elección de perfil de calidad.",

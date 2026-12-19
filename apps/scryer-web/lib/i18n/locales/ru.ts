@@ -15547,8 +15547,6 @@ const ru: LocaleDictionary = {
     "Этот разыскиваемый элемент относится к другому тайтлу. Перезагрузите страницу и попробуйте снова.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Нельзя удалить этот профиль качества: библиотека добавляет его к своему основному профилю качества или тайтл хранит для него файлы.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Этот поиск не может выбрать профиль качества. Используйте интерактивный поиск.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Шаблон переименования ставит {quality_profile} или содержащую его необязательную группу сразу после точки. Поставьте перед ним пробел или дефис.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15644,15 +15642,23 @@ const ru: LocaleDictionary = {
     "У этого тайтла нет профиля качества {{name}}, или он отключён для этого тайтла.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "У этого тайтла нет профиля качества {{name}}, или он отключён для этого тайтла.",
-  "qualityProfiles.search.label": "Профиль качества для поиска",
-  "qualityProfiles.title.heading": "Профили качества",
   "qualityProfiles.title.help":
     "Выберите, для каких добавленных профилей качества этот тайтл хранит файлы. Основной профиль качества действует всегда.",
   "qualityProfiles.title.keepFiles": "Хранить файлы для {{name}}",
-  "qualityProfiles.title.offConfirm": "Перестать хранить",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Всегда включён",
+  "qualityProfiles.newTitle.help":
+    "Тайтл добавляется с основным профилем качества и каждым профилем, который добавляет его библиотека, и хранит файл для каждого. Отключите те, для которых он не должен хранить файлы.",
+  "qualityProfiles.newTitle.heading":
+    "Профили качества, для которых этот тайтл хранит файлы",
+  "qualityProfiles.title.fromLibrary": "Из библиотеки",
+  "qualityProfiles.searchResults.filterLabel": "Результаты для",
+  "qualityProfiles.mainBadge": "Основной",
+  "qualityProfiles.autoSearch.forProfile": "Искать для {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Для какого профиля качества искать",
+  "qualityProfiles.title.offConfirm": "Отключить",
   "qualityProfiles.title.offDescription":
-    "Этот тайтл перестанет искать {{name}}. Его разыскиваемые элементы и ожидающие релизы для этого профиля отменяются, а ещё идущая для него загрузка ждёт ручного импорта. Уже сохранённые для него файлы остаются на диске; ничего не удаляется.",
-  "qualityProfiles.title.offTitle": "Перестать хранить файлы для {{name}}?",
+    "Этот тайтл перестанет искать {{name}}. Его разыскиваемые элементы и ожидающие релизы для этого профиля отменяются, а ещё идущая для него загрузка ждёт ручного импорта. Его можно снова включить в любой момент.",
+  "qualityProfiles.title.offTitle": "Отключить {{name}} для этого тайтла?",
   "qualityProfiles.title.ownChoice": "Задано для этого тайтла",
   "qualityProfiles.title.saveFailed":
     "Не удалось сохранить выбор профиля качества.",

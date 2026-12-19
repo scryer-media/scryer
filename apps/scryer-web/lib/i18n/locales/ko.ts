@@ -14998,8 +14998,6 @@ const ko: LocaleDictionary = {
     "이 찾는 항목은 다른 타이틀에 속합니다. 페이지를 새로 고친 후 다시 시도하세요.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "라이브러리가 기본 품질 프로필 외에 이 품질 프로필을 추가했거나 타이틀이 이 프로필의 파일을 보관하고 있어 제거할 수 없습니다.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "이 검색에서는 품질 프로필을 선택할 수 없습니다. 대신 수동 검색을 사용하세요.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "이름 변경 템플릿에서 {quality_profile} 또는 이를 포함한 선택적 그룹이 점 바로 뒤에 있습니다. 대신 앞에 공백이나 대시를 넣으세요.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15095,15 +15093,22 @@ const ko: LocaleDictionary = {
     "이 타이틀에는 {{name}} 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "이 타이틀에는 {{name}} 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
-  "qualityProfiles.search.label": "검색할 품질 프로필",
-  "qualityProfiles.title.heading": "품질 프로필",
   "qualityProfiles.title.help":
     "이 타이틀이 파일을 보관할 추가 품질 프로필을 선택하세요. 기본 품질 프로필은 항상 적용됩니다.",
   "qualityProfiles.title.keepFiles": "{{name}} 파일 보관",
-  "qualityProfiles.title.offConfirm": "보관 중지",
+  "qualityProfiles.newTitle.mainAlwaysOn": "항상 켜짐",
+  "qualityProfiles.newTitle.help":
+    "타이틀은 기본 품질 프로필과 라이브러리가 추가하는 각 프로필과 함께 추가되며, 각각의 파일을 보관합니다. 파일을 보관하지 않을 프로필은 끄세요.",
+  "qualityProfiles.newTitle.heading": "이 타이틀이 파일을 보관하는 품질 프로필",
+  "qualityProfiles.title.fromLibrary": "라이브러리에서",
+  "qualityProfiles.searchResults.filterLabel": "결과 표시 대상",
+  "qualityProfiles.mainBadge": "기본",
+  "qualityProfiles.autoSearch.forProfile": "{{name}}(으)로 검색",
+  "qualityProfiles.autoSearch.menuLabel": "검색할 품질 프로필 선택",
+  "qualityProfiles.title.offConfirm": "끄기",
   "qualityProfiles.title.offDescription":
-    "이 타이틀이 {{name}} 검색을 멈춥니다. 이 타이틀의 해당 찾는 항목과 대기 중인 릴리스는 취소되고, 아직 진행 중인 다운로드는 수동 가져오기를 기다립니다. 이미 보관 중인 파일은 디스크에 남으며, 아무것도 삭제되지 않습니다.",
-  "qualityProfiles.title.offTitle": "{{name}} 파일 보관을 중지할까요?",
+    "이 타이틀이 {{name}} 검색을 멈춥니다. 이 타이틀의 해당 찾는 항목과 대기 중인 릴리스는 취소되고, 아직 진행 중인 다운로드는 수동 가져오기를 기다립니다. 언제든지 다시 켤 수 있습니다.",
+  "qualityProfiles.title.offTitle": "이 타이틀에서 {{name}}을(를) 끌까요?",
   "qualityProfiles.title.ownChoice": "이 타이틀에 설정됨",
   "qualityProfiles.title.saveFailed": "품질 프로필 선택을 저장하지 못했습니다.",
   "qualityProfiles.title.useLibrary": "라이브러리 설정 사용",

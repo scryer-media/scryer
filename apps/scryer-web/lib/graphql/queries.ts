@@ -1552,6 +1552,19 @@ export const RELEASE_SEARCH_RESULT_FIELDS = `
     autoDecisionCode
     autoDecisionSummary`;
 
+/**
+ * A title search's results judged for each added quality profile, selected
+ * by the title search documents only; a query search has none.
+ */
+export const QUALITY_PROFILE_SEARCH_RESULTS_SELECTION = `
+    mainQualityProfileName
+    qualityProfileResults {
+      qualityProfileKey
+      qualityProfileName
+      results {${RELEASE_SEARCH_RESULT_FIELDS}
+      }
+    }`;
+
 export const searchForTitleQuery = `query SearchReleasesForTitle($titleId: ID!) {
   searchReleases(input: { titleId: $titleId }) {${RELEASE_SEARCH_RESULT_FIELDS}
   }
@@ -1595,6 +1608,10 @@ export const indexerSearchInteractiveReleaseSearchQuery =
   interactiveReleaseSearchQueryWith(INDEXER_SEARCH_EXTRA_RESULT_FIELDS);
 
 function interactiveReleaseSearchQueryWith(extraResultFields = ""): string {
+  // The Indexers › Search pane runs query searches, which judge no profile.
+  const profileResults = extraResultFields
+    ? ""
+    : QUALITY_PROFILE_SEARCH_RESULTS_SELECTION;
   return `query InteractiveReleaseSearch($id: ID!) {
   interactiveReleaseSearch(id: $id) {
     id
@@ -1604,7 +1621,7 @@ function interactiveReleaseSearchQueryWith(extraResultFields = ""): string {
     failureReason
     failureReasonCode
     results {${RELEASE_SEARCH_RESULT_FIELDS}${extraResultFields}
-    }
+    }${profileResults}
     indexers {
       indexerId
       name

@@ -605,6 +605,22 @@ pub fn from_interactive_release_search_snapshot(
             crate::mappers::from_search_result(result)
         })
         .collect();
+    let quality_profile_results = snapshot
+        .profile_results
+        .iter()
+        .map(|profile| InteractiveReleaseSearchProfileResultsPayload {
+            quality_profile_key: profile.profile_slot.as_str().to_string(),
+            quality_profile_name: profile.quality_profile_name.clone(),
+            results: profile
+                .results
+                .iter()
+                .take(safe_limit)
+                .cloned()
+                .map(crate::mappers::from_search_result)
+                .collect(),
+        })
+        .collect();
+    let main_quality_profile_name = snapshot.main_profile_name.clone();
     let state = match snapshot.state {
         scryer_application::InteractiveReleaseSearchState::Running => {
             InteractiveReleaseSearchStateValue::Running
@@ -700,6 +716,8 @@ pub fn from_interactive_release_search_snapshot(
         id: snapshot.id.into(),
         state,
         results,
+        quality_profile_results,
+        main_quality_profile_name,
         indexers,
         started_at: snapshot.started_at,
         completed_at: snapshot.completed_at,
@@ -2683,9 +2701,9 @@ impl CatalogQueries {
     }
 
     /// Search indexers for a title, series movie link, or episode and return at most 200 results.
-    /// A free-text `query` is refused with `INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED`,
-    /// and a `qualityProfileKey` with `INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED`;
-    /// run either with `startInteractiveReleaseSearch` instead.
+    /// Results are judged for the main quality profile. A free-text `query` is
+    /// refused with `INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED`; run it with
+    /// `startInteractiveReleaseSearch` instead.
     async fn search_releases(
         &self,
         ctx: &Context<'_>,
@@ -2704,20 +2722,8 @@ impl CatalogQueries {
             episode,
             limit,
             query,
-            quality_profile_key,
             ..
         } = input;
-
-        // The one-shot search judges for the main quality profile only.
-        if quality_profile_key
-            .as_deref()
-            .is_some_and(|key| !key.trim().is_empty())
-        {
-            return Err(to_gql_error(AppError::validation_refused(
-                scryer_interface_core::refusal::INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED,
-                "searchReleases searches for the main quality profile; search for another with startInteractiveReleaseSearch",
-            )));
-        }
 
         // One-shot search is title-anchored only; a query subject is a job
         // (`startInteractiveReleaseSearch`), never a blocking resolver. A

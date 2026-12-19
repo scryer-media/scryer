@@ -15340,8 +15340,6 @@ const fi: LocaleDictionary = {
     "Tämä haluttu kohde kuuluu toiselle nimikkeelle. Lataa sivu uudelleen ja yritä uudelleen.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Tätä laatuprofiilia ei voi poistaa, koska kirjasto lisää sen pääasiallisen laatuprofiilinsa rinnalle tai nimike säilyttää tiedostoja sen alla.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Tämä haku ei voi valita laatuprofiilia. Käytä sen sijaan interaktiivista hakua.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Uudelleennimeämismalli sijoittaa {quality_profile}-tunnuksen tai sen sisältävän valinnaisen ryhmän suoraan pisteen perään. Laita sen eteen välilyönti tai viiva.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15436,16 +15434,24 @@ const fi: LocaleDictionary = {
     "Tällä nimikkeellä ei ole laatuprofiilia {{name}}, tai se on kytketty pois tältä nimikkeeltä.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Tällä nimikkeellä ei ole laatuprofiilia {{name}}, tai se on kytketty pois tältä nimikkeeltä.",
-  "qualityProfiles.search.label": "Haettava laatuprofiili",
-  "qualityProfiles.title.heading": "Laatuprofiilit",
   "qualityProfiles.title.help":
     "Valitse, mille lisätyille laatuprofiileille tämä nimike säilyttää tiedostoja. Pääasiallinen laatuprofiili on aina voimassa.",
   "qualityProfiles.title.keepFiles": "Säilytä tiedostot profiilille {{name}}",
-  "qualityProfiles.title.offConfirm": "Lopeta tiedostojen säilyttäminen",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Aina käytössä",
+  "qualityProfiles.newTitle.help":
+    "Nimike lisätään pääasiallisella laatuprofiilillaan ja jokaisella profiililla, jonka sen kirjasto lisää, ja se säilyttää tiedoston kullekin. Poista käytöstä ne, joille sen ei pidä säilyttää tiedostoja.",
+  "qualityProfiles.newTitle.heading":
+    "Laatuprofiilit, joille tämä nimike säilyttää tiedostoja",
+  "qualityProfiles.title.fromLibrary": "Kirjastosta",
+  "qualityProfiles.searchResults.filterLabel": "Tulokset profiilille",
+  "qualityProfiles.mainBadge": "Pää",
+  "qualityProfiles.autoSearch.forProfile": "Hae profiilille {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Mille laatuprofiilille haetaan",
+  "qualityProfiles.title.offConfirm": "Poista käytöstä",
   "qualityProfiles.title.offDescription":
-    "Tämä nimike lakkaa hakemasta profiilille {{name}}. Nimikkeen sille halutut kohteet ja odottavat julkaisut perutaan, ja sille vielä käynnissä oleva lataus odottaa manuaalista tuontia. Sille jo varatut tiedostot pysyvät levyllä; mitään ei poisteta.",
+    "Tämä nimike lakkaa hakemasta profiilille {{name}}. Sen sille halutut kohteet ja odottavat julkaisut perutaan, ja sille vielä käynnissä oleva lataus odottaa manuaalista tuontia. Voit ottaa sen uudelleen käyttöön milloin tahansa.",
   "qualityProfiles.title.offTitle":
-    "Lopetetaanko tiedostojen säilyttäminen profiilille {{name}}?",
+    "Poistetaanko {{name}} käytöstä tältä nimikkeeltä?",
   "qualityProfiles.title.ownChoice": "Aseta tälle nimikkeelle",
   "qualityProfiles.title.saveFailed":
     "Laatuprofiilin valintaa ei voitu tallentaa.",

@@ -15590,8 +15590,6 @@ const it: LocaleDictionary = {
     "Questo elemento ricercato appartiene a un altro titolo. Ricarica la pagina e riprova.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Impossibile rimuovere questo profilo qualità perché una libreria lo aggiunge accanto al suo profilo qualità principale o un titolo tiene file per esso.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Questa ricerca non può scegliere un profilo qualità. Usa invece la ricerca interattiva.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Il template di rinomina mette {quality_profile}, o il gruppo facoltativo che lo contiene, subito dopo un punto. Metti invece uno spazio o un trattino prima.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15688,15 +15686,23 @@ const it: LocaleDictionary = {
     "Questo titolo non ha il profilo qualità {{name}}, oppure è disattivato per questo titolo.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Questo titolo non ha il profilo qualità {{name}}, oppure è disattivato per questo titolo.",
-  "qualityProfiles.search.label": "Profilo qualità da cercare",
-  "qualityProfiles.title.heading": "Profili qualità",
   "qualityProfiles.title.help":
     "Scegli per quali profili qualità aggiunti questo titolo tiene i file. Il profilo qualità principale vale sempre.",
   "qualityProfiles.title.keepFiles": "Tieni i file per {{name}}",
-  "qualityProfiles.title.offConfirm": "Smetti di tenere",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Sempre attivo",
+  "qualityProfiles.newTitle.help":
+    "Il titolo viene aggiunto con il suo profilo qualità principale e ogni profilo aggiunto dalla sua libreria, e tiene un file per ciascuno. Disattiva quelli per cui non deve tenere file.",
+  "qualityProfiles.newTitle.heading":
+    "Profili qualità per cui questo titolo tiene i file",
+  "qualityProfiles.title.fromLibrary": "Dalla libreria",
+  "qualityProfiles.searchResults.filterLabel": "Risultati per",
+  "qualityProfiles.mainBadge": "Principale",
+  "qualityProfiles.autoSearch.forProfile": "Cerca per {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Cercare per quale profilo qualità",
+  "qualityProfiles.title.offConfirm": "Disattiva",
   "qualityProfiles.title.offDescription":
-    "Questo titolo smette di cercare {{name}}. I suoi elementi ricercati e le release in attesa per esso vengono scartati, e un download ancora in corso per esso attende un'importazione manuale. I file già tenuti per esso restano sul disco; non viene eliminato nulla.",
-  "qualityProfiles.title.offTitle": "Smettere di tenere i file per {{name}}?",
+    "Questo titolo smette di cercare {{name}}. I suoi elementi ricercati e le release in attesa per esso vengono scartati, e un download ancora in corso per esso attende un'importazione manuale. Puoi riattivarlo in qualsiasi momento.",
+  "qualityProfiles.title.offTitle": "Disattivare {{name}} per questo titolo?",
   "qualityProfiles.title.ownChoice": "Impostato per questo titolo",
   "qualityProfiles.title.saveFailed":
     "Impossibile salvare la scelta del profilo qualità.",

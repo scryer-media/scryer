@@ -854,11 +854,6 @@ pub struct SearchReleasesInput {
     pub indexer_ids: Option<Vec<ID>>,
     /// Optional newznab categories a `query` search sends as given; none when omitted.
     pub categories: Option<Vec<String>>,
-    /// Key of the title's quality profile to judge releases for; omitted or
-    /// empty judges them for the main quality profile. Interactive title
-    /// searches only: `searchReleases` refuses it with
-    /// `INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED`.
-    pub quality_profile_key: Option<String>,
 }
 
 #[derive(InputObject)]
@@ -875,8 +870,10 @@ pub struct IssueInteractiveReleaseCandidateTokenInput {
     /// Optional episode label or number for an episode target; requires `season`.
     pub episode: Option<String>,
     /// Key of the title's quality profile the release is grabbed for; omitted
-    /// or empty grabs it for the main quality profile. Pass the key the
-    /// search was run for.
+    /// or empty grabs it for the main quality profile. A title search scores
+    /// every enabled profile: pass the key of the list the release was
+    /// picked from (`results` is the main profile's, each
+    /// `qualityProfileResults` entry names its own).
     pub quality_profile_key: Option<String>,
 }
 
@@ -2169,8 +2166,16 @@ pub struct InteractiveReleaseSearchPayload {
     pub id: ID,
     /// Current search lifecycle state.
     pub state: InteractiveReleaseSearchStateValue,
-    /// Scored, cross-indexer-deduped snapshot of the merged results so far.
+    /// Scored, cross-indexer-deduped snapshot of the merged results so far,
+    /// judged for the title's main quality profile.
     pub results: Vec<IndexerSearchResultPayload>,
+    /// The same releases judged for each added quality profile the title has
+    /// switched on, in the library's order. Empty for a query search and for
+    /// a title with only its main profile. No indexer is asked twice.
+    pub quality_profile_results: Vec<InteractiveReleaseSearchProfileResultsPayload>,
+    /// Name of the main quality profile `results` were judged for; set only
+    /// when `qualityProfileResults` is not empty and the name could be read.
+    pub main_quality_profile_name: Option<String>,
     /// Per-indexer progress states.
     pub indexers: Vec<InteractiveReleaseSearchIndexerPayload>,
     /// UTC search start time.
@@ -2188,6 +2193,20 @@ pub struct InteractiveReleaseSearchPayload {
     pub failure_reason: Option<String>,
     /// Stable failure condition separate from the human-readable reason.
     pub failure_reason_code: Option<String>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// An interactive title search's results judged for one added quality profile.
+pub struct InteractiveReleaseSearchProfileResultsPayload {
+    /// Key of the added quality profile these results were judged for. Each
+    /// result's `candidateToken` already grabs for it; pass the key to
+    /// `issueInteractiveReleaseCandidateToken` otherwise.
+    pub quality_profile_key: String,
+    /// The quality profile's name, or null when it could not be read.
+    pub quality_profile_name: Option<String>,
+    /// Scored, cross-indexer-deduped results for that profile, at most the
+    /// search's result limit.
+    pub results: Vec<IndexerSearchResultPayload>,
 }
 
 #[derive(SimpleObject, Clone)]

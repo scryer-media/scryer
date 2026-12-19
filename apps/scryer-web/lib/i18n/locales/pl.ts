@@ -15513,8 +15513,6 @@ const pl: LocaleDictionary = {
     "Ten poszukiwany element należy do innego tytułu. Odśwież stronę i spróbuj ponownie.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Nie można usunąć tego profilu jakości, ponieważ biblioteka dodaje go obok swojego głównego profilu jakości lub tytuł przechowuje w nim pliki.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "To wyszukiwanie nie może wybrać profilu jakości. Użyj wyszukiwania interaktywnego.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Szablon zmiany nazw umieszcza {quality_profile} lub zawierającą go grupę opcjonalną bezpośrednio po kropce. Wstaw przed nim spację lub myślnik.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15609,15 +15607,23 @@ const pl: LocaleDictionary = {
     "Ten tytuł nie ma profilu jakości {{name}} lub profil jest wyłączony dla tego tytułu.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Ten tytuł nie ma profilu jakości {{name}} lub profil jest wyłączony dla tego tytułu.",
-  "qualityProfiles.search.label": "Profil jakości do wyszukania",
-  "qualityProfiles.title.heading": "Profile jakości",
   "qualityProfiles.title.help":
     "Wybierz, dla których dodanych profili jakości ten tytuł przechowuje pliki. Główny profil jakości obowiązuje zawsze.",
   "qualityProfiles.title.keepFiles": "Przechowuj pliki dla {{name}}",
-  "qualityProfiles.title.offConfirm": "Przestań przechowywać pliki",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Zawsze włączony",
+  "qualityProfiles.newTitle.help":
+    "Tytuł zostanie dodany z głównym profilem jakości i każdym profilem dodawanym przez jego bibliotekę, i przechowa plik dla każdego z nich. Wyłącz te, dla których nie ma przechowywać plików.",
+  "qualityProfiles.newTitle.heading":
+    "Profile jakości, dla których ten tytuł przechowuje pliki",
+  "qualityProfiles.title.fromLibrary": "Z biblioteki",
+  "qualityProfiles.searchResults.filterLabel": "Wyniki dla",
+  "qualityProfiles.mainBadge": "Główny",
+  "qualityProfiles.autoSearch.forProfile": "Szukaj dla {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Dla którego profilu jakości szukać",
+  "qualityProfiles.title.offConfirm": "Wyłącz",
   "qualityProfiles.title.offDescription":
-    "Ten tytuł przestanie szukać wydań dla profilu {{name}}. Poszukiwane elementy i oczekujące wydania tytułu dla tego profilu zostaną anulowane, a trwające dla niego pobieranie zaczeka na import ręczny. Pliki już dla niego przechowywane pozostaną na dysku; nic nie zostanie usunięte.",
-  "qualityProfiles.title.offTitle": "Przestać przechowywać pliki dla {{name}}?",
+    "Ten tytuł przestanie szukać wydań dla profilu {{name}}. Jego poszukiwane elementy i oczekujące wydania dla tego profilu zostaną anulowane, a trwające dla niego pobieranie zaczeka na import ręczny. Możesz go ponownie włączyć w dowolnej chwili.",
+  "qualityProfiles.title.offTitle": "Wyłączyć {{name}} dla tego tytułu?",
   "qualityProfiles.title.ownChoice": "Ustaw dla tego tytułu",
   "qualityProfiles.title.saveFailed":
     "Nie udało się zapisać wyboru profilu jakości.",

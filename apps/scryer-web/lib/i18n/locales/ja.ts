@@ -15381,8 +15381,6 @@ const ja: LocaleDictionary = {
     "このウォンテッド項目は別のタイトルのものです。ページを再読み込みして、もう一度お試しください。",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "ライブラリがメインの品質プロファイルに加えてこの品質プロファイルを追加しているか、タイトルがこれのファイルを保持しているため、削除できません。",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "この検索では品質プロファイルを選べません。代わりにインタラクティブ検索を使ってください。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "リネームテンプレートで {quality_profile}、またはそれを含む省略可能なグループがドットの直後に置かれています。代わりに前にスペースかダッシュを入れてください。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15481,15 +15479,24 @@ const ja: LocaleDictionary = {
     "このタイトルには品質プロファイル {{name}} がないか、このタイトルではオフになっています。",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "このタイトルには品質プロファイル {{name}} がないか、このタイトルではオフになっています。",
-  "qualityProfiles.search.label": "検索する品質プロファイル",
-  "qualityProfiles.title.heading": "品質プロファイル",
   "qualityProfiles.title.help":
     "このタイトルがファイルを保持する追加の品質プロファイルを選んでください。メインの品質プロファイルは常に適用されます。",
   "qualityProfiles.title.keepFiles": "{{name}} のファイルを保持",
-  "qualityProfiles.title.offConfirm": "保持をやめる",
+  "qualityProfiles.newTitle.mainAlwaysOn": "常にオン",
+  "qualityProfiles.newTitle.help":
+    "タイトルはメインの品質プロファイルと、ライブラリが追加する各プロファイル付きで追加され、それぞれのファイルを保持します。ファイルを保持しないものはオフにしてください。",
+  "qualityProfiles.newTitle.heading":
+    "このタイトルがファイルを保持する品質プロファイル",
+  "qualityProfiles.title.fromLibrary": "ライブラリから",
+  "qualityProfiles.searchResults.filterLabel": "表示する結果",
+  "qualityProfiles.mainBadge": "メイン",
+  "qualityProfiles.autoSearch.forProfile": "{{name}} で検索",
+  "qualityProfiles.autoSearch.menuLabel": "検索する品質プロファイルを選択",
+  "qualityProfiles.title.offConfirm": "オフにする",
   "qualityProfiles.title.offDescription":
-    "このタイトルは {{name}} の検索をやめます。このタイトルのそのウォンテッド項目と保留中のリリースは破棄され、まだ進行中のダウンロードは手動インポートを待ちます。すでに保持しているファイルはディスクに残り、何も削除されません。",
-  "qualityProfiles.title.offTitle": "{{name}} のファイル保持をやめますか？",
+    "このタイトルは {{name}} の検索をやめます。このタイトルのそのウォンテッド項目と保留中のリリースは破棄され、まだ進行中のダウンロードは手動インポートを待ちます。いつでも再びオンにできます。",
+  "qualityProfiles.title.offTitle":
+    "このタイトルで {{name}} をオフにしますか？",
   "qualityProfiles.title.ownChoice": "このタイトルで設定済み",
   "qualityProfiles.title.saveFailed":
     "品質プロファイルの選択を保存できませんでした。",

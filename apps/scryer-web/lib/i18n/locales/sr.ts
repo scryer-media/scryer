@@ -15408,8 +15408,6 @@ const sr: LocaleDictionary = {
     "Та тражена ставка припада другом наслову. Поново учитајте страницу и покушајте опет.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Овај профил квалитета не може да се уклони јер га нека библиотека додаје поред свог главног профила квалитета или неки наслов чува датотеке под њим.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Ова претрага не може да бира профил квалитета. Уместо тога користите интерактивну претрагу.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Шаблон преименовања ставља {quality_profile}, или опциону групу која га садржи, одмах после тачке. Уместо тога ставите размак или цртицу испред.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15504,15 +15502,23 @@ const sr: LocaleDictionary = {
     "Овај наслов нема профил квалитета {{name}} или је он искључен за овај наслов.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Овај наслов нема профил квалитета {{name}} или је он искључен за овај наслов.",
-  "qualityProfiles.search.label": "Профил квалитета за претрагу",
-  "qualityProfiles.title.heading": "Профили квалитета",
   "qualityProfiles.title.help":
     "Изаберите за које додате профиле квалитета овај наслов чува датотеке. Главни профил квалитета се увек примењује.",
   "qualityProfiles.title.keepFiles": "Чувај датотеке за {{name}}",
-  "qualityProfiles.title.offConfirm": "Прекини чување датотека",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Увек укључено",
+  "qualityProfiles.newTitle.help":
+    "Наслов се додаје са својим главним профилом квалитета и сваким профилом који додаје његова библиотека, и чува по једну датотеку за сваки. Искључите оне за које не треба да чува датотеке.",
+  "qualityProfiles.newTitle.heading":
+    "Профили квалитета за које овај наслов чува датотеке",
+  "qualityProfiles.title.fromLibrary": "Из библиотеке",
+  "qualityProfiles.searchResults.filterLabel": "Резултати за",
+  "qualityProfiles.mainBadge": "Главни",
+  "qualityProfiles.autoSearch.forProfile": "Тражи за {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "За који профил квалитета тражити",
+  "qualityProfiles.title.offConfirm": "Искључи",
   "qualityProfiles.title.offDescription":
-    "Овај наслов престаје да тражи {{name}}. Тражене ставке и издања на чекању овог наслова за њега се отказују, а преузимање које је за њега још у току чека ручни увоз. Датотеке које се већ чувају за њега остају на диску; ништа се не брише.",
-  "qualityProfiles.title.offTitle": "Престати са чувањем датотека за {{name}}?",
+    "Овај наслов престаје да тражи {{name}}. Тражене ставке и издања на чекању овог наслова за њега се отказују, а преузимање које је за њега још у току чека ручни увоз. Можете га поново укључити у било ком тренутку.",
+  "qualityProfiles.title.offTitle": "Искључити {{name}} за овај наслов?",
   "qualityProfiles.title.ownChoice": "Подешено за овај наслов",
   "qualityProfiles.title.saveFailed":
     "Избор профила квалитета није могао да се сачува.",

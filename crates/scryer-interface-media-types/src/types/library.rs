@@ -1276,6 +1276,14 @@ pub struct AddTitleInput {
     /// through a hard link once the title exists. A refusal does not undo the
     /// add; it comes back in `linkRefusal`.
     pub link_same_film: Option<ID>,
+    /// Keys of the library's added quality profiles to switch off for the
+    /// title this add creates. Omitted or null keeps them all on. A list needs
+    /// Manage Library on the library or the catalog settings permission. The
+    /// main quality profile cannot be switched off: a key the library does not
+    /// add is refused with `PROFILE_SLOTS_UNKNOWN_KEY`, and an empty or
+    /// malformed key with `PROFILE_SLOTS_INVALID_KEY`. A title already in the
+    /// library keeps its own choices.
+    pub disabled_quality_profile_keys: Option<Vec<String>>,
 }
 
 #[derive(InputObject)]

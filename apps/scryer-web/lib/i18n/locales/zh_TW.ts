@@ -13865,8 +13865,6 @@ const zh_TW: LocaleDictionary = {
     "該待尋項目屬於另一個作品。請重新載入頁面後再試。",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "無法移除此品質設定檔，因為某個媒體庫在其主品質設定檔以外新增了它，或某個作品為它保留了檔案。",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "此搜尋無法選擇品質設定檔。請改用手動搜尋。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "重新命名模板把 {quality_profile} 或包含它的選用分組緊接在點號之後。請改為在它前面加空格或短橫線。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -13957,15 +13955,22 @@ const zh_TW: LocaleDictionary = {
     "此作品沒有品質設定檔 {{name}}，或該品質設定檔已對此作品關閉。",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "此作品沒有品質設定檔 {{name}}，或該品質設定檔已對此作品關閉。",
-  "qualityProfiles.search.label": "要搜尋的品質設定檔",
-  "qualityProfiles.title.heading": "品質設定檔",
   "qualityProfiles.title.help":
     "選擇此作品為哪些已新增的品質設定檔保留檔案。主品質設定檔一律適用。",
   "qualityProfiles.title.keepFiles": "為 {{name}} 保留檔案",
-  "qualityProfiles.title.offConfirm": "停止保留",
+  "qualityProfiles.newTitle.mainAlwaysOn": "一律開啟",
+  "qualityProfiles.newTitle.help":
+    "作品會連同其主品質設定檔和媒體庫加入的每個設定檔一併加入，並為每個設定檔保留一個檔案。關閉不需要保留檔案的設定檔。",
+  "qualityProfiles.newTitle.heading": "此作品保留檔案的品質設定檔",
+  "qualityProfiles.title.fromLibrary": "來自媒體庫",
+  "qualityProfiles.searchResults.filterLabel": "顯示結果",
+  "qualityProfiles.mainBadge": "主",
+  "qualityProfiles.autoSearch.forProfile": "搜尋 {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "選擇要搜尋的品質設定檔",
+  "qualityProfiles.title.offConfirm": "關閉",
   "qualityProfiles.title.offDescription":
-    "此作品將停止搜尋 {{name}}。此作品針對它的待尋項目和待處理版本會被取消，仍在進行的下載會等待手動匯入。已為它保留的檔案仍留在磁碟上；不會刪除任何內容。",
-  "qualityProfiles.title.offTitle": "停止為 {{name}} 保留檔案？",
+    "此作品將停止搜尋 {{name}}。此作品針對它的待尋項目和待處理版本會被取消，仍在進行的下載會等待手動匯入。你可以隨時重新開啟。",
+  "qualityProfiles.title.offTitle": "要為此作品關閉 {{name}} 嗎？",
   "qualityProfiles.title.ownChoice": "已為此作品設定",
   "qualityProfiles.title.saveFailed": "無法儲存品質設定檔選擇。",
   "qualityProfiles.title.useLibrary": "使用媒體庫設定",

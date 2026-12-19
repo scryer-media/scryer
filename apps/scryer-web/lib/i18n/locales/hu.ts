@@ -15403,8 +15403,6 @@ const hu: LocaleDictionary = {
     "Ez a keresett elem egy másik címhez tartozik. Töltse be újra az oldalt, és próbálja újra.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Ez a minőségi profil nem távolítható el, mert egy könyvtár a fő minőségi profilja mellé hozzáadja, vagy egy cím fájlokat tart alatta.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Ez a keresés nem tud minőségi profilt választani. Használja helyette az interaktív keresést.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Az átnevezési sablon a {quality_profile} tokent, vagy az azt tartalmazó opcionális csoportot, közvetlenül egy pont után helyezi el. Tegyen elé inkább szóközt vagy kötőjelet.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15500,16 +15498,23 @@ const hu: LocaleDictionary = {
     "Ennek a címnek nincs {{name}} minőségi profilja, vagy ki van kapcsolva ennél a címnél.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Ennek a címnek nincs {{name}} minőségi profilja, vagy ki van kapcsolva ennél a címnél.",
-  "qualityProfiles.search.label": "Keresett minőségi profil",
-  "qualityProfiles.title.heading": "Minőségi profilok",
   "qualityProfiles.title.help":
     "Válassza ki, mely hozzáadott minőségi profilokhoz tartson fájlt ez a cím. A fő minőségi profil mindig érvényes.",
   "qualityProfiles.title.keepFiles": "Fájlok megtartása ehhez: {{name}}",
-  "qualityProfiles.title.offConfirm": "Fájlok megtartásának leállítása",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Mindig bekapcsolva",
+  "qualityProfiles.newTitle.help":
+    "A cím a fő minőségi profiljával és minden olyan profillal kerül be, amelyet a könyvtára hozzáad, és mindegyikhez megtart egy fájlt. Kapcsolja ki azokat, amelyekhez nem kell fájlt megtartania.",
+  "qualityProfiles.newTitle.heading":
+    "Minőségi profilok, amelyekhez ez a cím fájlokat tart meg",
+  "qualityProfiles.title.fromLibrary": "A könyvtárból",
+  "qualityProfiles.searchResults.filterLabel": "Találatok ehhez:",
+  "qualityProfiles.mainBadge": "Fő",
+  "qualityProfiles.autoSearch.forProfile": "Keresés ehhez: {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Melyik minőségi profilhoz keressen",
+  "qualityProfiles.title.offConfirm": "Kikapcsolás",
   "qualityProfiles.title.offDescription":
-    "Ez a cím abbahagyja a keresést ehhez: {{name}}. A cím ehhez tartozó keresett elemei és függő kiadásai megszakadnak, a hozzá még folyamatban lévő letöltés pedig kézi importálásra vár. A hozzá már megtartott fájlok a lemezen maradnak; semmi sem törlődik.",
-  "qualityProfiles.title.offTitle":
-    "Leállítja a fájlok megtartását ehhez: {{name}}?",
+    "Ez a cím abbahagyja a keresést ehhez: {{name}}. A cím ehhez tartozó keresett elemei és függő kiadásai megszakadnak, a hozzá még folyamatban lévő letöltés pedig kézi importálásra vár. Bármikor újra bekapcsolhatja.",
+  "qualityProfiles.title.offTitle": "Kikapcsolja ehhez a címhez ezt: {{name}}?",
   "qualityProfiles.title.ownChoice": "Beállítás ennél a címnél",
   "qualityProfiles.title.saveFailed":
     "Nem sikerült menteni a minőségiprofil-választást.",

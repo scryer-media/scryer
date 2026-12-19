@@ -15382,8 +15382,6 @@ const da: LocaleDictionary = {
     "Det ønskede element tilhører en anden titel. Genindlæs siden, og prøv igen.",
   "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
     "Kan ikke fjerne denne kvalitetsprofil, fordi et bibliotek tilføjer den ved siden af sin hovedkvalitetsprofil, eller en titel har filer under den.",
-  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
-    "Denne søgning kan ikke vælge en kvalitetsprofil. Brug interaktiv søgning i stedet.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
     "Omdøbningsskabelonen placerer {quality_profile}, eller den valgfrie gruppe, der indeholder den, lige efter et punktum. Sæt et mellemrum eller en bindestreg foran i stedet.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
@@ -15479,16 +15477,23 @@ const da: LocaleDictionary = {
     "Denne titel har ikke kvalitetsprofilen {{name}}, eller den er slået fra for denne titel.",
   "qualityProfiles.refusal.moveNotOnTitleNamed":
     "Denne titel har ikke kvalitetsprofilen {{name}}, eller den er slået fra for denne titel.",
-  "qualityProfiles.search.label": "Kvalitetsprofil, der skal søges efter",
-  "qualityProfiles.title.heading": "Kvalitetsprofiler",
   "qualityProfiles.title.help":
     "Vælg, hvilke tilføjede kvalitetsprofiler denne titel har filer til. Hovedkvalitetsprofilen gælder altid.",
   "qualityProfiles.title.keepFiles": "Behold filer til {{name}}",
-  "qualityProfiles.title.offConfirm": "Hold op med at beholde filer",
+  "qualityProfiles.newTitle.mainAlwaysOn": "Altid til",
+  "qualityProfiles.newTitle.help":
+    "Titlen tilføjes med sin hovedkvalitetsprofil og hver profil, som dens bibliotek tilføjer, og gemmer en fil til hver. Slå dem fra, den ikke skal gemme filer til.",
+  "qualityProfiles.newTitle.heading":
+    "Kvalitetsprofiler, som denne titel gemmer filer til",
+  "qualityProfiles.title.fromLibrary": "Fra biblioteket",
+  "qualityProfiles.searchResults.filterLabel": "Resultater for",
+  "qualityProfiles.mainBadge": "Hoved",
+  "qualityProfiles.autoSearch.forProfile": "Søg efter {{name}}",
+  "qualityProfiles.autoSearch.menuLabel": "Søg efter hvilken kvalitetsprofil",
+  "qualityProfiles.title.offConfirm": "Slå fra",
   "qualityProfiles.title.offDescription":
-    "Denne titel holder op med at søge efter {{name}}. Titlens ønskede elementer og ventende udgivelser for den annulleres, og en download, der stadig er i gang for den, venter på manuel import. Filer, der allerede er gemt til den, bliver på disken; intet slettes.",
-  "qualityProfiles.title.offTitle":
-    "Hold op med at beholde filer til {{name}}?",
+    "Denne titel holder op med at søge efter {{name}}. Dens ønskede elementer og ventende udgivelser for den annulleres, og en download, der stadig er i gang for den, venter på manuel import. Du kan slå den til igen når som helst.",
+  "qualityProfiles.title.offTitle": "Slå {{name}} fra for denne titel?",
   "qualityProfiles.title.ownChoice": "Angivet for denne titel",
   "qualityProfiles.title.saveFailed":
     "Kunne ikke gemme valget af kvalitetsprofil.",

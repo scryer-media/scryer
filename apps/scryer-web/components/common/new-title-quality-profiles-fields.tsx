@@ -23,26 +23,34 @@ type AddedQualityProfilesResult = {
 };
 
 /**
- * The quality profiles the request's library adds, each with a switch for the
- * title the approval creates. Renders nothing while loading, for a library
- * that adds none, or for an approver who cannot read the library's quality
- * profiles; the approval then sends no choice and the request's rules decide.
- * A title already in the library keeps its own choices.
+ * The quality profiles a title being added keeps files for: the main one,
+ * always on, then each one its library adds, with a switch. Used when adding
+ * a title and when approving a request. Renders nothing while loading, for a
+ * library that adds none, or for a user who cannot read the library's
+ * quality profiles; the add then sends no choice and every added profile
+ * stays on (an approval applies the request's rules). A title already in the
+ * library keeps its own choices.
  */
-export function ApprovalQualityProfilesFields({
+export function NewTitleQualityProfilesFields({
+  idPrefix,
   libraryId,
+  mainQualityProfileName,
   value,
   onLoaded,
   onChange,
   disabled,
   children,
 }: {
+  /// Prefix of the section's and the switches' element ids.
+  idPrefix: string;
   libraryId: string;
+  /// Name of the main quality profile the title is added with.
+  mainQualityProfileName?: string | null;
   /// Keys switched off.
   value: readonly string[];
   /// Called once the library's added quality profiles load, never on a
   /// failed load.
-  onLoaded: (rows: AddedQualityProfileRow[]) => void;
+  onLoaded?: (rows: AddedQualityProfileRow[]) => void;
   onChange: (keys: string[]) => void;
   disabled?: boolean;
   /// Shown under the switches, such as the rule that suggested them.
@@ -53,7 +61,7 @@ export function ApprovalQualityProfilesFields({
   const user = useSessionUser();
   const [rows, setRows] = React.useState<AddedQualityProfileRow[]>([]);
   // The server reads a library's quality profiles for Manage Library on it or
-  // the catalog settings permission; an approver with neither is not asked.
+  // the catalog settings permission; a user with neither is not asked.
   const canRead =
     canManageCatalogSettingsPages(user) ||
     hasLibraryPermission(user, libraryId, LIBRARY_PERMISSIONS.manageLibrary);
@@ -79,7 +87,7 @@ export function ApprovalQualityProfilesFields({
         if (!current || error) return;
         const loaded = data?.libraryAddedQualityProfiles ?? [];
         setRows(loaded);
-        loadedRef.current(loaded);
+        loadedRef.current?.(loaded);
       });
     return () => {
       current = false;
@@ -88,23 +96,35 @@ export function ApprovalQualityProfilesFields({
 
   if (rows.length === 0) return null;
   const off = new Set(value);
+  const mainName = qualityProfileDisplayName(
+    { isMain: true, qualityProfileName: mainQualityProfileName ?? null },
+    t,
+  );
   return (
     <div
-      id={selectorId("approve-media-request-quality-profiles")}
-      className="space-y-2"
+      id={selectorId(idPrefix, "quality-profiles")}
+      className="space-y-2 rounded-md border border-border p-3"
     >
       <span className="block text-sm font-medium text-card-foreground">
-        {t("qualityProfiles.title.heading")}
+        {t("qualityProfiles.newTitle.heading")}
       </span>
       <p className="text-xs text-muted-foreground">
-        {t("qualityProfiles.title.help")}
+        {t("qualityProfiles.newTitle.help")}
       </p>
       <ul className="space-y-1.5">
+        <li className="flex flex-wrap items-center justify-between gap-2">
+          <span className="min-w-0 truncate text-sm">
+            {mainName}
+            <span className="ml-2 text-xs text-muted-foreground">
+              {t("qualityProfiles.mainBadge")}
+            </span>
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {t("qualityProfiles.newTitle.mainAlwaysOn")}
+          </span>
+        </li>
         {rows.map((row) => {
-          const switchId = selectorId(
-            "approve-media-request-quality-profile",
-            row.key,
-          );
+          const switchId = selectorId(idPrefix, "quality-profile", row.key);
           const name = qualityProfileDisplayName(
             { isMain: false, qualityProfileName: row.qualityProfileName },
             t,
@@ -114,7 +134,7 @@ export function ApprovalQualityProfilesFields({
               key={row.key}
               className="flex flex-wrap items-center justify-between gap-2"
             >
-              <label htmlFor={switchId} className="text-sm">
+              <label htmlFor={switchId} className="min-w-0 truncate text-sm">
                 {name}
               </label>
               <Switch

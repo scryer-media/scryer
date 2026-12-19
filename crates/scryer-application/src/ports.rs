@@ -154,6 +154,10 @@ pub struct TitleOptionsPatch {
     /// The title's own preferred audio languages, in order. `Some(None)` and
     /// an empty list both inherit. Kept in settings, not on the title row.
     pub preferred_audio_languages: Option<Option<Vec<String>>>,
+    /// The library's added quality profiles a title this add creates starts
+    /// with switched off, checked against the library before the add. A title
+    /// the add reuses keeps its own choices.
+    pub switched_off_profiles: Option<Vec<scryer_domain::ProfileSlot>>,
 }
 
 impl TitleOptionsPatch {
