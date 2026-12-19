@@ -175,6 +175,32 @@ fn decode_cursor(cursor: &str) -> AppResult<(DateTime<Utc>, String)> {
     Ok((at.with_timezone(&Utc), id.to_owned()))
 }
 
+/// A worker's disc reading from what it reports, `None` when it is not
+/// connected, and Scryer's switch for it.
+fn optical_worker_view(
+    worker_id: &str,
+    reported: Option<super::inventory::OpticalWorker>,
+    enabled: bool,
+) -> OpticalWorkerView {
+    let (reading, readers, drives) = match reported {
+        None => (OpticalWorkerReading::Disconnected, Vec::new(), Vec::new()),
+        Some(worker) if worker.off => (OpticalWorkerReading::Off, Vec::new(), Vec::new()),
+        Some(worker) => match worker.optical {
+            Some(optical) if optical.contract == OPTICAL_CONTRACT => {
+                (OpticalWorkerReading::On, optical.readers, optical.drives)
+            }
+            _ => (OpticalWorkerReading::NotUnderstood, Vec::new(), Vec::new()),
+        },
+    };
+    OpticalWorkerView {
+        worker_id: worker_id.to_owned(),
+        enabled,
+        reading,
+        readers,
+        drives,
+    }
+}
+
 impl AppUseCase {
     /// The import `id` without its selection, when the caller may see it.
     /// Refuses with `OPTICAL_IMPORT_NOT_FOUND` otherwise.
@@ -472,23 +498,31 @@ impl AppUseCase {
             .optical_workers()
             .into_iter()
             .find(|worker| worker.worker_id == worker_id);
-        let (reading, readers, drives) = match reported {
-            None => (OpticalWorkerReading::Disconnected, Vec::new(), Vec::new()),
-            Some(worker) if worker.off => (OpticalWorkerReading::Off, Vec::new(), Vec::new()),
-            Some(worker) => match worker.optical {
-                Some(optical) if optical.contract == OPTICAL_CONTRACT => {
-                    (OpticalWorkerReading::On, optical.readers, optical.drives)
-                }
-                _ => (OpticalWorkerReading::NotUnderstood, Vec::new(), Vec::new()),
-            },
-        };
-        Ok(OpticalWorkerView {
-            worker_id: worker_id.to_owned(),
-            enabled: self.optical_worker_enabled(worker_id).await?,
-            reading,
-            readers,
-            drives,
-        })
+        let enabled = self.optical_worker_enabled(worker_id).await?;
+        Ok(optical_worker_view(worker_id, reported, enabled))
+    }
+
+    /// The disc reading of every connected worker that reports any, Scryer's
+    /// own included, by worker id, as [`Self::optical_worker`] gives each.
+    /// Requires the transcode worker administration permission.
+    pub async fn optical_workers(&self, actor: &User) -> AppResult<Vec<OpticalWorkerView>> {
+        self.require_transcode_worker_admin(actor).await?;
+        let disabled = self.optical_disabled_workers().await?;
+        let mut views: Vec<OpticalWorkerView> = self
+            .services
+            .config
+            .transcode_worker_connections
+            .optical_workers()
+            .into_iter()
+            .map(|worker| {
+                let id = worker.worker_id.clone();
+                let enabled = !disabled.contains(&id);
+                optical_worker_view(&id, Some(worker), enabled)
+            })
+            .collect();
+        views.sort_by(|a, b| a.worker_id.cmp(&b.worker_id));
+        views.dedup_by(|a, b| a.worker_id == b.worker_id);
+        Ok(views)
     }
 
     /// A build without media analysis inspects no disc: the entry point
