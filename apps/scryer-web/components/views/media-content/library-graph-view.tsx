@@ -2435,7 +2435,8 @@ export default function LibraryGraphView({
           // The centre, and nodes straight above or below it, carry their
           // label under (or over) them.
           context.textAlign = "center";
-          y += (dy < 0 ? -1 : 1) * (radius + 10);
+          // Clear of the poster's ring, with room to breathe.
+          y += (dy < 0 ? -1 : 1) * (radius + 12 + lineHeight / 2);
           left = x - textWidth / 2;
         } else {
           context.textAlign = dx > 0 ? "left" : "right";
