@@ -270,6 +270,7 @@ impl LinkHandler {
         let check_in = CheckIn::decode_for(&bytes, who)?;
         self.registry
             .note_optical(id, check_in.optical_off, check_in.optical.clone());
+        self.registry.note_previews(id, &check_in);
         self.offer_key_files(id).await;
         self.app.transcode_worker_probed(&worker.worker_id);
         let record = convert::check_in(&check_in);

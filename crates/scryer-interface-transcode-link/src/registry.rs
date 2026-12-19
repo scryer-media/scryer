@@ -6,7 +6,7 @@
 //! last-seen time reads the value kept here.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use chrono::{DateTime, Utc};
 use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
@@ -49,6 +49,9 @@ struct Connection {
     key_files: Option<Vec<scryer_transcode_link::keys::KeyFile>>,
     /// The announced key files it said it holds.
     held_keys: Vec<String>,
+    /// Its last check-in, kept only when that check-in says it makes
+    /// previews: preview passes are allowed from it.
+    preview_check_in: Option<Arc<scryer_transcode_link::checkin::CheckIn>>,
 }
 
 /// A trial pushed down a connection, waiting for its end.
@@ -182,6 +185,7 @@ impl Registry {
                 optical: None,
                 key_files: None,
                 held_keys: Vec::new(),
+                preview_check_in: None,
             },
         );
         Some(known)
@@ -318,6 +322,14 @@ impl Registry {
         taken
     }
 
+    /// Keep connection `id`'s check-in when it says the worker makes
+    /// previews, and forget it when it does not.
+    pub fn note_previews(&self, id: ConnectionId, check_in: &scryer_transcode_link::checkin::CheckIn) {
+        if let Some(conn) = self.lock().connections.get_mut(&id) {
+            conn.preview_check_in = check_in.previews.then(|| Arc::new(check_in.clone()));
+        }
+    }
+
     /// Labels and insertion generations only live with their source connection.
     pub fn note_optical(
         &self,
@@ -445,9 +457,9 @@ impl Registry {
             }
             let slot = latest
                 .entry(conn.worker_id.as_str())
-                .or_insert((conn.opened, conn.check_in.as_ref()));
+                .or_insert((conn.opened, conn.preview_check_in.as_ref()));
             if conn.opened >= slot.0 {
-                *slot = (conn.opened, conn.check_in.as_ref());
+                *slot = (conn.opened, conn.preview_check_in.as_ref());
             }
         }
         latest
