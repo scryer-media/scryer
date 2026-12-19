@@ -583,7 +583,7 @@ impl AppUseCase {
         drop(staged);
 
         let mut content = generated.content;
-        let mut format = generated.format.trim().to_ascii_lowercase();
+        let format = generated.format.trim().to_ascii_lowercase();
         // Recognised text always goes through the cleanup rules for its
         // language, when a plugin has them.
         if let Some(cleaner) = provider.text_cleanup_client(language) {

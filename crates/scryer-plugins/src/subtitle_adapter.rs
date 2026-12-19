@@ -46,6 +46,11 @@ const SUBTITLE_PLUGIN_TIMEOUT: std::time::Duration = std::time::Duration::from_s
 /// budget. The epoch deadline still interrupts a guest that runs past it.
 const SUBTITLE_GENERATE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 
+/// A cleanup call runs every rule over a whole subtitle. The largest one a
+/// plugin accepts takes tens of seconds, so it gets far more than a catalog
+/// call.
+const SUBTITLE_CLEANUP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5 * 60);
+
 pub struct WasmSubtitleClient {
     /// The spec every catalog invocation is instantiated from. Components are
     /// instance-per-request, so the client retains the spec rather than an
@@ -496,9 +501,19 @@ impl SubtitleProviderClient for WasmSubtitleClient {
                 }
             },
         };
+        let spec = build_subtitle_spec(
+            self.wasm_bytes.as_slice(),
+            &self.descriptor,
+            &self.config_json,
+            &self.host_bindings,
+            &[],
+            self.archive_provider.clone(),
+            &self.settings,
+            SUBTITLE_CLEANUP_TIMEOUT,
+        )?;
         let result = self
             .invoke_component(
-                &self.spec,
+                &spec,
                 PluginSubtitleCommand::Cleanup(cleanup_request),
                 "Cleanup",
             )
