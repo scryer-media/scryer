@@ -8736,6 +8736,17 @@ async fn cancelling_an_optical_import_ends_its_titles_and_only_its_owner_or_an_a
     )]
     .into_iter()
     .collect();
+    let mut administrator = test_user_with_app_permissions("root", AppPermissionMask::NONE);
+    administrator.authorization = scryer_domain::UserAuthorization::full_admin();
+    administrator.authorization.loaded = true;
+    // The flag the API shows is the rule the cancel applies.
+    let row = f.app.optical_import(&member, ID).await.expect("the member sees it");
+    let may_cancel = |viewer: crate::optical::OpticalImportViewer| viewer.may_cancel(&row);
+    assert!(!may_cancel(f.app.optical_import_viewer(&member).await.unwrap()));
+    assert!(may_cancel(f.app.optical_import_viewer(&f.admin).await.unwrap()));
+    assert!(may_cancel(
+        f.app.optical_import_viewer(&administrator).await.unwrap()
+    ));
     let refused = f
         .app
         .cancel_optical_import(&member, ID)

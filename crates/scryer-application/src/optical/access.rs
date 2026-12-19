@@ -17,6 +17,22 @@ use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};
 /// How long Scryer waits for a worker to say how an eject went.
 const EJECT_DEADLINE: std::time::Duration = std::time::Duration::from_secs(120);
 
+/// Who is looking at optical imports, read once for a request: decides
+/// what they may do to each import without a read per import.
+#[derive(Clone, Debug)]
+pub struct OpticalImportViewer {
+    actor_id: String,
+    administrator: bool,
+}
+
+impl OpticalImportViewer {
+    /// Whether the viewer may cancel `row`: its owner or an administrator.
+    /// The one rule [`AppUseCase::cancel_optical_import`] applies.
+    pub fn may_cancel(&self, row: &OpticalImport) -> bool {
+        self.administrator || row.created_by == self.actor_id
+    }
+}
+
 /// Which optical imports a listing returns.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OpticalImportsFilter {
@@ -409,7 +425,7 @@ impl AppUseCase {
     /// `OPTICAL_IMPORT_ENDED` for one that completed or expired.
     pub async fn cancel_optical_import(&self, actor: &User, id: &str) -> AppResult<OpticalImport> {
         let row = self.optical_import(actor, id).await?;
-        if row.created_by != actor.id && !self.is_administrator(actor).await? {
+        if !self.optical_import_viewer(actor).await?.may_cancel(&row) {
             return Err(AppError::unauthorized_reason(
                 crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
                 "Only the import's owner or an administrator can cancel this import.",
@@ -646,6 +662,15 @@ impl AppUseCase {
             refusal::DISABLED,
             "This build of Scryer does not read discs.",
         ))
+    }
+
+    /// The caller as a viewer of optical imports, read once for any number
+    /// of them.
+    pub async fn optical_import_viewer(&self, actor: &User) -> AppResult<OpticalImportViewer> {
+        Ok(OpticalImportViewer {
+            actor_id: actor.id.clone(),
+            administrator: self.is_administrator(actor).await?,
+        })
     }
 
     /// Whether the caller holds every app permission an administrator has.

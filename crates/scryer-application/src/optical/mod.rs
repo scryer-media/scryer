@@ -21,8 +21,8 @@ pub mod titles;
 use std::time::Duration;
 
 pub use access::{
-    OpticalDiscTitlePage, OpticalImportPage, OpticalImportsFilter, OpticalWorkerReading,
-    OpticalWorkerView, optical_attention_facts, optical_readers_tried,
+    OpticalDiscTitlePage, OpticalImportPage, OpticalImportViewer, OpticalImportsFilter,
+    OpticalWorkerReading, OpticalWorkerView, optical_attention_facts, optical_readers_tried,
 };
 pub use keys::{OpticalKeyFileView, valid_key_file_name};
 pub use scryer_domain::{OpticalReadReport, OpticalReaderKind, OpticalReaderTried};
