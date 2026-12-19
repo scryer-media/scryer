@@ -16057,6 +16057,58 @@ const el: LocaleDictionary = {
     "Το ffmpeg {{version}} του Scryer λήφθηκε αλλά αναφέρει έκδοση παλαιότερη από αυτήν που χρειάζεται το Scryer, οπότε δεν χρησιμοποιήθηκε. Παραμένει σε χρήση το {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Δεν ήταν δυνατή η εγκατάσταση του ffmpeg του Scryer. Οι λεπτομέρειες υπάρχουν στο αρχείο καταγραφής του διακομιστή.",
+  "transcoding.managedWorker.heading":
+    "Worker μετακωδικοποίησης",
+  "transcoding.managedWorker.install":
+    "Εγκατάσταση worker {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Ο worker μετακωδικοποίησης εγκαθίσταται στο παρασκήνιο.",
+  "transcoding.managedWorker.updateStarted":
+    "Ο worker μετακωδικοποίησης ενημερώνεται στο παρασκήνιο.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Εγκατάσταση νεότερων εκδόσεων του worker μετακωδικοποίησης όταν δημοσιεύονται. Ο εγκατεστημένος worker παραμένει σε χρήση μέχρι να επαληθευτεί ο νέος.",
+  "transcoding.managedWorker.binaryMissing":
+    "Ο worker αυτής της έκδοσης λείπει. Εγκαταστήστε τον ξανά για να μετακωδικοποιείτε ξανά σε αυτό το μηχάνημα.",
+  "transcoding.managedWorker.waiting":
+    "Οι εργασίες μετακωδικοποίησης αυτού του μηχανήματος περιμένουν μέχρι να εγκατασταθεί ο worker.",
+  "transcoding.managedWorker.unavailable":
+    "Δεν δημιουργείται έκδοση του worker μετακωδικοποίησης για αυτή την πλατφόρμα.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Ο worker μετακωδικοποίησης δεν είναι εγκατεστημένος.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "Μια εγκατάσταση ή ενημέρωση του worker μετακωδικοποίησης εκτελείται ήδη.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Ο worker μετακωδικοποίησης είναι ήδη εγκατεστημένος. Χρησιμοποιήστε ενημέρωση για να τον αλλάξετε.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Δεν είναι γνωστή νεότερη έκδοση του worker μετακωδικοποίησης.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Η έκδοση του worker μετακωδικοποίησης δεν ήταν δυνατό να ληφθεί. Δοκιμάστε ξανά αργότερα.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Η υπογραφή της έκδοσης του worker μετακωδικοποίησης δεν επαληθεύτηκε, οπότε δεν εγκαταστάθηκε τίποτα.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Το Scryer δεν μπορεί να διαβάσει το manifest της έκδοσης του worker μετακωδικοποίησης, οπότε δεν εγκαταστάθηκε τίποτα.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Το ληφθέν αρχείο του worker μετακωδικοποίησης δεν ταιριάζει με την έκδοσή του, οπότε δεν εγκαταστάθηκε τίποτα.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Το αρχείο του worker μετακωδικοποίησης περιέχει μη ασφαλή καταχώριση, οπότε δεν εγκαταστάθηκε τίποτα.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Ένα πρόγραμμα στο αρχείο του worker μετακωδικοποίησης δεν ταιριάζει με την έκδοσή του, οπότε δεν εγκαταστάθηκε τίποτα.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Ο worker μετακωδικοποίησης δεν ήταν δυνατό να αποθηκευτεί σε αυτό το μηχάνημα.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Αυτή η έκδοση του Scryer δεν μπορεί να επαληθεύσει εκδόσεις του worker μετακωδικοποίησης, οπότε δεν εγκαθιστά καμία.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Αυτή η έκδοση του worker μετακωδικοποίησης χρειάζεται glibc {{required}} ή νεότερη, και αυτό το μηχάνημα έχει glibc {{host}}, οπότε δεν εγκαταστάθηκε τίποτα.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Ο worker μετακωδικοποίησης δεν ήταν δυνατό να εγκατασταθεί. Το αρχείο καταγραφής του διακομιστή έχει τις λεπτομέρειες.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Ο worker μετακωδικοποίησης {{version}} λήφθηκε αλλά δεν εκτελέστηκε, οπότε δεν εγκαταστάθηκε.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Ο worker μετακωδικοποίησης {{version}} λήφθηκε αλλά δεν εκτελέστηκε, οπότε δεν χρησιμοποιείται. Το {{kept}} παραμένει σε χρήση.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Ο worker μετακωδικοποίησης {{version}} λήφθηκε αλλά αναφέρει άλλη έκδοση, οπότε δεν εγκαταστάθηκε.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Ο worker μετακωδικοποίησης {{version}} λήφθηκε αλλά αναφέρει άλλη έκδοση, οπότε δεν χρησιμοποιείται. Το {{kept}} παραμένει σε χρήση.",
   "transcoding.settings.addWindow": "Προσθήκη παραθύρου",
   "transcoding.settings.allowedAlways":
     "Η διακωδικοποίηση μπορεί να εκτελεστεί τώρα.",

@@ -1040,3 +1040,38 @@ test("Expert job refusals are said from their codes and facts", () => {
     "This is a Remux profile, which copies Blu-ray discs only. It leaves a media file as it is.",
   );
 });
+
+test("a managed worker failure follows its stored code", () => {
+  const check = {
+    code: "TRANSCODE_MANAGED_WORKER_NEW_BINARY_CHECK_FAILED",
+    message: "server words",
+    hostGlibc: null,
+    requiredGlibc: null,
+    version: "0.2.5",
+    keptVersion: "0.2.4",
+    checkReason: "TRANSCODE_MANAGED_WORKER_NEW_BINARY_WRONG_VERSION",
+  };
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(check, t),
+    en["transcoding.refusal.managedWorkerNewBinaryWrongVersionKept"]
+      .replace("{{version}}", "0.2.5")
+      .replace("{{kept}}", "0.2.4"),
+  );
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      { ...check, keptVersion: null, checkReason: null },
+      t,
+    ),
+    en["transcoding.refusal.managedWorkerNewBinaryDidNotRun"].replace(
+      "{{version}}",
+      "0.2.5",
+    ),
+  );
+  assert.equal(
+    transcodeManagedFfmpegFailureMessage(
+      { ...check, code: "TRANSCODE_MANAGED_WORKER_RELEASE_UNREACHABLE" },
+      t,
+    ),
+    en["transcoding.refusal.managedWorkerReleaseUnreachable"],
+  );
+});

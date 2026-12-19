@@ -15667,6 +15667,58 @@ const fi: LocaleDictionary = {
     "Scryerin ffmpeg {{version}} ladattiin, mutta se ilmoittaa vanhemman version kuin Scryer tarvitsee, joten sitä ei otettu käyttöön. {{kept}} pysyy käytössä.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryerin ffmpegiä ei voitu asentaa. Palvelimen lokissa on lisätiedot.",
+  "transcoding.managedWorker.heading":
+    "Transkoodaustyöntekijä",
+  "transcoding.managedWorker.install":
+    "Asenna työntekijä {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Transkoodaustyöntekijää asennetaan taustalla.",
+  "transcoding.managedWorker.updateStarted":
+    "Transkoodaustyöntekijää päivitetään taustalla.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Asenna transkoodaustyöntekijän uudet versiot, kun ne julkaistaan. Asennettu työntekijä pysyy käytössä, kunnes uusi on tarkistettu.",
+  "transcoding.managedWorker.binaryMissing":
+    "Tämän version työntekijä puuttuu. Asenna se uudelleen, jotta tällä koneella voi taas transkoodata.",
+  "transcoding.managedWorker.waiting":
+    "Tämän koneen transkoodaustyöt odottavat, kunnes työntekijä on asennettu.",
+  "transcoding.managedWorker.unavailable":
+    "Tälle alustalle ei tehdä transkoodaustyöntekijän koontiversiota.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Transkoodaustyöntekijää ei ole asennettu.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "Transkoodaustyöntekijän asennus tai päivitys on jo käynnissä.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Transkoodaustyöntekijä on jo asennettu. Muuta sitä päivityksellä.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Transkoodaustyöntekijästä ei tunneta uudempaa versiota.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Transkoodaustyöntekijän versiota ei voitu ladata. Yritä myöhemmin uudelleen.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Transkoodaustyöntekijän version allekirjoitusta ei voitu tarkistaa, joten mitään ei asennettu.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer ei pysty lukemaan transkoodaustyöntekijän version manifestia, joten mitään ei asennettu.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Ladattu transkoodaustyöntekijän arkisto ei vastaa versiotaan, joten mitään ei asennettu.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Transkoodaustyöntekijän arkistossa on vaarallinen merkintä, joten mitään ei asennettu.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Transkoodaustyöntekijän arkiston ohjelma ei vastaa versiotaan, joten mitään ei asennettu.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Transkoodaustyöntekijää ei voitu tallentaa tälle koneelle.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Tämä Scryerin koontiversio ei voi tarkistaa transkoodaustyöntekijän versioita, joten se ei asenna niitä.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Tämä transkoodaustyöntekijän koontiversio vaatii glibc {{required}} tai uudemman, ja tällä koneella on glibc {{host}}, joten mitään ei asennettu.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Transkoodaustyöntekijää ei voitu asentaa. Palvelimen lokissa on lisätietoja.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Transkoodaustyöntekijä {{version}} ladattiin, mutta se ei käynnistynyt, joten sitä ei asennettu.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Transkoodaustyöntekijä {{version}} ladattiin, mutta se ei käynnistynyt, joten sitä ei käytetä. {{kept}} pysyy käytössä.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Transkoodaustyöntekijä {{version}} ladattiin, mutta se ilmoittaa eri version, joten sitä ei asennettu.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Transkoodaustyöntekijä {{version}} ladattiin, mutta se ilmoittaa eri version, joten sitä ei käytetä. {{kept}} pysyy käytössä.",
   "transcoding.settings.addWindow": "Lisää aikaikkuna",
   "transcoding.settings.allowedAlways": "Transkoodaus voi olla käynnissä nyt.",
   "transcoding.settings.allowedUntil":

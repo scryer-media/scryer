@@ -15710,6 +15710,58 @@ const ja: LocaleDictionary = {
     "Scryer の ffmpeg {{version}} はダウンロードされましたが、Scryer が必要とするより古いバージョンを報告したため、使用されていません。引き続き {{kept}} を使用します。",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer の ffmpeg をインストールできませんでした。詳細はサーバーログを確認してください。",
+  "transcoding.managedWorker.heading":
+    "トランスコードワーカー",
+  "transcoding.managedWorker.install":
+    "ワーカー {{version}} をインストール",
+  "transcoding.managedWorker.installStarted":
+    "トランスコードワーカーをバックグラウンドでインストールしています。",
+  "transcoding.managedWorker.updateStarted":
+    "トランスコードワーカーをバックグラウンドで更新しています。",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "トランスコードワーカーの新しいリリースが公開されたらインストールします。新しいワーカーが検証されるまで、インストール済みのワーカーを使い続けます。",
+  "transcoding.managedWorker.binaryMissing":
+    "このリリースのワーカーが見つかりません。このマシンで再びトランスコードするには再インストールしてください。",
+  "transcoding.managedWorker.waiting":
+    "このマシンのトランスコードジョブは、ワーカーがインストールされるまで待機します。",
+  "transcoding.managedWorker.unavailable":
+    "このプラットフォーム向けのトランスコードワーカーは作られていません。",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "トランスコードワーカーはインストールされていません。",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "トランスコードワーカーのインストールまたは更新がすでに実行中です。",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "トランスコードワーカーはすでにインストールされています。変更するには更新を使ってください。",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "トランスコードワーカーの新しいリリースは見つかっていません。",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "トランスコードワーカーのリリースをダウンロードできませんでした。後でもう一度お試しください。",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "トランスコードワーカーのリリースの署名を検証できなかったため、何もインストールしていません。",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "トランスコードワーカーのリリースのマニフェストを Scryer が読めないため、何もインストールしていません。",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "ダウンロードしたトランスコードワーカーのアーカイブがリリースと一致しないため、何もインストールしていません。",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "トランスコードワーカーのアーカイブに安全でない項目が含まれているため、何もインストールしていません。",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "トランスコードワーカーのアーカイブ内のプログラムがリリースと一致しないため、何もインストールしていません。",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "トランスコードワーカーをこのマシンに保存できませんでした。",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "この Scryer のビルドはトランスコードワーカーのリリースを検証できないため、インストールしません。",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "このトランスコードワーカーのビルドには glibc {{required}} 以降が必要ですが、このマシンは glibc {{host}} のため、何もインストールしていません。",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "トランスコードワーカーをインストールできませんでした。詳細はサーバーログを確認してください。",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "トランスコードワーカー {{version}} をダウンロードしましたが実行できなかったため、インストールしていません。",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "トランスコードワーカー {{version}} をダウンロードしましたが実行できなかったため、使用していません。{{kept}} を使い続けます。",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "トランスコードワーカー {{version}} をダウンロードしましたが別のバージョンを報告したため、インストールしていません。",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "トランスコードワーカー {{version}} をダウンロードしましたが別のバージョンを報告したため、使用していません。{{kept}} を使い続けます。",
   "transcoding.settings.addWindow": "時間帯を追加",
   "transcoding.settings.allowedAlways": "現在トランスコードを実行できます。",
   "transcoding.settings.allowedUntil":

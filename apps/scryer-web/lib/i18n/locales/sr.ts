@@ -15733,6 +15733,58 @@ const sr: LocaleDictionary = {
     "Scryer-ов ffmpeg {{version}} је преузет, али пријављује старију верзију него што Scryer захтева, па се не користи. И даље се користи {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryer-ов ffmpeg није могао да се инсталира. Детаљи су у дневнику сервера.",
+  "transcoding.managedWorker.heading":
+    "Worker za transkodovanje",
+  "transcoding.managedWorker.install":
+    "Instaliraj worker {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Worker za transkodovanje se instalira u pozadini.",
+  "transcoding.managedWorker.updateStarted":
+    "Worker za transkodovanje se ažurira u pozadini.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Instaliraj novije verzije workera za transkodovanje kada budu objavljene. Instalirani worker ostaje u upotrebi dok se novi ne proveri.",
+  "transcoding.managedWorker.binaryMissing":
+    "Worker ove verzije nedostaje. Ponovo ga instalirajte da biste opet transkodovali na ovoj mašini.",
+  "transcoding.managedWorker.waiting":
+    "Poslovi transkodovanja za ovu mašinu čekaju dok worker ne bude instaliran.",
+  "transcoding.managedWorker.unavailable":
+    "Za ovu platformu se ne pravi worker za transkodovanje.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Worker za transkodovanje nije instaliran.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "Instalacija ili ažuriranje workera za transkodovanje je već u toku.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Worker za transkodovanje je već instaliran. Koristite ažuriranje da ga promenite.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Nije poznata novija verzija workera za transkodovanje.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Verzija workera za transkodovanje nije mogla da se preuzme. Pokušajte ponovo kasnije.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Potpis verzije workera za transkodovanje nije mogao da se proveri, pa ništa nije instalirano.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer ne može da pročita manifest verzije workera za transkodovanje, pa ništa nije instalirano.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Preuzeta arhiva workera za transkodovanje ne odgovara svojoj verziji, pa ništa nije instalirano.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Arhiva workera za transkodovanje sadrži nebezbedan unos, pa ništa nije instalirano.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Program u arhivi workera za transkodovanje ne odgovara svojoj verziji, pa ništa nije instalirano.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Worker za transkodovanje nije mogao da se sačuva na ovoj mašini.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Ova verzija Scryera ne može da proveri verzije workera za transkodovanje, pa ne instalira nijednu.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Ova verzija workera za transkodovanje zahteva glibc {{required}} ili noviji, a ova mašina ima glibc {{host}}, pa ništa nije instalirano.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Worker za transkodovanje nije mogao da se instalira. Detalji su u dnevniku servera.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Worker za transkodovanje {{version}} je preuzet, ali se nije pokrenuo, pa nije instaliran.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Worker za transkodovanje {{version}} je preuzet, ali se nije pokrenuo, pa se ne koristi. {{kept}} ostaje u upotrebi.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Worker za transkodovanje {{version}} je preuzet, ali prijavljuje drugu verziju, pa nije instaliran.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Worker za transkodovanje {{version}} je preuzet, ali prijavljuje drugu verziju, pa se ne koristi. {{kept}} ostaje u upotrebi.",
   "transcoding.settings.addWindow": "Додај прозор",
   "transcoding.settings.allowedAlways": "Транскодирање сада може да ради.",
   "transcoding.settings.allowedUntil":

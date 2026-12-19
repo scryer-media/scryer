@@ -15736,6 +15736,58 @@ const nb: LocaleDictionary = {
     "Scryers ffmpeg {{version}} ble lastet ned, men oppgir en eldre versjon enn Scryer trenger, så den blir ikke brukt. {{kept}} brukes fortsatt.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kunne ikke installeres. Serverloggen har detaljene.",
+  "transcoding.managedWorker.heading":
+    "Transkodingsworker",
+  "transcoding.managedWorker.install":
+    "Installer worker {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Transkodingsworkeren installeres i bakgrunnen.",
+  "transcoding.managedWorker.updateStarted":
+    "Transkodingsworkeren oppdateres i bakgrunnen.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Installer nyere versjoner av transkodingsworkeren når de publiseres. Den installerte workeren brukes til den nye er verifisert.",
+  "transcoding.managedWorker.binaryMissing":
+    "Workeren for denne versjonen mangler. Installer den på nytt for å transkode på denne maskinen igjen.",
+  "transcoding.managedWorker.waiting":
+    "Transkodingsjobber for denne maskinen venter til workeren er installert.",
+  "transcoding.managedWorker.unavailable":
+    "Det bygges ingen versjon av transkodingsworkeren for denne plattformen.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Transkodingsworkeren er ikke installert.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "En installasjon eller oppdatering av transkodingsworkeren pågår allerede.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Transkodingsworkeren er allerede installert. Bruk en oppdatering for å endre den.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Ingen nyere versjon av transkodingsworkeren er kjent.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Versjonen av transkodingsworkeren kunne ikke lastes ned. Prøv igjen senere.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Signaturen på transkodingsworkerens versjon kunne ikke verifiseres, så ingenting ble installert.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer kan ikke lese manifestet for transkodingsworkerens versjon, så ingenting ble installert.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Det nedlastede arkivet for transkodingsworkeren stemmer ikke med versjonen, så ingenting ble installert.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Arkivet for transkodingsworkeren inneholder en usikker oppføring, så ingenting ble installert.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Et program i transkodingsworkerens arkiv stemmer ikke med versjonen, så ingenting ble installert.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Transkodingsworkeren kunne ikke lagres på denne maskinen.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Denne versjonen av Scryer kan ikke verifisere versjoner av transkodingsworkeren, og installerer derfor ingen.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Denne versjonen av transkodingsworkeren krever glibc {{required}} eller nyere, og denne maskinen har glibc {{host}}, så ingenting ble installert.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Transkodingsworkeren kunne ikke installeres. Serverloggen har detaljene.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Transkodingsworker {{version}} ble lastet ned, men startet ikke, så den ble ikke installert.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Transkodingsworker {{version}} ble lastet ned, men startet ikke, så den brukes ikke. {{kept}} brukes fortsatt.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Transkodingsworker {{version}} ble lastet ned, men oppgir en annen versjon, så den ble ikke installert.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Transkodingsworker {{version}} ble lastet ned, men oppgir en annen versjon, så den brukes ikke. {{kept}} brukes fortsatt.",
   "transcoding.settings.addWindow": "Legg til tidsvindu",
   "transcoding.settings.allowedAlways": "Omkoding kan kjøre nå.",
   "transcoding.settings.allowedUntil":

@@ -16025,6 +16025,58 @@ const ro: LocaleDictionary = {
     "ffmpeg-ul Scryer {{version}} a fost descărcat, dar raportează o versiune mai veche decât are nevoie Scryer, așa că nu este folosit. {{kept}} rămâne în uz.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "ffmpeg-ul Scryer nu a putut fi instalat. Jurnalul serverului conține detaliile.",
+  "transcoding.managedWorker.heading":
+    "Worker de transcodare",
+  "transcoding.managedWorker.install":
+    "Instalează workerul {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Workerul de transcodare se instalează în fundal.",
+  "transcoding.managedWorker.updateStarted":
+    "Workerul de transcodare se actualizează în fundal.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Instalează versiunile noi ale workerului de transcodare când sunt publicate. Workerul instalat rămâne în uz până când cel nou este verificat.",
+  "transcoding.managedWorker.binaryMissing":
+    "Workerul acestei versiuni lipsește. Reinstalează-l pentru a transcoda din nou pe această mașină.",
+  "transcoding.managedWorker.waiting":
+    "Sarcinile de transcodare pentru această mașină așteaptă până când workerul este instalat.",
+  "transcoding.managedWorker.unavailable":
+    "Pentru această platformă nu se compilează workerul de transcodare.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Workerul de transcodare nu este instalat.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "O instalare sau actualizare a workerului de transcodare rulează deja.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Workerul de transcodare este deja instalat. Folosește o actualizare pentru a-l schimba.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Nu se cunoaște nicio versiune mai nouă a workerului de transcodare.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Versiunea workerului de transcodare nu a putut fi descărcată. Încearcă din nou mai târziu.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Semnătura versiunii workerului de transcodare nu a putut fi verificată, deci nu s-a instalat nimic.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer nu poate citi manifestul versiunii workerului de transcodare, deci nu s-a instalat nimic.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Arhiva descărcată a workerului de transcodare nu corespunde versiunii sale, deci nu s-a instalat nimic.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Arhiva workerului de transcodare conține o intrare nesigură, deci nu s-a instalat nimic.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Un program din arhiva workerului de transcodare nu corespunde versiunii sale, deci nu s-a instalat nimic.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Workerul de transcodare nu a putut fi salvat pe această mașină.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Această versiune de Scryer nu poate verifica versiunile workerului de transcodare, deci nu instalează niciuna.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Această versiune a workerului de transcodare necesită glibc {{required}} sau mai nou, iar această mașină are glibc {{host}}, deci nu s-a instalat nimic.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Workerul de transcodare nu a putut fi instalat. Jurnalul serverului conține detaliile.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Workerul de transcodare {{version}} a fost descărcat, dar nu a rulat, deci nu a fost instalat.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Workerul de transcodare {{version}} a fost descărcat, dar nu a rulat, deci nu este folosit. {{kept}} rămâne în uz.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Workerul de transcodare {{version}} a fost descărcat, dar raportează altă versiune, deci nu a fost instalat.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Workerul de transcodare {{version}} a fost descărcat, dar raportează altă versiune, deci nu este folosit. {{kept}} rămâne în uz.",
   "transcoding.settings.addWindow": "Adaugă un interval",
   "transcoding.settings.allowedAlways": "Transcodarea poate rula acum.",
   "transcoding.settings.allowedUntil":

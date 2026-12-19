@@ -15731,6 +15731,58 @@ const hu: LocaleDictionary = {
     "A Scryer ffmpeg {{version}} letöltődött, de a Scryer által igényeltnél régebbi verziót jelez, ezért nincs használatban. Továbbra is a(z) {{kept}} van használatban.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "A Scryer ffmpeg-jét nem sikerült telepíteni. A részletek a szervernaplóban találhatók.",
+  "transcoding.managedWorker.heading":
+    "Átkódoló worker",
+  "transcoding.managedWorker.install":
+    "Worker {{version}} telepítése",
+  "transcoding.managedWorker.installStarted":
+    "Az átkódoló worker telepítése a háttérben folyik.",
+  "transcoding.managedWorker.updateStarted":
+    "Az átkódoló worker frissítése a háttérben folyik.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Az átkódoló worker újabb kiadásainak telepítése megjelenéskor. A telepített worker használatban marad, amíg az új ellenőrzése meg nem történik.",
+  "transcoding.managedWorker.binaryMissing":
+    "Ennek a kiadásnak a workere hiányzik. Telepítse újra, hogy ezen a gépen ismét lehessen átkódolni.",
+  "transcoding.managedWorker.waiting":
+    "A gép átkódolási feladatai várnak, amíg a worker telepítve nincs.",
+  "transcoding.managedWorker.unavailable":
+    "Ehhez a platformhoz nem készül átkódoló worker.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Az átkódoló worker nincs telepítve.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "Az átkódoló worker telepítése vagy frissítése már folyamatban van.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Az átkódoló worker már telepítve van. Módosításához használjon frissítést.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Az átkódoló workernek nem ismert újabb kiadása.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Az átkódoló worker kiadását nem sikerült letölteni. Próbálja újra később.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Az átkódoló worker kiadásának aláírását nem sikerült ellenőrizni, ezért semmi sem lett telepítve.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "A Scryer nem tudja olvasni az átkódoló worker kiadásának manifesztjét, ezért semmi sem lett telepítve.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Az átkódoló worker letöltött archívuma nem egyezik a kiadásával, ezért semmi sem lett telepítve.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Az átkódoló worker archívuma nem biztonságos bejegyzést tartalmaz, ezért semmi sem lett telepítve.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Az átkódoló worker archívumában egy program nem egyezik a kiadásával, ezért semmi sem lett telepítve.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Az átkódoló workert nem sikerült menteni erre a gépre.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "A Scryer ezen buildje nem tudja ellenőrizni az átkódoló worker kiadásait, ezért egyet sem telepít.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Az átkódoló worker ezen buildjéhez glibc {{required}} vagy újabb kell, ezen a gépen glibc {{host}} van, ezért semmi sem lett telepítve.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Az átkódoló workert nem sikerült telepíteni. A részletek a szervernaplóban vannak.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Az átkódoló worker {{version}} letöltődött, de nem indult el, ezért nem lett telepítve.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Az átkódoló worker {{version}} letöltődött, de nem indult el, ezért nincs használatban. {{kept}} használatban marad.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Az átkódoló worker {{version}} letöltődött, de más verziót jelent, ezért nem lett telepítve.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Az átkódoló worker {{version}} letöltődött, de más verziót jelent, ezért nincs használatban. {{kept}} használatban marad.",
   "transcoding.settings.addWindow": "Időablak hozzáadása",
   "transcoding.settings.allowedAlways": "Az átkódolás most futhat.",
   "transcoding.settings.allowedUntil":

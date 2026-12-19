@@ -15841,6 +15841,58 @@ const pl: LocaleDictionary = {
     "ffmpeg Scryera {{version}} został pobrany, ale zgłasza wersję starszą, niż wymaga Scryer, więc nie jest używany. Nadal używany jest {{kept}}.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Nie udało się zainstalować ffmpeg Scryera. Szczegóły są w dzienniku serwera.",
+  "transcoding.managedWorker.heading":
+    "Worker transkodowania",
+  "transcoding.managedWorker.install":
+    "Zainstaluj workera {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Worker transkodowania jest instalowany w tle.",
+  "transcoding.managedWorker.updateStarted":
+    "Worker transkodowania jest aktualizowany w tle.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Instaluj nowsze wersje workera transkodowania, gdy zostaną opublikowane. Zainstalowany worker pozostaje w użyciu, dopóki nowy nie zostanie zweryfikowany.",
+  "transcoding.managedWorker.binaryMissing":
+    "Brakuje workera tej wersji. Zainstaluj go ponownie, aby znów transkodować na tym komputerze.",
+  "transcoding.managedWorker.waiting":
+    "Zadania transkodowania dla tego komputera czekają, aż worker zostanie zainstalowany.",
+  "transcoding.managedWorker.unavailable":
+    "Dla tej platformy nie jest budowany worker transkodowania.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Worker transkodowania nie jest zainstalowany.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "Instalacja lub aktualizacja workera transkodowania już trwa.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Worker transkodowania jest już zainstalowany. Użyj aktualizacji, aby go zmienić.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Nie jest znana nowsza wersja workera transkodowania.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "Nie udało się pobrać wersji workera transkodowania. Spróbuj ponownie później.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "Nie udało się zweryfikować podpisu wersji workera transkodowania, więc nic nie zostało zainstalowane.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer nie może odczytać manifestu wersji workera transkodowania, więc nic nie zostało zainstalowane.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Pobrane archiwum workera transkodowania nie pasuje do swojej wersji, więc nic nie zostało zainstalowane.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Archiwum workera transkodowania zawiera niebezpieczny wpis, więc nic nie zostało zainstalowane.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Program w archiwum workera transkodowania nie pasuje do swojej wersji, więc nic nie zostało zainstalowane.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Nie udało się zapisać workera transkodowania na tym komputerze.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Ta kompilacja Scryera nie może weryfikować wersji workera transkodowania, więc żadnej nie instaluje.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Ta kompilacja workera transkodowania wymaga glibc {{required}} lub nowszej, a ten komputer ma glibc {{host}}, więc nic nie zostało zainstalowane.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Nie udało się zainstalować workera transkodowania. Szczegóły są w dzienniku serwera.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Worker transkodowania {{version}} został pobrany, ale się nie uruchomił, więc nie został zainstalowany.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Worker transkodowania {{version}} został pobrany, ale się nie uruchomił, więc nie jest używany. {{kept}} pozostaje w użyciu.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Worker transkodowania {{version}} został pobrany, ale zgłasza inną wersję, więc nie został zainstalowany.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Worker transkodowania {{version}} został pobrany, ale zgłasza inną wersję, więc nie jest używany. {{kept}} pozostaje w użyciu.",
   "transcoding.settings.addWindow": "Dodaj okno",
   "transcoding.settings.allowedAlways": "Transkodowanie może teraz działać.",
   "transcoding.settings.allowedUntil":

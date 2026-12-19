@@ -15780,6 +15780,58 @@ const nl: LocaleDictionary = {
     "Scryers ffmpeg {{version}} is gedownload maar meldt een oudere versie dan Scryer nodig heeft, dus wordt niet gebruikt. {{kept}} blijft in gebruik.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Scryers ffmpeg kon niet worden geïnstalleerd. Het serverlogboek bevat de details.",
+  "transcoding.managedWorker.heading":
+    "Transcodeerworker",
+  "transcoding.managedWorker.install":
+    "Worker {{version}} installeren",
+  "transcoding.managedWorker.installStarted":
+    "De transcodeerworker wordt op de achtergrond geïnstalleerd.",
+  "transcoding.managedWorker.updateStarted":
+    "De transcodeerworker wordt op de achtergrond bijgewerkt.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Nieuwere versies van de transcodeerworker installeren zodra ze verschijnen. De geïnstalleerde worker blijft in gebruik tot de nieuwe is gecontroleerd.",
+  "transcoding.managedWorker.binaryMissing":
+    "De worker van deze versie ontbreekt. Installeer hem opnieuw om weer op deze machine te transcoderen.",
+  "transcoding.managedWorker.waiting":
+    "Transcodeertaken voor deze machine wachten tot de worker is geïnstalleerd.",
+  "transcoding.managedWorker.unavailable":
+    "Voor dit platform wordt geen build van de transcodeerworker gemaakt.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "De transcodeerworker is niet geïnstalleerd.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "Er loopt al een installatie of update van de transcodeerworker.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "De transcodeerworker is al geïnstalleerd. Gebruik een update om hem te wijzigen.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Er is geen nieuwere versie van de transcodeerworker bekend.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "De versie van de transcodeerworker kon niet worden gedownload. Probeer het later opnieuw.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "De handtekening van de transcodeerworker-versie kon niet worden gecontroleerd, dus er is niets geïnstalleerd.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer kan het manifest van de transcodeerworker-versie niet lezen, dus er is niets geïnstalleerd.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "Het gedownloade archief van de transcodeerworker komt niet overeen met zijn versie, dus er is niets geïnstalleerd.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "Het archief van de transcodeerworker bevat een onveilig item, dus er is niets geïnstalleerd.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Een programma in het archief van de transcodeerworker komt niet overeen met zijn versie, dus er is niets geïnstalleerd.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "De transcodeerworker kon niet op deze machine worden opgeslagen.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Deze build van Scryer kan versies van de transcodeerworker niet controleren en installeert er daarom geen.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Deze build van de transcodeerworker heeft glibc {{required}} of nieuwer nodig, en deze machine heeft glibc {{host}}, dus er is niets geïnstalleerd.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "De transcodeerworker kon niet worden geïnstalleerd. Het serverlogboek bevat de details.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Transcodeerworker {{version}} is gedownload maar startte niet, dus hij is niet geïnstalleerd.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Transcodeerworker {{version}} is gedownload maar startte niet, dus hij wordt niet gebruikt. {{kept}} blijft in gebruik.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Transcodeerworker {{version}} is gedownload maar meldt een andere versie, dus hij is niet geïnstalleerd.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Transcodeerworker {{version}} is gedownload maar meldt een andere versie, dus hij wordt niet gebruikt. {{kept}} blijft in gebruik.",
   "transcoding.settings.addWindow": "Tijdvak toevoegen",
   "transcoding.settings.allowedAlways": "Transcoderen mag nu draaien.",
   "transcoding.settings.allowedUntil":

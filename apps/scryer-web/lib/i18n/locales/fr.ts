@@ -16045,6 +16045,58 @@ const fr: LocaleDictionary = {
     "Le ffmpeg {{version}} de Scryer a été téléchargé mais indique une version plus ancienne que celle requise par Scryer ; il n’est donc pas utilisé. {{kept}} reste en service.",
   "transcoding.refusal.managedFfmpegInstallFailed":
     "Le ffmpeg de Scryer n’a pas pu être installé. Le journal du serveur contient les détails.",
+  "transcoding.managedWorker.heading":
+    "Worker de transcodage",
+  "transcoding.managedWorker.install":
+    "Installer le worker {{version}}",
+  "transcoding.managedWorker.installStarted":
+    "Installation du worker de transcodage en arrière-plan.",
+  "transcoding.managedWorker.updateStarted":
+    "Mise à jour du worker de transcodage en arrière-plan.",
+  "transcoding.managedWorker.autoUpdateHelp":
+    "Installer les nouvelles versions du worker de transcodage dès leur publication. Le worker installé reste utilisé jusqu'à ce que le nouveau soit vérifié.",
+  "transcoding.managedWorker.binaryMissing":
+    "Le worker de cette version est manquant. Réinstallez-le pour transcoder à nouveau sur cette machine.",
+  "transcoding.managedWorker.waiting":
+    "Les tâches de transcodage de cette machine attendent que le worker soit installé.",
+  "transcoding.managedWorker.unavailable":
+    "Aucune version du worker de transcodage n'est compilée pour cette plateforme.",
+  "transcoding.refusal.managedWorkerNotInstalled":
+    "Le worker de transcodage n'est pas installé.",
+  "transcoding.refusal.managedWorkerInstallInProgress":
+    "Une installation ou mise à jour du worker de transcodage est déjà en cours.",
+  "transcoding.refusal.managedWorkerAlreadyInstalled":
+    "Le worker de transcodage est déjà installé. Utilisez une mise à jour pour le changer.",
+  "transcoding.refusal.managedWorkerNoUpdate":
+    "Aucune version plus récente du worker de transcodage n'est connue.",
+  "transcoding.refusal.managedWorkerReleaseUnreachable":
+    "La version du worker de transcodage n'a pas pu être téléchargée. Réessayez plus tard.",
+  "transcoding.refusal.managedWorkerSignatureInvalid":
+    "La signature de la version du worker de transcodage n'a pas pu être vérifiée, rien n'a donc été installé.",
+  "transcoding.refusal.managedWorkerManifestInvalid":
+    "Scryer ne peut pas lire le manifeste de la version du worker de transcodage, rien n'a donc été installé.",
+  "transcoding.refusal.managedWorkerArchiveMismatch":
+    "L'archive téléchargée du worker de transcodage ne correspond pas à sa version, rien n'a donc été installé.",
+  "transcoding.refusal.managedWorkerArchiveUnsafe":
+    "L'archive du worker de transcodage contient une entrée dangereuse, rien n'a donc été installé.",
+  "transcoding.refusal.managedWorkerBinaryMismatch":
+    "Un programme de l'archive du worker de transcodage ne correspond pas à sa version, rien n'a donc été installé.",
+  "transcoding.refusal.managedWorkerWriteFailed":
+    "Le worker de transcodage n'a pas pu être enregistré sur cette machine.",
+  "transcoding.refusal.managedWorkerVerificationNotCompiled":
+    "Cette version de Scryer ne peut pas vérifier les versions du worker de transcodage, elle n'en installe donc aucune.",
+  "transcoding.refusal.managedWorkerGlibcTooOld":
+    "Cette version du worker de transcodage nécessite glibc {{required}} ou plus récent, et cette machine a glibc {{host}}, rien n'a donc été installé.",
+  "transcoding.refusal.managedWorkerInstallFailed":
+    "Le worker de transcodage n'a pas pu être installé. Le journal du serveur contient les détails.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRun":
+    "Le worker de transcodage {{version}} a été téléchargé mais ne s'est pas exécuté, il n'a donc pas été installé.",
+  "transcoding.refusal.managedWorkerNewBinaryDidNotRunKept":
+    "Le worker de transcodage {{version}} a été téléchargé mais ne s'est pas exécuté, il n'est donc pas utilisé. {{kept}} reste utilisé.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersion":
+    "Le worker de transcodage {{version}} a été téléchargé mais indique une autre version, il n'a donc pas été installé.",
+  "transcoding.refusal.managedWorkerNewBinaryWrongVersionKept":
+    "Le worker de transcodage {{version}} a été téléchargé mais indique une autre version, il n'est donc pas utilisé. {{kept}} reste utilisé.",
   "transcoding.settings.addWindow": "Ajouter une plage",
   "transcoding.settings.allowedAlways":
     "Le transcodage peut s’exécuter maintenant.",
