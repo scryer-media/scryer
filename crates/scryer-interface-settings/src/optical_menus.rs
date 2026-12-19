@@ -203,6 +203,9 @@ pub struct OpticalMenuResolvedTargetPayload {
     chapter: Option<i32>,
     /// For `PAGE`, the page's number in the menu's pages.
     page: Option<i32>,
+    /// For `TITLES`, whether the titles play one after another as a "play
+    /// all": the button stands for none of them alone.
+    play_all: bool,
 }
 
 impl From<ResolvedMenuTarget> for OpticalMenuResolvedTargetPayload {
@@ -212,13 +215,19 @@ impl From<ResolvedMenuTarget> for OpticalMenuResolvedTargetPayload {
             title_ids: Vec::new(),
             chapter: None,
             page: None,
+            play_all: false,
         };
         match value {
-            ResolvedMenuTarget::Titles { title_ids, chapter } => Self {
+            ResolvedMenuTarget::Titles {
+                title_ids,
+                chapter,
+                play_all,
+            } => Self {
                 kind: OpticalMenuResolvedKindValue::Titles,
                 title_ids,
                 chapter: chapter.map(int),
                 page: None,
+                play_all,
             },
             ResolvedMenuTarget::Page { page } => Self {
                 page: Some(int(page)),
@@ -389,6 +398,10 @@ pub struct OpticalDiscMenuPayload {
     pages: Vec<OpticalMenuPagePayload>,
     /// For each disc title a button leads to, those buttons.
     titles: Vec<OpticalMenuTitleButtonsPayload>,
+    /// The menu language it was read and drawn in, a two-letter code: the
+    /// instance's metadata language where the disc has it, else the disc's
+    /// first. Null when the disc names none.
+    language: Option<String>,
 }
 
 impl OpticalDiscMenuPayload {
@@ -401,6 +414,7 @@ impl OpticalDiscMenuPayload {
                 .map(|page| OpticalMenuPagePayload::new(import_id, page))
                 .collect(),
             titles: menu.titles.into_iter().map(Into::into).collect(),
+            language: menu.language,
         }
     }
 }

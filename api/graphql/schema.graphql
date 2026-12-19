@@ -26097,7 +26097,9 @@ type MutationRoot {
 	start while the read is queued or running returns that read's job.
 	Needs the import resolving permission in the title's library.
 	Refusals carry an `OPTICAL_*` reason; a space refusal has
-	`requiredBytes` and `availableBytes` beside it.
+	`requiredBytes` and `availableBytes` beside it, and a quality
+	profile with no transcode policy is refused with
+	`OPTICAL_NO_TRANSCODE_POLICY`.
 	"""
 	startOpticalImport(
 		"""
@@ -26107,8 +26109,69 @@ type MutationRoot {
 		"""
 		The library title the disc is read for.
 		"""
-		titleId: ID!
+		titleId: ID!,
+		"""
+		The quality profile whose transcode policy copies the chosen titles.
+		"""
+		qualityProfileId: ID!
 	): ID!
+	"""
+	Confirm which titles of an import's disc go into the library, and
+	the episodes each holds. Nothing is copied by the confirmation
+	itself: the copies queue once the read has left the disc ready.
+	Needs the import resolving permission in the title's library.
+	Refused with `OPTICAL_SELECTION_INVALID` (with `titleIds` for a title
+	the disc does not have) or `OPTICAL_SELECTION_TOO_LARGE` for a
+	selection of the wrong shape, `OPTICAL_IMPORT_NOT_READY` before the
+	read was started, `OPTICAL_IMPORT_ENDED` for an import that ended,
+	and `OPTICAL_SELECTION_LOCKED` once a chosen title runs or was
+	placed.
+	"""
+	confirmOpticalImport(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The chosen titles, each once.
+		"""
+		titles: [OpticalSelectedTitleInput!]!
+	): OpticalImport!
+	"""
+	Try again a chosen title that is held, failed or cancelled, or every
+	such title when `discTitleId` is omitted. Needs the import resolving
+	permission in the title's library. Refused with
+	`OPTICAL_TITLE_NOT_RETRYABLE` when there is no such title, and with
+	`OPTICAL_IMPORT_ENDED` for an import that ended.
+	"""
+	retryOpticalTitles(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The disc title to try again; every one that ended without its file when omitted.
+		"""
+		discTitleId: ID
+	): OpticalImport!
+	"""
+	Name the reader the import's next read uses, alone and without
+	fallback, or go back to the default order when `reader` is omitted.
+	Only while no read is queued or running (`OPTICAL_IMPORT_NOT_READY`
+	otherwise). MakeMKV is refused for a DVD with
+	`OPTICAL_READER_UNSUITED`, and while the import's worker lacks its
+	registration with `OPTICAL_READER_REGISTRATION_REQUIRED`.
+	"""
+	selectOpticalReader(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The reader to use; the default order when omitted.
+		"""
+		reader: OpticalReaderKind
+	): OpticalImport!
 	"""
 	Cancel an optical import: its read ends, it closes cancelled and its
 	copy is removed. Cancelling a cancelled import returns it as it is;
@@ -26123,9 +26186,11 @@ type MutationRoot {
 	"""
 	Ask for a preview of a ready import, made on a connected worker that
 	makes previews. A preview kept or open for the same request is
-	returned as it is; one that failed is asked for again. Refused with
+	returned as it is; one that failed is asked for again. The oldest
+	kept previews of the import are dropped to make room for a new one,
+	so a file of a preview listed earlier may since be gone. Refused with
 	`OPTICAL_PREVIEW_UNAVAILABLE` when no such worker is connected,
-	`OPTICAL_PREVIEW_LIMIT` past the import's or Scryer's preview bounds,
+	`OPTICAL_PREVIEW_LIMIT` when the open previews alone leave no room,
 	`OPTICAL_PREVIEW_NOT_FOUND` for a page or title the disc does not
 	have, and `OPTICAL_IMPORT_NOT_READY` before the read has ended.
 	"""
@@ -27205,6 +27270,12 @@ type OpticalDiscMenu {
 	For each disc title a button leads to, those buttons.
 	"""
 	titles: [OpticalMenuTitleButtons!]!
+	"""
+	The menu language it was read and drawn in, a two-letter code: the
+	instance's metadata language where the disc has it, else the disc's
+	first. Null when the disc names none.
+	"""
+	language: String
 }
 
 """
@@ -27385,6 +27456,16 @@ type OpticalImport {
 	"""
 	readersTried: [OpticalReaderTried!]!
 	"""
+	The reader named for the next read, which then runs alone without
+	fallback; null reads with the default order.
+	"""
+	readerChoice: OpticalReaderKind
+	"""
+	The last read's reader could not check the disc's hashes, so its
+	files were read without that check. Not a failure.
+	"""
+	hashesUnverified: Boolean!
+	"""
 	The disc's size in bytes; 0 while it is unknown.
 	"""
 	totalBytes: Long!
@@ -27397,6 +27478,23 @@ type OpticalImport {
 	"""
 	titleId: ID
 	"""
+	That library title's name; null until the read starts.
+	"""
+	titleName: String
+	"""
+	That library title's facet; null until the read starts.
+	"""
+	titleFacet: MediaFacetValue
+	"""
+	The quality profile the read was started with, which decides how
+	each title is copied; null until the read starts.
+	"""
+	qualityProfileId: ID
+	"""
+	That quality profile's name; null until the read starts.
+	"""
+	qualityProfileName: String
+	"""
 	When the disc's copy is removed if nothing changes.
 	"""
 	expiresAt: DateTime!
@@ -27408,6 +27506,12 @@ type OpticalImport {
 	When the import last changed.
 	"""
 	updatedAt: DateTime!
+	"""
+	Whether the caller may cancel the import: its owner or an
+	administrator. `cancelOpticalImport` refuses anyone else with
+	`ACTION_PERMISSION_DENIED`.
+	"""
+	viewerCanCancel: Boolean!
 }
 
 """
@@ -27453,6 +27557,76 @@ enum OpticalImportState {
 	It ended on a failure.
 	"""
 	FAILED
+}
+
+"""
+One title chosen from a read disc. Each is copied and placed on its own.
+"""
+type OpticalImportTitle {
+	"""
+	The disc title, as `opticalDiscTitles` names it.
+	"""
+	discTitleId: ID!
+	"""
+	The episodes it holds; empty for a film.
+	"""
+	episodeIds: [ID!]!
+	"""
+	How far it has come.
+	"""
+	state: OpticalImportTitleState!
+	"""
+	Why it is held or failed, as a reason code; null otherwise.
+	"""
+	reasonCode: String
+	"""
+	When it last changed.
+	"""
+	updatedAt: DateTime!
+}
+
+"""
+How far one chosen disc title's copy has come.
+"""
+type OpticalImportTitleProgress {
+	"""
+	The disc title, as `opticalImportTitles` names it.
+	"""
+	discTitleId: ID!
+	"""
+	Its copy's progress, as the copy last reported it.
+	"""
+	progress: JobRunProgressPayload!
+}
+
+"""
+How far one chosen title of a read disc has come.
+"""
+enum OpticalImportTitleState {
+	"""
+	Waiting for its copy to be queued.
+	"""
+	PENDING
+	"""
+	Its copy is queued or running.
+	"""
+	RUNNING
+	"""
+	It is in the library.
+	"""
+	PLACED
+	"""
+	It cannot be copied as things stand; `reasonCode` says why.
+	"""
+	HELD
+	"""
+	Its copy or placement failed; `reasonCode` says why.
+	"""
+	FAILED
+	"""
+	Its copy was cancelled.
+	"""
+	CANCELLED
 }
 
 """
@@ -27664,6 +27838,11 @@ type OpticalMenuResolvedTarget {
 	For `PAGE`, the page's number in the menu's pages.
 	"""
 	page: Int
+	"""
+	For `TITLES`, whether the titles play one after another as a "play
+	all": the button stands for none of them alone.
+	"""
+	playAll: Boolean!
 }
 
 """
@@ -27997,6 +28176,20 @@ type OpticalReaderTried {
 }
 
 """
+One disc title chosen for the library.
+"""
+input OpticalSelectedTitleInput {
+	"""
+	The disc title, as `opticalDiscTitles` names it.
+	"""
+	discTitleId: ID!
+	"""
+	The episodes it holds; none for a film.
+	"""
+	episodeIds: [ID!]! = []
+}
+
+"""
 Whether the titles to import are confirmed.
 """
 enum OpticalSelectionPhase {
@@ -28043,13 +28236,22 @@ input OpticalTitlePreviewInput {
 }
 
 """
-One worker's disc reading, for its detail screen.
+One worker's disc reading.
 """
 type OpticalWorker {
 	"""
 	The worker.
 	"""
 	workerId: ID!
+	"""
+	The worker's name, as it reports it or as its record keeps it while
+	it is not connected; null for a worker Scryer has no record of.
+	"""
+	name: String
+	"""
+	Whether it is Scryer's own worker.
+	"""
+	own: Boolean!
 	"""
 	Scryer's own switch: whether it reads discs on this worker.
 	"""
@@ -33291,6 +33493,13 @@ type QueryRoot {
 		workerId: ID!
 	): OpticalWorker!
 	"""
+	The disc reading of every connected worker that reports any, Scryer's
+	own worker included, by worker id, each as `opticalWorker` gives it.
+	Needs the transcode worker admin permission. Changes ride on
+	`transcodeWorkersChanged`.
+	"""
+	opticalWorkers: [OpticalWorker!]!
+	"""
 	Every optical drive on every connected worker that reads discs, by
 	worker and drive. Empty while optical imports are off. Changes ride
 	on `transcodeWorkersChanged`.
@@ -33337,7 +33546,7 @@ type QueryRoot {
 		"""
 		importId: ID!,
 		"""
-		How many titles to list; every listed title when omitted.
+		Titles to list: 50 when omitted, at most 200.
 		"""
 		first: Int,
 		"""
@@ -33346,9 +33555,34 @@ type QueryRoot {
 		after: String
 	): OpticalDiscTitleConnection!
 	"""
+	The titles chosen from an import's disc, with how far each has come;
+	empty before a selection is confirmed. Visible to whoever may see
+	the import.
+	"""
+	opticalImportTitles(
+		"""
+		The optical import.
+		"""
+		importId: ID!
+	): [OpticalImportTitle!]!
+	"""
+	How far each copying title of an import has come, as its copy last
+	reported it; a title not copying now is not listed. Kept in memory,
+	so it is cheap to read while a title copies. Visible to whoever may
+	see the import.
+	"""
+	opticalImportTitleProgress(
+		"""
+		The optical import.
+		"""
+		importId: ID!
+	): [OpticalImportTitleProgress!]!
+	"""
 	An import's disc menu: its pages, their buttons with hot zones and
-	pictures, and what each button leads to. Read and drawn once the
-	read is ready; before, a Java menu or none is known from the
+	pictures, and what each button leads to. Drawn when the read ends,
+	in the menu language `language` names; a call made while it is
+	drawn, or after the metadata language changed, waits for the
+	drawing. Before the read, a Java menu or none is known from the
 	navigation files and anything else is `NOT_READY`. Visible to
 	whoever may see the import.
 	"""
@@ -39957,9 +40191,13 @@ type SubscriptionRoot {
 	"""
 	transcodeWorkersChanged: Long!
 	"""
-	The id of an optical import each time it changes: inspection,
-	read, cancel or expiry. Read the import again to see what changed.
-	Needs the import resolving permission in some library.
+	The id of an optical import each time it or one of its chosen titles
+	changes: inspection, read, a title's copy, cancel or expiry. Read the
+	import again to see what changed. Needs the import resolving
+	permission in some library, and carries only the imports in a
+	library where the caller has it, or with no library yet, the
+	caller's own (every one for an administrator), as the caller's
+	permissions stood when it subscribed.
 	"""
 	opticalImportChanged: ID!
 	"""

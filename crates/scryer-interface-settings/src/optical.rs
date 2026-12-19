@@ -1,21 +1,48 @@
 use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
 use chrono::{DateTime, Utc};
+use scryer_application::AppUseCase;
 use scryer_application::optical::{
-    OpticalKeyFileView, OpticalWorkerReading, OpticalWorkerView, inventory::OpticalDrive,
-    settings::OpticalSettings,
+    OpticalImportViewer, OpticalKeyFileView, OpticalWorkerReading, OpticalWorkerView,
+    inventory::OpticalDrive, settings::OpticalSettings,
 };
+use scryer_domain::User;
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
-use scryer_interface_media::types::Long;
+use scryer_interface_media::mappers::from_job_run_progress;
+use scryer_interface_media::types::{JobRunProgressPayload, Long};
 use scryer_transcode_link::checkin::{DiscFormat, DriveState, Reader, ReaderMissing};
 use scryer_transcode_link::messages::ReaderKind;
 
 use crate::optical_imports::{
     OpticalDiscTitleConnectionPayload, OpticalImportConnectionPayload, OpticalImportPayload,
-    OpticalImportStateValue, OpticalReaderKindValue,
+    OpticalImportStateValue, OpticalImportTitlePayload, OpticalReaderKindValue,
 };
 use crate::optical_menus::{
     OpticalDiscMenuPayload, OpticalPreviewPayload, OpticalPreviewRequestInput,
 };
+
+/// The caller as a viewer of optical imports, read once for the request and
+/// only when the query selects `viewerCanCancel`: on the import itself, or
+/// on each of a page's `items` when `in_items`.
+async fn import_viewer(
+    ctx: &Context<'_>,
+    app: &AppUseCase,
+    actor: &User,
+    in_items: bool,
+) -> GqlResult<Option<OpticalImportViewer>> {
+    let selection = ctx.look_ahead();
+    let selection = if in_items {
+        selection.field("items")
+    } else {
+        selection
+    };
+    if !selection.field("viewerCanCancel").exists() {
+        return Ok(None);
+    }
+    app.optical_import_viewer(actor)
+        .await
+        .map(Some)
+        .map_err(to_gql_error)
+}
 
 /// Optical import settings. A reader's own files and paths are the
 /// worker's: each worker takes them from its command line, Scryer's own
@@ -117,12 +144,46 @@ impl From<OpticalWorkerReading> for OpticalWorkerReadingValue {
     }
 }
 
-/// One worker's disc reading, for its detail screen.
+/// One disc title chosen for the library.
+#[derive(InputObject)]
+pub struct OpticalSelectedTitleInput {
+    /// The disc title, as `opticalDiscTitles` names it.
+    disc_title_id: ID,
+    /// The episodes it holds; none for a film.
+    #[graphql(default)]
+    episode_ids: Vec<ID>,
+}
+
+impl From<OpticalSelectedTitleInput> for scryer_domain::OpticalSelectedTitle {
+    fn from(value: OpticalSelectedTitleInput) -> Self {
+        Self {
+            disc_title_id: value.disc_title_id.0,
+            episode_ids: value.episode_ids.into_iter().map(|id| id.0).collect(),
+        }
+    }
+}
+
+/// How far one chosen disc title's copy has come.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalImportTitleProgress")]
+pub struct OpticalImportTitleProgressPayload {
+    /// The disc title, as `opticalImportTitles` names it.
+    disc_title_id: ID,
+    /// Its copy's progress, as the copy last reported it.
+    progress: JobRunProgressPayload,
+}
+
+/// One worker's disc reading.
 #[derive(SimpleObject)]
 #[graphql(name = "OpticalWorker")]
 pub struct OpticalWorkerPayload {
     /// The worker.
     worker_id: ID,
+    /// The worker's name, as it reports it or as its record keeps it while
+    /// it is not connected; null for a worker Scryer has no record of.
+    name: Option<String>,
+    /// Whether it is Scryer's own worker.
+    own: bool,
     /// Scryer's own switch: whether it reads discs on this worker.
     enabled: bool,
     /// Whether the worker reads discs, as it reports it.
@@ -135,6 +196,8 @@ impl From<OpticalWorkerView> for OpticalWorkerPayload {
     fn from(value: OpticalWorkerView) -> Self {
         Self {
             worker_id: ID(value.worker_id),
+            name: value.name,
+            own: value.own,
             enabled: value.enabled,
             reading: value.reading.into(),
             // A reader this build does not know is not listed.
@@ -333,6 +396,19 @@ impl OpticalQueries {
             .map_err(to_gql_error)
     }
 
+    /// The disc reading of every connected worker that reports any, Scryer's
+    /// own worker included, by worker id, each as `opticalWorker` gives it.
+    /// Needs the transcode worker admin permission. Changes ride on
+    /// `transcodeWorkersChanged`.
+    async fn optical_workers(&self, ctx: &Context<'_>) -> GqlResult<Vec<OpticalWorkerPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.optical_workers(&actor)
+            .await
+            .map(|workers| workers.into_iter().map(Into::into).collect())
+            .map_err(to_gql_error)
+    }
+
     /// Every optical drive on every connected worker that reads discs, by
     /// worker and drive. Empty while optical imports are off. Changes ride
     /// on `transcodeWorkersChanged`.
@@ -356,9 +432,10 @@ impl OpticalQueries {
     ) -> GqlResult<OpticalImportPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
+        let viewer = import_viewer(ctx, &app, &actor, false).await?;
         app.optical_import(&actor, id.as_str())
             .await
-            .map(Into::into)
+            .map(|row| OpticalImportPayload::new(row, viewer.as_ref()))
             .map_err(to_gql_error)
     }
 
@@ -380,6 +457,7 @@ impl OpticalQueries {
         let filter = scryer_application::optical::OpticalImportsFilter {
             state: state.map(Into::into),
         };
+        let viewer = import_viewer(ctx, &app, &actor, true).await?;
         app.optical_imports(
             &actor,
             first.map(|first| usize::try_from(first).unwrap_or(0)),
@@ -387,7 +465,7 @@ impl OpticalQueries {
             &filter,
         )
         .await
-        .map(Into::into)
+        .map(|page| OpticalImportConnectionPayload::new(page, viewer.as_ref()))
         .map_err(to_gql_error)
     }
 
@@ -398,8 +476,7 @@ impl OpticalQueries {
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "The optical import.")] import_id: ID,
-        #[graphql(desc = "How many titles to list; every listed title when omitted.")]
-        first: Option<i32>,
+        #[graphql(desc = "Titles to list: 50 when omitted, at most 200.")] first: Option<i32>,
         #[graphql(desc = "The `endCursor` of the page before.")] after: Option<String>,
     ) -> GqlResult<OpticalDiscTitleConnectionPayload> {
         let app = app_from_ctx(ctx)?;
@@ -415,9 +492,54 @@ impl OpticalQueries {
         .map_err(to_gql_error)
     }
 
+    /// The titles chosen from an import's disc, with how far each has come;
+    /// empty before a selection is confirmed. Visible to whoever may see
+    /// the import.
+    async fn optical_import_titles(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+    ) -> GqlResult<Vec<OpticalImportTitlePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.optical_import_titles(&actor, import_id.as_str())
+            .await
+            .map(|titles| titles.into_iter().map(Into::into).collect())
+            .map_err(to_gql_error)
+    }
+
+    /// How far each copying title of an import has come, as its copy last
+    /// reported it; a title not copying now is not listed. Kept in memory,
+    /// so it is cheap to read while a title copies. Visible to whoever may
+    /// see the import.
+    async fn optical_import_title_progress(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+    ) -> GqlResult<Vec<OpticalImportTitleProgressPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.optical_import_title_progress(&actor, import_id.as_str())
+            .await
+            .map(|titles| {
+                titles
+                    .into_iter()
+                    .map(
+                        |(disc_title_id, progress)| OpticalImportTitleProgressPayload {
+                            disc_title_id: ID(disc_title_id),
+                            progress: from_job_run_progress(progress),
+                        },
+                    )
+                    .collect()
+            })
+            .map_err(to_gql_error)
+    }
+
     /// An import's disc menu: its pages, their buttons with hot zones and
-    /// pictures, and what each button leads to. Read and drawn once the
-    /// read is ready; before, a Java menu or none is known from the
+    /// pictures, and what each button leads to. Drawn when the read ends,
+    /// in the menu language `language` names; a call made while it is
+    /// drawn, or after the metadata language changed, waits for the
+    /// drawing. Before the read, a Java menu or none is known from the
     /// navigation files and anything else is `NOT_READY`. Visible to
     /// whoever may see the import.
     async fn optical_disc_menu(
@@ -532,18 +654,103 @@ impl OpticalMutations {
     /// start while the read is queued or running returns that read's job.
     /// Needs the import resolving permission in the title's library.
     /// Refusals carry an `OPTICAL_*` reason; a space refusal has
-    /// `requiredBytes` and `availableBytes` beside it.
+    /// `requiredBytes` and `availableBytes` beside it, and a quality
+    /// profile with no transcode policy is refused with
+    /// `OPTICAL_NO_TRANSCODE_POLICY`.
     async fn start_optical_import(
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "The optical import, as `inspectOpticalDisc` returned it.")] import_id: ID,
         #[graphql(desc = "The library title the disc is read for.")] title_id: ID,
+        #[graphql(desc = "The quality profile whose transcode policy copies the chosen titles.")]
+        quality_profile_id: ID,
     ) -> GqlResult<ID> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        app.start_optical_import(&actor, import_id.as_str(), title_id.as_str())
+        app.start_optical_import(
+            &actor,
+            import_id.as_str(),
+            title_id.as_str(),
+            quality_profile_id.as_str(),
+        )
+        .await
+        .map(ID)
+        .map_err(to_gql_error)
+    }
+
+    /// Confirm which titles of an import's disc go into the library, and
+    /// the episodes each holds. Nothing is copied by the confirmation
+    /// itself: the copies queue once the read has left the disc ready.
+    /// Needs the import resolving permission in the title's library.
+    /// Refused with `OPTICAL_SELECTION_INVALID` (with `titleIds` for a title
+    /// the disc does not have) or `OPTICAL_SELECTION_TOO_LARGE` for a
+    /// selection of the wrong shape, `OPTICAL_IMPORT_NOT_READY` before the
+    /// read was started, `OPTICAL_IMPORT_ENDED` for an import that ended,
+    /// and `OPTICAL_SELECTION_LOCKED` once a chosen title runs or was
+    /// placed.
+    async fn confirm_optical_import(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+        #[graphql(desc = "The chosen titles, each once.")] titles: Vec<OpticalSelectedTitleInput>,
+    ) -> GqlResult<OpticalImportPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let titles = titles.into_iter().map(Into::into).collect();
+        let viewer = import_viewer(ctx, &app, &actor, false).await?;
+        app.confirm_optical_import(&actor, import_id.as_str(), titles)
             .await
-            .map(ID)
+            .map(|row| OpticalImportPayload::new(row, viewer.as_ref()))
+            .map_err(to_gql_error)
+    }
+
+    /// Try again a chosen title that is held, failed or cancelled, or every
+    /// such title when `discTitleId` is omitted. Needs the import resolving
+    /// permission in the title's library. Refused with
+    /// `OPTICAL_TITLE_NOT_RETRYABLE` when there is no such title, and with
+    /// `OPTICAL_IMPORT_ENDED` for an import that ended.
+    async fn retry_optical_titles(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+        #[graphql(
+            desc = "The disc title to try again; every one that ended without its file when omitted."
+        )]
+        disc_title_id: Option<ID>,
+    ) -> GqlResult<OpticalImportPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let viewer = import_viewer(ctx, &app, &actor, false).await?;
+        app.retry_optical_titles(
+            &actor,
+            import_id.as_str(),
+            disc_title_id.as_ref().map(|id| id.as_str()),
+        )
+        .await
+        .map(|row| OpticalImportPayload::new(row, viewer.as_ref()))
+        .map_err(to_gql_error)
+    }
+
+    /// Name the reader the import's next read uses, alone and without
+    /// fallback, or go back to the default order when `reader` is omitted.
+    /// Only while no read is queued or running (`OPTICAL_IMPORT_NOT_READY`
+    /// otherwise). MakeMKV is refused for a DVD with
+    /// `OPTICAL_READER_UNSUITED`, and while the import's worker lacks its
+    /// registration with `OPTICAL_READER_REGISTRATION_REQUIRED`.
+    async fn select_optical_reader(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+        #[graphql(desc = "The reader to use; the default order when omitted.")] reader: Option<
+            OpticalReaderKindValue,
+        >,
+    ) -> GqlResult<OpticalImportPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let viewer = import_viewer(ctx, &app, &actor, false).await?;
+        app.select_optical_reader(&actor, import_id.as_str(), reader.map(Into::into))
+            .await
+            .map(|row| OpticalImportPayload::new(row, viewer.as_ref()))
             .map_err(to_gql_error)
     }
 
@@ -557,17 +764,20 @@ impl OpticalMutations {
     ) -> GqlResult<OpticalImportPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
+        let viewer = import_viewer(ctx, &app, &actor, false).await?;
         app.cancel_optical_import(&actor, id.as_str())
             .await
-            .map(Into::into)
+            .map(|row| OpticalImportPayload::new(row, viewer.as_ref()))
             .map_err(to_gql_error)
     }
 
     /// Ask for a preview of a ready import, made on a connected worker that
     /// makes previews. A preview kept or open for the same request is
-    /// returned as it is; one that failed is asked for again. Refused with
+    /// returned as it is; one that failed is asked for again. The oldest
+    /// kept previews of the import are dropped to make room for a new one,
+    /// so a file of a preview listed earlier may since be gone. Refused with
     /// `OPTICAL_PREVIEW_UNAVAILABLE` when no such worker is connected,
-    /// `OPTICAL_PREVIEW_LIMIT` past the import's or Scryer's preview bounds,
+    /// `OPTICAL_PREVIEW_LIMIT` when the open previews alone leave no room,
     /// `OPTICAL_PREVIEW_NOT_FOUND` for a page or title the disc does not
     /// have, and `OPTICAL_IMPORT_NOT_READY` before the read has ended.
     async fn request_optical_preview(

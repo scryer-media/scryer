@@ -4,14 +4,15 @@
 use async_graphql::{Enum, ID, Json, SimpleObject};
 use chrono::{DateTime, Utc};
 use scryer_application::optical::{
-    OpticalDiscTitlePage, OpticalImportPage, optical_attention_facts, optical_readers_tried,
+    OpticalDiscTitlePage, OpticalImportPage, OpticalImportViewer, optical_attention_facts,
+    optical_readers_tried,
 };
 use scryer_application::{RefusalFact, RefusalFactValue};
 use scryer_domain::{
-    OpticalDiscType, OpticalImport, OpticalImportState, OpticalReadPhase, OpticalReaderKind,
-    OpticalSelectionPhase,
+    DiscImportTitle, DiscImportTitleState, MediaFacet, OpticalDiscType, OpticalImport,
+    OpticalImportState, OpticalReadPhase, OpticalReaderKind, OpticalSelectionPhase,
 };
-use scryer_interface_media::types::{Long, ManualImportDiscFolderTitlePayload};
+use scryer_interface_media::types::{Long, ManualImportDiscFolderTitlePayload, MediaFacetValue};
 
 /// Whether an optical import is still live.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
@@ -122,6 +123,15 @@ pub enum OpticalReaderKindValue {
     MakeMkv,
 }
 
+impl From<OpticalReaderKindValue> for OpticalReaderKind {
+    fn from(value: OpticalReaderKindValue) -> Self {
+        match value {
+            OpticalReaderKindValue::FreeMkv => Self::FreeMkv,
+            OpticalReaderKindValue::MakeMkv => Self::MakeMkv,
+        }
+    }
+}
+
 impl From<OpticalReaderKind> for OpticalReaderKindValue {
     fn from(value: OpticalReaderKind) -> Self {
         match value {
@@ -198,18 +208,37 @@ pub struct OpticalImportPayload {
     reader_kind: Option<OpticalReaderKindValue>,
     /// The readers the read tried, in order.
     readers_tried: Vec<OpticalReaderTriedPayload>,
+    /// The reader named for the next read, which then runs alone without
+    /// fallback; null reads with the default order.
+    reader_choice: Option<OpticalReaderKindValue>,
+    /// The last read's reader could not check the disc's hashes, so its
+    /// files were read without that check. Not a failure.
+    hashes_unverified: bool,
     /// The disc's size in bytes; 0 while it is unknown.
     total_bytes: Long,
     /// Bytes read so far.
     received_bytes: Long,
     /// The library title the read was started for; null until it starts.
     title_id: Option<ID>,
+    /// That library title's name; null until the read starts.
+    title_name: Option<String>,
+    /// That library title's facet; null until the read starts.
+    title_facet: Option<MediaFacetValue>,
+    /// The quality profile the read was started with, which decides how
+    /// each title is copied; null until the read starts.
+    quality_profile_id: Option<ID>,
+    /// That quality profile's name; null until the read starts.
+    quality_profile_name: Option<String>,
     /// When the disc's copy is removed if nothing changes.
     expires_at: DateTime<Utc>,
     /// When the disc was first inspected.
     created_at: DateTime<Utc>,
     /// When the import last changed.
     updated_at: DateTime<Utc>,
+    /// Whether the caller may cancel the import: its owner or an
+    /// administrator. `cancelOpticalImport` refuses anyone else with
+    /// `ACTION_PERMISSION_DENIED`.
+    viewer_can_cancel: bool,
 }
 
 fn facts_json(facts: Vec<RefusalFact>) -> Option<Json<serde_json::Value>> {
@@ -235,8 +264,11 @@ fn long(value: u64) -> Long {
     Long(i64::try_from(value).unwrap_or(i64::MAX))
 }
 
-impl From<OpticalImport> for OpticalImportPayload {
-    fn from(row: OpticalImport) -> Self {
+impl OpticalImportPayload {
+    /// The import as `viewer` sees it; `viewer` is `None` only when the
+    /// query does not select `viewerCanCancel`.
+    pub fn new(row: OpticalImport, viewer: Option<&OpticalImportViewer>) -> Self {
+        let viewer_can_cancel = viewer.is_some_and(|viewer| viewer.may_cancel(&row));
         let attention_facts = facts_json(optical_attention_facts(&row));
         let readers_tried = optical_readers_tried(&row)
             .into_iter()
@@ -259,12 +291,23 @@ impl From<OpticalImport> for OpticalImportPayload {
             attention_facts,
             reader_kind: row.reader_kind.map(Into::into),
             readers_tried,
+            reader_choice: row.reader_choice.map(Into::into),
+            hashes_unverified: row.hashes_unverified,
             total_bytes: long(row.total_bytes),
             received_bytes: long(row.received_bytes),
             title_id: row.title_id.map(ID),
+            title_name: row.title_name,
+            title_facet: row
+                .title_facet
+                .as_deref()
+                .and_then(MediaFacet::parse)
+                .map(MediaFacetValue::from_domain),
+            quality_profile_id: row.quality_profile_id.map(ID),
+            quality_profile_name: row.quality_profile_name,
             expires_at: row.expires_at,
             created_at: row.created_at,
             updated_at: row.updated_at,
+            viewer_can_cancel,
         }
     }
 }
@@ -282,10 +325,15 @@ pub struct OpticalImportConnectionPayload {
     has_next_page: bool,
 }
 
-impl From<OpticalImportPage> for OpticalImportConnectionPayload {
-    fn from(page: OpticalImportPage) -> Self {
+impl OpticalImportConnectionPayload {
+    /// The page as `viewer` sees it, as [`OpticalImportPayload::new`].
+    pub fn new(page: OpticalImportPage, viewer: Option<&OpticalImportViewer>) -> Self {
         Self {
-            items: page.items.into_iter().map(Into::into).collect(),
+            items: page
+                .items
+                .into_iter()
+                .map(|row| OpticalImportPayload::new(row, viewer))
+                .collect(),
             end_cursor: page.end_cursor,
             has_next_page: page.has_next_page,
         }
@@ -320,6 +368,68 @@ impl From<OpticalDiscTitlePage> for OpticalDiscTitleConnectionPayload {
             titles: page.titles.into_iter().map(Into::into).collect(),
             end_cursor: page.end_cursor,
             has_next_page: page.has_next_page,
+        }
+    }
+}
+
+/// How far one chosen title of a read disc has come.
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(
+    name = "OpticalImportTitleState",
+    rename_items = "SCREAMING_SNAKE_CASE"
+)]
+pub enum OpticalImportTitleStateValue {
+    /// Waiting for its copy to be queued.
+    Pending,
+    /// Its copy is queued or running.
+    Running,
+    /// It is in the library.
+    Placed,
+    /// It cannot be copied as things stand; `reasonCode` says why.
+    Held,
+    /// Its copy or placement failed; `reasonCode` says why.
+    Failed,
+    /// Its copy was cancelled.
+    Cancelled,
+}
+
+impl From<DiscImportTitleState> for OpticalImportTitleStateValue {
+    fn from(value: DiscImportTitleState) -> Self {
+        match value {
+            DiscImportTitleState::Pending => Self::Pending,
+            DiscImportTitleState::Running => Self::Running,
+            DiscImportTitleState::Placed => Self::Placed,
+            DiscImportTitleState::Held => Self::Held,
+            DiscImportTitleState::Failed => Self::Failed,
+            DiscImportTitleState::Cancelled => Self::Cancelled,
+        }
+    }
+}
+
+/// One title chosen from a read disc. Each is copied and placed on its own.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalImportTitle")]
+pub struct OpticalImportTitlePayload {
+    /// The disc title, as `opticalDiscTitles` names it.
+    disc_title_id: ID,
+    /// The episodes it holds; empty for a film.
+    episode_ids: Vec<ID>,
+    /// How far it has come.
+    state: OpticalImportTitleStateValue,
+    /// Why it is held or failed, as a reason code; null otherwise.
+    reason_code: Option<String>,
+    /// When it last changed.
+    updated_at: DateTime<Utc>,
+}
+
+impl From<DiscImportTitle> for OpticalImportTitlePayload {
+    fn from(title: DiscImportTitle) -> Self {
+        Self {
+            disc_title_id: ID(title.disc_title_id),
+            episode_ids: title.episode_ids.into_iter().map(ID).collect(),
+            state: title.state.into(),
+            reason_code: title.reason_code,
+            updated_at: title.updated_at,
         }
     }
 }
