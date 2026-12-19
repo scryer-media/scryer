@@ -233,7 +233,6 @@ These changes are relative to v0.23.3 and cover `scryer-v0.23.3..0c7a054b3`.
 
 ## API changes
 
-- `UiThemeValue.PRIDE` is removed.
 - `reassignEpisodeFile` no longer promotes an additional file; `promotedFileIds` is always empty.
 - Searches and grabs that name no quality profile key reach every enabled profile of the title. Mutations that take a profile key refuse a key the title or library does not have (`PROFILE_SLOTS_INVALID_KEY`, `PROFILE_SLOTS_UNKNOWN_KEY`, `PROFILE_SLOTS_KEY_MISMATCH`).
 - `submitMediaIssue` from a user with Manage Titles with `RECYCLE_AND_SEARCH` must carry `previewFingerprint` from `mediaFileBadRecyclePreview`, or is refused with `MEDIA_RECYCLE_CONFIRMATION_REQUIRED`.
