@@ -83,6 +83,7 @@ mod nab_api;
 mod oauth_routes;
 mod oidc_routes;
 mod optical_key_file_routes;
+mod optical_preview_routes;
 mod rate_limit;
 mod runtime_health;
 mod settings_bootstrap;
@@ -2955,6 +2956,24 @@ async fn bootstrap_application(
         get(transcode_comparison_routes::transcode_comparison_file_handler)
             .with_state(auth_state.clone()),
     );
+    // An import's menu pictures and preview files, mounted beside it for the
+    // same reason: a preview clip is played with byte ranges.
+    compressed_router = compressed_router
+        .route(
+            optical_preview_routes::OPTICAL_MENU_PAGE_PICTURE_PATH,
+            get(optical_preview_routes::optical_menu_page_picture_handler)
+                .with_state(auth_state.clone()),
+        )
+        .route(
+            optical_preview_routes::OPTICAL_MENU_BUTTON_PICTURE_PATH,
+            get(optical_preview_routes::optical_menu_button_picture_handler)
+                .with_state(auth_state.clone()),
+        )
+        .route(
+            optical_preview_routes::OPTICAL_PREVIEW_FILE_PATH,
+            get(optical_preview_routes::optical_preview_file_handler)
+                .with_state(auth_state.clone()),
+        );
 
     // Mounted after the rate-limit and compression layers on purpose: a scraper on a fixed
     // interval must not be throttled, and the route does its own API-key check.

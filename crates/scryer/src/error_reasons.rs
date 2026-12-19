@@ -49,6 +49,19 @@ pub const HTTP_OPTICAL_KEY_FILE_PERMISSION_DENIED: &str = "HTTP_OPTICAL_KEY_FILE
 /// A disc key file could not be kept for a reason other than a refusal.
 pub const HTTP_OPTICAL_KEY_FILE_FAILED: &str = "HTTP_OPTICAL_KEY_FILE_FAILED";
 
+/// An import's menu pictures and preview files need a signed-in, fully authenticated session or an API key.
+pub const HTTP_OPTICAL_PREVIEW_AUTHENTICATION_REQUIRED: &str =
+    "HTTP_OPTICAL_PREVIEW_AUTHENTICATION_REQUIRED";
+
+/// An import's menu pictures and preview files need access to the import.
+pub const HTTP_OPTICAL_PREVIEW_PERMISSION_DENIED: &str = "HTTP_OPTICAL_PREVIEW_PERMISSION_DENIED";
+
+/// The route names no picture or preview file: a page, button, state or file number it does not read.
+pub const HTTP_OPTICAL_PREVIEW_NOT_FOUND: &str = "HTTP_OPTICAL_PREVIEW_NOT_FOUND";
+
+/// A menu picture or preview file could not be served for a reason other than a refusal.
+pub const HTTP_OPTICAL_PREVIEW_FAILED: &str = "HTTP_OPTICAL_PREVIEW_FAILED";
+
 /// Duplicate API explorer access mode
 pub const HTTP_API_EXPLORER_MODE_DUPLICATE: &str = "HTTP_API_EXPLORER_MODE_DUPLICATE";
 
@@ -176,6 +189,10 @@ const ALL: &[&str] = &[
     HTTP_OPTICAL_KEY_FILE_AUTHENTICATION_REQUIRED,
     HTTP_OPTICAL_KEY_FILE_PERMISSION_DENIED,
     HTTP_OPTICAL_KEY_FILE_FAILED,
+    HTTP_OPTICAL_PREVIEW_AUTHENTICATION_REQUIRED,
+    HTTP_OPTICAL_PREVIEW_PERMISSION_DENIED,
+    HTTP_OPTICAL_PREVIEW_NOT_FOUND,
+    HTTP_OPTICAL_PREVIEW_FAILED,
     HTTP_API_EXPLORER_MODE_DUPLICATE,
     HTTP_API_EXPLORER_MODE_INVALID,
     HTTP_BACKUP_FILENAME_INVALID,
