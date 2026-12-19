@@ -267,15 +267,18 @@ export function opticalImportCanCancel(row: Pick<OpticalImport, "state">) {
 export function opticalImportAwaitsStart(
   row: Pick<OpticalImport, "state" | "readPhase" | "titleId">,
 ): boolean {
-  return row.state === "OPEN" && row.readPhase === "NONE" && row.titleId === null;
+  return (
+    row.state === "OPEN" && row.readPhase === "NONE" && row.titleId === null
+  );
 }
 
 /**
  * The title a disc's read starts for once it is inspected: a film's own. Any
  * other title only opens the import, since its episodes are mapped first.
  */
-export function opticalStartsReadFor(
-  title: { id: string; facet: string },
-): string | null {
+export function opticalStartsReadFor(title: {
+  id: string;
+  facet: string;
+}): string | null {
   return title.facet === "MOVIE" ? title.id : null;
 }

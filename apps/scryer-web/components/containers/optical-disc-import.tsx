@@ -48,7 +48,10 @@ export type OpticalImportTarget = { id: string; facet: string };
  */
 export function useOpticalImportForTitle(): {
   inspecting: string | null;
-  inspect: (drive: Pick<OpticalDrive, "id">, target: OpticalImportTarget) => Promise<void>;
+  inspect: (
+    drive: Pick<OpticalDrive, "id">,
+    target: OpticalImportTarget,
+  ) => Promise<void>;
   dialog: ReactNode;
 } {
   const t = useTranslate();

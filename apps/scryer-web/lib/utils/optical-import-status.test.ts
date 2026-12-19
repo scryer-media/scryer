@@ -293,7 +293,11 @@ test("a drive imports a ready disc, and opens or cancels its open import", () =>
 });
 
 test("only an inspected import without a title waits for its read to start", () => {
-  const row = { state: "OPEN" as const, readPhase: "NONE" as const, titleId: null };
+  const row = {
+    state: "OPEN" as const,
+    readPhase: "NONE" as const,
+    titleId: null,
+  };
   assert.equal(opticalImportAwaitsStart(row), true);
   assert.equal(opticalImportAwaitsStart({ ...row, titleId: "t1" }), false);
   assert.equal(

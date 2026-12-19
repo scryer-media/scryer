@@ -46,10 +46,7 @@ test("a key file is refused before upload as the server would refuse it", () => 
     opticalKeyFileRefusal({ ...ok, size: OPTICAL_KEY_FILE_MAX_BYTES + 1 }, 0),
     "OPTICAL_KEY_FILE_TOO_LARGE",
   );
-  assert.equal(
-    opticalKeyFileRefusal(ok, OPTICAL_KEY_FILE_MAX_COUNT - 1),
-    null,
-  );
+  assert.equal(opticalKeyFileRefusal(ok, OPTICAL_KEY_FILE_MAX_COUNT - 1), null);
   assert.equal(
     opticalKeyFileRefusal(ok, OPTICAL_KEY_FILE_MAX_COUNT),
     "OPTICAL_KEY_FILE_LIMIT",
