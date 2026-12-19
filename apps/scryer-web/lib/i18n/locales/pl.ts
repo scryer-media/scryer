@@ -17107,6 +17107,10 @@ const pl: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound": "Menu płyty nie ma takiego obrazu.",
   "optical.refusal.previewNotFound": "Import nie ma takiego podglądu.",
   "optical.refusal.previewTimedOut": "Podgląd nie został utworzony na czas.",
+  "optical.refusal.previewTicketInvalid":
+    "Tego klipu nie można już otworzyć. Otwórz go ponownie.",
+  "optical.refusal.previewTicketExpired":
+    "Dostęp do tego klipu wygasł. Otwórz go ponownie.",
   "optical.refusal.menuTimedOut": "Nie udało się narysować menu na czas.",
   "optical.drive.import": "Importuj",
   "optical.drive.viewImport": "Pokaż import",

@@ -18,6 +18,7 @@ use crate::optical_imports::{
 };
 use crate::optical_menus::{
     OpticalDiscMenuPayload, OpticalPreviewPayload, OpticalPreviewRequestInput,
+    OpticalPreviewTicketPayload,
 };
 
 /// The caller as a viewer of optical imports, read once for the request and
@@ -791,6 +792,36 @@ impl OpticalMutations {
         app.request_optical_title_preview(&actor, import_id.as_str(), request.into())
             .await
             .map(|preview| OpticalPreviewPayload::new(import_id.as_str(), preview))
+            .map_err(to_gql_error)
+    }
+
+    /// A short-lived ticket that opens file `index` of the ready preview
+    /// `number` of an import, for a player that cannot send the session:
+    /// the file's route takes it as its `ticket` query parameter, for every
+    /// range asked until `expiresAt`. It opens that file only, and goes once
+    /// the import's previews end. Visible to whoever may see the import;
+    /// refused with `OPTICAL_PREVIEW_NOT_FOUND` for a file the import does
+    /// not keep.
+    async fn request_optical_preview_ticket(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The optical import.")] import_id: ID,
+        #[graphql(desc = "The preview's number, as `opticalPreviews` gives it.")] number: i32,
+        #[graphql(desc = "The file's index in the preview's `files`.")] index: i32,
+    ) -> GqlResult<OpticalPreviewTicketPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let (Ok(number), Ok(index)) = (u32::try_from(number), u32::try_from(index)) else {
+            return Err(to_gql_error(
+                scryer_application::AppError::not_found_reason(
+                    scryer_application::optical::refusal::PREVIEW_NOT_FOUND,
+                    "The import has no such preview.".to_string(),
+                ),
+            ));
+        };
+        app.issue_optical_preview_ticket(&actor, import_id.as_str(), number, index)
+            .await
+            .map(Into::into)
             .map_err(to_gql_error)
     }
 

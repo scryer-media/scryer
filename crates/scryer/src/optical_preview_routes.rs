@@ -9,13 +9,15 @@
 //!   finished preview, with byte ranges so a player can seek a clip.
 //!
 //! Each needs a full session that may see the import; the application
-//! checks that, and its refusals travel as `{error, reason}`.
+//! checks that, and its refusals travel as `{error, reason}`. A preview file
+//! also opens with `?ticket=`, a ticket `requestOpticalPreviewTicket` gave
+//! for that one file, since a `<video>` element sends no session.
 
 use std::net::SocketAddr;
 
 use axum::Json;
 use axum::body::Body;
-use axum::extract::{ConnectInfo, Path as AxumPath, State};
+use axum::extract::{ConnectInfo, Path as AxumPath, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use scryer_application::disk::{Disk, Open};
@@ -162,28 +164,67 @@ async fn menu_picture(
     }
 }
 
+/// A preview file's query: the ticket a player that sends no session opens
+/// it with.
+#[derive(serde::Deserialize)]
+pub(crate) struct PreviewFileQuery {
+    ticket: Option<String>,
+}
+
 pub(crate) async fn optical_preview_file_handler(
     State(state): State<AuthState>,
     headers: HeaderMap,
     ConnectInfo(remote_addr): ConnectInfo<SocketAddr>,
     AxumPath((id, number, index)): AxumPath<(String, String, String)>,
+    Query(query): Query<PreviewFileQuery>,
 ) -> Response {
-    let actor = match full_actor(&state, &headers, remote_addr).await {
-        Ok(actor) => actor,
-        Err(response) => return response,
-    };
-    let (Ok(number), Ok(index)) = (number.parse::<u32>(), index.parse::<u32>()) else {
-        return not_found();
-    };
-    let file = match state
-        .app
-        .optical_preview_file(&actor.user, &id, number, index)
-        .await
-    {
-        Ok(file) => file,
-        Err(error) => return refused(error),
+    let file = match query.ticket {
+        Some(ticket) => {
+            let (Ok(number), Ok(index)) = (number.parse::<u32>(), index.parse::<u32>()) else {
+                return not_found();
+            };
+            match state
+                .app
+                .optical_preview_file_by_ticket(&ticket, &id, number, index)
+                .await
+            {
+                Ok(file) => file,
+                Err(error) => return ticket_refused(error),
+            }
+        }
+        None => {
+            let actor = match full_actor(&state, &headers, remote_addr).await {
+                Ok(actor) => actor,
+                Err(response) => return response,
+            };
+            let (Ok(number), Ok(index)) = (number.parse::<u32>(), index.parse::<u32>()) else {
+                return not_found();
+            };
+            match state
+                .app
+                .optical_preview_file(&actor.user, &id, number, index)
+                .await
+            {
+                Ok(file) => file,
+                Err(error) => return refused(error),
+            }
+        }
     };
     serve_preview_file(&id, file, &headers).await
+}
+
+/// A ticket that opens nothing here is refused as forbidden with its code;
+/// other refusals travel as a session's do.
+fn ticket_refused(error: AppError) -> Response {
+    use scryer_application::optical::refusal::{PREVIEW_TICKET_EXPIRED, PREVIEW_TICKET_INVALID};
+    match error {
+        AppError::ValidationRefused {
+            message, reason, ..
+        } if matches!(reason, PREVIEW_TICKET_INVALID | PREVIEW_TICKET_EXPIRED) => {
+            refusal(StatusCode::FORBIDDEN, reason, message)
+        }
+        error => refused(error),
+    }
 }
 
 /// Streams a preview file the application named, whole or by the range asked.
@@ -519,6 +560,32 @@ mod tests {
         let button = "/api/optical/imports/missing/menu/0/buttons/2/normal";
         let file = "/api/optical/imports/missing/previews/1/0";
         for uri in [picture, button, file] {
+            assert_eq!(
+                send(None, uri).await,
+                (
+                    StatusCode::UNAUTHORIZED,
+                    HTTP_OPTICAL_PREVIEW_AUTHENTICATION_REQUIRED.to_owned()
+                ),
+                "{uri}"
+            );
+        }
+        // A ticket stands in for the session on a preview file only: one
+        // Scryer does not hold is refused with its code, with no session.
+        assert_eq!(
+            send(
+                None,
+                "/api/optical/imports/missing/previews/1/0?ticket=made-up"
+            )
+            .await,
+            (
+                StatusCode::FORBIDDEN,
+                scryer_application::optical::refusal::PREVIEW_TICKET_INVALID.to_owned()
+            )
+        );
+        for uri in [
+            "/api/optical/imports/missing/menu/0/selected?ticket=made-up",
+            "/api/optical/imports/missing/menu/0/buttons/2/normal?ticket=made-up",
+        ] {
             assert_eq!(
                 send(None, uri).await,
                 (

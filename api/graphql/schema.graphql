@@ -26205,6 +26205,29 @@ type MutationRoot {
 		request: OpticalPreviewRequestInput!
 	): OpticalPreview!
 	"""
+	A short-lived ticket that opens file `index` of the ready preview
+	`number` of an import, for a player that cannot send the session:
+	the file's route takes it as its `ticket` query parameter, for every
+	range asked until `expiresAt`. It opens that file only, and goes once
+	the import's previews end. Visible to whoever may see the import;
+	refused with `OPTICAL_PREVIEW_NOT_FOUND` for a file the import does
+	not keep.
+	"""
+	requestOpticalPreviewTicket(
+		"""
+		The optical import.
+		"""
+		importId: ID!,
+		"""
+		The preview's number, as `opticalPreviews` gives it.
+		"""
+		number: Int!,
+		"""
+		The file's index in the preview's `files`.
+		"""
+		index: Int!
+	): OpticalPreviewTicket!
+	"""
 	Open a drive's tray and return true once the worker says it opened.
 	While an import is open on the drive only its owner or an
 	administrator may, and no one while the disc is inspected or read
@@ -28076,6 +28099,21 @@ enum OpticalPreviewState {
 	It ended without them; `reasonCode` says why.
 	"""
 	FAILED
+}
+
+"""
+A ticket that opens one preview file for a player that cannot send the
+session, until it lapses.
+"""
+type OpticalPreviewTicket {
+	"""
+	The ticket, sent as the file route's `ticket` query parameter.
+	"""
+	ticket: String!
+	"""
+	When it lapses; a new one is asked for then.
+	"""
+	expiresAt: DateTime!
 }
 
 """

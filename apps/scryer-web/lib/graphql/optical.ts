@@ -330,6 +330,13 @@ export const requestOpticalPreviewMutation = `mutation RequestOpticalPreview($im
   requestOpticalPreview(importId: $importId, request: $request) { ${opticalPreviewFields} }
 }`;
 
+/** A short-lived ticket a `<video>` element opens one preview file with. */
+export type OpticalPreviewTicket = { ticket: string; expiresAt: string };
+
+export const requestOpticalPreviewTicketMutation = `mutation RequestOpticalPreviewTicket($importId: ID!, $number: Int!, $index: Int!) {
+  requestOpticalPreviewTicket(importId: $importId, number: $number, index: $index) { ticket expiresAt }
+}`;
+
 /** How far one chosen title of a read disc has come. */
 export type OpticalImportTitleState =
   "PENDING" | "RUNNING" | "PLACED" | "HELD" | "FAILED" | "CANCELLED";

@@ -17060,6 +17060,10 @@ const nl: LocaleDictionary = {
     "Het schijfmenu heeft zo’n afbeelding niet.",
   "optical.refusal.previewNotFound": "De import heeft zo’n voorbeeld niet.",
   "optical.refusal.previewTimedOut": "Het voorbeeld is niet op tijd gemaakt.",
+  "optical.refusal.previewTicketInvalid":
+    "Deze clip kan niet meer worden geopend. Open hem opnieuw.",
+  "optical.refusal.previewTicketExpired":
+    "De toegang tot deze clip is verlopen. Open hem opnieuw.",
   "optical.refusal.menuTimedOut": "Het menu kon niet op tijd worden getekend.",
   "optical.drive.import": "Importeren",
   "optical.drive.viewImport": "Import bekijken",

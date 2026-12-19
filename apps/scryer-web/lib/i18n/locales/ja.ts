@@ -16977,6 +16977,10 @@ const ja: LocaleDictionary = {
     "このインポートにそのプレビューはありません。",
   "optical.refusal.previewTimedOut":
     "プレビューが時間内に作成されませんでした。",
+  "optical.refusal.previewTicketInvalid":
+    "このクリップは開けなくなりました。もう一度開いてください。",
+  "optical.refusal.previewTicketExpired":
+    "このクリップへのアクセスの有効期限が切れました。もう一度開いてください。",
   "optical.refusal.menuTimedOut": "メニューを時間内に描画できませんでした。",
   "optical.drive.import": "インポート",
   "optical.drive.viewImport": "インポートを表示",

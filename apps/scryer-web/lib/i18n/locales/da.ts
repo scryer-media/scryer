@@ -16966,6 +16966,10 @@ const da: LocaleDictionary = {
   "optical.refusal.previewNotFound": "Importen har ikke den forhåndsvisning.",
   "optical.refusal.previewTimedOut":
     "Forhåndsvisningen blev ikke lavet i tide.",
+  "optical.refusal.previewTicketInvalid":
+    "Dette klip kan ikke længere åbnes. Åbn det igen.",
+  "optical.refusal.previewTicketExpired":
+    "Adgangen til dette klip er udløbet. Åbn det igen.",
   "optical.refusal.menuTimedOut": "Menuen kunne ikke tegnes i tide.",
   "optical.drive.import": "Importér",
   "optical.drive.viewImport": "Vis import",

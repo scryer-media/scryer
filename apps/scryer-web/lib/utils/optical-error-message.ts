@@ -71,6 +71,8 @@ export const OPTICAL_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   OPTICAL_PREVIEW_NOT_FOUND: "optical.refusal.previewNotFound",
   OPTICAL_PREVIEW_TIMED_OUT: "optical.refusal.previewTimedOut",
   OPTICAL_MENU_TIMED_OUT: "optical.refusal.menuTimedOut",
+  OPTICAL_PREVIEW_TICKET_INVALID: "optical.refusal.previewTicketInvalid",
+  OPTICAL_PREVIEW_TICKET_EXPIRED: "optical.refusal.previewTicketExpired",
   // Previews and menus are refused while the host turned transcoding off.
   TRANSCODE_DISABLED_BY_ENVIRONMENT:
     "transcoding.refusal.disabledByEnvironment",

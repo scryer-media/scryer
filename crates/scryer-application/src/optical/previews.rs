@@ -382,6 +382,8 @@ pub struct OpticalPreviews {
     pub(crate) navigation: ImportIndexes<super::menu::OpticalMenuStatus>,
     /// Each import's kept previews, as `previews.json` holds them.
     kept: ImportIndexes<std::sync::Arc<KeptPreviews>>,
+    /// Tickets a player fetches one preview file with.
+    pub(crate) tickets: super::preview_tickets::PreviewTickets,
 }
 
 impl OpticalPreviews {
@@ -615,6 +617,30 @@ fn write_kept_blocking(
         Err(_) => state.kept.forget(id),
     }
     written
+}
+
+/// Keep the finished preview `number` of `request` with files of `files`
+/// bytes, as a worker's last file leaves it.
+#[cfg(test)]
+pub(crate) fn keep_finished_for_tests(
+    state: &OpticalPreviews,
+    scratch: &Path,
+    id: &str,
+    number: u32,
+    request: OpticalPreviewRequest,
+    files: Vec<u64>,
+) {
+    keep_finished_blocking(
+        state,
+        scratch,
+        id,
+        KeptPreview {
+            number,
+            request,
+            files,
+        },
+    )
+    .unwrap();
 }
 
 /// Keep a finished preview, dropping an earlier one of the same request
@@ -1505,6 +1531,7 @@ impl AppUseCase {
         state.menus.forget(id);
         state.navigation.forget(id);
         state.kept.forget(id);
+        state.tickets.forget(id);
     }
 
     /// End every open preview of the import `id` with `reason`, as its
@@ -1512,6 +1539,8 @@ impl AppUseCase {
     /// its uploads left is removed by name.
     pub(crate) async fn end_optical_previews_of(&self, id: &str, reason: &str) {
         let state = self.optical_previews_state();
+        // Its files are no longer served by ticket.
+        state.tickets.forget(id);
         let jobs: Vec<String> = state
             .lock()
             .iter()
@@ -1857,8 +1886,19 @@ impl AppUseCase {
         index: u32,
     ) -> AppResult<OpticalPreviewFile> {
         let row = self.optical_import(actor, import_id).await?;
+        self.kept_optical_preview_file(row.id, number, index).await
+    }
+
+    /// File `index` of the kept preview `number` of the import `id`, with
+    /// no check of who asks.
+    pub(crate) async fn kept_optical_preview_file(
+        &self,
+        id: String,
+        number: u32,
+        index: u32,
+    ) -> AppResult<OpticalPreviewFile> {
         let scratch = self.optical_preview_scratch()?;
-        let (id, state) = (row.id, self.optical_previews_state());
+        let state = self.optical_previews_state();
         tokio::task::spawn_blocking(move || {
             let kept = read_kept_blocking(&state, &scratch, &id)?;
             let preview = kept

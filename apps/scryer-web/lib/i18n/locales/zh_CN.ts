@@ -15258,6 +15258,8 @@ const zh_CN: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound": "光盘菜单没有这张图片。",
   "optical.refusal.previewNotFound": "此导入没有这个预览。",
   "optical.refusal.previewTimedOut": "预览未能及时生成。",
+  "optical.refusal.previewTicketInvalid": "此片段已无法打开。请重新打开。",
+  "optical.refusal.previewTicketExpired": "此片段的访问已过期。请重新打开。",
   "optical.refusal.menuTimedOut": "未能及时绘制菜单。",
   "optical.drive.import": "导入",
   "optical.drive.viewImport": "查看导入",

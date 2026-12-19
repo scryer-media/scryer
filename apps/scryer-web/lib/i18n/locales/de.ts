@@ -17215,6 +17215,10 @@ const de: LocaleDictionary = {
   "optical.refusal.previewNotFound": "Der Import hat keine solche Vorschau.",
   "optical.refusal.previewTimedOut":
     "Die Vorschau wurde nicht rechtzeitig erstellt.",
+  "optical.refusal.previewTicketInvalid":
+    "Dieser Clip kann nicht mehr geöffnet werden. Öffnen Sie ihn erneut.",
+  "optical.refusal.previewTicketExpired":
+    "Der Zugriff auf diesen Clip ist abgelaufen. Öffnen Sie ihn erneut.",
   "optical.refusal.menuTimedOut":
     "Das Menü konnte nicht rechtzeitig gezeichnet werden.",
   "optical.drive.import": "Importieren",

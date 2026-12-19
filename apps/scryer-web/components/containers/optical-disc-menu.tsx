@@ -4,9 +4,11 @@ import { useTranslate } from "@/lib/context/translate-context";
 import {
   type OpticalPreview,
   type OpticalPreviewRequestInput,
+  type OpticalPreviewTicket,
   opticalDiscMenuQuery,
   opticalPreviewsQuery,
   requestOpticalPreviewMutation,
+  requestOpticalPreviewTicketMutation,
 } from "@/lib/graphql/optical";
 import { useBackoffPoller } from "@/lib/hooks/use-backoff-poller";
 import {
@@ -131,6 +133,14 @@ export type OpticalPreviews = {
    * asked for again, once.
    */
   backgroundGone: (page: MenuPage) => void;
+  /**
+   * A short-lived ticket for file `index` of the ready preview `number`, so
+   * a player can stream it; the refusal's code when it is refused.
+   */
+  ticket: (
+    number: number,
+    index: number,
+  ) => Promise<OpticalPreviewTicket | { reason: string | null }>;
 };
 
 /**
@@ -263,6 +273,28 @@ export function useOpticalPreviews(
     [target, backgroundPath, request],
   );
 
+  const ticket = useCallback(
+    async (
+      number: number,
+      index: number,
+    ): Promise<OpticalPreviewTicket | { reason: string | null }> => {
+      if (!target) return { reason: null };
+      const { data, error } = await client
+        .mutation<{
+          requestOpticalPreviewTicket?: OpticalPreviewTicket | null;
+        }>(requestOpticalPreviewTicketMutation, {
+          importId: target,
+          number,
+          index,
+        })
+        .toPromise();
+      const issued = data?.requestOpticalPreviewTicket;
+      if (error || !issued) return { reason: opticalRefusalReason(error) };
+      return issued;
+    },
+    [client, target],
+  );
+
   return useMemo(
     () => ({
       previews,
@@ -271,6 +303,7 @@ export function useOpticalPreviews(
       backgroundPath,
       requestBackground,
       backgroundGone,
+      ticket,
     }),
     [
       previews,
@@ -279,6 +312,7 @@ export function useOpticalPreviews(
       backgroundPath,
       requestBackground,
       backgroundGone,
+      ticket,
     ],
   );
 }

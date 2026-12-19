@@ -17309,6 +17309,10 @@ const ro: LocaleDictionary = {
     "Importul nu are o astfel de previzualizare.",
   "optical.refusal.previewTimedOut":
     "Previzualizarea nu a fost făcută la timp.",
+  "optical.refusal.previewTicketInvalid":
+    "Acest clip nu mai poate fi deschis. Deschideți-l din nou.",
+  "optical.refusal.previewTicketExpired":
+    "Accesul la acest clip a expirat. Deschideți-l din nou.",
   "optical.refusal.menuTimedOut": "Meniul nu a putut fi desenat la timp.",
   "optical.drive.import": "Importă",
   "optical.drive.viewImport": "Vezi importul",

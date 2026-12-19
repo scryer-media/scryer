@@ -16935,6 +16935,10 @@ const fi: LocaleDictionary = {
     "Levyn valikossa ei ole tällaista kuvaa.",
   "optical.refusal.previewNotFound": "Tuonnilla ei ole tällaista esikatselua.",
   "optical.refusal.previewTimedOut": "Esikatselua ei saatu tehtyä ajoissa.",
+  "optical.refusal.previewTicketInvalid":
+    "Tätä leikettä ei voi enää avata. Avaa se uudelleen.",
+  "optical.refusal.previewTicketExpired":
+    "Pääsy tähän leikkeeseen on vanhentunut. Avaa se uudelleen.",
   "optical.refusal.menuTimedOut": "Valikkoa ei saatu piirrettyä ajoissa.",
   "optical.drive.import": "Tuo",
   "optical.drive.viewImport": "Näytä tuonti",

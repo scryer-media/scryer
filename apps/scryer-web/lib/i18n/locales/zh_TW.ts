@@ -15300,6 +15300,8 @@ const zh_TW: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound": "光碟選單沒有這張圖片。",
   "optical.refusal.previewNotFound": "此匯入沒有這個預覽。",
   "optical.refusal.previewTimedOut": "預覽未能及時產生。",
+  "optical.refusal.previewTicketInvalid": "此片段已無法開啟。請重新開啟。",
+  "optical.refusal.previewTicketExpired": "此片段的存取權已過期。請重新開啟。",
   "optical.refusal.menuTimedOut": "未能及時繪製選單。",
   "optical.drive.import": "匯入",
   "optical.drive.viewImport": "檢視匯入",

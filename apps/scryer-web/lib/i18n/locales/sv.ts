@@ -17013,6 +17013,10 @@ const sv: LocaleDictionary = {
   "optical.refusal.previewNotFound":
     "Importen har ingen sådan förhandsvisning.",
   "optical.refusal.previewTimedOut": "Förhandsvisningen gjordes inte i tid.",
+  "optical.refusal.previewTicketInvalid":
+    "Det här klippet kan inte längre öppnas. Öppna det igen.",
+  "optical.refusal.previewTicketExpired":
+    "Åtkomsten till det här klippet har gått ut. Öppna det igen.",
   "optical.refusal.menuTimedOut": "Menyn kunde inte ritas i tid.",
   "optical.drive.import": "Importera",
   "optical.drive.viewImport": "Visa import",

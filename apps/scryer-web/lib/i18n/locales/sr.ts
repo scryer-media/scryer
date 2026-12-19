@@ -16979,6 +16979,10 @@ const sr: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound": "Мени диска нема такву слику.",
   "optical.refusal.previewNotFound": "Увоз нема такав преглед.",
   "optical.refusal.previewTimedOut": "Преглед није направљен на време.",
+  "optical.refusal.previewTicketInvalid":
+    "Овај исечак више не може да се отвори. Отворите га поново.",
+  "optical.refusal.previewTicketExpired":
+    "Приступ овом исечку је истекао. Отворите га поново.",
   "optical.refusal.menuTimedOut": "Мени није могао да се исцрта на време.",
   "optical.drive.import": "Увези",
   "optical.drive.viewImport": "Прикажи увоз",

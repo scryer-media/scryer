@@ -17338,6 +17338,10 @@ const fr: LocaleDictionary = {
     "Le menu du disque n’a pas cette image.",
   "optical.refusal.previewNotFound": "L’import n’a pas cet aperçu.",
   "optical.refusal.previewTimedOut": "L’aperçu n’a pas été créé à temps.",
+  "optical.refusal.previewTicketInvalid":
+    "Cet extrait ne peut plus être ouvert. Ouvrez-le à nouveau.",
+  "optical.refusal.previewTicketExpired":
+    "L'accès à cet extrait a expiré. Ouvrez-le à nouveau.",
   "optical.refusal.menuTimedOut": "Le menu n’a pas pu être dessiné à temps.",
   "optical.drive.import": "Importer",
   "optical.drive.viewImport": "Voir l'importation",

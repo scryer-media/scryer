@@ -16708,6 +16708,10 @@ const tr: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound": "Disk menüsünde böyle bir resim yok.",
   "optical.refusal.previewNotFound": "İçe aktarmanın böyle bir önizlemesi yok.",
   "optical.refusal.previewTimedOut": "Önizleme zamanında yapılamadı.",
+  "optical.refusal.previewTicketInvalid":
+    "Bu klip artık açılamıyor. Yeniden açın.",
+  "optical.refusal.previewTicketExpired":
+    "Bu klibe erişimin süresi doldu. Yeniden açın.",
   "optical.refusal.menuTimedOut": "Menü zamanında çizilemedi.",
   "optical.drive.import": "İçe aktar",
   "optical.drive.viewImport": "İçe aktarmayı görüntüle",

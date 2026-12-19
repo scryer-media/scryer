@@ -16566,6 +16566,10 @@ const ko: LocaleDictionary = {
   "optical.refusal.previewNotFound": "가져오기에 해당 미리 보기가 없습니다.",
   "optical.refusal.previewTimedOut":
     "미리 보기가 제시간에 만들어지지 않았습니다.",
+  "optical.refusal.previewTicketInvalid":
+    "이 클립을 더 이상 열 수 없습니다. 다시 여세요.",
+  "optical.refusal.previewTicketExpired":
+    "이 클립에 대한 접근이 만료되었습니다. 다시 여세요.",
   "optical.refusal.menuTimedOut": "메뉴를 제시간에 그리지 못했습니다.",
   "optical.drive.import": "가져오기",
   "optical.drive.viewImport": "가져오기 보기",

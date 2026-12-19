@@ -127,6 +127,10 @@ pub const PREVIEW_NOT_FOUND: &str = "OPTICAL_PREVIEW_NOT_FOUND";
 pub const PREVIEW_TIMED_OUT: &str = "OPTICAL_PREVIEW_TIMED_OUT";
 /// The menu was not drawn by its deadline.
 pub const MENU_TIMED_OUT: &str = "OPTICAL_MENU_TIMED_OUT";
+/// A preview file ticket Scryer does not hold, or one for another file.
+pub const PREVIEW_TICKET_INVALID: &str = "OPTICAL_PREVIEW_TICKET_INVALID";
+/// A preview file ticket that lapsed: ask for a new one.
+pub const PREVIEW_TICKET_EXPIRED: &str = "OPTICAL_PREVIEW_TICKET_EXPIRED";
 
 /// The fact naming the disc titles a code is about.
 pub const TITLE_IDS_FACT: &str = "titleIds";
@@ -192,6 +196,8 @@ pub const ALL: &[&str] = &[
     PREVIEW_NOT_FOUND,
     PREVIEW_TIMED_OUT,
     MENU_TIMED_OUT,
+    PREVIEW_TICKET_INVALID,
+    PREVIEW_TICKET_EXPIRED,
 ];
 
 /// A successful pass has no refusal. A transport failure alone does not

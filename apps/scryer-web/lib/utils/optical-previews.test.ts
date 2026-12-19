@@ -11,7 +11,9 @@ import {
   previewCanRemake,
   previewRequestsBlocked,
   opticalFilePath,
+  opticalTicketUrl,
   previewsPending,
+  ticketLapsed,
   titlePreview,
 } from "./optical-previews.ts";
 
@@ -162,4 +164,26 @@ test("a preview that passed its deadline can be made again", () => {
     }),
     true,
   );
+});
+
+test("a ticket is the only thing a preview file's URL carries", () => {
+  assert.equal(
+    opticalTicketUrl("/api/optical/imports/a/previews/3/0", "AbC-_9"),
+    "/api/optical/imports/a/previews/3/0?ticket=AbC-_9",
+  );
+  assert.equal(
+    opticalTicketUrl(
+      "/api/optical/imports/a/previews/3/0",
+      "a+b/c=",
+      "/scryer/",
+    ),
+    "/scryer/api/optical/imports/a/previews/3/0?ticket=a%2Bb%2Fc%3D",
+  );
+});
+
+test("a ticket has lapsed from its expiry on, and when its expiry is unreadable", () => {
+  const expiresAt = Date.parse("2026-12-19T15:05:00Z");
+  assert.equal(ticketLapsed(expiresAt, expiresAt - 1), false);
+  assert.equal(ticketLapsed(expiresAt, expiresAt), true);
+  assert.equal(ticketLapsed(Number.NaN, 0), true);
 });

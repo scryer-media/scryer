@@ -17355,6 +17355,10 @@ const el: LocaleDictionary = {
     "Η εισαγωγή δεν έχει τέτοια προεπισκόπηση.",
   "optical.refusal.previewTimedOut":
     "Η προεπισκόπηση δεν δημιουργήθηκε εγκαίρως.",
+  "optical.refusal.previewTicketInvalid":
+    "Αυτό το απόσπασμα δεν μπορεί πλέον να ανοίξει. Ανοίξτε το ξανά.",
+  "optical.refusal.previewTicketExpired":
+    "Η πρόσβαση σε αυτό το απόσπασμα έληξε. Ανοίξτε το ξανά.",
   "optical.refusal.menuTimedOut":
     "Δεν ήταν δυνατή η σχεδίαση του μενού εγκαίρως.",
   "optical.drive.import": "Εισαγωγή",

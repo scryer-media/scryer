@@ -17139,6 +17139,10 @@ const ru: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound": "В меню диска нет такого изображения.",
   "optical.refusal.previewNotFound": "У импорта нет такого предпросмотра.",
   "optical.refusal.previewTimedOut": "Предпросмотр не был создан вовремя.",
+  "optical.refusal.previewTicketInvalid":
+    "Этот фрагмент больше нельзя открыть. Откройте его снова.",
+  "optical.refusal.previewTicketExpired":
+    "Доступ к этому фрагменту истёк. Откройте его снова.",
   "optical.refusal.menuTimedOut": "Не удалось вовремя отрисовать меню.",
   "optical.drive.import": "Импортировать",
   "optical.drive.viewImport": "Открыть импорт",

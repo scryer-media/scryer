@@ -16993,6 +16993,10 @@ const nb: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound": "Diskmenyen har ikke det bildet.",
   "optical.refusal.previewNotFound": "Importen har ikke den forhåndsvisningen.",
   "optical.refusal.previewTimedOut": "Forhåndsvisningen ble ikke laget i tide.",
+  "optical.refusal.previewTicketInvalid":
+    "Dette klippet kan ikke lenger åpnes. Åpne det på nytt.",
+  "optical.refusal.previewTicketExpired":
+    "Tilgangen til dette klippet er utløpt. Åpne det på nytt.",
   "optical.refusal.menuTimedOut": "Menyen kunne ikke tegnes i tide.",
   "optical.drive.import": "Importer",
   "optical.drive.viewImport": "Vis import",

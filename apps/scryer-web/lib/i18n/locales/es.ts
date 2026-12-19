@@ -17265,6 +17265,10 @@ const es: LocaleDictionary = {
   "optical.refusal.previewNotFound":
     "La importación no tiene esa vista previa.",
   "optical.refusal.previewTimedOut": "La vista previa no se generó a tiempo.",
+  "optical.refusal.previewTicketInvalid":
+    "Este clip ya no se puede abrir. Vuelva a abrirlo.",
+  "optical.refusal.previewTicketExpired":
+    "El acceso a este clip ha caducado. Vuelva a abrirlo.",
   "optical.refusal.menuTimedOut": "No se pudo dibujar el menú a tiempo.",
   "optical.drive.import": "Importar",
   "optical.drive.viewImport": "Ver importación",

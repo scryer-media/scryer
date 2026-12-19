@@ -613,3 +613,23 @@ impl From<OpticalPreviewRequestInput> for OpticalPreviewRequest {
         }
     }
 }
+
+/// A ticket that opens one preview file for a player that cannot send the
+/// session, until it lapses.
+#[derive(SimpleObject)]
+#[graphql(name = "OpticalPreviewTicket")]
+pub struct OpticalPreviewTicketPayload {
+    /// The ticket, sent as the file route's `ticket` query parameter.
+    ticket: String,
+    /// When it lapses; a new one is asked for then.
+    expires_at: chrono::DateTime<chrono::Utc>,
+}
+
+impl From<scryer_application::optical::OpticalPreviewTicket> for OpticalPreviewTicketPayload {
+    fn from(value: scryer_application::optical::OpticalPreviewTicket) -> Self {
+        Self {
+            ticket: value.ticket,
+            expires_at: value.expires_at,
+        }
+    }
+}

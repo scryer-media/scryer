@@ -1278,8 +1278,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Naming the reader of an import's next read adds
     // `selectOpticalReader`: 413->414.
     assert!(mutation_field_names.contains(&"selectOpticalReader"));
+    // A ticket for a player to open one preview file adds
+    // `requestOpticalPreviewTicket`: 414->415.
+    assert!(mutation_field_names.contains(&"requestOpticalPreviewTicket"));
     assert_eq!(
-        mutation_field_count, 414,
+        mutation_field_count, 415,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2173,10 +2176,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // objects, six enums and four inputs: 1424. An import's chosen titles
     // add OpticalImportTitle, OpticalImportTitleState and
     // OpticalSelectedTitleInput: 1427. A copying title's progress adds
-    // OpticalImportTitleProgress: 1428.
+    // OpticalImportTitleProgress: 1428. A preview file's ticket adds
+    // OpticalPreviewTicket: 1429.
     assert_eq!(
         public_types.len(),
-        1428,
+        1429,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2354,7 +2358,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"OpticalImportTitle"));
     // OpticalImportTitleProgress: 748->749.
     assert!(public_type_names.contains(&"OpticalImportTitleProgress"));
-    assert_eq!(kind_count("OBJECT"), 749);
+    // OpticalPreviewTicket: 749->750.
+    assert!(public_type_names.contains(&"OpticalPreviewTicket"));
+    assert_eq!(kind_count("OBJECT"), 750);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

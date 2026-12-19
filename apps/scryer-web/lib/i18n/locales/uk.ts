@@ -17006,6 +17006,10 @@ const uk: LocaleDictionary = {
     "Імпорт не має такого попереднього перегляду.",
   "optical.refusal.previewTimedOut":
     "Попередній перегляд не було створено вчасно.",
+  "optical.refusal.previewTicketInvalid":
+    "Цей фрагмент більше не можна відкрити. Відкрийте його знову.",
+  "optical.refusal.previewTicketExpired":
+    "Доступ до цього фрагмента закінчився. Відкрийте його знову.",
   "optical.refusal.menuTimedOut": "Не вдалося вчасно намалювати меню.",
   "optical.drive.import": "Імпортувати",
   "optical.drive.viewImport": "Переглянути імпорт",

@@ -16761,6 +16761,10 @@ const cs: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound": "Nabídka disku takový obrázek nemá.",
   "optical.refusal.previewNotFound": "Import takový náhled nemá.",
   "optical.refusal.previewTimedOut": "Náhled nebyl vytvořen včas.",
+  "optical.refusal.previewTicketInvalid":
+    "Tento klip už nelze otevřít. Otevřete jej znovu.",
+  "optical.refusal.previewTicketExpired":
+    "Přístup k tomuto klipu vypršel. Otevřete jej znovu.",
   "optical.refusal.menuTimedOut": "Nabídku se nepodařilo včas vykreslit.",
   "optical.drive.import": "Importovat",
   "optical.drive.viewImport": "Zobrazit import",

@@ -1,5 +1,5 @@
 import { Images, Play, RotateCcw } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
 import type { Translate } from "@/components/root/types";
@@ -7,12 +7,15 @@ import type { OpticalPreviews } from "@/components/containers/optical-disc-menu"
 import { useTranslate } from "@/lib/context/translate-context";
 import type { OpticalPreview } from "@/lib/graphql/optical";
 import { useOpticalFileUrl } from "@/lib/hooks/use-optical-file-url";
+import { getRuntimeBasePath } from "@/lib/runtime-config";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { opticalReasonMessage } from "@/lib/utils/optical-error-message";
 import {
   clipStartMs,
   opticalFileGone,
+  opticalTicketUrl,
   previewCanRemake,
+  ticketLapsed,
   titlePreview,
 } from "@/lib/utils/optical-previews";
 
@@ -135,19 +138,93 @@ function StillSheet({
   );
 }
 
-function ClipPlayer({ path, onGone }: { path: string; onGone: () => void }) {
-  const file = useOpticalFileUrl(path);
-  useGoneReport(file, onGone);
-  if (file.state !== "ready") {
-    return file.state === "loading" ? (
+type ClipSource =
+  | { state: "loading" }
+  | { state: "ready"; url: string; expiresAt: number }
+  | { state: "failed"; reason: string | null };
+
+/**
+ * A clip streamed by the browser's player, which sends no session: a
+ * short-lived ticket is asked for when the clip is opened, and again once
+ * it lapsed, picking up where playback stood.
+ */
+function ClipPlayer({
+  number,
+  file,
+  ticket,
+  onGone,
+}: {
+  number: number;
+  file: { index: number; url: string };
+  ticket: OpticalPreviews["ticket"];
+  onGone: () => void;
+}) {
+  const [source, setSource] = useState<ClipSource>({ state: "loading" });
+  const asked = useRef(0);
+  const resumeAt = useRef(0);
+  const video = useRef<HTMLVideoElement>(null);
+  const ask = useCallback(() => {
+    const request = ++asked.current;
+    void ticket(number, file.index).then((issued) => {
+      if (request !== asked.current) return;
+      setSource(
+        "ticket" in issued
+          ? {
+              state: "ready",
+              url: opticalTicketUrl(
+                file.url,
+                issued.ticket,
+                getRuntimeBasePath(),
+              ),
+              expiresAt: Date.parse(issued.expiresAt),
+            }
+          : { state: "failed", reason: issued.reason },
+      );
+    });
+  }, [ticket, number, file.index, file.url]);
+  useEffect(() => {
+    resumeAt.current = 0;
+    setSource({ state: "loading" });
+    ask();
+    return () => {
+      asked.current += 1;
+    };
+  }, [ask]);
+  const gone = source.state === "failed" && opticalFileGone(source.reason);
+  useEffect(() => {
+    if (gone) onGone();
+  }, [gone, onGone]);
+  // A lapsed ticket is replaced before the player asks for more of the file.
+  const renew = useCallback(() => {
+    if (source.state !== "ready" || !ticketLapsed(source.expiresAt, Date.now()))
+      return false;
+    resumeAt.current = video.current?.currentTime ?? 0;
+    ask();
+    return true;
+  }, [source, ask]);
+  if (source.state !== "ready") {
+    return source.state === "loading" ? (
       <LoadingMark className="h-4 w-4" />
     ) : null;
   }
   return (
     <video
-      src={file.url}
+      ref={video}
+      src={source.url}
       controls
+      preload="metadata"
       className="aspect-video w-full max-w-xl rounded-md bg-black"
+      onPlay={renew}
+      onSeeking={renew}
+      onError={() => {
+        if (!renew()) setSource({ state: "failed", reason: null });
+      }}
+      onLoadedMetadata={(event) => {
+        if (resumeAt.current > 0) {
+          event.currentTarget.currentTime = resumeAt.current;
+          resumeAt.current = 0;
+        }
+      }}
     />
   );
 }
@@ -270,7 +347,12 @@ export function OpticalTitlePreviews({
         onRemake={requestClip}
       />
       {clip?.state === "READY" && !clipLost && clip.files[0] ? (
-        <ClipPlayer path={clip.files[0].url} onGone={clipGone} />
+        <ClipPlayer
+          number={clip.number}
+          file={clip.files[0]}
+          ticket={previews.ticket}
+          onGone={clipGone}
+        />
       ) : null}
     </div>
   );

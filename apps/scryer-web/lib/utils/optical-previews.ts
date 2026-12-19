@@ -125,6 +125,24 @@ export function opticalFilePath(path: string, basePath = "/"): string {
 }
 
 /**
+ * A preview file's route opened with a ticket, for a player that sends no
+ * session. The ticket is the only thing the query carries.
+ */
+export function opticalTicketUrl(
+  path: string,
+  ticket: string,
+  basePath = "/",
+): string {
+  const separator = path.includes("?") ? "&" : "?";
+  return `${opticalFilePath(path, basePath)}${separator}ticket=${encodeURIComponent(ticket)}`;
+}
+
+/** Whether a ticket lapsing at `expiresAt` (epoch ms) has lapsed at `now`. */
+export function ticketLapsed(expiresAt: number, now: number): boolean {
+  return !Number.isFinite(expiresAt) || now >= expiresAt;
+}
+
+/**
  * Fetch a menu picture or preview file as a Blob the page shows from an
  * object URL. An authless local session has no token, and `fetchFile`
  * answers for it.

@@ -17205,6 +17205,10 @@ const it: LocaleDictionary = {
     "Il menu del disco non ha questa immagine.",
   "optical.refusal.previewNotFound": "L’importazione non ha questa anteprima.",
   "optical.refusal.previewTimedOut": "L’anteprima non è stata creata in tempo.",
+  "optical.refusal.previewTicketInvalid":
+    "Questa clip non può più essere aperta. Aprila di nuovo.",
+  "optical.refusal.previewTicketExpired":
+    "L'accesso a questa clip è scaduto. Aprila di nuovo.",
   "optical.refusal.menuTimedOut": "Impossibile disegnare il menu in tempo.",
   "optical.drive.import": "Importa",
   "optical.drive.viewImport": "Visualizza importazione",

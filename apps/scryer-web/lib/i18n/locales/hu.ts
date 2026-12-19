@@ -17004,6 +17004,10 @@ const hu: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound": "A lemezmenüben nincs ilyen kép.",
   "optical.refusal.previewNotFound": "Az importnak nincs ilyen előnézete.",
   "optical.refusal.previewTimedOut": "Az előnézet nem készült el időben.",
+  "optical.refusal.previewTicketInvalid":
+    "Ez a klip már nem nyitható meg. Nyissa meg újra.",
+  "optical.refusal.previewTicketExpired":
+    "A klip elérése lejárt. Nyissa meg újra.",
   "optical.refusal.menuTimedOut": "A menüt nem sikerült időben megrajzolni.",
   "optical.drive.import": "Importálás",
   "optical.drive.viewImport": "Importálás megtekintése",

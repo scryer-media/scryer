@@ -16654,6 +16654,10 @@ const en: LocaleDictionary = {
   "optical.refusal.menuPictureNotFound": "The disc menu has no such picture.",
   "optical.refusal.previewNotFound": "The import has no such preview.",
   "optical.refusal.previewTimedOut": "The preview was not made in time.",
+  "optical.refusal.previewTicketInvalid":
+    "This clip can no longer be opened. Open it again.",
+  "optical.refusal.previewTicketExpired":
+    "Access to this clip has lapsed. Open it again.",
   "optical.refusal.menuTimedOut": "The menu could not be drawn in time.",
   "optical.drive.import": "Import",
   "optical.drive.viewImport": "View import",
