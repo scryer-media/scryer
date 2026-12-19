@@ -512,15 +512,13 @@ struct Positioned<R> {
 }
 
 impl<R: Read> Positioned<R> {
-    /// Fills `buf`; `Ok(false)` at a clean end before the first byte.
+    /// Fills `buf`; `Ok(false)` when the file ends first. A file cut off
+    /// part way through a pack ends there: what came before it is kept.
     fn fill(&mut self, buf: &mut [u8]) -> Result<bool, DepacketiseError> {
         let mut got = 0;
         while got < buf.len() {
             match self.inner.read(&mut buf[got..]) {
-                Ok(0) if got == 0 => return Ok(false),
-                Ok(0) => {
-                    return Err(DepacketiseError::Read(io::ErrorKind::UnexpectedEof.into()));
-                }
+                Ok(0) => return Ok(false),
                 Ok(n) => got += n,
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                 Err(error) => return Err(DepacketiseError::Read(error)),
@@ -530,14 +528,12 @@ impl<R: Read> Positioned<R> {
         Ok(true)
     }
 
-    fn skip(&mut self, n: u64) -> Result<(), DepacketiseError> {
+    /// Passes over `n` bytes; `Ok(false)` when the file ends first.
+    fn skip(&mut self, n: u64) -> Result<bool, DepacketiseError> {
         let skipped = io::copy(&mut self.inner.by_ref().take(n), &mut io::sink())
             .map_err(DepacketiseError::Read)?;
         self.pos += skipped;
-        if skipped < n {
-            return Err(DepacketiseError::Read(io::ErrorKind::UnexpectedEof.into()));
-        }
-        Ok(())
+        Ok(skipped == n)
     }
 }
 
@@ -552,7 +548,8 @@ struct Assembling {
 /// subpicture stream `stream` (0 to 31). `times` maps the file position of
 /// a subtitle's first pack to its start time; a subtitle without an entry
 /// takes its PTS. Returns the packets written. A packet cut short by the
-/// next one, or by the end of the file, is dropped.
+/// next one, or by the end of the file, is dropped; a file that ends part
+/// way through a pack keeps the packets before it.
 pub fn depacketise_sub<R: Read, W: Write>(
     reader: R,
     stream: u8,
@@ -564,7 +561,11 @@ pub fn depacketise_sub<R: Read, W: Write>(
         inner: reader,
         pos: 0,
     };
-    let substream = 0x20u8.wrapping_add(stream & 0x1F);
+    // A DVD carries subpicture streams 0 to 31; no other index names one.
+    if stream > 0x1F {
+        return Ok(0);
+    }
+    let substream = 0x20 + stream;
     let mut pack_at = 0u64;
     let mut current: Option<Assembling> = None;
     let mut written = 0u64;
@@ -606,7 +607,9 @@ pub fn depacketise_sub<R: Read, W: Write>(
                     if !r.fill(&mut tail)? {
                         break;
                     }
-                    r.skip(u64::from(tail[1] & 0x07))?;
+                    if !r.skip(u64::from(tail[1] & 0x07))? {
+                        break;
+                    }
                 }
             }
             0xB9 => {}
@@ -673,7 +676,9 @@ pub fn depacketise_sub<R: Read, W: Write>(
                 if !r.fill(&mut len)? {
                     break;
                 }
-                r.skip(u64::from(u16::from_be_bytes(len)))?;
+                if !r.skip(u64::from(u16::from_be_bytes(len)))? {
+                    break;
+                }
             }
             _ => {}
         }
@@ -853,6 +858,49 @@ timestamp: 00:02:00:000, filepos: 000000800\n";
             depacketise_sub(&sub[..], 0, None, 41, &mut small),
             Err(DepacketiseError::OutputLimit)
         ));
+    }
+
+    #[test]
+    fn a_file_cut_off_anywhere_keeps_the_packets_before_the_cut() {
+        let first = spu(40, 0xAA);
+        let second = spu(40, 0xBB);
+        let mut sub = pack(0x20, Some(90_000), &first);
+        let second_at = sub.len();
+        sub.extend(pack(0x20, Some(180_000), &second));
+        let mut whole = Vec::new();
+        assert_eq!(
+            depacketise_sub(&sub[..], 0, None, u64::MAX, &mut whole).unwrap(),
+            2
+        );
+        let mut last = 0;
+        for cut in 0..=sub.len() {
+            let mut out = Vec::new();
+            let n = depacketise_sub(&sub[..cut], 0, None, u64::MAX, &mut out)
+                .unwrap_or_else(|error| panic!("cut at {cut}: {error:?}"));
+            // Never fewer than a shorter file gave, and always a prefix of
+            // what the whole file gives.
+            assert!(n >= last, "cut at {cut}");
+            assert!(whole.starts_with(&out), "cut at {cut}");
+            assert_eq!(records(&out).len() as u64, n, "cut at {cut}");
+            if cut >= second_at {
+                assert!(n >= 1, "cut at {cut}");
+            }
+            last = n;
+        }
+        assert_eq!(last, 2);
+    }
+
+    #[test]
+    fn a_stream_index_no_dvd_carries_matches_nothing() {
+        let sub = pack(0x20, Some(90_000), &spu(40, 0xAA));
+        for stream in [32u8, 64, 255] {
+            let mut out = Vec::new();
+            assert_eq!(
+                depacketise_sub(&sub[..], stream, None, u64::MAX, &mut out).unwrap(),
+                0
+            );
+            assert!(out.is_empty());
+        }
     }
 
     #[test]
