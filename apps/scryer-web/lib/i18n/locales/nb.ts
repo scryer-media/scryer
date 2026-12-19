@@ -16880,6 +16880,17 @@ const nb: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "Workeren rakk ikke å lese platens navigasjonsfiler i tide.",
   "optical.refusal.importNotFound": "Denne plateimporten finnes ikke lenger.",
   "optical.refusal.importNotReady": "Platen er ikke undersøkt ennå, eller lesingen har allerede startet.",
+  "optical.menu.pending": "Platens meny vises når platen er lest.",
+  "optical.menu.java": "Menyen på denne platen er en Java-meny og kan ikke leses. Avspillingsrekkefølge, kapittelbilder og klipp er fortsatt tilgjengelige.",
+  "optical.menu.none": "Denne platen har ingen meny.",
+  "optical.menu.unreadable": "Platens meny kunne ikke leses. Avspillingsrekkefølge, kapittelbilder og klipp er fortsatt tilgjengelige.",
+  "optical.menu.page": "Side {{number}} av {{count}}",
+  "optical.menu.buttonLabel": "Knapp {{number}}: {{action}}",
+  "optical.menu.playsTitles": "Spiller av {{titles}}",
+  "optical.menu.opensPage": "Åpner menyside {{number}}",
+  "optical.menu.unresolved": "Målet bestemmes først mens platen spilles, så det er ikke avklart.",
+  "optical.menu.noTarget": "Fører ikke til noe Scryer kan følge.",
+  "optical.menu.unresolvedFlag": "Ikke avklart",
 };
 
 export default nb;

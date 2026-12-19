@@ -16860,6 +16860,17 @@ const ja: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "ワーカーがディスクのナビゲーションファイルを時間内に読み終えませんでした。",
   "optical.refusal.importNotFound": "このディスクのインポートは存在しません。",
   "optical.refusal.importNotReady": "ディスクがまだ検査されていないか、読み取りがすでに始まっています。",
+  "optical.menu.pending": "ディスクの読み取りが終わるとメニューが表示されます。",
+  "optical.menu.java": "このディスクのメニューは Java メニューのため読み取れません。再生順、チャプターのフレーム、クリップは引き続き利用できます。",
+  "optical.menu.none": "このディスクにはメニューがありません。",
+  "optical.menu.unreadable": "ディスクのメニューを読み取れませんでした。再生順、チャプターのフレーム、クリップは引き続き利用できます。",
+  "optical.menu.page": "{{count}} ページ中 {{number}} ページ",
+  "optical.menu.buttonLabel": "ボタン {{number}}: {{action}}",
+  "optical.menu.playsTitles": "{{titles}} を再生",
+  "optical.menu.opensPage": "メニューページ {{number}} を開く",
+  "optical.menu.unresolved": "行き先はディスクの再生中に決まるため、解決されていません。",
+  "optical.menu.noTarget": "Scryer が追える行き先がありません。",
+  "optical.menu.unresolvedFlag": "未解決",
 };
 
 export default ja;

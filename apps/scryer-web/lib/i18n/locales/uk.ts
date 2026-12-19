@@ -16893,6 +16893,17 @@ const uk: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "Воркер не встиг прочитати навігаційні файли диска.",
   "optical.refusal.importNotFound": "Цього імпорту з диска більше не існує.",
   "optical.refusal.importNotReady": "Диск ще не перевірено, або його читання вже почалося.",
+  "optical.menu.pending": "Меню диска з’явиться після читання диска.",
+  "optical.menu.java": "Меню цього диска — Java-меню, його неможливо прочитати. Порядок відтворення, кадри розділів і фрагменти й далі доступні.",
+  "optical.menu.none": "На цьому диску немає меню.",
+  "optical.menu.unreadable": "Не вдалося прочитати меню диска. Порядок відтворення, кадри розділів і фрагменти й далі доступні.",
+  "optical.menu.page": "Сторінка {{number}} з {{count}}",
+  "optical.menu.buttonLabel": "Кнопка {{number}}: {{action}}",
+  "optical.menu.playsTitles": "Відтворює {{titles}}",
+  "optical.menu.opensPage": "Відкриває сторінку меню {{number}}",
+  "optical.menu.unresolved": "Ціль визначається лише під час відтворення диска, тому її не визначено.",
+  "optical.menu.noTarget": "Не веде нікуди, куди Scryer може перейти.",
+  "optical.menu.unresolvedFlag": "Не визначено",
 };
 
 export default uk;

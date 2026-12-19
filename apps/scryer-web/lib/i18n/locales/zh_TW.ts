@@ -15242,6 +15242,17 @@ const zh_TW: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "工作節點未能及時讀完光碟的導覽檔案。",
   "optical.refusal.importNotFound": "此光碟匯入已不存在。",
   "optical.refusal.importNotReady": "光碟尚未檢查，或其讀取已經開始。",
+  "optical.menu.pending": "光碟讀取完成後將顯示光碟選單。",
+  "optical.menu.java": "此光碟的選單是 Java 選單，無法讀取。播放順序、章節畫面和片段仍可使用。",
+  "optical.menu.none": "此光碟沒有選單。",
+  "optical.menu.unreadable": "無法讀取光碟選單。播放順序、章節畫面和片段仍可使用。",
+  "optical.menu.page": "第 {{number}} 頁，共 {{count}} 頁",
+  "optical.menu.buttonLabel": "按鈕 {{number}}：{{action}}",
+  "optical.menu.playsTitles": "播放 {{titles}}",
+  "optical.menu.opensPage": "開啟選單第 {{number}} 頁",
+  "optical.menu.unresolved": "其目標在光碟播放時才決定，因此尚未解析。",
+  "optical.menu.noTarget": "不指向 Scryer 可追蹤的任何目標。",
+  "optical.menu.unresolvedFlag": "未解析",
 };
 
 export default zh_TW;

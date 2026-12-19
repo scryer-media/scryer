@@ -17229,6 +17229,17 @@ const el: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "Ο worker δεν ολοκλήρωσε εγκαίρως την ανάγνωση των αρχείων πλοήγησης του δίσκου.",
   "optical.refusal.importNotFound": "Αυτή η εισαγωγή δίσκου δεν υπάρχει πλέον.",
   "optical.refusal.importNotReady": "Ο δίσκος δεν έχει ελεγχθεί ακόμη ή η ανάγνωσή του έχει ήδη ξεκινήσει.",
+  "optical.menu.pending": "Το μενού του δίσκου εμφανίζεται μόλις διαβαστεί ο δίσκος.",
+  "optical.menu.java": "Το μενού αυτού του δίσκου είναι μενού Java και δεν μπορεί να διαβαστεί. Η σειρά αναπαραγωγής, τα καρέ κεφαλαίων και τα αποσπάσματα παραμένουν διαθέσιμα.",
+  "optical.menu.none": "Αυτός ο δίσκος δεν έχει μενού.",
+  "optical.menu.unreadable": "Δεν ήταν δυνατή η ανάγνωση του μενού του δίσκου. Η σειρά αναπαραγωγής, τα καρέ κεφαλαίων και τα αποσπάσματα παραμένουν διαθέσιμα.",
+  "optical.menu.page": "Σελίδα {{number}} από {{count}}",
+  "optical.menu.buttonLabel": "Κουμπί {{number}}: {{action}}",
+  "optical.menu.playsTitles": "Αναπαράγει {{titles}}",
+  "optical.menu.opensPage": "Ανοίγει τη σελίδα μενού {{number}}",
+  "optical.menu.unresolved": "Ο προορισμός του καθορίζεται κατά την αναπαραγωγή του δίσκου, οπότε δεν έχει επιλυθεί.",
+  "optical.menu.noTarget": "Δεν οδηγεί πουθενά που μπορεί να ακολουθήσει το Scryer.",
+  "optical.menu.unresolvedFlag": "Μη επιλυμένο",
 };
 
 export default el;

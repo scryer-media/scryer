@@ -16459,6 +16459,17 @@ const ko: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "워커가 디스크의 탐색 파일을 제시간에 읽지 못했습니다.",
   "optical.refusal.importNotFound": "이 디스크 가져오기가 더 이상 존재하지 않습니다.",
   "optical.refusal.importNotReady": "디스크가 아직 검사되지 않았거나 읽기가 이미 시작되었습니다.",
+  "optical.menu.pending": "디스크를 읽고 나면 디스크 메뉴가 표시됩니다.",
+  "optical.menu.java": "이 디스크의 메뉴는 Java 메뉴라서 읽을 수 없습니다. 재생 순서, 챕터 프레임, 클립은 계속 사용할 수 있습니다.",
+  "optical.menu.none": "이 디스크에는 메뉴가 없습니다.",
+  "optical.menu.unreadable": "디스크 메뉴를 읽지 못했습니다. 재생 순서, 챕터 프레임, 클립은 계속 사용할 수 있습니다.",
+  "optical.menu.page": "{{count}}페이지 중 {{number}}페이지",
+  "optical.menu.buttonLabel": "버튼 {{number}}: {{action}}",
+  "optical.menu.playsTitles": "{{titles}} 재생",
+  "optical.menu.opensPage": "메뉴 페이지 {{number}} 열기",
+  "optical.menu.unresolved": "대상이 디스크 재생 중에 정해지므로 확인되지 않았습니다.",
+  "optical.menu.noTarget": "Scryer가 따라갈 수 있는 곳으로 이어지지 않습니다.",
+  "optical.menu.unresolvedFlag": "미확인",
 };
 
 export default ko;

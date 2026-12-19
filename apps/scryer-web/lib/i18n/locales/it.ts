@@ -17082,6 +17082,17 @@ const it: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "Il worker non ha finito in tempo di leggere i file di navigazione del disco.",
   "optical.refusal.importNotFound": "Questa importazione da disco non esiste più.",
   "optical.refusal.importNotReady": "Il disco non è ancora stato ispezionato oppure la sua lettura è già iniziata.",
+  "optical.menu.pending": "Il menu del disco viene mostrato dopo la lettura del disco.",
+  "optical.menu.java": "Il menu di questo disco è un menu Java e non può essere letto. Ordine di riproduzione, fotogrammi dei capitoli e clip restano disponibili.",
+  "optical.menu.none": "Questo disco non ha un menu.",
+  "optical.menu.unreadable": "Impossibile leggere il menu del disco. Ordine di riproduzione, fotogrammi dei capitoli e clip restano disponibili.",
+  "optical.menu.page": "Pagina {{number}} di {{count}}",
+  "optical.menu.buttonLabel": "Pulsante {{number}}: {{action}}",
+  "optical.menu.playsTitles": "Riproduce {{titles}}",
+  "optical.menu.opensPage": "Apre la pagina di menu {{number}}",
+  "optical.menu.unresolved": "La sua destinazione viene decisa durante la riproduzione del disco, quindi non è risolta.",
+  "optical.menu.noTarget": "Non porta a nulla che Scryer possa seguire.",
+  "optical.menu.unresolvedFlag": "Non risolto",
 };
 
 export default it;

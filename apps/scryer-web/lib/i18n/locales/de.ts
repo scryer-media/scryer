@@ -17086,6 +17086,17 @@ const de: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "Der Worker hat die Navigationsdateien der Disc nicht rechtzeitig gelesen.",
   "optical.refusal.importNotFound": "Dieser Disc-Import existiert nicht mehr.",
   "optical.refusal.importNotReady": "Die Disc ist noch nicht geprüft, oder ihr Lesen hat bereits begonnen.",
+  "optical.menu.pending": "Das Menü der Disc wird angezeigt, sobald die Disc gelesen wurde.",
+  "optical.menu.java": "Das Menü dieser Disc ist ein Java-Menü und kann nicht gelesen werden. Wiedergabereihenfolge, Kapitelbilder und Clips sind weiterhin verfügbar.",
+  "optical.menu.none": "Diese Disc hat kein Menü.",
+  "optical.menu.unreadable": "Das Menü der Disc konnte nicht gelesen werden. Wiedergabereihenfolge, Kapitelbilder und Clips sind weiterhin verfügbar.",
+  "optical.menu.page": "Seite {{number}} von {{count}}",
+  "optical.menu.buttonLabel": "Schaltfläche {{number}}: {{action}}",
+  "optical.menu.playsTitles": "Spielt {{titles}} ab",
+  "optical.menu.opensPage": "Öffnet Menüseite {{number}}",
+  "optical.menu.unresolved": "Das Ziel wird erst während der Wiedergabe bestimmt und ist daher nicht aufgelöst.",
+  "optical.menu.noTarget": "Führt zu keinem Ziel, dem Scryer folgen kann.",
+  "optical.menu.unresolvedFlag": "Nicht aufgelöst",
 };
 
 export default de;

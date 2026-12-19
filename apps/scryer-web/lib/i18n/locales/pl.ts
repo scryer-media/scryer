@@ -16996,6 +16996,17 @@ const pl: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "Worker nie zdążył odczytać plików nawigacyjnych płyty.",
   "optical.refusal.importNotFound": "Ten import z płyty już nie istnieje.",
   "optical.refusal.importNotReady": "Płyta nie została jeszcze sprawdzona albo jej odczyt już się rozpoczął.",
+  "optical.menu.pending": "Menu płyty zostanie pokazane po odczytaniu płyty.",
+  "optical.menu.java": "Menu tej płyty to menu Java i nie można go odczytać. Kolejność odtwarzania, klatki rozdziałów i klipy są nadal dostępne.",
+  "optical.menu.none": "Ta płyta nie ma menu.",
+  "optical.menu.unreadable": "Nie udało się odczytać menu płyty. Kolejność odtwarzania, klatki rozdziałów i klipy są nadal dostępne.",
+  "optical.menu.page": "Strona {{number}} z {{count}}",
+  "optical.menu.buttonLabel": "Przycisk {{number}}: {{action}}",
+  "optical.menu.playsTitles": "Odtwarza {{titles}}",
+  "optical.menu.opensPage": "Otwiera stronę menu {{number}}",
+  "optical.menu.unresolved": "Cel jest ustalany dopiero podczas odtwarzania płyty, więc nie jest rozwiązany.",
+  "optical.menu.noTarget": "Nie prowadzi do niczego, za czym Scryer może podążyć.",
+  "optical.menu.unresolvedFlag": "Nierozwiązane",
 };
 
 export default pl;

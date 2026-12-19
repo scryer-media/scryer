@@ -16654,6 +16654,17 @@ const cs: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "Worker nestihl včas načíst navigační soubory disku.",
   "optical.refusal.importNotFound": "Tento import z disku již neexistuje.",
   "optical.refusal.importNotReady": "Disk ještě nebyl prozkoumán nebo jeho čtení již začalo.",
+  "optical.menu.pending": "Nabídka disku se zobrazí po načtení disku.",
+  "optical.menu.java": "Nabídka tohoto disku je nabídka Java a nelze ji přečíst. Pořadí přehrávání, snímky kapitol a klipy zůstávají k dispozici.",
+  "optical.menu.none": "Tento disk nemá nabídku.",
+  "optical.menu.unreadable": "Nabídku disku se nepodařilo přečíst. Pořadí přehrávání, snímky kapitol a klipy zůstávají k dispozici.",
+  "optical.menu.page": "Strana {{number}} z {{count}}",
+  "optical.menu.buttonLabel": "Tlačítko {{number}}: {{action}}",
+  "optical.menu.playsTitles": "Přehraje {{titles}}",
+  "optical.menu.opensPage": "Otevře stránku nabídky {{number}}",
+  "optical.menu.unresolved": "Cíl se určuje až během přehrávání disku, proto není vyřešen.",
+  "optical.menu.noTarget": "Nevede nikam, kam by Scryer mohl následovat.",
+  "optical.menu.unresolvedFlag": "Nevyřešeno",
 };
 
 export default cs;

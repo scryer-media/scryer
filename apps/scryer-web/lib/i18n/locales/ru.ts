@@ -17025,6 +17025,17 @@ const ru: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "Воркер не успел прочитать навигационные файлы диска.",
   "optical.refusal.importNotFound": "Этот импорт с диска больше не существует.",
   "optical.refusal.importNotReady": "Диск ещё не проверен, или его чтение уже началось.",
+  "optical.menu.pending": "Меню диска появится после чтения диска.",
+  "optical.menu.java": "Меню этого диска — Java-меню, его нельзя прочитать. Порядок воспроизведения, кадры глав и фрагменты по-прежнему доступны.",
+  "optical.menu.none": "На этом диске нет меню.",
+  "optical.menu.unreadable": "Не удалось прочитать меню диска. Порядок воспроизведения, кадры глав и фрагменты по-прежнему доступны.",
+  "optical.menu.page": "Страница {{number}} из {{count}}",
+  "optical.menu.buttonLabel": "Кнопка {{number}}: {{action}}",
+  "optical.menu.playsTitles": "Воспроизводит {{titles}}",
+  "optical.menu.opensPage": "Открывает страницу меню {{number}}",
+  "optical.menu.unresolved": "Цель определяется только во время воспроизведения диска, поэтому она не определена.",
+  "optical.menu.noTarget": "Не ведёт никуда, куда Scryer может перейти.",
+  "optical.menu.unresolvedFlag": "Не определено",
 };
 
 export default ru;

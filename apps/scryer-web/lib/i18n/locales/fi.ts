@@ -16822,6 +16822,17 @@ const fi: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "Worker ei ehtinyt lukea levyn navigointitiedostoja ajoissa.",
   "optical.refusal.importNotFound": "Tätä levyn tuontia ei enää ole.",
   "optical.refusal.importNotReady": "Levyä ei ole vielä tarkastettu, tai sen lukeminen on jo alkanut.",
+  "optical.menu.pending": "Levyn valikko näytetään, kun levy on luettu.",
+  "optical.menu.java": "Tämän levyn valikko on Java-valikko, eikä sitä voi lukea. Toistojärjestys, lukujen kuvat ja leikkeet ovat yhä käytettävissä.",
+  "optical.menu.none": "Tällä levyllä ei ole valikkoa.",
+  "optical.menu.unreadable": "Levyn valikkoa ei voitu lukea. Toistojärjestys, lukujen kuvat ja leikkeet ovat yhä käytettävissä.",
+  "optical.menu.page": "Sivu {{number}}/{{count}}",
+  "optical.menu.buttonLabel": "Painike {{number}}: {{action}}",
+  "optical.menu.playsTitles": "Toistaa: {{titles}}",
+  "optical.menu.opensPage": "Avaa valikkosivun {{number}}",
+  "optical.menu.unresolved": "Kohde ratkeaa vasta levyä toistettaessa, joten sitä ei ole selvitetty.",
+  "optical.menu.noTarget": "Ei johda mihinkään, mitä Scryer voi seurata.",
+  "optical.menu.unresolvedFlag": "Selvittämätön",
 };
 
 export default fi;

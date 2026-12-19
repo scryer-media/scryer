@@ -17187,6 +17187,17 @@ const ro: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "Workerul nu a terminat la timp citirea fișierelor de navigare ale discului.",
   "optical.refusal.importNotFound": "Acest import de pe disc nu mai există.",
   "optical.refusal.importNotReady": "Discul nu a fost încă inspectat sau citirea lui a început deja.",
+  "optical.menu.pending": "Meniul discului apare după ce discul a fost citit.",
+  "optical.menu.java": "Meniul acestui disc este un meniu Java și nu poate fi citit. Ordinea de redare, cadrele capitolelor și clipurile rămân disponibile.",
+  "optical.menu.none": "Acest disc nu are meniu.",
+  "optical.menu.unreadable": "Meniul discului nu a putut fi citit. Ordinea de redare, cadrele capitolelor și clipurile rămân disponibile.",
+  "optical.menu.page": "Pagina {{number}} din {{count}}",
+  "optical.menu.buttonLabel": "Butonul {{number}}: {{action}}",
+  "optical.menu.playsTitles": "Redă {{titles}}",
+  "optical.menu.opensPage": "Deschide pagina de meniu {{number}}",
+  "optical.menu.unresolved": "Ținta este stabilită abia în timpul redării discului, deci nu este rezolvată.",
+  "optical.menu.noTarget": "Nu duce nicăieri unde Scryer poate urma.",
+  "optical.menu.unresolvedFlag": "Nerezolvat",
 };
 
 export default ro;

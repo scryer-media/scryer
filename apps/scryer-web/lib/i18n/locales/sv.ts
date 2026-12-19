@@ -16904,6 +16904,17 @@ const sv: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "Workern hann inte läsa skivans navigeringsfiler i tid.",
   "optical.refusal.importNotFound": "Den här skivimporten finns inte längre.",
   "optical.refusal.importNotReady": "Skivan är inte undersökt ännu, eller så har läsningen redan börjat.",
+  "optical.menu.pending": "Skivans meny visas när skivan har lästs.",
+  "optical.menu.java": "Menyn på den här skivan är en Java-meny och kan inte läsas. Uppspelningsordning, kapitelbilder och klipp finns fortfarande.",
+  "optical.menu.none": "Den här skivan har ingen meny.",
+  "optical.menu.unreadable": "Skivans meny kunde inte läsas. Uppspelningsordning, kapitelbilder och klipp finns fortfarande.",
+  "optical.menu.page": "Sida {{number}} av {{count}}",
+  "optical.menu.buttonLabel": "Knapp {{number}}: {{action}}",
+  "optical.menu.playsTitles": "Spelar {{titles}}",
+  "optical.menu.opensPage": "Öppnar menysida {{number}}",
+  "optical.menu.unresolved": "Målet avgörs först medan skivan spelas och är därför inte löst.",
+  "optical.menu.noTarget": "Leder inte till något som Scryer kan följa.",
+  "optical.menu.unresolvedFlag": "Olöst",
 };
 
 export default sv;

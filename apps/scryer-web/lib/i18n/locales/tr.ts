@@ -16603,6 +16603,17 @@ const tr: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "Worker diskin gezinme dosyalarını zamanında okuyamadı.",
   "optical.refusal.importNotFound": "Bu disk içe aktarımı artık mevcut değil.",
   "optical.refusal.importNotReady": "Disk henüz incelenmedi veya okuması zaten başladı.",
+  "optical.menu.pending": "Diskin menüsü disk okunduktan sonra gösterilir.",
+  "optical.menu.java": "Bu diskin menüsü bir Java menüsüdür ve okunamaz. Oynatma sırası, bölüm kareleri ve klipler hâlâ kullanılabilir.",
+  "optical.menu.none": "Bu diskin menüsü yok.",
+  "optical.menu.unreadable": "Diskin menüsü okunamadı. Oynatma sırası, bölüm kareleri ve klipler hâlâ kullanılabilir.",
+  "optical.menu.page": "Sayfa {{number}} / {{count}}",
+  "optical.menu.buttonLabel": "Düğme {{number}}: {{action}}",
+  "optical.menu.playsTitles": "{{titles}} oynatır",
+  "optical.menu.opensPage": "{{number}}. menü sayfasını açar",
+  "optical.menu.unresolved": "Hedefi disk oynatılırken belirlenir, bu yüzden çözümlenmedi.",
+  "optical.menu.noTarget": "Scryer'ın izleyebileceği bir yere gitmiyor.",
+  "optical.menu.unresolvedFlag": "Çözümlenmedi",
 };
 
 export default tr;

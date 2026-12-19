@@ -16888,6 +16888,17 @@ const hu: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "A worker nem olvasta be időben a lemez navigációs fájljait.",
   "optical.refusal.importNotFound": "Ez a lemezimportálás már nem létezik.",
   "optical.refusal.importNotReady": "A lemez még nincs megvizsgálva, vagy az olvasása már elkezdődött.",
+  "optical.menu.pending": "A lemez menüje a lemez beolvasása után jelenik meg.",
+  "optical.menu.java": "Ennek a lemeznek a menüje Java-menü, és nem olvasható be. A lejátszási sorrend, a fejezetképek és a klipek továbbra is elérhetők.",
+  "optical.menu.none": "Ezen a lemezen nincs menü.",
+  "optical.menu.unreadable": "A lemez menüjét nem sikerült beolvasni. A lejátszási sorrend, a fejezetképek és a klipek továbbra is elérhetők.",
+  "optical.menu.page": "{{number}}. oldal / {{count}}",
+  "optical.menu.buttonLabel": "{{number}}. gomb: {{action}}",
+  "optical.menu.playsTitles": "Lejátssza: {{titles}}",
+  "optical.menu.opensPage": "Megnyitja a(z) {{number}}. menüoldalt",
+  "optical.menu.unresolved": "A célja csak lejátszás közben dől el, ezért nincs feloldva.",
+  "optical.menu.noTarget": "Nem vezet olyan célhoz, amelyet a Scryer követni tud.",
+  "optical.menu.unresolvedFlag": "Feloldatlan",
 };
 
 export default hu;

@@ -15202,6 +15202,17 @@ const zh_CN: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "工作节点未能及时读完光盘的导航文件。",
   "optical.refusal.importNotFound": "此光盘导入已不存在。",
   "optical.refusal.importNotReady": "光盘尚未检查，或其读取已经开始。",
+  "optical.menu.pending": "光盘读取完成后将显示光盘菜单。",
+  "optical.menu.java": "此光盘的菜单是 Java 菜单，无法读取。播放顺序、章节画面和片段仍然可用。",
+  "optical.menu.none": "此光盘没有菜单。",
+  "optical.menu.unreadable": "无法读取光盘菜单。播放顺序、章节画面和片段仍然可用。",
+  "optical.menu.page": "第 {{number}} 页，共 {{count}} 页",
+  "optical.menu.buttonLabel": "按钮 {{number}}：{{action}}",
+  "optical.menu.playsTitles": "播放 {{titles}}",
+  "optical.menu.opensPage": "打开菜单第 {{number}} 页",
+  "optical.menu.unresolved": "其目标在光盘播放时才确定，因此未解析。",
+  "optical.menu.noTarget": "不指向 Scryer 可跟随的任何目标。",
+  "optical.menu.unresolvedFlag": "未解析",
 };
 
 export default zh_CN;

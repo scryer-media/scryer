@@ -16932,6 +16932,17 @@ const nl: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "De worker heeft de navigatiebestanden van de schijf niet op tijd gelezen.",
   "optical.refusal.importNotFound": "Deze schijfimport bestaat niet meer.",
   "optical.refusal.importNotReady": "De schijf is nog niet geïnspecteerd, of het lezen is al begonnen.",
+  "optical.menu.pending": "Het menu van de schijf wordt getoond zodra de schijf is gelezen.",
+  "optical.menu.java": "Het menu van deze schijf is een Java-menu en kan niet worden gelezen. Afspeelvolgorde, hoofdstukbeelden en clips blijven beschikbaar.",
+  "optical.menu.none": "Deze schijf heeft geen menu.",
+  "optical.menu.unreadable": "Het menu van de schijf kon niet worden gelezen. Afspeelvolgorde, hoofdstukbeelden en clips blijven beschikbaar.",
+  "optical.menu.page": "Pagina {{number}} van {{count}}",
+  "optical.menu.buttonLabel": "Knop {{number}}: {{action}}",
+  "optical.menu.playsTitles": "Speelt {{titles}} af",
+  "optical.menu.opensPage": "Opent menupagina {{number}}",
+  "optical.menu.unresolved": "Het doel wordt pas bepaald terwijl de schijf speelt en is daarom niet opgelost.",
+  "optical.menu.noTarget": "Leidt nergens heen dat Scryer kan volgen.",
+  "optical.menu.unresolvedFlag": "Niet opgelost",
 };
 
 export default nl;

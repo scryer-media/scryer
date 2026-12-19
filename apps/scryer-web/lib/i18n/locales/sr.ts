@@ -16871,6 +16871,17 @@ const sr: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "Воркер није на време прочитао навигационе датотеке диска.",
   "optical.refusal.importNotFound": "Овај увоз са диска више не постоји.",
   "optical.refusal.importNotReady": "Диск још није прегледан или је његово читање већ почело.",
+  "optical.menu.pending": "Мени диска се приказује када се диск прочита.",
+  "optical.menu.java": "Мени овог диска је Java мени и не може се прочитати. Редослед репродукције, кадрови поглавља и исечци су и даље доступни.",
+  "optical.menu.none": "Овај диск нема мени.",
+  "optical.menu.unreadable": "Мени диска није могао да се прочита. Редослед репродукције, кадрови поглавља и исечци су и даље доступни.",
+  "optical.menu.page": "Страница {{number}} од {{count}}",
+  "optical.menu.buttonLabel": "Дугме {{number}}: {{action}}",
+  "optical.menu.playsTitles": "Пушта {{titles}}",
+  "optical.menu.opensPage": "Отвара страницу менија {{number}}",
+  "optical.menu.unresolved": "Циљ се одређује тек током репродукције диска, па није разрешен.",
+  "optical.menu.noTarget": "Не води никуда где Scryer може да прати.",
+  "optical.menu.unresolvedFlag": "Неразрешено",
 };
 
 export default sr;

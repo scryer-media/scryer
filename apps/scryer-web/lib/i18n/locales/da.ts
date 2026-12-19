@@ -16851,6 +16851,17 @@ const da: LocaleDictionary = {
   "optical.refusal.navigationTimedOut": "Workeren nåede ikke at læse diskens navigationsfiler i tide.",
   "optical.refusal.importNotFound": "Denne diskimport findes ikke længere.",
   "optical.refusal.importNotReady": "Disken er ikke undersøgt endnu, eller læsningen er allerede startet.",
+  "optical.menu.pending": "Diskens menu vises, når disken er læst.",
+  "optical.menu.java": "Denne disks menu er en Java-menu og kan ikke læses. Afspilningsrækkefølge, kapitelbilleder og klip er stadig tilgængelige.",
+  "optical.menu.none": "Denne disk har ingen menu.",
+  "optical.menu.unreadable": "Diskens menu kunne ikke læses. Afspilningsrækkefølge, kapitelbilleder og klip er stadig tilgængelige.",
+  "optical.menu.page": "Side {{number}} af {{count}}",
+  "optical.menu.buttonLabel": "Knap {{number}}: {{action}}",
+  "optical.menu.playsTitles": "Afspiller {{titles}}",
+  "optical.menu.opensPage": "Åbner menuside {{number}}",
+  "optical.menu.unresolved": "Målet bestemmes først, mens disken afspilles, så det er ikke afklaret.",
+  "optical.menu.noTarget": "Fører ingen steder hen, som Scryer kan følge.",
+  "optical.menu.unresolvedFlag": "Ikke afklaret",
 };
 
 export default da;
