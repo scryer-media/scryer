@@ -1681,6 +1681,8 @@ pub(super) struct TrackingImportRepo {
     pub(super) held_reads_per_download: Arc<std::sync::atomic::AtomicUsize>,
     /// Refuse to mark a disc download kept, as a store that cannot would.
     pub(super) keep_disc_download_fails: Arc<std::sync::atomic::AtomicBool>,
+    /// The operator's disc key files, oldest first.
+    pub(super) optical_key_files: Arc<Mutex<Vec<scryer_domain::OpticalKeyFile>>>,
 }
 
 fn tracking_payload_has_hold(record: &ImportRecord) -> bool {
@@ -1696,6 +1698,29 @@ fn tracking_payload_keeps_disc(record: &ImportRecord) -> bool {
 
 #[async_trait]
 impl ImportRepository for TrackingImportRepo {
+    async fn optical_key_files(&self) -> AppResult<Vec<scryer_domain::OpticalKeyFile>> {
+        Ok(self.optical_key_files.lock().await.clone())
+    }
+
+    async fn insert_optical_key_file(
+        &self,
+        file: &scryer_domain::OpticalKeyFile,
+    ) -> AppResult<bool> {
+        let mut files = self.optical_key_files.lock().await;
+        if files.len() >= scryer_domain::MAX_OPTICAL_KEY_FILES {
+            return Ok(false);
+        }
+        files.push(file.clone());
+        Ok(true)
+    }
+
+    async fn delete_optical_key_file(&self, id: &str) -> AppResult<bool> {
+        let mut files = self.optical_key_files.lock().await;
+        let before = files.len();
+        files.retain(|file| file.id != id);
+        Ok(files.len() != before)
+    }
+
     async fn set_archive_processing_pending(
         &self,
         import_id: &str,

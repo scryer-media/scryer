@@ -4,10 +4,11 @@
 //! a key file otherwise, and never logs or returns its bytes.
 
 use std::collections::BTreeSet;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use scryer_disk::{Access, Disk, Open, Parents, ReadAt, Remove, Replace};
+use scryer_disk::{Access, Disk, Open, Parents, ReadAt, Remove, Replace, Staged};
 use scryer_domain::{MAX_OPTICAL_KEY_FILES, OpticalKeyFile};
 use scryer_transcode_link::keys::{KEY_FILE_CHUNK, KeyFile, MAX_KEY_FILE_BYTES};
 use tracing::warn;
@@ -58,20 +59,132 @@ fn announced(file: &OpticalKeyFile) -> KeyFile {
     }
 }
 
-/// Write the new key file under its built name, owner-only. Never replaces
-/// a file.
-fn write_key_file_blocking(dir: &Path, id: &str, bytes: &[u8]) -> AppResult<()> {
+/// A piece of a key file body on its way to the writer. A body that ends
+/// without [`KeyFilePiece::End`] was cut short.
+enum KeyFilePiece<B> {
+    Chunk(B),
+    End,
+}
+
+/// A key file written in full into its hidden staging file, not yet under
+/// its kept name.
+struct StagedKeyFile {
+    staged: Staged,
+    size_bytes: u64,
+    blake3: String,
+}
+
+fn kept_error(error: scryer_disk::DiskError) -> AppError {
+    AppError::Repository(format!("could not keep a key file: {error}"))
+}
+
+fn too_large() -> AppError {
+    AppError::validation_refused(
+        refusal::KEY_FILE_TOO_LARGE,
+        "A key file may be at most 256 MiB.",
+    )
+}
+
+fn empty() -> AppError {
+    AppError::validation_refused(refusal::KEY_FILE_EMPTY, "The key file is empty.")
+}
+
+fn limit() -> AppError {
+    AppError::validation_refused(
+        refusal::KEY_FILE_LIMIT,
+        "Scryer keeps at most 16 key files. Remove one first.",
+    )
+}
+
+/// Write `pieces` into a hidden, owner-only sibling of the kept name for
+/// `id` inside `dir`, hashing them with BLAKE3 as they come. Refuses past
+/// `max_bytes` and when nothing came. On every failure, and when the pieces
+/// stop before their end, the staging file is removed and nothing else.
+fn stage_key_file_blocking<B: AsRef<[u8]>>(
+    dir: &Path,
+    id: &str,
+    max_bytes: u64,
+    pieces: impl IntoIterator<Item = KeyFilePiece<B>>,
+) -> AppResult<StagedKeyFile> {
     let disk = Disk::process();
     disk.create_dir_as_blocking(dir, Parents::Create, Access::OwnerOnly)
-        .and_then(|()| {
-            disk.write_durable_blocking(
-                &key_path(dir, id),
-                bytes,
-                Replace::Never,
-                Access::OwnerOnly,
-            )
-        })
-        .map_err(|error| AppError::Repository(format!("could not keep a key file: {error}")))
+        .map_err(kept_error)?;
+    let mut staged = disk
+        .stage_blocking(&key_path(dir, id), Parents::MustExist, Access::OwnerOnly)
+        .map_err(kept_error)?;
+    let mut hasher = blake3::Hasher::new();
+    let mut size_bytes = 0u64;
+    for piece in pieces {
+        let chunk = match piece {
+            KeyFilePiece::Chunk(chunk) => chunk,
+            KeyFilePiece::End if size_bytes == 0 => return Err(empty()),
+            KeyFilePiece::End => {
+                return Ok(StagedKeyFile {
+                    staged,
+                    size_bytes,
+                    blake3: hasher.finalize().to_hex().to_string(),
+                });
+            }
+        };
+        let chunk = chunk.as_ref();
+        size_bytes = size_bytes.saturating_add(chunk.len() as u64);
+        if size_bytes > max_bytes {
+            return Err(too_large());
+        }
+        hasher.update(chunk);
+        staged
+            .write_all(chunk)
+            .map_err(|error| AppError::Repository(format!("could not keep a key file: {error}")))?;
+    }
+    Err(AppError::Repository(
+        "the key file stopped before its end".into(),
+    ))
+}
+
+/// Hand `body` to the writer piece by piece, refusing as soon as it passes
+/// `max_bytes`. A writer that stopped is left to say why.
+async fn feed_key_file<S, B, E>(
+    body: S,
+    max_bytes: u64,
+    pieces: &tokio::sync::mpsc::Sender<KeyFilePiece<B>>,
+) -> AppResult<()>
+where
+    S: futures_util::Stream<Item = Result<B, E>>,
+    B: AsRef<[u8]>,
+    E: std::fmt::Display,
+{
+    use futures_util::StreamExt as _;
+    let mut body = std::pin::pin!(body);
+    let mut size_bytes = 0u64;
+    while let Some(chunk) = body.next().await {
+        let chunk = chunk.map_err(|error| {
+            AppError::Repository(format!("could not read the key file: {error}"))
+        })?;
+        size_bytes = size_bytes.saturating_add(chunk.as_ref().len() as u64);
+        if size_bytes > max_bytes {
+            return Err(too_large());
+        }
+        if pieces.send(KeyFilePiece::Chunk(chunk)).await.is_err() {
+            break;
+        }
+    }
+    Ok(())
+}
+
+/// Write a whole key file under its built name, owner-only. Never replaces
+/// a file.
+#[cfg(test)]
+fn write_key_file_blocking(dir: &Path, id: &str, bytes: &[u8]) -> AppResult<()> {
+    let staged = stage_key_file_blocking(
+        dir,
+        id,
+        MAX_KEY_FILE_BYTES,
+        [KeyFilePiece::Chunk(bytes), KeyFilePiece::End],
+    )?;
+    staged
+        .staged
+        .commit_durable_blocking(Replace::Never)
+        .map_err(kept_error)
 }
 
 /// Remove the kept file for `id`, and nothing else.
@@ -183,6 +296,30 @@ impl AppUseCase {
         name: &str,
         bytes: Vec<u8>,
     ) -> AppResult<OpticalKeyFile> {
+        self.add_optical_key_file_streamed(
+            actor,
+            name,
+            futures_util::stream::iter([Ok::<_, std::convert::Infallible>(bytes)]),
+        )
+        .await
+    }
+
+    /// [`Self::add_optical_key_file`] for a body that arrives in pieces: it
+    /// is written into a hidden file in the key folder and hashed as it
+    /// comes, never held whole, and refused as soon as it passes 256 MiB.
+    /// The permission, the name and the count are checked before any of it
+    /// is read. Whatever fails, the hidden file is removed and nothing else.
+    pub async fn add_optical_key_file_streamed<S, B, E>(
+        &self,
+        actor: &User,
+        name: &str,
+        body: S,
+    ) -> AppResult<OpticalKeyFile>
+    where
+        S: futures_util::Stream<Item = Result<B, E>> + Send,
+        B: AsRef<[u8]> + Send + 'static,
+        E: std::fmt::Display,
+    {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
         if !valid_key_file_name(name) {
@@ -191,25 +328,7 @@ impl AppUseCase {
                 "Name the key file with a plain file name.",
             ));
         }
-        if bytes.is_empty() {
-            return Err(AppError::validation_refused(
-                refusal::KEY_FILE_EMPTY,
-                "The key file is empty.",
-            ));
-        }
-        if u64::try_from(bytes.len()).map_or(true, |len| len > MAX_KEY_FILE_BYTES) {
-            return Err(AppError::validation_refused(
-                refusal::KEY_FILE_TOO_LARGE,
-                "A key file may be at most 256 MiB.",
-            ));
-        }
-        let limit = || {
-            AppError::validation_refused(
-                refusal::KEY_FILE_LIMIT,
-                "Scryer keeps at most 16 key files. Remove one first.",
-            )
-        };
-        let mut cached = self.runtime.imports.optical_key_files.lock().await;
+        // Refused before the body is read; the insert below decides a race.
         if self
             .services
             .workflow
@@ -221,19 +340,41 @@ impl AppUseCase {
         {
             return Err(limit());
         }
-        let size_bytes = bytes.len() as u64;
         let id = uuid::Uuid::new_v4().simple().to_string();
         let dir = self.optical_keys_dir();
-        let written = {
+        let (pieces, received) = tokio::sync::mpsc::channel::<KeyFilePiece<B>>(4);
+        let writer = {
             let (dir, id) = (dir.clone(), id.clone());
             tokio::task::spawn_blocking(move || {
-                let digest = blake3::hash(&bytes).to_hex().to_string();
-                write_key_file_blocking(&dir, &id, &bytes).map(|()| digest)
+                let mut received = received;
+                stage_key_file_blocking(
+                    &dir,
+                    &id,
+                    MAX_KEY_FILE_BYTES,
+                    std::iter::from_fn(|| received.blocking_recv()),
+                )
             })
+        };
+        let fed = feed_key_file(body, MAX_KEY_FILE_BYTES, &pieces).await;
+        if fed.is_ok() {
+            // A writer that stopped early says why below.
+            let _ = pieces.send(KeyFilePiece::End).await;
+        }
+        drop(pieces);
+        let staged = writer
+            .await
+            .map_err(|error| AppError::Repository(format!("key file write failed: {error}")))?;
+        fed?;
+        let StagedKeyFile {
+            staged,
+            size_bytes,
+            blake3: digest,
+        } = staged?;
+        let mut cached = self.runtime.imports.optical_key_files.lock().await;
+        tokio::task::spawn_blocking(move || staged.commit_durable_blocking(Replace::Never))
             .await
             .map_err(|error| AppError::Repository(format!("key file write failed: {error}")))?
-        };
-        let digest = written?;
+            .map_err(kept_error)?;
         let file = OpticalKeyFile {
             id: id.clone(),
             name: name.to_owned(),
@@ -414,5 +555,118 @@ mod tests {
         assert_eq!(mode & 0o077, 0, "{mode:o}");
         assert_eq!(read_chunk_blocking(&dir, "k", 4, 3).unwrap(), b"456");
         assert!(read_chunk_blocking(&dir, "k", 8, 3).is_err());
+    }
+
+    /// Every entry in `dir`, by name.
+    fn entries(dir: &Path) -> Vec<String> {
+        let mut names = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+        names.sort();
+        names
+    }
+
+    fn reason(error: &AppError) -> Option<&'static str> {
+        error.validation_reason()
+    }
+
+    #[test]
+    fn a_staged_key_file_past_its_cap_leaves_only_its_neighbours() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("optical-keys");
+        write_key_file_blocking(&dir, "kept", b"synthetic kept").unwrap();
+        std::fs::write(dir.join("operator-notes.txt"), b"kept").unwrap();
+
+        let error = stage_key_file_blocking(
+            &dir,
+            "big",
+            8,
+            [
+                KeyFilePiece::Chunk(&b"12345"[..]),
+                KeyFilePiece::Chunk(&b"6789"[..]),
+                KeyFilePiece::End,
+            ],
+        )
+        .err()
+        .expect("past the cap is refused");
+        assert_eq!(reason(&error), Some(refusal::KEY_FILE_TOO_LARGE));
+        assert_eq!(entries(&dir), ["kept.key", "operator-notes.txt"]);
+        assert_eq!(
+            std::fs::read(key_path(&dir, "kept")).unwrap(),
+            b"synthetic kept"
+        );
+    }
+
+    #[test]
+    fn an_empty_or_cut_short_key_file_leaves_nothing() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("optical-keys");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("operator-notes.txt"), b"kept").unwrap();
+
+        let error = stage_key_file_blocking::<&[u8]>(&dir, "empty", 8, [KeyFilePiece::End])
+            .err()
+            .expect("an empty file is refused");
+        assert_eq!(reason(&error), Some(refusal::KEY_FILE_EMPTY));
+        assert_eq!(entries(&dir), ["operator-notes.txt"]);
+
+        // The body stopped before its end, as when the client goes away.
+        assert!(
+            stage_key_file_blocking(&dir, "short", 8, [KeyFilePiece::Chunk(&b"123"[..])]).is_err()
+        );
+        assert_eq!(entries(&dir), ["operator-notes.txt"]);
+    }
+
+    #[test]
+    fn a_staged_key_file_is_hashed_as_it_is_written_and_kept_whole() {
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("optical-keys");
+        let staged = stage_key_file_blocking(
+            &dir,
+            "whole",
+            MAX_KEY_FILE_BYTES,
+            [
+                KeyFilePiece::Chunk(&b"synthetic "[..]),
+                KeyFilePiece::Chunk(&b"key bytes"[..]),
+                KeyFilePiece::End,
+            ],
+        )
+        .unwrap();
+        assert_eq!(staged.size_bytes, 19);
+        assert_eq!(
+            staged.blake3,
+            blake3::hash(b"synthetic key bytes").to_hex().to_string()
+        );
+        // Nothing is under the kept name until it is committed.
+        assert!(!key_path(&dir, "whole").exists());
+        staged
+            .staged
+            .commit_durable_blocking(Replace::Never)
+            .unwrap();
+        assert_eq!(entries(&dir), ["whole.key"]);
+        assert_eq!(
+            std::fs::read(key_path(&dir, "whole")).unwrap(),
+            b"synthetic key bytes"
+        );
+    }
+
+    #[tokio::test]
+    async fn feeding_a_key_file_stops_at_the_first_piece_past_its_cap() {
+        let (pieces, mut received) = tokio::sync::mpsc::channel::<KeyFilePiece<Vec<u8>>>(8);
+        let body = futures_util::stream::iter([
+            Ok::<_, std::convert::Infallible>(vec![0; 6]),
+            Ok(vec![0; 6]),
+            Ok(vec![0; 6]),
+        ]);
+        let error = feed_key_file(body, 8, &pieces).await.unwrap_err();
+        assert_eq!(reason(&error), Some(refusal::KEY_FILE_TOO_LARGE));
+        drop(pieces);
+        let mut handed = 0;
+        while let Some(piece) = received.recv().await {
+            assert!(matches!(piece, KeyFilePiece::Chunk(_)));
+            handed += 1;
+        }
+        assert_eq!(handed, 1, "the piece past the cap is never handed on");
     }
 }

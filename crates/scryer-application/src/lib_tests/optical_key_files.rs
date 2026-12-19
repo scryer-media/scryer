@@ -1,0 +1,136 @@
+//! Keeping the operator's disc key files: a body streamed into the key
+//! folder is kept whole under the name Scryer builds, and every refusal
+//! leaves the folder as it was.
+
+use super::*;
+
+fn app_with_key_folder() -> (AppUseCase, Arc<TrackingImportRepo>, tempfile::TempDir) {
+    let harness = bootstrap_media_request_app();
+    let imports = Arc::new(TrackingImportRepo::default());
+    let root = tempfile::tempdir().expect("temp dir");
+    let dir = root.path().join("optical-keys");
+    let app = harness.app.with_test_overrides(|services| {
+        services
+            .with_imports(imports.clone())
+            .with_optical_keys_dir(dir)
+    });
+    (app, imports, root)
+}
+
+fn body(
+    pieces: &[&'static [u8]],
+) -> impl futures_util::Stream<Item = Result<&'static [u8], std::convert::Infallible>> {
+    futures_util::stream::iter(pieces.iter().copied().map(Ok).collect::<Vec<_>>())
+}
+
+/// Every entry in the key folder, by name; empty when it was never made.
+fn kept_names(root: &tempfile::TempDir) -> Vec<String> {
+    let Ok(listing) = std::fs::read_dir(root.path().join("optical-keys")) else {
+        return Vec::new();
+    };
+    let mut names = listing
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
+    names.sort();
+    names
+}
+
+#[tokio::test]
+async fn a_streamed_key_file_is_kept_whole_and_recorded() {
+    let (app, imports, root) = app_with_key_folder();
+    let admin = test_admin_user();
+
+    let file = app
+        .add_optical_key_file_streamed(
+            &admin,
+            "KEYDB.cfg",
+            body(&[b"synthetic ", b"key ", b"bytes"]),
+        )
+        .await
+        .expect("the key file is kept");
+
+    assert_eq!(file.name, "KEYDB.cfg");
+    assert_eq!(file.size_bytes, 19);
+    assert_eq!(
+        file.blake3,
+        blake3::hash(b"synthetic key bytes").to_hex().to_string()
+    );
+    assert_eq!(kept_names(&root), [format!("{}.key", file.id)]);
+    assert_eq!(
+        std::fs::read(
+            root.path()
+                .join("optical-keys")
+                .join(format!("{}.key", file.id))
+        )
+        .unwrap(),
+        b"synthetic key bytes"
+    );
+    assert_eq!(*imports.optical_key_files.lock().await, [file]);
+}
+
+#[tokio::test]
+async fn an_empty_streamed_key_file_is_refused_and_leaves_nothing() {
+    let (app, imports, root) = app_with_key_folder();
+    let error = app
+        .add_optical_key_file_streamed(&test_admin_user(), "KEYDB.cfg", body(&[b""]))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::optical::refusal::KEY_FILE_EMPTY)
+    );
+    assert!(kept_names(&root).is_empty());
+    assert!(imports.optical_key_files.lock().await.is_empty());
+}
+
+#[tokio::test]
+async fn a_seventeenth_key_file_is_refused_before_its_body_is_read() {
+    let (app, imports, root) = app_with_key_folder();
+    let admin = test_admin_user();
+    for index in 0..scryer_domain::MAX_OPTICAL_KEY_FILES {
+        app.add_optical_key_file_streamed(&admin, &format!("keys-{index}.cfg"), body(&[b"k"]))
+            .await
+            .expect("up to the limit is kept");
+    }
+    let before = kept_names(&root);
+    assert_eq!(before.len(), scryer_domain::MAX_OPTICAL_KEY_FILES);
+
+    let read = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let marker = read.clone();
+    let watched = futures_util::stream::once(async move {
+        marker.store(true, std::sync::atomic::Ordering::SeqCst);
+        Ok::<_, std::convert::Infallible>(&b"one too many"[..])
+    });
+    let error = app
+        .add_optical_key_file_streamed(&admin, "extra.cfg", watched)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::optical::refusal::KEY_FILE_LIMIT)
+    );
+    assert!(!read.load(std::sync::atomic::Ordering::SeqCst));
+    assert_eq!(kept_names(&root), before);
+    assert_eq!(
+        imports.optical_key_files.lock().await.len(),
+        scryer_domain::MAX_OPTICAL_KEY_FILES
+    );
+}
+
+#[tokio::test]
+async fn a_streamed_key_file_needs_the_settings_permission() {
+    let (app, _imports, root) = app_with_key_folder();
+    let viewer = library_permission_user_with_grants("key-file-viewer", &[]);
+    let error = app
+        .add_optical_key_file_streamed(&viewer, "KEYDB.cfg", body(&[b"k"]))
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
+        ),
+        "{error:?}"
+    );
+    assert!(kept_names(&root).is_empty());
+}
