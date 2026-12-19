@@ -10605,6 +10605,19 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// [`Self::change_disc_import_title`] for each of `changes`, in one
+    /// unit of work. Returns which changed their title, in order.
+    async fn change_disc_import_titles(
+        &self,
+        changes: &[scryer_domain::DiscImportTitleChange],
+    ) -> AppResult<Vec<bool>> {
+        let mut changed = Vec::with_capacity(changes.len());
+        for change in changes {
+            changed.push(self.change_disc_import_title(change).await?);
+        }
+        Ok(changed)
+    }
+
     /// Return the ended titles of a disc import that hold no file to
     /// pending: `disc_title_id`'s, or every one. Returns how many.
     async fn reset_disc_import_titles(

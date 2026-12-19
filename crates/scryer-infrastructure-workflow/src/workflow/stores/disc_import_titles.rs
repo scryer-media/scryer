@@ -167,9 +167,11 @@ pub(super) async fn return_to_review(
 /// Write one title's change. A change to running binds the title to its
 /// job; any other change is written only for the job the title is bound
 /// to, or for a title bound to none.
-pub(super) async fn change(db: &StoreDatastore, change: &DiscImportTitleChange) -> AppResult<bool> {
+/// The statement and binds of one title change; `None` when it changes
+/// nothing.
+fn change_statement(change: &DiscImportTitleChange) -> Option<(String, Vec<SqlArg>)> {
     if change.from.is_empty() {
-        return Ok(false);
+        return None;
     }
     // The states are written into the statement; they are this crate's own
     // codes, never input.
@@ -207,9 +209,43 @@ pub(super) async fn change(db: &StoreDatastore, change: &DiscImportTitleChange) 
         args.push(SqlArg::OptText(change.job_id.clone()));
         args.push(SqlArg::OptText(change.job_id.clone()));
     }
-    let changed =
-        SqlRuntime::execute_write(db, "change_disc_import_title", &sql, args).await?;
+    Some((sql, args))
+}
+
+pub(super) async fn change(db: &StoreDatastore, change: &DiscImportTitleChange) -> AppResult<bool> {
+    let Some((sql, args)) = change_statement(change) else {
+        return Ok(false);
+    };
+    let changed = SqlRuntime::execute_write(db, "change_disc_import_title", &sql, args).await?;
     Ok(changed == 1)
+}
+
+/// [`change`] for each of `changes`, in one transaction. Returns which
+/// changed their title, in order.
+pub(super) async fn change_many(
+    db: &StoreDatastore,
+    changes: &[DiscImportTitleChange],
+) -> AppResult<Vec<bool>> {
+    if changes.is_empty() {
+        return Ok(Vec::new());
+    }
+    let statements: Vec<Option<(String, Vec<SqlArg>)>> =
+        changes.iter().map(change_statement).collect();
+    SqlRuntime::run_in_transaction(db, "change_disc_import_titles", move |tx| {
+        let statements = statements.clone();
+        Box::pin(async move {
+            let mut changed = Vec::with_capacity(statements.len());
+            for statement in statements {
+                let Some((sql, args)) = statement else {
+                    changed.push(false);
+                    continue;
+                };
+                changed.push(SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await? == 1);
+            }
+            Ok(changed)
+        })
+    })
+    .await
 }
 
 /// Return the ended titles of a disc import that hold no file to pending,
@@ -321,7 +357,9 @@ pub(super) async fn link_record(
             .await?
             .map(|row| row.text("id"))
             .transpose()?
-            .ok_or_else(|| AppError::Repository("the optical import record was not stored".into()))?;
+            .ok_or_else(|| {
+                AppError::Repository("the optical import record was not stored".into())
+            })?;
             SqlRuntime::execute(
                 SqlExec::Tx(tx),
                 LINK,
@@ -566,14 +604,24 @@ mod tests {
             );
             assert!(
                 store
-                    .confirm_optical_selection("optical-1", import, &[pick("00800"), pick("00801")], at)
+                    .confirm_optical_selection(
+                        "optical-1",
+                        import,
+                        &[pick("00800"), pick("00801")],
+                        at
+                    )
                     .await
                     .unwrap()
             );
             // A new confirmation replaces a selection nothing started.
             assert!(
                 store
-                    .confirm_optical_selection("optical-1", import, &[pick("00800"), pick("00802")], at)
+                    .confirm_optical_selection(
+                        "optical-1",
+                        import,
+                        &[pick("00800"), pick("00802")],
+                        at
+                    )
                     .await
                     .unwrap()
             );
@@ -583,28 +631,39 @@ mod tests {
                     .map(|title| (title.disc_title_id, title.state))
                     .collect::<Vec<_>>()
             };
-            let change = |title: &str, from: Vec<DiscImportTitleState>, state, job: Option<&str>| {
-                DiscImportTitleChange {
-                    import_id: import.into(),
-                    disc_title_id: title.into(),
-                    from,
-                    state,
-                    job_id: job.map(str::to_string),
-                    reason_code: None,
-                    result_json: None,
-                    at,
-                }
-            };
+            let change =
+                |title: &str, from: Vec<DiscImportTitleState>, state, job: Option<&str>| {
+                    DiscImportTitleChange {
+                        import_id: import.into(),
+                        disc_title_id: title.into(),
+                        from,
+                        state,
+                        job_id: job.map(str::to_string),
+                        reason_code: None,
+                        result_json: None,
+                        at,
+                    }
+                };
             use DiscImportTitleState::*;
             assert!(
                 store
-                    .change_disc_import_title(&change("00800", vec![Pending], Running, Some("job-a")))
+                    .change_disc_import_title(&change(
+                        "00800",
+                        vec![Pending],
+                        Running,
+                        Some("job-a")
+                    ))
                     .await
                     .unwrap()
             );
             assert!(
                 store
-                    .change_disc_import_title(&change("00802", vec![Pending], Running, Some("job-b")))
+                    .change_disc_import_title(&change(
+                        "00802",
+                        vec![Pending],
+                        Running,
+                        Some("job-b")
+                    ))
                     .await
                     .unwrap()
             );
@@ -618,26 +677,46 @@ mod tests {
             // Another job's end leaves the title; its own job's end ends it.
             assert!(
                 !store
-                    .change_disc_import_title(&change("00800", vec![Running], Failed, Some("job-z")))
+                    .change_disc_import_title(&change(
+                        "00800",
+                        vec![Running],
+                        Failed,
+                        Some("job-z")
+                    ))
                     .await
                     .unwrap()
             );
             assert!(
                 store
-                    .change_disc_import_title(&change("00800", vec![Running], Failed, Some("job-a")))
+                    .change_disc_import_title(&change(
+                        "00800",
+                        vec![Running],
+                        Failed,
+                        Some("job-a")
+                    ))
                     .await
                     .unwrap()
             );
             assert!(
                 store
-                    .change_disc_import_title(&change("00802", vec![Pending, Running], Placed, None))
+                    .change_disc_import_title(&change(
+                        "00802",
+                        vec![Pending, Running],
+                        Placed,
+                        None
+                    ))
                     .await
                     .unwrap()
             );
             // A replayed placement writes nothing.
             assert!(
                 !store
-                    .change_disc_import_title(&change("00802", vec![Pending, Running], Placed, None))
+                    .change_disc_import_title(&change(
+                        "00802",
+                        vec![Pending, Running],
+                        Placed,
+                        None
+                    ))
                     .await
                     .unwrap()
             );
@@ -646,8 +725,20 @@ mod tests {
                 [("00800".to_string(), Failed), ("00802".to_string(), Placed)]
             );
             // A retry brings back the failed title alone, unbound.
-            assert_eq!(store.reset_disc_import_titles(import, None, at).await.unwrap(), 1);
-            assert_eq!(store.reset_disc_import_titles(import, None, at).await.unwrap(), 0);
+            assert_eq!(
+                store
+                    .reset_disc_import_titles(import, None, at)
+                    .await
+                    .unwrap(),
+                1
+            );
+            assert_eq!(
+                store
+                    .reset_disc_import_titles(import, None, at)
+                    .await
+                    .unwrap(),
+                0
+            );
             let titles = store.disc_import_titles(import).await.unwrap();
             assert_eq!(
                 (titles[0].state, titles[0].job_id.as_deref()),
@@ -657,7 +748,12 @@ mod tests {
 
             assert!(
                 store
-                    .return_optical_selection("optical-1", "OPTICAL_SELECTION_STALE", Some("{}".into()), at)
+                    .return_optical_selection(
+                        "optical-1",
+                        "OPTICAL_SELECTION_STALE",
+                        Some("{}".into()),
+                        at
+                    )
                     .await
                     .unwrap()
             );
@@ -667,8 +763,18 @@ mod tests {
                     .await
                     .unwrap()
             );
-            assert!(store.complete_optical_import("optical-1", at).await.unwrap());
-            assert!(!store.complete_optical_import("optical-1", at).await.unwrap());
+            assert!(
+                store
+                    .complete_optical_import("optical-1", at)
+                    .await
+                    .unwrap()
+            );
+            assert!(
+                !store
+                    .complete_optical_import("optical-1", at)
+                    .await
+                    .unwrap()
+            );
         })
         .await
         .expect("bounded disc import title fixture");
@@ -698,6 +804,99 @@ mod tests {
                 .unwrap();
                 assert!(plan.contains(index), "{sql}: {plan}");
             }
+        })
+        .await
+        .expect("bounded disc import title fixture");
+    }
+
+    #[tokio::test]
+    async fn titles_ended_together_end_in_one_transaction_and_only_the_open_ones() {
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let (store, _pool) = seeded().await;
+            let at = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+            let row = OpticalImport::navigating(
+                "optical-1".into(),
+                "operator".into(),
+                "worker".into(),
+                "drive".into(),
+                at,
+            );
+            assert!(store.create_optical_import(&row).await.unwrap());
+            let import = store
+                .link_optical_import_record("optical-1", &record("optical-1"))
+                .await
+                .unwrap()
+                .unwrap();
+            let pick = |id: &str| {
+                DiscImportTitle::pending(
+                    import.clone(),
+                    OpticalSelectedTitle {
+                        disc_title_id: id.into(),
+                        episode_ids: Vec::new(),
+                    },
+                    at,
+                )
+            };
+            assert!(
+                store
+                    .confirm_optical_selection(
+                        "optical-1",
+                        &import,
+                        &[pick("00800"), pick("00801"), pick("00802")],
+                        at,
+                    )
+                    .await
+                    .unwrap()
+            );
+            use DiscImportTitleState::*;
+            let change = |title: &str, from: Vec<DiscImportTitleState>, state, job: &str| {
+                DiscImportTitleChange {
+                    import_id: import.clone(),
+                    disc_title_id: title.into(),
+                    from,
+                    state,
+                    job_id: Some(job.into()),
+                    reason_code: Some("TRANSCODE_FAILED".into()),
+                    result_json: None,
+                    at,
+                }
+            };
+            assert!(
+                store
+                    .change_disc_import_title(&change("00802", vec![Pending], Placed, "job-c"))
+                    .await
+                    .unwrap()
+            );
+            assert_eq!(
+                store.change_disc_import_titles(&[]).await.unwrap(),
+                Vec::<bool>::new()
+            );
+            let ended = store
+                .change_disc_import_titles(&[
+                    change("00800", vec![Pending, Running], Failed, "job-a"),
+                    change("00801", vec![Pending, Running], Cancelled, "job-b"),
+                    change("00802", vec![Pending, Running], Failed, "job-c"),
+                    change("00803", vec![Pending, Running], Failed, "job-d"),
+                ])
+                .await
+                .unwrap();
+            assert_eq!(ended, [true, true, false, false]);
+            let titles = store.disc_import_titles(&import).await.unwrap();
+            assert_eq!(
+                titles
+                    .iter()
+                    .map(|title| (
+                        title.disc_title_id.as_str(),
+                        title.state,
+                        title.job_id.as_deref()
+                    ))
+                    .collect::<Vec<_>>(),
+                [
+                    ("00800", Failed, Some("job-a")),
+                    ("00801", Cancelled, Some("job-b")),
+                    ("00802", Placed, Some("job-c")),
+                ]
+            );
         })
         .await
         .expect("bounded disc import title fixture");

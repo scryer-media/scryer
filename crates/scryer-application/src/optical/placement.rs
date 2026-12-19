@@ -359,7 +359,12 @@ impl AppUseCase {
         if !stale.is_empty() {
             let facts = serde_json::json!({ refusal::TITLE_IDS_FACT: stale }).to_string();
             imports
-                .return_optical_selection(&row.id, refusal::SELECTION_STALE, Some(facts), Utc::now())
+                .return_optical_selection(
+                    &row.id,
+                    refusal::SELECTION_STALE,
+                    Some(facts),
+                    Utc::now(),
+                )
                 .await?;
             self.announce_optical_import(&row.id);
             return Ok(());
@@ -516,16 +521,13 @@ impl AppUseCase {
         }
     }
 
-    /// Hold the pending `titles` with `reason`.
+    /// Hold the pending `titles` with `reason`, in one write.
     #[cfg(feature = "runtime-media-analysis")]
-    async fn hold_optical_titles(
-        &self,
-        import_id: &str,
-        titles: &[DiscImportTitle],
-        reason: &str,
-    ) {
-        for title in titles {
-            let change = DiscImportTitleChange {
+    async fn hold_optical_titles(&self, import_id: &str, titles: &[DiscImportTitle], reason: &str) {
+        let at = Utc::now();
+        let changes: Vec<DiscImportTitleChange> = titles
+            .iter()
+            .map(|title| DiscImportTitleChange {
                 import_id: import_id.to_string(),
                 disc_title_id: title.disc_title_id.clone(),
                 from: vec![DiscImportTitleState::Pending],
@@ -533,19 +535,38 @@ impl AppUseCase {
                 job_id: None,
                 reason_code: Some(reason.to_string()),
                 result_json: None,
-                at: Utc::now(),
-            };
-            if let Err(error) = self
-                .services
-                .workflow
-                .imports
-                .change_disc_import_title(&change)
-                .await
-            {
-                warn!(import_id, disc_title_id = %title.disc_title_id, error = %error, "could not hold a read disc's title");
-            }
+                at,
+            })
+            .collect();
+        if changes.is_empty() {
+            return;
+        }
+        if let Err(error) = self
+            .services
+            .workflow
+            .imports
+            .change_disc_import_titles(&changes)
+            .await
+        {
+            warn!(import_id, titles = changes.len(), error = %error, "could not hold a read disc's titles");
         }
     }
+}
+
+/// The held titles, grouped by their reason in the order the reasons
+/// first appear.
+#[cfg(feature = "runtime-media-analysis")]
+fn group_by_reason(
+    held: &[(DiscImportTitle, &'static str)],
+) -> Vec<(&'static str, Vec<DiscImportTitle>)> {
+    let mut groups: Vec<(&'static str, Vec<DiscImportTitle>)> = Vec::new();
+    for (title, reason) in held {
+        match groups.iter_mut().find(|(group, _)| group == reason) {
+            Some((_, titles)) => titles.push(title.clone()),
+            None => groups.push((reason, vec![title.clone()])),
+        }
+    }
+    groups
 }
 
 #[cfg(test)]

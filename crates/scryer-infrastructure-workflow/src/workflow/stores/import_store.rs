@@ -105,12 +105,12 @@ async fn active_binding_download_id(
     .transpose()
 }
 
+#[path = "disc_import_titles.rs"]
+mod disc_import_titles;
 #[path = "optical_import.rs"]
 mod optical_import;
 #[path = "optical_key_files.rs"]
 mod optical_key_files;
-#[path = "disc_import_titles.rs"]
-mod disc_import_titles;
 
 #[async_trait]
 impl ImportRepository for ImportStore {
@@ -273,6 +273,13 @@ impl ImportRepository for ImportStore {
         change: &scryer_domain::DiscImportTitleChange,
     ) -> AppResult<bool> {
         disc_import_titles::change(&self.datastore, change).await
+    }
+
+    async fn change_disc_import_titles(
+        &self,
+        changes: &[scryer_domain::DiscImportTitleChange],
+    ) -> AppResult<Vec<bool>> {
+        disc_import_titles::change_many(&self.datastore, changes).await
     }
 
     async fn reset_disc_import_titles(

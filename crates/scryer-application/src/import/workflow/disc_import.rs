@@ -13,8 +13,8 @@ use crate::transcode_profiles::TranscodeOriginal;
 use crate::{AppError, AppResult, AppUseCase, ClientJobLocator};
 use chrono::Utc;
 use scryer_domain::{
-    CompletedDownload, DiscImportTitleChange, DiscImportTitleState,
-    ImportDecision, ImportResult, ImportStatus, ImportType, User,
+    CompletedDownload, DiscImportTitleChange, DiscImportTitleState, ImportDecision, ImportResult,
+    ImportStatus, ImportType, User,
 };
 use std::path::Path;
 
@@ -56,7 +56,9 @@ pub(crate) async fn complete_disc_import(
         .disc_import_titles(import_id)
         .await?
         .iter()
-        .any(|title| title.disc_title_id == disc_title_id && title.state == DiscImportTitleState::Placed);
+        .any(|title| {
+            title.disc_title_id == disc_title_id && title.state == DiscImportTitleState::Placed
+        });
     if title_placed || record.status == ImportStatus::Completed {
         // A stop after the import was written may have left the download
         // unmarked and its row unsettled; both are safe to repeat. One that
@@ -599,31 +601,32 @@ pub(crate) async fn settle_ended_disc_copies(
 /// for a cancel, failed with the job's reason otherwise. A title another
 /// job runs now is left as it is.
 async fn end_disc_titles(app: &AppUseCase, ended: &[EndedDiscCopy]) {
-    for copy in ended {
-        let state = if copy.end.state == "cancelled" {
-            DiscImportTitleState::Cancelled
-        } else {
-            DiscImportTitleState::Failed
-        };
-        let change = DiscImportTitleChange {
+    let at = Utc::now();
+    let changes: Vec<DiscImportTitleChange> = ended
+        .iter()
+        .map(|copy| DiscImportTitleChange {
             import_id: copy.import_id.clone(),
             disc_title_id: copy.disc_title_id.clone(),
             from: vec![DiscImportTitleState::Pending, DiscImportTitleState::Running],
-            state,
+            state: if copy.end.state == "cancelled" {
+                DiscImportTitleState::Cancelled
+            } else {
+                DiscImportTitleState::Failed
+            },
             job_id: Some(copy.end.job_id.clone()),
             reason_code: copy.end.reason_code.clone(),
             result_json: None,
-            at: Utc::now(),
-        };
-        if let Err(error) = app
-            .services
-            .workflow
-            .imports
-            .change_disc_import_title(&change)
-            .await
-        {
-            tracing::warn!(import_id = %copy.import_id, error = %error, "could not end a disc import's title");
-        }
+            at,
+        })
+        .collect();
+    if let Err(error) = app
+        .services
+        .workflow
+        .imports
+        .change_disc_import_titles(&changes)
+        .await
+    {
+        tracing::warn!(titles = changes.len(), error = %error, "could not end disc imports' titles");
     }
 }
 
@@ -1452,11 +1455,7 @@ pub(crate) fn optical_release_name(
     parts.extend(codec(DiscTrackKind::Audio).map(str::to_string));
     parts
         .iter()
-        .map(|part| {
-            part.split_whitespace()
-                .collect::<Vec<_>>()
-                .join(".")
-        })
+        .map(|part| part.split_whitespace().collect::<Vec<_>>().join("."))
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join(".")
@@ -1621,12 +1620,16 @@ pub(crate) async fn finish_optical_import(app: &AppUseCase, import_id: &str) {
             app.refresh_import_record_queue_snapshot(import_id).await;
             let _ = app.runtime.events.import_history_broadcast.send(());
         }
-        let payload: OpticalImportPayload = serde_json::from_str(&record.payload_json)
-            .map_err(|error| {
+        let payload: OpticalImportPayload =
+            serde_json::from_str(&record.payload_json).map_err(|error| {
                 AppError::Repository(format!("reading an optical import's record: {error}"))
             })?;
         let optical_id = payload.optical_import_id;
-        if all_placed && imports.complete_optical_import(&optical_id, Utc::now()).await? {
+        if all_placed
+            && imports
+                .complete_optical_import(&optical_id, Utc::now())
+                .await?
+        {
             app.remove_optical_folder(&optical_id).await;
         }
         app.announce_optical_import(&optical_id);
