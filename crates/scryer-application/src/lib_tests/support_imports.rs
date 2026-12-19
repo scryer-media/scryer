@@ -1687,6 +1687,8 @@ pub(super) struct TrackingImportRepo {
     pub(super) disc_titles: Arc<Mutex<Vec<scryer_domain::DiscImportTitle>>>,
     /// Every change of an optical import's read, as written.
     pub(super) optical_reads: Arc<Mutex<Vec<scryer_domain::OpticalReadChange>>>,
+    /// Optical imports, as the store keeps them.
+    pub(super) optical_rows: Arc<Mutex<Vec<scryer_domain::OpticalImport>>>,
 }
 
 fn tracking_payload_has_hold(record: &ImportRecord) -> bool {
@@ -2424,6 +2426,41 @@ impl ImportRepository for TrackingImportRepo {
             .collect();
         titles.sort_by(|a, b| a.disc_title_id.cmp(&b.disc_title_id));
         Ok(titles)
+    }
+
+    async fn optical_import_summary(
+        &self,
+        id: &str,
+    ) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        Ok(self
+            .optical_rows
+            .lock()
+            .await
+            .iter()
+            .find(|row| row.id == id)
+            .cloned())
+    }
+
+    async fn select_optical_reader(
+        &self,
+        id: &str,
+        reader: Option<scryer_domain::OpticalReaderKind>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        use scryer_domain::{OpticalImportState, OpticalReadPhase};
+        let mut rows = self.optical_rows.lock().await;
+        let Some(row) = rows.iter_mut().find(|row| {
+            row.id == id
+                && row.state == OpticalImportState::Open
+                && matches!(
+                    row.read_phase,
+                    OpticalReadPhase::None | OpticalReadPhase::Failed
+                )
+        }) else {
+            return Ok(false);
+        };
+        row.reader_choice = reader;
+        Ok(true)
     }
 
     async fn change_optical_read(

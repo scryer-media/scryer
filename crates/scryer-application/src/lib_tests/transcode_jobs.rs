@@ -8188,3 +8188,104 @@ async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_r
         );
     }
 }
+
+#[tokio::test]
+async fn an_operator_names_the_reader_of_a_disc_read_unless_it_cannot_read_it() {
+    use crate::optical::refusal;
+    use scryer_domain::{
+        OpticalDiscType, OpticalImport, OpticalImportState, OpticalReadPhase, OpticalReaderKind,
+    };
+    use scryer_transcode_link::checkin::{
+        OPTICAL_CONTRACT, Optical, Reader, ReaderKind, ReaderMissing,
+    };
+    let mut f = fixture();
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    let worker = f.worker("Drive", software_worker()).await;
+    f.link
+        .optical
+        .lock()
+        .unwrap()
+        .push(crate::optical::inventory::OpticalWorker {
+            worker_id: worker.clone(),
+            name: "Drive".into(),
+            off: false,
+            optical: Some(Optical {
+                contract: OPTICAL_CONTRACT,
+                readers: vec![
+                    Reader {
+                        kind: ReaderKind::FreeMkv,
+                        version: None,
+                        ready: true,
+                        missing: ReaderMissing::None,
+                    },
+                    Reader {
+                        kind: ReaderKind::MakeMkv,
+                        version: None,
+                        ready: false,
+                        missing: ReaderMissing::Registration,
+                    },
+                ],
+                drives: vec![],
+            }),
+        });
+    let row = |id: &str, disc: OpticalDiscType, phase: OpticalReadPhase| OpticalImport {
+        state: OpticalImportState::Open,
+        read_phase: phase,
+        disc_type: Some(disc),
+        ..OpticalImport::navigating(
+            id.into(),
+            f.admin.id.clone(),
+            worker.clone(),
+            "drive-1".into(),
+            Utc::now(),
+        )
+    };
+    imports.optical_rows.lock().await.extend([
+        row("dvd", OpticalDiscType::Dvd, OpticalReadPhase::None),
+        row("bd", OpticalDiscType::BluRay, OpticalReadPhase::Failed),
+        row("reading", OpticalDiscType::BluRay, OpticalReadPhase::Queued),
+    ]);
+    let refused = |id: &'static str, reader| {
+        let app = f.app.clone();
+        let admin = f.admin.clone();
+        async move {
+            app.select_optical_reader(&admin, id, reader)
+                .await
+                .expect_err("refused")
+                .validation_reason()
+        }
+    };
+    assert_eq!(
+        refused("dvd", Some(OpticalReaderKind::MakeMkv)).await,
+        Some(refusal::READER_UNSUITED)
+    );
+    assert_eq!(
+        refused("bd", Some(OpticalReaderKind::MakeMkv)).await,
+        Some(refusal::READER_REGISTRATION_REQUIRED)
+    );
+    assert_eq!(
+        refused("reading", Some(OpticalReaderKind::FreeMkv)).await,
+        Some(refusal::IMPORT_NOT_READY)
+    );
+    let chosen = f
+        .app
+        .select_optical_reader(&f.admin, "bd", Some(OpticalReaderKind::FreeMkv))
+        .await
+        .expect("chosen");
+    assert_eq!(chosen.reader_choice, Some(OpticalReaderKind::FreeMkv));
+    let cleared = f
+        .app
+        .select_optical_reader(&f.admin, "bd", None)
+        .await
+        .expect("cleared");
+    assert_eq!(cleared.reader_choice, None);
+    let dvd = f
+        .app
+        .select_optical_reader(&f.admin, "dvd", Some(OpticalReaderKind::FreeMkv))
+        .await
+        .expect("FreeMKV reads a DVD");
+    assert_eq!(dvd.reader_choice, Some(OpticalReaderKind::FreeMkv));
+}

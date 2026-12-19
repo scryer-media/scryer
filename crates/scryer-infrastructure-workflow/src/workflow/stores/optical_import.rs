@@ -32,7 +32,7 @@ const FINISH: &str = "UPDATE optical_imports
 /// Every column but the selection, which alone can be large.
 const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     disc_fingerprint, disc_label, disc_type, state, read_phase, attempt, read_job_id,
-    selection_phase, attention_code, reader_kind, readers_tried_json, total_bytes,
+    selection_phase, attention_code, reader_kind, reader_choice, readers_tried_json, total_bytes,
     reserved_bytes, received_bytes, expires_at, title_id, library_id,
     attention_facts_json, created_at, updated_at";
 
@@ -568,6 +568,31 @@ pub(super) async fn open_on_drive(
 
 /// Close an open or failed import as cancelled, ending its reservation.
 /// Returns whether this call closed it.
+/// Name the reader of the open import `id`'s next read, or clear it, while
+/// no read is queued or running.
+const SELECT_READER: &str = "UPDATE optical_imports SET reader_choice = {}, updated_at = {}
+    WHERE id = {} AND state = 'open' AND read_phase IN ('none', 'failed')";
+
+pub(super) async fn select_reader(
+    db: &StoreDatastore,
+    id: &str,
+    reader: Option<OpticalReaderKind>,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<bool> {
+    let changed = SqlRuntime::execute_write(
+        db,
+        "select_optical_reader",
+        SELECT_READER,
+        vec![
+            SqlArg::OptText(reader.map(|reader| reader.as_str().to_owned())),
+            SqlArg::Timestamp(at),
+            SqlArg::Text(id.into()),
+        ],
+    )
+    .await?;
+    Ok(changed == 1)
+}
+
 pub(super) async fn cancel(
     db: &StoreDatastore,
     id: &str,
@@ -609,6 +634,10 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
             .opt_text("reader_kind")?
             .map(|v| OpticalReaderKind::parse(&v).ok_or_else(|| invalid("reader kind")))
             .transpose()?,
+        reader_choice: row
+            .opt_text("reader_choice")?
+            .map(|v| OpticalReaderKind::parse(&v).ok_or_else(|| invalid("reader choice")))
+            .transpose()?,
         readers_tried_json: row.text("readers_tried_json")?,
         total_bytes: bytes("total_bytes")?,
         reserved_bytes: bytes("reserved_bytes")?,
@@ -640,6 +669,16 @@ mod tests {
         include_str!("../../../../scryer/src/db/migrations/0392_optical_imports.sql");
     const POSTGRES: &str =
         include_str!("../../../../scryer/src/db/postgres/migrations/0392_optical_imports.sql");
+    const SQLITE_READER_CHOICE: &str =
+        include_str!("../../../../scryer/src/db/migrations/0396_optical_reader_choice.sql");
+    const POSTGRES_READER_CHOICE: &str = include_str!(
+        "../../../../scryer/src/db/postgres/migrations/0396_optical_reader_choice.sql"
+    );
+
+    #[test]
+    fn optical_reader_choice_is_the_same_on_both_engines() {
+        assert_eq!(POSTGRES_READER_CHOICE.replace("text", "TEXT"), SQLITE_READER_CHOICE);
+    }
 
     #[test]
     fn optical_import_schema_preserves_the_same_constraints_and_indexes() {
@@ -660,6 +699,7 @@ mod tests {
             let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
             sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)").execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
@@ -734,6 +774,7 @@ mod tests {
                 .await
                 .unwrap();
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
@@ -900,6 +941,7 @@ mod tests {
                 .await
                 .unwrap();
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let base = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
@@ -1079,6 +1121,7 @@ mod tests {
                 .await
                 .unwrap();
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE_READER_CHOICE).execute(&pool).await.unwrap();
             sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
@@ -1180,6 +1223,10 @@ mod tests {
             .await
             .unwrap();
         sqlx::raw_sql(sqlx::AssertSqlSafe(POSTGRES))
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(POSTGRES_READER_CHOICE))
             .execute(&mut *tx)
             .await
             .unwrap();

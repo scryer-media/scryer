@@ -195,6 +195,15 @@ impl ImportRepository for ImportStore {
         optical_import::cancel(&self.datastore, id, at).await
     }
 
+    async fn select_optical_reader(
+        &self,
+        id: &str,
+        reader: Option<scryer_domain::OpticalReaderKind>,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::select_reader(&self.datastore, id, reader, at).await
+    }
+
     async fn optical_key_files(&self) -> AppResult<Vec<scryer_domain::OpticalKeyFile>> {
         optical_key_files::list(&self.datastore).await
     }

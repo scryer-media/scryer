@@ -95,6 +95,9 @@ pub struct OpticalImport {
     pub selection_phase: OpticalSelectionPhase,
     pub attention_code: Option<String>,
     pub reader_kind: Option<OpticalReaderKind>,
+    /// The reader the operator named for the next read, which then runs
+    /// alone; `None` reads with the default order.
+    pub reader_choice: Option<OpticalReaderKind>,
     pub readers_tried_json: String,
     pub total_bytes: u64,
     pub reserved_bytes: u64,
@@ -150,6 +153,7 @@ impl OpticalImport {
             selection_phase: OpticalSelectionPhase::Awaiting,
             attention_code: None,
             reader_kind: None,
+            reader_choice: None,
             readers_tried_json: "[]".into(),
             total_bytes: 0,
             reserved_bytes: 0,

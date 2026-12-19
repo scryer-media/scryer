@@ -4,8 +4,8 @@
 
 use chrono::Utc;
 use scryer_domain::{
-    LibraryPermission, OpticalDiscType, OpticalImportState, OpticalReadPhase, OpticalReadQueued,
-    OpticalReadReservation, OpticalReaderKind, User,
+    LibraryPermission, OpticalDiscType, OpticalImport, OpticalImportState, OpticalReadPhase,
+    OpticalReadQueued, OpticalReadReservation, OpticalReaderKind, User,
 };
 
 use super::{folder, refusal, settings};
@@ -150,7 +150,10 @@ impl AppUseCase {
             .read_setting_bool_value(settings::AUTO_FALLBACK, None)
             .await?
             .unwrap_or(true);
-        let readers = default_readers(disc_type, auto_fallback);
+        let readers = match row.reader_choice {
+            Some(reader) => vec![reader],
+            None => default_readers(disc_type, auto_fallback),
+        };
         let title = self
             .services
             .catalog
@@ -314,6 +317,77 @@ impl AppUseCase {
             )),
             _ => Ok(()),
         }
+    }
+}
+
+impl AppUseCase {
+    /// Name the reader the open import `id`'s reads use from now on, alone
+    /// and without fallback, or go back to the default order with `None`.
+    /// Only while no read is queued or running (`OPTICAL_IMPORT_NOT_READY`
+    /// otherwise). Refuses MakeMKV for a DVD with `OPTICAL_READER_UNSUITED`,
+    /// and when the import's worker reports its registration missing with
+    /// `OPTICAL_READER_REGISTRATION_REQUIRED`.
+    pub async fn select_optical_reader(
+        &self,
+        actor: &User,
+        id: &str,
+        reader: Option<OpticalReaderKind>,
+    ) -> AppResult<OpticalImport> {
+        let row = self.optical_import(actor, id).await?;
+        if row.state != OpticalImportState::Open {
+            return Err(AppError::validation_refused(
+                refusal::IMPORT_ENDED,
+                "The optical import has already ended.",
+            ));
+        }
+        if !matches!(
+            row.read_phase,
+            OpticalReadPhase::None | OpticalReadPhase::Failed
+        ) {
+            return Err(not_ready());
+        }
+        if reader == Some(OpticalReaderKind::MakeMkv) {
+            if row.disc_type == Some(OpticalDiscType::Dvd) {
+                return Err(AppError::validation_refused(
+                    refusal::READER_UNSUITED,
+                    "MakeMKV reads no DVD.",
+                ));
+            }
+            if self.optical_reader_missing_registration(&row.worker_id) {
+                return Err(AppError::validation_refused(
+                    refusal::READER_REGISTRATION_REQUIRED,
+                    "The worker has no MakeMKV registration.",
+                ));
+            }
+        }
+        let taken = self
+            .services
+            .workflow
+            .imports
+            .select_optical_reader(id, reader, Utc::now())
+            .await?;
+        if !taken {
+            return Err(not_ready());
+        }
+        self.announce_optical_import(id);
+        self.optical_import(actor, id).await
+    }
+
+    /// Whether the worker `worker_id`, while checked in, reports MakeMKV
+    /// without its registration.
+    fn optical_reader_missing_registration(&self, worker_id: &str) -> bool {
+        use scryer_transcode_link::checkin::{ReaderKind, ReaderMissing};
+        self.services
+            .config
+            .transcode_worker_connections
+            .optical_workers()
+            .into_iter()
+            .filter(|worker| worker.worker_id == worker_id)
+            .filter_map(|worker| worker.optical)
+            .flat_map(|optical| optical.readers)
+            .any(|reader| {
+                reader.kind == ReaderKind::MakeMkv && reader.missing == ReaderMissing::Registration
+            })
     }
 }
 

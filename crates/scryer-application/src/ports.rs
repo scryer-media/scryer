@@ -10481,6 +10481,20 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// Name the reader of the open import `id`'s next read, or clear it
+    /// with `None`, while no read is queued or running. Returns whether the
+    /// import took it.
+    async fn select_optical_reader(
+        &self,
+        _id: &str,
+        _reader: Option<scryer_domain::OpticalReaderKind>,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     /// Close an open or failed optical import as cancelled and end its
     /// reservation. Returns whether this call closed it.
     async fn cancel_optical_import(
