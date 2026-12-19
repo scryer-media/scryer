@@ -571,6 +571,8 @@ const nb: LocaleDictionary = {
     "Oppslaget ga ugyldige NZB-byte.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Den rutede nedlastingsklienten ble ikke funnet.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk krever en API-nøkkel.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd krever en API-nøkkel eller brukernavn/passord.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4626,6 +4628,10 @@ const nb: LocaleDictionary = {
     "Tittelen ble slettet, men noen oppføringer i papirkurven kunne ikke tømmes.",
   "titleDelete.refusal.retry":
     "Katalogoppryddingen mislyktes. Hent en ny forhåndsvisning før du prøver på nytt.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Papirkurven ble slått på eller av. Forhåndsvis på nytt og bekreft.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Papirkurven er slått av, så ingenting ble slettet. Forhåndsvis på nytt.",
   "settings.downloadClientHttpDownloadDir": "Nedlastingsmappe",
   "settings.downloadClientHttpDownloadDirHelp":
     "Hvor ferdige filer og de delvise filene deres skrives, slik Scryer ser det. Scryer holder køen til denne nedlasteren i en .scryer-http-mappe inni den.",
@@ -4639,6 +4645,8 @@ const nb: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Begrenser nedlastingen til denne maskinen, delt mellom alle nedlastinger for denne klienten. Tom eller 0 betyr ubegrenset.",
   "settings.downloadClientTorboxApiKey": "API-token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Kopier vert, port og API-nøkkel fra Innstillinger → Nedlastingsklient i InfiniDysk. Scryer må se InfiniDysks mappe for fullførte nedlastinger og monteringen på de samme stiene, eller via en stitilordning. Når en jobb fjernes fra InfiniDysk, slettes filene aldri fra monteringen.",
   "settings.downloadClientTorboxApiKeyHelp": "API-tokenet til TorBox-kontoen.",
   "settings.downloadClientTorboxCachedOnly": "Bare hurtigbufret",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -9410,6 +9418,9 @@ const nb: LocaleDictionary = {
   "mediaFile.subtitleCount": "{{count}} undertekster",
   "mediaFile.subtitleCount.one": "{{count}} undertekst",
   "mediaFile.delete": "Slett fil",
+  "mediaFile.deletePermanently": "Slett permanent",
+  "mediaFile.deleteRecycleHint":
+    "Slett flytter filen til papirkurven, der den kan gjenopprettes. .nfo- og undertekstfilene blir liggende der de er.",
   "mediaFile.markBad": "Merk som dårlig",
   "mediaFile.markBadFile": "Merk som dårlig: {{file}}",
   "mediaFile.numberedVersion": "Filversjon {{number}}",

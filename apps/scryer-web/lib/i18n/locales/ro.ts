@@ -580,6 +580,8 @@ const ro: LocaleDictionary = {
     "S-au rezolvat octeți NZB nevalizi.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Clientul de descărcare rutat nu a fost găsit.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk necesită o cheie API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd necesită o cheie API sau nume de utilizator/parolă.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4688,6 +4690,10 @@ const ro: LocaleDictionary = {
     "Titlul a fost șters, dar unele intrări din coșul de reciclare nu au putut fi golite.",
   "titleDelete.refusal.retry":
     "Curățarea catalogului a eșuat. Obțineți o previzualizare nouă înainte de a reîncerca.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Coșul de reciclare a fost activat sau dezactivat. Previzualizați din nou și confirmați.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Coșul de reciclare este dezactivat, deci nu s-a șters nimic. Previzualizați din nou.",
   "settings.downloadClientHttpDownloadDir": "Folder de descărcare",
   "settings.downloadClientHttpDownloadDirHelp":
     "Unde sunt scrise fișierele terminate și cele parțiale, așa cum le vede Scryer. Scryer păstrează coada acestui descărcător într-un folder .scryer-http din interiorul lui.",
@@ -4702,6 +4708,8 @@ const ro: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Limitează descărcarea pe acest calculator, partajată de toate descărcările acestui client. Gol sau 0 înseamnă nelimitat.",
   "settings.downloadClientTorboxApiKey": "Token API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Copiați host-ul, portul și cheia API din Setări → Client de descărcare în InfiniDysk. Scryer trebuie să vadă folderul de descărcări finalizate al InfiniDysk și montarea sa la aceleași căi sau printr-o mapare de căi. Eliminarea unei sarcini din InfiniDysk nu îi șterge niciodată fișierele din montare.",
   "settings.downloadClientTorboxApiKeyHelp": "Tokenul API al contului TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Doar din cache",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -9576,6 +9584,9 @@ const ro: LocaleDictionary = {
     "Unele intervale sau avertismente au fost omise pentru că s-a atins limita raportului.",
   "mediaFile.subtitleCount": "Subtitrări: {{count}}",
   "mediaFile.delete": "Șterge fișierul",
+  "mediaFile.deletePermanently": "Șterge definitiv",
+  "mediaFile.deleteRecycleHint":
+    "Ștergerea mută fișierul în coșul de reciclare, de unde poate fi restaurat. Fișierele sale .nfo și de subtitrare rămân pe loc.",
   "mediaFile.markBad": "Marchează ca defect",
   "mediaFile.markBadFile": "Marchează ca defect: {{file}}",
   "mediaFile.numberedVersion": "Versiunea fișierului {{number}}",

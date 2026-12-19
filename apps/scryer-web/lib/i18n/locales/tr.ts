@@ -563,6 +563,8 @@ const tr: LocaleDictionary = {
     "Geçersiz NZB baytları çözümlendi.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Yönlendirilen indirme istemcisi bulunamadı.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk bir API anahtarı gerektirir.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd bir API anahtarı veya kullanıcı adı/parola gerektirir.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4547,6 +4549,10 @@ const tr: LocaleDictionary = {
     "Yapım silindi, ancak bazı geri dönüşüm girdileri temizlenemedi.",
   "titleDelete.refusal.retry":
     "Katalog temizliği başarısız oldu. Yeniden denemeden önce yeni bir önizleme alın.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Geri dönüşüm kutusu açıldı veya kapatıldı. Yeniden önizleyip onaylayın.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Geri dönüşüm kutusu kapalı, bu yüzden hiçbir şey silinmedi. Yeniden önizleyin.",
   "settings.downloadClientHttpDownloadDir": "İndirme klasörü",
   "settings.downloadClientHttpDownloadDirHelp":
     "Biten dosyaların ve kısmi dosyalarının yazıldığı yer, Scryer'ın gördüğü biçimiyle. Scryer bu indiricinin kuyruğunu bunun içindeki bir .scryer-http klasöründe tutar.",
@@ -4561,6 +4567,8 @@ const tr: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Bu makineye indirmeyi sınırlar; bu istemcinin tüm indirmeleri tarafından paylaşılır. Boş veya 0 sınırsız demektir.",
   "settings.downloadClientTorboxApiKey": "API belirteci",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Ana makineyi, bağlantı noktasını ve API anahtarını InfiniDysk'teki Ayarlar → İndirme istemcisi bölümünden kopyalayın. Scryer, InfiniDysk'in tamamlanan indirmeler klasörünü ve bağlama noktasını aynı yollarda ya da bir yol eşlemesiyle görmelidir. InfiniDysk'ten bir işi kaldırmak, dosyalarını bağlama noktasından asla silmez.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox hesabının API belirteci.",
   "settings.downloadClientTorboxCachedOnly": "Yalnızca önbellektekiler",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -9238,6 +9246,9 @@ const tr: LocaleDictionary = {
     "Rapor sınırına ulaşıldığı için bazı aralıklar veya uyarılar atlandı.",
   "mediaFile.subtitleCount": "{{count}} altyazı",
   "mediaFile.delete": "Dosyayı sil",
+  "mediaFile.deletePermanently": "Kalıcı olarak sil",
+  "mediaFile.deleteRecycleHint":
+    "Silme, dosyayı geri yüklenebileceği geri dönüşüm kutusuna taşır. .nfo ve altyazı dosyaları yerinde kalır.",
   "mediaFile.markBad": "Kötü olarak işaretle",
   "mediaFile.markBadFile": "Kötü olarak işaretle: {{file}}",
   "mediaFile.numberedVersion": "Dosya sürümü {{number}}",

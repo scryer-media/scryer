@@ -577,6 +577,8 @@ const uk: LocaleDictionary = {
     "Отримано недійсні байти NZB.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Клієнт завантаження за маршрутом не знайдено.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk потребує ключа API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd потребує ключа API або імені користувача й пароля.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4619,6 +4621,10 @@ const uk: LocaleDictionary = {
     "Тайтл видалено, але деякі записи кошика не вдалося очистити.",
   "titleDelete.refusal.retry":
     "Не вдалося очистити каталог. Отримайте новий попередній перегляд, перш ніж повторити.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Кошик було увімкнено або вимкнено. Перегляньте ще раз і підтвердьте.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Кошик вимкнено, тому нічого не видалено. Перегляньте ще раз.",
   "settings.downloadClientHttpDownloadDir": "Папка завантажень",
   "settings.downloadClientHttpDownloadDirHelp":
     "Куди записуються завершені файли та їхні часткові копії, як їх бачить Scryer. Scryer зберігає чергу цього завантажувача в папці .scryer-http усередині неї.",
@@ -4633,6 +4639,8 @@ const uk: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Обмежує швидкість завантаження на цій машині; обмеження спільне для всіх завантажень цього клієнта. Порожнє значення або 0 означає без обмежень.",
   "settings.downloadClientTorboxApiKey": "Токен API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Скопіюйте хост, порт і ключ API з розділу Налаштування → Клієнт завантаження в InfiniDysk. Scryer має бачити папку завершених завантажень InfiniDysk і її монтування за тими самими шляхами або через зіставлення шляхів. Видалення завдання з InfiniDysk ніколи не видаляє його файли з монтування.",
   "settings.downloadClientTorboxApiKeyHelp":
     "Токен API облікового запису TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Лише кешовані",
@@ -9403,6 +9411,9 @@ const uk: LocaleDictionary = {
     "Деякі діапазони чи попередження пропущено, бо досягнуто межі звіту.",
   "mediaFile.subtitleCount": "Субтитри: {{count}}",
   "mediaFile.delete": "Видалити файл",
+  "mediaFile.deletePermanently": "Видалити остаточно",
+  "mediaFile.deleteRecycleHint":
+    "Видалення переміщує файл у кошик, звідки його можна відновити. Його файли .nfo і субтитрів залишаються на місці.",
   "mediaFile.markBad": "Позначити як поганий",
   "mediaFile.markBadFile": "Позначити як поганий: {{file}}",
   "mediaFile.numberedVersion": "Версія файлу {{number}}",

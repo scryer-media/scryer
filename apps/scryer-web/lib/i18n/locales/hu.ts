@@ -574,6 +574,8 @@ const hu: LocaleDictionary = {
     "A feloldott NZB-bájtok érvénytelenek.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Az útválasztott letöltőkliens nem található.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "Az InfiniDysk API-kulcsot igényel.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "A SABnzbd-hez API-kulcs vagy felhasználónév/jelszó kell.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4646,6 +4648,10 @@ const hu: LocaleDictionary = {
     "A Scryer törölte a címet, de néhány lomtárbejegyzést nem sikerült véglegesen törölni.",
   "titleDelete.refusal.retry":
     "A katalógus takarítása sikertelen. Újrapróbálás előtt kérjen friss előnézetet.",
+  "titleDelete.refusal.recycleBinChanged":
+    "A lomtárat be- vagy kikapcsolták. Kérjen újra előnézetet, és erősítse meg.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "A lomtár ki van kapcsolva, így semmi sem törlődött. Kérjen újra előnézetet.",
   "settings.downloadClientHttpDownloadDir": "Letöltési mappa",
   "settings.downloadClientHttpDownloadDirHelp":
     "Ide kerülnek a kész fájlok és a részleges fájljaik, a Scryer szemszögéből nézve. A Scryer ennek a letöltőnek a sorát egy benne lévő .scryer-http mappában tárolja.",
@@ -4660,6 +4666,8 @@ const hu: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Erre a gépre korlátozza a letöltést, a kliens összes letöltése között megosztva. Üres vagy 0 esetén korlátlan.",
   "settings.downloadClientTorboxApiKey": "API-token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Másolja ki a gazdagépet, a portot és az API-kulcsot az InfiniDysk Beállítások → Letöltőkliens részéből. A Scryernek ugyanazokon az útvonalakon, vagy útvonal-leképezésen keresztül kell látnia az InfiniDysk befejezett letöltéseinek mappáját és a csatolását. Ha egy feladatot eltávolít az InfiniDyskből, annak fájljai sosem törlődnek a csatolásról.",
   "settings.downloadClientTorboxApiKeyHelp": "A TorBox-fiók API-tokenje.",
   "settings.downloadClientTorboxCachedOnly": "Csak gyorsítótárazott",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -9430,6 +9438,9 @@ const hu: LocaleDictionary = {
     "Néhány tartomány vagy figyelmeztetés kimaradt, mert a jelentés elérte a korlátját.",
   "mediaFile.subtitleCount": "{{count}} felirat",
   "mediaFile.delete": "Fájl törlése",
+  "mediaFile.deletePermanently": "Végleges törlés",
+  "mediaFile.deleteRecycleHint":
+    "A törlés a lomtárba helyezi a fájlt, ahonnan visszaállítható. A hozzá tartozó .nfo- és feliratfájlok a helyükön maradnak.",
   "mediaFile.markBad": "Hibásnak jelölés",
   "mediaFile.markBadFile": "Hibásnak jelölés: {{file}}",
   "mediaFile.numberedVersion": "{{number}}. fájlváltozat",

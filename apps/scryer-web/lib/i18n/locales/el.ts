@@ -587,6 +587,8 @@ const el: LocaleDictionary = {
     "Τα byte του NZB που επιλύθηκε δεν είναι έγκυρα.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Δεν βρέθηκε το πρόγραμμα λήψης της δρομολόγησης.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "Το InfiniDysk απαιτεί κλειδί API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "Το SABnzbd απαιτεί κλειδί API ή όνομα χρήστη/κωδικό πρόσβασης.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4703,6 +4705,10 @@ const el: LocaleDictionary = {
     "Ο τίτλος διαγράφηκε, αλλά ορισμένες εγγραφές του κάδου ανακύκλωσης δεν μπόρεσαν να εκκαθαριστούν.",
   "titleDelete.refusal.retry":
     "Ο καθαρισμός του καταλόγου απέτυχε. Κάντε νέα προεπισκόπηση πριν δοκιμάσετε ξανά.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Ο κάδος ανακύκλωσης ενεργοποιήθηκε ή απενεργοποιήθηκε. Κάντε ξανά προεπισκόπηση και επιβεβαιώστε.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Ο κάδος ανακύκλωσης είναι απενεργοποιημένος, οπότε δεν διαγράφηκε τίποτα. Κάντε ξανά προεπισκόπηση.",
   "settings.downloadClientHttpDownloadDir": "Φάκελος λήψεων",
   "settings.downloadClientHttpDownloadDirHelp":
     "Πού γράφονται τα ολοκληρωμένα αρχεία και τα μερικά τους, όπως τα βλέπει το Scryer. Το Scryer κρατά την ουρά αυτού του προγράμματος λήψης σε φάκελο .scryer-http μέσα σε αυτόν.",
@@ -4717,6 +4723,8 @@ const el: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Περιορίζει τη λήψη σε αυτό το μηχάνημα, κοινό για όλες τις λήψεις αυτού του προγράμματος. Κενό ή 0 σημαίνει απεριόριστο.",
   "settings.downloadClientTorboxApiKey": "Διακριτικό API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Αντιγράψτε τον host, τη θύρα και το κλειδί API από τις Ρυθμίσεις → Πρόγραμμα λήψης στο InfiniDysk. Το Scryer πρέπει να βλέπει τον φάκελο ολοκληρωμένων λήψεων του InfiniDysk και την προσάρτησή του στις ίδιες διαδρομές ή μέσω αντιστοίχισης διαδρομής. Η αφαίρεση μιας εργασίας από το InfiniDysk δεν διαγράφει ποτέ τα αρχεία της από την προσάρτηση.",
   "settings.downloadClientTorboxApiKeyHelp":
     "Το διακριτικό API του λογαριασμού TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Μόνο από την κρυφή μνήμη",
@@ -9595,6 +9603,9 @@ const el: LocaleDictionary = {
     "Ορισμένα εύρη ή προειδοποιήσεις παραλείφθηκαν επειδή συμπληρώθηκε το όριο της αναφοράς.",
   "mediaFile.subtitleCount": "Υπότιτλοι: {{count}}",
   "mediaFile.delete": "Διαγραφή αρχείου",
+  "mediaFile.deletePermanently": "Οριστική διαγραφή",
+  "mediaFile.deleteRecycleHint":
+    "Η διαγραφή μετακινεί το αρχείο στον κάδο ανακύκλωσης, από όπου μπορεί να επαναφερθεί. Τα αρχεία .nfo και υποτίτλων του παραμένουν στη θέση τους.",
   "mediaFile.markBad": "Σήμανση ως προβληματικό",
   "mediaFile.markBadFile": "Σήμανση ως προβληματικό: {{file}}",
   "mediaFile.numberedVersion": "Έκδοση αρχείου {{number}}",

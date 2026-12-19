@@ -580,6 +580,8 @@ const pl: LocaleDictionary = {
     "Pobrane bajty NZB są nieprawidłowe.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Nie znaleziono klienta pobierania wskazanego przez routing.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk wymaga klucza API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd wymaga klucza API albo nazwy użytkownika i hasła.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4667,6 +4669,10 @@ const pl: LocaleDictionary = {
     "Tytuł usunięto, ale nie udało się wyczyścić niektórych wpisów kosza.",
   "titleDelete.refusal.retry":
     "Czyszczenie katalogu nie powiodło się. Przed ponowną próbą pobierz nowy podgląd.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Kosz został włączony lub wyłączony. Wyświetl podgląd ponownie i potwierdź.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Kosz jest wyłączony, więc nic nie zostało usunięte. Wyświetl podgląd ponownie.",
   "settings.downloadClientHttpDownloadDir": "Folder pobierania",
   "settings.downloadClientHttpDownloadDirHelp":
     "Miejsce, w którym zapisywane są ukończone pliki i ich części, z perspektywy Scryera. Scryer przechowuje kolejkę tego pobieracza w folderze .scryer-http wewnątrz niego.",
@@ -4680,6 +4686,8 @@ const pl: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Ogranicza pobieranie do tej wartości, wspólnej dla wszystkich pobierań tego klienta. Puste lub 0 oznacza brak limitu.",
   "settings.downloadClientTorboxApiKey": "Token API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Skopiuj host, port i klucz API z Ustawienia → Klient pobierania w InfiniDysk. Scryer musi widzieć folder ukończonych pobrań InfiniDysk i jego punkt montowania pod tymi samymi ścieżkami albo przez mapowanie ścieżek. Usunięcie zadania z InfiniDysk nigdy nie usuwa jego plików z punktu montowania.",
   "settings.downloadClientTorboxApiKeyHelp": "Token API konta TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Tylko z pamięci podręcznej",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -9490,6 +9498,9 @@ const pl: LocaleDictionary = {
     "Część zakresów lub ostrzeżeń pominięto, ponieważ osiągnięto limit raportu.",
   "mediaFile.subtitleCount": "Napisy: {{count}}",
   "mediaFile.delete": "Usuń plik",
+  "mediaFile.deletePermanently": "Usuń trwale",
+  "mediaFile.deleteRecycleHint":
+    "Usunięcie przenosi plik do kosza, skąd można go przywrócić. Jego pliki .nfo i napisów pozostają na miejscu.",
   "mediaFile.markBad": "Oznacz jako zły",
   "mediaFile.markBadFile": "Oznacz jako zły: {{file}}",
   "mediaFile.numberedVersion": "Wersja pliku {{number}}",

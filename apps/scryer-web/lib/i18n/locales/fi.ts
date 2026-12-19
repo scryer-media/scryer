@@ -564,6 +564,8 @@ const fi: LocaleDictionary = {
     "Selvitetyt NZB-tavut ovat virheelliset.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Reitityksen valitsemaa latauspalvelua ei löytynyt.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk vaatii API-avaimen.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd vaatii API-avaimen tai käyttäjänimen ja salasanan.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4625,6 +4627,10 @@ const fi: LocaleDictionary = {
     "Nimike poistettiin, mutta joitakin roskakorin merkintöjä ei voitu tyhjentää.",
   "titleDelete.refusal.retry":
     "Luettelon siivous epäonnistui. Hae uusi esikatselu ennen uutta yritystä.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Roskakori otettiin käyttöön tai poistettiin käytöstä. Esikatsele uudelleen ja vahvista.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Roskakori ei ole käytössä, joten mitään ei poistettu. Esikatsele uudelleen.",
   "settings.downloadClientHttpDownloadDir": "Latauskansio",
   "settings.downloadClientHttpDownloadDirHelp":
     "Mihin valmiit tiedostot ja niiden osittaiset tiedostot kirjoitetaan, Scryerin näkemänä. Scryer pitää tämän lataajan jonon sen sisällä olevassa .scryer-http-kansiossa.",
@@ -4639,6 +4645,8 @@ const fi: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Rajoittaa latausta tälle koneelle, jaettuna tämän palvelun kaikkien latausten kesken. Tyhjä tai 0 tarkoittaa rajoittamatonta.",
   "settings.downloadClientTorboxApiKey": "API-tunnus",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Kopioi isäntä, portti ja API-avain InfiniDyskin kohdasta Asetukset → Latauspalvelu. Scryerin on nähtävä InfiniDyskin valmiiden latausten kansio ja sen liitos samoissa poluissa tai polun kohdistuksen kautta. Työn poistaminen InfiniDyskistä ei koskaan poista sen tiedostoja liitoksesta.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox-tilin API-tunnus.",
   "settings.downloadClientTorboxCachedOnly": "Vain välimuistissa olevat",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -9375,6 +9383,9 @@ const fi: LocaleDictionary = {
   "mediaFile.subtitleCount": "{{count}} tekstitystä",
   "mediaFile.subtitleCount.one": "{{count}} tekstitys",
   "mediaFile.delete": "Poista tiedosto",
+  "mediaFile.deletePermanently": "Poista pysyvästi",
+  "mediaFile.deleteRecycleHint":
+    "Poisto siirtää tiedoston roskakoriin, josta sen voi palauttaa. Sen .nfo- ja tekstitystiedostot jäävät paikoilleen.",
   "mediaFile.markBad": "Merkitse huonoksi",
   "mediaFile.markBadFile": "Merkitse huonoksi: {{file}}",
   "mediaFile.numberedVersion": "Tiedostoversio {{number}}",

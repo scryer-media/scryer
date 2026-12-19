@@ -569,6 +569,8 @@ const sr: LocaleDictionary = {
     "Разрешени NZB бајтови нису важећи.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Рутирани клијент за преузимање није пронађен.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk захтева API кључ.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd захтева API кључ или корисничко име и лозинку.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4622,6 +4624,10 @@ const sr: LocaleDictionary = {
     "Наслов је обрисан, али неке ставке у корпи за отпатке нису могле да се трајно уклоне.",
   "titleDelete.refusal.retry":
     "Чишћење каталога није успело. Набавите нов преглед пре поновног покушаја.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Корпа за отпатке је укључена или искључена. Поново прегледајте и потврдите.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Корпа за отпатке је искључена, па ништа није обрисано. Поново прегледајте.",
   "settings.downloadClientHttpDownloadDir": "Фасцикла за преузимања",
   "settings.downloadClientHttpDownloadDirHelp":
     "Где се уписују завршене датотеке и њихови делимични делови, онако како их види Scryer. Scryer у њој држи ред чекања овог преузимача у фасцикли .scryer-http.",
@@ -4636,6 +4642,8 @@ const sr: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Ограничава преузимање на овој машини, заједничко за сва преузимања овог клијента. Празно или 0 значи без ограничења.",
   "settings.downloadClientTorboxApiKey": "API токен",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Копирајте хост, порт и API кључ из Подешавања → Клијент за преузимање у програму InfiniDysk. Scryer мора да види фасциклу завршених преузимања програма InfiniDysk и његово монтирање на истим путањама или преко мапирања путање. Уклањање посла из програма InfiniDysk никада не брише његове датотеке са монтирања.",
   "settings.downloadClientTorboxApiKeyHelp": "API токен TorBox налога.",
   "settings.downloadClientTorboxCachedOnly": "Само кеширано",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -9393,6 +9401,9 @@ const sr: LocaleDictionary = {
     "Неки опсези или упозорења су изостављени јер је достигнуто ограничење извештаја.",
   "mediaFile.subtitleCount": "Титлови: {{count}}",
   "mediaFile.delete": "Обриши датотеку",
+  "mediaFile.deletePermanently": "Обриши трајно",
+  "mediaFile.deleteRecycleHint":
+    "Брисање премешта датотеку у корпу за отпатке, одакле може да се врати. Њене .nfo датотеке и датотеке титлова остају на месту.",
   "mediaFile.markBad": "Означи као лошу",
   "mediaFile.markBadFile": "Означи као лошу: {{file}}",
   "mediaFile.numberedVersion": "Верзија датотеке {{number}}",

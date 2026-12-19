@@ -573,6 +573,8 @@ const da: LocaleDictionary = {
     "Opslaget gav ugyldige NZB-bytes.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Den routede downloadklient blev ikke fundet.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk kræver en API-nøgle.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd kræver en API-nøgle eller brugernavn/adgangskode.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4624,6 +4626,10 @@ const da: LocaleDictionary = {
     "Titlen blev slettet, men nogle poster i papirkurven kunne ikke tømmes.",
   "titleDelete.refusal.retry":
     "Oprydningen i kataloget mislykkedes. Hent en ny forhåndsvisning, før du prøver igen.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Papirkurven blev slået til eller fra. Vis forhåndsvisningen igen, og bekræft.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Papirkurven er slået fra, så intet blev slettet. Vis forhåndsvisningen igen.",
   "settings.downloadClientHttpDownloadDir": "Downloadmappe",
   "settings.downloadClientHttpDownloadDirHelp":
     "Hvor færdige filer og deres delvise filer skrives, set fra Scryer. Scryer holder denne downloaders kø i en .scryer-http-mappe inde i den.",
@@ -4637,6 +4643,8 @@ const da: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Begrænser download til denne maskine, delt af alle downloads i denne klient. Tom eller 0 betyder ubegrænset.",
   "settings.downloadClientTorboxApiKey": "API-token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Kopiér vært, port og API-nøgle fra Indstillinger → Downloadklient i InfiniDysk. Scryer skal se InfiniDysks mappe med fuldførte downloads og dens montering på de samme stier eller via en stitilknytning. Fjernes et job fra InfiniDysk, slettes dets filer aldrig fra monteringen.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox-kontoens API-token.",
   "settings.downloadClientTorboxCachedOnly": "Kun cachelagrede",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -9402,6 +9410,9 @@ const da: LocaleDictionary = {
   "mediaFile.subtitleCount": "{{count}} undertekster",
   "mediaFile.subtitleCount.one": "{{count}} undertekst",
   "mediaFile.delete": "Slet fil",
+  "mediaFile.deletePermanently": "Slet permanent",
+  "mediaFile.deleteRecycleHint":
+    "Slet flytter filen til papirkurven, hvor den kan gendannes. Dens .nfo- og undertekstfiler bliver, hvor de er.",
   "mediaFile.markBad": "Markér som dårlig",
   "mediaFile.markBadFile": "Markér som dårlig: {{file}}",
   "mediaFile.numberedVersion": "Filversion {{number}}",

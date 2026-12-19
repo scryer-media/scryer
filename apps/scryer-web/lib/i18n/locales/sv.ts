@@ -579,6 +579,8 @@ const sv: LocaleDictionary = {
     "De hämtade NZB-byten är ogiltiga.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Den routade nedladdningsklienten hittades inte.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk kräver en API-nyckel.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd kräver en API-nyckel eller användarnamn/lösenord.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4620,6 +4622,10 @@ const sv: LocaleDictionary = {
     "Titeln raderades, men vissa poster i papperskorgen kunde inte rensas.",
   "titleDelete.refusal.retry":
     "Rensningen av katalogen misslyckades. Hämta en ny förhandsvisning innan du försöker igen.",
+  "titleDelete.refusal.recycleBinChanged":
+    "Papperskorgen slogs på eller av. Förhandsgranska igen och bekräfta.",
+  "titleDelete.refusal.recycleBinDisabled":
+    "Papperskorgen är avstängd, så inget raderades. Förhandsgranska igen.",
   "settings.downloadClientHttpDownloadDir": "Nedladdningsmapp",
   "settings.downloadClientHttpDownloadDirHelp":
     "Där färdiga filer och deras ofullständiga delar skrivs, sett från Scryer. Scryer håller den här nedladdarens kö i en .scryer-http-mapp i den.",
@@ -4634,6 +4640,8 @@ const sv: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Begränsar nedladdningen till den här maskinen, delad av alla nedladdningar i den här klienten. Tomt eller 0 betyder obegränsat.",
   "settings.downloadClientTorboxApiKey": "API-token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Kopiera värd, port och API-nyckel från Inställningar → Nedladdningsklient i InfiniDysk. Scryer måste se InfiniDysks mapp för slutförda nedladdningar och dess montering på samma sökvägar, eller via en sökvägsmappning. Att ta bort ett jobb från InfiniDysk raderar aldrig dess filer från monteringen.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox-kontots API-token.",
   "settings.downloadClientTorboxCachedOnly": "Endast cachade",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -9412,6 +9420,9 @@ const sv: LocaleDictionary = {
     "Vissa intervall eller varningar utelämnades eftersom rapportens gräns nåddes.",
   "mediaFile.subtitleCount": "{{count}} undertextspår",
   "mediaFile.delete": "Radera fil",
+  "mediaFile.deletePermanently": "Radera permanent",
+  "mediaFile.deleteRecycleHint":
+    "Radera flyttar filen till papperskorgen, där den kan återställas. Dess .nfo- och undertextfiler ligger kvar.",
   "mediaFile.markBad": "Markera som dålig",
   "mediaFile.markBadFile": "Markera som dålig: {{file}}",
   "mediaFile.numberedVersion": "Filversion {{number}}",
