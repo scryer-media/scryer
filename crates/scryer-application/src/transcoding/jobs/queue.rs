@@ -2124,6 +2124,52 @@ impl AppUseCase {
             .map(|disc| (disc.root.clone(), disc.title_id.clone())))
     }
 
+    /// The id of the open job that copies the title `disc_title_id` of the
+    /// disc import `import_id`, when there is one.
+    #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+    pub(crate) async fn open_disc_import_title_job(
+        &self,
+        import_id: &str,
+        disc_title_id: &str,
+    ) -> AppResult<Option<String>> {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        Ok(state
+            .jobs
+            .values()
+            .find(|job| {
+                job.subject.import_id() == Some(import_id)
+                    && job.subject.disc_title_id() == Some(disc_title_id)
+            })
+            .map(|job| job.id.clone()))
+    }
+
+    /// Cancel every open copy job of the disc import `import_id` under one
+    /// hold of the queue. A job being placed is left to its placement.
+    pub(crate) async fn cancel_disc_import_jobs_now(&self, import_id: &str) -> AppResult<()> {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        let ids: Vec<String> = state
+            .jobs
+            .values()
+            .filter(|job| job.subject.import_id() == Some(import_id))
+            .filter(|job| !state.placing.contains(&job.id))
+            .map(|job| job.id.clone())
+            .collect();
+        // One statement for every job of the import, as a single cancel ends
+        // one: a job placing its file is left to finish, as there.
+        self.end_transcode_jobs(
+            &mut state,
+            &ids,
+            TranscodeJobState::Cancelled,
+            None,
+            "the transcode job was cancelled",
+        )
+        .await
+    }
+
     /// The disc folders the open disc jobs read, as stored. Read from the
     /// open jobs Scryer holds, which it reads from the store once, so it
     /// holds after a restart and lets a folder go when its job ends.

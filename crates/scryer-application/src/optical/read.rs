@@ -243,6 +243,15 @@ impl AppUseCase {
             free_bytes: free,
             at: now,
         };
+        // Under the import's lock until the job is queued: a cancel comes
+        // before the read is reserved, or after its job is queued, and so
+        // ends it.
+        let _titles = self
+            .runtime
+            .imports
+            .optical_import_locks
+            .lock(&row.id)
+            .await;
         // One reservation at a time: the sum of the others' holds is read
         // and this one written in the same transaction.
         let queued = {

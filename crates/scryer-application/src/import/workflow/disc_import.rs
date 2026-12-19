@@ -207,6 +207,45 @@ async fn note_title_placed(
     }
 }
 
+/// Mark the title `disc_title_id` of the import cancelled, as a cancel of
+/// the optical import ends its titles. A failed write is logged: the
+/// cancel ends every title still open again once the placements stopped.
+async fn note_title_cancelled(app: &AppUseCase, import_id: &str, disc_title_id: &str) {
+    let change = DiscImportTitleChange {
+        import_id: import_id.to_string(),
+        disc_title_id: disc_title_id.to_string(),
+        from: vec![DiscImportTitleState::Pending, DiscImportTitleState::Running],
+        state: DiscImportTitleState::Cancelled,
+        job_id: None,
+        reason_code: Some(crate::optical::refusal::IMPORT_CANCELLED.to_string()),
+        result_json: None,
+        at: Utc::now(),
+    };
+    if let Err(error) = app
+        .services
+        .workflow
+        .imports
+        .change_disc_import_title(&change)
+        .await
+    {
+        tracing::warn!(import_id, disc_title_id, error = %error, "could not mark a disc import's title cancelled");
+    }
+}
+
+/// The state of the optical import `id`, if it is stored.
+async fn optical_import_state(
+    app: &AppUseCase,
+    id: &str,
+) -> AppResult<Option<scryer_domain::OpticalImportState>> {
+    Ok(app
+        .services
+        .workflow
+        .imports
+        .optical_import(id)
+        .await?
+        .map(|row| row.state))
+}
+
 /// Keep that the import's copy of `disc_title_id` runs as `job_id`: a new
 /// title, or one an earlier copy ended.
 #[cfg(feature = "runtime-media-analysis")]
@@ -1534,6 +1573,28 @@ async fn complete_optical_title(
         subtitle_paths: Vec::new(),
         client_job_protocol: None,
     };
+    let ended = |reason: &str| {
+        DiscImportPlacement::NotPlaced(Box::new(ImportResult {
+            decision: ImportDecision::Failed,
+            reason_code: Some(reason.to_string()),
+            error_message: Some("The optical import has ended.".to_string()),
+            title_id: Some(title.id.clone()),
+            ..base_completed_import_result(import_id, &completed, &release_evidence, Utc::now())
+        }))
+    };
+    // The placement starts under the import's lock, from an open import,
+    // and runs outside it: a cancel closes the import at once and stops
+    // the copy, and waits only for this placement to stop or land.
+    let locks = &app.runtime.imports.optical_import_locks;
+    let _placement = {
+        let _titles = locks.lock(&payload.optical_import_id).await;
+        if optical_import_state(app, &payload.optical_import_id).await?
+            != Some(scryer_domain::OpticalImportState::Open)
+        {
+            return Ok(ended(crate::optical::refusal::IMPORT_ENDED));
+        }
+        locks.begin_placement(&payload.optical_import_id)
+    };
     let _location_guard = app
         .acquire_location_title_mutation(
             &crate::location::ownership_guard::COMPLETED_IMPORT_ENTRY,
@@ -1573,6 +1634,15 @@ async fn complete_optical_title(
         ))
         .await
     };
+    if !matches!(&result, Ok(result) if result.decision == ImportDecision::Imported)
+        && optical_import_state(app, &payload.optical_import_id).await?
+            == Some(scryer_domain::OpticalImportState::Cancelled)
+    {
+        // The cancel stopped this placement before its file landed: the
+        // title ends cancelled with the rest of the import's.
+        note_title_cancelled(app, import_id, disc_title_id).await;
+        return Ok(ended(crate::optical::refusal::IMPORT_CANCELLED));
+    }
     let result = match result {
         Ok(result) => result,
         Err(error) if crate::transcoding::jobs::placement_error_may_pass(&error) => {

@@ -404,36 +404,75 @@ impl AppUseCase {
     }
 
     /// Cancel the import `id`: its read ends, the import closes cancelled
-    /// and its folder goes. A cancelled import is returned as it is.
-    /// Refuses with `OPTICAL_IMPORT_ENDED` for one that completed or
-    /// expired.
+    /// and its folder goes. A cancelled import is returned as it is. Only
+    /// the import's owner or an administrator may. Refuses with
+    /// `OPTICAL_IMPORT_ENDED` for one that completed or expired.
     pub async fn cancel_optical_import(&self, actor: &User, id: &str) -> AppResult<OpticalImport> {
         let row = self.optical_import(actor, id).await?;
-        match row.state {
-            OpticalImportState::Cancelled => {
-                // A cancel whose folder removal did not finish finishes it.
-                self.remove_optical_folder(id).await;
-                return Ok(row);
-            }
-            OpticalImportState::Open | OpticalImportState::Failed => {}
-            OpticalImportState::Completed | OpticalImportState::Expired => {
-                return Err(AppError::validation_refused(
-                    refusal::IMPORT_ENDED,
-                    "The optical import has already ended.",
-                ));
-            }
+        if row.created_by != actor.id && !self.is_administrator(actor).await? {
+            return Err(AppError::unauthorized_reason(
+                crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                "Only the import's owner or an administrator can cancel this import.",
+            ));
         }
-        // The row closes first: from then on nothing of the read writes to
-        // it, and the read job's end, which waits for any move into the
-        // folder to finish, comes before the folder goes.
-        let closed = self
-            .services
-            .workflow
-            .imports
-            .cancel_optical_import(id, Utc::now())
-            .await?;
-        if let Some(job_id) = row.read_job_id.as_deref() {
-            self.cancel_transcode_job_now(job_id).await?;
+        let locks = &self.runtime.imports.optical_import_locks;
+        // Closed under the import's lock, held only for that: the row read
+        // again, no title of it is queued and no placement or read of it
+        // starts while it closes.
+        let (row, closed) = {
+            let _titles = locks.lock(id).await;
+            let row = self.optical_import(actor, id).await?;
+            match row.state {
+                OpticalImportState::Cancelled => {
+                    // A cancel whose folder removal did not finish finishes it.
+                    drop(_titles);
+                    locks.placements_ended(id).await;
+                    self.remove_optical_folder(id).await;
+                    return Ok(row);
+                }
+                OpticalImportState::Open | OpticalImportState::Failed => {}
+                OpticalImportState::Completed | OpticalImportState::Expired => {
+                    return Err(AppError::validation_refused(
+                        refusal::IMPORT_ENDED,
+                        "The optical import has already ended.",
+                    ));
+                }
+            }
+            // The row closes first: from then on nothing of the read writes
+            // to it, and no placement of it starts. A placement already
+            // running is told to stop; one past the point where its file
+            // lands finishes.
+            let closed = self
+                .services
+                .workflow
+                .imports
+                .cancel_optical_import(id, Utc::now())
+                .await?;
+            if let Some(import_id) = row.import_id.as_deref() {
+                self.runtime
+                    .imports
+                    .active_streams
+                    .close_import(import_id)
+                    .await;
+            }
+            if let Some(job_id) = row.read_job_id.as_deref() {
+                self.cancel_transcode_job_now(job_id).await?;
+            }
+            if let Some(import_id) = row.import_id.as_deref() {
+                self.cancel_disc_import_jobs_now(import_id).await?;
+            }
+            (row, closed)
+        };
+        // The titles end once every placement has stopped or landed, so a
+        // title that landed stays placed; then the folder goes.
+        locks.placements_ended(id).await;
+        if let Some(import_id) = row.import_id.as_deref() {
+            self.end_optical_titles_for_cancel(import_id).await?;
+            self.runtime
+                .imports
+                .active_streams
+                .forget_closed_import(import_id)
+                .await;
         }
         self.remove_optical_folder(id).await;
         if closed {
@@ -441,6 +480,36 @@ impl AppUseCase {
             self.announce_optical_import(id).await;
         }
         self.optical_import(actor, id).await
+    }
+
+    /// The copies of a cancelled import's titles end, and every title not
+    /// yet ended ends cancelled with them, in one write.
+    async fn end_optical_titles_for_cancel(&self, import_id: &str) -> AppResult<()> {
+        use scryer_domain::{DiscImportTitleChange, DiscImportTitleState};
+        // A copy whose placement stopped ends with the others.
+        self.cancel_disc_import_jobs_now(import_id).await?;
+        let imports = &self.services.workflow.imports;
+        let at = Utc::now();
+        let changes: Vec<DiscImportTitleChange> = imports
+            .disc_import_titles(import_id)
+            .await?
+            .into_iter()
+            .filter(|title| !title.state.is_ended())
+            .map(|title| DiscImportTitleChange {
+                import_id: title.import_id,
+                disc_title_id: title.disc_title_id,
+                from: vec![DiscImportTitleState::Pending, DiscImportTitleState::Running],
+                state: DiscImportTitleState::Cancelled,
+                job_id: title.job_id,
+                reason_code: Some(refusal::IMPORT_CANCELLED.to_owned()),
+                result_json: None,
+                at,
+            })
+            .collect();
+        if !changes.is_empty() {
+            imports.change_disc_import_titles(&changes).await?;
+        }
+        Ok(())
     }
 
     /// Eject the disc in the drive `drive_id` and return once the worker

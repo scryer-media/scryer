@@ -110,6 +110,8 @@ pub const TITLE_DUPLICATE: &str = "OPTICAL_TITLE_DUPLICATE";
 pub const TITLE_NOT_RETRYABLE: &str = "OPTICAL_TITLE_NOT_RETRYABLE";
 /// The library title was deleted before the disc title was placed.
 pub const TITLE_DELETED: &str = "OPTICAL_TITLE_DELETED";
+/// The optical import was cancelled before the disc title was placed.
+pub const IMPORT_CANCELLED: &str = "OPTICAL_IMPORT_CANCELLED";
 /// The quality profile copies no disc title: it has no transcode policy.
 pub const NO_TRANSCODE_POLICY: &str = "OPTICAL_NO_TRANSCODE_POLICY";
 /// The reader cannot read this disc: MakeMKV reads no DVD.
@@ -170,6 +172,7 @@ pub const ALL: &[&str] = &[
     NO_TRANSCODE_POLICY,
     READER_UNSUITED,
     TITLE_DELETED,
+    IMPORT_CANCELLED,
     DRIVE_READ_ERROR,
     READ_HASH_MISMATCH,
     READER_AUTH_REFUSED,

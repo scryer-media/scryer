@@ -2253,6 +2253,9 @@ struct ActiveImportStreamState {
     last_published_at: HashMap<String, std::time::Instant>,
     /// The job run of each import that runs as one, by import id.
     import_runs: HashMap<String, ImportRunLink>,
+    /// Imports closed without a run: every stream they start begins
+    /// cancelled, until the closing forgets them.
+    closed_imports: std::collections::HashSet<String>,
 }
 
 /// An import's job run, as its streams see it.
@@ -2344,10 +2347,11 @@ impl ActiveImportStreamTracker {
         };
         let mut state = self.state.lock().await;
         let mut stream = stream;
-        if state
-            .import_runs
-            .get(import_id)
-            .is_some_and(|link| link.cancel_requested)
+        if state.closed_imports.contains(import_id)
+            || state
+                .import_runs
+                .get(import_id)
+                .is_some_and(|link| link.cancel_requested)
         {
             // The import's run was cancelled: this stream stops at its
             // queued point, where a cancelled stream already stops.
@@ -2551,6 +2555,24 @@ impl ActiveImportStreamTracker {
         cancelled.len()
     }
 
+    /// Close an import that runs without a job run, as an optical import's
+    /// cancel does: its streams are cancelled as [`Self::cancel_import`]
+    /// cancels them, and every stream it starts until
+    /// [`Self::forget_closed_import`] begins cancelled.
+    pub(crate) async fn close_import(&self, import_id: &str) -> usize {
+        self.state
+            .lock()
+            .await
+            .closed_imports
+            .insert(import_id.to_string());
+        self.cancel_import(import_id).await
+    }
+
+    /// Forget a closed import once nothing of it can start a stream.
+    pub(crate) async fn forget_closed_import(&self, import_id: &str) {
+        self.state.lock().await.closed_imports.remove(import_id);
+    }
+
     /// The progress of the reporting stream's import run: bytes across all
     /// of the import's streams, in the phase of the stream that reported.
     fn run_progress(
@@ -2665,6 +2687,8 @@ pub struct AppRuntimeImportState {
     pub(crate) optical_inspections: Arc<std::sync::Mutex<HashSet<String>>>,
     /// Held while a read's scratch space is checked and reserved.
     pub(crate) optical_reservations: Arc<tokio::sync::Mutex<()>>,
+    /// Each optical import's lock over its titles.
+    pub(crate) optical_import_locks: Arc<crate::optical::ImportLocks>,
     /// The operator's key files as workers are told of them, read once and
     /// read again after each change; held while one is added or removed.
     pub(crate) optical_key_files:
@@ -3136,6 +3160,7 @@ impl AppRuntimeState {
                 archive_workspace_upkeep: Default::default(),
                 optical_inspections: Default::default(),
                 optical_reservations: Default::default(),
+                optical_import_locks: Default::default(),
                 optical_key_files: Default::default(),
                 optical_key_access: Default::default(),
             },

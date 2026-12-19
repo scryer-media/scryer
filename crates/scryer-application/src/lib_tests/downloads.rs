@@ -33764,3 +33764,183 @@ async fn a_read_series_disc_places_each_title_as_its_assigned_episodes() {
         ]
     );
 }
+
+/// Holds a copy at its copying point until the import is cancelled, as a
+/// long copy into the library would run. Says whether `folder` was still
+/// there when the copy stopped.
+#[cfg(feature = "runtime-media-analysis")]
+struct HeldCopyImporter {
+    reached: tokio::sync::mpsc::UnboundedSender<()>,
+    stopped: tokio::sync::mpsc::UnboundedSender<bool>,
+    folder: PathBuf,
+}
+
+#[cfg(feature = "runtime-media-analysis")]
+#[async_trait]
+impl FileImporter for HeldCopyImporter {
+    async fn snapshot_import_source(
+        &self,
+        source: &Path,
+    ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
+        CopyingFileImporter.snapshot_import_source(source).await
+    }
+
+    async fn import_file(
+        &self,
+        _source: &Path,
+        _dest: &Path,
+        _mode: scryer_domain::ImportMode,
+        _expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        Err(AppError::Repository("not used".into()))
+    }
+
+    async fn remove_import_source_after_verified_import(
+        &self,
+        _guard: scryer_domain::ImportSourceCleanupGuard,
+        _dest: &Path,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+
+    async fn import_file_verified_with_execution_context(
+        &self,
+        _source: &Path,
+        _dest: &Path,
+        _mode: scryer_domain::ImportMode,
+        _expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+        _progress: Option<crate::ImportFileTransferProgressSender>,
+        _permissions: &crate::ImportFilePermissions,
+        context: &crate::ImportFileExecutionContext,
+        _depth: crate::location::model::VerificationDepth,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        context.mark_active_import_placing().await;
+        context.mark_active_import_copying().await;
+        self.reached.send(()).unwrap();
+        context
+            .cancellation_token()
+            .expect("an import stream carries its cancellation")
+            .cancelled()
+            .await;
+        self.stopped.send(self.folder.exists()).unwrap();
+        Err(AppError::Canceled("import cancelled".into()))
+    }
+}
+
+/// A cancel of an optical import does not wait behind a title's long
+/// placement: it closes the import at once, stops the copy, places
+/// nothing, ends the title cancelled, and removes the import's folder only
+/// once the copy has stopped.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn cancelling_an_optical_import_stops_a_running_placement_and_places_nothing() {
+    use scryer_domain::{DiscImportTitleState, OpticalImportState};
+    // Optical import ids are UUIDs; the folder is named by one.
+    const OPTICAL: &str = "0b9c4e52-7d1a-4f3e-9a6b-2c8d5e1f4a70";
+    const IMPORT: &str = "import-optical-held";
+    let bound = std::time::Duration::from_secs(60);
+    let transcode_scratch = tempfile::tempdir().expect("transcode scratch");
+    let optical_folder = transcode_scratch.path().join("optical").join(OPTICAL);
+    std::fs::create_dir_all(optical_folder.join("tree/BDMV/STREAM")).unwrap();
+    std::fs::write(optical_folder.join("tree/BDMV/STREAM/00801.m2ts"), b"disc").unwrap();
+    std::fs::write(transcode_scratch.path().join("optical/keep.txt"), b"keep").unwrap();
+    let (reached_tx, mut reached) = tokio::sync::mpsc::unbounded_channel();
+    let (stopped_tx, mut stopped) = tokio::sync::mpsc::unbounded_channel();
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    let (mut fixture, _submissions) =
+        build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+            series_root_at_library_dir: true,
+            media_files: media_files.clone(),
+            file_importer: Arc::new(HeldCopyImporter {
+                reached: reached_tx,
+                stopped: stopped_tx,
+                folder: optical_folder.clone(),
+            }),
+            ..Default::default()
+        })
+        .await;
+    fixture.app.services.config.transcode_scratch = Some(transcode_scratch.path().to_path_buf());
+    let episode = vec![fixture.episode.id.clone()];
+    seed_optical_series_import(&fixture, OPTICAL, IMPORT, &[("00801", &episode)]).await;
+    let scratch = tempfile::tempdir().expect("scratch");
+
+    let placement = {
+        let app = fixture.app.clone();
+        let title_id = fixture.title.id.clone();
+        let scratch = scratch.path().to_path_buf();
+        tokio::spawn(async move {
+            place_optical_title(
+                &app,
+                IMPORT,
+                &title_id,
+                &scratch,
+                "00801",
+                b"synthetic disc",
+            )
+            .await
+        })
+    };
+    tokio::time::timeout(bound, reached.recv())
+        .await
+        .expect("the copy starts")
+        .expect("reached");
+
+    let cancelled = tokio::time::timeout(
+        bound,
+        fixture.app.cancel_optical_import(&fixture.user, OPTICAL),
+    )
+    .await
+    .expect("the cancel does not wait behind the placement")
+    .expect("cancelled");
+    assert_eq!(cancelled.state, OpticalImportState::Cancelled);
+    assert_eq!(
+        stopped.recv().await,
+        Some(true),
+        "the folder stays until the copy has stopped"
+    );
+    let placed = tokio::time::timeout(bound, placement)
+        .await
+        .expect("the placement ends")
+        .unwrap()
+        .expect("an outcome");
+    let crate::import_workflow::disc_import::DiscImportPlacement::NotPlaced(result) = placed else {
+        panic!("{placed:?}");
+    };
+    assert_eq!(
+        result.reason_code.as_deref(),
+        Some(crate::optical::refusal::IMPORT_CANCELLED)
+    );
+    assert!(
+        media_files.store.lock().await.is_empty(),
+        "nothing is placed"
+    );
+    assert_eq!(
+        optical_title_states(&fixture, IMPORT).await,
+        [("00801".to_string(), DiscImportTitleState::Cancelled)]
+    );
+    assert!(!optical_folder.exists(), "the import's folder goes");
+    assert_eq!(
+        std::fs::read(transcode_scratch.path().join("optical/keep.txt")).unwrap(),
+        b"keep"
+    );
+
+    // A placement after the cancel does not start.
+    let again = place_optical_title(
+        &fixture.app,
+        IMPORT,
+        &fixture.title.id,
+        scratch.path(),
+        "00801",
+        b"synthetic disc",
+    )
+    .await
+    .expect("an outcome");
+    assert!(
+        matches!(
+            again,
+            crate::import_workflow::disc_import::DiscImportPlacement::NotPlaced(_)
+        ),
+        "{again:?}"
+    );
+    assert!(media_files.store.lock().await.is_empty());
+}

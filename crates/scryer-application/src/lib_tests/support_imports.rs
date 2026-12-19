@@ -2443,6 +2443,10 @@ impl ImportRepository for TrackingImportRepo {
             .cloned())
     }
 
+    async fn optical_import(&self, id: &str) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        self.optical_import_summary(id).await
+    }
+
     async fn expire_optical_imports(
         &self,
         now: chrono::DateTime<chrono::Utc>,
@@ -2511,6 +2515,28 @@ impl ImportRepository for TrackingImportRepo {
             return Ok(false);
         };
         row.reader_choice = reader;
+        Ok(true)
+    }
+
+    async fn cancel_optical_import(
+        &self,
+        id: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        use scryer_domain::OpticalImportState;
+        let mut rows = self.optical_rows.lock().await;
+        let Some(row) = rows.iter_mut().find(|row| {
+            row.id == id
+                && matches!(
+                    row.state,
+                    OpticalImportState::Open | OpticalImportState::Failed
+                )
+        }) else {
+            return Ok(false);
+        };
+        row.state = OpticalImportState::Cancelled;
+        row.reserved_bytes = 0;
+        row.updated_at = at;
         Ok(true)
     }
 

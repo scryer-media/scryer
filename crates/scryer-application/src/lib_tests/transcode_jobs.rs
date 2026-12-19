@@ -8372,6 +8372,56 @@ async fn a_running_titles_progress_is_read_from_its_job() {
     );
 }
 
+/// A cancelled import's copy jobs end in one write, whatever their number,
+/// and another import's copy is left running.
+#[tokio::test]
+async fn an_imports_copy_jobs_are_cancelled_in_one_write() {
+    let d = disc_fixture(2).await;
+    let profile = d.f.job(&d.job.id).await.profile_id.clone();
+    let queue = |import: &str, title: &str| {
+        let mut disc = synthetic_disc(d.disc_dir.path(), 2);
+        disc.title_id = title.to_string();
+        let app = d.f.app.clone();
+        let (import, profile) = (import.to_string(), profile.clone());
+        async move {
+            app.queue_disc_import_job(
+                crate::transcoding::jobs::DiscImportJob {
+                    import_id: import,
+                    title_id: "title-synthetic".to_string(),
+                    facet: None,
+                    disc,
+                    sole_copy: false,
+                },
+                &profile,
+                crate::transcoding::jobs::TranscodeJobOrigin {
+                    queued_by: None,
+                    original: None,
+                    trigger: JobTriggerSource::SystemInternal,
+                    trigger_ref_id: None,
+                },
+            )
+            .await
+            .expect("queued")
+        }
+    };
+    let mut cancelled = vec![d.job.clone()];
+    for title in ["00801", "00802"] {
+        cancelled.push(queue("import-synthetic", title).await);
+    }
+    let other = queue("import-other", "00800").await;
+
+    let writes = d.f.jobs.writes();
+    d.f.app
+        .cancel_disc_import_jobs_now("import-synthetic")
+        .await
+        .expect("cancelled");
+    assert_eq!(d.f.jobs.writes(), writes + 1, "one write ends them all");
+    for job in &cancelled {
+        assert_eq!(d.f.job(&job.id).await.state, TranscodeJobState::Cancelled);
+    }
+    assert_eq!(d.f.job(&other.id).await.state, TranscodeJobState::Queued);
+}
+
 /// A drive read error and a hash mismatch end the read at once with their
 /// own reason, as the import's attention, and Scryer starts no new run of
 /// its own: the operator may start the read again.
@@ -8630,6 +8680,115 @@ async fn an_expired_copy_keeps_its_folder_while_a_title_is_still_copied_from_it(
     let state = |id: &str| rows.iter().find(|row| row.id == id).unwrap().state;
     assert_eq!(state(COPYING), OpticalImportState::Open);
     assert_eq!(state(DONE), OpticalImportState::Expired);
+}
+
+#[tokio::test]
+async fn cancelling_an_optical_import_ends_its_titles_and_only_its_owner_or_an_administrator_may() {
+    use scryer_domain::{
+        DiscImportTitle, DiscImportTitleState, OpticalImport, OpticalImportState, OpticalReadPhase,
+    };
+    const ID: &str = "8f3e9c74-3b2a-4e7c-9d3a-4c0b5e6f7a82";
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    let now = Utc::now();
+    imports.optical_rows.lock().await.push(OpticalImport {
+        read_phase: OpticalReadPhase::Ready,
+        import_id: Some("import-cancel".into()),
+        ..OpticalImport::navigating(
+            ID.into(),
+            f.admin.id.clone(),
+            "worker".into(),
+            "drive".into(),
+            now + chrono::Duration::days(1),
+        )
+    });
+    let title = |id: &str, state| DiscImportTitle {
+        state,
+        ..DiscImportTitle::pending(
+            "import-cancel".into(),
+            scryer_domain::OpticalSelectedTitle {
+                disc_title_id: id.into(),
+                episode_ids: Vec::new(),
+            },
+            now,
+        )
+    };
+    imports.disc_titles.lock().await.extend([
+        title("00800", DiscImportTitleState::Pending),
+        title("00801", DiscImportTitleState::Running),
+        title("00802", DiscImportTitleState::Placed),
+    ]);
+    let optical = scratch.path().join("optical");
+    let stream = optical.join(ID).join("tree/BDMV/STREAM");
+    std::fs::create_dir_all(&stream).unwrap();
+    std::fs::write(stream.join("00800.m2ts"), b"disc").unwrap();
+    std::fs::write(optical.join("keep.txt"), b"keep").unwrap();
+
+    let mut member = test_user_with_app_permissions("member", AppPermissionMask::NONE);
+    member.authorization.libraries = [(
+        scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+        scryer_domain::LibraryPermissionMask::RESOLVE_IMPORTS.normalized_for_storage(),
+    )]
+    .into_iter()
+    .collect();
+    let refused = f
+        .app
+        .cancel_optical_import(&member, ID)
+        .await
+        .expect_err("someone else's import");
+    assert!(
+        matches!(
+            &refused,
+            AppError::UnauthorizedReason { reason, .. }
+                if *reason == crate::error_reasons::authorization::ACTION_PERMISSION_DENIED
+        ),
+        "{refused:?}"
+    );
+    assert!(
+        stream.join("00800.m2ts").exists(),
+        "a refused cancel keeps the read"
+    );
+
+    let cancelled = f
+        .app
+        .cancel_optical_import(&f.admin, ID)
+        .await
+        .expect("owner cancels");
+    assert_eq!(cancelled.state, OpticalImportState::Cancelled);
+    assert!(!optical.join(ID).exists(), "the import's folder goes");
+    assert_eq!(std::fs::read(optical.join("keep.txt")).unwrap(), b"keep");
+    let titles = imports.disc_titles.lock().await;
+    let ended: Vec<_> = titles
+        .iter()
+        .map(|title| {
+            (
+                title.disc_title_id.as_str(),
+                title.state,
+                title.reason_code.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        ended,
+        [
+            (
+                "00800",
+                DiscImportTitleState::Cancelled,
+                Some(crate::optical::refusal::IMPORT_CANCELLED)
+            ),
+            (
+                "00801",
+                DiscImportTitleState::Cancelled,
+                Some(crate::optical::refusal::IMPORT_CANCELLED)
+            ),
+            ("00802", DiscImportTitleState::Placed, None),
+        ]
+    );
 }
 
 #[tokio::test]

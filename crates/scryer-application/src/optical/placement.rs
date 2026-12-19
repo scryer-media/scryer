@@ -394,6 +394,9 @@ impl AppUseCase {
 
     #[cfg(feature = "runtime-media-analysis")]
     async fn queue_optical_titles(&self, id: &str) -> AppResult<()> {
+        // One queueing of an import at a time, and none while it is
+        // cancelled.
+        let _titles = self.runtime.imports.optical_import_locks.lock(id).await;
         let imports = &self.services.workflow.imports;
         let Some(row) = imports.optical_import(id).await? else {
             return Ok(());
@@ -491,6 +494,8 @@ impl AppUseCase {
             return Ok(());
         };
         let root = std::path::PathBuf::from(&payload.folder_root);
+        let mut running = Vec::new();
+        let mut held = Vec::new();
         for pending_title in &pending {
             let queued = self
                 .queue_optical_title(
@@ -503,26 +508,48 @@ impl AppUseCase {
                 )
                 .await;
             match queued {
-                Ok(job_id) => {
-                    let change = DiscImportTitleChange {
-                        import_id: import_id.clone(),
-                        disc_title_id: pending_title.disc_title_id.clone(),
-                        from: vec![DiscImportTitleState::Pending],
-                        state: DiscImportTitleState::Running,
-                        job_id: Some(job_id),
-                        reason_code: None,
-                        result_json: None,
-                        at: Utc::now(),
-                    };
-                    imports.change_disc_import_title(&change).await?;
-                }
-                Err(reason) => {
-                    self.hold_optical_titles(&import_id, std::slice::from_ref(pending_title), reason)
-                        .await;
-                }
+                Ok(job_id) => running.push(DiscImportTitleChange {
+                    import_id: import_id.clone(),
+                    disc_title_id: pending_title.disc_title_id.clone(),
+                    from: vec![DiscImportTitleState::Pending],
+                    state: DiscImportTitleState::Running,
+                    job_id: Some(job_id),
+                    reason_code: None,
+                    result_json: None,
+                    at: Utc::now(),
+                }),
+                Err(reason) => held.push((pending_title.clone(), reason)),
             }
         }
-        self.announce_optical_import(&row.id);
+        if !running.is_empty() {
+            let changed = imports.change_disc_import_titles(&running).await;
+            // A title that left pending meanwhile, as a deleted title's do,
+            // does not keep the copy queued for it; nor does one whose
+            // change could not be written.
+            let lost: Vec<&str> = match &changed {
+                Ok(changed) => running
+                    .iter()
+                    .zip(changed)
+                    .filter(|(_, changed)| !**changed)
+                    .filter_map(|(change, _)| change.job_id.as_deref())
+                    .collect(),
+                Err(_) => running
+                    .iter()
+                    .filter_map(|change| change.job_id.as_deref())
+                    .collect(),
+            };
+            for job_id in lost {
+                warn!(import_id = %import_id, job_id, "a read disc's title left pending while its copy queued; the copy is cancelled");
+                if let Err(error) = self.cancel_transcode_job_now(job_id).await {
+                    warn!(import_id = %import_id, job_id, error = %error, "could not cancel a read disc's copy");
+                }
+            }
+            changed?;
+        }
+        for (reason, titles) in group_by_reason(&held) {
+            self.hold_optical_titles(&import_id, &titles, reason).await;
+        }
+        self.announce_optical_import(&row.id).await;
         crate::import::workflow::disc_import::finish_optical_import(self, &import_id).await;
         Ok(())
     }
@@ -602,6 +629,19 @@ impl AppUseCase {
             .await;
         match job {
             Ok(job) => Ok(job.id),
+            // A copy queued for the title before is its copy.
+            Err(error)
+                if error.validation_reason()
+                    == Some(crate::transcoding::jobs::refusal::ALREADY_QUEUED) =>
+            {
+                match self
+                    .open_disc_import_title_job(import_id, disc_title_id)
+                    .await
+                {
+                    Ok(Some(job_id)) => Ok(job_id),
+                    _ => Err(refusal::READ_INCOMPLETE),
+                }
+            }
             Err(error) => {
                 warn!(import_id, disc_title_id, error = %error, "could not queue a read disc's title");
                 Err(match error.validation_reason() {

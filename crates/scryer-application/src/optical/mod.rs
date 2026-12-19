@@ -47,6 +47,102 @@ pub struct OpticalImportChanged {
     pub created_by: String,
 }
 
+/// One lock per optical import, held briefly while its titles are queued,
+/// a placement of one starts, or a cancel closes it, so a cancel never
+/// interleaves with those. A placement itself runs outside the lock and is
+/// counted here, so a cancel can wait for the placements it stopped to end.
+/// An entry lasts while one holds or waits for it, or while it places.
+#[derive(Default)]
+pub(crate) struct ImportLocks {
+    locks: std::sync::Mutex<
+        std::collections::HashMap<String, std::sync::Weak<tokio::sync::Mutex<()>>>,
+    >,
+    placing: std::sync::Mutex<std::collections::HashMap<String, usize>>,
+    placed: tokio::sync::Notify,
+}
+
+/// A placement of one of an optical import's titles, counted until it is
+/// dropped.
+pub(crate) struct OpticalPlacement<'a> {
+    locks: &'a ImportLocks,
+    id: String,
+}
+
+impl Drop for OpticalPlacement<'_> {
+    fn drop(&mut self) {
+        {
+            let mut placing = self
+                .locks
+                .placing
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            if let Some(count) = placing.get_mut(&self.id) {
+                *count = count.saturating_sub(1);
+                if *count == 0 {
+                    placing.remove(&self.id);
+                }
+            }
+        }
+        self.locks.placed.notify_waiters();
+    }
+}
+
+impl ImportLocks {
+    /// Count a placement of one of `id`'s titles. Start one only under the
+    /// import's lock, after reading that the import is open.
+    pub(crate) fn begin_placement(&self, id: &str) -> OpticalPlacement<'_> {
+        *self
+            .placing
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .entry(id.to_owned())
+            .or_default() += 1;
+        OpticalPlacement {
+            locks: self,
+            id: id.to_owned(),
+        }
+    }
+
+    /// Wait until no placement of `id`'s titles runs.
+    pub(crate) async fn placements_ended(&self, id: &str) {
+        loop {
+            let notified = self.placed.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            let placing = self
+                .placing
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .contains_key(id);
+            if !placing {
+                return;
+            }
+            notified.await;
+        }
+    }
+
+    /// Wait for the lock of the optical import `id`.
+    pub(crate) async fn lock(&self, id: &str) -> tokio::sync::OwnedMutexGuard<()> {
+        let lock = {
+            let mut locks = self
+                .locks
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            match locks.get(id).and_then(std::sync::Weak::upgrade) {
+                Some(lock) => lock,
+                None => {
+                    // Only imports someone holds or waits for keep an entry.
+                    locks.retain(|_, lock| lock.strong_count() > 0);
+                    let lock = std::sync::Arc::new(tokio::sync::Mutex::new(()));
+                    locks.insert(id.to_owned(), std::sync::Arc::downgrade(&lock));
+                    lock
+                }
+            }
+        };
+        lock.lock_owned().await
+    }
+}
+
 /// A fresh navigation job id.
 pub fn navigation_job_id() -> String {
     format!("{NAVIGATION_JOB_PREFIX}{}", uuid::Uuid::new_v4())
@@ -62,6 +158,37 @@ pub fn is_navigation_job(job_id: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[tokio::test]
+    async fn an_import_s_lock_holds_off_only_that_import() {
+        let locks = super::ImportLocks::default();
+        let held = locks.lock("optical-a").await;
+        let other =
+            tokio::time::timeout(std::time::Duration::from_secs(30), locks.lock("optical-b"))
+                .await
+                .expect("another import's lock is free");
+        drop(other);
+        let mut waiting = Box::pin(locks.lock("optical-a"));
+        assert!(
+            futures_util::FutureExt::now_or_never(&mut waiting).is_none(),
+            "the same import waits"
+        );
+        drop(held);
+        tokio::time::timeout(std::time::Duration::from_secs(30), waiting)
+            .await
+            .expect("taken once let go");
+        assert_eq!(
+            locks
+                .locks
+                .lock()
+                .unwrap()
+                .values()
+                .filter(|lock| lock.strong_count() > 0)
+                .count(),
+            0,
+            "no entry outlives its holders"
+        );
+    }
+
     #[test]
     fn navigation_job_ids_are_recognised_exactly() {
         assert!(super::is_navigation_job(&super::navigation_job_id()));
