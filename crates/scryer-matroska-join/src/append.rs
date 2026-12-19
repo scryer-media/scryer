@@ -162,6 +162,8 @@ const CARRY_MAX_BYTES: usize = 32 << 20;
 const MAX_CHAPTERS: usize = 65_535;
 const MAX_CHAPTER_NAME: usize = 1024;
 const MAX_LANGUAGE: usize = 16;
+/// The longest CodecPrivate a plan may give a track.
+const MAX_CODEC_PRIVATE: usize = 64 * 1024;
 /// The latest in-time, out-time or title length accepted, in 45 kHz ticks
 /// (about 280 days).
 const MAX_TIME_45K: u64 = 1 << 40;
@@ -1292,15 +1294,20 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
             ebml::put_uint(&mut te, id::TRACK_NUMBER, j as u64 + 1);
             ebml::put_uint(&mut te, id::TRACK_UID, j as u64 + 1);
             let dv_track = dv.as_ref().filter(|(t, _, _)| *t == j);
+            let private = plan.tracks[j].codec_private.as_deref();
             for (cid, p) in &e.children {
                 if matches!(
                     *cid,
                     id::LANGUAGE | id::LANGUAGE_BCP47 | id::FLAG_DEFAULT | id::FLAG_FORCED
                 ) || (dv_track.is_some() && *cid == id::BLOCK_ADDITION_MAPPING)
+                    || (private.is_some() && *cid == id::CODEC_PRIVATE)
                 {
                     continue;
                 }
                 ebml::put_elem(&mut te, *cid, p);
+            }
+            if let Some(private) = private {
+                ebml::put_elem(&mut te, id::CODEC_PRIVATE, private);
             }
             if let Some((_, mappings, _)) = dv_track {
                 te.extend_from_slice(mappings);
@@ -2079,6 +2086,12 @@ fn validate(plan: &AppendPlan) -> Result<Vec<u64>, JoinError> {
         if !valid_language(&t.language) {
             return Err(plan_fault(PlanFault::Language { track: j }));
         }
+        if t.codec_private
+            .as_ref()
+            .is_some_and(|private| private.len() > MAX_CODEC_PRIVATE)
+        {
+            return Err(plan_fault(PlanFault::CodecPrivate { track: j }));
+        }
     }
     let mut starts = Vec::with_capacity(plan.items.len() + 1);
     let mut t = 0u64;
@@ -2136,6 +2149,8 @@ fn fingerprint(plan: &AppendPlan, layers: Option<&DolbyVisionLayers>) -> [u8; 32
     w.u64(plan.tracks.len() as u64);
     for t in &plan.tracks {
         w.bytes(t.language.as_bytes());
+        w.u8(u8::from(t.codec_private.is_some()));
+        w.bytes(t.codec_private.as_deref().unwrap_or_default());
     }
     w.u64(plan.chapters.len() as u64);
     for c in &plan.chapters {

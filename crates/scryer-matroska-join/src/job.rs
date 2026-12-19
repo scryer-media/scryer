@@ -265,6 +265,10 @@ pub struct PlayItem {
 pub struct OutputTrack {
     /// ISO 639-2 language code (written as the track's Language).
     pub language: String,
+    /// The track's CodecPrivate, written in place of the pieces' own; `None`
+    /// keeps the first piece's. A DVD's VobSub tracks carry their palette
+    /// here, which a copy pass cannot write.
+    pub codec_private: Option<Vec<u8>>,
 }
 
 /// A chapter mark on the title's timeline (zero at the first item's

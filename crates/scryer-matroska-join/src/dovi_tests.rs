@@ -195,9 +195,11 @@ fn plan(clips: &[Clip]) -> AppendPlan {
         tracks: vec![
             OutputTrack {
                 language: "eng".into(),
+                codec_private: None,
             },
             OutputTrack {
                 language: "eng".into(),
+                codec_private: None,
             },
         ],
         chapters: vec![],

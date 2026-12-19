@@ -140,12 +140,15 @@ fn plan(items: Vec<PlayItem>) -> AppendPlan {
         tracks: vec![
             OutputTrack {
                 language: "eng".into(),
+                codec_private: None,
             },
             OutputTrack {
                 language: "eng".into(),
+                codec_private: None,
             },
             OutputTrack {
                 language: "eng".into(),
+                codec_private: None,
             },
         ],
         chapters: vec![],
@@ -654,6 +657,9 @@ fn plan_faults_are_refused_before_anything_is_written() {
     p.tracks[2].language = "e n".into();
     assert_eq!(fault(p), PlanFault::Language { track: 2 });
     let mut p = two(Connection::Cut);
+    p.tracks[2].codec_private = Some(vec![0; 64 * 1024 + 1]);
+    assert_eq!(fault(p), PlanFault::CodecPrivate { track: 2 });
+    let mut p = two(Connection::Cut);
     p.forced_subtitle = Some(3);
     assert_eq!(fault(p), PlanFault::ForcedTrack);
     let mut p = two(Connection::Cut);
@@ -765,6 +771,27 @@ fn chapters_flags_languages_cues_and_tags_read_back() {
         Some(0)
     );
     assert_eq!(entry_child(&h2.tracks[2], id::LANGUAGE).unwrap(), b"fre");
+
+    // A plan's CodecPrivate replaces the pieces' own, once; a track the
+    // plan gives none keeps the piece's.
+    let mut p3 = p.clone();
+    p3.tracks[2].codec_private = Some(b"size: 720x480\npalette: 000000\n".to_vec());
+    let (bytes3, _) = run(p3, &pieces).unwrap();
+    let (h3, _) = crate::reader::read_all(&bytes3).unwrap();
+    let privates = |t: &crate::reader::TrackEntry| {
+        t.children
+            .iter()
+            .filter(|(c, _)| *c == id::CODEC_PRIVATE)
+            .map(|(_, p)| p.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        privates(&h3.tracks[2]),
+        [b"size: 720x480\npalette: 000000\n".to_vec()]
+    );
+    for j in 0..2 {
+        assert_eq!(privates(&h3.tracks[j]), privates(&h.tracks[j]), "track {j}");
+    }
 
     // Chapters: one edition, uids 1.., times in ns.
     let chapters = h.chapters.unwrap();

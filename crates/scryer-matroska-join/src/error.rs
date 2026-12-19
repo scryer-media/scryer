@@ -167,6 +167,8 @@ pub enum PlanFault {
     TrackMap { item: usize },
     /// The output track's language is empty, too long or not printable ASCII.
     Language { track: usize },
+    /// The output track's CodecPrivate is longer than the appender writes.
+    CodecPrivate { track: usize },
     /// The forced subtitle names no output track, or one that is not a
     /// subtitle track.
     ForcedTrack,
