@@ -17,5 +17,5 @@ zstd = { version = "0.14", default-features = false }
 
 [dev-dependencies]
 blake3 = "1"
-metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }
+metrics-util = { version = "0.21", default-features = false, features = ["debugging"] }
 zstd = { version = "0.14", default-features = false, features = ["zdict_builder"] }
