@@ -420,8 +420,8 @@ pub struct TranscodeManagedWorkerPayload {
     installed_version: Option<String>,
     /// The installed binary.
     path: Option<String>,
-    /// The installed release's binary is gone from the managed folder; an
-    /// install or update puts it back.
+    /// The installed release's binary, or the helper it runs beside itself,
+    /// is gone from the managed folder; an install or update puts it back.
     binary_missing: bool,
     /// The release this build of Scryer is made against; an install takes
     /// it, and an older installed release is replaced by it.

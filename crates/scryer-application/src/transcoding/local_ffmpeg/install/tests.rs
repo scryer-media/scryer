@@ -2423,6 +2423,40 @@ async fn an_ffmpeg_repair_that_fails_its_check_leaves_nothing_active() {
     bench.neighbours_survive();
 }
 
+/// A missing helper counts as a missing binary: the status says so, and the
+/// startup check and an install put the release back.
+#[tokio::test]
+async fn a_missing_worker_helper_is_reported_and_put_back() {
+    let bench = WorkerBench::new().await;
+    WorkerRelease::good(release::WORKER_DEFAULT_VERSION)
+        .publish(&bench.server)
+        .await;
+    assert!(!bench.install().await.binary_missing);
+    let helper = bench.folder("0.2.4").join(release::WORKER_OPTICAL_HELPER);
+
+    std::fs::remove_file(&helper).expect("helper gone");
+    assert!(bench.status().await.binary_missing);
+    bench.transcode_here().await;
+    assert!(
+        bench.app.ensure_managed_worker().await,
+        "repaired at startup"
+    );
+    bench.settle().await;
+    let status = bench.status().await;
+    assert_eq!(status.last_failure, None);
+    assert!(!status.binary_missing);
+    assert_eq!(
+        std::fs::read(&helper).expect("helper"),
+        helper_of(&w("0.2.4"))
+    );
+
+    std::fs::remove_file(&helper).expect("helper gone again");
+    let status = bench.install().await;
+    assert_eq!(status.last_failure, None);
+    assert!(!status.binary_missing);
+    assert!(helper.exists());
+}
+
 fn manifest_requests(requests: &[wiremock::Request]) -> usize {
     requests
         .iter()

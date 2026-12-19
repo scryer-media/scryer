@@ -43701,8 +43701,8 @@ type TranscodeManagedWorker {
 	"""
 	path: String
 	"""
-	The installed release's binary is gone from the managed folder; an
-	install or update puts it back.
+	The installed release's binary, or the helper it runs beside itself,
+	is gone from the managed folder; an install or update puts it back.
 	"""
 	binaryMissing: Boolean!
 	"""

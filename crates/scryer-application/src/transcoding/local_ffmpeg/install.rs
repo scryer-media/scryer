@@ -242,8 +242,8 @@ pub struct ManagedInstallStatus {
     pub installed_version: Option<String>,
     /// The installed binary.
     pub path: Option<PathBuf>,
-    /// The installed release's binary is not in its managed folder; an
-    /// install or update puts it back.
+    /// The installed release's binary, or a helper it runs beside itself,
+    /// is not in its managed folder; an install or update puts it back.
     pub binary_missing: bool,
     /// The release an install takes.
     pub default_version: String,
@@ -608,14 +608,28 @@ impl AppUseCase {
         })
     }
 
-    /// Whether the binary of `version` is gone from its managed folder: one
-    /// probe of that one path, made only when the operator asks for the
+    /// Whether the binary of `version`, or a helper it runs from beside
+    /// itself, is gone from its managed folder: one probe of each path, in
+    /// order, until one is gone, made only when the operator asks for the
     /// status, an install or an update, or once at startup for the worker.
     /// A probe that cannot tell counts as present, so nothing is reinstalled
     /// on a guess.
     async fn managed_binary_missing(&self, version: &ReleaseVersion) -> bool {
-        let path = binary_path(&self.managed_dir(version.product()), version);
-        Disk::process().uncached(path).await.exists() == Some(false)
+        let dir = self.managed_dir(version.product());
+        let folder = install_folder(&dir, version);
+        let paths = std::iter::once(binary_path(&dir, version)).chain(
+            version
+                .product()
+                .helpers()
+                .iter()
+                .map(|helper| folder.join(helper)),
+        );
+        for path in paths {
+            if Disk::process().uncached(path).await.exists() == Some(false) {
+                return true;
+            }
+        }
+        false
     }
 
     fn this_platform(product: Product) -> AppResult<&'static str> {
