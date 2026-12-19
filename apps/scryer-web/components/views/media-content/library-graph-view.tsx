@@ -1210,9 +1210,14 @@ export default function LibraryGraphView({
     [explored],
   );
   // The picked node, while it is in the graph, is the one the view focuses
-  // on: only it and what it links to are drawn.
+  // on: only it and what it links to are drawn. While its recommendations
+  // load the view stays where it is, so it moves once, with the library
+  // and discovery titles together; the request ending, found or not,
+  // clears the wait in the same render that adds what it found.
   const focusCenterKey =
-    selectedKey !== null && exploredNodesByKey.has(selectedKey)
+    selectedKey !== null &&
+    selectedKey !== expandingKey &&
+    exploredNodesByKey.has(selectedKey)
       ? selectedKey
       : null;
   // Every library size uses the packed neighbourhood layout; collapsing
