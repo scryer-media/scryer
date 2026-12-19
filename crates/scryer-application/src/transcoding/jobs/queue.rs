@@ -34,6 +34,7 @@ mod destination_start;
 mod ends_at_once;
 mod fix_level;
 mod imported;
+mod optical_read;
 mod output_check;
 mod picture_rescan;
 mod placement_wait;
@@ -140,6 +141,7 @@ fn new_transcode_job(
         plan,
         ledger: TranscodeLedger::default(),
         disc: None,
+        optical: None,
         source_path: file.file_path.clone(),
         source_size: u64::try_from(file.size_bytes).unwrap_or(0),
         output_path: None,
@@ -716,6 +718,10 @@ const ENCODER: &str = "encoder";
 fn job_resource(job: &TranscodeJob) -> &str {
     match &job.subject {
         TranscodeSubject::MediaFile { .. } | TranscodeSubject::DiscImport { .. } => ENCODER,
+        TranscodeSubject::OpticalDisc { .. } => job
+            .optical
+            .as_ref()
+            .map_or(ENCODER, |read| read.resource()),
     }
 }
 
@@ -773,6 +779,8 @@ struct QueueState {
     /// the import writes after its copy ended is turned into. At most
     /// [`ENDED_DISC_COPIES_KEPT`]; an end that fell out is written unknown.
     ended_disc_copies: std::collections::VecDeque<(String, scryer_domain::DiscCopyEnd)>,
+    /// When each running optical read last wrote its bytes received.
+    optical_noted: HashMap<String, Instant>,
 }
 
 /// How many disc copies' ends the queue keeps for imports that write their
@@ -925,13 +933,20 @@ impl QueueState {
         reported: &HashMap<&str, Option<u32>>,
         encoder_idle: bool,
     ) -> bool {
+        // A hold the worker did not name a job for ends, beyond the encoder,
+        // once every job it reports is one of this queue's on it: nothing
+        // else is left to hold that resource.
+        let foreign = reported
+            .keys()
+            .any(|id| self.running_job(worker, id).is_none());
         let Some(holds) = self.holding_elsewhere.get_mut(worker) else {
             return false;
         };
         let before = holds.len();
         holds.retain(|resource, id| match id {
             Some(id) => reported.contains_key(id.as_str()),
-            None => resource != ENCODER || !encoder_idle,
+            None if resource == ENCODER => !encoder_idle,
+            None => foreign,
         });
         let changed = before != holds.len();
         if holds.is_empty() {
@@ -995,6 +1010,11 @@ pub struct TranscodeAssignment {
     pub job_id: String,
     pub run: u32,
     pub source: TranscodeSource,
+    /// Whether the job is a disc read, which has no source file.
+    pub drive_read: bool,
+    /// A disc read's drive and files, while its worker reports the drive's
+    /// disc generation.
+    pub drive: Option<super::OpticalReadStart>,
 }
 
 /// What the link does next for a worker's job.
@@ -1015,6 +1035,8 @@ pub enum TranscodeRunAnswer {
         /// item.
         source: TranscodeSource,
     },
+    /// Start this run of an optical read on the drive's worker.
+    StartRead(super::OpticalReadStart),
     /// The worker is done with the job: tell it to drop the job, and end
     /// its lease.
     Drop { job_id: String },
@@ -1485,15 +1507,18 @@ fn is_run_piece_name(name: &str) -> bool {
     let Some((run, tail)) = name.strip_prefix('r').and_then(|rest| rest.split_once('-')) else {
         return false;
     };
+    let disc_file = |stem: &str| stem.strip_prefix('d').is_some_and(digits);
     let Some(stem) = tail
         .strip_suffix(".part")
         .or_else(|| tail.strip_suffix(".mkv"))
+        .or_else(|| tail.strip_suffix(".disc").filter(|stem| disc_file(stem)))
     else {
         return false;
     };
     digits(run)
         && (stem == "side"
             || stem.strip_prefix('v').is_some_and(digits)
+            || disc_file(stem)
             || tail == "joined.mkv"
             || tail == "cut.mkv")
 }
@@ -1624,6 +1649,17 @@ impl AppUseCase {
             return true;
         };
         let queue = self.transcode_queue();
+        // A disc read's room was reserved when it was started.
+        if queue
+            .state
+            .lock()
+            .await
+            .jobs
+            .get(job_id)
+            .is_some_and(|job| job.optical.is_some())
+        {
+            return true;
+        }
         // A disc job's room for its pieces is part of what it holds, so it
         // never waits for room it holds itself.
         let short = if queue.holds_disc_scratch(job_id) {
@@ -2011,6 +2047,7 @@ impl AppUseCase {
             source_path: disc.root.clone(),
             source_size: disc.total_bytes(),
             disc: Some(disc),
+            optical: None,
             output_path: None,
             output_size: None,
             output_blake3: None,
@@ -3325,6 +3362,12 @@ impl AppUseCase {
                     summary_text: None,
                     summary_json: None,
                 },
+                TranscodeJobState::Placed => JobRunOutcome::Finished {
+                    summary_text: Some(message.to_string()),
+                    summary_json: None,
+                    library_scan_progress: None,
+                    status: None,
+                },
                 _ => JobRunOutcome::Failed {
                     error_text: message.to_string(),
                 },
@@ -3339,6 +3382,10 @@ impl AppUseCase {
             reason = reason.unwrap_or(""),
             "a transcode job ended"
         );
+        if job.optical.is_some() {
+            state.optical_noted.remove(job_id);
+            self.optical_read_job_ended(&job).await;
+        }
     }
 
     /// Keep how the pass that fails a job ended with the job; the job's end,
@@ -3501,6 +3548,10 @@ impl AppUseCase {
     pub async fn run_transcode_dispatcher(&self, stop: CancellationToken) {
         // Comparisons live only in memory: the files an earlier run left go.
         self.sweep_transcode_comparisons().await;
+        // Inspections live in this process's tasks: none survives a restart.
+        self.end_stale_optical_navigation(None).await;
+        // A disc read's files must still be where a ready import says.
+        self.reconcile_ready_optical_imports().await;
         // While the host turned transcoding off, nothing is dispatched. The
         // open jobs are read once and not changed, so Activity shows that they
         // wait and can cancel them.
@@ -3726,11 +3777,16 @@ impl AppUseCase {
                             || view.status == WorkerStatus::Revoked
                             || restarted.contains(&view.worker.id)
                     });
-                    if gone {
+                    if gone && job.optical.is_some() {
+                        info!(job_id = %job.id, "an optical read's worker was removed, revoked, stopped or started again; it goes back to the queue");
+                        self.requeue_optical_read(&mut state, &job.id, true).await?;
+                    } else if gone {
                         info!(job_id = %job.id, "a transcode job's worker was removed, revoked, stopped or started again; it goes back to the queue");
                         self.requeue_transcode_job(&mut state, &job.id, true)
                             .await?;
-                    } else if !allowance.allowed {
+                    } else if !allowance.allowed && job.optical.is_none() {
+                        // A disc read holds its drive and is not paused by
+                        // the transcode schedule.
                         let reason = match allowance.blocked_by {
                             Some(TranscodeBlock::Paused) => refusal::PAUSED_BY_PAUSE_SWITCH,
                             _ => refusal::PAUSED_BY_SCHEDULE,
@@ -3743,7 +3799,11 @@ impl AppUseCase {
                         // Away: the job waits for its worker for a bounded
                         // time, then goes to another.
                         let away = queue.note_worker_away(&job, &view.worker.id);
-                        if away >= queue.worker_away_limit() {
+                        if away >= queue.worker_away_limit() && job.optical.is_some() {
+                            info!(job_id = %job.id, worker_id = %view.worker.id, "an optical read's worker stayed away too long; it goes back to the queue");
+                            queue.clear_worker_away(&job.id);
+                            self.requeue_optical_read(&mut state, &job.id, true).await?;
+                        } else if away >= queue.worker_away_limit() {
                             info!(job_id = %job.id, worker_id = %view.worker.id, "a transcode job's worker stayed away too long; it goes back to the queue");
                             queue.clear_worker_away(&job.id);
                             self.requeue_lost_run(
@@ -3794,11 +3854,7 @@ impl AppUseCase {
         }
         let eligible: Vec<&TranscodeWorkerView> = views
             .iter()
-            .filter(|view| {
-                worker_eligible(view)
-                    && !state.held_elsewhere(&view.worker.id, ENCODER)
-                    && !inputs.trialing.contains(&view.worker.id)
-            })
+            .filter(|view| worker_eligible(view) && !inputs.trialing.contains(&view.worker.id))
             .collect();
         let depths_by_id: HashMap<String, Arc<plan::EncoderDepths>> = inputs
             .workers
@@ -3816,6 +3872,13 @@ impl AppUseCase {
                 continue;
             };
             if job.state != TranscodeJobState::Queued {
+                continue;
+            }
+            // A disc read runs only on its drive's worker, outside the
+            // transcode schedule.
+            if job.optical.is_some() {
+                self.dispatch_optical_read(&mut state, &job_id, &views_by_id, &mut busy)
+                    .await?;
                 continue;
             }
             if !allowance.allowed {
@@ -3941,6 +4004,7 @@ impl AppUseCase {
                         !busy
                             .get(worker)
                             .is_some_and(|held| held.contains(&resource))
+                            && !state.held_elsewhere(worker, &resource)
                     })
                     .filter(|(worker, _)| cannot_on.is_none_or(|on| !on.contains(worker)))
                     .map(|(worker, encoder)| (worker.as_str(), *encoder))
@@ -4391,6 +4455,9 @@ impl AppUseCase {
                 job_id: job_id.to_string(),
             });
         };
+        if job.optical.is_some() {
+            return self.next_optical_read_run(state, worker_id, job_id).await;
+        }
         let Some((mut pass, threads, check_in, named)) =
             self.transcode_pass_for(worker_id, &job).await?
         else {
@@ -4503,6 +4570,11 @@ impl AppUseCase {
                 job_id: job.id.clone(),
                 run: job.run,
                 source: transcode_source(job),
+                drive_read: job.optical.is_some(),
+                drive: job.optical.as_ref().and_then(|read| {
+                    let generation = self.optical_drive_generation(worker_id, &read.drive_id)?;
+                    read.start(&job.id, job.run, generation)
+                }),
             })
             .collect();
         drop(state);
@@ -4643,6 +4715,9 @@ impl AppUseCase {
             .await?;
         // The uploaded piece fills part of the room the run holds.
         queue.note_run_scratch(&job);
+        if job.optical.is_some() {
+            self.optical_piece_recorded(&mut state, &job).await;
+        }
         state.put(job);
         Ok(true)
     }
@@ -4710,6 +4785,32 @@ impl AppUseCase {
         run: u32,
         end: TranscodePassEnd,
     ) -> AppResult<TranscodeRunAnswer> {
+        self.transcode_pass_ended_as(worker_id, job_id, run, end, None)
+            .await
+    }
+
+    /// [`Self::transcode_pass_ended`] for a disc read's pass, with the
+    /// import's reason for how it ended: `None` for a read that ended well.
+    pub async fn optical_read_pass_ended(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        end: TranscodePassEnd,
+        reason: Option<&'static str>,
+    ) -> AppResult<TranscodeRunAnswer> {
+        self.transcode_pass_ended_as(worker_id, job_id, run, end, Some(reason))
+            .await
+    }
+
+    async fn transcode_pass_ended_as(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        end: TranscodePassEnd,
+        optical_reason: Option<Option<&'static str>>,
+    ) -> AppResult<TranscodeRunAnswer> {
         if crate::transcoding::compare::is_compare_job(job_id) {
             return Ok(self.comparison_pass_ended(worker_id, job_id, &end));
         }
@@ -4748,6 +4849,15 @@ impl AppUseCase {
         if job.run != run {
             // A report of an earlier run, sent again.
             return Ok(TranscodeRunAnswer::Nothing);
+        }
+        if job.optical.is_some() {
+            let reason = optical_reason.unwrap_or(match end.outcome {
+                TranscodePassOutcome::Done => None,
+                _ => Some(crate::optical::refusal::READ_INCOMPLETE),
+            });
+            return self
+                .optical_read_ended(&mut state, worker_id, job, &end, reason)
+                .await;
         }
         debug!(job_id, worker_id, run, end = %end.code, "a transcode pass ended");
         if let Some(ran) = end.ran.clone() {
@@ -6397,7 +6507,8 @@ fn source_read_of(used: &TranscodeSourceUse) -> Option<JobRunSourceRead> {
 /// Whether a start of `job` on `worker_id` still needs its mapped-source
 /// choice taken.
 fn needs_proof(queue: &TranscodeQueue, job: &TranscodeJob, worker_id: &str) -> bool {
-    if local_ffmpeg::is_local(worker_id) {
+    // A disc read has no source file to reach.
+    if local_ffmpeg::is_local(worker_id) || job.optical.is_some() {
         return false;
     }
     let kept = job
@@ -6498,6 +6609,8 @@ mod tests {
             "r12-v0.part",
             "r3-v104.mkv",
             "r2-joined.mkv",
+            "r1-d0.part",
+            "r4-d17.disc",
         ] {
             assert!(super::is_run_piece_name(name), "{name}");
         }
@@ -6513,6 +6626,11 @@ mod tests {
             "run-1",
             "operator-notes.txt",
             "R1-side.part",
+            "r1-d.disc",
+            "r1-dx.part",
+            "r1-side.disc",
+            "r1-v0.disc",
+            "r1-d0.m2ts",
         ] {
             assert!(!super::is_run_piece_name(name), "{name}");
         }

@@ -7,7 +7,6 @@ use scryer_transcode_command::{PassKind, PassSpec};
 use scryer_transcode_link::api::MAX_NAVIGATION_BYTES;
 use scryer_transcode_link::checkin::DriveState;
 use scryer_transcode_link::messages::DriveSource;
-use std::time::Duration;
 use tokio::sync::oneshot;
 
 const RUN: u32 = 0;
@@ -194,10 +193,10 @@ impl LinkJobs {
             job,
             cancel: Some(cancel),
         };
+        // The caller bounds the whole pass; dropping this future cancels it.
         let answer = tokio::select! {
             reply = waiting => reply.unwrap_or(Err(optical::WORKER_DISCONNECTED)),
             _ = control.closed() => Err(optical::WORKER_DISCONNECTED),
-            _ = tokio::time::sleep(Duration::from_secs(120)) => Err(optical::WORKER_DISCONNECTED),
         };
         if answer.is_ok() {
             request.cancel = None;
@@ -247,7 +246,7 @@ impl LinkJobs {
             return true;
         }
         // A late refusal after timeout must not trigger encoder reconciliation.
-        job.starts_with("optical-nav-")
+        scryer_application::optical::is_navigation_job(job)
     }
 
     pub(super) fn navigation_bytes(
@@ -307,7 +306,7 @@ impl LinkJobs {
         let mut inner = self.lock();
         let Some(nav) = inner.navigation.get_mut(job) else {
             // A caller may drop between checking the lease and receiving a report.
-            return job.starts_with("optical-nav-");
+            return scryer_application::optical::is_navigation_job(job);
         };
         if nav.worker == worker
             && let Some(answer) = nav.answer.take()

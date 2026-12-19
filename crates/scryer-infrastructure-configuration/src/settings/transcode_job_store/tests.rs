@@ -17,6 +17,8 @@ async fn store() -> (TranscodeJobStore, sqlx::SqlitePool) {
         .expect("in-memory sqlite should open");
     for statement in [
         crate::release_migration::section("transcode_jobs"),
+        // The read jobs of optical imports.
+        include_str!("../../../../scryer/src/db/migrations/0393_optical_read_jobs.sql"),
         // The runs' table, as far as a pruned job reaches it.
         "CREATE TABLE workflow_operations (id TEXT PRIMARY KEY, transcode_job_id TEXT)",
     ]
@@ -89,6 +91,7 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
         },
         ledger: TranscodeLedger::default(),
         disc: None,
+        optical: None,
         source_path: "/synthetic-library/film.mkv".to_string(),
         source_size: 4_000_000,
         output_path: None,
@@ -199,6 +202,73 @@ async fn a_media_file_holds_one_open_job_and_any_number_of_ended_ones() {
     assert!(
         store
             .insert_if_none_open(&job("job-b", "file-1", 1))
+            .await
+            .unwrap()
+    );
+}
+
+/// A read job of an optical import: no profile and no source file.
+fn optical_job(id: &str, optical_import_id: &str) -> TranscodeJob {
+    use scryer_application::transcoding::jobs::{OpticalRead, OpticalReadFile};
+    TranscodeJob {
+        subject: TranscodeSubject::OpticalDisc {
+            optical_import_id: optical_import_id.to_string(),
+        },
+        profile_id: String::new(),
+        profile_revision: 0,
+        plan: TranscodePlan::optical_read(),
+        optical: Some(OpticalRead::new(
+            "worker-synthetic".to_string(),
+            "drive-synthetic".to_string(),
+            "cd".repeat(32),
+            vec![
+                scryer_domain::OpticalReaderKind::FreeMkv,
+                scryer_domain::OpticalReaderKind::MakeMkv,
+            ],
+            vec![OpticalReadFile {
+                path: "BDMV/STREAM/00001.m2ts".to_string(),
+                length: 6_144,
+            }],
+        )),
+        source_path: String::new(),
+        source_size: 0,
+        ..job(id, "unused", 0)
+    }
+}
+
+#[tokio::test]
+async fn an_optical_read_reads_back_and_holds_one_open_job_per_import() {
+    let (store, _pool) = store().await;
+    let written = optical_job("read-a", "optical-1");
+    assert!(store.insert_if_none_open(&written).await.unwrap());
+    assert!(
+        !store
+            .insert_if_none_open(&optical_job("read-b", "optical-1"))
+            .await
+            .unwrap(),
+        "a second open read of the import is refused"
+    );
+    assert!(
+        store
+            .insert_if_none_open(&optical_job("read-c", "optical-2"))
+            .await
+            .unwrap()
+    );
+    let read = store.get("read-a").await.unwrap().unwrap();
+    assert_eq!(read, written);
+    assert_eq!(
+        read.optical.as_ref().map(|read| read.resource()),
+        Some("drive:drive-synthetic")
+    );
+
+    let mut ended = read;
+    ended.state = TranscodeJobState::Failed;
+    ended.finished_at = Some(ended.queued_at);
+    store.update(&ended, None).await.unwrap();
+    assert_eq!(store.get("read-a").await.unwrap().unwrap(), ended);
+    assert!(
+        store
+            .insert_if_none_open(&optical_job("read-b", "optical-1"))
             .await
             .unwrap()
     );

@@ -1,0 +1,274 @@
+//! An optical import's own folder in Scryer's transcode scratch:
+//! `optical/<optical import id>/`, holding `nav/` (the navigation files and
+//! their listing) and `tree/` (the disc folder a read fills).
+//!
+//! Every name in it is one Scryer builds: the id, the fixed folder names,
+//! and the disc paths of a listing the link decoder already validated. The
+//! folder is removed whole, through the disk service, by naming it.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use scryer_disk::{Access, Disk, EntryKind, Parents, PathReading, Removal, Remove, Replace};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use super::refusal;
+
+/// The folder under the transcode scratch that holds every optical import.
+pub const OPTICAL_FOLDER: &str = "optical";
+/// The navigation files, in an import's folder.
+pub const NAV_FOLDER: &str = "nav";
+/// The disc folder a read fills, in an import's folder.
+pub const TREE_FOLDER: &str = "tree";
+/// The navigation listing, in `nav/`. No disc path can take this name:
+/// every one starts with `BDMV/` or `VIDEO_TS/`.
+pub const LISTING_FILE: &str = "listing.json";
+
+/// One file of the disc, as the navigation pass listed it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ListedFile {
+    pub path: String,
+    pub length: u64,
+    /// True for a file whose bytes came with the navigation pass and are in
+    /// `nav/`. A stream file has only its name and length until it is read.
+    pub navigation: bool,
+}
+
+/// The disc's files in the order of the navigation pass.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Listing {
+    pub files: Vec<ListedFile>,
+}
+
+impl Listing {
+    /// The stream files a read pass copies, in the order its targets name
+    /// them: `Target::Disc { index }` is the `index`th of these.
+    pub fn streams(&self) -> impl Iterator<Item = &ListedFile> {
+        self.files.iter().filter(|file| is_stream(file))
+    }
+
+    /// The sum of the stream files' lengths: the most one read run uploads.
+    pub fn stream_bytes(&self) -> u64 {
+        self.streams().map(|file| file.length).sum()
+    }
+}
+
+fn is_stream(file: &ListedFile) -> bool {
+    if file.navigation {
+        return false;
+    }
+    // The worker's own rule for the files a read copies.
+    scryer_transcode_command::disc_stream_file(&file.path)
+}
+
+/// Whether a disc path from the worker may name a file in Scryer's folder:
+/// relative, under `BDMV/` or `VIDEO_TS/`, no empty, `.` or `..` segment, at
+/// most 255 bytes. Uniqueness ignoring case is the listing's to check.
+pub fn valid_disc_path(path: &str) -> bool {
+    scryer_transcode_link::navigation::valid_path(path)
+        && !path.starts_with('/')
+        && path.split_once('/').is_some_and(|(top, _)| {
+            matches!(top.to_ascii_uppercase().as_str(), "BDMV" | "VIDEO_TS")
+        })
+}
+
+/// `<scratch>/optical`.
+pub fn optical_root(scratch: &Path) -> PathBuf {
+    scratch.join(OPTICAL_FOLDER)
+}
+
+/// `<scratch>/optical/<id>`, for an id that is a UUID; `None` otherwise.
+pub fn import_folder(scratch: &Path, id: &str) -> Option<PathBuf> {
+    let id = Uuid::try_parse(id).ok()?.to_string();
+    let folder = optical_root(scratch).join(id);
+    crate::transcoding::jobs::inside_transcode_scratch(scratch, &folder).then_some(folder)
+}
+
+/// Make a fresh import folder with its `nav/` and `tree/`. The shared
+/// `optical` parent alone may already exist; it must be a directory, not a
+/// link, and the import's own folder must not exist yet.
+pub fn create_import_folder_blocking(scratch: &Path, id: &str) -> Result<PathBuf, &'static str> {
+    let disk = Disk::process();
+    let failed = |_| refusal::READ_INCOMPLETE;
+    let folder = import_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
+    let root = optical_root(scratch);
+    disk.create_dir_as_blocking(&root, Parents::Create, Access::OwnerOnly)
+        .map_err(failed)?;
+    if !matches!(
+        disk.uncached_blocking(&root),
+        PathReading::Known {
+            kind: EntryKind::Directory,
+            ..
+        }
+    ) {
+        return Err(refusal::READ_INCOMPLETE);
+    }
+    disk.create_dir_as_blocking(&folder, Parents::MustExist, Access::OwnerOnly)
+        .map_err(failed)?;
+    for name in [NAV_FOLDER, TREE_FOLDER] {
+        disk.create_dir_as_blocking(&folder.join(name), Parents::MustExist, Access::OwnerOnly)
+            .map_err(failed)?;
+    }
+    Ok(folder)
+}
+
+/// Make the folders `paths` sit in, under `base`, once each.
+pub fn create_parents_blocking<'a>(
+    base: &Path,
+    paths: impl IntoIterator<Item = &'a str>,
+) -> Result<(), &'static str> {
+    let disk = Disk::process();
+    let parents: BTreeSet<&str> = paths
+        .into_iter()
+        .filter_map(|path| path.rsplit_once('/').map(|(parent, _)| parent))
+        .collect();
+    for parent in parents {
+        disk.create_dir_as_blocking(&base.join(parent), Parents::Create, Access::OwnerOnly)
+            .map_err(|_| refusal::READ_INCOMPLETE)?;
+    }
+    Ok(())
+}
+
+/// Write a verified navigation frame into a fresh import folder: each file
+/// with contents at `nav/<path>`, then the listing. Returns the listing.
+pub fn store_navigation_blocking(
+    scratch: &Path,
+    id: &str,
+    frame: &[u8],
+) -> Result<Listing, &'static str> {
+    let navigation =
+        scryer_transcode_link::navigation::decode(frame).map_err(|_| refusal::DISC_UNREADABLE)?;
+    if navigation
+        .entries
+        .iter()
+        .any(|entry| !valid_disc_path(&entry.path))
+    {
+        return Err(refusal::DISC_UNREADABLE);
+    }
+    let folder = create_import_folder_blocking(scratch, id)?;
+    let nav = folder.join(NAV_FOLDER);
+    let with_contents = navigation
+        .entries
+        .iter()
+        .enumerate()
+        .filter_map(|(index, entry)| Some((entry, navigation.contents(index)?)));
+    create_parents_blocking(
+        &nav,
+        with_contents.clone().map(|(entry, _)| entry.path.as_str()),
+    )?;
+    let disk = Disk::process();
+    for (entry, bytes) in with_contents {
+        disk.write_durable_blocking(
+            &nav.join(&entry.path),
+            bytes,
+            Replace::Never,
+            Access::OwnerOnly,
+        )
+        .map_err(|_| refusal::READ_INCOMPLETE)?;
+    }
+    let listing = Listing {
+        files: navigation
+            .entries
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| ListedFile {
+                path: entry.path.clone(),
+                length: entry.length,
+                navigation: navigation.contents(index).is_some(),
+            })
+            .collect(),
+    };
+    let encoded = serde_json::to_vec(&listing).map_err(|_| refusal::READ_INCOMPLETE)?;
+    disk.write_durable_blocking(
+        &nav.join(LISTING_FILE),
+        &encoded,
+        Replace::Never,
+        Access::OwnerOnly,
+    )
+    .map_err(|_| refusal::READ_INCOMPLETE)?;
+    Ok(listing)
+}
+
+/// Read an import's navigation listing back.
+pub fn read_listing_blocking(scratch: &Path, id: &str) -> Result<Listing, &'static str> {
+    let folder = import_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
+    let bytes = Disk::process()
+        .read_blocking(&folder.join(NAV_FOLDER).join(LISTING_FILE))
+        .map_err(|_| refusal::READ_INCOMPLETE)?;
+    let listing: Listing = serde_json::from_slice(&bytes).map_err(|_| refusal::READ_INCOMPLETE)?;
+    if listing
+        .files
+        .iter()
+        .any(|file| !valid_disc_path(&file.path))
+    {
+        return Err(refusal::READ_INCOMPLETE);
+    }
+    Ok(listing)
+}
+
+/// Whether an import's `tree/` still holds every stream file of its
+/// listing. One listing per folder the stream files are in; no file is
+/// opened or probed. Where the listing carries a length it must match;
+/// where it does not, the name alone answers.
+pub fn tree_holds_streams_blocking(scratch: &Path, id: &str) -> Result<bool, &'static str> {
+    let listing = read_listing_blocking(scratch, id)?;
+    let tree = import_folder(scratch, id)
+        .ok_or(refusal::READ_INCOMPLETE)?
+        .join(TREE_FOLDER);
+    let mut by_folder: std::collections::BTreeMap<PathBuf, Vec<(&str, u64)>> =
+        std::collections::BTreeMap::new();
+    for file in listing.streams() {
+        let path = tree.join(&file.path);
+        let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str()))
+        else {
+            return Ok(false);
+        };
+        let name = &file.path[file.path.len() - name.len()..];
+        by_folder
+            .entry(parent.to_path_buf())
+            .or_default()
+            .push((name, file.length));
+    }
+    let disk = Disk::process();
+    for (folder, wanted) in by_folder {
+        let Ok(entries) = disk.list_blocking(&folder) else {
+            return Ok(false);
+        };
+        let held: std::collections::HashMap<&std::ffi::OsStr, Option<u64>> = entries
+            .iter()
+            .filter_map(|entry| {
+                let PathReading::Known {
+                    kind: EntryKind::File,
+                    len,
+                    ..
+                } = entry.reading
+                else {
+                    return None;
+                };
+                Some((entry.path.file_name()?, len))
+            })
+            .collect();
+        if wanted.iter().any(|(name, length)| {
+            !held
+                .get(std::ffi::OsStr::new(name))
+                .is_some_and(|held| held.is_none_or(|held| held == *length))
+        }) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Remove an import's folder and everything in it, naming that folder.
+/// A folder already gone is not a failure.
+pub fn remove_import_folder_blocking(scratch: &Path, id: &str) -> Result<Removal, &'static str> {
+    let folder = import_folder(scratch, id).ok_or(refusal::READ_INCOMPLETE)?;
+    Disk::process()
+        .remove_blocking(&folder, Remove::Tree)
+        .map_err(|_| refusal::READ_INCOMPLETE)
+}
+
+#[cfg(test)]
+#[path = "folder_tests.rs"]
+mod tests;

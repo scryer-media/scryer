@@ -37,7 +37,7 @@ use scryer_application::disk::{Disk, Open, Parents, ReadAt, Remove};
 use scryer_application::transcoding::compare::{COMPARE_RUN, CompareHalf, CompareStart};
 use scryer_application::transcoding::jobs::served_taps::ServedTaps;
 use scryer_application::transcoding::jobs::{
-    TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeSource,
+    OpticalReadStart, TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeSource,
     TranscodeSourceMode, TranscodeSourceUse, TranscodeStart, TranscodeWorkerRefusal,
     decode_link_json, encode_link_json, inside_transcode_scratch, refusal,
 };
@@ -51,7 +51,8 @@ use scryer_transcode_link::accept::{
 use scryer_transcode_link::api::{MAX_OUTPUT_BYTES, Target, UNIT};
 use scryer_transcode_link::mapped as link_mapped;
 use scryer_transcode_link::messages::{
-    CrcAnswer, CrcQuery, JobRefusal, PassEnd, PassReport, Push, SourceMode, UploadFinish,
+    CrcAnswer, CrcQuery, DriveSource, JobRefusal, PassEnd, PassReport, Push, SourceMode,
+    UploadFinish,
 };
 use scryer_transcode_link::{ErrorKind, LinkError, crc64};
 use tokio::sync::{Semaphore, mpsc};
@@ -95,6 +96,19 @@ pub trait JobSink: Send + Sync {
     async fn source_changed(&self, worker_id: &str, job_id: &str, found: Option<u64>);
     /// Whether Scryer's scratch has room for a new upload of the job.
     async fn scratch_room(&self, job_id: &str) -> bool;
+    /// A disc read's pass ended; `reason` is the import's code for how,
+    /// `None` when it ended well.
+    async fn optical_read_ended(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        end: TranscodePassEnd,
+        reason: Option<&'static str>,
+    ) -> AppResult<TranscodeRunAnswer> {
+        let _ = reason;
+        self.pass_ended(worker_id, job_id, run, end).await
+    }
     /// A half of a comparison arrived at `path`. Returns false when the
     /// comparison no longer wants it.
     fn comparison_half(
@@ -142,6 +156,18 @@ impl JobSink for AppUseCase {
 
     async fn scratch_room(&self, job_id: &str) -> bool {
         self.transcode_scratch_room(job_id).await
+    }
+
+    async fn optical_read_ended(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        end: TranscodePassEnd,
+        reason: Option<&'static str>,
+    ) -> AppResult<TranscodeRunAnswer> {
+        self.optical_read_pass_ended(worker_id, job_id, run, end, reason)
+            .await
     }
 
     fn comparison_half(
@@ -250,7 +276,11 @@ fn verify_upload(check: &Part, target: Target, finish: &UploadFinish) -> Result<
 struct Served {
     worker: String,
     handle: String,
-    source: TranscodeSource,
+    /// What the job reads over the link; `None` for a disc read, which
+    /// reads its worker's drive.
+    source: Option<TranscodeSource>,
+    /// The run of a disc read the lease is for.
+    drive: Option<OpticalReadStart>,
     /// The source's files, each opened once and its length checked.
     files: HashMap<PathBuf, Arc<File>>,
     units: ServedUnits,
@@ -601,7 +631,8 @@ impl LinkJobs {
                     Served {
                         worker: worker_id.to_string(),
                         handle: handle.clone(),
-                        source: source.clone(),
+                        source: Some(source.clone()),
+                        drive: None,
                         files: HashMap::new(),
                         units: ServedUnits::default(),
                         parts: HashMap::new(),
@@ -807,6 +838,110 @@ impl LinkJobs {
         given
     }
 
+    /// Lease a disc read's run to the drive's worker and return the push
+    /// that gives it. A drive lease holds one run: a new run ends the
+    /// earlier lease, and its unfinished uploads go. The same run again
+    /// keeps what the lease holds, so its uploads go on where they were.
+    pub fn grant_drive(&self, worker_id: &str, start: &OpticalReadStart) -> Push {
+        let job_id = start.job_id.as_str();
+        let earlier = self
+            .lock()
+            .jobs
+            .get(job_id)
+            .filter(|served| {
+                served.worker != worker_id || served.drive.as_ref().is_none_or(|held| held != start)
+            })
+            .map(|served| served.worker.clone());
+        if let Some(earlier) = earlier {
+            self.end(&earlier, job_id);
+        }
+        self.leases.grant(
+            worker_id,
+            JobGrant {
+                job: job_id.to_string(),
+                handle: String::new(),
+                size: 0,
+                output_budget: start.total_bytes(),
+            },
+        );
+        {
+            let mut inner = self.lock();
+            inner.grants += 1;
+            let granted = inner.grants;
+            inner
+                .jobs
+                .entry(job_id.to_string())
+                .and_modify(|served| served.granted = granted)
+                .or_insert_with(|| Served {
+                    worker: worker_id.to_string(),
+                    handle: String::new(),
+                    source: None,
+                    drive: Some(start.clone()),
+                    files: HashMap::new(),
+                    units: ServedUnits::default(),
+                    parts: HashMap::new(),
+                    created: HashSet::new(),
+                    committed: HashMap::new(),
+                    granted,
+                });
+        }
+        Push::Job {
+            job: job_id.to_string(),
+            handle: String::new(),
+            size: 0,
+            prefetch: Vec::new(),
+            slice_units: None,
+            resource: Some(format!("drive:{}", start.drive_id)),
+            drive: Some(DriveSource {
+                drive: start.drive_id.clone(),
+                generation: start.generation,
+                fingerprint: Some(start.fingerprint),
+            }),
+        }
+    }
+
+    /// Allow the disc read's run on its lease, from the check-in of the
+    /// worker's control connection.
+    fn allow_drive_read(&self, worker_id: &str, start: &OpticalReadStart) -> bool {
+        let Some(check_in) = self
+            .registry
+            .with_optical_control(worker_id, |conn| conn.check_in.cloned())
+            .flatten()
+        else {
+            return false;
+        };
+        self.leases.allow_pass(
+            worker_id,
+            &start.job_id,
+            start.run,
+            &convert::disc_read_spec(start),
+            &check_in,
+        )
+    }
+
+    /// Give the drive's worker a run of a disc read: the job, then its
+    /// pass. Returns whether its control stream took them; the lease stands
+    /// either way, and the run is given again when the worker next connects.
+    pub fn start_optical_read(&self, worker_id: &str, start: &OpticalReadStart) -> bool {
+        if self.scratch.is_none() {
+            return false;
+        }
+        let job = self.grant_drive(worker_id, start);
+        if !self.allow_drive_read(worker_id, start) {
+            debug!(job_id = %start.job_id, worker_id, "the drive's worker cannot take this disc read");
+            self.end(worker_id, &start.job_id);
+            return false;
+        }
+        let pass = Push::Pass {
+            job: start.job_id.clone(),
+            run: start.run,
+            spec: Box::new(convert::disc_read_spec(start)),
+            keep_from: None,
+            mapped: None,
+        };
+        self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass)
+    }
+
     /// Stop the worker's job and end its lease.
     pub fn stop(&self, worker_id: &str, job_id: &str) {
         self.registry.push(
@@ -823,7 +958,27 @@ impl LinkJobs {
         match answer {
             TranscodeRunAnswer::Nothing => {}
             TranscodeRunAnswer::Continue { job_id, run } => {
-                self.leases.allow_run(worker_id, &job_id, run);
+                let drive = self
+                    .lock()
+                    .jobs
+                    .get(&job_id)
+                    .filter(|served| served.worker == worker_id)
+                    .and_then(|served| served.drive.clone())
+                    .filter(|start| start.run == run);
+                match drive {
+                    Some(start) => {
+                        self.allow_drive_read(worker_id, &start);
+                    }
+                    None => {
+                        self.leases.allow_run(worker_id, &job_id, run);
+                    }
+                }
+            }
+            TranscodeRunAnswer::StartRead(start) => {
+                if !self.start_optical_read(worker_id, &start) {
+                    debug!(job_id = %start.job_id, worker_id, "no control stream took an optical read");
+                    self.settle_later(worker_id, [(start.job_id, start.run)]);
+                }
             }
             TranscodeRunAnswer::Start {
                 job_id,
@@ -880,7 +1035,8 @@ impl LinkJobs {
             .get(source.job())
             .filter(|served| served.worker == worker_id && served.handle == source.handle())
             .ok_or_else(unknown)?;
-        Ok((served.source.clone(), served.files.clone()))
+        let source = served.source.clone().ok_or_else(unknown)?;
+        Ok((source, served.files.clone()))
     }
 
     /// The source's file at `path`, opened once and its length checked
@@ -1233,9 +1389,11 @@ impl LinkJobs {
         self.blocking(move || verify_upload(&check, target, &finish))
             .await?;
         let half = CompareHalf::of_target(target);
-        let piece_path = part
-            .path
-            .with_extension(if half.is_some() { "mp4" } else { "mkv" });
+        let piece_path = part.path.with_extension(match (half, target) {
+            (Some(_), _) => "mp4",
+            (None, Target::Disc { .. }) => "disc",
+            (None, _) => "mkv",
+        });
         // The file is closed before it is renamed.
         {
             let mut inner = self.lock();
@@ -1263,9 +1421,13 @@ impl LinkJobs {
         .await?;
         let piece = TranscodePiece {
             run: target.run(),
-            item: None,
+            // A disc file's piece is named by its place in the read's list.
+            item: match target {
+                Target::Disc { index, .. } => Some(index),
+                _ => None,
+            },
             segment: match target {
-                Target::Video { index, .. } => Some(index),
+                Target::Video { index, .. } | Target::Disc { index, .. } => Some(index),
                 _ => None,
             },
             path: piece_path.to_string_lossy().into_owned(),
@@ -1343,9 +1505,19 @@ impl LinkJobs {
         if self.navigation_report(worker_id, pass.job(), report.end) {
             return Ok(());
         }
-        let answer = sink
-            .pass_ended(worker_id, pass.job(), pass.run(), pass_end(report))
-            .await
+        let drive_read = self
+            .lock()
+            .jobs
+            .get(pass.job())
+            .is_some_and(|served| served.worker == worker_id && served.drive.is_some());
+        let answer = if drive_read {
+            let reason = scryer_application::optical::refusal::pass_reason(report.end);
+            sink.optical_read_ended(worker_id, pass.job(), pass.run(), pass_end(report), reason)
+                .await
+        } else {
+            sink.pass_ended(worker_id, pass.job(), pass.run(), pass_end(report))
+                .await
+        }
             .map_err(|error| {
                 warn!(job_id = %pass.job(), worker_id, error = %error, "could not record the end of a transcode pass");
                 busy()

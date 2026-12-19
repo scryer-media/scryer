@@ -41,6 +41,9 @@ pub struct AppRuntimeEventState {
     pub indexers_changed_broadcast: broadcast::Sender<()>,
     pub provider_catalog_changed_broadcast: broadcast::Sender<Vec<ProviderCatalogFamily>>,
     pub settings_changed_broadcast: broadcast::Sender<Vec<String>>,
+    /// The id of an optical import whose state changed. Lossy: a receiver
+    /// that lags reads the row again.
+    pub optical_import_changed_broadcast: broadcast::Sender<String>,
 }
 
 #[derive(Clone)]
@@ -2658,6 +2661,10 @@ pub struct AppRuntimeImportState {
     pub(crate) archive_extractions_in_flight:
         crate::import::archive_extraction::ArchiveExtractionsInFlight,
     pub(crate) archive_workspace_upkeep: crate::import::archive_extraction::ArchiveWorkspaceUpkeep,
+    /// The optical inspections a task of this process is running now, by id.
+    pub(crate) optical_inspections: Arc<std::sync::Mutex<HashSet<String>>>,
+    /// Held while a read's scratch space is checked and reserved.
+    pub(crate) optical_reservations: Arc<tokio::sync::Mutex<()>>,
 }
 
 #[derive(Clone)]
@@ -3007,6 +3014,7 @@ impl AppRuntimeState {
         let (indexers_changed_tx, _) = broadcast::channel::<()>(16);
         let (provider_catalog_changed_tx, _) = broadcast::channel::<Vec<ProviderCatalogFamily>>(16);
         let (settings_changed_tx, _) = broadcast::channel::<Vec<String>>(16);
+        let (optical_import_changed_tx, _) = broadcast::channel::<String>(64);
 
         Self {
             environment: AppRuntimeEnvironmentState::new(
@@ -3031,6 +3039,7 @@ impl AppRuntimeState {
                 indexers_changed_broadcast: indexers_changed_tx,
                 provider_catalog_changed_broadcast: provider_catalog_changed_tx,
                 settings_changed_broadcast: settings_changed_tx,
+                optical_import_changed_broadcast: optical_import_changed_tx,
             },
             catalog: AppRuntimeCatalogState {
                 quality_profile_reference_lock: Arc::new(tokio::sync::Mutex::new(())),
@@ -3115,6 +3124,8 @@ impl AppRuntimeState {
                 same_path_upgrade_guard_lock: Arc::new(tokio::sync::Mutex::new(())),
                 archive_extractions_in_flight: Default::default(),
                 archive_workspace_upkeep: Default::default(),
+                optical_inspections: Default::default(),
+                optical_reservations: Default::default(),
             },
             library: AppRuntimeLibraryState {
                 library_scan_tracker: LibraryScanTracker::new(),

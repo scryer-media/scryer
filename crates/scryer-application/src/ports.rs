@@ -10395,6 +10395,66 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// End the navigations that no task of this process still runs, on
+    /// `worker_id`'s drives or on every drive, failing them with `code`.
+    /// Returns the ids that were ended.
+    async fn end_stale_optical_navigation(
+        &self,
+        _worker_id: Option<&str>,
+        _running: &std::collections::HashSet<String>,
+        _code: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<String>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Queue the read of an open inspection that waits for one, in one
+    /// write transaction: the drive must be free, and the free space less
+    /// what every other open read still reserves must cover the read. The
+    /// row then names the job, holds the reservation and is `queued`.
+    async fn queue_optical_read(
+        &self,
+        _reservation: &scryer_domain::OpticalReadReservation,
+    ) -> AppResult<scryer_domain::OpticalReadQueued> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Write a change to a read while the inspection is open and its read
+    /// is `job_id`'s. Returns whether it was written.
+    async fn change_optical_read(
+        &self,
+        _change: &scryer_domain::OpticalReadChange,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Close the open inspections whose copy lapsed before `now`, with
+    /// `code`, unless a read or a navigation still runs. Returns their ids.
+    /// Reads once and writes only when one has lapsed.
+    async fn expire_optical_imports(
+        &self,
+        _now: chrono::DateTime<chrono::Utc>,
+        _code: &str,
+    ) -> AppResult<Vec<String>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// The open inspections whose read has ended well, with the id of the
+    /// read that left each so.
+    async fn ready_optical_imports(&self) -> AppResult<Vec<(String, Option<String>)>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     async fn set_archive_processing_pending(
         &self,
         _import_id: &str,

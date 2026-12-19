@@ -54,6 +54,7 @@ pub(crate) use queue::DiscImportJob;
 pub(crate) use queue::ProofGate;
 pub(crate) use queue::TranscodeJobOrigin;
 pub(crate) use queue::executor_ref;
+pub(crate) use queue::scratch_free_bytes;
 #[cfg(test)]
 pub(crate) use queue::{LOST_RUN_LIMIT, SCRYER_DEATHS_ALLOWED};
 pub use queue::{
@@ -401,6 +402,10 @@ pub enum TranscodeSubject {
     /// A held disc import, whose title is copied into one file that the
     /// import then places.
     DiscImport { import_id: String },
+    /// An inspected optical disc, read from its drive into Scryer's scratch.
+    /// The job makes no file of its own: the disc folder it leaves is what
+    /// the import's later jobs read.
+    OpticalDisc { optical_import_id: String },
 }
 
 impl TranscodeSubject {
@@ -413,15 +418,135 @@ impl TranscodeSubject {
     pub fn media_file_id(&self) -> Option<&str> {
         match self {
             Self::MediaFile { media_file_id } => Some(media_file_id),
-            Self::DiscImport { .. } => None,
+            Self::DiscImport { .. } | Self::OpticalDisc { .. } => None,
         }
     }
 
     pub fn import_id(&self) -> Option<&str> {
         match self {
             Self::DiscImport { import_id } => Some(import_id),
-            Self::MediaFile { .. } => None,
+            Self::MediaFile { .. } | Self::OpticalDisc { .. } => None,
         }
+    }
+
+    pub fn optical_import_id(&self) -> Option<&str> {
+        match self {
+            Self::OpticalDisc { optical_import_id } => Some(optical_import_id),
+            Self::MediaFile { .. } | Self::DiscImport { .. } => None,
+        }
+    }
+}
+
+/// What the read of an optical disc needs from its drive. A read runs only
+/// on the worker that holds the drive.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpticalRead {
+    pub worker_id: String,
+    pub drive_id: String,
+    /// The disc's BLAKE3 fingerprint as it was inspected, hex. The worker
+    /// refuses a read of any other disc.
+    pub fingerprint: String,
+    /// The readers to try, in order.
+    pub readers: Vec<scryer_domain::OpticalReaderKind>,
+    /// The disc's stream files, in the order the read uploads them.
+    pub files: Vec<OpticalReadFile>,
+    /// The resource the read holds on its worker, `drive:<drive id>`.
+    #[serde(skip)]
+    resource: String,
+}
+
+/// One stream file a read uploads.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpticalReadFile {
+    pub path: String,
+    pub length: u64,
+}
+
+/// One run of an optical read, as the link gives it to the drive's worker.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpticalReadStart {
+    pub job_id: String,
+    pub run: u32,
+    pub drive_id: String,
+    /// The drive's disc generation the worker reports now.
+    pub generation: u64,
+    pub fingerprint: [u8; 32],
+    pub readers: Vec<scryer_domain::OpticalReaderKind>,
+    pub files: Vec<OpticalReadFile>,
+}
+
+impl OpticalReadStart {
+    /// Bytes the run uploads: every stream file once.
+    pub fn total_bytes(&self) -> u64 {
+        self.files.iter().map(|file| file.length).sum()
+    }
+}
+
+impl OpticalRead {
+    /// The run `run` of this read of job `job_id`, at the drive's current
+    /// `generation`. `None` when the stored fingerprint is not a BLAKE3
+    /// digest in hex.
+    pub fn start(&self, job_id: &str, run: u32, generation: u64) -> Option<OpticalReadStart> {
+        let mut fingerprint = [0u8; 32];
+        if self.fingerprint.len() != 64 {
+            return None;
+        }
+        for (byte, pair) in fingerprint.iter_mut().zip(self.fingerprint.as_bytes().chunks(2)) {
+            *byte = u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok()?;
+        }
+        Some(OpticalReadStart {
+            job_id: job_id.to_string(),
+            run,
+            drive_id: self.drive_id.clone(),
+            generation,
+            fingerprint,
+            readers: self.readers.clone(),
+            files: self.files.clone(),
+        })
+    }
+
+    /// Most new runs Scryer starts by itself for one read, after the
+    /// worker restarted or the link was lost. The operator starts the first.
+    pub const MOST_AUTOMATIC_RUNS: u32 = 2;
+
+    /// Whether the job's run `run` may start: the first, or one of the
+    /// automatic ones after it.
+    pub fn may_start(run: u32) -> bool {
+        run <= 1 + Self::MOST_AUTOMATIC_RUNS
+    }
+
+    pub fn new(
+        worker_id: String,
+        drive_id: String,
+        fingerprint: String,
+        readers: Vec<scryer_domain::OpticalReaderKind>,
+        files: Vec<OpticalReadFile>,
+    ) -> Self {
+        let resource = format!("drive:{drive_id}");
+        Self {
+            worker_id,
+            drive_id,
+            fingerprint,
+            readers,
+            files,
+            resource,
+        }
+    }
+
+    /// Decode a stored read; the resource is derived from its drive.
+    pub fn from_stored(json: &str) -> Result<Self, serde_json::Error> {
+        let mut read: Self = serde_json::from_str(json)?;
+        read.resource = format!("drive:{}", read.drive_id);
+        Ok(read)
+    }
+
+    pub fn resource(&self) -> &str {
+        &self.resource
+    }
+
+    /// Bytes every stream file holds together.
+    pub fn total_bytes(&self) -> u64 {
+        self.files.iter().map(|file| file.length).sum()
     }
 }
 
@@ -452,6 +577,8 @@ pub struct TranscodeJob {
     pub ledger: TranscodeLedger,
     /// A disc job's title and play items; `None` for a media file's job.
     pub disc: Option<disc::DiscRemux>,
+    /// An optical read's drive and files; `None` for every other job.
+    pub optical: Option<OpticalRead>,
     /// The catalog path the source is read from.
     pub source_path: String,
     pub source_size: u64,

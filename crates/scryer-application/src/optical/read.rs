@@ -1,0 +1,299 @@
+//! Starting the read of an inspected disc. The drive's worker reads it, and
+//! its stream files land in the import's own folder on Scryer, after the
+//! space they need on both ends was checked and Scryer's share reserved.
+
+use chrono::Utc;
+use scryer_domain::{
+    LibraryPermission, OpticalDiscType, OpticalImportState, OpticalReadPhase, OpticalReadQueued,
+    OpticalReadReservation, OpticalReaderKind, User,
+};
+
+use super::{folder, refusal, settings};
+use crate::transcoding::jobs::{
+    OpticalRead, OpticalReadFile, TranscodeExecutorKind, TranscodeJob, TranscodeJobState,
+    TranscodeLedger, TranscodeSubject, plan::TranscodePlan,
+};
+use crate::transcoding::local_ffmpeg;
+use crate::{AppError, AppResult, AppUseCase, JobTriggerSource, RefusalFact};
+
+/// The facts of a space refusal.
+pub const REQUIRED_BYTES_FACT: &str = "requiredBytes";
+pub const AVAILABLE_BYTES_FACT: &str = "availableBytes";
+
+impl AppUseCase {
+    /// Queue the read of the inspected disc `id`, for the library title
+    /// `title_id`, and return the read job's id. A start while the read is
+    /// queued or running returns that read's job.
+    pub async fn start_optical_import(
+        &self,
+        actor: &User,
+        id: &str,
+        title_id: &str,
+    ) -> AppResult<String> {
+        let library_id = self
+            .services
+            .catalog
+            .libraries
+            .title_library_id(title_id)
+            .await?
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    format!("title {title_id}"),
+                )
+            })?;
+        self.require_library_permission(actor, &library_id, LibraryPermission::ResolveImports)
+            .await?;
+        if !self.optical_enabled().await? {
+            return Err(AppError::validation_refused(
+                refusal::DISABLED,
+                "Optical imports are disabled.",
+            ));
+        }
+        self.ensure_transcoding_allowed()?;
+        let row = self
+            .services
+            .workflow
+            .imports
+            .optical_import(id)
+            .await?
+            .filter(|row| row.state == OpticalImportState::Open)
+            .ok_or_else(|| {
+                AppError::not_found_reason(refusal::IMPORT_NOT_FOUND, format!("optical import {id}"))
+            })?;
+        match row.read_phase {
+            OpticalReadPhase::Queued | OpticalReadPhase::Reading => {
+                if let Some(job_id) = row.read_job_id {
+                    return Ok(job_id);
+                }
+                return Err(not_ready());
+            }
+            OpticalReadPhase::None | OpticalReadPhase::Failed => {}
+            _ => return Err(not_ready()),
+        }
+        let (Some(fingerprint), Some(disc_type)) = (row.disc_fingerprint.clone(), row.disc_type)
+        else {
+            return Err(not_ready());
+        };
+        let scratch = self
+            .transcode_scratch()
+            .map(std::path::Path::to_path_buf)
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    refusal::SCRATCH_INSUFFICIENT,
+                    "Scryer has no transcode scratch folder for the disc.",
+                )
+            })?;
+        let listing = {
+            let scratch = scratch.clone();
+            let id = row.id.clone();
+            tokio::task::spawn_blocking(move || folder::read_listing_blocking(&scratch, &id))
+                .await
+                .map_err(|error| AppError::Repository(format!("reading a disc listing: {error}")))?
+                .map_err(|reason| {
+                    AppError::validation_refused(reason, "The disc's listing could not be read.")
+                })?
+        };
+        let files: Vec<OpticalReadFile> = listing
+            .streams()
+            .map(|file| OpticalReadFile {
+                path: file.path.clone(),
+                length: file.length,
+            })
+            .collect();
+        if files.is_empty() {
+            return Err(AppError::validation_refused(
+                refusal::DISC_UNREADABLE,
+                "The disc lists no stream file to read.",
+            ));
+        }
+        let disc_bytes = listing.stream_bytes();
+        self.ensure_worker_scratch(&row.worker_id, disc_bytes)
+            .await?;
+        let auto_fallback = self
+            .read_setting_bool_value(settings::AUTO_FALLBACK, None)
+            .await?
+            .unwrap_or(true);
+        let readers = default_readers(disc_type, auto_fallback);
+        let title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(title_id)
+            .await?
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    format!("title {title_id}"),
+                )
+            })?;
+        self.ensure_facet_enabled(&title.facet, "Importing a disc")
+            .await?;
+
+        // The disc once, its largest title once more (bounded here by the
+        // disc's own streams until a title is selected), and the disc once
+        // more when Scryer's own worker reads it into the same volume.
+        let local = local_ffmpeg::is_local(&row.worker_id);
+        let required = disc_bytes
+            .saturating_mul(2)
+            .saturating_add(if local { disc_bytes } else { 0 });
+        let free = crate::transcoding::jobs::scratch_free_bytes(
+            &scratch,
+            std::time::Duration::from_secs(10),
+        )
+        .await
+        .map_err(|error| {
+            AppError::Repository(format!("reading the transcode scratch's free space: {error}"))
+        })?;
+        let now = Utc::now();
+        let job = TranscodeJob {
+            id: scryer_domain::Id::new().0,
+            subject: TranscodeSubject::OpticalDisc {
+                optical_import_id: row.id.clone(),
+            },
+            title_id: title.id.clone(),
+            facet: Some(title.facet.clone()),
+            episode_id: None,
+            profile_id: String::new(),
+            profile_revision: 0,
+            executor: TranscodeExecutorKind::of(&row.worker_id),
+            state: TranscodeJobState::Queued,
+            worker_id: None,
+            run: 0,
+            failed_runs: 0,
+            confirmed_segments: 0,
+            plan: TranscodePlan::optical_read(),
+            ledger: TranscodeLedger::default(),
+            disc: None,
+            optical: Some(OpticalRead::new(
+                row.worker_id.clone(),
+                row.drive_id.clone(),
+                fingerprint,
+                readers,
+                files,
+            )),
+            source_path: String::new(),
+            source_size: 0,
+            output_path: None,
+            output_size: None,
+            output_blake3: None,
+            reason: None,
+            reason_facts: Vec::new(),
+            detail: None,
+            failure: None,
+            job_run_id: None,
+            queued_by: Some(actor.id.clone()),
+            queued_at: now,
+            started_at: None,
+            updated_at: now,
+            finished_at: None,
+            original: None,
+            started_by: JobTriggerSource::Manual,
+            started_by_ref_id: Some(row.id.clone()),
+            placement_settle: false,
+        };
+        let reservation = OpticalReadReservation {
+            id: row.id.clone(),
+            job_id: job.id.clone(),
+            required_bytes: required,
+            free_bytes: free,
+            at: now,
+        };
+        // One reservation at a time: the sum of the others' holds is read
+        // and this one written in the same transaction.
+        let queued = {
+            let _reserving = self.runtime.imports.optical_reservations.lock().await;
+            self.services
+                .workflow
+                .imports
+                .queue_optical_read(&reservation)
+                .await?
+        };
+        match queued {
+            OpticalReadQueued::Queued => {}
+            OpticalReadQueued::NotReady => return Err(not_ready()),
+            OpticalReadQueued::DriveBusy => {
+                return Err(AppError::validation_refused(
+                    refusal::DRIVE_BUSY,
+                    "Another inspection or read holds the drive.",
+                ));
+            }
+            OpticalReadQueued::Short {
+                required,
+                available,
+            } => return Err(short(refusal::SCRATCH_INSUFFICIENT, required, available)),
+        }
+        self.announce_optical_import(&row.id);
+        let job_id = job.id.clone();
+        if let Err(error) = self.queue_optical_read_job(job).await {
+            // The read never queued: its import waits for a start again.
+            let change = scryer_domain::OpticalReadChange {
+                id: row.id.clone(),
+                job_id: job_id.clone(),
+                state: OpticalImportState::Open,
+                read_phase: OpticalReadPhase::None,
+                attention_code: None,
+                attempt: 0,
+                received_bytes: 0,
+                release_reservation: true,
+                at: Utc::now(),
+            };
+            let _ = self
+                .services
+                .workflow
+                .imports
+                .change_optical_read(&change)
+                .await;
+            self.announce_optical_import(&row.id);
+            return Err(error);
+        }
+        Ok(job_id)
+    }
+
+    /// Refuse a read the drive's worker has too little scratch for, when it
+    /// reported its free space.
+    async fn ensure_worker_scratch(&self, worker_id: &str, disc_bytes: u64) -> AppResult<()> {
+        let free = self
+            .transcode_worker_view(worker_id)
+            .await?
+            .worker
+            .check_in
+            .and_then(|check_in| check_in.scratch_free_bytes);
+        match free {
+            Some(free) if free < disc_bytes => Err(short(
+                refusal::WORKER_SCRATCH_INSUFFICIENT,
+                disc_bytes,
+                free,
+            )),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// FreeMKV, then MakeMKV for a Blu-ray when fallback is on. A DVD is read
+/// by FreeMKV alone.
+pub(crate) fn default_readers(disc: OpticalDiscType, auto_fallback: bool) -> Vec<OpticalReaderKind> {
+    match disc {
+        OpticalDiscType::Dvd => vec![OpticalReaderKind::FreeMkv],
+        _ if auto_fallback => vec![OpticalReaderKind::FreeMkv, OpticalReaderKind::MakeMkv],
+        _ => vec![OpticalReaderKind::FreeMkv],
+    }
+}
+
+fn not_ready() -> AppError {
+    AppError::validation_refused(
+        refusal::IMPORT_NOT_READY,
+        "The disc is not inspected, or its read has already started.",
+    )
+}
+
+fn short(code: &'static str, required: u64, available: u64) -> AppError {
+    AppError::validation_refused_with_facts(
+        code,
+        "There is not enough scratch space to read the disc.",
+        vec![
+            RefusalFact::new(REQUIRED_BYTES_FACT, required.to_string()),
+            RefusalFact::new(AVAILABLE_BYTES_FACT, available.to_string()),
+        ],
+    )
+}

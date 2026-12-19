@@ -389,10 +389,10 @@ pub fn compare_spec(
     source_codec: CompareCodec,
 ) -> scryer_transcode_command::PassSpec {
     spec.kind = scryer_transcode_command::PassKind::Compare;
-    spec.source
-        .as_mut()
-        .expect("comparison has a file source")
-        .seek_cs = seek_cs;
+    // A job's pass always carries its file source.
+    if let Some(source) = spec.source.as_mut() {
+        source.seek_cs = seek_cs;
+    }
     spec.tracks.clear();
     spec.attachments = false;
     spec.covers = false;

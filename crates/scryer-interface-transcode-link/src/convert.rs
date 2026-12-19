@@ -280,6 +280,47 @@ pub fn log_batch(admitted: Admitted) -> WorkerLogBatch {
 /// which an SSH host's run uses too.
 pub use scryer_application::transcoding::jobs::pass_spec::pass_spec;
 
+/// The pass of a disc read's run: its readers in order and its stream
+/// files, in the order their uploads are numbered.
+pub fn disc_read_spec(
+    start: &scryer_application::transcoding::jobs::OpticalReadStart,
+) -> scryer_transcode_command::PassSpec {
+    use scryer_application::optical::OpticalReaderKind;
+    use scryer_transcode_command::{DiscFile, DiscRead, PassKind, PassSpec, ReaderKind};
+    PassSpec {
+        kind: PassKind::DiscRead,
+        source: None,
+        video: None,
+        tracks: vec![],
+        attachments: false,
+        covers: false,
+        threads: None,
+        audio_arguments: vec![],
+        length_us: None,
+        compare: None,
+        disc_read: Some(DiscRead {
+            readers: start
+                .readers
+                .iter()
+                .map(|reader| match reader {
+                    OpticalReaderKind::FreeMkv => ReaderKind::FreeMkv,
+                    OpticalReaderKind::MakeMkv => ReaderKind::MakeMkv,
+                })
+                .collect(),
+            files: start
+                .files
+                .iter()
+                .map(|file| DiscFile {
+                    path: file.path.clone(),
+                    length: file.length,
+                })
+                .collect(),
+        }),
+        stills: None,
+        preview_clip: None,
+    }
+}
+
 /// Where a worker's ffmpeg came from, as the application names it.
 pub(crate) fn ffmpeg_source(source: checkin::FfmpegSource) -> FfmpegSource {
     match source {

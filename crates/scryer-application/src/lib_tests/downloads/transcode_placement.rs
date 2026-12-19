@@ -186,6 +186,7 @@ fn job_for(placement: &Placement, run: u32) -> crate::transcoding::jobs::Transco
         plan,
         ledger: Default::default(),
         disc: None,
+        optical: None,
         source_path: request.source_path.clone(),
         source_size: request.source_size,
         output_path: None,

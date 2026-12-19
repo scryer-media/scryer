@@ -124,3 +124,54 @@ impl OpticalImport {
         }
     }
 }
+
+/// How long an idle copy of a disc is kept after the last change to its
+/// import or the last operator action on it.
+pub const OPTICAL_COPY_LIFETIME_DAYS: i64 = 7;
+
+/// When an import changed or acted on at `at` lapses.
+pub fn optical_copy_expires_at(at: DateTime<Utc>) -> DateTime<Utc> {
+    at + chrono::Duration::days(OPTICAL_COPY_LIFETIME_DAYS)
+}
+
+/// The read of an inspected disc, to be queued with its space reserved.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpticalReadReservation {
+    pub id: String,
+    pub job_id: String,
+    /// Bytes the read needs on Scryer's scratch volume.
+    pub required_bytes: u64,
+    /// Bytes free on that volume now.
+    pub free_bytes: u64,
+    pub at: DateTime<Utc>,
+}
+
+/// How queueing a read ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpticalReadQueued {
+    Queued,
+    /// The inspection is not open, or not waiting for a read.
+    NotReady,
+    /// Another inspection or read holds the drive.
+    DriveBusy,
+    /// The volume is short: `available` is free space less what every
+    /// other open read still reserves.
+    Short { required: u64, available: u64 },
+}
+
+/// A change to a read, kept on its inspection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpticalReadChange {
+    pub id: String,
+    /// The read job the change is for; a change for another job writes
+    /// nothing.
+    pub job_id: String,
+    pub state: OpticalImportState,
+    pub read_phase: OpticalReadPhase,
+    pub attention_code: Option<String>,
+    pub attempt: u32,
+    pub received_bytes: u64,
+    /// Whether the read's space reservation ends.
+    pub release_reservation: bool,
+    pub at: DateTime<Utc>,
+}

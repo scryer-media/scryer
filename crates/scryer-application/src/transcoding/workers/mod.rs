@@ -399,6 +399,19 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         false
     }
 
+    /// Give the worker the run of an optical read, if it is connected and
+    /// still reports the drive. Returns whether a connection took it; a
+    /// worker that is not connected is given the read when it next
+    /// connects.
+    fn start_optical_read(
+        &self,
+        worker_id: &str,
+        start: &crate::transcoding::jobs::OpticalReadStart,
+    ) -> bool {
+        let _ = (worker_id, start);
+        false
+    }
+
     /// Give the worker a comparison, if it is connected. Returns whether a
     /// connection took it; a comparison is never given again later.
     fn start_transcode_compare(

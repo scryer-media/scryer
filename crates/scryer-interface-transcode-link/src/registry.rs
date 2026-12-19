@@ -6,7 +6,7 @@
 //! last-seen time reads the value kept here.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use chrono::{DateTime, Utc};
 use scryer_application::transcoding::trials::{TrialStop, TrialUnavailable};
@@ -45,6 +45,8 @@ struct Connection {
     /// first check-in.
     trials: Option<bool>,
     optical: Option<scryer_application::optical::inventory::OpticalWorker>,
+    /// The connection's last check-in, which a drive pass is allowed from.
+    check_in: Option<Arc<scryer_transcode_link::checkin::CheckIn>>,
 }
 
 /// A trial pushed down a connection, waiting for its end.
@@ -84,6 +86,7 @@ struct Inner {
 pub(crate) struct OpticalControl<'a> {
     pub id: ConnectionId,
     pub worker: &'a scryer_application::optical::inventory::OpticalWorker,
+    pub check_in: Option<&'a Arc<scryer_transcode_link::checkin::CheckIn>>,
     pub control: &'a mpsc::Sender<Push>,
     opened: u64,
 }
@@ -98,6 +101,7 @@ impl Inner {
             Some(OpticalControl {
                 id,
                 worker: conn.optical.as_ref()?,
+                check_in: conn.check_in.as_ref(),
                 control,
                 opened: conn.opened,
             })
@@ -160,6 +164,7 @@ impl Registry {
                 control: None,
                 trials: None,
                 optical: None,
+                check_in: None,
             },
         );
         Some(known)
@@ -309,6 +314,13 @@ impl Registry {
                 off,
                 optical,
             });
+        }
+    }
+
+    /// Keep the connection's check-in for the drive passes given on it.
+    pub fn keep_check_in(&self, id: ConnectionId, check_in: Arc<scryer_transcode_link::checkin::CheckIn>) {
+        if let Some(conn) = self.lock().connections.get_mut(&id) {
+            conn.check_in = Some(check_in);
         }
     }
 

@@ -844,6 +844,43 @@ fn is_zero(value: &u32) -> bool {
 }
 
 impl TranscodePlan {
+    /// The plan of an optical read, which encodes nothing: it names no
+    /// profile, no streams and no duration.
+    pub fn optical_read() -> Self {
+        Self {
+            remux: None,
+            source_timing: None,
+            scan_pending: None,
+            profile: crate::transcoding::record::ProfileSnapshot {
+                profile_id: String::new(),
+                name: String::new(),
+                kind: crate::transcode_profiles::TranscodeProfileKind::Remux,
+                level: None,
+                video: None,
+                audio: None,
+                expert: None,
+                revision: 0,
+            },
+            source_format: PlannedSourceFormat::Mpegts,
+            video: None,
+            tracks: Vec::new(),
+            attachments: 0,
+            covers: 0,
+            covers_convertible: false,
+            carry_covers: false,
+            videotoolbox_hdr: false,
+            variance_boost: false,
+            hardware_quality: false,
+            scryer_ffmpeg: false,
+            content: None,
+            stream_ids: Default::default(),
+            notices: Vec::new(),
+            duration_us: None,
+            audio_arguments: Vec::new(),
+            keep_languages: Vec::new(),
+        }
+    }
+
     /// Whether an Expert profile's arguments encode a side of the plan.
     pub fn is_expert(&self) -> bool {
         self.video

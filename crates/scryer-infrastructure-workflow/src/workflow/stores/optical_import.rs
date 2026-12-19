@@ -3,10 +3,11 @@
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
     MAX_OPTICAL_SELECTION_BYTES, OpticalDiscType, OpticalImport, OpticalImportState,
-    OpticalReadPhase, OpticalReaderKind, OpticalSelectionPhase,
+    OpticalReadChange, OpticalReadPhase, OpticalReadQueued, OpticalReadReservation,
+    OpticalReaderKind, OpticalSelectionPhase, optical_copy_expires_at,
 };
 
-use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, StoreDatastore};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
 
 const BUSY: &str = "SELECT id FROM optical_imports
     WHERE worker_id = {} AND drive_id = {}
@@ -32,6 +33,251 @@ const READ: &str = "SELECT id, import_id, created_by, worker_id, drive_id,
     selection_phase, attention_code, reader_kind, readers_tried_json, total_bytes,
     reserved_bytes, received_bytes, expires_at, selection_json, created_at, updated_at
     FROM optical_imports WHERE id = {}";
+
+/// Read through an open-row index; the few ids are put in order after.
+const NAVIGATING_ALL: &str = "SELECT id FROM optical_imports
+    WHERE state = 'open' AND read_phase = 'navigating'";
+
+const NAVIGATING_OF_WORKER: &str = "SELECT id FROM optical_imports
+    WHERE state = 'open' AND worker_id = {} AND read_phase = 'navigating' ORDER BY id";
+
+/// The most ids one statement binds when stale navigations are ended.
+const END_CHUNK: usize = 500;
+
+/// End the navigations no task of this process still runs: on `worker`'s
+/// drives, or on every drive when `worker` is `None`. They fail with `code`.
+/// Returns the ids that were ended. Reads once, and writes only when one
+/// is found.
+pub(super) async fn end_stale_navigation(
+    db: &StoreDatastore,
+    worker: Option<&str>,
+    running: &std::collections::HashSet<String>,
+    code: &str,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<Vec<String>> {
+    let rows = match worker {
+        Some(worker) => {
+            SqlRuntime::fetch_all(
+                db.read_exec(),
+                NAVIGATING_OF_WORKER,
+                &[SqlArg::Text(worker.into())],
+            )
+            .await?
+        }
+        None => SqlRuntime::fetch_all(db.read_exec(), NAVIGATING_ALL, &[]).await?,
+    };
+    let mut stale = rows
+        .into_iter()
+        .map(|row| row.text("id"))
+        .filter(|id| id.as_ref().map_or(true, |id| !running.contains(id)))
+        .collect::<AppResult<Vec<String>>>()?;
+    stale.sort();
+    if stale.is_empty() {
+        return Ok(stale);
+    }
+    let code = code.to_owned();
+    SqlRuntime::run_in_transaction(db, "end_stale_optical_navigation", move |tx| {
+        let stale = stale.clone();
+        let code = code.clone();
+        Box::pin(async move {
+            let mut ended = Vec::new();
+            for chunk in stale.chunks(END_CHUNK) {
+                let marks = vec!["{}"; chunk.len()].join(", ");
+                let sql = format!(
+                    "UPDATE optical_imports
+                     SET state = 'failed', read_phase = 'navigation_failed',
+                         attention_code = {{}}, updated_at = {{}}
+                     WHERE id IN ({marks}) AND state = 'open' AND read_phase = 'navigating'
+                     RETURNING id"
+                );
+                let mut args = vec![SqlArg::Text(code.clone()), SqlArg::Timestamp(at)];
+                args.extend(chunk.iter().cloned().map(SqlArg::Text));
+                for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await? {
+                    ended.push(row.text("id")?);
+                }
+            }
+            ended.sort();
+            Ok(ended)
+        })
+    })
+    .await
+}
+
+const READ_TARGET: &str = "SELECT worker_id, drive_id FROM optical_imports
+    WHERE id = {} AND state = 'open' AND read_phase IN ('none', 'failed')";
+
+const BUSY_OTHER: &str = "SELECT id FROM optical_imports
+    WHERE worker_id = {} AND drive_id = {}
+      AND state = 'open' AND read_phase IN ('navigating', 'queued', 'reading')
+      AND id <> {}
+    LIMIT 1";
+
+/// What every open read still holds of its reservation.
+const RESERVED: &str = "SELECT CAST(COALESCE(SUM(
+        CASE WHEN reserved_bytes > received_bytes THEN reserved_bytes - received_bytes ELSE 0 END
+    ), 0) AS BIGINT) AS held
+    FROM optical_imports
+    WHERE state = 'open' AND reserved_bytes > 0 AND id <> {}";
+
+const QUEUE: &str = "UPDATE optical_imports
+    SET read_phase = 'queued', read_job_id = {}, reserved_bytes = {}, received_bytes = 0,
+        attention_code = NULL, attempt = 0, expires_at = {}, updated_at = {}
+    WHERE id = {} AND state = 'open' AND read_phase IN ('none', 'failed')";
+
+const CHANGE: &str = "UPDATE optical_imports
+    SET state = {}, read_phase = {}, attention_code = {}, attempt = {}, received_bytes = {},
+        reserved_bytes = CASE WHEN {} THEN 0 ELSE reserved_bytes END,
+        expires_at = {}, updated_at = {}
+    WHERE id = {} AND read_job_id = {} AND state = 'open'";
+
+const LAPSED: &str = "SELECT id FROM optical_imports
+    WHERE state = 'open' AND expires_at < {}
+      AND read_phase NOT IN ('navigating', 'queued', 'reading')
+    ORDER BY expires_at, id LIMIT 500";
+
+const READY: &str = "SELECT id, read_job_id FROM optical_imports
+    WHERE state = 'open' AND read_phase = 'ready'";
+
+fn byte_arg(bytes: u64) -> AppResult<SqlArg> {
+    Ok(SqlArg::I64(i64::try_from(bytes).map_err(|_| invalid("size"))?))
+}
+
+/// Check the drive and the space and take both, in one transaction.
+pub(super) async fn queue_read(
+    db: &StoreDatastore,
+    reservation: &OpticalReadReservation,
+) -> AppResult<OpticalReadQueued> {
+    let reservation = reservation.clone();
+    let required = byte_arg(reservation.required_bytes)?;
+    SqlRuntime::run_in_transaction(db, "queue_optical_read", move |tx| {
+        let reservation = reservation.clone();
+        let required = required.clone();
+        Box::pin(async move {
+            let id = SqlArg::Text(reservation.id.clone());
+            let Some(target) =
+                SqlRuntime::fetch_optional(SqlExec::Tx(tx), READ_TARGET, &[id.clone()]).await?
+            else {
+                return Ok(OpticalReadQueued::NotReady);
+            };
+            let busy = SqlRuntime::fetch_optional(
+                SqlExec::Tx(tx),
+                BUSY_OTHER,
+                &[
+                    SqlArg::Text(target.text("worker_id")?),
+                    SqlArg::Text(target.text("drive_id")?),
+                    id.clone(),
+                ],
+            )
+            .await?;
+            if busy.is_some() {
+                return Ok(OpticalReadQueued::DriveBusy);
+            }
+            let held = SqlRuntime::fetch_optional(SqlExec::Tx(tx), RESERVED, &[id.clone()])
+                .await?
+                .map(|row| row.i64("held"))
+                .transpose()?
+                .unwrap_or(0);
+            let available = reservation
+                .free_bytes
+                .saturating_sub(u64::try_from(held).unwrap_or(0));
+            if available < reservation.required_bytes {
+                return Ok(OpticalReadQueued::Short {
+                    required: reservation.required_bytes,
+                    available,
+                });
+            }
+            let queued = SqlRuntime::execute(
+                SqlExec::Tx(tx),
+                QUEUE,
+                &[
+                    SqlArg::Text(reservation.job_id.clone()),
+                    required,
+                    SqlArg::Timestamp(optical_copy_expires_at(reservation.at)),
+                    SqlArg::Timestamp(reservation.at),
+                    id,
+                ],
+            )
+            .await?;
+            Ok(if queued == 1 {
+                OpticalReadQueued::Queued
+            } else {
+                OpticalReadQueued::NotReady
+            })
+        })
+    })
+    .await
+}
+
+pub(super) async fn change_read(db: &StoreDatastore, change: &OpticalReadChange) -> AppResult<bool> {
+    let changed = SqlRuntime::execute_write(
+        db,
+        "change_optical_read",
+        CHANGE,
+        vec![
+            SqlArg::Text(change.state.as_str().into()),
+            SqlArg::Text(change.read_phase.as_str().into()),
+            SqlArg::OptText(change.attention_code.clone()),
+            SqlArg::I64(i64::from(change.attempt)),
+            byte_arg(change.received_bytes)?,
+            SqlArg::Bool(change.release_reservation),
+            SqlArg::Timestamp(optical_copy_expires_at(change.at)),
+            SqlArg::Timestamp(change.at),
+            SqlArg::Text(change.id.clone()),
+            SqlArg::Text(change.job_id.clone()),
+        ],
+    )
+    .await?;
+    Ok(changed == 1)
+}
+
+pub(super) async fn expire(
+    db: &StoreDatastore,
+    now: chrono::DateTime<chrono::Utc>,
+    code: &str,
+) -> AppResult<Vec<String>> {
+    let lapsed = SqlRuntime::fetch_all(db.read_exec(), LAPSED, &[SqlArg::Timestamp(now)])
+        .await?
+        .into_iter()
+        .map(|row| row.text("id"))
+        .collect::<AppResult<Vec<String>>>()?;
+    if lapsed.is_empty() {
+        return Ok(lapsed);
+    }
+    let code = code.to_owned();
+    SqlRuntime::run_in_transaction(db, "expire_optical_imports", move |tx| {
+        let lapsed = lapsed.clone();
+        let code = code.clone();
+        Box::pin(async move {
+            let marks = vec!["{}"; lapsed.len()].join(", ");
+            let sql = format!(
+                "UPDATE optical_imports
+                 SET state = 'expired', attention_code = {{}}, reserved_bytes = 0, updated_at = {{}}
+                 WHERE id IN ({marks}) AND state = 'open' AND expires_at < {{}}
+                   AND read_phase NOT IN ('navigating', 'queued', 'reading')
+                 RETURNING id"
+            );
+            let mut args = vec![SqlArg::Text(code), SqlArg::Timestamp(now)];
+            args.extend(lapsed.into_iter().map(SqlArg::Text));
+            args.push(SqlArg::Timestamp(now));
+            let mut ended = Vec::new();
+            for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await? {
+                ended.push(row.text("id")?);
+            }
+            Ok(ended)
+        })
+    })
+    .await
+}
+
+pub(super) async fn ready(db: &StoreDatastore) -> AppResult<Vec<(String, Option<String>)>> {
+    let mut ready = SqlRuntime::fetch_all(db.read_exec(), READY, &[])
+        .await?
+        .into_iter()
+        .map(|row| Ok((row.text("id")?, row.opt_text("read_job_id")?)))
+        .collect::<AppResult<Vec<_>>>()?;
+    ready.sort();
+    Ok(ready)
+}
 
 pub(super) async fn busy(db: &StoreDatastore, worker: &str, drive: &str) -> AppResult<bool> {
     Ok(SqlRuntime::fetch_optional(
@@ -236,6 +482,12 @@ mod tests {
                 ("SELECT id FROM optical_imports WHERE state = 'open' AND worker_id = {} AND read_phase = {} ORDER BY id LIMIT 1", "idx_optical_imports_open_worker"),
                 ("SELECT id FROM optical_imports WHERE state = 'open' AND expires_at < {} ORDER BY expires_at, id LIMIT 1", "idx_optical_imports_expires"),
                 ("SELECT id FROM optical_imports WHERE state <> 'open' AND import_id IS NULL AND updated_at < {} LIMIT 1", "idx_optical_imports_history"),
+                (NAVIGATING_OF_WORKER, "idx_optical_imports_open_worker"),
+                (NAVIGATING_ALL, "INDEX idx_optical_imports_"),
+                (BUSY_OTHER, "idx_optical_imports_active_drive"),
+                (RESERVED, "INDEX idx_optical_imports_"),
+                (LAPSED, "idx_optical_imports_expires"),
+                (READY, "INDEX idx_optical_imports_"),
             ] {
                 let plan = SqlRuntime::fetch_optional(
                     store.datastore.read_exec(),
@@ -245,5 +497,233 @@ mod tests {
                 assert!(plan.contains(index), "{plan}");
             }
         }).await.expect("bounded optical import fixture");
+    }
+
+    #[tokio::test]
+    async fn reads_reserve_space_together_and_expire_only_when_idle() {
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+            sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)").execute(&pool).await.unwrap();
+            sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
+            let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
+            let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+            for (id, drive) in [("first", "a"), ("second", "b"), ("third", "a")] {
+                let mut row = OpticalImport::navigating(
+                    id.into(), "operator".into(), "worker".into(), drive.into(), now,
+                );
+                assert!(store.create_optical_import(&row).await.unwrap());
+                row.read_phase = OpticalReadPhase::None;
+                row.disc_type = Some(OpticalDiscType::BluRay);
+                row.disc_fingerprint = Some("cd".repeat(32));
+                row.total_bytes = 30;
+                assert!(store.finish_optical_navigation(&row).await.unwrap());
+            }
+            let reserve = |id: &str, required: u64, free: u64| OpticalReadReservation {
+                id: id.into(),
+                job_id: format!("job-{id}"),
+                required_bytes: required,
+                free_bytes: free,
+                at: now,
+            };
+            assert_eq!(store.queue_optical_read(&reserve("first", 60, 100)).await.unwrap(), OpticalReadQueued::Queued);
+            assert_eq!(store.queue_optical_read(&reserve("first", 60, 100)).await.unwrap(), OpticalReadQueued::NotReady);
+            // The first read holds 60 of the 100 free bytes.
+            assert_eq!(
+                store.queue_optical_read(&reserve("second", 60, 100)).await.unwrap(),
+                OpticalReadQueued::Short { required: 60, available: 40 }
+            );
+            // Another import on the same drive waits for it.
+            assert_eq!(store.queue_optical_read(&reserve("third", 1, 100)).await.unwrap(), OpticalReadQueued::DriveBusy);
+
+            let change = |id: &str, job: &str, phase, received, release| OpticalReadChange {
+                id: id.into(),
+                job_id: job.into(),
+                state: OpticalImportState::Open,
+                read_phase: phase,
+                attention_code: None,
+                attempt: 1,
+                received_bytes: received,
+                release_reservation: release,
+                at: now,
+            };
+            assert!(!store.change_optical_read(&change("first", "job-other", OpticalReadPhase::Reading, 30, false)).await.unwrap());
+            // Bytes received count against the reservation once.
+            assert!(store.change_optical_read(&change("first", "job-first", OpticalReadPhase::Reading, 30, false)).await.unwrap());
+            assert_eq!(store.queue_optical_read(&reserve("second", 60, 100)).await.unwrap(), OpticalReadQueued::Queued);
+            assert!(store.change_optical_read(&change("first", "job-first", OpticalReadPhase::Ready, 30, true)).await.unwrap());
+            assert_eq!(store.ready_optical_imports().await.unwrap(), [("first".to_string(), Some("job-first".to_string()))]);
+
+            let code = scryer_application::optical::refusal::COPY_EXPIRED;
+            assert!(store.expire_optical_imports(now, code).await.unwrap().is_empty());
+            let later = now + chrono::Duration::days(scryer_domain::OPTICAL_COPY_LIFETIME_DAYS + 1);
+            // A queued read keeps its import open; the others expire.
+            let mut expired = store.expire_optical_imports(later, code).await.unwrap();
+            expired.sort();
+            assert_eq!(expired, ["first", "third"]);
+            let first = store.optical_import("first").await.unwrap().unwrap();
+            assert_eq!(first.state, OpticalImportState::Expired);
+            assert_eq!(first.attention_code.as_deref(), Some(code));
+            assert_eq!(store.optical_import("second").await.unwrap().unwrap().state, OpticalImportState::Open);
+            assert!(store.expire_optical_imports(later, code).await.unwrap().is_empty());
+        }).await.expect("bounded optical read fixture");
+    }
+
+    #[tokio::test]
+    async fn stale_navigations_end_unless_a_task_still_runs_them() {
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let pool = SqlitePoolOptions::new()
+                .max_connections(1)
+                .connect("sqlite::memory:")
+                .await
+                .unwrap();
+            sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)")
+                .execute(&pool)
+                .await
+                .unwrap();
+            sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
+            let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
+            let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+            let navigating = |id: &str, worker: &str, drive: &str| {
+                OpticalImport::navigating(
+                    id.into(),
+                    "operator".into(),
+                    worker.into(),
+                    drive.into(),
+                    now,
+                )
+            };
+            for row in [
+                navigating("a-stale", "worker", "one"),
+                navigating("b-running", "worker", "two"),
+                navigating("c-elsewhere", "other", "one"),
+            ] {
+                assert!(store.create_optical_import(&row).await.unwrap());
+            }
+            let mut inspected = navigating("d-inspected", "worker", "three");
+            assert!(store.create_optical_import(&inspected).await.unwrap());
+            inspected.read_phase = OpticalReadPhase::None;
+            assert!(store.finish_optical_navigation(&inspected).await.unwrap());
+
+            let running: std::collections::HashSet<String> = ["b-running".to_owned()].into();
+            let code = scryer_application::optical::refusal::WORKER_DISCONNECTED;
+            let later = now + chrono::Duration::minutes(5);
+            let ended = store
+                .end_stale_optical_navigation(Some("worker"), &running, code, later)
+                .await
+                .unwrap();
+            assert_eq!(ended, ["a-stale"]);
+            let stale = store.optical_import("a-stale").await.unwrap().unwrap();
+            assert_eq!(stale.state, OpticalImportState::Failed);
+            assert_eq!(stale.read_phase, OpticalReadPhase::NavigationFailed);
+            assert_eq!(stale.attention_code.as_deref(), Some(code));
+            assert_eq!(stale.updated_at, later);
+            assert!(!store.optical_drive_busy("worker", "one").await.unwrap());
+            assert!(store.optical_drive_busy("worker", "two").await.unwrap());
+            assert!(store.optical_drive_busy("other", "one").await.unwrap());
+            assert_eq!(
+                store.optical_import("d-inspected").await.unwrap().unwrap(),
+                inspected
+            );
+
+            // Nothing stale: nothing is written.
+            let ended = store
+                .end_stale_optical_navigation(Some("worker"), &running, code, later)
+                .await
+                .unwrap();
+            assert!(ended.is_empty());
+            // At start-up every navigation nothing runs ends, on any worker.
+            let ended = store
+                .end_stale_optical_navigation(None, &Default::default(), code, later)
+                .await
+                .unwrap();
+            assert_eq!(ended, ["b-running", "c-elsewhere"]);
+        })
+        .await
+        .expect("bounded optical import fixture");
+    }
+
+    /// The optical import indexes serve the same reads on Postgres. Skipped
+    /// unless `SCRYER_TEST_POSTGRES_URL` names a reachable server.
+    #[tokio::test]
+    async fn postgres_optical_import_reads_use_their_indexes() {
+        let Some(url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+        else {
+            eprintln!(
+                "skipping PostgreSQL optical import plans; SCRYER_TEST_POSTGRES_URL is not set"
+            );
+            return;
+        };
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&url)
+            .await
+            .expect("connect to postgres");
+        let mut tx = pool.begin().await.unwrap();
+        let schema = format!(
+            "scryer_optical_{}",
+            scryer_domain::Id::new().0.replace('-', "_")
+        );
+        sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SET LOCAL search_path TO {schema}"
+        )))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        sqlx::query("CREATE TABLE imports (id text PRIMARY KEY NOT NULL)")
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        sqlx::raw_sql(sqlx::AssertSqlSafe(POSTGRES))
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        // A small table is read whole by the planner; ask for the plan the
+        // indexes give.
+        sqlx::query("SET LOCAL enable_seqscan = off")
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        for (sql, index) in [
+            (
+                "SELECT id FROM optical_imports WHERE worker_id = 'w' AND drive_id = 'd' AND state = 'open' AND read_phase IN ('navigating', 'queued', 'reading') LIMIT 1",
+                "idx_optical_imports_active_drive",
+            ),
+            (
+                "SELECT id FROM optical_imports WHERE state = 'open' AND worker_id = 'w' AND read_phase = 'navigating' ORDER BY id",
+                "idx_optical_imports_open_worker",
+            ),
+            (
+                "SELECT id FROM optical_imports WHERE state = 'open' AND read_phase = 'navigating'",
+                "idx_optical_imports_",
+            ),
+            (
+                "SELECT id FROM optical_imports WHERE state = 'open' AND expires_at < now() ORDER BY expires_at, id LIMIT 1",
+                "idx_optical_imports_expires",
+            ),
+            (
+                "SELECT id FROM optical_imports WHERE state <> 'open' AND import_id IS NULL AND updated_at < now() LIMIT 1",
+                "idx_optical_imports_history",
+            ),
+        ] {
+            let rows: Vec<(String,)> =
+                sqlx::query_as(sqlx::AssertSqlSafe(format!("EXPLAIN {sql}")))
+                    .fetch_all(&mut *tx)
+                    .await
+                    .unwrap();
+            let plan = rows
+                .into_iter()
+                .map(|(line,)| line)
+                .collect::<Vec<_>>()
+                .join("\n");
+            assert!(plan.contains(index), "{sql}: {plan}");
+        }
+        tx.rollback().await.unwrap();
     }
 }

@@ -45,6 +45,10 @@ struct Sink {
     ends: Mutex<Vec<TranscodePassEnd>>,
     changed: Mutex<Vec<(String, Option<u64>)>>,
     no_room: AtomicBool,
+    /// The jobs whose pieces were recorded, in order.
+    piece_jobs: Mutex<Vec<String>>,
+    /// Disc read ends: job, run and the import's reason.
+    reads: Mutex<Vec<(String, u32, Option<&'static str>)>>,
 }
 
 #[async_trait]
@@ -52,12 +56,13 @@ impl JobSink for Sink {
     async fn record_piece(
         &self,
         _worker_id: &str,
-        _job_id: &str,
+        job_id: &str,
         piece: TranscodePiece,
     ) -> AppResult<bool> {
         if self.refuse_pieces.load(Ordering::Relaxed) {
             return Ok(false);
         }
+        self.piece_jobs.lock().unwrap().push(job_id.to_string());
         self.pieces.lock().unwrap().push(piece);
         Ok(true)
     }
@@ -87,6 +92,21 @@ impl JobSink for Sink {
 
     async fn scratch_room(&self, _job_id: &str) -> bool {
         !self.no_room.load(Ordering::Relaxed)
+    }
+
+    async fn optical_read_ended(
+        &self,
+        _worker_id: &str,
+        job_id: &str,
+        run: u32,
+        _end: TranscodePassEnd,
+        reason: Option<&'static str>,
+    ) -> AppResult<TranscodeRunAnswer> {
+        self.reads
+            .lock()
+            .unwrap()
+            .push((job_id.to_string(), run, reason));
+        Ok(TranscodeRunAnswer::Nothing)
     }
 }
 
@@ -250,6 +270,9 @@ fn report(end: PassEnd) -> PassReport {
 
 #[path = "navigation_tests.rs"]
 mod navigation_tests;
+
+#[path = "read_tests.rs"]
+mod read_tests;
 
 fn copy_pass() -> TranscodePass {
     TranscodePass {

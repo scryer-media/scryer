@@ -35,6 +35,9 @@ pub const WORKER_SCRATCH_INSUFFICIENT: &str = "OPTICAL_WORKER_SCRATCH_INSUFFICIE
 pub const SCRATCH_INSUFFICIENT: &str = "OPTICAL_SCRATCH_INSUFFICIENT";
 /// The drive worker disconnected before the operation finished.
 pub const WORKER_DISCONNECTED: &str = "OPTICAL_WORKER_DISCONNECTED";
+/// The drive's worker stayed connected but did not finish reading the
+/// navigation files in time.
+pub const NAVIGATION_TIMED_OUT: &str = "OPTICAL_NAVIGATION_TIMED_OUT";
 /// One or more required files are missing.
 pub const READ_INCOMPLETE: &str = "OPTICAL_READ_INCOMPLETE";
 /// An uploaded file failed verification.
@@ -51,6 +54,10 @@ pub const PREVIEW_UNAVAILABLE: &str = "OPTICAL_PREVIEW_UNAVAILABLE";
 pub const PREVIEW_LIMIT: &str = "OPTICAL_PREVIEW_LIMIT";
 /// A device or executable path setting exceeds its bounds or contains invalid characters.
 pub const SETTING_INVALID: &str = "OPTICAL_SETTING_INVALID";
+/// No open optical import has this id.
+pub const IMPORT_NOT_FOUND: &str = "OPTICAL_IMPORT_NOT_FOUND";
+/// The import is not inspected yet, or its read cannot start now.
+pub const IMPORT_NOT_READY: &str = "OPTICAL_IMPORT_NOT_READY";
 
 pub const ALL: &[&str] = &[
     DISABLED,
@@ -70,6 +77,7 @@ pub const ALL: &[&str] = &[
     WORKER_SCRATCH_INSUFFICIENT,
     SCRATCH_INSUFFICIENT,
     WORKER_DISCONNECTED,
+    NAVIGATION_TIMED_OUT,
     READ_INCOMPLETE,
     UPLOAD_VERIFICATION_FAILED,
     SELECTION_STALE,
@@ -78,6 +86,8 @@ pub const ALL: &[&str] = &[
     PREVIEW_UNAVAILABLE,
     PREVIEW_LIMIT,
     SETTING_INVALID,
+    IMPORT_NOT_FOUND,
+    IMPORT_NOT_READY,
 ];
 
 /// A successful pass has no refusal. A transport failure alone does not

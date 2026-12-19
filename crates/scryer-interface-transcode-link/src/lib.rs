@@ -276,6 +276,14 @@ impl TranscodeWorkerConnections for TranscodeLink {
         self.jobs.start(worker_id, start)
     }
 
+    fn start_optical_read(
+        &self,
+        worker_id: &str,
+        start: &scryer_application::transcoding::jobs::OpticalReadStart,
+    ) -> bool {
+        self.jobs.start_optical_read(worker_id, start)
+    }
+
     fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {
         self.jobs.stop(worker_id, job_id);
     }

@@ -1,19 +1,17 @@
 //! A navigation pass claims the drive, never an encoder or an import record.
-
-use std::path::Path;
-use std::time::Duration;
+//! It runs behind the request: the caller gets the optical import's id at
+//! once, and the outcome is recorded on that row and announced.
 
 use chrono::Utc;
-use scryer_disk::{Access, Disk, EntryKind, Parents, PathReading, Replace};
 use scryer_domain::{OpticalDiscType, OpticalImport, OpticalImportState, OpticalReadPhase};
 use scryer_transcode_link::checkin::{DriveState, OPTICAL_CONTRACT};
+use tracing::warn;
 use uuid::Uuid;
 
 use super::inventory::{OpticalDrive, OpticalWorker};
-use super::{probe_navigation_blocking, refusal};
+use super::records::lock;
+use super::{NAVIGATION_DEADLINE, folder, navigation_job_id, probe_navigation_blocking, refusal};
 use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};
-
-const NAVIGATION_TIMEOUT: Duration = Duration::from_secs(600);
 
 struct DiscFacts {
     fingerprint: String,
@@ -22,8 +20,10 @@ struct DiscFacts {
 }
 
 impl AppUseCase {
-    /// Inspect one worker-scoped drive. The caller receives an optical import
-    /// id only after the navigation frame is verified and the claim released.
+    /// Start inspecting one worker-scoped drive and return the optical
+    /// import's id. The navigation pass runs behind the request; its outcome
+    /// is recorded on the row (`read_phase`, `attention_code`) and announced
+    /// on [`Self::subscribe_optical_import_changes`].
     pub async fn inspect_optical_disc(&self, actor: &User, drive_id: &str) -> AppResult<String> {
         // The inventory checks ResolveImports before disclosing drive facts.
         let drives = self.optical_drives(actor).await?;
@@ -41,49 +41,96 @@ impl AppUseCase {
             ));
         };
         drive.ensure_ready()?;
-        let app = self.clone();
-        let creator = actor.id.clone();
-        // Keep the bounded operation and its final transition together if
-        // the request goes away while the worker holds the drive.
-        tokio::spawn(async move { app.inspect_drive(creator, drive).await })
-            .await
-            .map_err(|_| {
-                AppError::validation_refused(
-                    refusal::READ_INCOMPLETE,
-                    "Disc inspection did not finish.",
-                )
-            })?
-    }
-
-    async fn inspect_drive(&self, creator: String, drive: OpticalDrive) -> AppResult<String> {
-        let id = Uuid::new_v4();
+        let id = Uuid::new_v4().to_string();
         let mut row = OpticalImport::navigating(
-            id.to_string(),
-            creator,
+            id.clone(),
+            actor.id.clone(),
             drive.worker_id.clone(),
             drive.drive.id.clone(),
             Utc::now(),
         );
         row.disc_label = drive.drive.label.clone();
-        let imports = &self.services.workflow.imports;
-        if !imports.create_optical_import(&row).await? {
-            return Err(drive_refusal(&drive, refusal::DRIVE_BUSY));
+        // Counted as running before the row exists, so a reconciliation
+        // never takes this inspection for one an earlier process left.
+        let running = self.runtime.imports.optical_inspections.clone();
+        lock(&running).insert(id.clone());
+        let created = self
+            .services
+            .workflow
+            .imports
+            .create_optical_import(&row)
+            .await;
+        match created {
+            Ok(true) => (),
+            Ok(false) => {
+                lock(&running).remove(&id);
+                return Err(drive_refusal(&drive, refusal::DRIVE_BUSY));
+            }
+            Err(error) => {
+                lock(&running).remove(&id);
+                return Err(error);
+            }
         }
-        let result = tokio::time::timeout(NAVIGATION_TIMEOUT, self.inspect_navigation(id, &drive))
+        self.announce_optical_import(&id);
+        let app = self.clone();
+        let task_id = id.clone();
+        tokio::spawn(async move {
+            app.inspect_drive(row, drive).await;
+            lock(&running).remove(&task_id);
+            app.announce_optical_import(&task_id);
+        });
+        Ok(id)
+    }
+
+    async fn inspect_drive(&self, mut row: OpticalImport, drive: OpticalDrive) {
+        let result = match tokio::time::timeout(
+            NAVIGATION_DEADLINE,
+            self.inspect_navigation(&row.id, &drive),
+        )
+        .await
+        {
+            Ok(result) => result,
+            Err(_) if self.optical_worker_connected(&drive.worker_id) => {
+                Err(refusal::NAVIGATION_TIMED_OUT)
+            }
+            Err(_) => Err(refusal::WORKER_DISCONNECTED),
+        };
+        let failed = finish(&mut row, result).is_err();
+        if failed {
+            self.remove_optical_folder(&row.id).await;
+        }
+        match self
+            .services
+            .workflow
+            .imports
+            .finish_optical_navigation(&row)
             .await
-            .unwrap_or(Err(refusal::WORKER_DISCONNECTED));
-        let result = finish(&mut row, result);
-        if !imports.finish_optical_navigation(&row).await? {
-            return Err(drive_refusal(&drive, refusal::DISC_CHANGED));
+        {
+            Ok(true) => (),
+            // A reconciliation ended it first; its folder went with it.
+            Ok(false) => {
+                if !failed {
+                    self.remove_optical_folder(&row.id).await;
+                }
+            }
+            Err(error) => {
+                warn!(optical_import_id = %row.id, error = %error, "could not record an optical inspection's outcome");
+            }
         }
-        result
-            .map(|_| row.id)
-            .map_err(|reason| drive_refusal(&drive, reason))
+    }
+
+    fn optical_worker_connected(&self, worker_id: &str) -> bool {
+        self.services
+            .config
+            .transcode_worker_connections
+            .optical_workers()
+            .iter()
+            .any(|worker| worker.worker_id == worker_id)
     }
 
     async fn inspect_navigation(
         &self,
-        id: Uuid,
+        id: &str,
         drive: &OpticalDrive,
     ) -> Result<DiscFacts, &'static str> {
         let scratch = self
@@ -91,7 +138,7 @@ impl AppUseCase {
             .ok_or(refusal::READ_INCOMPLETE)?
             .to_owned();
         let connections = &self.services.config.transcode_worker_connections;
-        let job = format!("optical-nav-{}", Uuid::new_v4());
+        let job = navigation_job_id();
         let frame = connections
             .optical_navigation(
                 &drive.worker_id,
@@ -101,6 +148,7 @@ impl AppUseCase {
             )
             .await?;
         same_disc(drive, connections.optical_workers())?;
+        let id = id.to_owned();
         tokio::task::spawn_blocking(move || {
             let probe = probe_navigation_blocking(&frame, Default::default())
                 .map_err(|end| refusal::pass_reason(end).unwrap_or(refusal::DISC_UNREADABLE))?;
@@ -116,7 +164,7 @@ impl AppUseCase {
             if disc.titles.is_empty() {
                 return Err(refusal::DISC_UNREADABLE);
             }
-            retain_frame(&scratch, id, &frame)?;
+            folder::store_navigation_blocking(&scratch, &id, &frame)?;
             Ok(DiscFacts {
                 fingerprint: blake3::Hash::from_bytes(probe.fingerprint)
                     .to_hex()
@@ -151,36 +199,6 @@ fn same_disc(drive: &OpticalDrive, workers: Vec<OpticalWorker>) -> Result<(), &'
     }
 }
 
-fn retain_frame(scratch: &Path, id: Uuid, frame: &[u8]) -> Result<(), &'static str> {
-    let disk = Disk::process();
-    let root = scratch.join("optical");
-    let folder = root.join(id.to_string());
-    if !crate::transcoding::jobs::inside_transcode_scratch(scratch, &folder) {
-        return Err(refusal::READ_INCOMPLETE);
-    }
-    let failed = |_| refusal::READ_INCOMPLETE;
-    disk.create_dir_as_blocking(&root, Parents::Create, Access::OwnerOnly)
-        .map_err(failed)?;
-    // This shared parent alone can already exist. Check it without following
-    // links before exclusively creating the fresh inspection's directories.
-    if !matches!(
-        disk.uncached_blocking(&root),
-        PathReading::Known {
-            kind: EntryKind::Directory,
-            ..
-        }
-    ) {
-        return Err(refusal::READ_INCOMPLETE);
-    }
-    disk.create_dir_as_blocking(&folder, Parents::MustExist, Access::OwnerOnly)
-        .map_err(failed)?;
-    let nav = folder.join("nav");
-    disk.create_dir_as_blocking(&nav, Parents::MustExist, Access::OwnerOnly)
-        .map_err(failed)?;
-    disk.write_durable_blocking(&nav.join("frame"), frame, Replace::Never, Access::OwnerOnly)
-        .map_err(failed)
-}
-
 fn finish(
     row: &mut OpticalImport,
     result: Result<DiscFacts, &'static str>,
@@ -203,17 +221,15 @@ fn finish(
     }
 }
 
+/// The refusal for a drive, with the facts its code promises.
 fn drive_refusal(drive: &OpticalDrive, reason: &'static str) -> AppError {
-    let facts = match reason {
-        refusal::WORKER_DISCONNECTED => vec![RefusalFact::new("workerId", drive.worker_id.clone())],
-        refusal::DISC_FORMAT_UNSUPPORTED => vec![RefusalFact::new("discType", "unknown")],
-        refusal::NAVIGATION_TOO_LARGE | refusal::READ_INCOMPLETE => vec![],
-        _ => vec![RefusalFact::new("driveId", drive.id.clone())],
-    };
     AppError::validation_refused_with_facts(
         reason,
         "The worker could not inspect this disc.",
-        facts,
+        vec![
+            RefusalFact::new("driveId", drive.id.clone()),
+            RefusalFact::new("workerId", drive.worker_id.clone()),
+        ],
     )
 }
 
@@ -303,35 +319,5 @@ mod tests {
             Some(refusal::DISC_CHANGED)
         );
         assert!(failed.disc_fingerprint.is_none());
-    }
-
-    #[test]
-    fn frame_is_retained_only_in_a_fresh_inspection_folder() {
-        let root = tempfile::tempdir().unwrap();
-        let id = Uuid::new_v4();
-        retain_frame(root.path(), id, b"verified").unwrap();
-        assert_eq!(
-            retain_frame(root.path(), id, b"other"),
-            Err(refusal::READ_INCOMPLETE)
-        );
-        let frame = root
-            .path()
-            .join("optical")
-            .join(id.to_string())
-            .join("nav/frame");
-        assert_eq!(std::fs::read(frame).unwrap(), b"verified");
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn redirected_optical_parent_is_refused() {
-        let root = tempfile::tempdir().unwrap();
-        let other = tempfile::tempdir().unwrap();
-        std::os::unix::fs::symlink(other.path(), root.path().join("optical")).unwrap();
-        assert_eq!(
-            retain_frame(root.path(), Uuid::new_v4(), b"verified"),
-            Err(refusal::READ_INCOMPLETE)
-        );
-        assert_eq!(std::fs::read_dir(other.path()).unwrap().count(), 0);
     }
 }

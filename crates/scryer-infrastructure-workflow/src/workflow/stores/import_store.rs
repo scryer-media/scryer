@@ -129,6 +129,42 @@ impl ImportRepository for ImportStore {
         optical_import::finish(&self.datastore, row).await
     }
 
+    async fn end_stale_optical_navigation(
+        &self,
+        worker_id: Option<&str>,
+        running: &std::collections::HashSet<String>,
+        code: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<String>> {
+        optical_import::end_stale_navigation(&self.datastore, worker_id, running, code, at).await
+    }
+
+    async fn queue_optical_read(
+        &self,
+        reservation: &scryer_domain::OpticalReadReservation,
+    ) -> AppResult<scryer_domain::OpticalReadQueued> {
+        optical_import::queue_read(&self.datastore, reservation).await
+    }
+
+    async fn change_optical_read(
+        &self,
+        change: &scryer_domain::OpticalReadChange,
+    ) -> AppResult<bool> {
+        optical_import::change_read(&self.datastore, change).await
+    }
+
+    async fn expire_optical_imports(
+        &self,
+        now: chrono::DateTime<chrono::Utc>,
+        code: &str,
+    ) -> AppResult<Vec<String>> {
+        optical_import::expire(&self.datastore, now, code).await
+    }
+
+    async fn ready_optical_imports(&self) -> AppResult<Vec<(String, Option<String>)>> {
+        optical_import::ready(&self.datastore).await
+    }
+
     async fn set_archive_processing_pending(
         &self,
         import_id: &str,

@@ -269,6 +269,8 @@ impl LinkHandler {
         let check_in = CheckIn::decode_for(&bytes, who)?;
         self.registry
             .note_optical(id, check_in.optical_off, check_in.optical.clone());
+        self.registry
+            .keep_check_in(id, std::sync::Arc::new(check_in.clone()));
         self.app.transcode_worker_probed(&worker.worker_id);
         let record = convert::check_in(&check_in);
         let version = check_in.worker_version.to_string();
@@ -346,15 +348,16 @@ impl LinkHandler {
     }
 
     /// Settle retained runs after reconnect and release resource holds on status.
+    ///
+    /// A held entry in a state this core does not know names no job, so it
+    /// is skipped. While one is there, an expected job the status does not
+    /// show running is not settled from it: it may be that entry.
     async fn settle(&self, worker_id: &str, status: &Status) {
-        if matches!(status.job, JobState::Unknown)
+        let unknown = matches!(status.job, JobState::Unknown)
             || status
                 .held_jobs()
                 .iter()
-                .any(|job| matches!(job, JobState::Unknown))
-        {
-            return;
-        }
+                .any(|job| matches!(job, JobState::Unknown));
         let watch = self.jobs.take_hold_watch(worker_id);
         let expected = self.jobs.take_settle(worker_id);
         if !watch && expected.is_none() {
@@ -377,9 +380,23 @@ impl LinkHandler {
         {
             self.jobs.watch_holds(worker_id);
         }
-        let Some(expected) = expected else {
+        let Some(mut expected) = expected else {
             return;
         };
+        if unknown {
+            let shown: HashSet<&str> = running.iter().map(|(job, _)| *job).collect();
+            let unsure: Vec<(String, u32)> = expected
+                .iter()
+                .filter(|(job, _)| !shown.contains(job.as_str()))
+                .map(|(job, run)| (job.clone(), *run))
+                .collect();
+            for (job, _) in &unsure {
+                expected.remove(job);
+            }
+            if !unsure.is_empty() {
+                self.jobs.settle_later(worker_id, unsure);
+            }
+        }
         self.jobs
             .filter_settlement(worker_id, &expected, &mut running);
         match self
@@ -428,7 +445,7 @@ impl LinkHandler {
                 encoded_us,
                 ..
             } => {
-                if job.starts_with("optical-nav-") {
+                if scryer_application::optical::is_navigation_job(&job) {
                     return;
                 }
                 self.app
@@ -678,6 +695,13 @@ impl LinkHandler {
                 return refuse(&mut respond, &busy());
             }
         };
+        // A navigation this worker's earlier connection ran and no task
+        // still waits on no longer holds its drive.
+        {
+            let app = self.app.clone();
+            let worker_id = worker.worker_id.clone();
+            tokio::spawn(async move { app.end_stale_optical_navigation(Some(&worker_id)).await });
+        }
         let Ok(response) = http::Response::builder().status(200).body(()) else {
             return;
         };
@@ -714,9 +738,15 @@ impl LinkHandler {
             .collect();
         self.jobs.settle_on_open(&worker.worker_id, expected);
         for assignment in assignments.iter().filter(|a| !given.contains(&a.job_id)) {
-            let job = self
-                .jobs
-                .grant(&worker.worker_id, &assignment.job_id, &assignment.source);
+            // A disc read is given again only while its drive holds the
+            // disc it reads; otherwise its next run waits for the drive.
+            let job = match &assignment.drive {
+                Some(start) => self.jobs.grant_drive(&worker.worker_id, start),
+                None if assignment.drive_read => continue,
+                None => self
+                    .jobs
+                    .grant(&worker.worker_id, &assignment.job_id, &assignment.source),
+            };
             if !send_push(&mut stream, &job).await {
                 return;
             }
