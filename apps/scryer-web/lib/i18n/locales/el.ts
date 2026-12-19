@@ -17347,6 +17347,8 @@ const el: LocaleDictionary = {
     "Το Scryer κρατά έως 16 αρχεία κλειδιών. Αφαιρέστε πρώτα ένα.",
   "optical.refusal.keyFileNotFound":
     "Αυτό το αρχείο κλειδιών δεν διατηρείται πλέον.",
+  "optical.refusal.keyFileUploadBusy":
+    "Ανεβαίνει ήδη ένα άλλο αρχείο κλειδιών. Δοκιμάστε ξανά μόλις ολοκληρωθεί.",
   "optical.refusal.menuPictureNotFound":
     "Το μενού του δίσκου δεν έχει τέτοια εικόνα.",
   "optical.refusal.previewNotFound":

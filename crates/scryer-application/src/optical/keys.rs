@@ -89,6 +89,14 @@ fn empty() -> AppError {
     AppError::validation_refused(refusal::KEY_FILE_EMPTY, "The key file is empty.")
 }
 
+fn busy() -> AppError {
+    AppError::temporary_unavailable_reason(
+        refusal::KEY_FILE_UPLOAD_BUSY,
+        "Another key file is being uploaded. Try again once it has finished.",
+        Some(std::time::Duration::from_secs(2)),
+    )
+}
+
 fn limit() -> AppError {
     AppError::validation_refused(
         refusal::KEY_FILE_LIMIT,
@@ -419,7 +427,18 @@ impl AppUseCase {
                 "Name the key file with a plain file name.",
             ));
         }
-        // Refused before the body is read; the insert below decides a race.
+        // One upload at a time, held until its row is written, so the count
+        // below holds for every file staged; a second is told to try again.
+        let Ok(upload) = self
+            .runtime
+            .imports
+            .optical_key_file_upload
+            .clone()
+            .try_lock_owned()
+        else {
+            return Err(busy());
+        };
+        // Refused before the body is read.
         if self
             .services
             .workflow
@@ -456,19 +475,42 @@ impl AppUseCase {
             .await
             .map_err(|error| AppError::Repository(format!("key file write failed: {error}")))?;
         fed?;
+        let staged = staged?;
+        // The commit and its row are one unit that a dropped request does
+        // not cut in two: a kept file always has its row, or is removed.
+        let app = self.clone();
+        let actor = actor.clone();
+        let name = name.to_owned();
+        tokio::spawn(async move {
+            let _upload = upload;
+            app.keep_staged_key_file(&actor, &id, name, &dir, staged)
+                .await
+        })
+        .await
+        .map_err(|error| AppError::Repository(format!("key file write failed: {error}")))?
+    }
+
+    async fn keep_staged_key_file(
+        &self,
+        actor: &User,
+        id: &str,
+        name: String,
+        dir: &Path,
+        staged: StagedKeyFile,
+    ) -> AppResult<OpticalKeyFile> {
         let StagedKeyFile {
             staged,
             size_bytes,
             blake3: digest,
-        } = staged?;
+        } = staged;
         let mut cached = self.runtime.imports.optical_key_files.lock().await;
         tokio::task::spawn_blocking(move || staged.commit_durable_blocking(Replace::Never))
             .await
             .map_err(|error| AppError::Repository(format!("key file write failed: {error}")))?
             .map_err(kept_error)?;
         let file = OpticalKeyFile {
-            id: id.clone(),
-            name: name.to_owned(),
+            id: id.to_owned(),
+            name,
             size_bytes,
             blake3: digest,
             created_by: actor.id.clone(),
@@ -482,6 +524,7 @@ impl AppUseCase {
             .await;
         if !matches!(kept, Ok(true)) {
             // The file this call just wrote, under the name it built.
+            let (dir, id) = (dir.to_path_buf(), id.to_owned());
             let removed =
                 tokio::task::spawn_blocking(move || remove_key_file_blocking(&dir, &id)).await;
             if !matches!(removed, Ok(Ok(()))) {

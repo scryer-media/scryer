@@ -15295,6 +15295,8 @@ const zh_TW: LocaleDictionary = {
   "optical.refusal.keyFileLimit":
     "Scryer 最多保留 16 個金鑰檔案。請先移除一個。",
   "optical.refusal.keyFileNotFound": "該金鑰檔案已不再保留。",
+  "optical.refusal.keyFileUploadBusy":
+    "正在上傳另一個金鑰檔案。請在其完成後再試一次。",
   "optical.refusal.menuPictureNotFound": "光碟選單沒有這張圖片。",
   "optical.refusal.previewNotFound": "此匯入沒有這個預覽。",
   "optical.refusal.previewTimedOut": "預覽未能及時產生。",

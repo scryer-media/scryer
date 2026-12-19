@@ -17007,6 +17007,8 @@ const sv: LocaleDictionary = {
   "optical.refusal.keyFileLimit":
     "Scryer sparar högst 16 nyckelfiler. Ta bort en först.",
   "optical.refusal.keyFileNotFound": "Den nyckelfilen sparas inte längre.",
+  "optical.refusal.keyFileUploadBusy":
+    "En annan nyckelfil laddas upp. Försök igen när den är klar.",
   "optical.refusal.menuPictureNotFound": "Skivmenyn har ingen sådan bild.",
   "optical.refusal.previewNotFound":
     "Importen har ingen sådan förhandsvisning.",

@@ -17258,6 +17258,8 @@ const es: LocaleDictionary = {
   "optical.refusal.keyFileLimit":
     "Scryer guarda como máximo 16 archivos de claves. Quita uno primero.",
   "optical.refusal.keyFileNotFound": "Ese archivo de claves ya no se guarda.",
+  "optical.refusal.keyFileUploadBusy":
+    "Se está subiendo otro archivo de claves. Vuelva a intentarlo cuando termine.",
   "optical.refusal.menuPictureNotFound":
     "El menú del disco no tiene esa imagen.",
   "optical.refusal.previewNotFound":

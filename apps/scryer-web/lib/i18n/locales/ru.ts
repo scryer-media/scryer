@@ -17134,6 +17134,8 @@ const ru: LocaleDictionary = {
   "optical.refusal.keyFileLimit":
     "Scryer хранит не более 16 файлов ключей. Сначала удалите один.",
   "optical.refusal.keyFileNotFound": "Этот файл ключей больше не хранится.",
+  "optical.refusal.keyFileUploadBusy":
+    "Сейчас загружается другой файл ключей. Повторите попытку, когда загрузка завершится.",
   "optical.refusal.menuPictureNotFound": "В меню диска нет такого изображения.",
   "optical.refusal.previewNotFound": "У импорта нет такого предпросмотра.",
   "optical.refusal.previewTimedOut": "Предпросмотр не был создан вовремя.",

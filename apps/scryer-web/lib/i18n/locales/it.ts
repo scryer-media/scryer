@@ -17199,6 +17199,8 @@ const it: LocaleDictionary = {
     "Scryer conserva al massimo 16 file delle chiavi. Rimuovine prima uno.",
   "optical.refusal.keyFileNotFound":
     "Quel file delle chiavi non è più conservato.",
+  "optical.refusal.keyFileUploadBusy":
+    "È in corso il caricamento di un altro file delle chiavi. Riprova al termine.",
   "optical.refusal.menuPictureNotFound":
     "Il menu del disco non ha questa immagine.",
   "optical.refusal.previewNotFound": "L’importazione non ha questa anteprima.",

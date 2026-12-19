@@ -16988,6 +16988,8 @@ const nb: LocaleDictionary = {
   "optical.refusal.keyFileLimit":
     "Scryer beholder høyst 16 nøkkelfiler. Fjern en først.",
   "optical.refusal.keyFileNotFound": "Den nøkkelfilen beholdes ikke lenger.",
+  "optical.refusal.keyFileUploadBusy":
+    "En annen nøkkelfil lastes opp. Prøv igjen når den er ferdig.",
   "optical.refusal.menuPictureNotFound": "Diskmenyen har ikke det bildet.",
   "optical.refusal.previewNotFound": "Importen har ikke den forhåndsvisningen.",
   "optical.refusal.previewTimedOut": "Forhåndsvisningen ble ikke laget i tide.",

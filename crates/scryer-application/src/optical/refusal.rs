@@ -88,6 +88,8 @@ pub const KEY_FILE_LIMIT: &str = "OPTICAL_KEY_FILE_LIMIT";
 pub const KEY_FILE_NOT_FOUND: &str = "OPTICAL_KEY_FILE_NOT_FOUND";
 /// A key file name that is not a plain file name.
 pub const KEY_FILE_NAME_INVALID: &str = "OPTICAL_KEY_FILE_NAME_INVALID";
+/// Another key file is being uploaded; try again once it has finished.
+pub const KEY_FILE_UPLOAD_BUSY: &str = "OPTICAL_KEY_FILE_UPLOAD_BUSY";
 /// A chosen title already runs or was placed: the selection stays as it
 /// is.
 pub const SELECTION_LOCKED: &str = "OPTICAL_SELECTION_LOCKED";
@@ -169,6 +171,7 @@ pub const ALL: &[&str] = &[
     KEY_FILE_LIMIT,
     KEY_FILE_NOT_FOUND,
     KEY_FILE_NAME_INVALID,
+    KEY_FILE_UPLOAD_BUSY,
     SELECTION_LOCKED,
     SELECTION_INVALID,
     EPISODES_REQUIRED,

@@ -16756,6 +16756,8 @@ const cs: LocaleDictionary = {
   "optical.refusal.keyFileLimit":
     "Scryer uchovává nejvýše 16 souborů s klíči. Nejprve jeden odeberte.",
   "optical.refusal.keyFileNotFound": "Tento soubor s klíči již není uchován.",
+  "optical.refusal.keyFileUploadBusy":
+    "Právě se nahrává jiný soubor s klíči. Zkuste to znovu, až nahrávání skončí.",
   "optical.refusal.menuPictureNotFound": "Nabídka disku takový obrázek nemá.",
   "optical.refusal.previewNotFound": "Import takový náhled nemá.",
   "optical.refusal.previewTimedOut": "Náhled nebyl vytvořen včas.",

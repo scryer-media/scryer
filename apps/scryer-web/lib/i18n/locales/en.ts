@@ -16649,6 +16649,8 @@ const en: LocaleDictionary = {
   "optical.refusal.keyFileLimit":
     "Scryer keeps at most 16 key files. Remove one first.",
   "optical.refusal.keyFileNotFound": "That key file is no longer kept.",
+  "optical.refusal.keyFileUploadBusy":
+    "Another key file is being uploaded. Try again once it has finished.",
   "optical.refusal.menuPictureNotFound": "The disc menu has no such picture.",
   "optical.refusal.previewNotFound": "The import has no such preview.",
   "optical.refusal.previewTimedOut": "The preview was not made in time.",

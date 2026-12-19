@@ -17102,6 +17102,8 @@ const pl: LocaleDictionary = {
     "Scryer przechowuje najwyżej 16 plików kluczy. Najpierw usuń jeden.",
   "optical.refusal.keyFileNotFound":
     "Ten plik kluczy nie jest już przechowywany.",
+  "optical.refusal.keyFileUploadBusy":
+    "Trwa przesyłanie innego pliku kluczy. Spróbuj ponownie, gdy się zakończy.",
   "optical.refusal.menuPictureNotFound": "Menu płyty nie ma takiego obrazu.",
   "optical.refusal.previewNotFound": "Import nie ma takiego podglądu.",
   "optical.refusal.previewTimedOut": "Podgląd nie został utworzony na czas.",

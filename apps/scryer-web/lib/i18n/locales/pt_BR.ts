@@ -17155,6 +17155,8 @@ const pt_BR: LocaleDictionary = {
     "O Scryer guarda no máximo 16 arquivos de chaves. Remova um primeiro.",
   "optical.refusal.keyFileNotFound":
     "Esse arquivo de chaves não é mais guardado.",
+  "optical.refusal.keyFileUploadBusy":
+    "Outro arquivo de chaves está sendo enviado. Tente novamente quando ele terminar.",
   "optical.refusal.menuPictureNotFound": "O menu do disco não tem essa imagem.",
   "optical.refusal.previewNotFound": "A importação não tem essa prévia.",
   "optical.refusal.previewTimedOut": "A prévia não foi gerada a tempo.",

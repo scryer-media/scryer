@@ -66,6 +66,7 @@ export const OPTICAL_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   OPTICAL_KEY_FILE_TOO_LARGE: "optical.refusal.keyFileTooLarge",
   OPTICAL_KEY_FILE_LIMIT: "optical.refusal.keyFileLimit",
   OPTICAL_KEY_FILE_NOT_FOUND: "optical.refusal.keyFileNotFound",
+  OPTICAL_KEY_FILE_UPLOAD_BUSY: "optical.refusal.keyFileUploadBusy",
   OPTICAL_MENU_PICTURE_NOT_FOUND: "optical.refusal.menuPictureNotFound",
   OPTICAL_PREVIEW_NOT_FOUND: "optical.refusal.previewNotFound",
   OPTICAL_PREVIEW_TIMED_OUT: "optical.refusal.previewTimedOut",

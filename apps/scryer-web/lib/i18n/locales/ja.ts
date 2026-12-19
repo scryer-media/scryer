@@ -16969,6 +16969,8 @@ const ja: LocaleDictionary = {
     "Scryer が保持できるキーファイルは最大 16 個です。先に 1 つ削除してください。",
   "optical.refusal.keyFileNotFound":
     "そのキーファイルはもう保持されていません。",
+  "optical.refusal.keyFileUploadBusy":
+    "別のキーファイルをアップロード中です。完了してからもう一度お試しください。",
   "optical.refusal.menuPictureNotFound":
     "ディスクメニューにその画像はありません。",
   "optical.refusal.previewNotFound":

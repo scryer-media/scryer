@@ -17301,6 +17301,8 @@ const ro: LocaleDictionary = {
   "optical.refusal.keyFileLimit":
     "Scryer păstrează cel mult 16 fișiere de chei. Eliminați mai întâi unul.",
   "optical.refusal.keyFileNotFound": "Acel fișier de chei nu mai este păstrat.",
+  "optical.refusal.keyFileUploadBusy":
+    "Se încarcă deja un alt fișier de chei. Încercați din nou după ce se termină.",
   "optical.refusal.menuPictureNotFound":
     "Meniul discului nu are o astfel de imagine.",
   "optical.refusal.previewNotFound":

@@ -17054,6 +17054,8 @@ const nl: LocaleDictionary = {
     "Scryer bewaart hoogstens 16 sleutelbestanden. Verwijder er eerst een.",
   "optical.refusal.keyFileNotFound":
     "Dat sleutelbestand wordt niet meer bewaard.",
+  "optical.refusal.keyFileUploadBusy":
+    "Er wordt al een ander sleutelbestand geüpload. Probeer het opnieuw zodra dat klaar is.",
   "optical.refusal.menuPictureNotFound":
     "Het schijfmenu heeft zo’n afbeelding niet.",
   "optical.refusal.previewNotFound": "De import heeft zo’n voorbeeld niet.",

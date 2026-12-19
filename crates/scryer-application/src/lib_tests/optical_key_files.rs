@@ -216,3 +216,125 @@ async fn key_file_pieces_read_the_optical_settings_once_until_they_change() {
             .is_err()
     );
 }
+
+/// A body that sends one piece, then waits for `release` before it ends.
+fn held_body(
+    release: tokio::sync::oneshot::Receiver<()>,
+) -> impl futures_util::Stream<Item = Result<&'static [u8], std::convert::Infallible>> {
+    futures_util::stream::unfold((0u8, Some(release)), |(step, release)| async move {
+        match step {
+            0 => Some((Ok(&b"synthetic key bytes"[..]), (1, release))),
+            1 => {
+                let _ = release.expect("held once").await;
+                None
+            }
+            _ => None,
+        }
+    })
+}
+
+#[tokio::test]
+async fn a_second_key_file_upload_is_told_to_wait_for_the_first() {
+    let (app, imports, root) = app_with_key_folder();
+    let admin = test_admin_user();
+    let (release, held) = tokio::sync::oneshot::channel();
+    let first = tokio::spawn({
+        let app = app.clone();
+        let admin = admin.clone();
+        async move {
+            app.add_optical_key_file_streamed(&admin, "first.cfg", held_body(held))
+                .await
+        }
+    });
+    // The first upload holds the permit once it is running.
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        while app
+            .runtime
+            .imports
+            .optical_key_file_upload
+            .try_lock()
+            .is_ok()
+        {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the first upload starts");
+
+    let read = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let marker = read.clone();
+    let watched = futures_util::stream::once(async move {
+        marker.store(true, std::sync::atomic::Ordering::SeqCst);
+        Ok::<_, std::convert::Infallible>(&b"second"[..])
+    });
+    let error = app
+        .add_optical_key_file_streamed(&admin, "second.cfg", watched)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.reason(),
+        Some(crate::optical::refusal::KEY_FILE_UPLOAD_BUSY)
+    );
+    assert!(matches!(error, AppError::TemporaryUnavailable { .. }));
+    assert!(!read.load(std::sync::atomic::Ordering::SeqCst));
+
+    release.send(()).expect("first upload waits");
+    let file = first.await.unwrap().expect("the first upload is kept");
+    assert_eq!(kept_names(&root), [format!("{}.key", file.id)]);
+    // Once it has finished, the next upload is taken.
+    app.add_optical_key_file_streamed(&admin, "second.cfg", body(&[b"second"]))
+        .await
+        .expect("the next upload is kept");
+    assert_eq!(imports.optical_key_files.lock().await.len(), 2);
+}
+
+#[tokio::test]
+async fn a_dropped_upload_still_records_the_key_file_it_kept() {
+    let (app, imports, root) = app_with_key_folder();
+    let admin = test_admin_user();
+    // Holding the key file list keeps the commit and its row waiting, so the
+    // request can be dropped between them.
+    let cached = app.runtime.imports.optical_key_files.clone();
+    let baseline = Arc::strong_count(&cached);
+    let held = cached.lock().await;
+    let upload = tokio::spawn({
+        let app = app.clone();
+        async move {
+            app.add_optical_key_file_streamed(&admin, "KEYDB.cfg", body(&[b"synthetic key"]))
+                .await
+        }
+    });
+    // The upload's clone of the application is made in the same step as the
+    // unit that commits, so a further count means that unit is running.
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        while Arc::strong_count(&cached) <= baseline + 1 {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the commit unit starts");
+    upload.abort();
+    assert!(upload.await.unwrap_err().is_cancelled());
+    drop(held);
+
+    // The unit finishes on its own and releases the upload permit.
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        loop {
+            if app
+                .runtime
+                .imports
+                .optical_key_file_upload
+                .try_lock()
+                .is_ok()
+            {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the commit unit ends");
+    let rows = imports.optical_key_files.lock().await.clone();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(kept_names(&root), [format!("{}.key", rows[0].id)]);
+}

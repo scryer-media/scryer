@@ -16999,6 +16999,8 @@ const hu: LocaleDictionary = {
   "optical.refusal.keyFileLimit":
     "A Scryer legfeljebb 16 kulcsfájlt tárol. Előbb távolítson el egyet.",
   "optical.refusal.keyFileNotFound": "Ezt a kulcsfájlt már nem tárolja.",
+  "optical.refusal.keyFileUploadBusy":
+    "Éppen egy másik kulcsfájl feltöltése zajlik. Próbálja újra, ha az befejeződött.",
   "optical.refusal.menuPictureNotFound": "A lemezmenüben nincs ilyen kép.",
   "optical.refusal.previewNotFound": "Az importnak nincs ilyen előnézete.",
   "optical.refusal.previewTimedOut": "Az előnézet nem készült el időben.",

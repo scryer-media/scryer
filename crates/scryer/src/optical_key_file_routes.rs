@@ -92,6 +92,22 @@ fn refused(error: AppError) -> Response {
     {
         return refusal(StatusCode::BAD_REQUEST, reason, message);
     }
+    // Another upload holds the one upload permit: the client may try again.
+    if let AppError::TemporaryUnavailable {
+        message,
+        reason: Some(reason),
+        retry_after,
+        ..
+    } = error
+    {
+        let mut response = refusal(StatusCode::SERVICE_UNAVAILABLE, reason, message);
+        if let Some(value) =
+            retry_after.and_then(|after| HeaderValue::from_str(&after.as_secs().to_string()).ok())
+        {
+            response.headers_mut().insert(header::RETRY_AFTER, value);
+        }
+        return response;
+    }
     tracing::warn!(%error, "a key file upload could not be kept");
     refusal(
         StatusCode::INTERNAL_SERVER_ERROR,

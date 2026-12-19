@@ -16998,6 +16998,8 @@ const uk: LocaleDictionary = {
   "optical.refusal.keyFileLimit":
     "Scryer зберігає щонайбільше 16 файлів ключів. Спочатку видаліть один.",
   "optical.refusal.keyFileNotFound": "Цей файл ключів більше не зберігається.",
+  "optical.refusal.keyFileUploadBusy":
+    "Зараз завантажується інший файл ключів. Спробуйте ще раз, коли завантаження завершиться.",
   "optical.refusal.menuPictureNotFound":
     "У меню диска немає такого зображення.",
   "optical.refusal.previewNotFound":

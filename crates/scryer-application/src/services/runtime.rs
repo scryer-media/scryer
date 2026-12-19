@@ -2693,6 +2693,9 @@ pub struct AppRuntimeImportState {
     /// read again after each change; held while one is added or removed.
     pub(crate) optical_key_files:
         Arc<tokio::sync::Mutex<Option<Arc<Vec<scryer_transcode_link::keys::KeyFile>>>>>,
+    /// Held through one key file upload, from its count check to its row, so
+    /// uploads never stage more files than the count allows.
+    pub(crate) optical_key_file_upload: Arc<tokio::sync::Mutex<()>>,
     /// Whether disc import is on and the workers Scryer reads no disc on,
     /// as key file fetches check them: read once and read again after
     /// each change of the optical settings; held while one is stored.
@@ -3164,6 +3167,7 @@ impl AppRuntimeState {
                 optical_reservations: Default::default(),
                 optical_import_locks: Default::default(),
                 optical_key_files: Default::default(),
+                optical_key_file_upload: Default::default(),
                 optical_key_access: Default::default(),
                 optical_previews: Default::default(),
             },

@@ -17209,6 +17209,8 @@ const de: LocaleDictionary = {
     "Scryer bewahrt höchstens 16 Schlüsseldateien auf. Entfernen Sie zuerst eine.",
   "optical.refusal.keyFileNotFound":
     "Diese Schlüsseldatei wird nicht mehr aufbewahrt.",
+  "optical.refusal.keyFileUploadBusy":
+    "Gerade wird eine andere Schlüsseldatei hochgeladen. Versuchen Sie es erneut, sobald sie fertig ist.",
   "optical.refusal.menuPictureNotFound": "Das Disc-Menü hat kein solches Bild.",
   "optical.refusal.previewNotFound": "Der Import hat keine solche Vorschau.",
   "optical.refusal.previewTimedOut":

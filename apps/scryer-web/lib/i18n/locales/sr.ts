@@ -16974,6 +16974,8 @@ const sr: LocaleDictionary = {
   "optical.refusal.keyFileLimit":
     "Scryer чува највише 16 датотека кључева. Прво уклоните једну.",
   "optical.refusal.keyFileNotFound": "Та датотека кључева се више не чува.",
+  "optical.refusal.keyFileUploadBusy":
+    "Тренутно се отпрема друга датотека кључева. Покушајте поново када се заврши.",
   "optical.refusal.menuPictureNotFound": "Мени диска нема такву слику.",
   "optical.refusal.previewNotFound": "Увоз нема такав преглед.",
   "optical.refusal.previewTimedOut": "Преглед није направљен на време.",

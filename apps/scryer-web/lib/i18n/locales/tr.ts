@@ -16703,6 +16703,8 @@ const tr: LocaleDictionary = {
   "optical.refusal.keyFileLimit":
     "Scryer en fazla 16 anahtar dosyası saklar. Önce birini kaldırın.",
   "optical.refusal.keyFileNotFound": "Bu anahtar dosyası artık saklanmıyor.",
+  "optical.refusal.keyFileUploadBusy":
+    "Başka bir anahtar dosyası yükleniyor. Tamamlandığında yeniden deneyin.",
   "optical.refusal.menuPictureNotFound": "Disk menüsünde böyle bir resim yok.",
   "optical.refusal.previewNotFound": "İçe aktarmanın böyle bir önizlemesi yok.",
   "optical.refusal.previewTimedOut": "Önizleme zamanında yapılamadı.",

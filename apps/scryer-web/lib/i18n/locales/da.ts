@@ -16960,6 +16960,8 @@ const da: LocaleDictionary = {
   "optical.refusal.keyFileLimit":
     "Scryer gemmer højst 16 nøglefiler. Fjern en først.",
   "optical.refusal.keyFileNotFound": "Den nøglefil gemmes ikke længere.",
+  "optical.refusal.keyFileUploadBusy":
+    "En anden nøglefil er ved at blive uploadet. Prøv igen, når den er færdig.",
   "optical.refusal.menuPictureNotFound": "Diskmenuen har ikke det billede.",
   "optical.refusal.previewNotFound": "Importen har ikke den forhåndsvisning.",
   "optical.refusal.previewTimedOut":

@@ -17332,6 +17332,8 @@ const fr: LocaleDictionary = {
   "optical.refusal.keyFileLimit":
     "Scryer conserve au plus 16 fichiers de clés. Retirez-en un d'abord.",
   "optical.refusal.keyFileNotFound": "Ce fichier de clés n'est plus conservé.",
+  "optical.refusal.keyFileUploadBusy":
+    "Un autre fichier de clés est en cours d'envoi. Réessayez une fois celui-ci terminé.",
   "optical.refusal.menuPictureNotFound":
     "Le menu du disque n’a pas cette image.",
   "optical.refusal.previewNotFound": "L’import n’a pas cet aperçu.",

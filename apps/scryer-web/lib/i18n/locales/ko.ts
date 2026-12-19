@@ -16559,6 +16559,8 @@ const ko: LocaleDictionary = {
     "Scryer는 키 파일을 최대 16개까지 보관합니다. 먼저 하나를 제거하세요.",
   "optical.refusal.keyFileNotFound":
     "해당 키 파일은 더 이상 보관되지 않습니다.",
+  "optical.refusal.keyFileUploadBusy":
+    "다른 키 파일을 업로드하는 중입니다. 완료된 후 다시 시도하세요.",
   "optical.refusal.menuPictureNotFound":
     "디스크 메뉴에 해당 이미지가 없습니다.",
   "optical.refusal.previewNotFound": "가져오기에 해당 미리 보기가 없습니다.",

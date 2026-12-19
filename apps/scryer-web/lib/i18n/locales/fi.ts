@@ -16929,6 +16929,8 @@ const fi: LocaleDictionary = {
   "optical.refusal.keyFileLimit":
     "Scryer säilyttää enintään 16 avaintiedostoa. Poista ensin yksi.",
   "optical.refusal.keyFileNotFound": "Tätä avaintiedostoa ei enää säilytetä.",
+  "optical.refusal.keyFileUploadBusy":
+    "Toista avaintiedostoa ladataan parhaillaan. Yritä uudelleen, kun se on valmis.",
   "optical.refusal.menuPictureNotFound":
     "Levyn valikossa ei ole tällaista kuvaa.",
   "optical.refusal.previewNotFound": "Tuonnilla ei ole tällaista esikatselua.",
