@@ -7799,25 +7799,36 @@ const ru: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "Владелец ключа API больше не существует.",
   "error.reason.API_KEY_VALUE_INVALID": "Недопустимый ключ API.",
-  "error.reason.API_KEY_PERMISSION_NOT_HELD": "Ключу API можно выдать только разрешения, которые есть у вас.",
-  "error.reason.API_KEY_PERMISSION_NOT_OFFERED": "Ключ API не может управлять пользователями или разрешениями.",
-  "error.reason.API_KEY_LIBRARY_NOT_FOUND": "Библиотека, выбранная для этого ключа API, не существует.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "Ключу API можно выдать только разрешения, которые есть у вас.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "Ключ API не может управлять пользователями или разрешениями.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "Библиотека, выбранная для этого ключа API, не существует.",
   "error.reason.API_KEY_NOT_FOUND": "У вас нет активного ключа API с этим ID.",
-  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS": "Этому ключу API не выдано разрешение на это действие.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "Этому ключу API не выдано разрешение на это действие.",
   "apiKeys.permissions.selectEverything": "Выбрать всё доступное",
-  "apiKeys.permissions.description": "Ключ может делать только то, что ему выдано здесь и что можете делать вы сами. Ключ никогда не может управлять пользователями или разрешениями.",
+  "apiKeys.permissions.description":
+    "Ключ может делать только то, что ему выдано здесь и что можете делать вы сами. Ключ никогда не может управлять пользователями или разрешениями.",
   "apiKeys.permissions.mcpAccess": "Разрешить MCP",
-  "apiKeys.permissions.mcpAccessDescription": "Разрешает ИИ-помощникам использовать этот ключ через MCP-эндпоинт Scryer.",
-  "apiKeys.permissions.chooseSome": "Выберите хотя бы одно разрешение для этого ключа API.",
-  "apiKeys.permissions.unableToSave": "Не удалось сохранить доступ этого ключа API.",
+  "apiKeys.permissions.mcpAccessDescription":
+    "Разрешает ИИ-помощникам использовать этот ключ через MCP-эндпоинт Scryer.",
+  "apiKeys.permissions.chooseSome":
+    "Выберите хотя бы одно разрешение для этого ключа API.",
+  "apiKeys.permissions.unableToSave":
+    "Не удалось сохранить доступ этого ключа API.",
   "apiKeys.permissions.fullAccess": "Полный доступ",
   "apiKeys.permissions.limited": "Ограниченный",
   "apiKeys.permissions.mcp": "MCP",
   "apiKeys.permissions.editAccess": "Изменить доступ",
   "apiKeys.permissions.editTitle": "Доступ ключа API",
-  "apiKeys.permissions.editDescription": "Выберите, что может делать «{{label}}».",
-  "apiKeys.permissions.limitKey": "Ограничить этот ключ выбранными разрешениями",
-  "apiKeys.permissions.limitKeyDescription": "Ограниченному ключу нельзя снова дать полный доступ.",
+  "apiKeys.permissions.editDescription":
+    "Выберите, что может делать «{{label}}».",
+  "apiKeys.permissions.limitKey":
+    "Ограничить этот ключ выбранными разрешениями",
+  "apiKeys.permissions.limitKeyDescription":
+    "Ограниченному ключу нельзя снова дать полный доступ.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "Уведомление об обновлении приложения недоступно.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -16737,33 +16748,42 @@ const ru: LocaleDictionary = {
   "titleArtwork.refusal.fetchFailed":
     "Сейчас не удалось получить это изображение. Ничего не изменено; повторите попытку чуть позже.",
   "wanted.tabSubtitles": "Субтитры",
-  "subtitleMissing.noItems": "Ни одному отслеживаемому файлу не нужны недостающие субтитры.",
+  "subtitleMissing.noItems":
+    "Ни одному отслеживаемому файлу не нужны недостающие субтитры.",
   "subtitleMissing.loadFailed": "Не удалось загрузить файлы без субтитров.",
   "subtitleMissing.totalCount": "Файлы без субтитров: {{count}}",
   "subtitleMissing.searchSelected": "Искать выбранные ({{count}})",
   "subtitleMissing.searchAll": "Искать все",
-  "subtitleMissing.searchAllHint": "Ищет в фоне первые 1000 файлов этого списка.",
+  "subtitleMissing.searchAllHint":
+    "Ищет в фоне первые 1000 файлов этого списка.",
   "subtitleMissing.selectPage": "Выбрать все файлы на этой странице",
   "subtitleMissing.selectFile": "Выбрать {{name}}",
   "subtitleMissing.columnFile": "Файл",
   "subtitleMissing.columnMissing": "Недостающие языки",
   "subtitleMissing.stateSearchDue": "Поиск ожидается",
-  "subtitleMissing.stateNothingFound": "Пока ничего не найдено; следующий поиск {{time}}",
-  "subtitleMissing.selectionInvalid": "Выберите от одного до 1000 файлов из этого списка.",
+  "subtitleMissing.stateNothingFound":
+    "Пока ничего не найдено; следующий поиск {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "Выберите от одного до 1000 файлов из этого списка.",
   "subtitleMissing.alreadyRunning": "Поиск субтитров уже выполняется.",
   "subtitle.titleProfileHeading": "Профиль субтитров",
-  "subtitle.titleProfileHelp": "Языки субтитров, которые ищутся для этого тайтла.",
+  "subtitle.titleProfileHelp":
+    "Языки субтитров, которые ищутся для этого тайтла.",
   "subtitle.titleProfileFromLibrary": "Профиль библиотеки",
   "subtitle.titleProfileFromLibraryNamed": "Профиль библиотеки ({{name}})",
   "subtitle.titleProfileSaveFailed": "Не удалось изменить профиль субтитров.",
-  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Этот список устарел. Загрузите его заново.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "Этот список устарел. Загрузите его заново.",
   "settings.sub.upgradeEnabled": "Улучшать субтитры без полного совпадения",
-  "settings.sub.upgradeEnabledHelp": "Каждые 12 часов заново ищет лучшие субтитры для тех, что Scryer выбрал без полного совпадения, и заменяет их только явно лучшими. Старый файл отправляется в корзину; при выключенной корзине ничего не заменяется. Субтитры, которые вы выбрали, импортировали или отредактировали сами, никогда не затрагиваются.",
+  "settings.sub.upgradeEnabledHelp":
+    "Каждые 12 часов заново ищет лучшие субтитры для тех, что Scryer выбрал без полного совпадения, и заменяет их только явно лучшими. Старый файл отправляется в корзину; при выключенной корзине ничего не заменяется. Субтитры, которые вы выбрали, импортировали или отредактировали сами, никогда не затрагиваются.",
   "settings.sub.upgradeWindowDays": "Искать улучшения в течение (дней)",
   "settings.recycleBinReasonSubtitleUpgrade": "Улучшение субтитров",
-  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Период улучшения субтитров должен составлять от 1 до 30 дней.",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "Период улучшения субтитров должен составлять от 1 до 30 дней.",
   "subtitle.tools.upload": "Загрузить субтитры",
-  "subtitle.tools.uploadHint": "Субтитры сохраняются рядом с видео под именем субтитров Scryer. Существующие субтитры никогда не заменяются.",
+  "subtitle.tools.uploadHint":
+    "Субтитры сохраняются рядом с видео под именем субтитров Scryer. Существующие субтитры никогда не заменяются.",
   "subtitle.tools.file": "Файл субтитров",
   "subtitle.tools.language": "Код языка",
   "subtitle.tools.uploaded": "Субтитры загружены.",
@@ -16772,7 +16792,8 @@ const ru: LocaleDictionary = {
   "subtitle.tools.shift": "Сдвиг",
   "subtitle.tools.resync": "Повторная синхронизация",
   "subtitle.tools.offsetMs": "Сдвиг в миллисекундах",
-  "subtitle.tools.previewOnly": "Только предпросмотр. Файл на диске не изменяется.",
+  "subtitle.tools.previewOnly":
+    "Только предпросмотр. Файл на диске не изменяется.",
   "subtitle.tools.runPreview": "Предпросмотр",
   "subtitle.tools.truncated": "Показано только начало субтитров.",
   "subtitle.tools.shiftedCues": "Сдвинуто реплик: {{count}}",
@@ -16783,26 +16804,39 @@ const ru: LocaleDictionary = {
   "subtitle.tools.embeddedTrack": "Встроенная дорожка {{number}}",
   "subtitle.tools.aligned": "Выровнено со сдвигом {{offset}} мс.",
   "subtitle.tools.skip.alreadyInSync": "Субтитры уже синхронизированы.",
-  "subtitle.tools.skip.offsetTooLarge": "Найденный сдвиг больше допустимого максимума.",
-  "subtitle.tools.skip.audioUnreadable": "Не удалось прочитать звуковую дорожку.",
-  "subtitle.tools.skip.formatUnsupported": "Механизм синхронизации не может прочитать этот формат субтитров.",
-  "subtitle.tools.skip.pluginMissing": "Плагин синхронизации субтитров не установлен или устарел.",
+  "subtitle.tools.skip.offsetTooLarge":
+    "Найденный сдвиг больше допустимого максимума.",
+  "subtitle.tools.skip.audioUnreadable":
+    "Не удалось прочитать звуковую дорожку.",
+  "subtitle.tools.skip.formatUnsupported":
+    "Механизм синхронизации не может прочитать этот формат субтитров.",
+  "subtitle.tools.skip.pluginMissing":
+    "Плагин синхронизации субтитров не установлен или устарел.",
   "subtitle.tools.skip.noMatch": "Надёжное выравнивание не найдено.",
   "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "Субтитры не найдены.",
   "error.reason.SUBTITLES_UPLOAD_EMPTY": "Загруженный файл пуст.",
-  "error.reason.SUBTITLES_UPLOAD_UNREADABLE": "Не удалось прочитать загруженный файл.",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "Не удалось прочитать загруженный файл.",
   "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "Субтитры больше 8 МиБ.",
-  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED": "Загрузите субтитры в формате SRT, ASS, SSA или WebVTT.",
-  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN": "Для этого файла уже есть субтитры с этим языком и этими флагами.",
-  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED": "Сдвигать можно только субтитры SRT, WebVTT, ASS и SSA.",
-  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE": "Сдвиг не может превышать десять часов в любую сторону.",
-  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID": "Эти эталонные субтитры нельзя использовать для этих субтитров.",
-  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID": "Выберите звуковую дорожку с указанным языком.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "Загрузите субтитры в формате SRT, ASS, SSA или WebVTT.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "Для этого файла уже есть субтитры с этим языком и этими флагами.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "Сдвигать можно только субтитры SRT, WebVTT, ASS и SSA.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "Сдвиг не может превышать десять часов в любую сторону.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "Эти эталонные субтитры нельзя использовать для этих субтитров.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "Выберите звуковую дорожку с указанным языком.",
   "settings.sub.cleanDownloaded": "Очищать загруженные субтитры",
-  "settings.sub.cleanDownloadedHelp": "Перед сохранением пропускает загруженные субтитры SRT через правила установленного плагина очистки для их языка. Субтитры, которые уже есть на диске, не изменяются.",
+  "settings.sub.cleanDownloadedHelp":
+    "Перед сохранением пропускает загруженные субтитры SRT через правила установленного плагина очистки для их языка. Субтитры, которые уже есть на диске, не изменяются.",
   "subtitle.generated": "Создано",
   "subtitle.generate.title": "Создать субтитры из графических субтитров",
-  "subtitle.generate.hint": "Читает субтитры PGS или VobSub и сохраняет распознанный текст рядом с видео. Существующий файл никогда не заменяется.",
+  "subtitle.generate.hint":
+    "Читает субтитры PGS или VobSub и сохраняет распознанный текст рядом с видео. Существующий файл никогда не заменяется.",
   "subtitle.generate.none": "В этом файле нет графических субтитров.",
   "subtitle.generate.source": "Графические субтитры",
   "subtitle.generate.start": "Запустить",
@@ -16811,32 +16845,57 @@ const ru: LocaleDictionary = {
   "subtitle.generate.kindEmbedded": "Дорожка",
   "subtitle.generate.kindSup": "Файл SUP",
   "subtitle.generate.kindIdxSub": "Файл IDX/SUB",
-  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID": "Эти графические субтитры недоступны для этого файла.",
-  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED": "Эта дорожка графических субтитров сохранена так, что её нельзя прочитать.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE": "Не удалось прочитать графические субтитры.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY": "В графических субтитрах нет текста для распознавания.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE": "Графические субтитры слишком велики для обработки.",
-  "error.reason.SUBTITLES_GENERATE_READ_LIMIT": "Для чтения этой дорожки нужно прочитать большую часть видео, чем разрешено.",
-  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE": "Ни один установленный плагин не может создать субтитры на этом языке из этих графических субтитров.",
-  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING": "Субтитры для этого файла уже создаются.",
-  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN": "Для этого файла уже есть субтитры с этим языком и этими флагами.",
-  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED": "Не удалось записать созданные субтитры.",
-  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED": "Выберите язык субтитров.",
-  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE": "Не удалось загрузить данные распознавания плагина.",
-  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID": "Дескриптор плагина объявляет недопустимые ресурсы.",
-  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Установите плагин синхронизации субтитров, чтобы повторно синхронизировать субтитры.",
-  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Встроенная дорожка выходит за пределы части видео, которую читает повторная синхронизация. Выберите вместо неё звуковую дорожку или внешние субтитры.",
-  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Не удалось сохранить субтитры. Попробуйте ещё раз.",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "Эти графические субтитры недоступны для этого файла.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "Эта дорожка графических субтитров сохранена так, что её нельзя прочитать.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "Не удалось прочитать графические субтитры.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "В графических субтитрах нет текста для распознавания.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "Графические субтитры слишком велики для обработки.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "Для чтения этой дорожки нужно прочитать большую часть видео, чем разрешено.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "Ни один установленный плагин не может создать субтитры на этом языке из этих графических субтитров.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "Субтитры для этого файла уже создаются.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "Для этого файла уже есть субтитры с этим языком и этими флагами.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "Не удалось записать созданные субтитры.",
+  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED":
+    "Выберите язык субтитров.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "Не удалось загрузить данные распознавания плагина.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "Дескриптор плагина объявляет недопустимые ресурсы.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "Установите плагин синхронизации субтитров, чтобы повторно синхронизировать субтитры.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "Встроенная дорожка выходит за пределы части видео, которую читает повторная синхронизация. Выберите вместо неё звуковую дорожку или внешние субтитры.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "Не удалось сохранить субтитры. Попробуйте ещё раз.",
   "subtitle.tools.apply": "Применить",
-  "subtitle.tools.applyConfirm": "Текущий файл субтитров отправится в корзину, а эта версия займёт его место под тем же именем.",
-  "subtitle.tools.applied": "Субтитры изменены. Старый файл находится в корзине.",
-  "settings.recycleBinReasonSubtitleAdjusted": "Сдвиг или повторная синхронизация субтитров",
-  "error.reason.SUBTITLES_APPLY_BUSY": "С этим файлом работает другая задача субтитров. Повторите попытку чуть позже.",
-  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Корзина выключена или не может принимать файлы, поэтому старые субтитры сохранить нельзя. Ничего не изменено.",
-  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Файл субтитров изменился во время применения. Ничего не заменено; повторите предпросмотр.",
-  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Субтитры остались бы точно такими же.",
-  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Синхронизация не нашла нового тайминга, применять нечего.",
-  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Результат больше не совпадает с предпросмотром. Перед применением откройте предпросмотр заново.",
+  "subtitle.tools.applyConfirm":
+    "Текущий файл субтитров отправится в корзину, а эта версия займёт его место под тем же именем.",
+  "subtitle.tools.applied":
+    "Субтитры изменены. Старый файл находится в корзине.",
+  "settings.recycleBinReasonSubtitleAdjusted":
+    "Сдвиг или повторная синхронизация субтитров",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "С этим файлом работает другая задача субтитров. Повторите попытку чуть позже.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "Корзина выключена или не может принимать файлы, поэтому старые субтитры сохранить нельзя. Ничего не изменено.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "Файл субтитров изменился во время применения. Ничего не заменено; повторите предпросмотр.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED":
+    "Субтитры остались бы точно такими же.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "Синхронизация не нашла нового тайминга, применять нечего.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "Результат больше не совпадает с предпросмотром. Перед применением откройте предпросмотр заново.",
   "settings.groups.title": "Группы",
   "settings.groups.description":
     "Группа даёт своим участникам права в дополнение к правам их собственной учётной записи. Группа только добавляет доступ.",
@@ -16899,33 +16958,42 @@ const ru: LocaleDictionary = {
   "sso.clientSecret": "Секрет клиента",
   "sso.clientSecretKept": "Сохранён. Оставьте пустым, чтобы не менять.",
   "sso.requiredGroup": "Обязательная группа у поставщика",
-  "sso.requiredGroupHint": "Если пусто, войти может любой пользователь поставщика.",
+  "sso.requiredGroupHint":
+    "Если пусто, войти может любой пользователь поставщика.",
   "sso.callbackUrl": "URL перенаправления для поставщика",
-  "sso.callbackUrlMissing": "Сначала укажите публичный URL в разделе Настройки → Общие.",
+  "sso.callbackUrlMissing":
+    "Сначала укажите публичный URL в разделе Настройки → Общие.",
   "sso.addNewUsers": "Создавать учётную запись при первом входе",
   "sso.startingGroups": "Группы для новых учётных записей",
   "sso.requireSecondFactor": "Также требовать второй фактор Scryer",
   "sso.caCertificate": "Сертификат ЦС поставщика (PEM, необязательно)",
-  "sso.backChannelNote": "Укажите у поставщика URL выхода back-channel /auth/oidc/backchannel-logout, чтобы выход там завершал и сеансы Scryer. Ключи API это не затрагивает.",
+  "sso.backChannelNote":
+    "Укажите у поставщика URL выхода back-channel /auth/oidc/backchannel-logout, чтобы выход там завершал и сеансы Scryer. Ключи API это не затрагивает.",
   "sso.test": "Проверить",
   "sso.testPassed": "Документ обнаружения и ключи поставщика загружены.",
   "sso.testFailed": "Не удалось проверить поставщика.",
   "sso.saved": "Единый вход сохранён.",
   "sso.delete": "Удалить поставщика",
-  "sso.deleteConfirm": "Удалить поставщика единого входа? Тем, кто входит только через него, понадобится другой способ входа.",
-  "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Подтвердите лучше приложением-аутентификатором или ключом доступа.",
-  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Завершите вход в браузере, в котором вы его начали.",
+  "sso.deleteConfirm":
+    "Удалить поставщика единого входа? Тем, кто входит только через него, понадобится другой способ входа.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "Подтвердите лучше приложением-аутентификатором или ключом доступа.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "Завершите вход в браузере, в котором вы его начали.",
   "sso.issuerChangeTitle": "Изменить издателя?",
-  "sso.issuerChangeConfirm": "Новый издатель — это другие люди. Все привязки единого входа и все членства в группах, выданные поставщиком, будут удалены.",
+  "sso.issuerChangeConfirm":
+    "Новый издатель — это другие люди. Все привязки единого входа и все членства в группах, выданные поставщиком, будут удалены.",
   "sso.linkedAccountCount": "Потеряют единый вход: {{count}}",
   "sso.mappings": "Сопоставления групп",
-  "sso.mappingsHint": "Каждая группа поставщика даёт группу Scryer. Новые сопоставления действуют со следующего входа каждого человека. Удаление сопоставления убирает только доступ, который оно давало; доступ, выданный вручную, не меняется.",
+  "sso.mappingsHint":
+    "Каждая группа поставщика даёт группу Scryer. Новые сопоставления действуют со следующего входа каждого человека. Удаление сопоставления убирает только доступ, который оно давало; доступ, выданный вручную, не меняется.",
   "sso.mappingProviderGroup": "Группа поставщика",
   "sso.mappingGroup": "Группа Scryer",
   "sso.signInWith": "Войти через {{name}}",
   "sso.signInFailed": "Единый вход не завершён. Попробуйте ещё раз.",
   "sso.claimTitle": "Свяжите учётную запись",
-  "sso.claimDescription": "Войдите через {{name}}, чтобы связать его с вашей учётной записью Scryer. Ссылка работает один раз.",
+  "sso.claimDescription":
+    "Войдите через {{name}}, чтобы связать его с вашей учётной записью Scryer. Ссылка работает один раз.",
   "sso.confirmWith": "Подтвердить через {{name}}",
   "sso.linkWith": "Связать {{name}}",
   "sso.linkFailed": "Не удалось начать связывание.",
@@ -16933,44 +17001,68 @@ const ru: LocaleDictionary = {
   "sso.claimLinkCreate": "Создать ссылку единого входа",
   "sso.claimLinkFailed": "Не удалось создать ссылку.",
   "sso.claimLinkCopied": "Ссылка скопирована.",
-  "sso.claimLinkHint": "Отправьте эту одноразовую ссылку человеку. Его следующий единый вход будет связан с этой учётной записью.",
+  "sso.claimLinkHint":
+    "Отправьте эту одноразовую ссылку человеку. Его следующий единый вход будет связан с этой учётной записью.",
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Единый вход не настроен.",
-  "error.reason.OIDC_PUBLIC_URL_REQUIRED": "Для единого входа нужен публичный URL. Укажите его в разделе Настройки → Общие.",
-  "error.reason.OIDC_DISPLAY_NAME_INVALID": "Введите название поставщика длиной до 100 символов.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "Для единого входа нужен публичный URL. Укажите его в разделе Настройки → Общие.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "Введите название поставщика длиной до 100 символов.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Введите секрет клиента.",
-  "error.reason.OIDC_REQUIRED_GROUP_INVALID": "Название обязательной группы недопустимо.",
-  "error.reason.OIDC_GROUP_MAPPING_INVALID": "Это сопоставление группы недопустимо.",
-  "error.reason.OIDC_SIGN_IN_EXPIRED": "Вход занял слишком много времени или был начат в другом браузере. Попробуйте ещё раз.",
-  "error.reason.OIDC_SIGN_IN_BUSY": "Выполняется слишком много входов. Повторите попытку чуть позже.",
+  "error.reason.OIDC_REQUIRED_GROUP_INVALID":
+    "Название обязательной группы недопустимо.",
+  "error.reason.OIDC_GROUP_MAPPING_INVALID":
+    "Это сопоставление группы недопустимо.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "Вход занял слишком много времени или был начат в другом браузере. Попробуйте ещё раз.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "Выполняется слишком много входов. Повторите попытку чуть позже.",
   "error.reason.OIDC_RETURN_PATH_INVALID": "Страница возврата недопустима.",
-  "error.reason.OIDC_ACCOUNT_NOT_LINKED": "С этим входом не связана ни одна учётная запись Scryer. Попросите ссылку у администратора.",
-  "error.reason.OIDC_ACCOUNT_DISABLED": "Эта учётная запись Scryer не может войти.",
-  "error.reason.OIDC_REQUIRED_GROUP_MISSING": "Ваша учётная запись у поставщика не входит в группу, которой разрешён вход в Scryer.",
-  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY": "Ваша учётная запись у поставщика состоит в слишком многих группах, чтобы Scryer мог их прочитать.",
-  "error.reason.OIDC_CLAIM_LINK_INVALID": "Срок действия ссылки истёк или она уже использована. Запросите новую.",
-  "error.reason.OIDC_IDENTITY_ALREADY_LINKED": "Эта учётная запись поставщика уже связана с другой учётной записью Scryer.",
-  "error.reason.OIDC_USER_ALREADY_LINKED": "Эта учётная запись Scryer уже связана с учётной записью поставщика.",
-  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH": "Подтвердите через учётную запись поставщика, связанную с этой учётной записью Scryer.",
-  "error.reason.OIDC_AUTH_TIME_REQUIRED": "Поставщик не сообщил, когда вы вошли, поэтому не может вас подтвердить.",
-  "error.reason.OIDC_CODE_INVALID": "Срок действия этого входа истёк. Войдите снова.",
-  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP": "Свяжите учётную запись поставщика в профиле, прежде чем подтверждать через неё.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "С этим входом не связана ни одна учётная запись Scryer. Попросите ссылку у администратора.",
+  "error.reason.OIDC_ACCOUNT_DISABLED":
+    "Эта учётная запись Scryer не может войти.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "Ваша учётная запись у поставщика не входит в группу, которой разрешён вход в Scryer.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "Ваша учётная запись у поставщика состоит в слишком многих группах, чтобы Scryer мог их прочитать.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "Срок действия ссылки истёк или она уже использована. Запросите новую.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "Эта учётная запись поставщика уже связана с другой учётной записью Scryer.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "Эта учётная запись Scryer уже связана с учётной записью поставщика.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "Подтвердите через учётную запись поставщика, связанную с этой учётной записью Scryer.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "Поставщик не сообщил, когда вы вошли, поэтому не может вас подтвердить.",
+  "error.reason.OIDC_CODE_INVALID":
+    "Срок действия этого входа истёк. Войдите снова.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "Свяжите учётную запись поставщика в профиле, прежде чем подтверждать через неё.",
   "transcoding.tab.optical": "Оптические диски",
   "activity.optical": "Оптические диски",
   "optical.settings.title": "Оптические диски",
-  "optical.settings.help": "Импорт фильмов и эпизодов с дисков Blu-ray и DVD в приводе обработчика перекодирования.",
-  "optical.settings.needsPermission": "Изменять настройки оптических дисков могут только администраторы, управляющие системными настройками.",
+  "optical.settings.help":
+    "Импорт фильмов и эпизодов с дисков Blu-ray и DVD в приводе обработчика перекодирования.",
+  "optical.settings.needsPermission":
+    "Изменять настройки оптических дисков могут только администраторы, управляющие системными настройками.",
   "optical.settings.saved": "Настройки оптических дисков сохранены.",
   "optical.settings.enabled": "Импорт с оптических дисков",
-  "optical.settings.enabledHelp": "Пока это выключено, приводы не показываются и диски не читаются.",
+  "optical.settings.enabledHelp":
+    "Пока это выключено, приводы не показываются и диски не читаются.",
   "optical.settings.autoFallback": "Переходить на MakeMKV",
-  "optical.settings.autoFallbackHelp": "Если FreeMKV не может прочитать Blu-ray, обработчик с регистрацией MakeMKV сам пробует MakeMKV.",
+  "optical.settings.autoFallbackHelp":
+    "Если FreeMKV не может прочитать Blu-ray, обработчик с регистрацией MakeMKV сам пробует MakeMKV.",
   "optical.settings.ejectAfterRead": "Извлекать после чтения",
-  "optical.settings.ejectAfterReadHelp": "Открывать лоток, когда диск успешно прочитан.",
+  "optical.settings.ejectAfterReadHelp":
+    "Открывать лоток, когда диск успешно прочитан.",
   "optical.workerDrives": "Оптические приводы",
   "optical.driveNumber": "Привод {{number}}",
   "optical.inspecting": "Проверка…",
   "optical.noDrives": "Нет подключённых оптических приводов.",
-  "optical.noDrivesHelp": "Приводы появятся здесь, когда импорт с оптических дисков будет включён и обработчик с приводом выйдет на связь.",
+  "optical.noDrivesHelp":
+    "Приводы появятся здесь, когда импорт с оптических дисков будет включён и обработчик с приводом выйдет на связь.",
   "optical.driveState.EMPTY": "Нет диска",
   "optical.driveState.LOADING": "Загрузка диска",
   "optical.driveState.READY": "Диск готов",
@@ -16983,45 +17075,69 @@ const ru: LocaleDictionary = {
   "optical.refusal.disabled": "Импорт с оптических дисков выключен.",
   "optical.refusal.driveNotFound": "Этот привод больше не подключён.",
   "optical.refusal.driveBusy": "Привод занят чтением диска.",
-  "optical.refusal.drivePermissionDenied": "У обработчика нет доступа к оптическому приводу.",
-  "optical.refusal.discChanged": "Диск в приводе сменился. Проверьте его снова.",
+  "optical.refusal.drivePermissionDenied":
+    "У обработчика нет доступа к оптическому приводу.",
+  "optical.refusal.discChanged":
+    "Диск в приводе сменился. Проверьте его снова.",
   "optical.refusal.discRemoved": "Привод пуст.",
   "optical.refusal.discUnreadable": "Диск не читается.",
-  "optical.refusal.discFormatUnsupported": "Этот формат диска не поддерживается.",
-  "optical.refusal.navigationTooLarge": "Файлы навигации диска слишком велики для чтения.",
-  "optical.refusal.readerUnavailable": "На обработчике нет доступной программы чтения дисков.",
-  "optical.refusal.readerKeysMissing": "FreeMKV нужен файл ключей, чтобы прочитать этот диск.",
-  "optical.refusal.readerRegistrationRequired": "MakeMKV нужен регистрационный ключ, чтобы прочитать этот диск.",
-  "optical.refusal.readerCannotOpen": "Программе чтения не удалось открыть диск.",
+  "optical.refusal.discFormatUnsupported":
+    "Этот формат диска не поддерживается.",
+  "optical.refusal.navigationTooLarge":
+    "Файлы навигации диска слишком велики для чтения.",
+  "optical.refusal.readerUnavailable":
+    "На обработчике нет доступной программы чтения дисков.",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV нужен файл ключей, чтобы прочитать этот диск.",
+  "optical.refusal.readerRegistrationRequired":
+    "MakeMKV нужен регистрационный ключ, чтобы прочитать этот диск.",
+  "optical.refusal.readerCannotOpen":
+    "Программе чтения не удалось открыть диск.",
   "optical.refusal.readerFailed": "Программа чтения остановилась с ошибкой.",
-  "optical.refusal.workerScratchInsufficient": "У обработчика недостаточно свободного места для чтения диска.",
-  "optical.refusal.scratchInsufficient": "У Scryer недостаточно свободного места для приёма диска.",
+  "optical.refusal.workerScratchInsufficient":
+    "У обработчика недостаточно свободного места для чтения диска.",
+  "optical.refusal.scratchInsufficient":
+    "У Scryer недостаточно свободного места для приёма диска.",
   "optical.refusal.workerDisconnected": "Обработчик отключился.",
-  "optical.refusal.readIncomplete": "Чтение завершилось до того, как был прочитан весь диск.",
-  "optical.refusal.uploadVerificationFailed": "Копия, полученная от обработчика, не прошла проверку.",
-  "optical.refusal.selectionStale": "Заголовки диска изменились. Проверьте выбор снова.",
+  "optical.refusal.readIncomplete":
+    "Чтение завершилось до того, как был прочитан весь диск.",
+  "optical.refusal.uploadVerificationFailed":
+    "Копия, полученная от обработчика, не прошла проверку.",
+  "optical.refusal.selectionStale":
+    "Заголовки диска изменились. Проверьте выбор снова.",
   "optical.refusal.selectionTooLarge": "Выбрано слишком много заголовков.",
   "optical.refusal.copyExpired": "Срок действия копии этого диска истёк.",
-  "optical.refusal.previewUnavailable": "Для этого заголовка предпросмотр недоступен.",
-  "optical.refusal.previewLimit": "Запущено слишком много предпросмотров. Повторите попытку чуть позже.",
-  "optical.refusal.settingInvalid": "Путь слишком длинный или содержит управляющие символы.",
+  "optical.refusal.previewUnavailable":
+    "Сейчас ни один обработчик не может создавать предпросмотры. Повторите попытку чуть позже.",
+  "optical.refusal.previewLimit":
+    "Запущено слишком много предпросмотров. Повторите попытку чуть позже.",
+  "optical.refusal.settingInvalid":
+    "Путь слишком длинный или содержит управляющие символы.",
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
-  "optical.refusal.navigationTimedOut": "Воркер не успел прочитать навигационные файлы диска.",
+  "optical.refusal.navigationTimedOut":
+    "Воркер не успел прочитать навигационные файлы диска.",
   "optical.refusal.importNotFound": "Этот импорт с диска больше не существует.",
-  "optical.refusal.importNotReady": "Диск ещё не проверен, или его чтение уже началось.",
+  "optical.refusal.importNotReady":
+    "Диск ещё не проверен, или его чтение уже началось.",
   "optical.refusal.importEnded": "Этот импорт диска уже завершён.",
   "optical.refusal.cursorInvalid": "Список изменился. Загрузите его снова.",
   "optical.refusal.ejectFailed": "Не удалось открыть лоток привода.",
-  "optical.refusal.workerDisabled": "Чтение дисков для этого воркера выключено.",
-  "optical.refusal.keyFileNameInvalid": "Назовите файл ключей простым именем файла.",
+  "optical.refusal.workerDisabled":
+    "Чтение дисков для этого воркера выключено.",
+  "optical.refusal.keyFileNameInvalid":
+    "Назовите файл ключей простым именем файла.",
   "optical.refusal.keyFileEmpty": "Файл ключей пуст.",
-  "optical.refusal.keyFileTooLarge": "Файл ключей может занимать не более 256 МиБ.",
-  "optical.refusal.keyFileLimit": "Scryer хранит не более 16 файлов ключей. Сначала удалите один.",
+  "optical.refusal.keyFileTooLarge":
+    "Файл ключей может занимать не более 256 МиБ.",
+  "optical.refusal.keyFileLimit":
+    "Scryer хранит не более 16 файлов ключей. Сначала удалите один.",
   "optical.refusal.keyFileNotFound": "Этот файл ключей больше не хранится.",
   "optical.refusal.menuPictureNotFound": "В меню диска нет такого изображения.",
   "optical.refusal.previewNotFound": "У импорта нет такого предпросмотра.",
+  "optical.refusal.previewTimedOut": "Предпросмотр не был создан вовремя.",
+  "optical.refusal.menuTimedOut": "Не удалось вовремя отрисовать меню.",
   "optical.drive.import": "Импортировать",
   "optical.drive.viewImport": "Открыть импорт",
   "optical.drive.eject": "Извлечь",
@@ -17031,24 +17147,39 @@ const ru: LocaleDictionary = {
   "optical.imports.empty": "Импортов дисков пока нет.",
   "optical.importView.title": "Импорт диска",
   "optical.discImport.action": "Импорт с диска",
-  "optical.discImport.chooseDrive": "Выберите привод, в котором находится диск.",
-  "optical.discImport.noReadyDrive": "Ни в одном приводе нет диска, готового к чтению.",
+  "optical.discImport.chooseDrive":
+    "Выберите привод, в котором находится диск.",
+  "optical.discImport.noReadyDrive":
+    "Ни в одном приводе нет диска, готового к чтению.",
   "optical.discImport.titleHeading": "Импорт диска",
-  "optical.discImport.chooseTitle": "Выберите тайтл библиотеки, в который импортировать этот диск.",
+  "optical.discImport.chooseTitle":
+    "Выберите тайтл библиотеки, в который импортировать этот диск.",
   "optical.discImport.titlePlaceholder": "Поиск в библиотеке",
+  "optical.discImport.readDisc": "Прочитать диск",
   "optical.menu.pending": "Меню диска появится после чтения диска.",
-  "optical.menu.java": "Меню этого диска — Java-меню, его нельзя прочитать. Порядок воспроизведения, кадры глав и фрагменты по-прежнему доступны.",
+  "optical.menu.drawing": "Меню диска рисуется…",
+  "optical.menu.restNotDrawn":
+    "Остальную часть меню не удалось вовремя отрисовать.",
+  "optical.menu.language": "Язык меню: {{language}}",
+  "optical.menu.java":
+    "Меню этого диска — Java-меню, его нельзя прочитать. Порядок воспроизведения, кадры глав и фрагменты по-прежнему доступны.",
   "optical.menu.none": "На этом диске нет меню.",
-  "optical.menu.unreadable": "Не удалось прочитать меню диска. Порядок воспроизведения, кадры глав и фрагменты по-прежнему доступны.",
+  "optical.menu.unreadable":
+    "Не удалось прочитать меню диска. Порядок воспроизведения, кадры глав и фрагменты по-прежнему доступны.",
   "optical.menu.page": "Страница {{number}} из {{count}}",
   "optical.menu.buttonLabel": "Кнопка {{number}}: {{action}}",
   "optical.menu.opensPage": "Открывает страницу меню {{number}}",
   "optical.menu.heading": "Меню диска",
-  "optical.menu.hint": "Выберите кнопку, чтобы выбрать воспроизводимый ею тайтл. Кнопки, которые ничего не выбирают, показаны, но ничего не делают.",
+  "optical.menu.hint":
+    "Выберите кнопку, чтобы выбрать воспроизводимый ею тайтл. Кнопки, которые ничего не выбирают, показаны, но ничего не делают.",
   "optical.menu.selectsTitle": "Выбирает {{title}}",
   "optical.menu.selectsTitleChapter": "Выбирает {{title}} с главы {{chapter}}",
-  "optical.menu.playAll": "Воспроизводит тайтлы по очереди ({{count}}) и ничего не выбирает",
-  "optical.menu.titleNotOffered": "Воспроизводит тайтл, который не предлагается для импорта",
+  "optical.menu.playAll":
+    "Воспроизводит тайтлы по очереди ({{count}}) и ничего не выбирает",
+  "optical.menu.playAllAs":
+    "Воспроизводит всё как {{title}} и ничего не выбирает",
+  "optical.menu.titleNotOffered":
+    "Воспроизводит тайтл, который не предлагается для импорта",
   "optical.menu.selectsNothing": "Ничего не выбирает на этом диске",
   "optical.preview.showFrames": "Показать кадры глав",
   "optical.preview.show": "Предпросмотр",
@@ -17056,6 +17187,10 @@ const ru: LocaleDictionary = {
   "optical.preview.waiting": "Ожидание воркера, который делает предпросмотры…",
   "optical.preview.running": "Предпросмотр создаётся…",
   "optical.preview.failed": "Не удалось создать предпросмотр.",
+  "optical.preview.remake": "Создать заново",
+  "optical.preview.gone": "Этот предпросмотр больше не хранится.",
+  "optical.preview.readIncomplete":
+    "Не удалось создать этот предпросмотр: в копии диска нет нужных ему файлов.",
   "optical.preview.sheet": "Кадры, лист {{number}}",
   "optical.status.inspecting": "Проверка",
   "optical.status.inspectionFailed": "Проверка не удалась",
@@ -17090,28 +17225,113 @@ const ru: LocaleDictionary = {
   "optical.import.copyKeptUntil": "Копия хранится до {{date}}",
   "optical.film.target": "Импорт в",
   "optical.film.qualityProfile": "Профиль качества: {{profile}}",
-  "optical.film.readBanner": "Название можно выбрать, пока диск ещё читается. Импорт начнётся, когда чтение закончится и выбор будет подтверждён.",
+  "optical.film.readBanner":
+    "Название можно выбрать, пока диск ещё читается. Импорт начнётся, когда чтение закончится и выбор будет подтверждён.",
   "optical.film.readDone": "Диск прочитан.",
-  "optical.film.chooseTitle": "Выберите, какое название на этом диске — фильм. Импортируется только оно.",
+  "optical.film.chooseTitle":
+    "Выберите, какое название на этом диске — фильм. Импортируется только оно.",
   "optical.mapping.discTitle": "Название на диске",
   "optical.mapping.episodes": "Эпизоды",
-  "optical.mapping.needsEpisode": "Нужен эпизод",
   "optical.mapping.overlap": "Эпизод есть и у другого названия",
   "optical.mapping.chooseEpisodes": "Эпизоды для {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Выбрать эпизоды",
   "optical.mapping.playClip": "Воспроизвести фрагмент",
   "optical.keyFiles.title": "Ваши файлы ключей",
-  "optical.keyFiles.help": "Необязательно. Добавленные файлы ключей отправляются каждому воркеру, читающему диски, в дополнение к уже имеющимся у него.",
-  "optical.keyFiles.never": "Scryer никогда не скачивает ключи. Отправляются только файлы, добавленные здесь.",
+  "optical.keyFiles.help":
+    "Необязательно. Добавленные файлы ключей отправляются каждому воркеру, читающему диски, в дополнение к уже имеющимся у него.",
+  "optical.keyFiles.never":
+    "Scryer никогда не скачивает ключи. Отправляются только файлы, добавленные здесь.",
   "optical.keyFiles.add": "Добавить файл ключей",
-  "optical.keyFiles.empty": "Файлы ключей не добавлены. Воркеры используют уже имеющиеся ключи.",
+  "optical.keyFiles.empty":
+    "Файлы ключей не добавлены. Воркеры используют уже имеющиеся ключи.",
   "optical.keyFiles.added": "Добавлен {{date}}",
   "optical.keyFiles.heldBy": "Есть у воркеров: {{count}}",
   "optical.keyFiles.addedStatus": "Файл ключей добавлен.",
   "optical.keyFiles.removedStatus": "Файл ключей удалён.",
   "optical.keyFiles.uploading": "Загрузка файла ключей… {{percent}}%",
-  "optical.workers.startedWithout": "Этот воркер запущен без чтения дисков, поэтому здесь его нельзя включить.",
+  "optical.workers.startedWithout":
+    "Этот воркер запущен без чтения дисков, поэтому здесь его нельзя включить.",
   "optical.workers.readDiscs": "Читать диски",
+  "optical.refusal.selectionLocked":
+    "Выбранный заголовок уже копируется или находится в библиотеке, поэтому выбор больше нельзя изменить.",
+  "optical.refusal.selectionInvalid":
+    "Эти заголовки нельзя импортировать вместе. Выберите заголовки этого диска, каждый по одному разу.",
+  "optical.refusal.episodesRequired":
+    "Назначьте каждому выбранному заголовку его эпизоды или исключите его.",
+  "optical.refusal.episodeChosenTwice":
+    "У этого заголовка есть эпизод, который есть и у другого заголовка. Назначьте каждый эпизод одному заголовку.",
+  "optical.refusal.episodeNotInTitle":
+    "Эпизод этого заголовка не входит в эпизоды сериала. Выберите его эпизоды заново.",
+  "optical.refusal.episodeSeasonsMixed":
+    "Эпизоды этого заголовка относятся к разным сезонам. Один заголовок содержит эпизоды одного сезона.",
+  "optical.refusal.titlePlayAll":
+    "Этот заголовок воспроизводит остальные выбранные заголовки один за другим. Исключите его.",
+  "optical.refusal.titleDuplicate":
+    "Этот заголовок воспроизводит то же, что и другой выбранный заголовок. Выберите один из них.",
+  "optical.refusal.titleDeleted":
+    "Тайтл в библиотеке был удалён до того, как этот заголовок был размещён.",
+  "optical.refusal.importCancelled":
+    "Импорт был отменён до того, как этот заголовок был размещён.",
+  "optical.refusal.titleNotRetryable":
+    "Ни один заголовок не завершился без своего файла, поэтому повторять нечего.",
+  "optical.refusal.noTranscodePolicy":
+    "У профиля качества этого названия нет политики перекодирования, поэтому ни один заголовок диска нельзя скопировать.",
+  "optical.refusal.readerUnsuited":
+    "Этот считыватель не может прочитать этот диск. MakeMKV не читает DVD.",
+  "optical.workers.title": "Чтение дисков",
+  "optical.workers.help":
+    "Читает ли Scryer диски на каждом воркере и какие считыватели есть у каждого воркера.",
+  "optical.workers.empty": "Ни один подключённый воркер не читает диски.",
+  "optical.workers.unnamed": "Воркер без имени",
+  "optical.workers.builtIn": "Встроенный",
+  "optical.title.pending": "Ожидает",
+  "optical.title.running": "Копируется",
+  "optical.title.placed": "В библиотеке",
+  "optical.title.held": "Задержан",
+  "optical.title.failed": "Ошибка",
+  "optical.title.cancelled": "Отменён",
+  "optical.import.chosenTitles": "Выбранные заголовки",
+  "optical.import.titlesPlaced": "{{placed}} из {{total}} в библиотеке",
+  "optical.import.confirm": "Подтвердить выбор",
+  "optical.import.retry": "Повторить",
+  "optical.import.retryAll": "Повторить все",
+  "optical.import.unlistedTitle":
+    "Заголовок, которого больше нет в списке диска",
+  "optical.refusal.driveReadError":
+    "Часть диска не удалось прочитать. Причиной может быть диск (царапина, пятно или пыль) или сам привод. Аккуратно протрите диск от центра к краю и прочитайте его снова. Если чтение опять остановится, попробуйте другой привод.",
+  "optical.refusal.readHashMismatch":
+    "Часть прочитанного не совпала с контрольными суммами диска. Повторное чтение обычно это исправляет.",
+  "optical.refusal.readerAuthRefused":
+    "Привод не позволил считывателю разблокировать этот диск. Прочитайте его ещё раз или выберите ниже другой считыватель.",
+  "optical.read.stoppedTitle": "Чтение остановилось до конца",
+  "optical.read.stoppedUnknown":
+    "Чтение остановилось по причине, которую Scryer не смог определить.",
+  "optical.read.nothingLost":
+    "Ничего не потеряно: диск и ваш выбор остаются как есть, а чтение можно начать заново.",
+  "optical.read.triedHeading": "Опробованные считыватели",
+  "optical.read.triedFinished": "Готово",
+  "optical.read.triedSame": "Остановлено по причине, указанной выше",
+  "optical.read.readerLabel": "Считыватель для следующего чтения",
+  "optical.read.readerAutomatic": "Автоматически",
+  "optical.read.readerAutomaticHelp":
+    "Сначала FreeMKV, затем MakeMKV для Blu-ray, если автоматическое переключение включено.",
+  "optical.read.readerAlone":
+    "Используется только этот считыватель, без переключения.",
+  "optical.read.again": "Прочитать ещё раз",
+  "optical.read.hashesUnverified":
+    "Контрольные суммы диска не удалось проверить при этом чтении, поэтому его файлы прочитаны без этой проверки.",
+  "optical.mapping.intro":
+    "Назначьте каждому заголовку диска, который хотите импортировать, его эпизоды. Нажмите кнопку в меню диска, чтобы увидеть, какой заголовок она воспроизводит. Заголовки без эпизода не импортируются.",
+  "optical.mapping.season": "Сезон",
+  "optical.mapping.allSeasons": "Все сезоны",
+  "optical.import.cancelDescription":
+    "Чтение остановится, а уже прочитанная копия диска будет удалена. Тайтлы, которые уже помещены в библиотеку, останутся на месте.",
+  "optical.import.keepImport": "Оставить импорт",
+  "optical.film.inspectingNoTitle":
+    "Выберите тайтл в библиотеке, к которому относится этот диск, а затем «Прочитать диск». Чтение начнётся, как только Scryer осмотрит диск.",
+  "optical.mapping.confirmed": "Эти эпизоды подтверждены для тайтлов диска.",
+  "optical.mapping.change": "Изменить",
+  "optical.mapping.notImported": "Не импортируется",
 };
 
 export default ru;

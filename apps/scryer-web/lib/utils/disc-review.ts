@@ -173,6 +173,22 @@ type Translate = (
   values?: Record<string, string | number>,
 ) => string;
 
+/** A disc title's name without its duration, for a list that shows that apart. */
+export function discFolderTitleName(
+  title: ManualDiscFolderTitle,
+  folder: ManualDiscFolder,
+  t: Translate,
+): string {
+  return [
+    t("mediaFile.discTitleIdentity", { id: title.id }),
+    title.id === folder.automaticTitleId
+      ? t("mediaInfo.discFolderAutomatic")
+      : null,
+  ]
+    .filter((part): part is string => part != null)
+    .join(" · ");
+}
+
 /**
  * Codec names are product names, written as the rest of the app writes them;
  * they read the same in every locale.

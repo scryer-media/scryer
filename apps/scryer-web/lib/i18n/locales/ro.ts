@@ -666,25 +666,35 @@ const ro: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "Proprietarul cheii API nu mai există.",
   "error.reason.API_KEY_VALUE_INVALID": "Cheie API nevalidă.",
-  "error.reason.API_KEY_PERMISSION_NOT_HELD": "O cheie API poate primi doar permisiuni pe care le ai.",
-  "error.reason.API_KEY_PERMISSION_NOT_OFFERED": "O cheie API nu poate gestiona utilizatori sau permisiuni.",
-  "error.reason.API_KEY_LIBRARY_NOT_FOUND": "O bibliotecă aleasă pentru această cheie API nu există.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "O cheie API poate primi doar permisiuni pe care le ai.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "O cheie API nu poate gestiona utilizatori sau permisiuni.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "O bibliotecă aleasă pentru această cheie API nu există.",
   "error.reason.API_KEY_NOT_FOUND": "Nu ai nicio cheie API activă cu acest ID.",
-  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS": "Această cheie API nu a primit permisiunea pentru asta.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "Această cheie API nu a primit permisiunea pentru asta.",
   "apiKeys.permissions.selectEverything": "Selectează tot ce se poate",
-  "apiKeys.permissions.description": "O cheie poate face doar ce i se acordă aici și ce poți face tu însuți. O cheie nu poate gestiona niciodată utilizatori sau permisiuni.",
+  "apiKeys.permissions.description":
+    "O cheie poate face doar ce i se acordă aici și ce poți face tu însuți. O cheie nu poate gestiona niciodată utilizatori sau permisiuni.",
   "apiKeys.permissions.mcpAccess": "Permite MCP",
-  "apiKeys.permissions.mcpAccessDescription": "Permite asistenților AI să folosească această cheie prin endpointul MCP al Scryer.",
-  "apiKeys.permissions.chooseSome": "Alege cel puțin o permisiune pentru această cheie API.",
-  "apiKeys.permissions.unableToSave": "Accesul acestei chei API nu a putut fi salvat.",
+  "apiKeys.permissions.mcpAccessDescription":
+    "Permite asistenților AI să folosească această cheie prin endpointul MCP al Scryer.",
+  "apiKeys.permissions.chooseSome":
+    "Alege cel puțin o permisiune pentru această cheie API.",
+  "apiKeys.permissions.unableToSave":
+    "Accesul acestei chei API nu a putut fi salvat.",
   "apiKeys.permissions.fullAccess": "Acces complet",
   "apiKeys.permissions.limited": "Limitată",
   "apiKeys.permissions.mcp": "MCP",
   "apiKeys.permissions.editAccess": "Editează accesul",
   "apiKeys.permissions.editTitle": "Accesul cheii API",
   "apiKeys.permissions.editDescription": "Alege ce poate face „{{label}}”.",
-  "apiKeys.permissions.limitKey": "Limitează această cheie la permisiunile alese",
-  "apiKeys.permissions.limitKeyDescription": "O cheie limitată nu mai poate primi acces complet.",
+  "apiKeys.permissions.limitKey":
+    "Limitează această cheie la permisiunile alese",
+  "apiKeys.permissions.limitKeyDescription":
+    "O cheie limitată nu mai poate primi acces complet.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "Notificarea de actualizare a aplicației nu este disponibilă.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -16897,33 +16907,46 @@ const ro: LocaleDictionary = {
   "titleArtwork.refusal.fetchFailed":
     "Imaginea nu a putut fi descărcată acum. Nu s-a schimbat nimic; încearcă din nou în curând.",
   "wanted.tabSubtitles": "Subtitrări",
-  "subtitleMissing.noItems": "Niciunui fișier monitorizat nu îi lipsește o subtitrare dorită.",
-  "subtitleMissing.loadFailed": "Fișierele fără subtitrări nu au putut fi încărcate.",
+  "subtitleMissing.noItems":
+    "Niciunui fișier monitorizat nu îi lipsește o subtitrare dorită.",
+  "subtitleMissing.loadFailed":
+    "Fișierele fără subtitrări nu au putut fi încărcate.",
   "subtitleMissing.totalCount": "Fișiere fără subtitrări: {{count}}",
   "subtitleMissing.searchSelected": "Caută selecția ({{count}})",
   "subtitleMissing.searchAll": "Caută tot",
-  "subtitleMissing.searchAllHint": "Caută în fundal primele 1000 de fișiere din această listă.",
-  "subtitleMissing.selectPage": "Selectează toate fișierele de pe această pagină",
+  "subtitleMissing.searchAllHint":
+    "Caută în fundal primele 1000 de fișiere din această listă.",
+  "subtitleMissing.selectPage":
+    "Selectează toate fișierele de pe această pagină",
   "subtitleMissing.selectFile": "Selectează {{name}}",
   "subtitleMissing.columnFile": "Fișier",
   "subtitleMissing.columnMissing": "Limbi lipsă",
   "subtitleMissing.stateSearchDue": "Căutare programată",
-  "subtitleMissing.stateNothingFound": "Nimic găsit încă; se caută din nou {{time}}",
-  "subtitleMissing.selectionInvalid": "Selectează între unul și 1000 de fișiere din această listă.",
+  "subtitleMissing.stateNothingFound":
+    "Nimic găsit încă; se caută din nou {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "Selectează între unul și 1000 de fișiere din această listă.",
   "subtitleMissing.alreadyRunning": "O căutare de subtitrări rulează deja.",
   "subtitle.titleProfileHeading": "Profil de subtitrări",
-  "subtitle.titleProfileHelp": "Limbile de subtitrare căutate pentru acest titlu.",
+  "subtitle.titleProfileHelp":
+    "Limbile de subtitrare căutate pentru acest titlu.",
   "subtitle.titleProfileFromLibrary": "Profilul bibliotecii",
   "subtitle.titleProfileFromLibraryNamed": "Profilul bibliotecii ({{name}})",
-  "subtitle.titleProfileSaveFailed": "Profilul de subtitrări nu a putut fi schimbat.",
-  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Această listă nu mai este actuală. Reîncarc-o.",
-  "settings.sub.upgradeEnabled": "Îmbunătățește subtitrările fără potrivire completă",
-  "settings.sub.upgradeEnabledHelp": "La fiecare 12 ore caută din nou o subtitrare mai bună pentru cele alese de Scryer fără potrivire completă și o înlocuiește doar cu una clar mai bună. Fișierul vechi merge în coșul de reciclare; cu coșul dezactivat nu se înlocuiește nimic. Subtitrările alese, importate sau editate de tine nu sunt atinse niciodată.",
+  "subtitle.titleProfileSaveFailed":
+    "Profilul de subtitrări nu a putut fi schimbat.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "Această listă nu mai este actuală. Reîncarc-o.",
+  "settings.sub.upgradeEnabled":
+    "Îmbunătățește subtitrările fără potrivire completă",
+  "settings.sub.upgradeEnabledHelp":
+    "La fiecare 12 ore caută din nou o subtitrare mai bună pentru cele alese de Scryer fără potrivire completă și o înlocuiește doar cu una clar mai bună. Fișierul vechi merge în coșul de reciclare; cu coșul dezactivat nu se înlocuiește nimic. Subtitrările alese, importate sau editate de tine nu sunt atinse niciodată.",
   "settings.sub.upgradeWindowDays": "Caută îmbunătățiri timp de (zile)",
   "settings.recycleBinReasonSubtitleUpgrade": "Îmbunătățire subtitrare",
-  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Perioada de îmbunătățire a subtitrărilor trebuie să fie între 1 și 30 de zile.",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "Perioada de îmbunătățire a subtitrărilor trebuie să fie între 1 și 30 de zile.",
   "subtitle.tools.upload": "Încarcă subtitrarea",
-  "subtitle.tools.uploadHint": "Subtitrarea este salvată lângă videoclip cu numele de subtitrare al Scryer. O subtitrare existentă nu este înlocuită niciodată.",
+  "subtitle.tools.uploadHint":
+    "Subtitrarea este salvată lângă videoclip cu numele de subtitrare al Scryer. O subtitrare existentă nu este înlocuită niciodată.",
   "subtitle.tools.file": "Fișier de subtitrare",
   "subtitle.tools.language": "Cod de limbă",
   "subtitle.tools.uploaded": "Subtitrare încărcată.",
@@ -16932,7 +16955,8 @@ const ro: LocaleDictionary = {
   "subtitle.tools.shift": "Decalare",
   "subtitle.tools.resync": "Resincronizare",
   "subtitle.tools.offsetMs": "Decalaj în milisecunde",
-  "subtitle.tools.previewOnly": "Doar previzualizare. Fișierul de pe disc nu este modificat.",
+  "subtitle.tools.previewOnly":
+    "Doar previzualizare. Fișierul de pe disc nu este modificat.",
   "subtitle.tools.runPreview": "Previzualizare",
   "subtitle.tools.truncated": "Se afișează doar începutul subtitrării.",
   "subtitle.tools.shiftedCues": "Replici decalate: {{count}}",
@@ -16943,26 +16967,38 @@ const ro: LocaleDictionary = {
   "subtitle.tools.embeddedTrack": "Pistă încorporată {{number}}",
   "subtitle.tools.aligned": "Aliniată cu un decalaj de {{offset}} ms.",
   "subtitle.tools.skip.alreadyInSync": "Subtitrarea este deja sincronizată.",
-  "subtitle.tools.skip.offsetTooLarge": "Decalajul găsit depășește maximul permis.",
+  "subtitle.tools.skip.offsetTooLarge":
+    "Decalajul găsit depășește maximul permis.",
   "subtitle.tools.skip.audioUnreadable": "Pista audio nu a putut fi citită.",
-  "subtitle.tools.skip.formatUnsupported": "Motorul de sincronizare nu poate citi acest format de subtitrare.",
-  "subtitle.tools.skip.pluginMissing": "Pluginul de sincronizare a subtitrărilor nu este instalat sau este prea vechi.",
+  "subtitle.tools.skip.formatUnsupported":
+    "Motorul de sincronizare nu poate citi acest format de subtitrare.",
+  "subtitle.tools.skip.pluginMissing":
+    "Pluginul de sincronizare a subtitrărilor nu este instalat sau este prea vechi.",
   "subtitle.tools.skip.noMatch": "Nu s-a găsit o aliniere sigură.",
   "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "Subtitrarea nu a fost găsită.",
   "error.reason.SUBTITLES_UPLOAD_EMPTY": "Fișierul încărcat este gol.",
-  "error.reason.SUBTITLES_UPLOAD_UNREADABLE": "Fișierul încărcat nu a putut fi citit.",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "Fișierul încărcat nu a putut fi citit.",
   "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "Subtitrarea depășește 8 MiB.",
-  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED": "Încarcă o subtitrare SRT, ASS, SSA sau WebVTT.",
-  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN": "Pentru acest fișier există deja o subtitrare cu această limbă și aceste marcaje.",
-  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED": "Doar subtitrările SRT, WebVTT, ASS și SSA pot fi decalate.",
-  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE": "Decalarea poate fi de cel mult zece ore în oricare direcție.",
-  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID": "Această referință nu poate fi folosită pentru această subtitrare.",
-  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID": "Alege o pistă audio care are o limbă.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "Încarcă o subtitrare SRT, ASS, SSA sau WebVTT.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "Pentru acest fișier există deja o subtitrare cu această limbă și aceste marcaje.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "Doar subtitrările SRT, WebVTT, ASS și SSA pot fi decalate.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "Decalarea poate fi de cel mult zece ore în oricare direcție.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "Această referință nu poate fi folosită pentru această subtitrare.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "Alege o pistă audio care are o limbă.",
   "settings.sub.cleanDownloaded": "Curăță subtitrările descărcate",
-  "settings.sub.cleanDownloadedHelp": "Trece o subtitrare SRT descărcată prin regulile unui plugin de curățare instalat pentru limba ei înainte de salvare. Subtitrările care sunt deja pe disc nu se modifică.",
+  "settings.sub.cleanDownloadedHelp":
+    "Trece o subtitrare SRT descărcată prin regulile unui plugin de curățare instalat pentru limba ei înainte de salvare. Subtitrările care sunt deja pe disc nu se modifică.",
   "subtitle.generated": "Generată",
   "subtitle.generate.title": "Creează subtitrări din subtitrări imagine",
-  "subtitle.generate.hint": "Citește o subtitrare PGS sau VobSub și salvează textul recunoscut lângă videoclip. Un fișier existent nu este înlocuit niciodată.",
+  "subtitle.generate.hint":
+    "Citește o subtitrare PGS sau VobSub și salvează textul recunoscut lângă videoclip. Un fișier existent nu este înlocuit niciodată.",
   "subtitle.generate.none": "Acest fișier nu are subtitrări imagine.",
   "subtitle.generate.source": "Subtitrare imagine",
   "subtitle.generate.start": "Pornește",
@@ -16971,32 +17007,57 @@ const ro: LocaleDictionary = {
   "subtitle.generate.kindEmbedded": "Pistă",
   "subtitle.generate.kindSup": "Fișier SUP",
   "subtitle.generate.kindIdxSub": "Fișier IDX/SUB",
-  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID": "Această subtitrare imagine nu este disponibilă pentru acest fișier.",
-  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED": "Această pistă de subtitrări imagine este stocată într-un mod care nu poate fi citit.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE": "Subtitrarea imagine nu a putut fi citită.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY": "Subtitrarea imagine nu conține text de recunoscut.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE": "Subtitrarea imagine este prea mare pentru a fi procesată.",
-  "error.reason.SUBTITLES_GENERATE_READ_LIMIT": "Citirea acestei piste necesită o parte mai mare din videoclip decât este permis.",
-  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE": "Niciun plugin instalat nu poate crea subtitrări în această limbă din această subtitrare imagine.",
-  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING": "Se creează deja subtitrări pentru acest fișier.",
-  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN": "Pentru acest fișier există deja o subtitrare cu această limbă și aceste marcaje.",
-  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED": "Subtitrarea generată nu a putut fi înregistrată.",
-  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED": "Alege limba subtitrării.",
-  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE": "Datele de recunoaștere ale pluginului nu au putut fi descărcate.",
-  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID": "Descriptorul pluginului declară resurse nevalide.",
-  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Instalează pluginul de sincronizare a subtitrărilor pentru a resincroniza subtitrările.",
-  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Pista încorporată depășește partea din videoclip citită la resincronizare. Alege în schimb o pistă audio sau o subtitrare externă.",
-  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Subtitrarea nu a putut fi salvată. Încearcă din nou.",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "Această subtitrare imagine nu este disponibilă pentru acest fișier.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "Această pistă de subtitrări imagine este stocată într-un mod care nu poate fi citit.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "Subtitrarea imagine nu a putut fi citită.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "Subtitrarea imagine nu conține text de recunoscut.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "Subtitrarea imagine este prea mare pentru a fi procesată.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "Citirea acestei piste necesită o parte mai mare din videoclip decât este permis.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "Niciun plugin instalat nu poate crea subtitrări în această limbă din această subtitrare imagine.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "Se creează deja subtitrări pentru acest fișier.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "Pentru acest fișier există deja o subtitrare cu această limbă și aceste marcaje.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "Subtitrarea generată nu a putut fi înregistrată.",
+  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED":
+    "Alege limba subtitrării.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "Datele de recunoaștere ale pluginului nu au putut fi descărcate.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "Descriptorul pluginului declară resurse nevalide.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "Instalează pluginul de sincronizare a subtitrărilor pentru a resincroniza subtitrările.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "Pista încorporată depășește partea din videoclip citită la resincronizare. Alege în schimb o pistă audio sau o subtitrare externă.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "Subtitrarea nu a putut fi salvată. Încearcă din nou.",
   "subtitle.tools.apply": "Aplică",
-  "subtitle.tools.applyConfirm": "Fișierul de subtitrare actual merge în coșul de reciclare, iar această versiune îi ia locul sub același nume.",
-  "subtitle.tools.applied": "Subtitrare modificată. Fișierul vechi este în coșul de reciclare.",
-  "settings.recycleBinReasonSubtitleAdjusted": "Decalare sau resincronizare a subtitrării",
-  "error.reason.SUBTITLES_APPLY_BUSY": "O altă activitate de subtitrare lucrează la acest fișier. Încearcă din nou în curând.",
-  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Coșul de reciclare este oprit sau nu poate primi fișiere, deci subtitrarea veche nu poate fi păstrată. Nu s-a schimbat nimic.",
-  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Fișierul de subtitrare s-a schimbat în timpul aplicării. Nu s-a înlocuit nimic; generează din nou previzualizarea.",
-  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Subtitrarea ar rămâne exact la fel.",
-  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Motorul de sincronizare nu a găsit o nouă temporizare, deci nu este nimic de aplicat.",
-  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Rezultatul nu mai este cel din previzualizare. Previzualizează din nou înainte de a aplica.",
+  "subtitle.tools.applyConfirm":
+    "Fișierul de subtitrare actual merge în coșul de reciclare, iar această versiune îi ia locul sub același nume.",
+  "subtitle.tools.applied":
+    "Subtitrare modificată. Fișierul vechi este în coșul de reciclare.",
+  "settings.recycleBinReasonSubtitleAdjusted":
+    "Decalare sau resincronizare a subtitrării",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "O altă activitate de subtitrare lucrează la acest fișier. Încearcă din nou în curând.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "Coșul de reciclare este oprit sau nu poate primi fișiere, deci subtitrarea veche nu poate fi păstrată. Nu s-a schimbat nimic.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "Fișierul de subtitrare s-a schimbat în timpul aplicării. Nu s-a înlocuit nimic; generează din nou previzualizarea.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED":
+    "Subtitrarea ar rămâne exact la fel.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "Motorul de sincronizare nu a găsit o nouă temporizare, deci nu este nimic de aplicat.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "Rezultatul nu mai este cel din previzualizare. Previzualizează din nou înainte de a aplica.",
   "settings.groups.title": "Grupuri",
   "settings.groups.description":
     "Un grup le oferă membrilor săi permisiuni pe lângă cele ale propriului cont. Un grup doar adaugă acces.",
@@ -17061,33 +17122,45 @@ const ro: LocaleDictionary = {
   "sso.clientSecret": "Secret client",
   "sso.clientSecretKept": "Salvat. Lasă gol pentru a-l păstra.",
   "sso.requiredGroup": "Grupul obligatoriu la furnizor",
-  "sso.requiredGroupHint": "Dacă este gol, oricine de la furnizor se poate conecta.",
+  "sso.requiredGroupHint":
+    "Dacă este gol, oricine de la furnizor se poate conecta.",
   "sso.callbackUrl": "URL de redirecționare pentru furnizor",
-  "sso.callbackUrlMissing": "Setează mai întâi URL-ul public în Setări → General.",
+  "sso.callbackUrlMissing":
+    "Setează mai întâi URL-ul public în Setări → General.",
   "sso.addNewUsers": "Creează un cont la prima conectare a unei persoane",
   "sso.startingGroups": "Grupuri pentru conturile noi",
   "sso.requireSecondFactor": "Solicită și al doilea factor Scryer",
   "sso.caCertificate": "Certificatul CA al furnizorului (PEM, opțional)",
-  "sso.backChannelNote": "Setează URL-ul de deconectare back-channel al furnizorului la /auth/oidc/backchannel-logout, astfel încât deconectarea acolo să încheie și sesiunile Scryer. Cheile API nu sunt afectate.",
+  "sso.backChannelNote":
+    "Setează URL-ul de deconectare back-channel al furnizorului la /auth/oidc/backchannel-logout, astfel încât deconectarea acolo să încheie și sesiunile Scryer. Cheile API nu sunt afectate.",
   "sso.test": "Testează",
-  "sso.testPassed": "Documentul de descoperire și cheile furnizorului au fost încărcate.",
+  "sso.testPassed":
+    "Documentul de descoperire și cheile furnizorului au fost încărcate.",
   "sso.testFailed": "Furnizorul nu a putut fi verificat.",
   "sso.saved": "Autentificarea unică a fost salvată.",
   "sso.delete": "Elimină furnizorul",
-  "sso.deleteConfirm": "Elimini furnizorul de autentificare unică? Cei care se conectează doar prin el vor avea nevoie de altă metodă de conectare.",
-  "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Confirmă mai bine cu aplicația de autentificare sau cu cheia de acces.",
-  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Finalizează conectarea în browserul în care ai început-o.",
+  "sso.deleteConfirm":
+    "Elimini furnizorul de autentificare unică? Cei care se conectează doar prin el vor avea nevoie de altă metodă de conectare.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "Confirmă mai bine cu aplicația de autentificare sau cu cheia de acces.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "Finalizează conectarea în browserul în care ai început-o.",
   "sso.issuerChangeTitle": "Schimbi emitentul?",
-  "sso.issuerChangeConfirm": "Un emitent nou înseamnă alte persoane. Toate legăturile de autentificare unică și toate apartenențele la grupuri date de furnizor sunt eliminate.",
-  "sso.linkedAccountCount": "Persoane care pierd autentificarea unică: {{count}}",
+  "sso.issuerChangeConfirm":
+    "Un emitent nou înseamnă alte persoane. Toate legăturile de autentificare unică și toate apartenențele la grupuri date de furnizor sunt eliminate.",
+  "sso.linkedAccountCount":
+    "Persoane care pierd autentificarea unică: {{count}}",
   "sso.mappings": "Asocieri de grupuri",
-  "sso.mappingsHint": "Fiecare grup al furnizorului acordă un grup Scryer. Asocierile noi se aplică la următoarea conectare a fiecărei persoane. Eliminarea unei asocieri retrage doar accesul acordat de ea; accesul acordat manual nu se schimbă niciodată.",
+  "sso.mappingsHint":
+    "Fiecare grup al furnizorului acordă un grup Scryer. Asocierile noi se aplică la următoarea conectare a fiecărei persoane. Eliminarea unei asocieri retrage doar accesul acordat de ea; accesul acordat manual nu se schimbă niciodată.",
   "sso.mappingProviderGroup": "Grupul furnizorului",
   "sso.mappingGroup": "Grup Scryer",
   "sso.signInWith": "Conectează-te cu {{name}}",
-  "sso.signInFailed": "Autentificarea unică nu s-a finalizat. Încearcă din nou.",
+  "sso.signInFailed":
+    "Autentificarea unică nu s-a finalizat. Încearcă din nou.",
   "sso.claimTitle": "Leagă-ți contul",
-  "sso.claimDescription": "Conectează-te cu {{name}} pentru a-l lega de contul tău Scryer existent. Acest link funcționează o singură dată.",
+  "sso.claimDescription":
+    "Conectează-te cu {{name}} pentru a-l lega de contul tău Scryer existent. Acest link funcționează o singură dată.",
   "sso.confirmWith": "Confirmă cu {{name}}",
   "sso.linkWith": "Leagă {{name}}",
   "sso.linkFailed": "Legarea nu a putut începe.",
@@ -17095,44 +17168,69 @@ const ro: LocaleDictionary = {
   "sso.claimLinkCreate": "Creează link de autentificare unică",
   "sso.claimLinkFailed": "Linkul nu a putut fi creat.",
   "sso.claimLinkCopied": "Link copiat.",
-  "sso.claimLinkHint": "Trimite acest link de unică folosință persoanei. Următoarea sa autentificare unică va fi legată de acest cont.",
-  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Autentificarea unică nu este configurată.",
-  "error.reason.OIDC_PUBLIC_URL_REQUIRED": "Autentificarea unică are nevoie de URL-ul public. Setează-l în Setări → General.",
-  "error.reason.OIDC_DISPLAY_NAME_INVALID": "Introdu un nume de furnizor de cel mult 100 de caractere.",
+  "sso.claimLinkHint":
+    "Trimite acest link de unică folosință persoanei. Următoarea sa autentificare unică va fi legată de acest cont.",
+  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
+    "Autentificarea unică nu este configurată.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "Autentificarea unică are nevoie de URL-ul public. Setează-l în Setări → General.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "Introdu un nume de furnizor de cel mult 100 de caractere.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Introdu secretul clientului.",
-  "error.reason.OIDC_REQUIRED_GROUP_INVALID": "Numele grupului obligatoriu nu este valid.",
-  "error.reason.OIDC_GROUP_MAPPING_INVALID": "Această asociere de grup nu este validă.",
-  "error.reason.OIDC_SIGN_IN_EXPIRED": "Conectarea a durat prea mult sau a fost pornită în alt browser. Încearcă din nou.",
-  "error.reason.OIDC_SIGN_IN_BUSY": "Sunt prea multe conectări în curs. Încearcă din nou în curând.",
+  "error.reason.OIDC_REQUIRED_GROUP_INVALID":
+    "Numele grupului obligatoriu nu este valid.",
+  "error.reason.OIDC_GROUP_MAPPING_INVALID":
+    "Această asociere de grup nu este validă.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "Conectarea a durat prea mult sau a fost pornită în alt browser. Încearcă din nou.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "Sunt prea multe conectări în curs. Încearcă din nou în curând.",
   "error.reason.OIDC_RETURN_PATH_INVALID": "Pagina de revenire nu este validă.",
-  "error.reason.OIDC_ACCOUNT_NOT_LINKED": "Niciun cont Scryer nu este legat de această conectare. Cere un link unui administrator.",
-  "error.reason.OIDC_ACCOUNT_DISABLED": "Acest cont Scryer nu se poate conecta.",
-  "error.reason.OIDC_REQUIRED_GROUP_MISSING": "Contul tău de la furnizor nu este în grupul care are voie să se conecteze la Scryer.",
-  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY": "Contul tău de la furnizor este în prea multe grupuri pentru ca Scryer să le poată citi.",
-  "error.reason.OIDC_CLAIM_LINK_INVALID": "Acest link a expirat sau a fost deja folosit. Cere unul nou.",
-  "error.reason.OIDC_IDENTITY_ALREADY_LINKED": "Acest cont al furnizorului este deja legat de alt cont Scryer.",
-  "error.reason.OIDC_USER_ALREADY_LINKED": "Acest cont Scryer este deja legat de un cont al furnizorului.",
-  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH": "Confirmă cu contul furnizorului legat de acest cont Scryer.",
-  "error.reason.OIDC_AUTH_TIME_REQUIRED": "Furnizorul nu a precizat când te-ai conectat, așa că nu te poate confirma.",
-  "error.reason.OIDC_CODE_INVALID": "Această conectare a expirat. Conectează-te din nou.",
-  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP": "Leagă un cont al furnizorului în profilul tău înainte de a confirma cu el.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "Niciun cont Scryer nu este legat de această conectare. Cere un link unui administrator.",
+  "error.reason.OIDC_ACCOUNT_DISABLED":
+    "Acest cont Scryer nu se poate conecta.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "Contul tău de la furnizor nu este în grupul care are voie să se conecteze la Scryer.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "Contul tău de la furnizor este în prea multe grupuri pentru ca Scryer să le poată citi.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "Acest link a expirat sau a fost deja folosit. Cere unul nou.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "Acest cont al furnizorului este deja legat de alt cont Scryer.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "Acest cont Scryer este deja legat de un cont al furnizorului.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "Confirmă cu contul furnizorului legat de acest cont Scryer.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "Furnizorul nu a precizat când te-ai conectat, așa că nu te poate confirma.",
+  "error.reason.OIDC_CODE_INVALID":
+    "Această conectare a expirat. Conectează-te din nou.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "Leagă un cont al furnizorului în profilul tău înainte de a confirma cu el.",
   "transcoding.tab.optical": "Discuri optice",
   "activity.optical": "Discuri optice",
   "optical.settings.title": "Discuri optice",
-  "optical.settings.help": "Importă filme și episoade de pe discuri Blu-ray și DVD din unitatea unui lucrător de transcodare.",
-  "optical.settings.needsPermission": "Doar administratorii care gestionează setările de sistem pot modifica setările pentru discuri optice.",
+  "optical.settings.help":
+    "Importă filme și episoade de pe discuri Blu-ray și DVD din unitatea unui lucrător de transcodare.",
+  "optical.settings.needsPermission":
+    "Doar administratorii care gestionează setările de sistem pot modifica setările pentru discuri optice.",
   "optical.settings.saved": "Setările pentru discuri optice au fost salvate.",
   "optical.settings.enabled": "Importă de pe discuri optice",
-  "optical.settings.enabledHelp": "Cât timp este dezactivat, nu se afișează nicio unitate și niciun disc nu poate fi citit.",
+  "optical.settings.enabledHelp":
+    "Cât timp este dezactivat, nu se afișează nicio unitate și niciun disc nu poate fi citit.",
   "optical.settings.autoFallback": "Revino la MakeMKV",
-  "optical.settings.autoFallbackHelp": "Când FreeMKV nu poate citi un Blu-ray, un lucrător cu înregistrare MakeMKV încearcă singur MakeMKV.",
+  "optical.settings.autoFallbackHelp":
+    "Când FreeMKV nu poate citi un Blu-ray, un lucrător cu înregistrare MakeMKV încearcă singur MakeMKV.",
   "optical.settings.ejectAfterRead": "Scoate discul după citire",
-  "optical.settings.ejectAfterReadHelp": "Deschide sertarul după ce un disc a fost citit cu succes.",
+  "optical.settings.ejectAfterReadHelp":
+    "Deschide sertarul după ce un disc a fost citit cu succes.",
   "optical.workerDrives": "Unități optice",
   "optical.driveNumber": "Unitatea {{number}}",
   "optical.inspecting": "Se inspectează…",
   "optical.noDrives": "Nu este conectată nicio unitate optică.",
-  "optical.noDrivesHelp": "Unitățile apar aici după ce importul de pe discuri optice este activat și un lucrător cu o unitate se conectează.",
+  "optical.noDrivesHelp":
+    "Unitățile apar aici după ce importul de pe discuri optice este activat și un lucrător cu o unitate se conectează.",
   "optical.driveState.EMPTY": "Niciun disc",
   "optical.driveState.LOADING": "Se încarcă discul",
   "optical.driveState.READY": "Disc pregătit",
@@ -17145,45 +17243,71 @@ const ro: LocaleDictionary = {
   "optical.refusal.disabled": "Importul de pe discuri optice este dezactivat.",
   "optical.refusal.driveNotFound": "Unitatea respectivă nu mai este conectată.",
   "optical.refusal.driveBusy": "Unitatea este ocupată cu citirea unui disc.",
-  "optical.refusal.drivePermissionDenied": "Lucrătorul nu are acces la unitatea optică.",
-  "optical.refusal.discChanged": "Discul din unitate s-a schimbat. Inspectează-l din nou.",
+  "optical.refusal.drivePermissionDenied":
+    "Lucrătorul nu are acces la unitatea optică.",
+  "optical.refusal.discChanged":
+    "Discul din unitate s-a schimbat. Inspectează-l din nou.",
   "optical.refusal.discRemoved": "Unitatea este goală.",
   "optical.refusal.discUnreadable": "Discul nu poate fi citit.",
-  "optical.refusal.discFormatUnsupported": "Acest format de disc nu este acceptat.",
-  "optical.refusal.navigationTooLarge": "Fișierele de navigare ale discului sunt prea mari pentru a fi citite.",
-  "optical.refusal.readerUnavailable": "Pe lucrător nu este disponibil niciun cititor de discuri.",
-  "optical.refusal.readerKeysMissing": "FreeMKV are nevoie de un fișier de chei pentru a citi acest disc.",
-  "optical.refusal.readerRegistrationRequired": "MakeMKV are nevoie de o cheie de înregistrare pentru a citi acest disc.",
+  "optical.refusal.discFormatUnsupported":
+    "Acest format de disc nu este acceptat.",
+  "optical.refusal.navigationTooLarge":
+    "Fișierele de navigare ale discului sunt prea mari pentru a fi citite.",
+  "optical.refusal.readerUnavailable":
+    "Pe lucrător nu este disponibil niciun cititor de discuri.",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV are nevoie de un fișier de chei pentru a citi acest disc.",
+  "optical.refusal.readerRegistrationRequired":
+    "MakeMKV are nevoie de o cheie de înregistrare pentru a citi acest disc.",
   "optical.refusal.readerCannotOpen": "Cititorul nu a putut deschide discul.",
   "optical.refusal.readerFailed": "Cititorul s-a oprit cu o eroare.",
-  "optical.refusal.workerScratchInsufficient": "Lucrătorul nu are suficient spațiu liber pentru a citi discul.",
-  "optical.refusal.scratchInsufficient": "Scryer nu are suficient spațiu liber pentru a primi discul.",
+  "optical.refusal.workerScratchInsufficient":
+    "Lucrătorul nu are suficient spațiu liber pentru a citi discul.",
+  "optical.refusal.scratchInsufficient":
+    "Scryer nu are suficient spațiu liber pentru a primi discul.",
   "optical.refusal.workerDisconnected": "Lucrătorul s-a deconectat.",
-  "optical.refusal.readIncomplete": "Citirea s-a încheiat înainte ca discul să fie citit complet.",
-  "optical.refusal.uploadVerificationFailed": "Copia primită de la lucrător nu a trecut verificarea.",
-  "optical.refusal.selectionStale": "Titlurile discului s-au schimbat. Revizuiește din nou selecția.",
+  "optical.refusal.readIncomplete":
+    "Citirea s-a încheiat înainte ca discul să fie citit complet.",
+  "optical.refusal.uploadVerificationFailed":
+    "Copia primită de la lucrător nu a trecut verificarea.",
+  "optical.refusal.selectionStale":
+    "Titlurile discului s-au schimbat. Revizuiește din nou selecția.",
   "optical.refusal.selectionTooLarge": "Sunt selectate prea multe titluri.",
   "optical.refusal.copyExpired": "Copia acestui disc a expirat.",
-  "optical.refusal.previewUnavailable": "Nu este disponibilă nicio previzualizare pentru acest titlu.",
-  "optical.refusal.previewLimit": "Rulează prea multe previzualizări. Încearcă din nou în curând.",
-  "optical.refusal.settingInvalid": "O cale este prea lungă sau conține caractere de control.",
+  "optical.refusal.previewUnavailable":
+    "Niciun lucrător nu poate face previzualizări acum. Încearcă din nou în curând.",
+  "optical.refusal.previewLimit":
+    "Rulează prea multe previzualizări. Încearcă din nou în curând.",
+  "optical.refusal.settingInvalid":
+    "O cale este prea lungă sau conține caractere de control.",
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
-  "optical.refusal.navigationTimedOut": "Workerul nu a terminat la timp citirea fișierelor de navigare ale discului.",
+  "optical.refusal.navigationTimedOut":
+    "Workerul nu a terminat la timp citirea fișierelor de navigare ale discului.",
   "optical.refusal.importNotFound": "Acest import de pe disc nu mai există.",
-  "optical.refusal.importNotReady": "Discul nu a fost încă inspectat sau citirea lui a început deja.",
+  "optical.refusal.importNotReady":
+    "Discul nu a fost încă inspectat sau citirea lui a început deja.",
   "optical.refusal.importEnded": "Acest import de disc s-a încheiat deja.",
   "optical.refusal.cursorInvalid": "Lista s-a schimbat. Încărcați-o din nou.",
   "optical.refusal.ejectFailed": "Sertarul unității nu a putut fi deschis.",
-  "optical.refusal.workerDisabled": "Citirea discurilor este oprită pentru acest worker.",
-  "optical.refusal.keyFileNameInvalid": "Dați fișierului de chei un nume simplu de fișier.",
+  "optical.refusal.workerDisabled":
+    "Citirea discurilor este oprită pentru acest worker.",
+  "optical.refusal.keyFileNameInvalid":
+    "Dați fișierului de chei un nume simplu de fișier.",
   "optical.refusal.keyFileEmpty": "Fișierul de chei este gol.",
-  "optical.refusal.keyFileTooLarge": "Un fișier de chei poate avea cel mult 256 MiB.",
-  "optical.refusal.keyFileLimit": "Scryer păstrează cel mult 16 fișiere de chei. Eliminați mai întâi unul.",
+  "optical.refusal.keyFileTooLarge":
+    "Un fișier de chei poate avea cel mult 256 MiB.",
+  "optical.refusal.keyFileLimit":
+    "Scryer păstrează cel mult 16 fișiere de chei. Eliminați mai întâi unul.",
   "optical.refusal.keyFileNotFound": "Acel fișier de chei nu mai este păstrat.",
-  "optical.refusal.menuPictureNotFound": "Meniul discului nu are o astfel de imagine.",
-  "optical.refusal.previewNotFound": "Importul nu are o astfel de previzualizare.",
+  "optical.refusal.menuPictureNotFound":
+    "Meniul discului nu are o astfel de imagine.",
+  "optical.refusal.previewNotFound":
+    "Importul nu are o astfel de previzualizare.",
+  "optical.refusal.previewTimedOut":
+    "Previzualizarea nu a fost făcută la timp.",
+  "optical.refusal.menuTimedOut": "Meniul nu a putut fi desenat la timp.",
   "optical.drive.import": "Importă",
   "optical.drive.viewImport": "Vezi importul",
   "optical.drive.eject": "Scoate",
@@ -17194,23 +17318,36 @@ const ro: LocaleDictionary = {
   "optical.importView.title": "Import de disc",
   "optical.discImport.action": "Importă de pe disc",
   "optical.discImport.chooseDrive": "Alegeți unitatea în care se află discul.",
-  "optical.discImport.noReadyDrive": "Nicio unitate nu conține un disc gata de citit.",
+  "optical.discImport.noReadyDrive":
+    "Nicio unitate nu conține un disc gata de citit.",
   "optical.discImport.titleHeading": "Importă un disc",
-  "optical.discImport.chooseTitle": "Alegeți titlul din bibliotecă în care se importă acest disc.",
+  "optical.discImport.chooseTitle":
+    "Alegeți titlul din bibliotecă în care se importă acest disc.",
   "optical.discImport.titlePlaceholder": "Căutați în bibliotecă",
+  "optical.discImport.readDisc": "Citește discul",
   "optical.menu.pending": "Meniul discului apare după ce discul a fost citit.",
-  "optical.menu.java": "Meniul acestui disc este un meniu Java și nu poate fi citit. Ordinea de redare, cadrele capitolelor și clipurile rămân disponibile.",
+  "optical.menu.drawing": "Se desenează meniul discului…",
+  "optical.menu.restNotDrawn": "Restul meniului nu a putut fi desenat la timp.",
+  "optical.menu.language": "Limba meniului: {{language}}",
+  "optical.menu.java":
+    "Meniul acestui disc este un meniu Java și nu poate fi citit. Ordinea de redare, cadrele capitolelor și clipurile rămân disponibile.",
   "optical.menu.none": "Acest disc nu are meniu.",
-  "optical.menu.unreadable": "Meniul discului nu a putut fi citit. Ordinea de redare, cadrele capitolelor și clipurile rămân disponibile.",
+  "optical.menu.unreadable":
+    "Meniul discului nu a putut fi citit. Ordinea de redare, cadrele capitolelor și clipurile rămân disponibile.",
   "optical.menu.page": "Pagina {{number}} din {{count}}",
   "optical.menu.buttonLabel": "Butonul {{number}}: {{action}}",
   "optical.menu.opensPage": "Deschide pagina de meniu {{number}}",
   "optical.menu.heading": "Meniul discului",
-  "optical.menu.hint": "Alegeți un buton pentru a selecta titlul pe care îl redă. Butoanele care nu selectează nimic sunt afișate, dar nu fac nimic.",
+  "optical.menu.hint":
+    "Alegeți un buton pentru a selecta titlul pe care îl redă. Butoanele care nu selectează nimic sunt afișate, dar nu fac nimic.",
   "optical.menu.selectsTitle": "Selectează {{title}}",
-  "optical.menu.selectsTitleChapter": "Selectează {{title}} de la capitolul {{chapter}}",
-  "optical.menu.playAll": "Redă {{count}} titluri pe rând și nu selectează nimic",
-  "optical.menu.titleNotOffered": "Redă un titlu care nu este oferit pentru import",
+  "optical.menu.selectsTitleChapter":
+    "Selectează {{title}} de la capitolul {{chapter}}",
+  "optical.menu.playAll":
+    "Redă {{count}} titluri pe rând și nu selectează nimic",
+  "optical.menu.playAllAs": "Redă tot ca {{title}} și nu selectează nimic",
+  "optical.menu.titleNotOffered":
+    "Redă un titlu care nu este oferit pentru import",
   "optical.menu.selectsNothing": "Nu selectează nimic pe acest disc",
   "optical.preview.showFrames": "Afișează cadrele capitolelor",
   "optical.preview.show": "Previzualizare",
@@ -17218,6 +17355,10 @@ const ro: LocaleDictionary = {
   "optical.preview.waiting": "Se așteaptă un worker care face previzualizări…",
   "optical.preview.running": "Se face previzualizarea…",
   "optical.preview.failed": "Previzualizarea nu a putut fi făcută.",
+  "optical.preview.remake": "Fă-o din nou",
+  "optical.preview.gone": "Această previzualizare nu mai este păstrată.",
+  "optical.preview.readIncomplete":
+    "Această previzualizare nu a putut fi făcută: din copia discului lipsesc fișiere de care are nevoie.",
   "optical.preview.sheet": "Cadre, foaia {{number}}",
   "optical.status.inspecting": "Se inspectează",
   "optical.status.inspectionFailed": "Inspectarea a eșuat",
@@ -17252,28 +17393,112 @@ const ro: LocaleDictionary = {
   "optical.import.copyKeptUntil": "Copia este păstrată până la {{date}}",
   "optical.film.target": "Import în",
   "optical.film.qualityProfile": "Profil de calitate: {{profile}}",
-  "optical.film.readBanner": "Poți alege titlul cât timp discul încă se citește. Importul începe după ce citirea s-a terminat și alegerea ta este confirmată.",
+  "optical.film.readBanner":
+    "Poți alege titlul cât timp discul încă se citește. Importul începe după ce citirea s-a terminat și alegerea ta este confirmată.",
   "optical.film.readDone": "Discul a fost citit.",
-  "optical.film.chooseTitle": "Alege care titlu al acestui disc este filmul. Doar acel titlu este importat.",
+  "optical.film.chooseTitle":
+    "Alege care titlu al acestui disc este filmul. Doar acel titlu este importat.",
   "optical.mapping.discTitle": "Titlu de pe disc",
   "optical.mapping.episodes": "Episoade",
-  "optical.mapping.needsEpisode": "Necesită un episod",
   "optical.mapping.overlap": "Episodul este și pe alt titlu",
   "optical.mapping.chooseEpisodes": "Episoade pentru {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Alege episoadele",
   "optical.mapping.playClip": "Redă clipul",
   "optical.keyFiles.title": "Fișierele tale de chei",
-  "optical.keyFiles.help": "Opțional. Fișierele de chei adăugate sunt trimise fiecărui worker care citește discuri, pe lângă cele pe care workerul le are deja.",
-  "optical.keyFiles.never": "Scryer nu descarcă niciodată chei. Sunt trimise doar fișierele adăugate aici.",
+  "optical.keyFiles.help":
+    "Opțional. Fișierele de chei adăugate sunt trimise fiecărui worker care citește discuri, pe lângă cele pe care workerul le are deja.",
+  "optical.keyFiles.never":
+    "Scryer nu descarcă niciodată chei. Sunt trimise doar fișierele adăugate aici.",
   "optical.keyFiles.add": "Adaugă fișier de chei",
-  "optical.keyFiles.empty": "Niciun fișier de chei adăugat. Workerii folosesc cheile pe care le au deja.",
+  "optical.keyFiles.empty":
+    "Niciun fișier de chei adăugat. Workerii folosesc cheile pe care le au deja.",
   "optical.keyFiles.added": "Adăugat pe {{date}}",
   "optical.keyFiles.heldBy": "Deținut de workeri: {{count}}",
   "optical.keyFiles.addedStatus": "Fișierul de chei a fost adăugat.",
   "optical.keyFiles.removedStatus": "Fișierul de chei a fost eliminat.",
   "optical.keyFiles.uploading": "Se încarcă fișierul de chei… {{percent}}%",
-  "optical.workers.startedWithout": "Acest worker a fost pornit fără citirea discurilor, deci nu poate fi activat aici.",
+  "optical.workers.startedWithout":
+    "Acest worker a fost pornit fără citirea discurilor, deci nu poate fi activat aici.",
   "optical.workers.readDiscs": "Citește discuri",
+  "optical.refusal.selectionLocked":
+    "Un titlu ales este deja copiat sau se află în bibliotecă, deci alegerea nu se mai poate schimba.",
+  "optical.refusal.selectionInvalid":
+    "Aceste titluri nu pot fi importate împreună. Alegeți titluri pe care le are acest disc, fiecare o singură dată.",
+  "optical.refusal.episodesRequired":
+    "Atribuiți fiecărui titlu ales episoadele sale sau lăsați-l deoparte.",
+  "optical.refusal.episodeChosenTwice":
+    "Acest titlu are un episod pe care îl are și alt titlu. Atribuiți fiecare episod unui singur titlu.",
+  "optical.refusal.episodeNotInTitle":
+    "Un episod al acestui titlu nu este unul dintre episoadele serialului. Alegeți din nou episoadele sale.",
+  "optical.refusal.episodeSeasonsMixed":
+    "Episoadele acestui titlu sunt din sezoane diferite. Un titlu conține episoade dintr-un singur sezon.",
+  "optical.refusal.titlePlayAll":
+    "Acest titlu redă celelalte titluri alese unul după altul. Lăsați-l deoparte.",
+  "optical.refusal.titleDuplicate":
+    "Acest titlu redă același lucru ca alt titlu ales. Alegeți unul dintre ele.",
+  "optical.refusal.titleDeleted":
+    "Titlul din bibliotecă a fost șters înainte ca acest titlu să fie plasat.",
+  "optical.refusal.importCancelled":
+    "Importul a fost anulat înainte ca acest titlu să fie plasat.",
+  "optical.refusal.titleNotRetryable":
+    "Niciun titlu nu s-a încheiat fără fișierul său, deci nu este nimic de reîncercat.",
+  "optical.refusal.noTranscodePolicy":
+    "Profilul de calitate al titlului nu are o politică de transcodare, deci niciun titlu al discului nu poate fi copiat.",
+  "optical.refusal.readerUnsuited":
+    "Acest cititor nu poate citi acest disc. MakeMKV nu citește DVD-uri.",
+  "optical.workers.title": "Citirea discurilor",
+  "optical.workers.help":
+    "Dacă Scryer citește discuri pe fiecare worker și ce cititoare are fiecare worker.",
+  "optical.workers.empty": "Niciun worker conectat nu citește discuri.",
+  "optical.workers.unnamed": "Worker fără nume",
+  "optical.workers.builtIn": "Integrat",
+  "optical.title.pending": "În așteptare",
+  "optical.title.running": "Se copiază",
+  "optical.title.placed": "În bibliotecă",
+  "optical.title.held": "Reținut",
+  "optical.title.failed": "Eșuat",
+  "optical.title.cancelled": "Anulat",
+  "optical.import.chosenTitles": "Titluri alese",
+  "optical.import.titlesPlaced": "{{placed}} din {{total}} în bibliotecă",
+  "optical.import.confirm": "Confirmă alegerea",
+  "optical.import.retry": "Reîncearcă",
+  "optical.import.retryAll": "Reîncearcă toate",
+  "optical.import.unlistedTitle": "Un titlu pe care discul nu îl mai listează",
+  "optical.refusal.driveReadError":
+    "O parte a discului nu a putut fi citită. Cauza poate fi discul (o zgârietură, o pată sau praf) sau unitatea însăși. Curățați ușor discul de la centru spre margine și citiți-l din nou. Dacă se oprește din nou, încercați altă unitate.",
+  "optical.refusal.readHashMismatch":
+    "O parte din ce s-a citit nu corespunde sumelor de control ale discului. O nouă citire rezolvă de obicei problema.",
+  "optical.refusal.readerAuthRefused":
+    "Unitatea nu a permis cititorului să deblocheze acest disc. Citiți-l din nou sau alegeți mai jos alt cititor.",
+  "optical.read.stoppedTitle": "Citirea s-a oprit înainte de final",
+  "optical.read.stoppedUnknown":
+    "Citirea s-a oprit dintr-un motiv pe care Scryer nu l-a putut identifica.",
+  "optical.read.nothingLost":
+    "Nu s-a pierdut nimic: discul și alegerile dvs. rămân neschimbate, iar citirea poate porni din nou.",
+  "optical.read.triedHeading": "Cititoare încercate",
+  "optical.read.triedFinished": "Terminat",
+  "optical.read.triedSame": "Oprit din motivul de mai sus",
+  "optical.read.readerLabel": "Cititorul pentru următoarea citire",
+  "optical.read.readerAutomatic": "Automat",
+  "optical.read.readerAutomaticHelp":
+    "Întâi FreeMKV, apoi MakeMKV pentru un Blu-ray când comutarea automată este activă.",
+  "optical.read.readerAlone": "Se folosește doar acest cititor, fără comutare.",
+  "optical.read.again": "Citește din nou",
+  "optical.read.hashesUnverified":
+    "Sumele de control ale discului nu au putut fi verificate la această citire, deci fișierele au fost citite fără această verificare.",
+  "optical.mapping.intro":
+    "Atribuiți fiecărui titlu de pe disc pe care vreți să-l importați episoadele sale. Faceți clic pe un buton din meniul discului pentru a vedea ce titlu redă. Titlurile fără episod nu sunt importate.",
+  "optical.mapping.season": "Sezon",
+  "optical.mapping.allSeasons": "Toate sezoanele",
+  "optical.import.cancelDescription":
+    "Citirea se oprește, iar copia citită de pe disc până acum este eliminată. Titlurile deja plasate în biblioteca ta rămân unde sunt.",
+  "optical.import.keepImport": "Păstrează importul",
+  "optical.film.inspectingNoTitle":
+    "Alege titlul din bibliotecă de care aparține acest disc, apoi Citește discul. Citirea începe imediat ce Scryer a examinat discul.",
+  "optical.mapping.confirmed":
+    "Aceste episoade sunt confirmate pentru titlurile discului.",
+  "optical.mapping.change": "Modifică",
+  "optical.mapping.notImported": "Nu se importă",
 };
 
 export default ro;

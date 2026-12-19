@@ -59,6 +59,65 @@ export function clipStartMs(durationSeconds: number | null): number {
   return Math.floor(durationSeconds / 3) * 1000;
 }
 
+/**
+ * Preview ends that asking again cannot undo: the import was cancelled or
+ * removed, or its copy expired. Any other failed preview can be made again.
+ */
+const PREVIEW_ENDS_FOR_GOOD = new Set([
+  "OPTICAL_IMPORT_ENDED",
+  "OPTICAL_COPY_EXPIRED",
+]);
+
+/**
+ * Whether a refused request for a preview holds for every preview of the
+ * import: it ended, its copy expired, or the host turned transcoding off.
+ * Asking again would be refused the same way, so nothing more is offered.
+ */
+export function previewRequestsBlocked(reason: string | null): boolean {
+  return (
+    reason !== null &&
+    (PREVIEW_ENDS_FOR_GOOD.has(reason) ||
+      reason === "TRANSCODE_DISABLED_BY_ENVIRONMENT")
+  );
+}
+
+/** Whether a failed preview can be asked for again. */
+export function previewCanRemake(
+  preview: Pick<OpticalPreviewView, "state" | "reasonCode">,
+): boolean {
+  return (
+    preview.state === "FAILED" &&
+    !PREVIEW_ENDS_FOR_GOOD.has(preview.reasonCode ?? "")
+  );
+}
+
+/**
+ * A file route refused a file. `reason` is the code the route sends beside
+ * its sentence; null when it sent none.
+ */
+export class OpticalFileError extends Error {
+  readonly status: number;
+  readonly reason: string | null;
+  constructor(status: number, reason: string | null) {
+    super("Failed to load the optical import's file");
+    this.name = "OpticalFileError";
+    this.status = status;
+    this.reason = reason;
+  }
+}
+
+/**
+ * Whether a file route's refusal means the preview is no longer kept: it
+ * was dropped to make room for newer ones, or its file is gone. Making it
+ * again brings it back.
+ */
+export function opticalFileGone(reason: string | null): boolean {
+  return (
+    reason === "OPTICAL_PREVIEW_NOT_FOUND" ||
+    reason === "HTTP_OPTICAL_PREVIEW_NOT_FOUND"
+  );
+}
+
 /** A route the server names from its root, under the base path Scryer is served from. */
 export function opticalFilePath(path: string, basePath = "/"): string {
   const prefix = basePath === "/" ? "" : basePath.replace(/\/+$/, "");
@@ -82,7 +141,21 @@ export async function fetchOpticalFile(
     signal,
   });
   if (!response.ok) {
-    throw new TypeError("Failed to load the optical import's file");
+    throw new OpticalFileError(response.status, await refusalReason(response));
   }
   return response.blob();
+}
+
+/** The `reason` of a route's JSON refusal; null for any other body. */
+async function refusalReason(response: Response): Promise<string | null> {
+  try {
+    const body: unknown = await response.json();
+    if (body && typeof body === "object" && "reason" in body) {
+      const reason = (body as { reason: unknown }).reason;
+      return typeof reason === "string" ? reason : null;
+    }
+  } catch {
+    // Not JSON: the refusal carries no code.
+  }
+  return null;
 }

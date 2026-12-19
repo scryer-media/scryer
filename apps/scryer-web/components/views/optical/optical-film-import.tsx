@@ -1,4 +1,4 @@
-import { Disc3, Film } from "lucide-react";
+import { Disc3, Film, Tv } from "lucide-react";
 import { ManualDiscFolderSelectionControl } from "@/components/dialogs/manual-disc-selection";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
@@ -22,13 +22,17 @@ export function OpticalTargetSummary({
   year,
   posterUrl,
   qualityProfile,
+  episodic = false,
 }: {
   id: string;
   title: string;
   year: number | null;
   posterUrl: string | null;
   qualityProfile: string | null;
+  /** A series or anime title, whose placeholder is not a film. */
+  episodic?: boolean;
 }) {
+  const Placeholder = episodic ? Tv : Film;
   const t = useTranslate();
   return (
     <section
@@ -43,7 +47,7 @@ export function OpticalTargetSummary({
         />
       ) : (
         <div className="flex h-16 w-11 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground">
-          <Film className="h-5 w-5" aria-hidden="true" />
+          <Placeholder className="h-5 w-5" aria-hidden="true" />
         </div>
       )}
       <div className="min-w-0 space-y-0.5">
@@ -71,10 +75,13 @@ export function OpticalReadBanner({
   id,
   presentation,
   progress,
+  needsTitle = false,
 }: {
   id: string;
   presentation: OpticalImportPresentation;
   progress: OpticalReadProgress | null;
+  /** No library title is chosen yet, so nothing can be chosen from the disc. */
+  needsTitle?: boolean;
 }) {
   const t = useTranslate();
   const attention = opticalAttentionMessage(presentation.attentionCode, t);
@@ -96,7 +103,11 @@ export function OpticalReadBanner({
         <OpticalStatusChip presentation={presentation} />
       </div>
       <p className="text-[var(--scry-ink2)]">
-        {readDone ? t("optical.film.readDone") : t("optical.film.readBanner")}
+        {readDone
+          ? t("optical.film.readDone")
+          : needsTitle
+            ? t("optical.film.inspectingNoTitle")
+            : t("optical.film.readBanner")}
       </p>
       {progress ? <OpticalReadProgressBar progress={progress} /> : null}
       {attention ? (

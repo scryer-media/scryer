@@ -643,16 +643,23 @@ const en: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "API key owner no longer exists.",
   "error.reason.API_KEY_VALUE_INVALID": "Invalid API key.",
-  "error.reason.API_KEY_PERMISSION_NOT_HELD": "An API key can only be given permissions you hold.",
-  "error.reason.API_KEY_PERMISSION_NOT_OFFERED": "An API key cannot manage users or permissions.",
-  "error.reason.API_KEY_LIBRARY_NOT_FOUND": "A library chosen for this API key does not exist.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "An API key can only be given permissions you hold.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "An API key cannot manage users or permissions.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "A library chosen for this API key does not exist.",
   "error.reason.API_KEY_NOT_FOUND": "You have no active API key with this ID.",
-  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS": "This API key was not given permission to do this.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "This API key was not given permission to do this.",
   "apiKeys.permissions.selectEverything": "Select everything",
-  "apiKeys.permissions.description": "A key can do only what it is given here and what you can do yourself. A key can never manage users or permissions.",
+  "apiKeys.permissions.description":
+    "A key can do only what it is given here and what you can do yourself. A key can never manage users or permissions.",
   "apiKeys.permissions.mcpAccess": "Allow MCP",
-  "apiKeys.permissions.mcpAccessDescription": "Let AI assistants use this key through Scryer's MCP endpoint.",
-  "apiKeys.permissions.chooseSome": "Choose at least one permission for this API key.",
+  "apiKeys.permissions.mcpAccessDescription":
+    "Let AI assistants use this key through Scryer's MCP endpoint.",
+  "apiKeys.permissions.chooseSome":
+    "Choose at least one permission for this API key.",
   "apiKeys.permissions.unableToSave": "Unable to save this API key's access.",
   "apiKeys.permissions.fullAccess": "Full access",
   "apiKeys.permissions.limited": "Limited",
@@ -661,7 +668,8 @@ const en: LocaleDictionary = {
   "apiKeys.permissions.editTitle": "API key access",
   "apiKeys.permissions.editDescription": "Choose what “{{label}}” may do.",
   "apiKeys.permissions.limitKey": "Limit this key to chosen permissions",
-  "apiKeys.permissions.limitKeyDescription": "A limited key cannot be given full access again.",
+  "apiKeys.permissions.limitKeyDescription":
+    "A limited key cannot be given full access again.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "The application update notice is not available.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -16261,33 +16269,43 @@ const en: LocaleDictionary = {
   "titleArtwork.refusal.fetchFailed":
     "That artwork could not be fetched right now. Nothing was changed; try again shortly.",
   "wanted.tabSubtitles": "Subtitles",
-  "subtitleMissing.noItems": "No monitored files are missing a wanted subtitle.",
+  "subtitleMissing.noItems":
+    "No monitored files are missing a wanted subtitle.",
   "subtitleMissing.loadFailed": "Could not load the files missing subtitles.",
   "subtitleMissing.totalCount": "Files missing subtitles: {{count}}",
   "subtitleMissing.searchSelected": "Search selected ({{count}})",
   "subtitleMissing.searchAll": "Search all",
-  "subtitleMissing.searchAllHint": "Searches the first 1000 files of this list in the background.",
+  "subtitleMissing.searchAllHint":
+    "Searches the first 1000 files of this list in the background.",
   "subtitleMissing.selectPage": "Select every file on this page",
   "subtitleMissing.selectFile": "Select {{name}}",
   "subtitleMissing.columnFile": "File",
   "subtitleMissing.columnMissing": "Missing languages",
   "subtitleMissing.stateSearchDue": "Search due",
-  "subtitleMissing.stateNothingFound": "Nothing found yet; searches again {{time}}",
-  "subtitleMissing.selectionInvalid": "Select between one and 1000 files from this list.",
-  "subtitleMissing.alreadyRunning": "A subtitle search batch is already running.",
+  "subtitleMissing.stateNothingFound":
+    "Nothing found yet; searches again {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "Select between one and 1000 files from this list.",
+  "subtitleMissing.alreadyRunning":
+    "A subtitle search batch is already running.",
   "subtitle.titleProfileHeading": "Subtitle profile",
-  "subtitle.titleProfileHelp": "The subtitle languages searched for this title.",
+  "subtitle.titleProfileHelp":
+    "The subtitle languages searched for this title.",
   "subtitle.titleProfileFromLibrary": "Library's profile",
   "subtitle.titleProfileFromLibraryNamed": "Library's profile ({{name}})",
   "subtitle.titleProfileSaveFailed": "Could not change the subtitle profile.",
-  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "This list is out of date. Reload it.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "This list is out of date. Reload it.",
   "settings.sub.upgradeEnabled": "Upgrade subtitles that are not a full match",
-  "settings.sub.upgradeEnabledHelp": "Every 12 hours, searches again for a subtitle Scryer chose below a full match and replaces it only with a clearly better one. The old file goes to the recycle bin; with the bin off nothing is replaced. Subtitles you picked, imported or edited are never touched.",
+  "settings.sub.upgradeEnabledHelp":
+    "Every 12 hours, searches again for a subtitle Scryer chose below a full match and replaces it only with a clearly better one. The old file goes to the recycle bin; with the bin off nothing is replaced. Subtitles you picked, imported or edited are never touched.",
   "settings.sub.upgradeWindowDays": "Search for upgrades for (days)",
   "settings.recycleBinReasonSubtitleUpgrade": "Subtitle upgrade",
-  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "The subtitle upgrade window must be between 1 and 30 days.",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "The subtitle upgrade window must be between 1 and 30 days.",
   "subtitle.tools.upload": "Upload subtitle",
-  "subtitle.tools.uploadHint": "The subtitle is saved beside the video under Scryer's subtitle name. An existing subtitle is never replaced.",
+  "subtitle.tools.uploadHint":
+    "The subtitle is saved beside the video under Scryer's subtitle name. An existing subtitle is never replaced.",
   "subtitle.tools.file": "Subtitle file",
   "subtitle.tools.language": "Language code",
   "subtitle.tools.uploaded": "Subtitle uploaded.",
@@ -16296,7 +16314,8 @@ const en: LocaleDictionary = {
   "subtitle.tools.shift": "Shift",
   "subtitle.tools.resync": "Re-sync",
   "subtitle.tools.offsetMs": "Offset in milliseconds",
-  "subtitle.tools.previewOnly": "Previews only. The file on disk is not changed.",
+  "subtitle.tools.previewOnly":
+    "Previews only. The file on disk is not changed.",
   "subtitle.tools.runPreview": "Preview",
   "subtitle.tools.truncated": "Only the start of the subtitle is shown.",
   "subtitle.tools.shiftedCues": "Cues moved: {{count}}",
@@ -16307,26 +16326,40 @@ const en: LocaleDictionary = {
   "subtitle.tools.embeddedTrack": "Embedded track {{number}}",
   "subtitle.tools.aligned": "Aligned with an offset of {{offset}} ms.",
   "subtitle.tools.skip.alreadyInSync": "The subtitle is already in sync.",
-  "subtitle.tools.skip.offsetTooLarge": "The offset found is larger than the allowed maximum.",
+  "subtitle.tools.skip.offsetTooLarge":
+    "The offset found is larger than the allowed maximum.",
   "subtitle.tools.skip.audioUnreadable": "The audio track could not be read.",
-  "subtitle.tools.skip.formatUnsupported": "The sync engine cannot read this subtitle format.",
-  "subtitle.tools.skip.pluginMissing": "The subtitle sync plugin is not installed or is too old.",
+  "subtitle.tools.skip.formatUnsupported":
+    "The sync engine cannot read this subtitle format.",
+  "subtitle.tools.skip.pluginMissing":
+    "The subtitle sync plugin is not installed or is too old.",
   "subtitle.tools.skip.noMatch": "No reliable alignment was found.",
-  "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "The subtitle could not be found.",
+  "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND":
+    "The subtitle could not be found.",
   "error.reason.SUBTITLES_UPLOAD_EMPTY": "The uploaded file is empty.",
-  "error.reason.SUBTITLES_UPLOAD_UNREADABLE": "The uploaded file could not be read.",
-  "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "The subtitle is larger than 8 MiB.",
-  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED": "Upload an SRT, ASS, SSA or WebVTT subtitle.",
-  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN": "A subtitle with this language and these flags already exists for this file.",
-  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED": "Only SRT, WebVTT, ASS and SSA subtitles can be shifted.",
-  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE": "The shift must be at most ten hours either way.",
-  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID": "That reference cannot be used for this subtitle.",
-  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID": "Choose an audio track that has a language.",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "The uploaded file could not be read.",
+  "error.reason.SUBTITLES_UPLOAD_TOO_LARGE":
+    "The subtitle is larger than 8 MiB.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "Upload an SRT, ASS, SSA or WebVTT subtitle.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "A subtitle with this language and these flags already exists for this file.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "Only SRT, WebVTT, ASS and SSA subtitles can be shifted.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "The shift must be at most ten hours either way.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "That reference cannot be used for this subtitle.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "Choose an audio track that has a language.",
   "settings.sub.cleanDownloaded": "Clean downloaded subtitles",
-  "settings.sub.cleanDownloadedHelp": "Runs a downloaded SRT subtitle through an installed cleanup plugin's rules for its language before it is saved. Subtitles already on disk are not changed.",
+  "settings.sub.cleanDownloadedHelp":
+    "Runs a downloaded SRT subtitle through an installed cleanup plugin's rules for its language before it is saved. Subtitles already on disk are not changed.",
   "subtitle.generated": "Generated",
   "subtitle.generate.title": "Make subtitles from image subtitles",
-  "subtitle.generate.hint": "Reads a PGS or VobSub subtitle and saves the recognised text beside the video. An existing file is never replaced.",
+  "subtitle.generate.hint":
+    "Reads a PGS or VobSub subtitle and saves the recognised text beside the video. An existing file is never replaced.",
   "subtitle.generate.none": "This file has no image subtitles.",
   "subtitle.generate.source": "Image subtitle",
   "subtitle.generate.start": "Start",
@@ -16335,32 +16368,56 @@ const en: LocaleDictionary = {
   "subtitle.generate.kindEmbedded": "Track",
   "subtitle.generate.kindSup": "SUP file",
   "subtitle.generate.kindIdxSub": "IDX/SUB file",
-  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID": "That image subtitle is not available for this file.",
-  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED": "This image subtitle track is stored in a way that cannot be read.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE": "The image subtitle could not be read.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY": "The image subtitle holds no text to recognise.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE": "The image subtitle is too large to process.",
-  "error.reason.SUBTITLES_GENERATE_READ_LIMIT": "Reading this track needs more of the video than is allowed.",
-  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE": "No installed plugin can make subtitles from this image subtitle in this language.",
-  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING": "Subtitles are already being made for this file.",
-  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN": "A subtitle with this language and these flags already exists for this file.",
-  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED": "The generated subtitle could not be recorded.",
-  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED": "Choose the subtitle's language.",
-  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE": "The plugin's recognition data could not be downloaded.",
-  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID": "The plugin descriptor declares invalid resources.",
-  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Install the subtitle sync plugin to re-sync subtitles.",
-  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "The embedded track runs past the part of the video a re-sync reads. Choose an audio track or an external subtitle instead.",
-  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "The subtitle could not be saved. Try again.",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "That image subtitle is not available for this file.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "This image subtitle track is stored in a way that cannot be read.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "The image subtitle could not be read.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "The image subtitle holds no text to recognise.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "The image subtitle is too large to process.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "Reading this track needs more of the video than is allowed.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "No installed plugin can make subtitles from this image subtitle in this language.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "Subtitles are already being made for this file.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "A subtitle with this language and these flags already exists for this file.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "The generated subtitle could not be recorded.",
+  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED":
+    "Choose the subtitle's language.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "The plugin's recognition data could not be downloaded.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "The plugin descriptor declares invalid resources.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "Install the subtitle sync plugin to re-sync subtitles.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "The embedded track runs past the part of the video a re-sync reads. Choose an audio track or an external subtitle instead.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "The subtitle could not be saved. Try again.",
   "subtitle.tools.apply": "Apply",
-  "subtitle.tools.applyConfirm": "The current subtitle file goes to the recycle bin and this version takes its place under the same name.",
-  "subtitle.tools.applied": "Subtitle changed. The old file is in the recycle bin.",
+  "subtitle.tools.applyConfirm":
+    "The current subtitle file goes to the recycle bin and this version takes its place under the same name.",
+  "subtitle.tools.applied":
+    "Subtitle changed. The old file is in the recycle bin.",
   "settings.recycleBinReasonSubtitleAdjusted": "Subtitle shift or re-sync",
-  "error.reason.SUBTITLES_APPLY_BUSY": "Another subtitle task is working on this file. Try again shortly.",
-  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "The recycle bin is off or cannot take files, so the old subtitle cannot be kept. Nothing was changed.",
-  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "The subtitle file changed while the change was applied. Nothing was replaced; preview again.",
-  "error.reason.SUBTITLES_APPLY_UNCHANGED": "This would leave the subtitle exactly as it is.",
-  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "The sync engine found no new timing, so there is nothing to apply.",
-  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "The result is no longer what was previewed. Preview it again before applying.",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "Another subtitle task is working on this file. Try again shortly.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "The recycle bin is off or cannot take files, so the old subtitle cannot be kept. Nothing was changed.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "The subtitle file changed while the change was applied. Nothing was replaced; preview again.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED":
+    "This would leave the subtitle exactly as it is.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "The sync engine found no new timing, so there is nothing to apply.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "The result is no longer what was previewed. Preview it again before applying.",
   "settings.groups.title": "Groups",
   "settings.groups.description":
     "A group gives its members permissions on top of the ones on their own account. A group only ever adds access.",
@@ -16422,33 +16479,41 @@ const en: LocaleDictionary = {
   "sso.clientSecret": "Client secret",
   "sso.clientSecretKept": "Stored. Leave blank to keep it.",
   "sso.requiredGroup": "Required provider group",
-  "sso.requiredGroupHint": "Anyone at the provider can sign in when this is blank.",
+  "sso.requiredGroupHint":
+    "Anyone at the provider can sign in when this is blank.",
   "sso.callbackUrl": "Redirect URL for the provider",
   "sso.callbackUrlMissing": "Set the public URL in Settings → General first.",
   "sso.addNewUsers": "Create an account on a person's first sign-in",
   "sso.startingGroups": "Groups for new accounts",
   "sso.requireSecondFactor": "Also require Scryer's second factor",
   "sso.caCertificate": "Provider CA certificate (PEM, optional)",
-  "sso.backChannelNote": "Set the provider's back-channel logout URL to /auth/oidc/backchannel-logout so signing out there also ends Scryer sessions. API keys are not affected.",
+  "sso.backChannelNote":
+    "Set the provider's back-channel logout URL to /auth/oidc/backchannel-logout so signing out there also ends Scryer sessions. API keys are not affected.",
   "sso.test": "Test",
   "sso.testPassed": "The provider's discovery document and keys loaded.",
   "sso.testFailed": "The provider could not be checked.",
   "sso.saved": "Single sign-on saved.",
   "sso.delete": "Remove provider",
-  "sso.deleteConfirm": "Remove the single sign-on provider? People who sign in only through it will need another way to sign in.",
-  "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Confirm with your authenticator app or passkey instead.",
-  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Finish signing in in the browser where you started.",
+  "sso.deleteConfirm":
+    "Remove the single sign-on provider? People who sign in only through it will need another way to sign in.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "Confirm with your authenticator app or passkey instead.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "Finish signing in in the browser where you started.",
   "sso.issuerChangeTitle": "Change the issuer?",
-  "sso.issuerChangeConfirm": "A new issuer is a different set of people. Every single sign-on link and every group membership the provider gave are removed.",
+  "sso.issuerChangeConfirm":
+    "A new issuer is a different set of people. Every single sign-on link and every group membership the provider gave are removed.",
   "sso.linkedAccountCount": "People who lose single sign-on: {{count}}",
   "sso.mappings": "Group mappings",
-  "sso.mappingsHint": "Each provider group grants a Scryer group. New mappings apply at each person's next sign-in. Removing a mapping takes away only the access it gave; access given by hand is never changed.",
+  "sso.mappingsHint":
+    "Each provider group grants a Scryer group. New mappings apply at each person's next sign-in. Removing a mapping takes away only the access it gave; access given by hand is never changed.",
   "sso.mappingProviderGroup": "Provider group",
   "sso.mappingGroup": "Scryer group",
   "sso.signInWith": "Sign in with {{name}}",
   "sso.signInFailed": "Single sign-on did not complete. Try again.",
   "sso.claimTitle": "Connect your account",
-  "sso.claimDescription": "Sign in with {{name}} to connect it to your existing Scryer account. This link works once.",
+  "sso.claimDescription":
+    "Sign in with {{name}} to connect it to your existing Scryer account. This link works once.",
   "sso.confirmWith": "Confirm with {{name}}",
   "sso.linkWith": "Link {{name}}",
   "sso.linkFailed": "Linking could not start.",
@@ -16456,44 +16521,66 @@ const en: LocaleDictionary = {
   "sso.claimLinkCreate": "Create single sign-on link",
   "sso.claimLinkFailed": "The link could not be created.",
   "sso.claimLinkCopied": "Link copied.",
-  "sso.claimLinkHint": "Send this one-time link to the person. Their next single sign-on connects to this account.",
+  "sso.claimLinkHint":
+    "Send this one-time link to the person. Their next single sign-on connects to this account.",
   "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Single sign-on is not set up.",
-  "error.reason.OIDC_PUBLIC_URL_REQUIRED": "Single sign-on needs the public URL. Set it in Settings → General.",
-  "error.reason.OIDC_DISPLAY_NAME_INVALID": "Enter a provider name of up to 100 characters.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "Single sign-on needs the public URL. Set it in Settings → General.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "Enter a provider name of up to 100 characters.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Enter the client secret.",
-  "error.reason.OIDC_REQUIRED_GROUP_INVALID": "The required group name is not valid.",
+  "error.reason.OIDC_REQUIRED_GROUP_INVALID":
+    "The required group name is not valid.",
   "error.reason.OIDC_GROUP_MAPPING_INVALID": "That group mapping is not valid.",
-  "error.reason.OIDC_SIGN_IN_EXPIRED": "The sign-in took too long or was started in another browser. Try again.",
-  "error.reason.OIDC_SIGN_IN_BUSY": "Too many sign-ins are in progress. Try again shortly.",
-  "error.reason.OIDC_RETURN_PATH_INVALID": "The page to return to is not valid.",
-  "error.reason.OIDC_ACCOUNT_NOT_LINKED": "No Scryer account is linked to this sign-in. Ask an administrator for a link.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "The sign-in took too long or was started in another browser. Try again.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "Too many sign-ins are in progress. Try again shortly.",
+  "error.reason.OIDC_RETURN_PATH_INVALID":
+    "The page to return to is not valid.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "No Scryer account is linked to this sign-in. Ask an administrator for a link.",
   "error.reason.OIDC_ACCOUNT_DISABLED": "This Scryer account cannot sign in.",
-  "error.reason.OIDC_REQUIRED_GROUP_MISSING": "Your provider account is not in the group allowed to sign in to Scryer.",
-  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY": "Your provider account is in too many groups for Scryer to read.",
-  "error.reason.OIDC_CLAIM_LINK_INVALID": "This link has expired or was already used. Ask for a new one.",
-  "error.reason.OIDC_IDENTITY_ALREADY_LINKED": "That provider account is already linked to another Scryer account.",
-  "error.reason.OIDC_USER_ALREADY_LINKED": "This Scryer account is already linked to a provider account.",
-  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH": "Confirm with the provider account linked to this Scryer account.",
-  "error.reason.OIDC_AUTH_TIME_REQUIRED": "The provider did not say when you signed in, so it cannot confirm you.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "Your provider account is not in the group allowed to sign in to Scryer.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "Your provider account is in too many groups for Scryer to read.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "This link has expired or was already used. Ask for a new one.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "That provider account is already linked to another Scryer account.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "This Scryer account is already linked to a provider account.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "Confirm with the provider account linked to this Scryer account.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "The provider did not say when you signed in, so it cannot confirm you.",
   "error.reason.OIDC_CODE_INVALID": "This sign-in has expired. Sign in again.",
-  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP": "Link a provider account in your profile before confirming with it.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "Link a provider account in your profile before confirming with it.",
   "transcoding.tab.optical": "Optical discs",
   "activity.optical": "Optical discs",
   "optical.settings.title": "Optical discs",
-  "optical.settings.help": "Import films and episodes from Blu-ray and DVD discs in a transcode worker's drive.",
-  "optical.settings.needsPermission": "Only administrators who manage system settings can change optical disc settings.",
+  "optical.settings.help":
+    "Import films and episodes from Blu-ray and DVD discs in a transcode worker's drive.",
+  "optical.settings.needsPermission":
+    "Only administrators who manage system settings can change optical disc settings.",
   "optical.settings.saved": "Optical disc settings saved.",
   "optical.settings.enabled": "Import from optical discs",
-  "optical.settings.enabledHelp": "While off, no drive is listed and no disc can be read.",
+  "optical.settings.enabledHelp":
+    "While off, no drive is listed and no disc can be read.",
   "optical.settings.autoFallback": "Fall back to MakeMKV",
-  "optical.settings.autoFallbackHelp": "When FreeMKV cannot read a Blu-ray, a worker with a MakeMKV registration tries MakeMKV by itself.",
+  "optical.settings.autoFallbackHelp":
+    "When FreeMKV cannot read a Blu-ray, a worker with a MakeMKV registration tries MakeMKV by itself.",
   "optical.settings.ejectAfterRead": "Eject after reading",
-  "optical.settings.ejectAfterReadHelp": "Open the tray once a disc has been read successfully.",
+  "optical.settings.ejectAfterReadHelp":
+    "Open the tray once a disc has been read successfully.",
   "optical.workerDrives": "Optical drives",
   "optical.driveNumber": "Drive {{number}}",
   "optical.inspecting": "Inspecting…",
   "optical.noDrives": "No optical drives are connected.",
-  "optical.noDrivesHelp": "Drives appear here once optical disc import is on and a worker with a drive checks in.",
+  "optical.noDrivesHelp":
+    "Drives appear here once optical disc import is on and a worker with a drive checks in.",
   "optical.driveState.EMPTY": "No disc",
   "optical.driveState.LOADING": "Loading disc",
   "optical.driveState.READY": "Disc ready",
@@ -16506,45 +16593,66 @@ const en: LocaleDictionary = {
   "optical.refusal.disabled": "Optical disc import is turned off.",
   "optical.refusal.driveNotFound": "That drive is no longer connected.",
   "optical.refusal.driveBusy": "The drive is busy reading a disc.",
-  "optical.refusal.drivePermissionDenied": "The worker has no access to the optical drive.",
-  "optical.refusal.discChanged": "The disc in the drive has changed. Inspect it again.",
+  "optical.refusal.drivePermissionDenied":
+    "The worker has no access to the optical drive.",
+  "optical.refusal.discChanged":
+    "The disc in the drive has changed. Inspect it again.",
   "optical.refusal.discRemoved": "The drive is empty.",
   "optical.refusal.discUnreadable": "The disc cannot be read.",
   "optical.refusal.discFormatUnsupported": "This disc format is not supported.",
-  "optical.refusal.navigationTooLarge": "The disc's navigation files are too large to read.",
-  "optical.refusal.readerUnavailable": "No disc reader is available on the worker.",
-  "optical.refusal.readerKeysMissing": "FreeMKV needs a key file to read this disc.",
-  "optical.refusal.readerRegistrationRequired": "MakeMKV needs a registration key to read this disc.",
+  "optical.refusal.navigationTooLarge":
+    "The disc's navigation files are too large to read.",
+  "optical.refusal.readerUnavailable":
+    "No disc reader is available on the worker.",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV needs a key file to read this disc.",
+  "optical.refusal.readerRegistrationRequired":
+    "MakeMKV needs a registration key to read this disc.",
   "optical.refusal.readerCannotOpen": "The reader could not open the disc.",
   "optical.refusal.readerFailed": "The reader stopped with an error.",
-  "optical.refusal.workerScratchInsufficient": "The worker does not have enough free space to read the disc.",
-  "optical.refusal.scratchInsufficient": "Scryer does not have enough free space to receive the disc.",
+  "optical.refusal.workerScratchInsufficient":
+    "The worker does not have enough free space to read the disc.",
+  "optical.refusal.scratchInsufficient":
+    "Scryer does not have enough free space to receive the disc.",
   "optical.refusal.workerDisconnected": "The worker disconnected.",
-  "optical.refusal.readIncomplete": "The read ended before the whole disc was read.",
-  "optical.refusal.uploadVerificationFailed": "The copy received from the worker failed verification.",
-  "optical.refusal.selectionStale": "The disc's titles have changed. Review the selection again.",
+  "optical.refusal.readIncomplete":
+    "The read ended before the whole disc was read.",
+  "optical.refusal.uploadVerificationFailed":
+    "The copy received from the worker failed verification.",
+  "optical.refusal.selectionStale":
+    "The disc's titles have changed. Review the selection again.",
   "optical.refusal.selectionTooLarge": "Too many titles are selected.",
   "optical.refusal.copyExpired": "The copy of this disc has expired.",
-  "optical.refusal.previewUnavailable": "No preview is available for this title.",
-  "optical.refusal.previewLimit": "Too many previews are running. Try again shortly.",
-  "optical.refusal.settingInvalid": "A path is too long or contains control characters.",
+  "optical.refusal.previewUnavailable":
+    "No worker can make previews right now. Try again shortly.",
+  "optical.refusal.previewLimit":
+    "Too many previews are running. Try again shortly.",
+  "optical.refusal.settingInvalid":
+    "A path is too long or contains control characters.",
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
-  "optical.refusal.navigationTimedOut": "The worker did not finish reading the disc's navigation files in time.",
+  "optical.refusal.navigationTimedOut":
+    "The worker did not finish reading the disc's navigation files in time.",
   "optical.refusal.importNotFound": "This disc import no longer exists.",
-  "optical.refusal.importNotReady": "The disc is not inspected yet, or its read has already started.",
+  "optical.refusal.importNotReady":
+    "The disc is not inspected yet, or its read has already started.",
   "optical.refusal.importEnded": "This disc import has already ended.",
   "optical.refusal.cursorInvalid": "The list has changed. Load it again.",
   "optical.refusal.ejectFailed": "The drive's tray could not be opened.",
-  "optical.refusal.workerDisabled": "Disc reading is switched off for this worker.",
-  "optical.refusal.keyFileNameInvalid": "Name the key file with a plain file name.",
+  "optical.refusal.workerDisabled":
+    "Disc reading is switched off for this worker.",
+  "optical.refusal.keyFileNameInvalid":
+    "Name the key file with a plain file name.",
   "optical.refusal.keyFileEmpty": "The key file is empty.",
   "optical.refusal.keyFileTooLarge": "A key file may be at most 256 MiB.",
-  "optical.refusal.keyFileLimit": "Scryer keeps at most 16 key files. Remove one first.",
+  "optical.refusal.keyFileLimit":
+    "Scryer keeps at most 16 key files. Remove one first.",
   "optical.refusal.keyFileNotFound": "That key file is no longer kept.",
   "optical.refusal.menuPictureNotFound": "The disc menu has no such picture.",
   "optical.refusal.previewNotFound": "The import has no such preview.",
+  "optical.refusal.previewTimedOut": "The preview was not made in time.",
+  "optical.refusal.menuTimedOut": "The menu could not be drawn in time.",
   "optical.drive.import": "Import",
   "optical.drive.viewImport": "View import",
   "optical.drive.eject": "Eject",
@@ -16557,21 +16665,34 @@ const en: LocaleDictionary = {
   "optical.discImport.chooseDrive": "Choose the drive that holds the disc.",
   "optical.discImport.noReadyDrive": "No drive holds a disc ready to read.",
   "optical.discImport.titleHeading": "Import a disc",
-  "optical.discImport.chooseTitle": "Choose the library title to import this disc into.",
+  "optical.discImport.chooseTitle":
+    "Choose the library title to import this disc into.",
   "optical.discImport.titlePlaceholder": "Search your library",
-  "optical.menu.pending": "The disc's menu is shown once the disc has been read.",
-  "optical.menu.java": "This disc's menu is a Java menu and cannot be read. Play order, chapter frames and clips are still available.",
+  "optical.discImport.readDisc": "Read disc",
+  "optical.menu.pending":
+    "The disc's menu is shown once the disc has been read.",
+  "optical.menu.drawing": "Drawing the disc's menu…",
+  "optical.menu.restNotDrawn":
+    "The rest of the menu could not be drawn in time.",
+  "optical.menu.language": "Menu language: {{language}}",
+  "optical.menu.java":
+    "This disc's menu is a Java menu and cannot be read. Play order, chapter frames and clips are still available.",
   "optical.menu.none": "This disc has no menu.",
-  "optical.menu.unreadable": "The disc's menu could not be read. Play order, chapter frames and clips are still available.",
+  "optical.menu.unreadable":
+    "The disc's menu could not be read. Play order, chapter frames and clips are still available.",
   "optical.menu.page": "Page {{number}} of {{count}}",
   "optical.menu.buttonLabel": "Button {{number}}: {{action}}",
   "optical.menu.opensPage": "Opens menu page {{number}}",
   "optical.menu.heading": "Disc menu",
-  "optical.menu.hint": "Choose a button to select the title it plays. Buttons that select nothing are shown but do nothing.",
+  "optical.menu.hint":
+    "Choose a button to select the title it plays. Buttons that select nothing are shown but do nothing.",
   "optical.menu.selectsTitle": "Selects {{title}}",
-  "optical.menu.selectsTitleChapter": "Selects {{title}}, from chapter {{chapter}}",
+  "optical.menu.selectsTitleChapter":
+    "Selects {{title}}, from chapter {{chapter}}",
   "optical.menu.playAll": "Plays {{count}} titles in turn and selects nothing",
-  "optical.menu.titleNotOffered": "Plays a title that is not offered for import",
+  "optical.menu.playAllAs": "Plays all as {{title}} and selects nothing",
+  "optical.menu.titleNotOffered":
+    "Plays a title that is not offered for import",
   "optical.menu.selectsNothing": "Selects nothing on this disc",
   "optical.preview.showFrames": "Show chapter frames",
   "optical.preview.show": "Preview",
@@ -16579,6 +16700,10 @@ const en: LocaleDictionary = {
   "optical.preview.waiting": "Waiting for a worker that makes previews…",
   "optical.preview.running": "Making the preview…",
   "optical.preview.failed": "The preview could not be made.",
+  "optical.preview.remake": "Make it again",
+  "optical.preview.gone": "This preview is no longer kept.",
+  "optical.preview.readIncomplete":
+    "This preview could not be made: the disc's copy is missing files it needs.",
   "optical.preview.sheet": "Frames, sheet {{number}}",
   "optical.status.inspecting": "Inspecting",
   "optical.status.inspectionFailed": "Inspection failed",
@@ -16613,28 +16738,112 @@ const en: LocaleDictionary = {
   "optical.import.copyKeptUntil": "Copy kept until {{date}}",
   "optical.film.target": "Importing into",
   "optical.film.qualityProfile": "Quality profile: {{profile}}",
-  "optical.film.readBanner": "You can choose the title while the disc is still being read. The import starts once the read has finished and your choice is confirmed.",
+  "optical.film.readBanner":
+    "You can choose the title while the disc is still being read. The import starts once the read has finished and your choice is confirmed.",
   "optical.film.readDone": "The disc has been read.",
-  "optical.film.chooseTitle": "Choose which title of this disc is the film. Only that title is imported.",
+  "optical.film.chooseTitle":
+    "Choose which title of this disc is the film. Only that title is imported.",
   "optical.mapping.discTitle": "Disc title",
   "optical.mapping.episodes": "Episodes",
-  "optical.mapping.needsEpisode": "Needs an episode",
   "optical.mapping.overlap": "Episode also on another title",
   "optical.mapping.chooseEpisodes": "Episodes for {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Choose episodes",
   "optical.mapping.playClip": "Play clip",
   "optical.keyFiles.title": "Your key files",
-  "optical.keyFiles.help": "Optional. Key files you add are sent to every worker that reads discs, on top of any the worker already has.",
-  "optical.keyFiles.never": "Scryer never downloads keys. Only files you add here are sent.",
+  "optical.keyFiles.help":
+    "Optional. Key files you add are sent to every worker that reads discs, on top of any the worker already has.",
+  "optical.keyFiles.never":
+    "Scryer never downloads keys. Only files you add here are sent.",
   "optical.keyFiles.add": "Add key file",
-  "optical.keyFiles.empty": "No key files added. Workers use the keys they already have.",
+  "optical.keyFiles.empty":
+    "No key files added. Workers use the keys they already have.",
   "optical.keyFiles.added": "Added {{date}}",
   "optical.keyFiles.heldBy": "Held by workers: {{count}}",
   "optical.keyFiles.addedStatus": "Key file added.",
   "optical.keyFiles.removedStatus": "Key file removed.",
   "optical.keyFiles.uploading": "Uploading key file… {{percent}}%",
-  "optical.workers.startedWithout": "This worker was started without disc reading, so it cannot be switched on here.",
+  "optical.workers.startedWithout":
+    "This worker was started without disc reading, so it cannot be switched on here.",
   "optical.workers.readDiscs": "Read discs",
+  "optical.refusal.selectionLocked":
+    "A chosen title is already being copied or is in the library, so the choice can no longer change.",
+  "optical.refusal.selectionInvalid":
+    "These titles cannot be imported together. Choose titles this disc has, each once.",
+  "optical.refusal.episodesRequired":
+    "Give each chosen title its episodes, or leave it out.",
+  "optical.refusal.episodeChosenTwice":
+    "This title holds an episode another title holds too. Give each episode to one title.",
+  "optical.refusal.episodeNotInTitle":
+    "An episode on this title is not one of the series' episodes. Choose its episodes again.",
+  "optical.refusal.episodeSeasonsMixed":
+    "This title's episodes are in different seasons. One title takes episodes of one season.",
+  "optical.refusal.titlePlayAll":
+    "This title plays the other chosen titles one after another. Leave it out.",
+  "optical.refusal.titleDuplicate":
+    "This title plays the same as another chosen title. Choose one of them.",
+  "optical.refusal.titleDeleted":
+    "The library title was deleted before this title was placed.",
+  "optical.refusal.importCancelled":
+    "The import was cancelled before this title was placed.",
+  "optical.refusal.titleNotRetryable":
+    "No title ended without its file, so there is nothing to try again.",
+  "optical.refusal.noTranscodePolicy":
+    "The title's quality profile has no transcode policy, so no title of the disc can be copied.",
+  "optical.refusal.readerUnsuited":
+    "This reader cannot read this disc. MakeMKV does not read DVDs.",
+  "optical.workers.title": "Disc reading",
+  "optical.workers.help":
+    "Whether Scryer reads discs on each worker, and the readers each worker has.",
+  "optical.workers.empty": "No connected worker reads discs.",
+  "optical.workers.unnamed": "Unnamed worker",
+  "optical.workers.builtIn": "Built in",
+  "optical.title.pending": "Waiting",
+  "optical.title.running": "Copying",
+  "optical.title.placed": "In the library",
+  "optical.title.held": "Held",
+  "optical.title.failed": "Failed",
+  "optical.title.cancelled": "Cancelled",
+  "optical.import.chosenTitles": "Chosen titles",
+  "optical.import.titlesPlaced": "{{placed}} of {{total}} in the library",
+  "optical.import.confirm": "Confirm choice",
+  "optical.import.retry": "Try again",
+  "optical.import.retryAll": "Try all again",
+  "optical.import.unlistedTitle": "A title the disc no longer lists",
+  "optical.refusal.driveReadError":
+    "Part of the disc could not be read. The cause can be the disc (a scratch, a smudge or dust) or the drive itself. Clean the disc gently from the centre outwards and read it again. If it stops again, try another drive.",
+  "optical.refusal.readHashMismatch":
+    "Part of what was read did not match the disc's own checksums. Reading the disc again usually fixes this.",
+  "optical.refusal.readerAuthRefused":
+    "The drive would not let the reader unlock this disc. Read it again, or choose another reader below.",
+  "optical.read.stoppedTitle": "The read stopped before the end",
+  "optical.read.stoppedUnknown":
+    "The read stopped for a reason Scryer could not name.",
+  "optical.read.nothingLost":
+    "Nothing is lost: the disc and your choices stay as they are, and the read can start again.",
+  "optical.read.triedHeading": "Readers tried",
+  "optical.read.triedFinished": "Finished",
+  "optical.read.triedSame": "Stopped for the reason above",
+  "optical.read.readerLabel": "Reader for the next read",
+  "optical.read.readerAutomatic": "Automatic",
+  "optical.read.readerAutomaticHelp":
+    "FreeMKV first, then MakeMKV for a Blu-ray when automatic fallback is on.",
+  "optical.read.readerAlone": "Only this reader is used, with no fallback.",
+  "optical.read.again": "Read again",
+  "optical.read.hashesUnverified":
+    "This disc's checksums could not be checked on this read, so its files were read without that check.",
+  "optical.mapping.intro":
+    "Give each disc title you want to import its episodes. Click a button in the disc menu to see which title it plays. Titles without an episode are not imported.",
+  "optical.mapping.season": "Season",
+  "optical.mapping.allSeasons": "All seasons",
+  "optical.import.cancelDescription":
+    "The read stops and the copy read from the disc so far is removed. Titles already placed in your library stay where they are.",
+  "optical.import.keepImport": "Keep import",
+  "optical.film.inspectingNoTitle":
+    "Choose the library title this disc belongs to, then choose Read disc. The read starts as soon as Scryer has looked at the disc.",
+  "optical.mapping.confirmed":
+    "These episodes are confirmed for the disc's titles.",
+  "optical.mapping.change": "Change",
+  "optical.mapping.notImported": "Not imported",
 };
 
 export default en;

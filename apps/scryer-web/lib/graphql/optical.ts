@@ -68,8 +68,15 @@ export const inspectOpticalDiscMutation = `mutation InspectOpticalDisc($driveId:
   inspectOpticalDisc(driveId: $driveId)
 }`;
 
-export const startOpticalImportMutation = `mutation StartOpticalImport($importId: ID!, $titleId: ID!) {
-  startOpticalImport(importId: $importId, titleId: $titleId)
+export const startOpticalImportMutation = `mutation StartOpticalImport($importId: ID!, $titleId: ID!, $qualityProfileId: ID!) {
+  startOpticalImport(importId: $importId, titleId: $titleId, qualityProfileId: $qualityProfileId)
+}`;
+
+export const selectOpticalReaderMutation = `mutation SelectOpticalReader($importId: ID!, $reader: OpticalReaderKind) {
+  selectOpticalReader(importId: $importId, reader: $reader) {
+    id
+    readerChoice
+  }
 }`;
 
 export type OpticalImportState =
@@ -105,10 +112,22 @@ export type OpticalImport = {
   selectionPhase: OpticalSelectionPhase;
   attentionCode: string | null;
   readersTried: { reader: OpticalReaderKind; endCode: string | null }[];
+  /** The reader named for the next read; null reads in the default order. */
+  readerChoice: OpticalReaderKind | null;
+  /** The last read could not check the disc's hashes. Not a failure. */
+  hashesUnverified: boolean;
   /** Long scalars, as the API sends them. */
   totalBytes: number | string;
   receivedBytes: number | string;
   titleId: string | null;
+  /** The library title's name; null until the read starts. */
+  titleName: string | null;
+  /** The library title's facet; null until the read starts. */
+  titleFacet: "MOVIE" | "SERIES" | "ANIME" | null;
+  /** The quality profile the read was started with; null until it starts. */
+  qualityProfileName: string | null;
+  /** Whether the viewer may cancel it: its owner or an administrator. */
+  viewerCanCancel: boolean;
   expiresAt: string;
   updatedAt: string;
 };
@@ -124,9 +143,15 @@ const IMPORT_FIELDS = `
     selectionPhase
     attentionCode
     readersTried { reader endCode }
+    readerChoice
+    hashesUnverified
     totalBytes
     receivedBytes
     titleId
+    titleName
+    titleFacet
+    qualityProfileName
+    viewerCanCancel
     expiresAt
     updatedAt`;
 
@@ -210,6 +235,12 @@ export type OpticalWorkerReading =
 
 /** One worker's disc reading: Scryer's switch and what the worker reports. */
 export type OpticalWorker = {
+  /** Not for display. */
+  workerId: string;
+  /** The worker's name; null for a worker Scryer has no record of. */
+  name: string | null;
+  /** Scryer's own worker. */
+  own: boolean;
   enabled: boolean;
   reading: OpticalWorkerReading;
   readers: {
@@ -218,8 +249,12 @@ export type OpticalWorker = {
   }[];
 };
 
-export const opticalWorkerQuery = `query OpticalWorker($workerId: ID!) {
-  opticalWorker(workerId: $workerId) {
+/** Every connected worker's disc reading, each with its name. */
+export const opticalWorkersQuery = `query OpticalWorkers {
+  opticalWorkers {
+    workerId
+    name
+    own
     enabled
     reading
     readers {
@@ -255,10 +290,11 @@ export const opticalDiscMenuQuery = `query OpticalDiscMenu($importId: ID!) {
           number
           chapter
           computed
-          resolved { kind titleIds chapter page }
+          resolved { kind titleIds chapter page playAll }
         }
       }
     }
+    language
   }
 }`;
 
@@ -292,4 +328,61 @@ export type OpticalPreviewRequestInput =
 
 export const requestOpticalPreviewMutation = `mutation RequestOpticalPreview($importId: ID!, $request: OpticalPreviewRequestInput!) {
   requestOpticalPreview(importId: $importId, request: $request) { ${opticalPreviewFields} }
+}`;
+
+/** How far one chosen title of a read disc has come. */
+export type OpticalImportTitleState =
+  "PENDING" | "RUNNING" | "PLACED" | "HELD" | "FAILED" | "CANCELLED";
+
+/** One title chosen from a read disc. Its ids are not for display. */
+export type OpticalImportTitle = {
+  discTitleId: string;
+  episodeIds: string[];
+  state: OpticalImportTitleState;
+  reasonCode: string | null;
+};
+
+export const opticalImportTitlesQuery = `query OpticalImportTitles($importId: ID!) {
+  opticalImportTitles(importId: $importId) {
+    discTitleId
+    episodeIds
+    state
+    reasonCode
+  }
+}`;
+
+/** How far one copying title has come, as its copy last reported it. */
+export type OpticalImportTitleProgress = {
+  discTitleId: string;
+  progress: {
+    /** Long scalars, as the API sends them. */
+    done: number | string | null;
+    total: number | string | null;
+    unit: string | null;
+    estimatedFinishAt: string | null;
+  };
+};
+
+export const opticalImportTitleProgressQuery = `query OpticalImportTitleProgress($importId: ID!) {
+  opticalImportTitleProgress(importId: $importId) {
+    discTitleId
+    progress { done total unit estimatedFinishAt }
+  }
+}`;
+
+export type OpticalSelectedTitleInput = {
+  discTitleId: string;
+  episodeIds?: string[];
+};
+
+export const confirmOpticalImportMutation = `mutation ConfirmOpticalImport($importId: ID!, $titles: [OpticalSelectedTitleInput!]!) {
+  confirmOpticalImport(importId: $importId, titles: $titles) {
+    id
+  }
+}`;
+
+export const retryOpticalTitlesMutation = `mutation RetryOpticalTitles($importId: ID!, $discTitleId: ID) {
+  retryOpticalTitles(importId: $importId, discTitleId: $discTitleId) {
+    id
+  }
 }`;

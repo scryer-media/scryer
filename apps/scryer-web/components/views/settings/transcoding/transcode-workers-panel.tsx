@@ -1,4 +1,3 @@
-import { OpticalWorkerSwitch } from "@/components/views/settings/transcoding/optical-worker-switch";
 import {
   Ban,
   ChevronRight,
@@ -127,7 +126,6 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
     return byWorker;
   }, [drives]);
   const [loading, setLoading] = useState(true);
-  const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
   const [registerName, setRegisterName] = useState("");
@@ -178,8 +176,6 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
         .toPromise();
       if (error) throw error;
       setWorkers(data?.transcodeWorkers ?? null);
-      // An open worker's disc reading is read again with the list.
-      setRevision((value) => value + 1);
       shown.current = true;
       if (canSeeDrives) {
         // A drive check-in rings the same change; a failed read keeps the
@@ -375,14 +371,6 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
       idPrefix={idPrefix}
       t={t}
       opticalDrives={drivesByWorker.get(worker.id)}
-      optical={
-        <OpticalWorkerSwitch
-          workerId={worker.id}
-          idPrefix={idPrefix}
-          canManage={canManage}
-          revision={revision}
-        />
-      }
       actions={
         <>
           {worker.status === "SEEN" ? (

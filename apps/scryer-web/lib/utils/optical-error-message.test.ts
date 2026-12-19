@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import en from "../i18n/locales/en.ts";
@@ -83,5 +84,25 @@ test("each optical setting counts as an edit and saves as edited", () => {
     const edited = { ...SAVED, [key]: !SAVED[key] };
     assert.equal(opticalSettingsDirty(SAVED, edited), true, key);
     assert.deepEqual(opticalSettingsInput(edited), edited);
+  }
+});
+
+test("every reason the optical application names is translated", () => {
+  const source = readFileSync(
+    new URL(
+      "../../../../crates/scryer-application/src/optical/refusal.rs",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  const reasons = [
+    ...source.matchAll(/pub const \w+: &str = "(OPTICAL_\w+)";/g),
+  ].map((match) => match[1]);
+  assert.ok(reasons.length > 0);
+  for (const reason of reasons) {
+    assert.ok(
+      Object.hasOwn(OPTICAL_REFUSAL_KEYS, reason),
+      `${reason} has no translation key`,
+    );
   }
 });

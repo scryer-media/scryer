@@ -2,8 +2,9 @@ import { Disc3 } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
-import { TitleAutocompletePicker } from "@/components/common/title-autocomplete-picker";
 import { OpticalImportDialog } from "@/components/containers/optical-import-dialog";
+import { OpticalCancelConfirm } from "@/components/views/optical/optical-cancel-confirm";
+import { OpticalTitlePicker } from "@/components/views/optical/optical-title-picker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,7 +16,6 @@ import {
 } from "@/components/ui/dialog";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
-import { useFacets } from "@/lib/facets/use-facets";
 import {
   cancelOpticalImportMutation,
   inspectOpticalDiscMutation,
@@ -30,7 +30,6 @@ import {
   opticalDriveCanInspect,
 } from "@/lib/utils/optical-drives";
 import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
-import { opticalStartsReadFor } from "@/lib/utils/optical-import-status";
 import {
   hasLibraryPermission,
   LIBRARY_PERMISSIONS,
@@ -42,9 +41,9 @@ type DrivesResult = { opticalDrives?: OpticalDrive[] | null };
 export type OpticalImportTarget = { id: string; facet: string };
 
 /**
- * Inspect the disc in a drive for a library title and follow the import: a
- * film's read starts for the title once the disc is inspected; any other
- * title only opens the import. Returns the inspect call and the dialog.
+ * Inspect the disc in a drive for a library title and follow the import:
+ * the read starts for the title once the disc is inspected. Returns the
+ * inspect call and the dialog.
  */
 export function useOpticalImportForTitle(): {
   inspecting: string | null;
@@ -59,9 +58,10 @@ export function useOpticalImportForTitle(): {
   const setGlobalStatus = useGlobalStatus();
   const [inspecting, setInspecting] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [cancelAsked, setCancelAsked] = useState<string | null>(null);
   const [viewing, setViewing] = useState<{
     importId: string;
-    startForTitleId: string | null;
+    startForTitleId: string;
   } | null>(null);
 
   const inspect = useCallback(
@@ -78,7 +78,7 @@ export function useOpticalImportForTitle(): {
         if (data?.inspectOpticalDisc) {
           setViewing({
             importId: data.inspectOpticalDisc,
-            startForTitleId: opticalStartsReadFor(target),
+            startForTitleId: target.id,
           });
         }
       } catch (error) {
@@ -101,6 +101,7 @@ export function useOpticalImportForTitle(): {
         .toPromise();
       if (error) throw error;
       setGlobalStatus(t("optical.importCancelled"), { level: "SUCCESS" });
+      setCancelAsked(null);
     } catch (error) {
       setGlobalStatus(
         opticalErrorMessage(error, t, t("status.failedToUpdate")),
@@ -115,13 +116,21 @@ export function useOpticalImportForTitle(): {
     inspecting,
     inspect,
     dialog: (
-      <OpticalImportDialog
-        importId={viewing?.importId ?? null}
-        startForTitleId={viewing?.startForTitleId ?? null}
-        cancelling={cancelling}
-        onCancel={(row) => void cancel(row.id)}
-        onClose={() => setViewing(null)}
-      />
+      <>
+        <OpticalImportDialog
+          importId={viewing?.importId ?? null}
+          startForTitleId={viewing?.startForTitleId ?? null}
+          cancelling={cancelling}
+          onCancel={(row) => setCancelAsked(row.id)}
+          onClose={() => setViewing(null)}
+        />
+        <OpticalCancelConfirm
+          open={cancelAsked !== null}
+          busy={cancelling}
+          onConfirm={() => (cancelAsked ? cancel(cancelAsked) : undefined)}
+          onClose={() => setCancelAsked(null)}
+        />
+      </>
     ),
   };
 }
@@ -286,8 +295,6 @@ export function OpticalTitleChooser({
   onClose: () => void;
 }) {
   const t = useTranslate();
-  const user = useSessionUser();
-  const { isVisible } = useFacets();
   const [title, setTitle] = useState<TitleRecord | null>(null);
 
   useEffect(() => {
@@ -308,22 +315,11 @@ export function OpticalTitleChooser({
             {t("optical.discImport.chooseTitle")}
           </DialogDescription>
         </DialogHeader>
-        <TitleAutocompletePicker
+        <OpticalTitlePicker
           id="optical-title-chooser-search"
-          selectedTitle={title}
-          selectedTitleId={title?.id ?? null}
-          onSelectedTitleChange={setTitle}
-          placeholder={t("optical.discImport.titlePlaceholder")}
-          ariaLabel={t("optical.discImport.titleHeading")}
+          value={title}
+          onChange={setTitle}
           disabled={busy}
-          keepResult={(found) =>
-            isVisible(found.facet) &&
-            hasLibraryPermission(
-              user,
-              found.libraryId,
-              LIBRARY_PERMISSIONS.resolveImports,
-            )
-          }
         />
         <DialogFooter>
           <Button

@@ -25,6 +25,9 @@ export const OPTICAL_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "optical.refusal.readerRegistrationRequired",
   OPTICAL_READER_CANNOT_OPEN: "optical.refusal.readerCannotOpen",
   OPTICAL_READER_FAILED: "optical.refusal.readerFailed",
+  OPTICAL_DRIVE_READ_ERROR: "optical.refusal.driveReadError",
+  OPTICAL_READ_HASH_MISMATCH: "optical.refusal.readHashMismatch",
+  OPTICAL_READER_AUTH_REFUSED: "optical.refusal.readerAuthRefused",
   OPTICAL_WORKER_SCRATCH_INSUFFICIENT:
     "optical.refusal.workerScratchInsufficient",
   OPTICAL_SCRATCH_INSUFFICIENT: "optical.refusal.scratchInsufficient",
@@ -35,6 +38,19 @@ export const OPTICAL_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "optical.refusal.uploadVerificationFailed",
   OPTICAL_SELECTION_STALE: "optical.refusal.selectionStale",
   OPTICAL_SELECTION_TOO_LARGE: "optical.refusal.selectionTooLarge",
+  OPTICAL_SELECTION_LOCKED: "optical.refusal.selectionLocked",
+  OPTICAL_SELECTION_INVALID: "optical.refusal.selectionInvalid",
+  OPTICAL_EPISODES_REQUIRED: "optical.refusal.episodesRequired",
+  OPTICAL_EPISODE_CHOSEN_TWICE: "optical.refusal.episodeChosenTwice",
+  OPTICAL_EPISODE_NOT_IN_TITLE: "optical.refusal.episodeNotInTitle",
+  OPTICAL_EPISODE_SEASONS_MIXED: "optical.refusal.episodeSeasonsMixed",
+  OPTICAL_TITLE_PLAY_ALL: "optical.refusal.titlePlayAll",
+  OPTICAL_TITLE_DUPLICATE: "optical.refusal.titleDuplicate",
+  OPTICAL_TITLE_DELETED: "optical.refusal.titleDeleted",
+  OPTICAL_IMPORT_CANCELLED: "optical.refusal.importCancelled",
+  OPTICAL_TITLE_NOT_RETRYABLE: "optical.refusal.titleNotRetryable",
+  OPTICAL_NO_TRANSCODE_POLICY: "optical.refusal.noTranscodePolicy",
+  OPTICAL_READER_UNSUITED: "optical.refusal.readerUnsuited",
   OPTICAL_COPY_EXPIRED: "optical.refusal.copyExpired",
   OPTICAL_PREVIEW_UNAVAILABLE: "optical.refusal.previewUnavailable",
   OPTICAL_PREVIEW_LIMIT: "optical.refusal.previewLimit",
@@ -52,6 +68,11 @@ export const OPTICAL_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   OPTICAL_KEY_FILE_NOT_FOUND: "optical.refusal.keyFileNotFound",
   OPTICAL_MENU_PICTURE_NOT_FOUND: "optical.refusal.menuPictureNotFound",
   OPTICAL_PREVIEW_NOT_FOUND: "optical.refusal.previewNotFound",
+  OPTICAL_PREVIEW_TIMED_OUT: "optical.refusal.previewTimedOut",
+  OPTICAL_MENU_TIMED_OUT: "optical.refusal.menuTimedOut",
+  // Previews and menus are refused while the host turned transcoding off.
+  TRANSCODE_DISABLED_BY_ENVIRONMENT:
+    "transcoding.refusal.disabledByEnvironment",
 };
 
 /** An optical refusal's reason, when the server named one. */
@@ -60,6 +81,40 @@ export function opticalRefusalReason(error: unknown): string | null {
     graphQlErrorExtension(error, "VALIDATION_ERROR", "reason") ??
     graphQlErrorExtension(error, "NOT_FOUND", "reason")
   );
+}
+
+/**
+ * The disc titles and episodes an optical refusal names, from its
+ * `titleIds` and `episodeIds` facts; empty when it names none.
+ */
+export function opticalRefusalFacts(error: unknown): {
+  titleIds: string[];
+  episodeIds: string[];
+} {
+  const facts = { titleIds: [] as string[], episodeIds: [] as string[] };
+  const errors =
+    typeof error === "object" && error !== null && "graphQLErrors" in error
+      ? (error as { graphQLErrors: unknown }).graphQLErrors
+      : null;
+  if (!Array.isArray(errors)) return facts;
+  const list = (value: unknown) =>
+    Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === "string")
+      : [];
+  for (const entry of errors) {
+    const extensions =
+      typeof entry === "object" && entry !== null && "extensions" in entry
+        ? (entry as { extensions: unknown }).extensions
+        : null;
+    if (typeof extensions !== "object" || extensions === null) continue;
+    const record = extensions as Record<string, unknown>;
+    if (typeof record.reason !== "string") continue;
+    return {
+      titleIds: list(record.titleIds),
+      episodeIds: list(record.episodeIds),
+    };
+  }
+  return facts;
 }
 
 /**

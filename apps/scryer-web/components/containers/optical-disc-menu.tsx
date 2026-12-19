@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useClient } from "urql";
-import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   type OpticalPreview,
@@ -10,37 +9,62 @@ import {
   requestOpticalPreviewMutation,
 } from "@/lib/graphql/optical";
 import { useBackoffPoller } from "@/lib/hooks/use-backoff-poller";
-import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
-import type { DiscMenu, MenuPage } from "@/lib/utils/optical-menu";
+import {
+  opticalErrorMessage,
+  opticalRefusalReason,
+} from "@/lib/utils/optical-error-message";
+import type {
+  DiscMenu,
+  DiscMenuStop,
+  MenuPage,
+} from "@/lib/utils/optical-menu";
 import {
   backgroundPreview,
+  previewRequestsBlocked,
   previewsPending,
 } from "@/lib/utils/optical-previews";
 
 /** Waits between reads of previews still being made; the last repeats. */
 const PREVIEW_POLL_DELAYS_MS = [2_000, 4_000, 8_000, 15_000] as const;
 
+export type OpticalDiscMenuState = {
+  /** Null until the first read answers. */
+  menu: DiscMenu | null;
+  /**
+   * The read is ready and the menu is asked for: the server draws it when
+   * the read ends and answers once it is drawn, so the wait is the drawing.
+   */
+  drawing: boolean;
+  /**
+   * The last read was refused. A menu read before stays shown: a draw that
+   * stopped at its deadline keeps the pages drawn until then.
+   */
+  stopped: DiscMenuStop | null;
+};
+
 /**
  * An import's disc menu, read when the disc's titles are known and again
- * once its read is ready, when the menu is drawn. Null until the first read
- * answers.
+ * once its read is ready, when the menu is drawn.
  */
 export function useOpticalDiscMenu(
   importId: string | null,
   readReady: boolean,
-): DiscMenu | null {
+): OpticalDiscMenuState {
   const client = useClient();
   const t = useTranslate();
-  const setGlobalStatus = useGlobalStatus();
   const [menu, setMenu] = useState<DiscMenu | null>(null);
+  const [drawing, setDrawing] = useState(false);
+  const [stopped, setStopped] = useState<DiscMenuStop | null>(null);
 
   useEffect(() => {
     setMenu(null);
+    setStopped(null);
   }, [importId]);
 
   useEffect(() => {
     if (!importId) return;
     let current = true;
+    setDrawing(readReady);
     void client
       .query<{ opticalDiscMenu?: DiscMenu | null }>(
         opticalDiscMenuQuery,
@@ -50,31 +74,63 @@ export function useOpticalDiscMenu(
       .toPromise()
       .then(({ data, error }) => {
         if (!current) return;
+        setDrawing(false);
         if (error) {
-          setGlobalStatus(
-            opticalErrorMessage(error, t, t("status.failedToLoad")),
-            { level: "ERROR" },
-          );
+          // Said in the panel, where the menu would be.
+          setStopped({
+            reason: opticalRefusalReason(error),
+            message: opticalErrorMessage(error, t, t("status.failedToLoad")),
+          });
           return;
         }
+        setStopped(null);
         setMenu(data?.opticalDiscMenu ?? null);
       });
     return () => {
       current = false;
     };
-  }, [client, importId, readReady, setGlobalStatus, t]);
+  }, [client, importId, readReady, t]);
 
-  return menu;
+  return useMemo(() => ({ menu, drawing, stopped }), [menu, drawing, stopped]);
+}
+
+/** A refused request for a title's preview, said beside that title. */
+export type OpticalPreviewRefusal = {
+  /** The title asked for; null for a page background. */
+  titleId: string | null;
+  reason: string | null;
+  message: string;
+  /** The refusal holds for every preview of the import. */
+  blocked: boolean;
+};
+
+function requestTitleId(request: OpticalPreviewRequestInput): string | null {
+  if ("chapterFrames" in request) return request.chapterFrames.titleId;
+  if ("scrubStrip" in request) return request.scrubStrip.titleId;
+  if ("clip" in request) return request.clip.titleId;
+  return null;
 }
 
 export type OpticalPreviews = {
   previews: readonly OpticalPreview[];
-  /** Ask for a preview; refusals are reported in the status line. */
+  /** Ask for a preview; a refusal is kept in `refusal`. */
   request: (request: OpticalPreviewRequestInput) => void;
+  /**
+   * The last refused request. One that holds for the whole import stops
+   * every title's requests; any other is said beside its title until the
+   * next request.
+   */
+  refusal: OpticalPreviewRefusal | null;
   /** The background still of a menu page, once its preview is ready. */
   backgroundPath: (page: MenuPage) => string | null;
   /** Ask once for a shown page's background, when it has one. */
   requestBackground: (page: MenuPage) => void;
+  /**
+   * A shown page's background is no longer kept: it was dropped to make
+   * room. The page falls back to its own picture and the background is
+   * asked for again, once.
+   */
+  backgroundGone: (page: MenuPage) => void;
 };
 
 /**
@@ -87,8 +143,8 @@ export function useOpticalPreviews(
 ): OpticalPreviews {
   const client = useClient();
   const t = useTranslate();
-  const setGlobalStatus = useGlobalStatus();
   const [previews, setPreviews] = useState<readonly OpticalPreview[]>([]);
+  const [refusal, setRefusal] = useState<OpticalPreviewRefusal | null>(null);
   const target = readReady ? importId : null;
 
   const read = useCallback(async (): Promise<boolean> => {
@@ -110,6 +166,7 @@ export function useOpticalPreviews(
 
   useEffect(() => {
     setPreviews([]);
+    setRefusal(null);
     if (target) {
       void read().then((pending) => {
         if (pending) poller.restart();
@@ -122,6 +179,7 @@ export function useOpticalPreviews(
   const request = useCallback(
     (input: OpticalPreviewRequestInput) => {
       if (!target) return;
+      const titleId = requestTitleId(input);
       void client
         .mutation<{ requestOpticalPreview?: OpticalPreview | null }>(
           requestOpticalPreviewMutation,
@@ -130,18 +188,31 @@ export function useOpticalPreviews(
         .toPromise()
         .then(({ error }) => {
           if (error) {
-            setGlobalStatus(
-              opticalErrorMessage(error, t, t("status.failedToUpdate")),
-              { level: "ERROR" },
-            );
+            const reason = opticalRefusalReason(error);
+            const blocked = previewRequestsBlocked(reason);
+            // A page background is asked for on its own; its refusal is
+            // said only when it holds for every preview.
+            if (titleId !== null || blocked) {
+              setRefusal({
+                titleId,
+                reason,
+                message: opticalErrorMessage(
+                  error,
+                  t,
+                  t("status.failedToUpdate"),
+                ),
+                blocked,
+              });
+            }
             return;
           }
+          setRefusal((current) => (current?.blocked ? current : null));
           void read().then((pending) => {
             if (pending) poller.restart();
           });
         });
     },
-    [client, target, read, poller, setGlobalStatus, t],
+    [client, target, read, poller, t],
   );
 
   // Each page's background is asked for at most once per import here, so a
@@ -149,28 +220,65 @@ export function useOpticalPreviews(
   const askedBackgrounds = useRef(new Set<string>());
   const requestBackground = useCallback(
     (page: MenuPage) => {
-      if (!target || !page.hasBackground) return;
+      if (!target || !page.hasBackground || refusal?.blocked) return;
       const key = `${target}:${page.number}`;
       if (askedBackgrounds.current.has(key)) return;
       askedBackgrounds.current.add(key);
       if (backgroundPreview(previews, page.number)) return;
       request({ background: { page: page.number } });
     },
-    [target, previews, request],
+    [target, previews, request, refusal],
   );
+
+  // Background files found gone, so the page stops drawing them; each
+  // page's background is asked for again at most once.
+  const [goneFiles, setGoneFiles] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const remadeBackgrounds = useRef(new Set<string>());
+  useEffect(() => {
+    setGoneFiles(new Set());
+  }, [target]);
 
   const backgroundPath = useCallback(
     (page: MenuPage) => {
       const preview = backgroundPreview(previews, page.number);
-      return preview?.state === "READY"
-        ? (preview.files[0]?.url ?? null)
-        : null;
+      const url =
+        preview?.state === "READY" ? (preview.files[0]?.url ?? null) : null;
+      return url && !goneFiles.has(url) ? url : null;
     },
-    [previews],
+    [previews, goneFiles],
+  );
+
+  const backgroundGone = useCallback(
+    (page: MenuPage) => {
+      const url = backgroundPath(page);
+      if (!target || !url) return;
+      setGoneFiles((current) => new Set(current).add(url));
+      const key = `${target}:${page.number}`;
+      if (remadeBackgrounds.current.has(key)) return;
+      remadeBackgrounds.current.add(key);
+      request({ background: { page: page.number } });
+    },
+    [target, backgroundPath, request],
   );
 
   return useMemo(
-    () => ({ previews, request, backgroundPath, requestBackground }),
-    [previews, request, backgroundPath, requestBackground],
+    () => ({
+      previews,
+      request,
+      refusal,
+      backgroundPath,
+      requestBackground,
+      backgroundGone,
+    }),
+    [
+      previews,
+      request,
+      refusal,
+      backgroundPath,
+      requestBackground,
+      backgroundGone,
+    ],
   );
 }

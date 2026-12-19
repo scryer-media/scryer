@@ -29,6 +29,7 @@ import {
 } from "@/lib/graphql/optical";
 import { transcodeWorkersChangedSubscription } from "@/lib/graphql/transcoding";
 import { useRefreshOnChange } from "@/lib/hooks/use-refresh-on-change";
+import { OpticalCancelConfirm } from "@/components/views/optical/optical-cancel-confirm";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   groupOpticalDrivesByWorker,
@@ -206,12 +207,15 @@ export function OpticalDiscsContainer() {
       return t("optical.ejected");
     });
 
-  const cancel = (row: Pick<OpticalImport, "id">) =>
-    run({ key: row.id, kind: "cancel" }, async () => {
+  // Cancelling cannot be undone, so it is asked first.
+  const [cancelAsked, setCancelAsked] = useState<string | null>(null);
+  const cancel = (id: string) =>
+    run({ key: id, kind: "cancel" }, async () => {
       const { error } = await client
-        .mutation(cancelOpticalImportMutation, { id: row.id })
+        .mutation(cancelOpticalImportMutation, { id })
         .toPromise();
       if (error) throw error;
+      setCancelAsked(null);
       return t("optical.importCancelled");
     });
 
@@ -256,7 +260,7 @@ export function OpticalDiscsContainer() {
                     inspecting={importFlow.inspecting === drive.id}
                     onInspect={() => setImporting(drive)}
                     onView={(row) => setViewing(row.id)}
-                    onCancel={(row) => void cancel(row)}
+                    onCancel={(row) => setCancelAsked(row.id)}
                     onEject={() => void eject(drive)}
                   />
                 ))}
@@ -280,19 +284,22 @@ export function OpticalDiscsContainer() {
               {imports.map((row, rowIndex) => {
                 const facts = opticalImportFacts(row);
                 const presentation = opticalImportPresentation(facts);
-                // Retries are not served yet; only opening the import is.
+                // A failed read is read again from the import, where its
+                // reader is chosen; a failed inspection is not retried here.
                 const served =
                   presentation.action === "VIEW" ||
                   presentation.action === "REVIEW"
                     ? presentation
-                    : { ...presentation, action: null };
+                    : presentation.status === "readFailed"
+                      ? { ...presentation, action: "REVIEW" as const }
+                      : { ...presentation, action: null };
                 return (
                   <OpticalImportRow
                     key={row.id}
                     id={selectorId("optical-import", String(rowIndex))}
                     discLabel={row.discLabel}
                     discFormat={row.discType}
-                    libraryTitle={null}
+                    libraryTitle={row.titleName}
                     titleChosen={row.titleId !== null}
                     presentation={served}
                     progress={opticalReadProgress(facts)}
@@ -334,8 +341,14 @@ export function OpticalDiscsContainer() {
       <OpticalImportDialog
         importId={viewing}
         cancelling={busy?.kind === "cancel" && busy.key === viewing}
-        onCancel={(row) => void cancel(row)}
+        onCancel={(row) => setCancelAsked(row.id)}
         onClose={() => setViewing(null)}
+      />
+      <OpticalCancelConfirm
+        open={cancelAsked !== null}
+        busy={busy?.kind === "cancel"}
+        onConfirm={() => (cancelAsked ? cancel(cancelAsked) : undefined)}
+        onClose={() => setCancelAsked(null)}
       />
     </div>
   );
@@ -422,7 +435,7 @@ function OpticalDriveEntry({
               {pending("cancel", openImport.id) ? (
                 <LoadingMark className="h-3.5 w-3.5" />
               ) : null}
-              {t("label.cancel")}
+              {t("uiAttr.Cancel_import")}
             </Button>
           ) : null}
           {actions.eject ? (

@@ -3,6 +3,7 @@ import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
 import { OpticalKeyFilesSection } from "@/components/views/settings/transcoding/optical-settings-sections";
+import { OpticalWorkersSection } from "@/components/views/settings/transcoding/optical-workers-section";
 import {
   SECTION_FOOTER_CLASS,
   SwitchRow,
@@ -258,6 +259,7 @@ export function OpticalSettingsPane({
         onAdd={(file) => void addKeyFile(file)}
         onRemove={(file) => void removeKeyFile(file.id)}
       />
+      <OpticalWorkersSection canManage={canManageSystem} />
     </div>
   );
 }

@@ -643,25 +643,36 @@ const tr: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "API anahtarının sahibi artık yok.",
   "error.reason.API_KEY_VALUE_INVALID": "Geçersiz API anahtarı.",
-  "error.reason.API_KEY_PERMISSION_NOT_HELD": "Bir API anahtarına yalnızca sahip olduğunuz izinler verilebilir.",
-  "error.reason.API_KEY_PERMISSION_NOT_OFFERED": "Bir API anahtarı kullanıcıları veya izinleri yönetemez.",
-  "error.reason.API_KEY_LIBRARY_NOT_FOUND": "Bu API anahtarı için seçilen bir kitaplık mevcut değil.",
-  "error.reason.API_KEY_NOT_FOUND": "Bu kimliğe sahip etkin bir API anahtarınız yok.",
-  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS": "Bu API anahtarına bunun için izin verilmedi.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "Bir API anahtarına yalnızca sahip olduğunuz izinler verilebilir.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "Bir API anahtarı kullanıcıları veya izinleri yönetemez.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "Bu API anahtarı için seçilen bir kitaplık mevcut değil.",
+  "error.reason.API_KEY_NOT_FOUND":
+    "Bu kimliğe sahip etkin bir API anahtarınız yok.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "Bu API anahtarına bunun için izin verilmedi.",
   "apiKeys.permissions.selectEverything": "Mümkün olan her şeyi seç",
-  "apiKeys.permissions.description": "Bir anahtar yalnızca burada verilenleri ve sizin de yapabildiklerinizi yapabilir. Bir anahtar hiçbir zaman kullanıcıları veya izinleri yönetemez.",
+  "apiKeys.permissions.description":
+    "Bir anahtar yalnızca burada verilenleri ve sizin de yapabildiklerinizi yapabilir. Bir anahtar hiçbir zaman kullanıcıları veya izinleri yönetemez.",
   "apiKeys.permissions.mcpAccess": "MCP'ye izin ver",
-  "apiKeys.permissions.mcpAccessDescription": "Yapay zekâ asistanlarının bu anahtarı Scryer'ın MCP uç noktası üzerinden kullanmasına izin verir.",
-  "apiKeys.permissions.chooseSome": "Bu API anahtarı için en az bir izin seçin.",
-  "apiKeys.permissions.unableToSave": "Bu API anahtarının erişimi kaydedilemedi.",
+  "apiKeys.permissions.mcpAccessDescription":
+    "Yapay zekâ asistanlarının bu anahtarı Scryer'ın MCP uç noktası üzerinden kullanmasına izin verir.",
+  "apiKeys.permissions.chooseSome":
+    "Bu API anahtarı için en az bir izin seçin.",
+  "apiKeys.permissions.unableToSave":
+    "Bu API anahtarının erişimi kaydedilemedi.",
   "apiKeys.permissions.fullAccess": "Tam erişim",
   "apiKeys.permissions.limited": "Sınırlı",
   "apiKeys.permissions.mcp": "MCP",
   "apiKeys.permissions.editAccess": "Erişimi düzenle",
   "apiKeys.permissions.editTitle": "API anahtarı erişimi",
-  "apiKeys.permissions.editDescription": "“{{label}}” anahtarının neler yapabileceğini seçin.",
+  "apiKeys.permissions.editDescription":
+    "“{{label}}” anahtarının neler yapabileceğini seçin.",
   "apiKeys.permissions.limitKey": "Bu anahtarı seçilen izinlerle sınırla",
-  "apiKeys.permissions.limitKeyDescription": "Sınırlı bir anahtara yeniden tam erişim verilemez.",
+  "apiKeys.permissions.limitKeyDescription":
+    "Sınırlı bir anahtara yeniden tam erişim verilemez.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "Uygulama güncelleme bildirimi kullanılamıyor.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -16314,33 +16325,41 @@ const tr: LocaleDictionary = {
   "titleArtwork.refusal.fetchFailed":
     "Bu görsel şu anda alınamadı. Hiçbir şey değişmedi; biraz sonra tekrar deneyin.",
   "wanted.tabSubtitles": "Altyazılar",
-  "subtitleMissing.noItems": "İzlenen hiçbir dosyada istenen bir altyazı eksik değil.",
+  "subtitleMissing.noItems":
+    "İzlenen hiçbir dosyada istenen bir altyazı eksik değil.",
   "subtitleMissing.loadFailed": "Altyazısı eksik dosyalar yüklenemedi.",
   "subtitleMissing.totalCount": "Altyazısı eksik dosyalar: {{count}}",
   "subtitleMissing.searchSelected": "Seçilenleri ara ({{count}})",
   "subtitleMissing.searchAll": "Tümünü ara",
-  "subtitleMissing.searchAllHint": "Bu listenin ilk 1000 dosyasını arka planda arar.",
+  "subtitleMissing.searchAllHint":
+    "Bu listenin ilk 1000 dosyasını arka planda arar.",
   "subtitleMissing.selectPage": "Bu sayfadaki tüm dosyaları seç",
   "subtitleMissing.selectFile": "{{name}} öğesini seç",
   "subtitleMissing.columnFile": "Dosya",
   "subtitleMissing.columnMissing": "Eksik diller",
   "subtitleMissing.stateSearchDue": "Arama bekliyor",
-  "subtitleMissing.stateNothingFound": "Henüz bir şey bulunamadı; yeniden arama {{time}}",
-  "subtitleMissing.selectionInvalid": "Bu listeden bir ile 1000 arasında dosya seçin.",
+  "subtitleMissing.stateNothingFound":
+    "Henüz bir şey bulunamadı; yeniden arama {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "Bu listeden bir ile 1000 arasında dosya seçin.",
   "subtitleMissing.alreadyRunning": "Bir altyazı araması zaten çalışıyor.",
   "subtitle.titleProfileHeading": "Altyazı profili",
   "subtitle.titleProfileHelp": "Bu başlık için aranan altyazı dilleri.",
   "subtitle.titleProfileFromLibrary": "Kütüphanenin profili",
   "subtitle.titleProfileFromLibraryNamed": "Kütüphanenin profili ({{name}})",
   "subtitle.titleProfileSaveFailed": "Altyazı profili değiştirilemedi.",
-  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Bu liste güncel değil. Yeniden yükleyin.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "Bu liste güncel değil. Yeniden yükleyin.",
   "settings.sub.upgradeEnabled": "Tam eşleşmeyen altyazıları yükselt",
-  "settings.sub.upgradeEnabledHelp": "Scryer'ın tam eşleşme olmadan seçtiği altyazılar için 12 saatte bir yeniden daha iyisini arar ve yalnızca açıkça daha iyi bir altyazıyla değiştirir. Eski dosya geri dönüşüm kutusuna gider; kutu kapalıyken hiçbir şey değiştirilmez. Sizin seçtiğiniz, içe aktardığınız veya düzenlediğiniz altyazılara asla dokunulmaz.",
+  "settings.sub.upgradeEnabledHelp":
+    "Scryer'ın tam eşleşme olmadan seçtiği altyazılar için 12 saatte bir yeniden daha iyisini arar ve yalnızca açıkça daha iyi bir altyazıyla değiştirir. Eski dosya geri dönüşüm kutusuna gider; kutu kapalıyken hiçbir şey değiştirilmez. Sizin seçtiğiniz, içe aktardığınız veya düzenlediğiniz altyazılara asla dokunulmaz.",
   "settings.sub.upgradeWindowDays": "Yükseltme arama süresi (gün)",
   "settings.recycleBinReasonSubtitleUpgrade": "Altyazı yükseltmesi",
-  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Altyazı yükseltme süresi 1 ile 30 gün arasında olmalıdır.",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "Altyazı yükseltme süresi 1 ile 30 gün arasında olmalıdır.",
   "subtitle.tools.upload": "Altyazı yükle",
-  "subtitle.tools.uploadHint": "Altyazı, videonun yanına Scryer'ın altyazı adıyla kaydedilir. Mevcut bir altyazı asla değiştirilmez.",
+  "subtitle.tools.uploadHint":
+    "Altyazı, videonun yanına Scryer'ın altyazı adıyla kaydedilir. Mevcut bir altyazı asla değiştirilmez.",
   "subtitle.tools.file": "Altyazı dosyası",
   "subtitle.tools.language": "Dil kodu",
   "subtitle.tools.uploaded": "Altyazı yüklendi.",
@@ -16349,7 +16368,8 @@ const tr: LocaleDictionary = {
   "subtitle.tools.shift": "Kaydır",
   "subtitle.tools.resync": "Yeniden eşitle",
   "subtitle.tools.offsetMs": "Milisaniye cinsinden kaydırma",
-  "subtitle.tools.previewOnly": "Yalnızca önizleme. Diskteki dosya değiştirilmez.",
+  "subtitle.tools.previewOnly":
+    "Yalnızca önizleme. Diskteki dosya değiştirilmez.",
   "subtitle.tools.runPreview": "Önizle",
   "subtitle.tools.truncated": "Altyazının yalnızca başı gösteriliyor.",
   "subtitle.tools.shiftedCues": "Kaydırılan satırlar: {{count}}",
@@ -16360,26 +16380,37 @@ const tr: LocaleDictionary = {
   "subtitle.tools.embeddedTrack": "Gömülü parça {{number}}",
   "subtitle.tools.aligned": "{{offset}} ms kaydırmayla hizalandı.",
   "subtitle.tools.skip.alreadyInSync": "Altyazı zaten eşitlenmiş.",
-  "subtitle.tools.skip.offsetTooLarge": "Bulunan kaydırma izin verilen üst sınırdan büyük.",
+  "subtitle.tools.skip.offsetTooLarge":
+    "Bulunan kaydırma izin verilen üst sınırdan büyük.",
   "subtitle.tools.skip.audioUnreadable": "Ses parçası okunamadı.",
-  "subtitle.tools.skip.formatUnsupported": "Eşitleme motoru bu altyazı biçimini okuyamıyor.",
-  "subtitle.tools.skip.pluginMissing": "Altyazı eşitleme eklentisi yüklü değil ya da çok eski.",
+  "subtitle.tools.skip.formatUnsupported":
+    "Eşitleme motoru bu altyazı biçimini okuyamıyor.",
+  "subtitle.tools.skip.pluginMissing":
+    "Altyazı eşitleme eklentisi yüklü değil ya da çok eski.",
   "subtitle.tools.skip.noMatch": "Güvenilir bir hizalama bulunamadı.",
   "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "Altyazı bulunamadı.",
   "error.reason.SUBTITLES_UPLOAD_EMPTY": "Yüklenen dosya boş.",
   "error.reason.SUBTITLES_UPLOAD_UNREADABLE": "Yüklenen dosya okunamadı.",
   "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "Altyazı 8 MiB'den büyük.",
-  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED": "SRT, ASS, SSA veya WebVTT biçiminde bir altyazı yükleyin.",
-  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN": "Bu dosya için bu dil ve bu işaretlerle bir altyazı zaten var.",
-  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED": "Yalnızca SRT, WebVTT, ASS ve SSA altyazıları kaydırılabilir.",
-  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE": "Kaydırma her iki yönde de en fazla on saat olabilir.",
-  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID": "Bu referans bu altyazı için kullanılamaz.",
-  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID": "Dili olan bir ses parçası seçin.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "SRT, ASS, SSA veya WebVTT biçiminde bir altyazı yükleyin.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "Bu dosya için bu dil ve bu işaretlerle bir altyazı zaten var.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "Yalnızca SRT, WebVTT, ASS ve SSA altyazıları kaydırılabilir.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "Kaydırma her iki yönde de en fazla on saat olabilir.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "Bu referans bu altyazı için kullanılamaz.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "Dili olan bir ses parçası seçin.",
   "settings.sub.cleanDownloaded": "İndirilen altyazıları temizle",
-  "settings.sub.cleanDownloadedHelp": "İndirilen bir SRT altyazısını kaydetmeden önce, dili için yüklü bir temizleme eklentisinin kurallarından geçirir. Diskte zaten bulunan altyazılar değiştirilmez.",
+  "settings.sub.cleanDownloadedHelp":
+    "İndirilen bir SRT altyazısını kaydetmeden önce, dili için yüklü bir temizleme eklentisinin kurallarından geçirir. Diskte zaten bulunan altyazılar değiştirilmez.",
   "subtitle.generated": "Oluşturuldu",
   "subtitle.generate.title": "Görüntü altyazılarından altyazı oluştur",
-  "subtitle.generate.hint": "Bir PGS veya VobSub altyazısını okur ve tanınan metni videonun yanına kaydeder. Var olan bir dosya asla değiştirilmez.",
+  "subtitle.generate.hint":
+    "Bir PGS veya VobSub altyazısını okur ve tanınan metni videonun yanına kaydeder. Var olan bir dosya asla değiştirilmez.",
   "subtitle.generate.none": "Bu dosyada görüntü altyazısı yok.",
   "subtitle.generate.source": "Görüntü altyazısı",
   "subtitle.generate.start": "Başlat",
@@ -16388,32 +16419,57 @@ const tr: LocaleDictionary = {
   "subtitle.generate.kindEmbedded": "Parça",
   "subtitle.generate.kindSup": "SUP dosyası",
   "subtitle.generate.kindIdxSub": "IDX/SUB dosyası",
-  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID": "Bu görüntü altyazısı bu dosya için kullanılamıyor.",
-  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED": "Bu görüntü altyazısı parçası okunamayan bir biçimde saklanmış.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE": "Görüntü altyazısı okunamadı.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY": "Görüntü altyazısında tanınacak metin yok.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE": "Görüntü altyazısı işlenemeyecek kadar büyük.",
-  "error.reason.SUBTITLES_GENERATE_READ_LIMIT": "Bu parçayı okumak, izin verilenden daha fazla video okumayı gerektiriyor.",
-  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE": "Yüklü hiçbir eklenti bu görüntü altyazısından bu dilde altyazı oluşturamıyor.",
-  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING": "Bu dosya için zaten altyazı oluşturuluyor.",
-  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN": "Bu dosya için bu dil ve bu işaretlerle bir altyazı zaten var.",
-  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED": "Oluşturulan altyazı kaydedilemedi.",
-  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED": "Altyazının dilini seçin.",
-  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE": "Eklentinin tanıma verileri indirilemedi.",
-  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID": "Eklenti tanımlayıcısı geçersiz kaynaklar bildiriyor.",
-  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Altyazıları yeniden eşitlemek için altyazı eşitleme eklentisini yükleyin.",
-  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Gömülü parça, yeniden eşitlemenin okuduğu video bölümünün ötesine uzanıyor. Bunun yerine bir ses parçası veya harici bir altyazı seçin.",
-  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Altyazı kaydedilemedi. Yeniden deneyin.",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "Bu görüntü altyazısı bu dosya için kullanılamıyor.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "Bu görüntü altyazısı parçası okunamayan bir biçimde saklanmış.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "Görüntü altyazısı okunamadı.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "Görüntü altyazısında tanınacak metin yok.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "Görüntü altyazısı işlenemeyecek kadar büyük.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "Bu parçayı okumak, izin verilenden daha fazla video okumayı gerektiriyor.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "Yüklü hiçbir eklenti bu görüntü altyazısından bu dilde altyazı oluşturamıyor.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "Bu dosya için zaten altyazı oluşturuluyor.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "Bu dosya için bu dil ve bu işaretlerle bir altyazı zaten var.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "Oluşturulan altyazı kaydedilemedi.",
+  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED":
+    "Altyazının dilini seçin.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "Eklentinin tanıma verileri indirilemedi.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "Eklenti tanımlayıcısı geçersiz kaynaklar bildiriyor.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "Altyazıları yeniden eşitlemek için altyazı eşitleme eklentisini yükleyin.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "Gömülü parça, yeniden eşitlemenin okuduğu video bölümünün ötesine uzanıyor. Bunun yerine bir ses parçası veya harici bir altyazı seçin.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "Altyazı kaydedilemedi. Yeniden deneyin.",
   "subtitle.tools.apply": "Uygula",
-  "subtitle.tools.applyConfirm": "Mevcut altyazı dosyası geri dönüşüm kutusuna gider ve bu sürüm aynı adla onun yerini alır.",
-  "subtitle.tools.applied": "Altyazı değiştirildi. Eski dosya geri dönüşüm kutusunda.",
-  "settings.recycleBinReasonSubtitleAdjusted": "Altyazı kaydırma veya yeniden eşitleme",
-  "error.reason.SUBTITLES_APPLY_BUSY": "Bu dosya üzerinde başka bir altyazı görevi çalışıyor. Birazdan yeniden deneyin.",
-  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Geri dönüşüm kutusu kapalı veya dosya alamıyor, bu yüzden eski altyazı saklanamaz. Hiçbir şey değiştirilmedi.",
-  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Değişiklik uygulanırken altyazı dosyası değişti. Hiçbir şey değiştirilmedi; önizlemeyi yeniden oluşturun.",
-  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Altyazı tam olarak olduğu gibi kalırdı.",
-  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Eşitleme motoru yeni bir zamanlama bulamadı, uygulanacak bir şey yok.",
-  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Sonuç artık önizlenen ile aynı değil. Uygulamadan önce yeniden önizleyin.",
+  "subtitle.tools.applyConfirm":
+    "Mevcut altyazı dosyası geri dönüşüm kutusuna gider ve bu sürüm aynı adla onun yerini alır.",
+  "subtitle.tools.applied":
+    "Altyazı değiştirildi. Eski dosya geri dönüşüm kutusunda.",
+  "settings.recycleBinReasonSubtitleAdjusted":
+    "Altyazı kaydırma veya yeniden eşitleme",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "Bu dosya üzerinde başka bir altyazı görevi çalışıyor. Birazdan yeniden deneyin.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "Geri dönüşüm kutusu kapalı veya dosya alamıyor, bu yüzden eski altyazı saklanamaz. Hiçbir şey değiştirilmedi.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "Değişiklik uygulanırken altyazı dosyası değişti. Hiçbir şey değiştirilmedi; önizlemeyi yeniden oluşturun.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED":
+    "Altyazı tam olarak olduğu gibi kalırdı.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "Eşitleme motoru yeni bir zamanlama bulamadı, uygulanacak bir şey yok.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "Sonuç artık önizlenen ile aynı değil. Uygulamadan önce yeniden önizleyin.",
   "settings.groups.title": "Gruplar",
   "settings.groups.description":
     "Bir grup, üyelerine kendi hesaplarındaki izinlere ek olarak izinler verir. Bir grup erişimi yalnızca genişletir.",
@@ -16469,7 +16525,8 @@ const tr: LocaleDictionary = {
   "error.reason.GROUP_MEMBER_NOT_FOUND": "Bu kullanıcılardan biri artık yok.",
   "error.reason.GROUP_LIBRARY_NOT_FOUND": "Bu kütüphanelerden biri artık yok.",
   "sso.title": "Çoklu oturum açma",
-  "sso.description": "Kişilerin bir OpenID Connect sağlayıcısıyla oturum açmasına izin verin.",
+  "sso.description":
+    "Kişilerin bir OpenID Connect sağlayıcısıyla oturum açmasına izin verin.",
   "sso.enabled": "Oturum açma sayfasında çoklu oturum açmayı göster",
   "sso.displayName": "Sağlayıcı adı",
   "sso.issuer": "Yayıncı URL'si",
@@ -16477,33 +16534,42 @@ const tr: LocaleDictionary = {
   "sso.clientSecret": "İstemci gizli anahtarı",
   "sso.clientSecretKept": "Kayıtlı. Korumak için boş bırakın.",
   "sso.requiredGroup": "Gerekli sağlayıcı grubu",
-  "sso.requiredGroupHint": "Boş bırakılırsa sağlayıcıdaki herkes oturum açabilir.",
+  "sso.requiredGroupHint":
+    "Boş bırakılırsa sağlayıcıdaki herkes oturum açabilir.",
   "sso.callbackUrl": "Sağlayıcı için yönlendirme URL'si",
-  "sso.callbackUrlMissing": "Önce Ayarlar → Genel bölümünde genel URL'yi ayarlayın.",
+  "sso.callbackUrlMissing":
+    "Önce Ayarlar → Genel bölümünde genel URL'yi ayarlayın.",
   "sso.addNewUsers": "Kişinin ilk oturum açışında hesap oluştur",
   "sso.startingGroups": "Yeni hesaplar için gruplar",
   "sso.requireSecondFactor": "Scryer'ın ikinci faktörünü de iste",
   "sso.caCertificate": "Sağlayıcının CA sertifikası (PEM, isteğe bağlı)",
-  "sso.backChannelNote": "Sağlayıcının back-channel oturum kapatma URL'sini /auth/oidc/backchannel-logout olarak ayarlayın; böylece orada oturum kapatmak Scryer oturumlarını da sonlandırır. API anahtarları etkilenmez.",
+  "sso.backChannelNote":
+    "Sağlayıcının back-channel oturum kapatma URL'sini /auth/oidc/backchannel-logout olarak ayarlayın; böylece orada oturum kapatmak Scryer oturumlarını da sonlandırır. API anahtarları etkilenmez.",
   "sso.test": "Test et",
   "sso.testPassed": "Sağlayıcının keşif belgesi ve anahtarları yüklendi.",
   "sso.testFailed": "Sağlayıcı denetlenemedi.",
   "sso.saved": "Çoklu oturum açma kaydedildi.",
   "sso.delete": "Sağlayıcıyı kaldır",
-  "sso.deleteConfirm": "Çoklu oturum açma sağlayıcısı kaldırılsın mı? Yalnızca onunla oturum açanların başka bir oturum açma yoluna ihtiyacı olacak.",
-  "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Bunun yerine kimlik doğrulama uygulamanızla veya geçiş anahtarınızla onaylayın.",
-  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Oturum açmayı başlattığınız tarayıcıda tamamlayın.",
+  "sso.deleteConfirm":
+    "Çoklu oturum açma sağlayıcısı kaldırılsın mı? Yalnızca onunla oturum açanların başka bir oturum açma yoluna ihtiyacı olacak.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "Bunun yerine kimlik doğrulama uygulamanızla veya geçiş anahtarınızla onaylayın.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "Oturum açmayı başlattığınız tarayıcıda tamamlayın.",
   "sso.issuerChangeTitle": "Yayıncı değiştirilsin mi?",
-  "sso.issuerChangeConfirm": "Yeni bir yayıncı farklı bir kişi grubudur. Tüm çoklu oturum açma bağlantıları ve sağlayıcının verdiği tüm grup üyelikleri kaldırılır.",
+  "sso.issuerChangeConfirm":
+    "Yeni bir yayıncı farklı bir kişi grubudur. Tüm çoklu oturum açma bağlantıları ve sağlayıcının verdiği tüm grup üyelikleri kaldırılır.",
   "sso.linkedAccountCount": "Çoklu oturum açmayı kaybeden kişiler: {{count}}",
   "sso.mappings": "Grup eşlemeleri",
-  "sso.mappingsHint": "Her sağlayıcı grubu bir Scryer grubu verir. Yeni eşlemeler herkesin bir sonraki oturum açışında geçerli olur. Bir eşlemeyi kaldırmak yalnızca onun verdiği erişimi kaldırır; elle verilen erişim asla değişmez.",
+  "sso.mappingsHint":
+    "Her sağlayıcı grubu bir Scryer grubu verir. Yeni eşlemeler herkesin bir sonraki oturum açışında geçerli olur. Bir eşlemeyi kaldırmak yalnızca onun verdiği erişimi kaldırır; elle verilen erişim asla değişmez.",
   "sso.mappingProviderGroup": "Sağlayıcı grubu",
   "sso.mappingGroup": "Scryer grubu",
   "sso.signInWith": "{{name}} ile oturum aç",
   "sso.signInFailed": "Çoklu oturum açma tamamlanmadı. Yeniden deneyin.",
   "sso.claimTitle": "Hesabınızı bağlayın",
-  "sso.claimDescription": "Mevcut Scryer hesabınıza bağlamak için {{name}} ile oturum açın. Bu bağlantı bir kez çalışır.",
+  "sso.claimDescription":
+    "Mevcut Scryer hesabınıza bağlamak için {{name}} ile oturum açın. Bu bağlantı bir kez çalışır.",
   "sso.confirmWith": "{{name}} ile onayla",
   "sso.linkWith": "{{name}} bağla",
   "sso.linkFailed": "Bağlama başlatılamadı.",
@@ -16511,44 +16577,66 @@ const tr: LocaleDictionary = {
   "sso.claimLinkCreate": "Çoklu oturum açma bağlantısı oluştur",
   "sso.claimLinkFailed": "Bağlantı oluşturulamadı.",
   "sso.claimLinkCopied": "Bağlantı kopyalandı.",
-  "sso.claimLinkHint": "Bu tek kullanımlık bağlantıyı kişiye gönderin. Bir sonraki çoklu oturum açışı bu hesaba bağlanır.",
-  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Çoklu oturum açma ayarlanmamış.",
-  "error.reason.OIDC_PUBLIC_URL_REQUIRED": "Çoklu oturum açma genel URL'yi gerektirir. Ayarlar → Genel bölümünde ayarlayın.",
-  "error.reason.OIDC_DISPLAY_NAME_INVALID": "En fazla 100 karakterlik bir sağlayıcı adı girin.",
+  "sso.claimLinkHint":
+    "Bu tek kullanımlık bağlantıyı kişiye gönderin. Bir sonraki çoklu oturum açışı bu hesaba bağlanır.",
+  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
+    "Çoklu oturum açma ayarlanmamış.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "Çoklu oturum açma genel URL'yi gerektirir. Ayarlar → Genel bölümünde ayarlayın.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "En fazla 100 karakterlik bir sağlayıcı adı girin.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "İstemci gizli anahtarını girin.",
   "error.reason.OIDC_REQUIRED_GROUP_INVALID": "Gerekli grup adı geçerli değil.",
   "error.reason.OIDC_GROUP_MAPPING_INVALID": "Bu grup eşlemesi geçerli değil.",
-  "error.reason.OIDC_SIGN_IN_EXPIRED": "Oturum açma çok uzun sürdü veya başka bir tarayıcıda başlatıldı. Yeniden deneyin.",
-  "error.reason.OIDC_SIGN_IN_BUSY": "Devam eden çok fazla oturum açma var. Biraz sonra yeniden deneyin.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "Oturum açma çok uzun sürdü veya başka bir tarayıcıda başlatıldı. Yeniden deneyin.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "Devam eden çok fazla oturum açma var. Biraz sonra yeniden deneyin.",
   "error.reason.OIDC_RETURN_PATH_INVALID": "Dönülecek sayfa geçerli değil.",
-  "error.reason.OIDC_ACCOUNT_NOT_LINKED": "Bu oturum açmaya bağlı bir Scryer hesabı yok. Bir yöneticiden bağlantı isteyin.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "Bu oturum açmaya bağlı bir Scryer hesabı yok. Bir yöneticiden bağlantı isteyin.",
   "error.reason.OIDC_ACCOUNT_DISABLED": "Bu Scryer hesabı oturum açamaz.",
-  "error.reason.OIDC_REQUIRED_GROUP_MISSING": "Sağlayıcı hesabınız Scryer'a oturum açmasına izin verilen grupta değil.",
-  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY": "Sağlayıcı hesabınız, Scryer'ın okuyamayacağı kadar çok grupta.",
-  "error.reason.OIDC_CLAIM_LINK_INVALID": "Bu bağlantının süresi doldu veya zaten kullanıldı. Yenisini isteyin.",
-  "error.reason.OIDC_IDENTITY_ALREADY_LINKED": "Bu sağlayıcı hesabı zaten başka bir Scryer hesabına bağlı.",
-  "error.reason.OIDC_USER_ALREADY_LINKED": "Bu Scryer hesabı zaten bir sağlayıcı hesabına bağlı.",
-  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH": "Bu Scryer hesabına bağlı sağlayıcı hesabıyla onaylayın.",
-  "error.reason.OIDC_AUTH_TIME_REQUIRED": "Sağlayıcı ne zaman oturum açtığınızı belirtmedi, bu yüzden sizi onaylayamıyor.",
-  "error.reason.OIDC_CODE_INVALID": "Bu oturum açmanın süresi doldu. Yeniden oturum açın.",
-  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP": "Onunla onaylamadan önce profilinizde bir sağlayıcı hesabı bağlayın.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "Sağlayıcı hesabınız Scryer'a oturum açmasına izin verilen grupta değil.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "Sağlayıcı hesabınız, Scryer'ın okuyamayacağı kadar çok grupta.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "Bu bağlantının süresi doldu veya zaten kullanıldı. Yenisini isteyin.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "Bu sağlayıcı hesabı zaten başka bir Scryer hesabına bağlı.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "Bu Scryer hesabı zaten bir sağlayıcı hesabına bağlı.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "Bu Scryer hesabına bağlı sağlayıcı hesabıyla onaylayın.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "Sağlayıcı ne zaman oturum açtığınızı belirtmedi, bu yüzden sizi onaylayamıyor.",
+  "error.reason.OIDC_CODE_INVALID":
+    "Bu oturum açmanın süresi doldu. Yeniden oturum açın.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "Onunla onaylamadan önce profilinizde bir sağlayıcı hesabı bağlayın.",
   "transcoding.tab.optical": "Optik diskler",
   "activity.optical": "Optik diskler",
   "optical.settings.title": "Optik diskler",
-  "optical.settings.help": "Bir dönüştürme çalışanının sürücüsündeki Blu-ray ve DVD disklerden film ve bölüm içe aktarın.",
-  "optical.settings.needsPermission": "Optik disk ayarlarını yalnızca sistem ayarlarını yöneten yöneticiler değiştirebilir.",
+  "optical.settings.help":
+    "Bir dönüştürme çalışanının sürücüsündeki Blu-ray ve DVD disklerden film ve bölüm içe aktarın.",
+  "optical.settings.needsPermission":
+    "Optik disk ayarlarını yalnızca sistem ayarlarını yöneten yöneticiler değiştirebilir.",
   "optical.settings.saved": "Optik disk ayarları kaydedildi.",
   "optical.settings.enabled": "Optik disklerden içe aktar",
-  "optical.settings.enabledHelp": "Kapalıyken hiçbir sürücü listelenmez ve hiçbir disk okunamaz.",
+  "optical.settings.enabledHelp":
+    "Kapalıyken hiçbir sürücü listelenmez ve hiçbir disk okunamaz.",
   "optical.settings.autoFallback": "MakeMKV'ye geri dön",
-  "optical.settings.autoFallbackHelp": "FreeMKV bir Blu-ray'i okuyamadığında, MakeMKV kaydı olan bir çalışan MakeMKV'yi kendiliğinden dener.",
+  "optical.settings.autoFallbackHelp":
+    "FreeMKV bir Blu-ray'i okuyamadığında, MakeMKV kaydı olan bir çalışan MakeMKV'yi kendiliğinden dener.",
   "optical.settings.ejectAfterRead": "Okuduktan sonra çıkar",
-  "optical.settings.ejectAfterReadHelp": "Bir disk başarıyla okunduğunda tepsiyi aç.",
+  "optical.settings.ejectAfterReadHelp":
+    "Bir disk başarıyla okunduğunda tepsiyi aç.",
   "optical.workerDrives": "Optik sürücüler",
   "optical.driveNumber": "Sürücü {{number}}",
   "optical.inspecting": "İnceleniyor…",
   "optical.noDrives": "Bağlı optik sürücü yok.",
-  "optical.noDrivesHelp": "Optik disklerden içe aktarma açıldığında ve sürücüsü olan bir çalışan bağlandığında sürücüler burada görünür.",
+  "optical.noDrivesHelp":
+    "Optik disklerden içe aktarma açıldığında ve sürücüsü olan bir çalışan bağlandığında sürücüler burada görünür.",
   "optical.driveState.EMPTY": "Disk yok",
   "optical.driveState.LOADING": "Disk yükleniyor",
   "optical.driveState.READY": "Disk hazır",
@@ -16561,45 +16649,64 @@ const tr: LocaleDictionary = {
   "optical.refusal.disabled": "Optik disklerden içe aktarma kapalı.",
   "optical.refusal.driveNotFound": "Bu sürücü artık bağlı değil.",
   "optical.refusal.driveBusy": "Sürücü bir disk okumakla meşgul.",
-  "optical.refusal.drivePermissionDenied": "Çalışanın optik sürücüye erişimi yok.",
+  "optical.refusal.drivePermissionDenied":
+    "Çalışanın optik sürücüye erişimi yok.",
   "optical.refusal.discChanged": "Sürücüdeki disk değişti. Yeniden inceleyin.",
   "optical.refusal.discRemoved": "Sürücü boş.",
   "optical.refusal.discUnreadable": "Disk okunamıyor.",
   "optical.refusal.discFormatUnsupported": "Bu disk biçimi desteklenmiyor.",
-  "optical.refusal.navigationTooLarge": "Diskin gezinme dosyaları okunamayacak kadar büyük.",
-  "optical.refusal.readerUnavailable": "Çalışanda kullanılabilir disk okuyucu yok.",
-  "optical.refusal.readerKeysMissing": "FreeMKV'nin bu diski okumak için bir anahtar dosyasına ihtiyacı var.",
-  "optical.refusal.readerRegistrationRequired": "MakeMKV'nin bu diski okumak için bir kayıt anahtarına ihtiyacı var.",
+  "optical.refusal.navigationTooLarge":
+    "Diskin gezinme dosyaları okunamayacak kadar büyük.",
+  "optical.refusal.readerUnavailable":
+    "Çalışanda kullanılabilir disk okuyucu yok.",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV'nin bu diski okumak için bir anahtar dosyasına ihtiyacı var.",
+  "optical.refusal.readerRegistrationRequired":
+    "MakeMKV'nin bu diski okumak için bir kayıt anahtarına ihtiyacı var.",
   "optical.refusal.readerCannotOpen": "Okuyucu diski açamadı.",
   "optical.refusal.readerFailed": "Okuyucu bir hatayla durdu.",
-  "optical.refusal.workerScratchInsufficient": "Çalışanın diski okumak için yeterli boş alanı yok.",
-  "optical.refusal.scratchInsufficient": "Scryer'ın diski almak için yeterli boş alanı yok.",
+  "optical.refusal.workerScratchInsufficient":
+    "Çalışanın diski okumak için yeterli boş alanı yok.",
+  "optical.refusal.scratchInsufficient":
+    "Scryer'ın diski almak için yeterli boş alanı yok.",
   "optical.refusal.workerDisconnected": "Çalışanın bağlantısı kesildi.",
   "optical.refusal.readIncomplete": "Okuma, diskin tamamı okunmadan sona erdi.",
-  "optical.refusal.uploadVerificationFailed": "Çalışandan alınan kopya doğrulamayı geçemedi.",
-  "optical.refusal.selectionStale": "Diskin başlıkları değişti. Seçimi yeniden gözden geçirin.",
+  "optical.refusal.uploadVerificationFailed":
+    "Çalışandan alınan kopya doğrulamayı geçemedi.",
+  "optical.refusal.selectionStale":
+    "Diskin başlıkları değişti. Seçimi yeniden gözden geçirin.",
   "optical.refusal.selectionTooLarge": "Çok fazla başlık seçildi.",
   "optical.refusal.copyExpired": "Bu diskin kopyasının süresi doldu.",
-  "optical.refusal.previewUnavailable": "Bu başlık için önizleme yok.",
-  "optical.refusal.previewLimit": "Çok fazla önizleme çalışıyor. Birazdan yeniden deneyin.",
-  "optical.refusal.settingInvalid": "Bir yol çok uzun veya denetim karakterleri içeriyor.",
+  "optical.refusal.previewUnavailable":
+    "Şu anda önizleme yapabilecek bir çalışan yok. Birazdan yeniden deneyin.",
+  "optical.refusal.previewLimit":
+    "Çok fazla önizleme çalışıyor. Birazdan yeniden deneyin.",
+  "optical.refusal.settingInvalid":
+    "Bir yol çok uzun veya denetim karakterleri içeriyor.",
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
-  "optical.refusal.navigationTimedOut": "Worker diskin gezinme dosyalarını zamanında okuyamadı.",
+  "optical.refusal.navigationTimedOut":
+    "Worker diskin gezinme dosyalarını zamanında okuyamadı.",
   "optical.refusal.importNotFound": "Bu disk içe aktarımı artık mevcut değil.",
-  "optical.refusal.importNotReady": "Disk henüz incelenmedi veya okuması zaten başladı.",
+  "optical.refusal.importNotReady":
+    "Disk henüz incelenmedi veya okuması zaten başladı.",
   "optical.refusal.importEnded": "Bu disk içe aktarması zaten sona erdi.",
   "optical.refusal.cursorInvalid": "Liste değişti. Yeniden yükleyin.",
   "optical.refusal.ejectFailed": "Sürücünün tepsisi açılamadı.",
   "optical.refusal.workerDisabled": "Bu worker için disk okuma kapalı.",
-  "optical.refusal.keyFileNameInvalid": "Anahtar dosyasına düz bir dosya adı verin.",
+  "optical.refusal.keyFileNameInvalid":
+    "Anahtar dosyasına düz bir dosya adı verin.",
   "optical.refusal.keyFileEmpty": "Anahtar dosyası boş.",
-  "optical.refusal.keyFileTooLarge": "Bir anahtar dosyası en fazla 256 MiB olabilir.",
-  "optical.refusal.keyFileLimit": "Scryer en fazla 16 anahtar dosyası saklar. Önce birini kaldırın.",
+  "optical.refusal.keyFileTooLarge":
+    "Bir anahtar dosyası en fazla 256 MiB olabilir.",
+  "optical.refusal.keyFileLimit":
+    "Scryer en fazla 16 anahtar dosyası saklar. Önce birini kaldırın.",
   "optical.refusal.keyFileNotFound": "Bu anahtar dosyası artık saklanmıyor.",
   "optical.refusal.menuPictureNotFound": "Disk menüsünde böyle bir resim yok.",
   "optical.refusal.previewNotFound": "İçe aktarmanın böyle bir önizlemesi yok.",
+  "optical.refusal.previewTimedOut": "Önizleme zamanında yapılamadı.",
+  "optical.refusal.menuTimedOut": "Menü zamanında çizilemedi.",
   "optical.drive.import": "İçe aktar",
   "optical.drive.viewImport": "İçe aktarmayı görüntüle",
   "optical.drive.eject": "Çıkar",
@@ -16612,21 +16719,33 @@ const tr: LocaleDictionary = {
   "optical.discImport.chooseDrive": "Diskin bulunduğu sürücüyü seçin.",
   "optical.discImport.noReadyDrive": "Hiçbir sürücüde okunmaya hazır disk yok.",
   "optical.discImport.titleHeading": "Disk içe aktar",
-  "optical.discImport.chooseTitle": "Bu diskin içe aktarılacağı kütüphane başlığını seçin.",
+  "optical.discImport.chooseTitle":
+    "Bu diskin içe aktarılacağı kütüphane başlığını seçin.",
   "optical.discImport.titlePlaceholder": "Kütüphanenizde arayın",
+  "optical.discImport.readDisc": "Diski oku",
   "optical.menu.pending": "Diskin menüsü disk okunduktan sonra gösterilir.",
-  "optical.menu.java": "Bu diskin menüsü bir Java menüsüdür ve okunamaz. Oynatma sırası, bölüm kareleri ve klipler hâlâ kullanılabilir.",
+  "optical.menu.drawing": "Disk menüsü çiziliyor…",
+  "optical.menu.restNotDrawn": "Menünün geri kalanı zamanında çizilemedi.",
+  "optical.menu.language": "Menü dili: {{language}}",
+  "optical.menu.java":
+    "Bu diskin menüsü bir Java menüsüdür ve okunamaz. Oynatma sırası, bölüm kareleri ve klipler hâlâ kullanılabilir.",
   "optical.menu.none": "Bu diskin menüsü yok.",
-  "optical.menu.unreadable": "Diskin menüsü okunamadı. Oynatma sırası, bölüm kareleri ve klipler hâlâ kullanılabilir.",
+  "optical.menu.unreadable":
+    "Diskin menüsü okunamadı. Oynatma sırası, bölüm kareleri ve klipler hâlâ kullanılabilir.",
   "optical.menu.page": "Sayfa {{number}} / {{count}}",
   "optical.menu.buttonLabel": "Düğme {{number}}: {{action}}",
   "optical.menu.opensPage": "{{number}}. menü sayfasını açar",
   "optical.menu.heading": "Disk menüsü",
-  "optical.menu.hint": "Oynattığı başlığı seçmek için bir düğme seçin. Hiçbir şey seçmeyen düğmeler gösterilir ama bir şey yapmaz.",
+  "optical.menu.hint":
+    "Oynattığı başlığı seçmek için bir düğme seçin. Hiçbir şey seçmeyen düğmeler gösterilir ama bir şey yapmaz.",
   "optical.menu.selectsTitle": "{{title}} seçer",
   "optical.menu.selectsTitleChapter": "{{title}} seçer, {{chapter}}. bölümden",
-  "optical.menu.playAll": "{{count}} başlığı sırayla oynatır ve hiçbir şey seçmez",
-  "optical.menu.titleNotOffered": "İçe aktarma için sunulmayan bir başlığı oynatır",
+  "optical.menu.playAll":
+    "{{count}} başlığı sırayla oynatır ve hiçbir şey seçmez",
+  "optical.menu.playAllAs":
+    "Tümünü {{title}} olarak oynatır ve hiçbir şey seçmez",
+  "optical.menu.titleNotOffered":
+    "İçe aktarma için sunulmayan bir başlığı oynatır",
   "optical.menu.selectsNothing": "Bu diskte hiçbir şey seçmez",
   "optical.preview.showFrames": "Bölüm karelerini göster",
   "optical.preview.show": "Önizleme",
@@ -16634,6 +16753,10 @@ const tr: LocaleDictionary = {
   "optical.preview.waiting": "Önizleme yapan bir worker bekleniyor…",
   "optical.preview.running": "Önizleme yapılıyor…",
   "optical.preview.failed": "Önizleme yapılamadı.",
+  "optical.preview.remake": "Yeniden yap",
+  "optical.preview.gone": "Bu önizleme artık saklanmıyor.",
+  "optical.preview.readIncomplete":
+    "Bu önizleme yapılamadı: diskin kopyasında gereken dosyalar eksik.",
   "optical.preview.sheet": "Kareler, sayfa {{number}}",
   "optical.status.inspecting": "İnceleniyor",
   "optical.status.inspectionFailed": "İnceleme başarısız",
@@ -16668,28 +16791,112 @@ const tr: LocaleDictionary = {
   "optical.import.copyKeptUntil": "Kopya {{date}} tarihine kadar saklanır",
   "optical.film.target": "İçe aktarılacağı yer",
   "optical.film.qualityProfile": "Kalite profili: {{profile}}",
-  "optical.film.readBanner": "Disk hâlâ okunurken başlığı seçebilirsiniz. İçe aktarma, okuma bittiğinde ve seçiminiz onaylandığında başlar.",
+  "optical.film.readBanner":
+    "Disk hâlâ okunurken başlığı seçebilirsiniz. İçe aktarma, okuma bittiğinde ve seçiminiz onaylandığında başlar.",
   "optical.film.readDone": "Disk okundu.",
-  "optical.film.chooseTitle": "Bu diskin hangi başlığının film olduğunu seçin. Yalnızca o başlık içe aktarılır.",
+  "optical.film.chooseTitle":
+    "Bu diskin hangi başlığının film olduğunu seçin. Yalnızca o başlık içe aktarılır.",
   "optical.mapping.discTitle": "Disk başlığı",
   "optical.mapping.episodes": "Bölümler",
-  "optical.mapping.needsEpisode": "Bölüm gerekiyor",
   "optical.mapping.overlap": "Bölüm başka bir başlıkta da var",
   "optical.mapping.chooseEpisodes": "{{title}} için bölümler",
   "optical.mapping.chooseEpisodesPlaceholder": "Bölümleri seçin",
   "optical.mapping.playClip": "Klibi oynat",
   "optical.keyFiles.title": "Anahtar dosyalarınız",
-  "optical.keyFiles.help": "İsteğe bağlı. Eklediğiniz anahtar dosyaları, disk okuyan her worker'a kendi anahtarlarına ek olarak gönderilir.",
-  "optical.keyFiles.never": "Scryer asla anahtar indirmez. Yalnızca buraya eklediğiniz dosyalar gönderilir.",
+  "optical.keyFiles.help":
+    "İsteğe bağlı. Eklediğiniz anahtar dosyaları, disk okuyan her worker'a kendi anahtarlarına ek olarak gönderilir.",
+  "optical.keyFiles.never":
+    "Scryer asla anahtar indirmez. Yalnızca buraya eklediğiniz dosyalar gönderilir.",
   "optical.keyFiles.add": "Anahtar dosyası ekle",
-  "optical.keyFiles.empty": "Anahtar dosyası eklenmedi. Worker'lar zaten sahip oldukları anahtarları kullanır.",
+  "optical.keyFiles.empty":
+    "Anahtar dosyası eklenmedi. Worker'lar zaten sahip oldukları anahtarları kullanır.",
   "optical.keyFiles.added": "Eklenme: {{date}}",
   "optical.keyFiles.heldBy": "Sahip olan worker'lar: {{count}}",
   "optical.keyFiles.addedStatus": "Anahtar dosyası eklendi.",
   "optical.keyFiles.removedStatus": "Anahtar dosyası kaldırıldı.",
   "optical.keyFiles.uploading": "Anahtar dosyası yükleniyor… %{{percent}}",
-  "optical.workers.startedWithout": "Bu worker disk okuma olmadan başlatıldı, bu yüzden burada açılamaz.",
+  "optical.workers.startedWithout":
+    "Bu worker disk okuma olmadan başlatıldı, bu yüzden burada açılamaz.",
   "optical.workers.readDiscs": "Disk oku",
+  "optical.refusal.selectionLocked":
+    "Seçilen bir başlık zaten kopyalanıyor veya kitaplıkta, bu yüzden seçim artık değiştirilemez.",
+  "optical.refusal.selectionInvalid":
+    "Bu başlıklar birlikte içe aktarılamaz. Bu diskte bulunan başlıkları, her birini bir kez seçin.",
+  "optical.refusal.episodesRequired":
+    "Seçilen her başlığa bölümlerini atayın ya da onu dışarıda bırakın.",
+  "optical.refusal.episodeChosenTwice":
+    "Bu başlıkta başka bir başlıkta da bulunan bir bölüm var. Her bölümü tek bir başlığa atayın.",
+  "optical.refusal.episodeNotInTitle":
+    "Bu başlıktaki bir bölüm dizinin bölümlerinden biri değil. Bölümlerini yeniden seçin.",
+  "optical.refusal.episodeSeasonsMixed":
+    "Bu başlığın bölümleri farklı sezonlardan. Bir başlık tek bir sezonun bölümlerini alır.",
+  "optical.refusal.titlePlayAll":
+    "Bu başlık seçilen diğer başlıkları art arda oynatır. Onu dışarıda bırakın.",
+  "optical.refusal.titleDuplicate":
+    "Bu başlık seçilen başka bir başlıkla aynı şeyi oynatır. Bunlardan birini seçin.",
+  "optical.refusal.titleDeleted":
+    "Bu başlık yerleştirilmeden önce kitaplıktaki başlık silindi.",
+  "optical.refusal.importCancelled":
+    "Bu başlık yerleştirilmeden önce içe aktarma iptal edildi.",
+  "optical.refusal.titleNotRetryable":
+    "Hiçbir başlık dosyası olmadan sona ermedi, bu yüzden yeniden denenecek bir şey yok.",
+  "optical.refusal.noTranscodePolicy":
+    "Başlığın kalite profilinde dönüştürme ilkesi yok, bu yüzden diskin hiçbir başlığı kopyalanamaz.",
+  "optical.refusal.readerUnsuited":
+    "Bu okuyucu bu diski okuyamaz. MakeMKV DVD okumaz.",
+  "optical.workers.title": "Disk okuma",
+  "optical.workers.help":
+    "Scryer'ın her worker'da disk okuyup okumadığı ve her worker'ın hangi okuyuculara sahip olduğu.",
+  "optical.workers.empty": "Bağlı hiçbir worker disk okumuyor.",
+  "optical.workers.unnamed": "Adsız worker",
+  "optical.workers.builtIn": "Yerleşik",
+  "optical.title.pending": "Bekliyor",
+  "optical.title.running": "Kopyalanıyor",
+  "optical.title.placed": "Kitaplıkta",
+  "optical.title.held": "Bekletildi",
+  "optical.title.failed": "Başarısız",
+  "optical.title.cancelled": "İptal edildi",
+  "optical.import.chosenTitles": "Seçilen başlıklar",
+  "optical.import.titlesPlaced":
+    "{{total}} başlığın {{placed}} tanesi kitaplıkta",
+  "optical.import.confirm": "Seçimi onayla",
+  "optical.import.retry": "Yeniden dene",
+  "optical.import.retryAll": "Tümünü yeniden dene",
+  "optical.import.unlistedTitle": "Diskin artık listelemediği bir başlık",
+  "optical.refusal.driveReadError":
+    "Diskin bir kısmı okunamadı. Neden disk (bir çizik, leke veya toz) ya da sürücünün kendisi olabilir. Diski ortadan dışa doğru nazikçe temizleyip yeniden okuyun. Yine durursa başka bir sürücü deneyin.",
+  "optical.refusal.readHashMismatch":
+    "Okunanların bir kısmı diskin sağlama toplamlarıyla eşleşmedi. Diski yeniden okumak genellikle bunu düzeltir.",
+  "optical.refusal.readerAuthRefused":
+    "Sürücü, okuyucunun bu diskin kilidini açmasına izin vermedi. Yeniden okuyun veya aşağıdan başka bir okuyucu seçin.",
+  "optical.read.stoppedTitle": "Okuma sona ermeden durdu",
+  "optical.read.stoppedUnknown":
+    "Okuma, Scryer'ın belirleyemediği bir nedenle durdu.",
+  "optical.read.nothingLost":
+    "Hiçbir şey kaybolmadı: disk ve seçimleriniz olduğu gibi kalır ve okuma yeniden başlayabilir.",
+  "optical.read.triedHeading": "Denenen okuyucular",
+  "optical.read.triedFinished": "Tamamlandı",
+  "optical.read.triedSame": "Yukarıdaki nedenle durdu",
+  "optical.read.readerLabel": "Sonraki okuma için okuyucu",
+  "optical.read.readerAutomatic": "Otomatik",
+  "optical.read.readerAutomaticHelp":
+    "Önce FreeMKV, otomatik geçiş açıksa Blu-ray için ardından MakeMKV.",
+  "optical.read.readerAlone": "Yalnızca bu okuyucu kullanılır, geçiş yapılmaz.",
+  "optical.read.again": "Yeniden oku",
+  "optical.read.hashesUnverified":
+    "Bu okumada diskin sağlama toplamları denetlenemedi, bu yüzden dosyaları bu denetim olmadan okundu.",
+  "optical.mapping.intro":
+    "İçe aktarmak istediğiniz her disk başlığına bölümlerini atayın. Hangi başlığı oynattığını görmek için disk menüsündeki bir düğmeye tıklayın. Bölümü olmayan başlıklar içe aktarılmaz.",
+  "optical.mapping.season": "Sezon",
+  "optical.mapping.allSeasons": "Tüm sezonlar",
+  "optical.import.cancelDescription":
+    "Okuma durur ve diskten şimdiye kadar okunan kopya kaldırılır. Kitaplığınıza zaten yerleştirilmiş başlıklar olduğu yerde kalır.",
+  "optical.import.keepImport": "İçe aktarmayı sürdür",
+  "optical.film.inspectingNoTitle":
+    "Bu diskin ait olduğu kitaplık başlığını seçin, ardından Diski oku'yu seçin. Scryer diski inceler incelemez okuma başlar.",
+  "optical.mapping.confirmed": "Bu bölümler diskin başlıkları için onaylandı.",
+  "optical.mapping.change": "Değiştir",
+  "optical.mapping.notImported": "İçe aktarılmaz",
 };
 
 export default tr;

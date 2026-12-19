@@ -28,6 +28,8 @@ export type MenuResolvedTarget = {
   titleIds: readonly string[];
   chapter: number | null;
   page: number | null;
+  /** The titles play one after another as a play-all: none alone. */
+  playAll: boolean;
 };
 
 export type MenuTarget = {
@@ -56,9 +58,21 @@ export type MenuPage = {
   buttons: readonly MenuButton[];
 };
 
+/** The menu's last read was refused: why, and what to say. */
+export type DiscMenuStop = {
+  /** The server's reason code; null when it named none. */
+  reason: string | null;
+  message: string;
+};
+
+/** The menu's draw stopped at its deadline; pages drawn before are kept. */
+export const MENU_TIMED_OUT = "OPTICAL_MENU_TIMED_OUT";
+
 export type DiscMenu = {
   status: DiscMenuStatus;
   pages: readonly MenuPage[];
+  /** The menu language it was drawn in, a two-letter code; null if none. */
+  language?: string | null;
 };
 
 /** What choosing a button does in the import form. */
@@ -164,8 +178,10 @@ export function menuButtonChoice(
 ): MenuButtonChoice {
   const titleIds: string[] = [];
   let chapter: number | null = null;
+  let playAll = false;
   for (const target of button.targets) {
     if (target.resolved.kind !== "TITLES") continue;
+    if (target.resolved.playAll) playAll = true;
     for (const id of target.resolved.titleIds) {
       if (!titleIds.includes(id)) titleIds.push(id);
     }
@@ -173,10 +189,10 @@ export function menuButtonChoice(
       chapter = target.resolved.chapter;
     }
   }
-  if (titleIds.length === 1) {
+  if (titleIds.length === 1 && !playAll) {
     return { kind: "TITLE", titleId: titleIds[0], chapter };
   }
-  if (titleIds.length > 1) return { kind: "PLAY_ALL", titleIds };
+  if (titleIds.length > 0) return { kind: "PLAY_ALL", titleIds };
   for (const target of button.targets) {
     if (target.resolved.kind !== "PAGE" || target.resolved.page === null)
       continue;

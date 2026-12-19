@@ -1,0 +1,167 @@
+import { RotateCcw } from "lucide-react";
+import { LoadingMark } from "@/components/common/loading-mark";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { STATUS_TONE_CLASS } from "@/components/views/settings/transcoding/transcode-section-card";
+import { useTranslate } from "@/lib/context/translate-context";
+import type {
+  OpticalImportTitle,
+  OpticalImportTitleState,
+} from "@/lib/graphql/optical";
+import { cn } from "@/lib/utils";
+import { selectorId } from "@/lib/utils/dom-ids";
+import { importHoldReasonKey } from "@/lib/utils/download-queue";
+import {
+  OPTICAL_TITLE_STATE_KEYS,
+  opticalTitleReasonKey,
+  opticalTitleRetryable,
+  opticalTitlesPlaced,
+} from "@/lib/utils/optical-import-titles";
+
+const STATE_TONE: Record<OpticalImportTitleState, string> = {
+  PENDING: STATUS_TONE_CLASS.muted,
+  RUNNING: STATUS_TONE_CLASS.muted,
+  PLACED: STATUS_TONE_CLASS.ok,
+  HELD: STATUS_TONE_CLASS.warn,
+  FAILED: STATUS_TONE_CLASS.bad,
+  CANCELLED: STATUS_TONE_CLASS.muted,
+};
+
+/**
+ * The titles confirmed for an import: how far each has come, why one is
+ * held or failed, and trying one again, or all of them, once it ended
+ * without its file.
+ */
+export function OpticalImportTitles({
+  id,
+  titles,
+  percents = new Map(),
+  labelOf,
+  canRetry,
+  retrying,
+  onRetry,
+}: {
+  id: string;
+  titles: readonly OpticalImportTitle[];
+  /** How far each copying title has come, as a percentage by disc title. */
+  percents?: ReadonlyMap<string, number>;
+  /** The disc title's label, or null when the disc no longer lists it. */
+  labelOf: (discTitleId: string) => string | null;
+  canRetry: boolean;
+  /** The title being tried again; "" while all are. */
+  retrying: string | null;
+  /** Try one title again, or every one that ended without its file. */
+  onRetry: (discTitleId: string | null) => void;
+}) {
+  const t = useTranslate();
+  if (titles.length === 0) return null;
+  const { placed, total } = opticalTitlesPlaced(titles);
+  const retryable = titles.filter((title) =>
+    opticalTitleRetryable(title.state),
+  ).length;
+  return (
+    <section id={id} className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-xs font-medium text-muted-foreground">
+          {t("optical.import.chosenTitles")}
+        </h3>
+        <div className="flex items-center gap-2">
+          <span
+            id={selectorId(id, "placed")}
+            className="text-xs text-muted-foreground"
+          >
+            {t("optical.import.titlesPlaced", { placed, total })}
+          </span>
+          {canRetry && retryable > 1 ? (
+            <Button
+              id={selectorId(id, "retry-all")}
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={retrying !== null}
+              onClick={() => onRetry(null)}
+            >
+              {retrying === "" ? (
+                <LoadingMark className="h-3.5 w-3.5" />
+              ) : (
+                <RotateCcw aria-hidden="true" />
+              )}
+              {t("optical.import.retryAll")}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      <ul className="divide-y divide-[var(--scry-border3)] rounded-[12px] border border-[var(--scry-border3)]">
+        {titles.map((title, index) => {
+          const rowId = selectorId(id, "title", index);
+          const reasonKey = title.reasonCode
+            ? opticalTitleReasonKey(title.reasonCode, importHoldReasonKey)
+            : null;
+          const percent =
+            title.state === "RUNNING"
+              ? (percents.get(title.discTitleId) ?? null)
+              : null;
+          return (
+            <li
+              key={title.discTitleId}
+              id={rowId}
+              className="flex flex-wrap items-center justify-between gap-3 px-3 py-2"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-[var(--scry-ink2)]">
+                  {labelOf(title.discTitleId) ??
+                    t("optical.import.unlistedTitle")}
+                </div>
+                {reasonKey ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t(reasonKey)}
+                  </p>
+                ) : null}
+              </div>
+              <div className="flex items-center gap-2">
+                <span
+                  id={selectorId(rowId, "state")}
+                  className={cn(
+                    "flex items-center gap-1 text-xs",
+                    STATE_TONE[title.state],
+                  )}
+                >
+                  {title.state === "RUNNING" ? (
+                    <LoadingMark className="h-3 w-3" />
+                  ) : null}
+                  {t(OPTICAL_TITLE_STATE_KEYS[title.state])}
+                </span>
+                {canRetry && opticalTitleRetryable(title.state) ? (
+                  <Button
+                    id={selectorId(rowId, "retry")}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={retrying !== null}
+                    onClick={() => onRetry(title.discTitleId)}
+                  >
+                    {retrying === title.discTitleId ? (
+                      <LoadingMark className="h-3.5 w-3.5" />
+                    ) : (
+                      <RotateCcw aria-hidden="true" />
+                    )}
+                    {t("optical.import.retry")}
+                  </Button>
+                ) : null}
+              </div>
+              {title.state === "RUNNING" ? (
+                <Progress
+                  id={selectorId(rowId, "progress")}
+                  aria-label={t(OPTICAL_TITLE_STATE_KEYS.RUNNING)}
+                  value={percent ?? 0}
+                  indeterminate={percent === null}
+                  className="h-1.5 basis-full"
+                />
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

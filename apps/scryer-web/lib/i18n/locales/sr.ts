@@ -651,25 +651,35 @@ const sr: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "Власник API кључа више не постоји.",
   "error.reason.API_KEY_VALUE_INVALID": "Неважећи API кључ.",
-  "error.reason.API_KEY_PERMISSION_NOT_HELD": "API кључу се могу доделити само дозволе које имате.",
-  "error.reason.API_KEY_PERMISSION_NOT_OFFERED": "API кључ не може да управља корисницима или дозволама.",
-  "error.reason.API_KEY_LIBRARY_NOT_FOUND": "Библиотека изабрана за овај API кључ не постоји.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "API кључу се могу доделити само дозволе које имате.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "API кључ не може да управља корисницима или дозволама.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "Библиотека изабрана за овај API кључ не постоји.",
   "error.reason.API_KEY_NOT_FOUND": "Немате активан API кључ са овим ID-јем.",
-  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS": "Овај API кључ није добио дозволу за ово.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "Овај API кључ није добио дозволу за ово.",
   "apiKeys.permissions.selectEverything": "Изабери све доступно",
-  "apiKeys.permissions.description": "Кључ може да ради само оно што му овде доделите и што и сами смете. Кључ никада не може да управља корисницима или дозволама.",
+  "apiKeys.permissions.description":
+    "Кључ може да ради само оно што му овде доделите и што и сами смете. Кључ никада не може да управља корисницима или дозволама.",
   "apiKeys.permissions.mcpAccess": "Дозволи MCP",
-  "apiKeys.permissions.mcpAccessDescription": "Омогућава AI асистентима да користе овај кључ преко Scryer MCP крајње тачке.",
-  "apiKeys.permissions.chooseSome": "Изаберите бар једну дозволу за овај API кључ.",
-  "apiKeys.permissions.unableToSave": "Није могуће сачувати приступ овог API кључа.",
+  "apiKeys.permissions.mcpAccessDescription":
+    "Омогућава AI асистентима да користе овај кључ преко Scryer MCP крајње тачке.",
+  "apiKeys.permissions.chooseSome":
+    "Изаберите бар једну дозволу за овај API кључ.",
+  "apiKeys.permissions.unableToSave":
+    "Није могуће сачувати приступ овог API кључа.",
   "apiKeys.permissions.fullAccess": "Пун приступ",
   "apiKeys.permissions.limited": "Ограничен",
   "apiKeys.permissions.mcp": "MCP",
   "apiKeys.permissions.editAccess": "Измени приступ",
   "apiKeys.permissions.editTitle": "Приступ API кључа",
-  "apiKeys.permissions.editDescription": "Изаберите шта „{{label}}“ сме да ради.",
+  "apiKeys.permissions.editDescription":
+    "Изаберите шта „{{label}}“ сме да ради.",
   "apiKeys.permissions.limitKey": "Ограничи овај кључ на изабране дозволе",
-  "apiKeys.permissions.limitKeyDescription": "Ограниченом кључу се више не може дати пун приступ.",
+  "apiKeys.permissions.limitKeyDescription":
+    "Ограниченом кључу се више не може дати пун приступ.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "Обавештење о ажурирању апликације није доступно.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -16583,33 +16593,42 @@ const sr: LocaleDictionary = {
   "titleArtwork.refusal.fetchFailed":
     "Слику тренутно није могуће преузети. Ништа није промењено; покушајте поново ускоро.",
   "wanted.tabSubtitles": "Титлови",
-  "subtitleMissing.noItems": "Ниједној праћеној датотеци не недостаје жељени титл.",
-  "subtitleMissing.loadFailed": "Датотеке без титлова нису могле да се учитају.",
+  "subtitleMissing.noItems":
+    "Ниједној праћеној датотеци не недостаје жељени титл.",
+  "subtitleMissing.loadFailed":
+    "Датотеке без титлова нису могле да се учитају.",
   "subtitleMissing.totalCount": "Датотеке без титлова: {{count}}",
   "subtitleMissing.searchSelected": "Претражи изабране ({{count}})",
   "subtitleMissing.searchAll": "Претражи све",
-  "subtitleMissing.searchAllHint": "У позадини претражује првих 1000 датотека са ове листе.",
+  "subtitleMissing.searchAllHint":
+    "У позадини претражује првих 1000 датотека са ове листе.",
   "subtitleMissing.selectPage": "Изабери све датотеке на овој страници",
   "subtitleMissing.selectFile": "Изабери {{name}}",
   "subtitleMissing.columnFile": "Датотека",
   "subtitleMissing.columnMissing": "Језици који недостају",
   "subtitleMissing.stateSearchDue": "Претрага на чекању",
-  "subtitleMissing.stateNothingFound": "Још ништа није пронађено; поновна претрага {{time}}",
-  "subtitleMissing.selectionInvalid": "Изаберите од једне до 1000 датотека са ове листе.",
+  "subtitleMissing.stateNothingFound":
+    "Још ништа није пронађено; поновна претрага {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "Изаберите од једне до 1000 датотека са ове листе.",
   "subtitleMissing.alreadyRunning": "Претрага титлова је већ у току.",
   "subtitle.titleProfileHeading": "Профил титлова",
   "subtitle.titleProfileHelp": "Језици титлова који се траже за овај наслов.",
   "subtitle.titleProfileFromLibrary": "Профил библиотеке",
   "subtitle.titleProfileFromLibraryNamed": "Профил библиотеке ({{name}})",
   "subtitle.titleProfileSaveFailed": "Профил титлова није могао да се промени.",
-  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Ова листа је застарела. Учитајте је поново.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "Ова листа је застарела. Учитајте је поново.",
   "settings.sub.upgradeEnabled": "Надогради титлове без потпуног подударања",
-  "settings.sub.upgradeEnabledHelp": "На сваких 12 сати поново тражи бољи титл за оне које је Scryer изабрао без потпуног подударања и замењује га само јасно бољим. Стара датотека иде у корпу за отпатке; када је корпа искључена, ништа се не замењује. Титлови које сте сами изабрали, увезли или изменили никада се не диразу.",
+  "settings.sub.upgradeEnabledHelp":
+    "На сваких 12 сати поново тражи бољи титл за оне које је Scryer изабрао без потпуног подударања и замењује га само јасно бољим. Стара датотека иде у корпу за отпатке; када је корпа искључена, ништа се не замењује. Титлови које сте сами изабрали, увезли или изменили никада се не диразу.",
   "settings.sub.upgradeWindowDays": "Тражи надоградње током (дана)",
   "settings.recycleBinReasonSubtitleUpgrade": "Надоградња титла",
-  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Период надоградње титлова мора бити између 1 и 30 дана.",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "Период надоградње титлова мора бити између 1 и 30 дана.",
   "subtitle.tools.upload": "Отпреми титл",
-  "subtitle.tools.uploadHint": "Титл се чува поред видеа под Scryer називом за титл. Постојећи титл се никада не замењује.",
+  "subtitle.tools.uploadHint":
+    "Титл се чува поред видеа под Scryer називом за титл. Постојећи титл се никада не замењује.",
   "subtitle.tools.file": "Датотека титла",
   "subtitle.tools.language": "Код језика",
   "subtitle.tools.uploaded": "Титл је отпремљен.",
@@ -16629,26 +16648,39 @@ const sr: LocaleDictionary = {
   "subtitle.tools.embeddedTrack": "Уграђени запис {{number}}",
   "subtitle.tools.aligned": "Усклађено са помаком од {{offset}} ms.",
   "subtitle.tools.skip.alreadyInSync": "Титл је већ усклађен.",
-  "subtitle.tools.skip.offsetTooLarge": "Пронађени помак је већи од дозвољеног максимума.",
-  "subtitle.tools.skip.audioUnreadable": "Аудио запис није могао да се прочита.",
-  "subtitle.tools.skip.formatUnsupported": "Механизам за усклађивање не може да прочита овај формат титла.",
-  "subtitle.tools.skip.pluginMissing": "Додатак за усклађивање титлова није инсталиран или је превише стар.",
+  "subtitle.tools.skip.offsetTooLarge":
+    "Пронађени помак је већи од дозвољеног максимума.",
+  "subtitle.tools.skip.audioUnreadable":
+    "Аудио запис није могао да се прочита.",
+  "subtitle.tools.skip.formatUnsupported":
+    "Механизам за усклађивање не може да прочита овај формат титла.",
+  "subtitle.tools.skip.pluginMissing":
+    "Додатак за усклађивање титлова није инсталиран или је превише стар.",
   "subtitle.tools.skip.noMatch": "Није пронађено поуздано поравнање.",
   "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "Титл није пронађен.",
   "error.reason.SUBTITLES_UPLOAD_EMPTY": "Отпремљена датотека је празна.",
-  "error.reason.SUBTITLES_UPLOAD_UNREADABLE": "Отпремљена датотека није могла да се прочита.",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "Отпремљена датотека није могла да се прочита.",
   "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "Титл је већи од 8 MiB.",
-  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED": "Отпремите титл у формату SRT, ASS, SSA или WebVTT.",
-  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN": "За ову датотеку већ постоји титл са овим језиком и овим ознакама.",
-  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED": "Могу се померати само SRT, WebVTT, ASS и SSA титлови.",
-  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE": "Померање може бити највише десет сати у оба смера.",
-  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID": "Ова референца не може да се користи за овај титл.",
-  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID": "Изаберите аудио запис који има језик.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "Отпремите титл у формату SRT, ASS, SSA или WebVTT.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "За ову датотеку већ постоји титл са овим језиком и овим ознакама.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "Могу се померати само SRT, WebVTT, ASS и SSA титлови.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "Померање може бити највише десет сати у оба смера.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "Ова референца не може да се користи за овај титл.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "Изаберите аудио запис који има језик.",
   "settings.sub.cleanDownloaded": "Очисти преузете титлове",
-  "settings.sub.cleanDownloadedHelp": "Пре чувања пропушта преузети SRT титл кроз правила инсталираног додатка за чишћење за његов језик. Титлови који су већ на диску се не мењају.",
+  "settings.sub.cleanDownloadedHelp":
+    "Пре чувања пропушта преузети SRT титл кроз правила инсталираног додатка за чишћење за његов језик. Титлови који су већ на диску се не мењају.",
   "subtitle.generated": "Генерисано",
   "subtitle.generate.title": "Направи титлове од сликовних титлова",
-  "subtitle.generate.hint": "Чита PGS или VobSub титл и чува препознати текст поред видеа. Постојећа датотека се никада не замењује.",
+  "subtitle.generate.hint":
+    "Чита PGS или VobSub титл и чува препознати текст поред видеа. Постојећа датотека се никада не замењује.",
   "subtitle.generate.none": "Ова датотека нема сликовне титлове.",
   "subtitle.generate.source": "Сликовни титл",
   "subtitle.generate.start": "Покрени",
@@ -16657,32 +16689,55 @@ const sr: LocaleDictionary = {
   "subtitle.generate.kindEmbedded": "Запис",
   "subtitle.generate.kindSup": "SUP датотека",
   "subtitle.generate.kindIdxSub": "IDX/SUB датотека",
-  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID": "Тај сликовни титл није доступан за ову датотеку.",
-  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED": "Овај запис сликовних титлова је сачуван на начин који се не може прочитати.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE": "Сликовни титл није могао да се прочита.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY": "Сликовни титл не садржи текст за препознавање.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE": "Сликовни титл је превелик за обраду.",
-  "error.reason.SUBTITLES_GENERATE_READ_LIMIT": "Читање овог записа захтева већи део видеа него што је дозвољено.",
-  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE": "Ниједан инсталирани додатак не може да направи титлове на овом језику од овог сликовног титла.",
-  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING": "Титлови за ову датотеку се већ праве.",
-  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN": "За ову датотеку већ постоји титл са овим језиком и овим ознакама.",
-  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED": "Генерисани титл није могао да се забележи.",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "Тај сликовни титл није доступан за ову датотеку.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "Овај запис сликовних титлова је сачуван на начин који се не може прочитати.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "Сликовни титл није могао да се прочита.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "Сликовни титл не садржи текст за препознавање.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "Сликовни титл је превелик за обраду.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "Читање овог записа захтева већи део видеа него што је дозвољено.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "Ниједан инсталирани додатак не може да направи титлове на овом језику од овог сликовног титла.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "Титлови за ову датотеку се већ праве.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "За ову датотеку већ постоји титл са овим језиком и овим ознакама.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "Генерисани титл није могао да се забележи.",
   "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED": "Изаберите језик титла.",
-  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE": "Подаци за препознавање додатка нису могли да се преузму.",
-  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID": "Опис додатка наводи неважеће ресурсе.",
-  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Инсталирајте додатак за усклађивање титлова да бисте поново ускладили титлове.",
-  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Уграђени запис се протеже даље од дела видеа који поновно усклађивање чита. Уместо тога изаберите аудио запис или спољни титл.",
-  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Титл није могао да се сачува. Покушајте поново.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "Подаци за препознавање додатка нису могли да се преузму.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "Опис додатка наводи неважеће ресурсе.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "Инсталирајте додатак за усклађивање титлова да бисте поново ускладили титлове.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "Уграђени запис се протеже даље од дела видеа који поновно усклађивање чита. Уместо тога изаберите аудио запис или спољни титл.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "Титл није могао да се сачува. Покушајте поново.",
   "subtitle.tools.apply": "Примени",
-  "subtitle.tools.applyConfirm": "Тренутна датотека титла иде у корпу за отпатке, а ова верзија заузима њено место под истим именом.",
-  "subtitle.tools.applied": "Титл је промењен. Стара датотека је у корпи за отпатке.",
-  "settings.recycleBinReasonSubtitleAdjusted": "Померање или поновно усклађивање титла",
-  "error.reason.SUBTITLES_APPLY_BUSY": "Други задатак за титлове ради на овој датотеци. Покушајте поново ускоро.",
-  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Корпа за отпатке је искључена или не може да прима датотеке, па стари титл не може да се сачува. Ништа није промењено.",
-  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Датотека титла се променила током примене. Ништа није замењено; поново направите преглед.",
+  "subtitle.tools.applyConfirm":
+    "Тренутна датотека титла иде у корпу за отпатке, а ова верзија заузима њено место под истим именом.",
+  "subtitle.tools.applied":
+    "Титл је промењен. Стара датотека је у корпи за отпатке.",
+  "settings.recycleBinReasonSubtitleAdjusted":
+    "Померање или поновно усклађивање титла",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "Други задатак за титлове ради на овој датотеци. Покушајте поново ускоро.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "Корпа за отпатке је искључена или не може да прима датотеке, па стари титл не може да се сачува. Ништа није промењено.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "Датотека титла се променила током примене. Ништа није замењено; поново направите преглед.",
   "error.reason.SUBTITLES_APPLY_UNCHANGED": "Титл би остао потпуно исти.",
-  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Усклађивање није пронашло ново време, па нема шта да се примени.",
-  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Резултат више није оно што је приказано у прегледу. Поново прикажите преглед пре примене.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "Усклађивање није пронашло ново време, па нема шта да се примени.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "Резултат више није оно што је приказано у прегледу. Поново прикажите преглед пре примене.",
   "settings.groups.title": "Групе",
   "settings.groups.description":
     "Група својим члановима даје дозволе поред оних на њиховом сопственом налогу. Група само додаје приступ.",
@@ -16745,33 +16800,41 @@ const sr: LocaleDictionary = {
   "sso.clientSecret": "Тајна клијента",
   "sso.clientSecretKept": "Сачувано. Оставите празно да бисте је задржали.",
   "sso.requiredGroup": "Обавезна група код добављача",
-  "sso.requiredGroupHint": "Ако је празно, свако код добављача може да се пријави.",
+  "sso.requiredGroupHint":
+    "Ако је празно, свако код добављача може да се пријави.",
   "sso.callbackUrl": "URL преусмеравања за добављача",
   "sso.callbackUrlMissing": "Прво подесите јавни URL у Подешавања → Опште.",
   "sso.addNewUsers": "Направи налог при првој пријави особе",
   "sso.startingGroups": "Групе за нове налоге",
   "sso.requireSecondFactor": "Захтевај и други фактор Scryer-а",
   "sso.caCertificate": "CA сертификат добављача (PEM, опционо)",
-  "sso.backChannelNote": "Подесите URL за back-channel одјаву код добављача на /auth/oidc/backchannel-logout, да би одјава тамо завршила и Scryer сесије. API кључеви нису погођени.",
+  "sso.backChannelNote":
+    "Подесите URL за back-channel одјаву код добављача на /auth/oidc/backchannel-logout, да би одјава тамо завршила и Scryer сесије. API кључеви нису погођени.",
   "sso.test": "Тестирај",
   "sso.testPassed": "Документ откривања и кључеви добављача су учитани.",
   "sso.testFailed": "Добављача није било могуће проверити.",
   "sso.saved": "Јединствена пријава је сачувана.",
   "sso.delete": "Уклони добављача",
-  "sso.deleteConfirm": "Уклонити добављача јединствене пријаве? Они који се пријављују само преко њега требаће други начин пријаве.",
-  "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Потврдите радије апликацијом за потврду идентитета или приступним кључем.",
-  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Завршите пријаву у прегледачу у којем сте је започели.",
+  "sso.deleteConfirm":
+    "Уклонити добављача јединствене пријаве? Они који се пријављују само преко њега требаће други начин пријаве.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "Потврдите радије апликацијом за потврду идентитета или приступним кључем.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "Завршите пријаву у прегледачу у којем сте је започели.",
   "sso.issuerChangeTitle": "Променити издаваоца?",
-  "sso.issuerChangeConfirm": "Нови издавалац значи друге особе. Све везе јединствене пријаве и сва чланства у групама која је дао добављач биће уклоњени.",
+  "sso.issuerChangeConfirm":
+    "Нови издавалац значи друге особе. Све везе јединствене пријаве и сва чланства у групама која је дао добављач биће уклоњени.",
   "sso.linkedAccountCount": "Особе које губе јединствену пријаву: {{count}}",
   "sso.mappings": "Мапирања група",
-  "sso.mappingsHint": "Свака група добављача даје једну Scryer групу. Нова мапирања важе од следеће пријаве сваке особе. Уклањање мапирања одузима само приступ који је оно дало; ручно додељен приступ се никада не мења.",
+  "sso.mappingsHint":
+    "Свака група добављача даје једну Scryer групу. Нова мапирања важе од следеће пријаве сваке особе. Уклањање мапирања одузима само приступ који је оно дало; ручно додељен приступ се никада не мења.",
   "sso.mappingProviderGroup": "Група добављача",
   "sso.mappingGroup": "Scryer група",
   "sso.signInWith": "Пријави се преко {{name}}",
   "sso.signInFailed": "Јединствена пријава није довршена. Покушајте поново.",
   "sso.claimTitle": "Повежите свој налог",
-  "sso.claimDescription": "Пријавите се преко {{name}} да бисте га повезали са постојећим Scryer налогом. Овај линк ради једном.",
+  "sso.claimDescription":
+    "Пријавите се преко {{name}} да бисте га повезали са постојећим Scryer налогом. Овај линк ради једном.",
   "sso.confirmWith": "Потврди преко {{name}}",
   "sso.linkWith": "Повежи {{name}}",
   "sso.linkFailed": "Повезивање није могло да почне.",
@@ -16779,44 +16842,69 @@ const sr: LocaleDictionary = {
   "sso.claimLinkCreate": "Направи линк за јединствену пријаву",
   "sso.claimLinkFailed": "Линк није могао да се направи.",
   "sso.claimLinkCopied": "Линк је копиран.",
-  "sso.claimLinkHint": "Пошаљите овај једнократни линк особи. Њена следећа јединствена пријава биће повезана са овим налогом.",
-  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Јединствена пријава није подешена.",
-  "error.reason.OIDC_PUBLIC_URL_REQUIRED": "Јединствена пријава захтева јавни URL. Подесите га у Подешавања → Опште.",
-  "error.reason.OIDC_DISPLAY_NAME_INVALID": "Унесите назив добављача од највише 100 знакова.",
+  "sso.claimLinkHint":
+    "Пошаљите овај једнократни линк особи. Њена следећа јединствена пријава биће повезана са овим налогом.",
+  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
+    "Јединствена пријава није подешена.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "Јединствена пријава захтева јавни URL. Подесите га у Подешавања → Опште.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "Унесите назив добављача од највише 100 знакова.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Унесите тајну клијента.",
-  "error.reason.OIDC_REQUIRED_GROUP_INVALID": "Назив обавезне групе није исправан.",
+  "error.reason.OIDC_REQUIRED_GROUP_INVALID":
+    "Назив обавезне групе није исправан.",
   "error.reason.OIDC_GROUP_MAPPING_INVALID": "То мапирање групе није исправно.",
-  "error.reason.OIDC_SIGN_IN_EXPIRED": "Пријава је трајала предуго или је покренута у другом прегледачу. Покушајте поново.",
-  "error.reason.OIDC_SIGN_IN_BUSY": "У току је превише пријава. Покушајте ускоро поново.",
-  "error.reason.OIDC_RETURN_PATH_INVALID": "Страница за повратак није исправна.",
-  "error.reason.OIDC_ACCOUNT_NOT_LINKED": "Ниједан Scryer налог није повезан са овом пријавом. Затражите линк од администратора.",
-  "error.reason.OIDC_ACCOUNT_DISABLED": "Овај Scryer налог не може да се пријави.",
-  "error.reason.OIDC_REQUIRED_GROUP_MISSING": "Ваш налог код добављача није у групи којој је дозвољена пријава у Scryer.",
-  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY": "Ваш налог код добављача је у превише група да би их Scryer прочитао.",
-  "error.reason.OIDC_CLAIM_LINK_INVALID": "Овај линк је истекао или је већ искоришћен. Затражите нови.",
-  "error.reason.OIDC_IDENTITY_ALREADY_LINKED": "Тај налог добављача је већ повезан са другим Scryer налогом.",
-  "error.reason.OIDC_USER_ALREADY_LINKED": "Овај Scryer налог је већ повезан са налогом добављача.",
-  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH": "Потврдите налогом добављача који је повезан са овим Scryer налогом.",
-  "error.reason.OIDC_AUTH_TIME_REQUIRED": "Добављач није навео када сте се пријавили, па не може да вас потврди.",
-  "error.reason.OIDC_CODE_INVALID": "Ова пријава је истекла. Пријавите се поново.",
-  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP": "Повежите налог добављача у профилу пре него што њиме потврдите.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "Пријава је трајала предуго или је покренута у другом прегледачу. Покушајте поново.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "У току је превише пријава. Покушајте ускоро поново.",
+  "error.reason.OIDC_RETURN_PATH_INVALID":
+    "Страница за повратак није исправна.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "Ниједан Scryer налог није повезан са овом пријавом. Затражите линк од администратора.",
+  "error.reason.OIDC_ACCOUNT_DISABLED":
+    "Овај Scryer налог не може да се пријави.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "Ваш налог код добављача није у групи којој је дозвољена пријава у Scryer.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "Ваш налог код добављача је у превише група да би их Scryer прочитао.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "Овај линк је истекао или је већ искоришћен. Затражите нови.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "Тај налог добављача је већ повезан са другим Scryer налогом.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "Овај Scryer налог је већ повезан са налогом добављача.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "Потврдите налогом добављача који је повезан са овим Scryer налогом.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "Добављач није навео када сте се пријавили, па не може да вас потврди.",
+  "error.reason.OIDC_CODE_INVALID":
+    "Ова пријава је истекла. Пријавите се поново.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "Повежите налог добављача у профилу пре него што њиме потврдите.",
   "transcoding.tab.optical": "Оптички дискови",
   "activity.optical": "Оптички дискови",
   "optical.settings.title": "Оптички дискови",
-  "optical.settings.help": "Увезите филмове и епизоде са Blu-ray и DVD дискова у уређају радника за транскодирање.",
-  "optical.settings.needsPermission": "Подешавања оптичких дискова могу да мењају само администратори који управљају системским подешавањима.",
+  "optical.settings.help":
+    "Увезите филмове и епизоде са Blu-ray и DVD дискова у уређају радника за транскодирање.",
+  "optical.settings.needsPermission":
+    "Подешавања оптичких дискова могу да мењају само администратори који управљају системским подешавањима.",
   "optical.settings.saved": "Подешавања оптичких дискова су сачувана.",
   "optical.settings.enabled": "Увоз са оптичких дискова",
-  "optical.settings.enabledHelp": "Док је ово искључено, ниједан уређај се не приказује и ниједан диск не може да се чита.",
+  "optical.settings.enabledHelp":
+    "Док је ово искључено, ниједан уређај се не приказује и ниједан диск не може да се чита.",
   "optical.settings.autoFallback": "Пређи на MakeMKV",
-  "optical.settings.autoFallbackHelp": "Када FreeMKV не може да прочита Blu-ray, радник са MakeMKV регистрацијом сам покушава MakeMKV.",
+  "optical.settings.autoFallbackHelp":
+    "Када FreeMKV не може да прочита Blu-ray, радник са MakeMKV регистрацијом сам покушава MakeMKV.",
   "optical.settings.ejectAfterRead": "Избаци после читања",
-  "optical.settings.ejectAfterReadHelp": "Отвори лежиште када се диск успешно прочита.",
+  "optical.settings.ejectAfterReadHelp":
+    "Отвори лежиште када се диск успешно прочита.",
   "optical.workerDrives": "Оптички уређаји",
   "optical.driveNumber": "Уређај {{number}}",
   "optical.inspecting": "Преглед у току…",
   "optical.noDrives": "Нема повезаних оптичких уређаја.",
-  "optical.noDrivesHelp": "Уређаји се овде појављују када је увоз са оптичких дискова укључен и радник са уређајем се јави.",
+  "optical.noDrivesHelp":
+    "Уређаји се овде појављују када је увоз са оптичких дискова укључен и радник са уређајем се јави.",
   "optical.driveState.EMPTY": "Нема диска",
   "optical.driveState.LOADING": "Учитавање диска",
   "optical.driveState.READY": "Диск је спреман",
@@ -16829,45 +16917,67 @@ const sr: LocaleDictionary = {
   "optical.refusal.disabled": "Увоз са оптичких дискова је искључен.",
   "optical.refusal.driveNotFound": "Тај уређај више није повезан.",
   "optical.refusal.driveBusy": "Уређај је заузет читањем диска.",
-  "optical.refusal.drivePermissionDenied": "Радник нема приступ оптичком уређају.",
-  "optical.refusal.discChanged": "Диск у уређају је промењен. Прегледајте га поново.",
+  "optical.refusal.drivePermissionDenied":
+    "Радник нема приступ оптичком уређају.",
+  "optical.refusal.discChanged":
+    "Диск у уређају је промењен. Прегледајте га поново.",
   "optical.refusal.discRemoved": "Уређај је празан.",
   "optical.refusal.discUnreadable": "Диск не може да се прочита.",
   "optical.refusal.discFormatUnsupported": "Овај формат диска није подржан.",
-  "optical.refusal.navigationTooLarge": "Навигационе датотеке диска су превелике за читање.",
-  "optical.refusal.readerUnavailable": "На раднику није доступан ниједан читач дискова.",
-  "optical.refusal.readerKeysMissing": "FreeMKV-у је потребна датотека кључева да прочита овај диск.",
-  "optical.refusal.readerRegistrationRequired": "MakeMKV-у је потребан регистрациони кључ да прочита овај диск.",
+  "optical.refusal.navigationTooLarge":
+    "Навигационе датотеке диска су превелике за читање.",
+  "optical.refusal.readerUnavailable":
+    "На раднику није доступан ниједан читач дискова.",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV-у је потребна датотека кључева да прочита овај диск.",
+  "optical.refusal.readerRegistrationRequired":
+    "MakeMKV-у је потребан регистрациони кључ да прочита овај диск.",
   "optical.refusal.readerCannotOpen": "Читач није могао да отвори диск.",
   "optical.refusal.readerFailed": "Читач је стао са грешком.",
-  "optical.refusal.workerScratchInsufficient": "Радник нема довољно слободног простора да прочита диск.",
-  "optical.refusal.scratchInsufficient": "Scryer нема довољно слободног простора да прими диск.",
+  "optical.refusal.workerScratchInsufficient":
+    "Радник нема довољно слободног простора да прочита диск.",
+  "optical.refusal.scratchInsufficient":
+    "Scryer нема довољно слободног простора да прими диск.",
   "optical.refusal.workerDisconnected": "Радник је прекинуо везу.",
-  "optical.refusal.readIncomplete": "Читање се завршило пре него што је цео диск прочитан.",
-  "optical.refusal.uploadVerificationFailed": "Копија примљена од радника није прошла проверу.",
-  "optical.refusal.selectionStale": "Наслови диска су се променили. Поново прегледајте избор.",
+  "optical.refusal.readIncomplete":
+    "Читање се завршило пре него што је цео диск прочитан.",
+  "optical.refusal.uploadVerificationFailed":
+    "Копија примљена од радника није прошла проверу.",
+  "optical.refusal.selectionStale":
+    "Наслови диска су се променили. Поново прегледајте избор.",
   "optical.refusal.selectionTooLarge": "Изабрано је превише наслова.",
   "optical.refusal.copyExpired": "Копија овог диска је истекла.",
-  "optical.refusal.previewUnavailable": "За овај наслов преглед није доступан.",
-  "optical.refusal.previewLimit": "Покренуто је превише прегледа. Покушајте поново ускоро.",
-  "optical.refusal.settingInvalid": "Путања је предугачка или садржи контролне знакове.",
+  "optical.refusal.previewUnavailable":
+    "Тренутно ниједан радник не може да прави прегледе. Покушајте поново ускоро.",
+  "optical.refusal.previewLimit":
+    "Покренуто је превише прегледа. Покушајте поново ускоро.",
+  "optical.refusal.settingInvalid":
+    "Путања је предугачка или садржи контролне знакове.",
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
-  "optical.refusal.navigationTimedOut": "Воркер није на време прочитао навигационе датотеке диска.",
+  "optical.refusal.navigationTimedOut":
+    "Воркер није на време прочитао навигационе датотеке диска.",
   "optical.refusal.importNotFound": "Овај увоз са диска више не постоји.",
-  "optical.refusal.importNotReady": "Диск још није прегледан или је његово читање већ почело.",
+  "optical.refusal.importNotReady":
+    "Диск још није прегледан или је његово читање већ почело.",
   "optical.refusal.importEnded": "Овај увоз диска је већ завршен.",
   "optical.refusal.cursorInvalid": "Листа се променила. Учитајте је поново.",
   "optical.refusal.ejectFailed": "Фиока уређаја није могла да се отвори.",
-  "optical.refusal.workerDisabled": "Читање дискова је искључено за овај worker.",
-  "optical.refusal.keyFileNameInvalid": "Дајте датотеци кључева обичан назив датотеке.",
+  "optical.refusal.workerDisabled":
+    "Читање дискова је искључено за овај worker.",
+  "optical.refusal.keyFileNameInvalid":
+    "Дајте датотеци кључева обичан назив датотеке.",
   "optical.refusal.keyFileEmpty": "Датотека кључева је празна.",
-  "optical.refusal.keyFileTooLarge": "Датотека кључева може имати највише 256 MiB.",
-  "optical.refusal.keyFileLimit": "Scryer чува највише 16 датотека кључева. Прво уклоните једну.",
+  "optical.refusal.keyFileTooLarge":
+    "Датотека кључева може имати највише 256 MiB.",
+  "optical.refusal.keyFileLimit":
+    "Scryer чува највише 16 датотека кључева. Прво уклоните једну.",
   "optical.refusal.keyFileNotFound": "Та датотека кључева се више не чува.",
   "optical.refusal.menuPictureNotFound": "Мени диска нема такву слику.",
   "optical.refusal.previewNotFound": "Увоз нема такав преглед.",
+  "optical.refusal.previewTimedOut": "Преглед није направљен на време.",
+  "optical.refusal.menuTimedOut": "Мени није могао да се исцрта на време.",
   "optical.drive.import": "Увези",
   "optical.drive.viewImport": "Прикажи увоз",
   "optical.drive.eject": "Избаци",
@@ -16878,22 +16988,33 @@ const sr: LocaleDictionary = {
   "optical.importView.title": "Увоз диска",
   "optical.discImport.action": "Увези са диска",
   "optical.discImport.chooseDrive": "Изаберите уређај у којем је диск.",
-  "optical.discImport.noReadyDrive": "Ни у једном уређају нема диска спремног за читање.",
+  "optical.discImport.noReadyDrive":
+    "Ни у једном уређају нема диска спремног за читање.",
   "optical.discImport.titleHeading": "Увези диск",
-  "optical.discImport.chooseTitle": "Изаберите наслов из библиотеке у који се увози овај диск.",
+  "optical.discImport.chooseTitle":
+    "Изаберите наслов из библиотеке у који се увози овај диск.",
   "optical.discImport.titlePlaceholder": "Претражите библиотеку",
+  "optical.discImport.readDisc": "Прочитај диск",
   "optical.menu.pending": "Мени диска се приказује када се диск прочита.",
-  "optical.menu.java": "Мени овог диска је Java мени и не може се прочитати. Редослед репродукције, кадрови поглавља и исечци су и даље доступни.",
+  "optical.menu.drawing": "Мени диска се црта…",
+  "optical.menu.restNotDrawn":
+    "Остатак менија није могао да се исцрта на време.",
+  "optical.menu.language": "Језик менија: {{language}}",
+  "optical.menu.java":
+    "Мени овог диска је Java мени и не може се прочитати. Редослед репродукције, кадрови поглавља и исечци су и даље доступни.",
   "optical.menu.none": "Овај диск нема мени.",
-  "optical.menu.unreadable": "Мени диска није могао да се прочита. Редослед репродукције, кадрови поглавља и исечци су и даље доступни.",
+  "optical.menu.unreadable":
+    "Мени диска није могао да се прочита. Редослед репродукције, кадрови поглавља и исечци су и даље доступни.",
   "optical.menu.page": "Страница {{number}} од {{count}}",
   "optical.menu.buttonLabel": "Дугме {{number}}: {{action}}",
   "optical.menu.opensPage": "Отвара страницу менија {{number}}",
   "optical.menu.heading": "Мени диска",
-  "optical.menu.hint": "Изаберите дугме да бисте изабрали наслов који оно пушта. Дугмад која ништа не бирају су приказана, али ништа не раде.",
+  "optical.menu.hint":
+    "Изаберите дугме да бисте изабрали наслов који оно пушта. Дугмад која ништа не бирају су приказана, али ништа не раде.",
   "optical.menu.selectsTitle": "Бира {{title}}",
   "optical.menu.selectsTitleChapter": "Бира {{title}} од поглавља {{chapter}}",
   "optical.menu.playAll": "Пушта наслове редом ({{count}}) и ништа не бира",
+  "optical.menu.playAllAs": "Пушта све као {{title}} и ништа не бира",
   "optical.menu.titleNotOffered": "Пушта наслов који није понуђен за увоз",
   "optical.menu.selectsNothing": "Ништа не бира на овом диску",
   "optical.preview.showFrames": "Прикажи кадрове поглавља",
@@ -16902,6 +17023,10 @@ const sr: LocaleDictionary = {
   "optical.preview.waiting": "Чека се worker који прави прегледе…",
   "optical.preview.running": "Преглед се прави…",
   "optical.preview.failed": "Преглед није могао да се направи.",
+  "optical.preview.remake": "Направи поново",
+  "optical.preview.gone": "Овај преглед се више не чува.",
+  "optical.preview.readIncomplete":
+    "Овај преглед није могао да се направи: у копији диска недостају датотеке које су му потребне.",
   "optical.preview.sheet": "Кадрови, лист {{number}}",
   "optical.status.inspecting": "Преглед у току",
   "optical.status.inspectionFailed": "Преглед није успео",
@@ -16936,28 +17061,111 @@ const sr: LocaleDictionary = {
   "optical.import.copyKeptUntil": "Копија се чува до {{date}}",
   "optical.film.target": "Увоз у",
   "optical.film.qualityProfile": "Профил квалитета: {{profile}}",
-  "optical.film.readBanner": "Наслов можете изабрати док се диск још чита. Увоз почиње када се читање заврши и ваш избор буде потврђен.",
+  "optical.film.readBanner":
+    "Наслов можете изабрати док се диск још чита. Увоз почиње када се читање заврши и ваш избор буде потврђен.",
   "optical.film.readDone": "Диск је прочитан.",
-  "optical.film.chooseTitle": "Изаберите који наслов на овом диску је филм. Увози се само тај наслов.",
+  "optical.film.chooseTitle":
+    "Изаберите који наслов на овом диску је филм. Увози се само тај наслов.",
   "optical.mapping.discTitle": "Наслов на диску",
   "optical.mapping.episodes": "Епизоде",
-  "optical.mapping.needsEpisode": "Потребна је епизода",
   "optical.mapping.overlap": "Епизода је и на другом наслову",
   "optical.mapping.chooseEpisodes": "Епизоде за {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Изабери епизоде",
   "optical.mapping.playClip": "Пусти исечак",
   "optical.keyFiles.title": "Ваше датотеке кључева",
-  "optical.keyFiles.help": "Опционо. Додате датотеке кључева шаљу се сваком воркеру који чита дискове, поред оних које воркер већ има.",
-  "optical.keyFiles.never": "Scryer никада не преузима кључеве. Шаљу се само датотеке које овде додате.",
+  "optical.keyFiles.help":
+    "Опционо. Додате датотеке кључева шаљу се сваком воркеру који чита дискове, поред оних које воркер већ има.",
+  "optical.keyFiles.never":
+    "Scryer никада не преузима кључеве. Шаљу се само датотеке које овде додате.",
   "optical.keyFiles.add": "Додај датотеку кључева",
-  "optical.keyFiles.empty": "Нема додатих датотека кључева. Воркери користе кључеве које већ имају.",
+  "optical.keyFiles.empty":
+    "Нема додатих датотека кључева. Воркери користе кључеве које већ имају.",
   "optical.keyFiles.added": "Додато {{date}}",
   "optical.keyFiles.heldBy": "Имају га workerи: {{count}}",
   "optical.keyFiles.addedStatus": "Датотека кључева је додата.",
   "optical.keyFiles.removedStatus": "Датотека кључева је уклоњена.",
   "optical.keyFiles.uploading": "Отпремање датотеке кључева… {{percent}}%",
-  "optical.workers.startedWithout": "Овај воркер је покренут без читања дискова, па се овде не може укључити.",
+  "optical.workers.startedWithout":
+    "Овај воркер је покренут без читања дискова, па се овде не може укључити.",
   "optical.workers.readDiscs": "Читај дискове",
+  "optical.refusal.selectionLocked":
+    "Изабрани наслов се већ копира или је у библиотеци, па се избор више не може мењати.",
+  "optical.refusal.selectionInvalid":
+    "Ови наслови не могу да се увезу заједно. Изаберите наслове које овај диск има, сваки по једном.",
+  "optical.refusal.episodesRequired":
+    "Доделите сваком изабраном наслову његове епизоде или га изоставите.",
+  "optical.refusal.episodeChosenTwice":
+    "Овај наслов има епизоду коју има и други наслов. Доделите сваку епизоду једном наслову.",
+  "optical.refusal.episodeNotInTitle":
+    "Епизода на овом наслову није једна од епизода серије. Поново изаберите његове епизоде.",
+  "optical.refusal.episodeSeasonsMixed":
+    "Епизоде овог наслова су из различитих сезона. Један наслов садржи епизоде једне сезоне.",
+  "optical.refusal.titlePlayAll":
+    "Овај наслов пушта остале изабране наслове један за другим. Изоставите га.",
+  "optical.refusal.titleDuplicate":
+    "Овај наслов пушта исто што и други изабрани наслов. Изаберите један од њих.",
+  "optical.refusal.titleDeleted":
+    "Наслов у библиотеци је обрисан пре него што је овај наслов смештен.",
+  "optical.refusal.importCancelled":
+    "Увоз је отказан пре него што је овај наслов смештен.",
+  "optical.refusal.titleNotRetryable":
+    "Ниједан наслов се није завршио без своје датотеке, па нема шта да се понови.",
+  "optical.refusal.noTranscodePolicy":
+    "Профил квалитета наслова нема политику транскодирања, па ниједан наслов диска не може да се копира.",
+  "optical.refusal.readerUnsuited":
+    "Овај читач не може да прочита овај диск. MakeMKV не чита DVD дискове.",
+  "optical.workers.title": "Читање дискова",
+  "optical.workers.help":
+    "Да ли Scryer чита дискове на сваком воркеру и које читаче сваки воркер има.",
+  "optical.workers.empty": "Ниједан повезани воркер не чита дискове.",
+  "optical.workers.unnamed": "Воркер без имена",
+  "optical.workers.builtIn": "Уграђени",
+  "optical.title.pending": "Чека",
+  "optical.title.running": "Копира се",
+  "optical.title.placed": "У библиотеци",
+  "optical.title.held": "Задржано",
+  "optical.title.failed": "Неуспело",
+  "optical.title.cancelled": "Отказано",
+  "optical.import.chosenTitles": "Изабрани наслови",
+  "optical.import.titlesPlaced": "{{placed}} од {{total}} у библиотеци",
+  "optical.import.confirm": "Потврди избор",
+  "optical.import.retry": "Покушај поново",
+  "optical.import.retryAll": "Покушај све поново",
+  "optical.import.unlistedTitle": "Наслов који диск више не наводи",
+  "optical.refusal.driveReadError":
+    "Део диска није могао да се прочита. Узрок може бити диск (огреботина, мрља или прашина) или сам уређај. Пажљиво обришите диск од средине ка ивици и прочитајте га поново. Ако се поново заустави, пробајте други уређај.",
+  "optical.refusal.readHashMismatch":
+    "Део прочитаног се не поклапа са контролним збировима диска. Поновно читање то обично реши.",
+  "optical.refusal.readerAuthRefused":
+    "Уређај није дозволио читачу да откључа овај диск. Прочитајте га поново или испод изаберите други читач.",
+  "optical.read.stoppedTitle": "Читање је стало пре краја",
+  "optical.read.stoppedUnknown":
+    "Читање је стало из разлога који Scryer није могао да утврди.",
+  "optical.read.nothingLost":
+    "Ништа није изгубљено: диск и ваши избори остају какви јесу, а читање може поново да почне.",
+  "optical.read.triedHeading": "Испробани читачи",
+  "optical.read.triedFinished": "Завршено",
+  "optical.read.triedSame": "Заустављено из горе наведеног разлога",
+  "optical.read.readerLabel": "Читач за следеће читање",
+  "optical.read.readerAutomatic": "Аутоматски",
+  "optical.read.readerAutomaticHelp":
+    "Прво FreeMKV, затим MakeMKV за Blu-ray када је аутоматска замена укључена.",
+  "optical.read.readerAlone": "Користи се само овај читач, без замене.",
+  "optical.read.again": "Прочитај поново",
+  "optical.read.hashesUnverified":
+    "Контролни збирови диска нису могли да се провере при овом читању, па су његове датотеке прочитане без те провере.",
+  "optical.mapping.intro":
+    "Сваком наслову диска који желите да увезете доделите његове епизоде. Кликните на дугме у менију диска да видите који наслов пушта. Наслови без епизоде се не увозе.",
+  "optical.mapping.season": "Сезона",
+  "optical.mapping.allSeasons": "Све сезоне",
+  "optical.import.cancelDescription":
+    "Читање се зауставља, а до сада прочитана копија диска се уклања. Наслови који су већ смештени у вашу библиотеку остају где јесу.",
+  "optical.import.keepImport": "Задржи увоз",
+  "optical.film.inspectingNoTitle":
+    "Изаберите наслов из библиотеке коме овај диск припада, а затим Прочитај диск. Читање почиње чим Scryer прегледа диск.",
+  "optical.mapping.confirmed": "Ове епизоде су потврђене за наслове диска.",
+  "optical.mapping.change": "Промени",
+  "optical.mapping.notImported": "Не увози се",
 };
 
 export default sr;

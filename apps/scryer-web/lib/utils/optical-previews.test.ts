@@ -5,7 +5,11 @@ import {
   type OpticalPreviewView,
   backgroundPreview,
   clipStartMs,
+  OpticalFileError,
   fetchOpticalFile,
+  opticalFileGone,
+  previewCanRemake,
+  previewRequestsBlocked,
   opticalFilePath,
   previewsPending,
   titlePreview,
@@ -84,5 +88,78 @@ test("files are fetched under the base path with the token in a header", async (
     new Response("", { status: 404 })) as typeof fetch;
   await assert.rejects(
     fetchOpticalFile("/x", null, new AbortController().signal, refused),
+    (error: unknown) =>
+      error instanceof OpticalFileError &&
+      error.status === 404 &&
+      error.reason === null,
+  );
+});
+
+test("a dropped preview's refusal carries its code, which offers a remake", async () => {
+  const dropped = (async () =>
+    new Response(
+      JSON.stringify({
+        error: "the preview is no longer kept",
+        reason: "OPTICAL_PREVIEW_NOT_FOUND",
+      }),
+      { status: 404, headers: { "content-type": "application/json" } },
+    )) as typeof fetch;
+  let caught: unknown = null;
+  try {
+    await fetchOpticalFile("/x", null, new AbortController().signal, dropped);
+  } catch (error) {
+    caught = error;
+  }
+  assert.ok(caught instanceof OpticalFileError);
+  assert.equal(caught.reason, "OPTICAL_PREVIEW_NOT_FOUND");
+  assert.equal(opticalFileGone(caught.reason), true);
+  assert.equal(opticalFileGone("HTTP_OPTICAL_PREVIEW_NOT_FOUND"), true);
+  assert.equal(
+    opticalFileGone("HTTP_OPTICAL_PREVIEW_PERMISSION_DENIED"),
+    false,
+  );
+  assert.equal(opticalFileGone(null), false);
+});
+
+test("a failed preview is made again unless its import or copy ended", () => {
+  for (const reasonCode of [
+    "OPTICAL_READ_INCOMPLETE",
+    "OPTICAL_WORKER_DISCONNECTED",
+    null,
+  ]) {
+    assert.equal(previewCanRemake({ state: "FAILED", reasonCode }), true);
+  }
+  for (const reasonCode of ["OPTICAL_IMPORT_ENDED", "OPTICAL_COPY_EXPIRED"]) {
+    assert.equal(previewCanRemake({ state: "FAILED", reasonCode }), false);
+  }
+  assert.equal(previewCanRemake({ state: "READY", reasonCode: null }), false);
+});
+
+test("a refusal that holds for the whole import blocks further preview requests", () => {
+  for (const reason of [
+    "OPTICAL_IMPORT_ENDED",
+    "OPTICAL_COPY_EXPIRED",
+    "TRANSCODE_DISABLED_BY_ENVIRONMENT",
+  ]) {
+    assert.equal(previewRequestsBlocked(reason), true, reason);
+  }
+  // A worker not yet connected, a busy limit or a missed deadline pass.
+  for (const reason of [
+    "OPTICAL_PREVIEW_UNAVAILABLE",
+    "OPTICAL_PREVIEW_LIMIT",
+    "OPTICAL_PREVIEW_TIMED_OUT",
+    null,
+  ]) {
+    assert.equal(previewRequestsBlocked(reason), false, String(reason));
+  }
+});
+
+test("a preview that passed its deadline can be made again", () => {
+  assert.equal(
+    previewCanRemake({
+      state: "FAILED",
+      reasonCode: "OPTICAL_PREVIEW_TIMED_OUT",
+    }),
+    true,
   );
 });

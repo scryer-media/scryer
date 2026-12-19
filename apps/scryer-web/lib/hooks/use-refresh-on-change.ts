@@ -18,19 +18,24 @@ export function useRefreshOnChange({
   subscription,
   requestKey,
   refresh,
+  concerns,
 }: {
   /** A subscription that carries no data, only that something changed. */
   subscription: string;
   requestKey: string;
   refresh: () => Promise<void>;
+  /** When given, a ring it does not accept reads nothing. */
+  concerns?: (result: unknown) => boolean;
 }) {
   const [visible, setVisible] = useState(pageVisible);
   const refreshRef = useRef(refresh);
+  const concernsRef = useRef(concerns);
   const readingRef = useRef(false);
   const againRef = useRef(false);
 
   useEffect(() => {
     refreshRef.current = refresh;
+    concernsRef.current = concerns;
   });
 
   useEffect(() => {
@@ -61,7 +66,10 @@ export function useRefreshOnChange({
     request: { query: subscription },
     startDelayMs: 0,
     onStart: () => void read(),
-    onNext: () => void read(),
+    onNext: (result) => {
+      if (concernsRef.current && !concernsRef.current(result)) return;
+      void read();
+    },
     onError(error) {
       console.error(`[${requestKey}] subscription error:`, error);
     },

@@ -62,3 +62,129 @@ export function assignOpticalEpisodes(
   else next.set(titleId, unique);
   return next;
 }
+
+/**
+ * The titles a series disc's confirmation sends: each title given at least
+ * one episode, with its episodes, in disc order. A title left without an
+ * episode is not imported.
+ */
+export function opticalMappingSelection(
+  titleIds: readonly string[],
+  assignments: OpticalEpisodeAssignments,
+): { discTitleId: string; episodeIds: string[] }[] {
+  return titleIds.flatMap((titleId) => {
+    const episodeIds = [...new Set(assignments.get(titleId) ?? [])];
+    return episodeIds.length > 0 ? [{ discTitleId: titleId, episodeIds }] : [];
+  });
+}
+
+/**
+ * The season a title's episodes are in, by its first episode whose season
+ * is known; null while it has none. One title is one file, and one file
+ * lands in one season folder, so a title takes episodes of that season only.
+ */
+export function opticalTitleSeason(
+  episodeIds: readonly string[],
+  seasonOf: ReadonlyMap<string, string>,
+): string | null {
+  for (const episodeId of episodeIds) {
+    const season = seasonOf.get(episodeId);
+    if (season !== undefined) return season;
+  }
+  return null;
+}
+
+/** The titles whose episodes are in more than one season. */
+export function opticalMixedSeasonTitles(
+  assignments: OpticalEpisodeAssignments,
+  seasonOf: ReadonlyMap<string, string>,
+): Set<string> {
+  const mixed = new Set<string>();
+  for (const [titleId, episodeIds] of assignments) {
+    const seasons = new Set(
+      episodeIds.flatMap((episodeId) => {
+        const season = seasonOf.get(episodeId);
+        return season === undefined ? [] : [season];
+      }),
+    );
+    if (seasons.size > 1) mixed.add(titleId);
+  }
+  return mixed;
+}
+
+/**
+ * Whether a mapping can be confirmed: a title is given an episode, no
+ * episode is on two titles, and no title holds episodes of two seasons.
+ */
+/** Whether a title holding episodes is not among the listed titles. */
+export function opticalMappingNamesUnlisted(
+  titleIds: readonly string[],
+  assignments: OpticalEpisodeAssignments,
+): boolean {
+  const listed = new Set(titleIds);
+  for (const [titleId, episodeIds] of assignments) {
+    if (episodeIds.length > 0 && !listed.has(titleId)) return true;
+  }
+  return false;
+}
+
+export function opticalMappingConfirmable(
+  titleIds: readonly string[],
+  assignments: OpticalEpisodeAssignments,
+  seasonOf: ReadonlyMap<string, string> = new Map(),
+): boolean {
+  const chosen = opticalMappingSelection(titleIds, assignments);
+  if (chosen.length === 0) return false;
+  // Episodes given to a title no longer listed would not be sent, so the
+  // title would silently not be imported: wait until it is listed again.
+  if (opticalMappingNamesUnlisted(titleIds, assignments)) return false;
+  const skipped = new Set(
+    titleIds.filter((id) => !chosen.some((title) => title.discTitleId === id)),
+  );
+  return (
+    opticalMappingFlags(titleIds, assignments, skipped).overlapping.size ===
+      0 && opticalMixedSeasonTitles(assignments, seasonOf).size === 0
+  );
+}
+
+/**
+ * A confirmation the server refused, and the rows it concerns: the titles
+ * it names, and the titles holding an episode it names.
+ */
+export type OpticalMappingRefusal = {
+  /** What to say, in the viewer's language when the code is known. */
+  message: string;
+  titleIds: ReadonlySet<string>;
+};
+
+/**
+ * The rows a refusal concerns, from its `titleIds` and `episodeIds` facts;
+ * null when it names neither, so it is not a row's to show.
+ */
+export function opticalMappingRefusal(
+  message: string,
+  facts: { titleIds: readonly string[]; episodeIds: readonly string[] },
+  assignments: OpticalEpisodeAssignments,
+): OpticalMappingRefusal | null {
+  const titleIds = new Set(facts.titleIds);
+  if (facts.episodeIds.length > 0) {
+    const episodes = new Set(facts.episodeIds);
+    for (const [titleId, episodeIds] of assignments) {
+      if (episodeIds.some((episodeId) => episodes.has(episodeId))) {
+        titleIds.add(titleId);
+      }
+    }
+  }
+  return titleIds.size > 0 ? { message, titleIds } : null;
+}
+
+/** The assignments a confirmed selection holds, to show it again. */
+export function opticalAssignmentsFrom(
+  titles: readonly { discTitleId: string; episodeIds: readonly string[] }[],
+): Map<string, readonly string[]> {
+  return new Map(
+    titles
+      .filter((title) => title.episodeIds.length > 0)
+      .map((title) => [title.discTitleId, [...title.episodeIds]]),
+  );
+}

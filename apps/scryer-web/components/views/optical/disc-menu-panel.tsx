@@ -7,8 +7,12 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { useOpticalFileUrl } from "@/lib/hooks/use-optical-file-url";
 import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
+import { formatLanguage } from "@/lib/utils/media-info-format";
+import { opticalFileGone } from "@/lib/utils/optical-previews";
 import {
   type DiscMenu,
+  type DiscMenuStop,
+  MENU_TIMED_OUT,
   type MenuButton,
   type MenuButtonChoice,
   type MenuNavState,
@@ -57,8 +61,17 @@ function describeChoice(
           })
         : t("optical.menu.selectsTitle", { title });
     }
-    case "PLAY_ALL":
-      return t("optical.menu.playAll", { count: choice.titleIds.length });
+    case "PLAY_ALL": {
+      // A disc's play-all is most often one title that plays the others.
+      const only = choice.titleIds.length === 1 ? choice.titleIds[0] : null;
+      return only !== null
+        ? t("optical.menu.playAllAs", {
+            title:
+              labels.get(only) ??
+              t("mediaFile.discTitleIdentity", { id: only }),
+          })
+        : t("optical.menu.playAll", { count: choice.titleIds.length });
+    }
     case "PAGE": {
       const index = pages.findIndex((page) => page.number === choice.page);
       return t("optical.menu.opensPage", { number: index + 1 });
@@ -92,12 +105,19 @@ function MenuImage({
   path,
   crop,
   className,
+  onGone,
 }: {
   path: string;
   crop: MenuRectPercent | null;
   className?: string;
+  /** The route says the file is no longer kept. */
+  onGone?: () => void;
 }) {
   const file = useOpticalFileUrl(path);
+  const gone = file.state === "failed" && opticalFileGone(file.reason);
+  useEffect(() => {
+    if (gone) onGone?.();
+  }, [gone, onGone]);
   if (file.state !== "ready") return null;
   return (
     <img
@@ -135,6 +155,7 @@ function MenuImage({
 export function DiscMenuPageView({
   page,
   backgroundPath,
+  onBackgroundGone,
   idPrefix,
   choices,
   describe,
@@ -144,6 +165,8 @@ export function DiscMenuPageView({
   page: MenuPage;
   /** The page's background still, once its preview is ready. */
   backgroundPath: string | null;
+  /** The background still is no longer kept. */
+  onBackgroundGone?: () => void;
   idPrefix: string;
   choices: ReadonlyMap<number, MenuButtonChoice | { kind: "NOT_OFFERED" }>;
   describe: (button: MenuButton) => string;
@@ -158,7 +181,13 @@ export function DiscMenuPageView({
       className="relative w-full overflow-hidden rounded-md border border-[var(--scry-border2)] bg-black"
       style={{ aspectRatio: `${page.width} / ${page.height}` }}
     >
-      {backgroundPath ? <MenuImage path={backgroundPath} crop={null} /> : null}
+      {backgroundPath ? (
+        <MenuImage
+          path={backgroundPath}
+          crop={null}
+          onGone={onBackgroundGone}
+        />
+      ) : null}
       {!backgroundPath && normalComposite ? (
         <MenuImage path={normalComposite.url} crop={null} />
       ) : null}
@@ -235,10 +264,35 @@ export function DiscMenuPageView({
 /** What the panel says when there is no menu page to show. */
 export function DiscMenuNotice({
   menu,
+  drawing = false,
+  stopped = null,
 }: {
   menu: Pick<DiscMenu, "status"> | null;
+  /** The menu is being drawn: the wait is not a failure. */
+  drawing?: boolean;
+  /** The menu's last read was refused. */
+  stopped?: DiscMenuStop | null;
 }) {
   const t = useTranslate();
+  if (stopped && !drawing && (menu === null || menu.status === "NOT_READY")) {
+    return (
+      <div
+        role="status"
+        className="flex items-start gap-2 text-sm text-[var(--scry-warning-text)]"
+      >
+        <Disc3 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <p>{stopped.message}</p>
+      </div>
+    );
+  }
+  if (drawing) {
+    return (
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <LoadingMark className="h-4 w-4" />
+        {t("optical.menu.drawing")}
+      </div>
+    );
+  }
   if (menu === null || menu.status === "NOT_READY") {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -271,15 +325,25 @@ export function DiscMenuNotice({
  */
 export function DiscMenuPanel({
   menu,
+  drawing = false,
+  stopped = null,
   titles,
   selected,
   backgroundPath,
   idPrefix = "optical-disc-menu",
   onPageShown,
+  onBackgroundGone,
   onChooseTitle,
 }: {
   /** Null while it is first read. */
   menu: DiscMenu | null;
+  /** The server is drawing the menu, and answers once it is drawn. */
+  drawing?: boolean;
+  /**
+   * The menu's last read was refused; a menu shown before stays, with a
+   * line saying why its pages may be incomplete.
+   */
+  stopped?: DiscMenuStop | null;
   titles: readonly DiscMenuTitle[];
   selected: ReadonlySet<string>;
   /** The background still of a page, once its preview is ready. */
@@ -287,6 +351,8 @@ export function DiscMenuPanel({
   idPrefix?: string;
   /** A page is shown: its background can be asked for. */
   onPageShown?: (page: MenuPage) => void;
+  /** A shown page's background is no longer kept. */
+  onBackgroundGone?: (page: MenuPage) => void;
   onChooseTitle: (titleId: string, chapter: number | null) => void;
 }) {
   const t = useTranslate();
@@ -329,12 +395,19 @@ export function DiscMenuPanel({
   if (!available || !page || pages.length === 0) {
     return (
       <div id={idPrefix}>
-        <DiscMenuNotice menu={available ? { status: "NONE" } : menu} />
+        <DiscMenuNotice
+          menu={available ? { status: "NONE" } : menu}
+          drawing={drawing && !available}
+          stopped={available ? null : stopped}
+        />
       </div>
     );
   }
 
   const pageIndex = pages.indexOf(page);
+  const backgroundGoneHere = onBackgroundGone
+    ? () => onBackgroundGone(page)
+    : undefined;
   const choiceOf = (button: MenuButton) =>
     choices.get(button.number) ?? { kind: "NONE" as const };
 
@@ -349,12 +422,31 @@ export function DiscMenuPanel({
 
   return (
     <div id={idPrefix} className="space-y-2 text-sm">
+      {stopped ? (
+        <p
+          id={selectorId(idPrefix, "stopped")}
+          role="status"
+          className="text-xs text-[var(--scry-warning-text)]"
+        >
+          {stopped.reason === MENU_TIMED_OUT
+            ? t("optical.menu.restNotDrawn")
+            : stopped.message}
+        </p>
+      ) : null}
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs text-muted-foreground">
           {t("optical.menu.page", {
             number: pageIndex + 1,
             count: pages.length,
           })}
+          {available.language ? (
+            <>
+              {" · "}
+              {t("optical.menu.language", {
+                language: formatLanguage(available.language),
+              })}
+            </>
+          ) : null}
         </span>
         {nav.history.length > 0 ? (
           <Button
@@ -372,6 +464,7 @@ export function DiscMenuPanel({
       <DiscMenuPageView
         page={page}
         backgroundPath={backgroundPath(page)}
+        onBackgroundGone={backgroundGoneHere}
         idPrefix={selectorId(idPrefix, "page")}
         choices={choices}
         describe={(button) =>

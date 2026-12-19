@@ -26,7 +26,14 @@ function resolved(
   kind: MenuResolvedTarget["kind"],
   extra: Partial<MenuResolvedTarget> = {},
 ): MenuResolvedTarget {
-  return { kind, titleIds: [], chapter: null, page: null, ...extra };
+  return {
+    kind,
+    titleIds: [],
+    chapter: null,
+    page: null,
+    playAll: false,
+    ...extra,
+  };
 }
 
 function button(
@@ -122,6 +129,25 @@ test("a page that passes on leads to the page it passes on to", () => {
     "a loop of pass-on pages ends nowhere",
   );
   assert.equal(menuNavStart(loop).page, null);
+});
+
+test("a run the server marks as a play-all selects nothing", () => {
+  const run = button(0, [
+    resolved("TITLES", { titleIds: ["00801", "00802"], playAll: true }),
+  ]);
+  assert.deepEqual(menuButtonChoice(run, MENU), {
+    kind: "PLAY_ALL",
+    titleIds: ["00801", "00802"],
+  });
+  // A play-all whose other titles the disc does not offer still stands
+  // for none of them alone.
+  const lone = button(1, [
+    resolved("TITLES", { titleIds: ["00801"], playAll: true }),
+  ]);
+  assert.deepEqual(menuButtonChoice(lone, MENU), {
+    kind: "PLAY_ALL",
+    titleIds: ["00801"],
+  });
 });
 
 test("a button selects one title, is a play-all, opens a page, or selects nothing", () => {

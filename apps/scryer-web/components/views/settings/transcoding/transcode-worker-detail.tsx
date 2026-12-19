@@ -145,7 +145,6 @@ export function TranscodeWorkerDetail({
   t,
   actions,
   opticalDrives = [],
-  optical = null,
 }: {
   worker: TranscodeWorker;
   idPrefix: string;
@@ -153,8 +152,6 @@ export function TranscodeWorkerDetail({
   actions: ReactNode;
   /** The worker's optical drives, while optical imports are on. */
   opticalDrives?: readonly WorkerOpticalDrive[];
-  /** The worker's disc reading switch, for those who manage workers. */
-  optical?: ReactNode;
 }) {
   const checkIn = worker.checkIn;
   const scratch =
@@ -276,7 +273,6 @@ export function TranscodeWorkerDetail({
           />
         </dl>
       ) : null}
-      {optical}
       {opticalDrives.length > 0 ? (
         <OpticalDrives drives={opticalDrives} idPrefix={idPrefix} t={t} />
       ) : null}

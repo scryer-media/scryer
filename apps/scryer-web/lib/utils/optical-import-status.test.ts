@@ -7,9 +7,10 @@ import {
   opticalAttentionMessage,
   opticalImportAwaitsStart,
   opticalImportCanCancel,
+  opticalImportChangeConcerns,
   opticalImportFacts,
   opticalImportPresentation,
-  opticalStartsReadFor,
+  opticalImportMapsEpisodes,
   opticalReadProgress,
   opticalReadProgressLabel,
 } from "./optical-import-status.ts";
@@ -230,15 +231,25 @@ test("an import as the API serves it reads as its facts", () => {
   assert.equal(opticalImportPresentation(read).status, "reading");
 });
 
-test("only an open import can be cancelled", () => {
-  assert.equal(opticalImportCanCancel({ state: "OPEN" }), true);
+test("only an open import the viewer may cancel can be cancelled", () => {
+  assert.equal(
+    opticalImportCanCancel({ state: "OPEN", viewerCanCancel: true }),
+    true,
+  );
+  assert.equal(
+    opticalImportCanCancel({ state: "OPEN", viewerCanCancel: false }),
+    false,
+  );
   for (const state of [
     "COMPLETED",
     "CANCELLED",
     "EXPIRED",
     "FAILED",
   ] as const) {
-    assert.equal(opticalImportCanCancel({ state }), false);
+    assert.equal(
+      opticalImportCanCancel({ state, viewerCanCancel: true }),
+      false,
+    );
   }
 });
 
@@ -249,18 +260,21 @@ test("a drive imports a ready disc, and opens or cancels its open import", () =>
       driveId: "w:1",
       state: "CANCELLED" as const,
       readPhase: "NONE" as const,
+      viewerCanCancel: true,
     },
     {
       id: "b",
       driveId: "w:1",
       state: "OPEN" as const,
       readPhase: "READING" as const,
+      viewerCanCancel: true,
     },
     {
       id: "c",
       driveId: "w:2",
       state: "OPEN" as const,
       readPhase: "NONE" as const,
+      viewerCanCancel: false,
     },
   ];
   const open = opticalOpenImportsByDrive(imports);
@@ -282,10 +296,11 @@ test("a drive imports a ready disc, and opens or cancels its open import", () =>
       eject: false,
     },
   );
+  // Someone else's import opens for viewing but is not cancelled here.
   assert.deepEqual(opticalDriveActions({ state: "READY" }, open.get("w:2")!), {
     import: false,
     view: true,
-    cancel: true,
+    cancel: false,
     eject: true,
   });
   assert.equal(opticalDriveActions({ state: "EMPTY" }, null).eject, true);
@@ -307,8 +322,21 @@ test("only an inspected import without a title waits for its read to start", () 
   assert.equal(opticalImportAwaitsStart({ ...row, state: "CANCELLED" }), false);
 });
 
-test("a film's read starts for it; a series only opens the import", () => {
-  assert.equal(opticalStartsReadFor({ id: "m1", facet: "MOVIE" }), "m1");
-  assert.equal(opticalStartsReadFor({ id: "s1", facet: "SERIES" }), null);
-  assert.equal(opticalStartsReadFor({ id: "a1", facet: "ANIME" }), null);
+test("a series or anime disc maps its titles to episodes; a film's picks one title", () => {
+  assert.equal(opticalImportMapsEpisodes("MOVIE"), false);
+  assert.equal(opticalImportMapsEpisodes("SERIES"), true);
+  assert.equal(opticalImportMapsEpisodes("ANIME"), true);
+  assert.equal(opticalImportMapsEpisodes(null), false);
+});
+
+test("a change ring for another import is not this import's", () => {
+  const ring = (id: unknown) => ({ data: { opticalImportChanged: id } });
+  assert.equal(opticalImportChangeConcerns(ring("import-a"), "import-a"), true);
+  assert.equal(
+    opticalImportChangeConcerns(ring("import-b"), "import-a"),
+    false,
+  );
+  // A ring that names no import is read as this one's.
+  assert.equal(opticalImportChangeConcerns(ring(null), "import-a"), true);
+  assert.equal(opticalImportChangeConcerns(undefined, "import-a"), true);
 });

@@ -255,9 +255,14 @@ export function opticalImportFacts(
   };
 }
 
-/** Whether an import can still be cancelled. */
-export function opticalImportCanCancel(row: Pick<OpticalImport, "state">) {
-  return row.state === "OPEN";
+/**
+ * Whether the viewer can cancel an import: it is still open, and the server
+ * says the viewer is its owner or an administrator.
+ */
+export function opticalImportCanCancel(
+  row: Pick<OpticalImport, "state" | "viewerCanCancel">,
+) {
+  return row.state === "OPEN" && row.viewerCanCancel;
 }
 
 /**
@@ -273,12 +278,22 @@ export function opticalImportAwaitsStart(
 }
 
 /**
- * The title a disc's read starts for once it is inspected: a film's own. Any
- * other title only opens the import, since its episodes are mapped first.
+ * Whether the disc's titles are mapped to episodes: a series or anime
+ * title's. A film's disc gives one title to the film.
  */
-export function opticalStartsReadFor(title: {
-  id: string;
-  facet: string;
-}): string | null {
-  return title.facet === "MOVIE" ? title.id : null;
+export function opticalImportMapsEpisodes(facet: string | null): boolean {
+  return facet !== null && facet !== "MOVIE";
+}
+
+/**
+ * Whether an `opticalImportChanged` ring concerns the import `importId`. A
+ * ring that does not say which import it is about counts as concerning it.
+ */
+export function opticalImportChangeConcerns(
+  result: unknown,
+  importId: string,
+): boolean {
+  const changed = (result as { data?: { opticalImportChanged?: unknown } })
+    ?.data?.opticalImportChanged;
+  return typeof changed !== "string" || changed === importId;
 }

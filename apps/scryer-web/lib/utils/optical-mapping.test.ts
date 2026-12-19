@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  opticalAssignmentsFrom,
+  opticalMappingConfirmable,
+  opticalMappingNamesUnlisted,
+  opticalMappingRefusal,
+  opticalMappingSelection,
+  opticalMixedSeasonTitles,
+  opticalTitleSeason,
+} from "./optical-mapping.ts";
+
+const titles = ["t1", "t2", "t3"];
+
+test("only titles given an episode are confirmed, in disc order", () => {
+  const assignments = new Map([
+    ["t3", ["e3"]],
+    ["t1", ["e1", "e2", "e1"]],
+  ]);
+  assert.deepEqual(opticalMappingSelection(titles, assignments), [
+    { discTitleId: "t1", episodeIds: ["e1", "e2"] },
+    { discTitleId: "t3", episodeIds: ["e3"] },
+  ]);
+});
+
+test("a mapping with an episode on two titles, or none at all, is not confirmed", () => {
+  assert.equal(opticalMappingConfirmable(titles, new Map()), false);
+  assert.equal(
+    opticalMappingConfirmable(titles, new Map([["t2", ["e1"]]])),
+    true,
+  );
+  assert.equal(
+    opticalMappingConfirmable(
+      titles,
+      new Map([
+        ["t1", ["e1"]],
+        ["t2", ["e1"]],
+      ]),
+    ),
+    false,
+  );
+});
+
+test("a confirmed selection shows again as its assignments", () => {
+  assert.deepEqual(
+    [
+      ...opticalAssignmentsFrom([
+        { discTitleId: "t1", episodeIds: ["e1"] },
+        { discTitleId: "t2", episodeIds: [] },
+      ]),
+    ],
+    [["t1", ["e1"]]],
+  );
+});
+
+const seasonOf = new Map([
+  ["e1", "Season 1"],
+  ["e2", "Season 1"],
+  ["e9", "Season 2"],
+]);
+
+test("a title takes the season of its first episode, and holds no other", () => {
+  assert.equal(opticalTitleSeason([], seasonOf), null);
+  assert.equal(opticalTitleSeason(["unknown", "e9"], seasonOf), "Season 2");
+  const mixed = new Map([
+    ["t1", ["e1", "e9"]],
+    ["t2", ["e2"]],
+  ]);
+  assert.deepEqual([...opticalMixedSeasonTitles(mixed, seasonOf)], ["t1"]);
+  assert.equal(opticalMappingConfirmable(titles, mixed, seasonOf), false);
+  assert.equal(
+    opticalMappingConfirmable(
+      titles,
+      new Map([["t1", ["e1", "e2"]]]),
+      seasonOf,
+    ),
+    true,
+  );
+});
+
+test("a refusal marks the titles it names and those holding its episodes", () => {
+  const assignments = new Map([
+    ["t1", ["e1"]],
+    ["t2", ["e2", "e9"]],
+    ["t3", ["e3"]],
+  ]);
+  assert.deepEqual(
+    [
+      ...(opticalMappingRefusal(
+        "An episode is on two titles.",
+        { titleIds: [], episodeIds: ["e9"] },
+        assignments,
+      )?.titleIds ?? []),
+    ],
+    ["t2"],
+  );
+  assert.deepEqual(
+    [
+      ...(opticalMappingRefusal(
+        "A title plays the others.",
+        { titleIds: ["t3"], episodeIds: [] },
+        assignments,
+      )?.titleIds ?? []),
+    ],
+    ["t3"],
+  );
+  assert.equal(
+    opticalMappingRefusal(
+      "Not these titles.",
+      { titleIds: [], episodeIds: [] },
+      assignments,
+    ),
+    null,
+  );
+});
+
+test("a mapping that gives episodes to a title no longer listed is not confirmed", () => {
+  const assignments = new Map([
+    ["t1", ["e1"]],
+    ["t9", ["e2"]],
+  ]);
+  assert.equal(opticalMappingNamesUnlisted(titles, assignments), true);
+  assert.equal(opticalMappingConfirmable(titles, assignments), false);
+  // Once the title is listed again the mapping can be confirmed.
+  assert.equal(opticalMappingConfirmable([...titles, "t9"], assignments), true);
+  // A title left with no episodes does not hold the confirmation.
+  assert.equal(
+    opticalMappingConfirmable(
+      titles,
+      new Map([
+        ["t1", ["e1"]],
+        ["t9", []],
+      ]),
+    ),
+    true,
+  );
+});

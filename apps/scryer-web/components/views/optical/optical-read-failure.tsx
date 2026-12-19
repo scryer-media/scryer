@@ -1,0 +1,175 @@
+import { RotateCcw } from "lucide-react";
+import { LoadingMark } from "@/components/common/loading-mark";
+import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { useTranslate } from "@/lib/context/translate-context";
+import type { OpticalImport, OpticalReaderKind } from "@/lib/graphql/optical";
+import { selectorId } from "@/lib/utils/dom-ids";
+import { opticalReasonMessage } from "@/lib/utils/optical-error-message";
+import { opticalAttentionMessage } from "@/lib/utils/optical-import-status";
+import { opticalReaderOptions } from "@/lib/utils/optical-read-failure";
+
+const READER_NAME_KEYS: Record<OpticalReaderKind, string> = {
+  FREE_MKV: "optical.reader.freemkv",
+  MAKE_MKV: "optical.reader.makemkv",
+};
+
+const AUTOMATIC = "AUTOMATIC";
+
+/**
+ * A read that stopped: what happened in plain words, each reader tried and
+ * how it ended, the reader for the next read, and reading the disc again.
+ * Nothing the disc held is lost; the read can simply run again.
+ */
+export function OpticalReadFailure({
+  id,
+  row,
+  canReadAgain,
+  canChooseReader,
+  reading,
+  choosing,
+  onReadAgain,
+  onChooseReader,
+}: {
+  id: string;
+  row: Pick<
+    OpticalImport,
+    | "state"
+    | "readPhase"
+    | "titleId"
+    | "discType"
+    | "readersTried"
+    | "readerChoice"
+    | "attentionCode"
+  >;
+  canReadAgain: boolean;
+  canChooseReader: boolean;
+  /** A read again is being asked for. */
+  reading: boolean;
+  /** A reader choice is being saved. */
+  choosing: boolean;
+  onReadAgain: () => void;
+  onChooseReader: (reader: OpticalReaderKind | null) => void;
+}) {
+  const t = useTranslate();
+  const what =
+    opticalAttentionMessage(row.attentionCode, t) ??
+    t("optical.read.stoppedUnknown");
+  const options = opticalReaderOptions(row);
+  return (
+    <section
+      id={id}
+      aria-live="polite"
+      className="space-y-3 rounded-md border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-3 text-sm"
+    >
+      <div className="space-y-1">
+        <h3 className="font-medium text-[var(--scry-ink2)]">
+          {t("optical.read.stoppedTitle")}
+        </h3>
+        <p id={selectorId(id, "what")} className="text-[var(--scry-ink2)]">
+          {what}
+        </p>
+        <p className="text-xs text-muted-foreground">
+          {t("optical.read.nothingLost")}
+        </p>
+      </div>
+      {/* One reader's outcome is the text above; the list shows what each
+          of several readers ended with. */}
+      {row.readersTried.length > 1 ? (
+        <div className="space-y-1">
+          <h4 className="text-xs font-medium text-muted-foreground">
+            {t("optical.read.triedHeading")}
+          </h4>
+          <ul id={selectorId(id, "tried")} className="space-y-0.5 text-xs">
+            {row.readersTried.map((tried, index) => (
+              <li
+                key={`${tried.reader}-${index}`}
+                className="flex flex-wrap gap-x-2"
+              >
+                <span className="font-medium text-[var(--scry-ink2)]">
+                  {t(READER_NAME_KEYS[tried.reader])}
+                </span>
+                <span className="text-muted-foreground">
+                  {tried.endCode === null
+                    ? t("optical.read.triedFinished")
+                    : tried.endCode === row.attentionCode
+                      ? t("optical.read.triedSame")
+                      : (opticalReasonMessage(tried.endCode, t) ??
+                        t("optical.status.attentionUnknown"))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {canChooseReader ? (
+        <fieldset className="space-y-2">
+          <legend className="mb-1 text-xs font-medium text-muted-foreground">
+            {t("optical.read.readerLabel")}
+          </legend>
+          <RadioGroup
+            id={selectorId(id, "reader")}
+            className="gap-2"
+            value={row.readerChoice ?? AUTOMATIC}
+            disabled={choosing}
+            onValueChange={(value) =>
+              onChooseReader(
+                value === AUTOMATIC ? null : (value as OpticalReaderKind),
+              )
+            }
+          >
+            {options.map((option) => {
+              const value = option.reader ?? AUTOMATIC;
+              const optionId = selectorId(id, "reader", value.toLowerCase());
+              const disabledWhy = option.unavailable
+                ? opticalReasonMessage(option.unavailable, t)
+                : null;
+              return (
+                <div key={value} className="flex items-start gap-2">
+                  <RadioGroupItem
+                    id={optionId}
+                    value={value}
+                    disabled={option.unavailable !== null}
+                    className="mt-0.5"
+                  />
+                  <label htmlFor={optionId} className="min-w-0 space-y-0.5">
+                    <span className="block text-[var(--scry-ink2)]">
+                      {option.reader
+                        ? t(READER_NAME_KEYS[option.reader])
+                        : t("optical.read.readerAutomatic")}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {disabledWhy ??
+                        (option.reader
+                          ? t("optical.read.readerAlone")
+                          : t("optical.read.readerAutomaticHelp"))}
+                    </span>
+                  </label>
+                </div>
+              );
+            })}
+          </RadioGroup>
+        </fieldset>
+      ) : null}
+      {canReadAgain ? (
+        <div className="flex justify-end">
+          <Button
+            id={selectorId(id, "read-again")}
+            type="button"
+            variant="primary"
+            size="sm"
+            disabled={reading || choosing}
+            onClick={onReadAgain}
+          >
+            {reading ? (
+              <LoadingMark className="h-3.5 w-3.5" />
+            ) : (
+              <RotateCcw aria-hidden="true" />
+            )}
+            {t("optical.read.again")}
+          </Button>
+        </div>
+      ) : null}
+    </section>
+  );
+}

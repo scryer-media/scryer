@@ -117,16 +117,23 @@ const cs: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "Vlastník klíče API už neexistuje.",
   "error.reason.API_KEY_VALUE_INVALID": "Neplatný klíč API.",
-  "error.reason.API_KEY_PERMISSION_NOT_HELD": "Klíči API lze udělit jen oprávnění, která máte.",
-  "error.reason.API_KEY_PERMISSION_NOT_OFFERED": "Klíč API nemůže spravovat uživatele ani oprávnění.",
-  "error.reason.API_KEY_LIBRARY_NOT_FOUND": "Knihovna vybraná pro tento klíč API neexistuje.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "Klíči API lze udělit jen oprávnění, která máte.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "Klíč API nemůže spravovat uživatele ani oprávnění.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "Knihovna vybraná pro tento klíč API neexistuje.",
   "error.reason.API_KEY_NOT_FOUND": "Nemáte žádný aktivní klíč API s tímto ID.",
-  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS": "Tento klíč API nedostal oprávnění k této akci.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "Tento klíč API nedostal oprávnění k této akci.",
   "apiKeys.permissions.selectEverything": "Vybrat vše",
-  "apiKeys.permissions.description": "Klíč může dělat jen to, co mu zde přidělíte a co smíte vy sami. Klíč nikdy nemůže spravovat uživatele ani oprávnění.",
+  "apiKeys.permissions.description":
+    "Klíč může dělat jen to, co mu zde přidělíte a co smíte vy sami. Klíč nikdy nemůže spravovat uživatele ani oprávnění.",
   "apiKeys.permissions.mcpAccess": "Povolit MCP",
-  "apiKeys.permissions.mcpAccessDescription": "Umožní asistentům AI používat tento klíč přes koncový bod MCP Scryeru.",
-  "apiKeys.permissions.chooseSome": "Vyberte pro tento klíč API alespoň jedno oprávnění.",
+  "apiKeys.permissions.mcpAccessDescription":
+    "Umožní asistentům AI používat tento klíč přes koncový bod MCP Scryeru.",
+  "apiKeys.permissions.chooseSome":
+    "Vyberte pro tento klíč API alespoň jedno oprávnění.",
   "apiKeys.permissions.unableToSave": "Přístup tohoto klíče API nelze uložit.",
   "apiKeys.permissions.fullAccess": "Plný přístup",
   "apiKeys.permissions.limited": "Omezený",
@@ -135,7 +142,8 @@ const cs: LocaleDictionary = {
   "apiKeys.permissions.editTitle": "Přístup klíče API",
   "apiKeys.permissions.editDescription": "Vyberte, co smí „{{label}}“ dělat.",
   "apiKeys.permissions.limitKey": "Omezit tento klíč na vybraná oprávnění",
-  "apiKeys.permissions.limitKeyDescription": "Omezenému klíči už nelze znovu udělit plný přístup.",
+  "apiKeys.permissions.limitKeyDescription":
+    "Omezenému klíči už nelze znovu udělit plný přístup.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "Oznámení o aktualizaci aplikace není dostupné.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -16366,33 +16374,42 @@ const cs: LocaleDictionary = {
   "titleArtwork.refusal.fetchFailed":
     "Grafiku teď nelze stáhnout. Nic se nezměnilo; zkuste to za chvíli znovu.",
   "wanted.tabSubtitles": "Titulky",
-  "subtitleMissing.noItems": "Žádným sledovaným souborům nechybí požadované titulky.",
+  "subtitleMissing.noItems":
+    "Žádným sledovaným souborům nechybí požadované titulky.",
   "subtitleMissing.loadFailed": "Soubory bez titulků se nepodařilo načíst.",
   "subtitleMissing.totalCount": "Soubory bez titulků: {{count}}",
   "subtitleMissing.searchSelected": "Hledat vybrané ({{count}})",
   "subtitleMissing.searchAll": "Hledat vše",
-  "subtitleMissing.searchAllHint": "Na pozadí prohledá prvních 1000 souborů tohoto seznamu.",
+  "subtitleMissing.searchAllHint":
+    "Na pozadí prohledá prvních 1000 souborů tohoto seznamu.",
   "subtitleMissing.selectPage": "Vybrat všechny soubory na této stránce",
   "subtitleMissing.selectFile": "Vybrat {{name}}",
   "subtitleMissing.columnFile": "Soubor",
   "subtitleMissing.columnMissing": "Chybějící jazyky",
   "subtitleMissing.stateSearchDue": "Hledání čeká",
-  "subtitleMissing.stateNothingFound": "Zatím nic nenalezeno; znovu se hledá {{time}}",
-  "subtitleMissing.selectionInvalid": "Vyberte jeden až 1000 souborů z tohoto seznamu.",
+  "subtitleMissing.stateNothingFound":
+    "Zatím nic nenalezeno; znovu se hledá {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "Vyberte jeden až 1000 souborů z tohoto seznamu.",
   "subtitleMissing.alreadyRunning": "Dávka hledání titulků už běží.",
   "subtitle.titleProfileHeading": "Profil titulků",
-  "subtitle.titleProfileHelp": "Jazyky titulků, které se pro tento titul hledají.",
+  "subtitle.titleProfileHelp":
+    "Jazyky titulků, které se pro tento titul hledají.",
   "subtitle.titleProfileFromLibrary": "Profil knihovny",
   "subtitle.titleProfileFromLibraryNamed": "Profil knihovny ({{name}})",
   "subtitle.titleProfileSaveFailed": "Profil titulků se nepodařilo změnit.",
-  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Tento seznam je zastaralý. Načtěte ho znovu.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "Tento seznam je zastaralý. Načtěte ho znovu.",
   "settings.sub.upgradeEnabled": "Vylepšovat titulky bez plné shody",
-  "settings.sub.upgradeEnabledHelp": "Každých 12 hodin znovu hledá lepší titulky za ty, které Scryer vybral bez plné shody, a nahradí je jen zřetelně lepšími. Starý soubor jde do koše; s vypnutým košem se nic nenahrazuje. Titulky, které jste vybrali, importovali nebo upravili, se nikdy nemění.",
+  "settings.sub.upgradeEnabledHelp":
+    "Každých 12 hodin znovu hledá lepší titulky za ty, které Scryer vybral bez plné shody, a nahradí je jen zřetelně lepšími. Starý soubor jde do koše; s vypnutým košem se nic nenahrazuje. Titulky, které jste vybrali, importovali nebo upravili, se nikdy nemění.",
   "settings.sub.upgradeWindowDays": "Hledat vylepšení po dobu (dny)",
   "settings.recycleBinReasonSubtitleUpgrade": "Vylepšení titulků",
-  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Období pro vylepšení titulků musí být 1 až 30 dní.",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "Období pro vylepšení titulků musí být 1 až 30 dní.",
   "subtitle.tools.upload": "Nahrát titulky",
-  "subtitle.tools.uploadHint": "Titulky se uloží vedle videa pod názvem titulků ze Scryeru. Existující titulky se nikdy nenahradí.",
+  "subtitle.tools.uploadHint":
+    "Titulky se uloží vedle videa pod názvem titulků ze Scryeru. Existující titulky se nikdy nenahradí.",
   "subtitle.tools.file": "Soubor titulků",
   "subtitle.tools.language": "Kód jazyka",
   "subtitle.tools.uploaded": "Titulky nahrány.",
@@ -16412,26 +16429,39 @@ const cs: LocaleDictionary = {
   "subtitle.tools.embeddedTrack": "Vložená stopa {{number}}",
   "subtitle.tools.aligned": "Zarovnáno s posunem {{offset}} ms.",
   "subtitle.tools.skip.alreadyInSync": "Titulky jsou již synchronizované.",
-  "subtitle.tools.skip.offsetTooLarge": "Nalezený posun je větší než povolené maximum.",
-  "subtitle.tools.skip.audioUnreadable": "Zvukovou stopu se nepodařilo přečíst.",
-  "subtitle.tools.skip.formatUnsupported": "Synchronizace neumí přečíst tento formát titulků.",
-  "subtitle.tools.skip.pluginMissing": "Plugin pro synchronizaci titulků není nainstalován nebo je příliš starý.",
+  "subtitle.tools.skip.offsetTooLarge":
+    "Nalezený posun je větší než povolené maximum.",
+  "subtitle.tools.skip.audioUnreadable":
+    "Zvukovou stopu se nepodařilo přečíst.",
+  "subtitle.tools.skip.formatUnsupported":
+    "Synchronizace neumí přečíst tento formát titulků.",
+  "subtitle.tools.skip.pluginMissing":
+    "Plugin pro synchronizaci titulků není nainstalován nebo je příliš starý.",
   "subtitle.tools.skip.noMatch": "Nebylo nalezeno spolehlivé zarovnání.",
   "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "Titulky nebyly nalezeny.",
   "error.reason.SUBTITLES_UPLOAD_EMPTY": "Nahraný soubor je prázdný.",
-  "error.reason.SUBTITLES_UPLOAD_UNREADABLE": "Nahraný soubor se nepodařilo přečíst.",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "Nahraný soubor se nepodařilo přečíst.",
   "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "Titulky jsou větší než 8 MiB.",
-  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED": "Nahrajte titulky ve formátu SRT, ASS, SSA nebo WebVTT.",
-  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN": "Pro tento soubor již existují titulky s tímto jazykem a těmito příznaky.",
-  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED": "Posunout lze jen titulky SRT, WebVTT, ASS a SSA.",
-  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE": "Posun může být nejvýše deset hodin oběma směry.",
-  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID": "Tyto referenční titulky nelze pro tyto titulky použít.",
-  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID": "Vyberte zvukovou stopu, která má jazyk.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "Nahrajte titulky ve formátu SRT, ASS, SSA nebo WebVTT.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "Pro tento soubor již existují titulky s tímto jazykem a těmito příznaky.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "Posunout lze jen titulky SRT, WebVTT, ASS a SSA.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "Posun může být nejvýše deset hodin oběma směry.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "Tyto referenční titulky nelze pro tyto titulky použít.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "Vyberte zvukovou stopu, která má jazyk.",
   "settings.sub.cleanDownloaded": "Čistit stažené titulky",
-  "settings.sub.cleanDownloadedHelp": "Stažené titulky SRT před uložením projdou pravidly nainstalovaného pluginu pro čištění pro jejich jazyk. Titulky, které už jsou na disku, se nemění.",
+  "settings.sub.cleanDownloadedHelp":
+    "Stažené titulky SRT před uložením projdou pravidly nainstalovaného pluginu pro čištění pro jejich jazyk. Titulky, které už jsou na disku, se nemění.",
   "subtitle.generated": "Vygenerováno",
   "subtitle.generate.title": "Vytvořit titulky z obrázkových titulků",
-  "subtitle.generate.hint": "Přečte titulky PGS nebo VobSub a rozpoznaný text uloží vedle videa. Existující soubor se nikdy nenahradí.",
+  "subtitle.generate.hint":
+    "Přečte titulky PGS nebo VobSub a rozpoznaný text uloží vedle videa. Existující soubor se nikdy nenahradí.",
   "subtitle.generate.none": "Tento soubor nemá žádné obrázkové titulky.",
   "subtitle.generate.source": "Obrázkové titulky",
   "subtitle.generate.start": "Spustit",
@@ -16440,32 +16470,55 @@ const cs: LocaleDictionary = {
   "subtitle.generate.kindEmbedded": "Stopa",
   "subtitle.generate.kindSup": "Soubor SUP",
   "subtitle.generate.kindIdxSub": "Soubor IDX/SUB",
-  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID": "Tyto obrázkové titulky nejsou pro tento soubor k dispozici.",
-  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED": "Tato stopa obrázkových titulků je uložena způsobem, který nelze přečíst.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE": "Obrázkové titulky nelze přečíst.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY": "Obrázkové titulky neobsahují žádný text k rozpoznání.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE": "Obrázkové titulky jsou příliš velké na zpracování.",
-  "error.reason.SUBTITLES_GENERATE_READ_LIMIT": "Čtení této stopy vyžaduje větší část videa, než je povoleno.",
-  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE": "Žádný nainstalovaný plugin neumí z těchto obrázkových titulků vytvořit titulky v tomto jazyce.",
-  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING": "Pro tento soubor se titulky už vytvářejí.",
-  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN": "Pro tento soubor již existují titulky s tímto jazykem a těmito příznaky.",
-  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED": "Vygenerované titulky nelze zaznamenat.",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "Tyto obrázkové titulky nejsou pro tento soubor k dispozici.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "Tato stopa obrázkových titulků je uložena způsobem, který nelze přečíst.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "Obrázkové titulky nelze přečíst.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "Obrázkové titulky neobsahují žádný text k rozpoznání.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "Obrázkové titulky jsou příliš velké na zpracování.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "Čtení této stopy vyžaduje větší část videa, než je povoleno.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "Žádný nainstalovaný plugin neumí z těchto obrázkových titulků vytvořit titulky v tomto jazyce.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "Pro tento soubor se titulky už vytvářejí.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "Pro tento soubor již existují titulky s tímto jazykem a těmito příznaky.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "Vygenerované titulky nelze zaznamenat.",
   "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED": "Zvolte jazyk titulků.",
-  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE": "Data pro rozpoznávání pluginu nelze stáhnout.",
-  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID": "Popisovač pluginu deklaruje neplatné prostředky.",
-  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Pro opětovnou synchronizaci titulků nainstalujte plugin pro synchronizaci titulků.",
-  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Vložená stopa pokračuje za část videa, kterou opětovná synchronizace čte. Vyberte místo toho zvukovou stopu nebo externí titulky.",
-  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Titulky se nepodařilo uložit. Zkuste to znovu.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "Data pro rozpoznávání pluginu nelze stáhnout.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "Popisovač pluginu deklaruje neplatné prostředky.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "Pro opětovnou synchronizaci titulků nainstalujte plugin pro synchronizaci titulků.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "Vložená stopa pokračuje za část videa, kterou opětovná synchronizace čte. Vyberte místo toho zvukovou stopu nebo externí titulky.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "Titulky se nepodařilo uložit. Zkuste to znovu.",
   "subtitle.tools.apply": "Použít",
-  "subtitle.tools.applyConfirm": "Současný soubor titulků se přesune do koše a tato verze zaujme jeho místo pod stejným názvem.",
+  "subtitle.tools.applyConfirm":
+    "Současný soubor titulků se přesune do koše a tato verze zaujme jeho místo pod stejným názvem.",
   "subtitle.tools.applied": "Titulky změněny. Starý soubor je v koši.",
-  "settings.recycleBinReasonSubtitleAdjusted": "Posun nebo nová synchronizace titulků",
-  "error.reason.SUBTITLES_APPLY_BUSY": "Na tomto souboru pracuje jiná úloha s titulky. Zkuste to za chvíli znovu.",
-  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Koš je vypnutý nebo nemůže přijímat soubory, takže staré titulky nelze ponechat. Nic nebylo změněno.",
-  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Soubor titulků se během použití změny změnil. Nic nebylo nahrazeno; vytvořte náhled znovu.",
-  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Titulky by zůstaly přesně tak, jak jsou.",
-  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Synchronizace nenašla nové časování, takže není co použít.",
-  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Výsledek už neodpovídá náhledu. Před použitím si zobrazte náhled znovu.",
+  "settings.recycleBinReasonSubtitleAdjusted":
+    "Posun nebo nová synchronizace titulků",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "Na tomto souboru pracuje jiná úloha s titulky. Zkuste to za chvíli znovu.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "Koš je vypnutý nebo nemůže přijímat soubory, takže staré titulky nelze ponechat. Nic nebylo změněno.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "Soubor titulků se během použití změny změnil. Nic nebylo nahrazeno; vytvořte náhled znovu.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED":
+    "Titulky by zůstaly přesně tak, jak jsou.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "Synchronizace nenašla nové časování, takže není co použít.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "Výsledek už neodpovídá náhledu. Před použitím si zobrazte náhled znovu.",
   "settings.groups.title": "Skupiny",
   "settings.groups.description":
     "Skupina dává svým členům oprávnění navíc k těm na jejich vlastním účtu. Skupina přístup vždy jen přidává.",
@@ -16528,33 +16581,43 @@ const cs: LocaleDictionary = {
   "sso.clientSecret": "Tajný klíč klienta",
   "sso.clientSecretKept": "Uloženo. Ponechte prázdné, aby zůstal zachován.",
   "sso.requiredGroup": "Požadovaná skupina u poskytovatele",
-  "sso.requiredGroupHint": "Když je prázdné, může se přihlásit kdokoli u poskytovatele.",
+  "sso.requiredGroupHint":
+    "Když je prázdné, může se přihlásit kdokoli u poskytovatele.",
   "sso.callbackUrl": "URL přesměrování pro poskytovatele",
-  "sso.callbackUrlMissing": "Nejprve nastavte veřejnou URL v Nastavení → Obecné.",
+  "sso.callbackUrlMissing":
+    "Nejprve nastavte veřejnou URL v Nastavení → Obecné.",
   "sso.addNewUsers": "Vytvořit účet při prvním přihlášení dané osoby",
   "sso.startingGroups": "Skupiny pro nové účty",
   "sso.requireSecondFactor": "Vyžadovat také druhý faktor Scryeru",
   "sso.caCertificate": "Certifikát CA poskytovatele (PEM, volitelné)",
-  "sso.backChannelNote": "Nastavte u poskytovatele URL odhlášení back-channel na /auth/oidc/backchannel-logout, aby odhlášení u něj ukončilo i relace Scryeru. Klíčů API se to netýká.",
+  "sso.backChannelNote":
+    "Nastavte u poskytovatele URL odhlášení back-channel na /auth/oidc/backchannel-logout, aby odhlášení u něj ukončilo i relace Scryeru. Klíčů API se to netýká.",
   "sso.test": "Otestovat",
   "sso.testPassed": "Dokument discovery a klíče poskytovatele byly načteny.",
   "sso.testFailed": "Poskytovatele se nepodařilo ověřit.",
   "sso.saved": "Jednotné přihlášení uloženo.",
   "sso.delete": "Odebrat poskytovatele",
-  "sso.deleteConfirm": "Odebrat poskytovatele jednotného přihlášení? Kdo se přihlašuje jen přes něj, bude potřebovat jiný způsob přihlášení.",
-  "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Potvrďte to raději ověřovací aplikací nebo přístupovým klíčem.",
-  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Dokončete přihlášení v prohlížeči, ve kterém jste začali.",
+  "sso.deleteConfirm":
+    "Odebrat poskytovatele jednotného přihlášení? Kdo se přihlašuje jen přes něj, bude potřebovat jiný způsob přihlášení.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "Potvrďte to raději ověřovací aplikací nebo přístupovým klíčem.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "Dokončete přihlášení v prohlížeči, ve kterém jste začali.",
   "sso.issuerChangeTitle": "Změnit vydavatele?",
-  "sso.issuerChangeConfirm": "Nový vydavatel znamená jinou skupinu lidí. Všechna propojení jednotného přihlášení a všechna členství ve skupinách udělená poskytovatelem budou odebrána.",
-  "sso.linkedAccountCount": "Lidé, kteří přijdou o jednotné přihlášení: {{count}}",
+  "sso.issuerChangeConfirm":
+    "Nový vydavatel znamená jinou skupinu lidí. Všechna propojení jednotného přihlášení a všechna členství ve skupinách udělená poskytovatelem budou odebrána.",
+  "sso.linkedAccountCount":
+    "Lidé, kteří přijdou o jednotné přihlášení: {{count}}",
   "sso.mappings": "Mapování skupin",
-  "sso.mappingsHint": "Každá skupina poskytovatele uděluje skupinu Scryeru. Nová mapování platí od dalšího přihlášení každé osoby. Odebrání mapování odebere jen přístup, který udělovalo; ručně udělený přístup se nikdy nemění.",
+  "sso.mappingsHint":
+    "Každá skupina poskytovatele uděluje skupinu Scryeru. Nová mapování platí od dalšího přihlášení každé osoby. Odebrání mapování odebere jen přístup, který udělovalo; ručně udělený přístup se nikdy nemění.",
   "sso.mappingProviderGroup": "Skupina poskytovatele",
   "sso.mappingGroup": "Skupina Scryeru",
   "sso.signInWith": "Přihlásit se přes {{name}}",
   "sso.signInFailed": "Jednotné přihlášení nebylo dokončeno. Zkuste to znovu.",
   "sso.claimTitle": "Propojte svůj účet",
-  "sso.claimDescription": "Přihlaste se přes {{name}} a propojte jej se svým stávajícím účtem Scryeru. Tento odkaz funguje jednou.",
+  "sso.claimDescription":
+    "Přihlaste se přes {{name}} a propojte jej se svým stávajícím účtem Scryeru. Tento odkaz funguje jednou.",
   "sso.confirmWith": "Potvrdit přes {{name}}",
   "sso.linkWith": "Propojit {{name}}",
   "sso.linkFailed": "Propojení se nepodařilo zahájit.",
@@ -16562,44 +16625,69 @@ const cs: LocaleDictionary = {
   "sso.claimLinkCreate": "Vytvořit odkaz pro jednotné přihlášení",
   "sso.claimLinkFailed": "Odkaz se nepodařilo vytvořit.",
   "sso.claimLinkCopied": "Odkaz zkopírován.",
-  "sso.claimLinkHint": "Pošlete tento jednorázový odkaz dané osobě. Její další jednotné přihlášení se propojí s tímto účtem.",
-  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Jednotné přihlášení není nastaveno.",
-  "error.reason.OIDC_PUBLIC_URL_REQUIRED": "Jednotné přihlášení potřebuje veřejnou URL. Nastavte ji v Nastavení → Obecné.",
-  "error.reason.OIDC_DISPLAY_NAME_INVALID": "Zadejte název poskytovatele o délce nejvýše 100 znaků.",
+  "sso.claimLinkHint":
+    "Pošlete tento jednorázový odkaz dané osobě. Její další jednotné přihlášení se propojí s tímto účtem.",
+  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
+    "Jednotné přihlášení není nastaveno.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "Jednotné přihlášení potřebuje veřejnou URL. Nastavte ji v Nastavení → Obecné.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "Zadejte název poskytovatele o délce nejvýše 100 znaků.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Zadejte tajný klíč klienta.",
-  "error.reason.OIDC_REQUIRED_GROUP_INVALID": "Název požadované skupiny je neplatný.",
-  "error.reason.OIDC_GROUP_MAPPING_INVALID": "Toto mapování skupiny je neplatné.",
-  "error.reason.OIDC_SIGN_IN_EXPIRED": "Přihlášení trvalo příliš dlouho nebo bylo zahájeno v jiném prohlížeči. Zkuste to znovu.",
-  "error.reason.OIDC_SIGN_IN_BUSY": "Probíhá příliš mnoho přihlášení. Zkuste to za chvíli znovu.",
+  "error.reason.OIDC_REQUIRED_GROUP_INVALID":
+    "Název požadované skupiny je neplatný.",
+  "error.reason.OIDC_GROUP_MAPPING_INVALID":
+    "Toto mapování skupiny je neplatné.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "Přihlášení trvalo příliš dlouho nebo bylo zahájeno v jiném prohlížeči. Zkuste to znovu.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "Probíhá příliš mnoho přihlášení. Zkuste to za chvíli znovu.",
   "error.reason.OIDC_RETURN_PATH_INVALID": "Stránka pro návrat je neplatná.",
-  "error.reason.OIDC_ACCOUNT_NOT_LINKED": "K tomuto přihlášení není propojen žádný účet Scryeru. Požádejte správce o odkaz.",
-  "error.reason.OIDC_ACCOUNT_DISABLED": "Tento účet Scryeru se nemůže přihlásit.",
-  "error.reason.OIDC_REQUIRED_GROUP_MISSING": "Váš účet u poskytovatele není ve skupině, která se smí přihlásit do Scryeru.",
-  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY": "Váš účet u poskytovatele je v příliš mnoha skupinách, než aby je Scryer mohl přečíst.",
-  "error.reason.OIDC_CLAIM_LINK_INVALID": "Platnost odkazu vypršela nebo už byl použit. Požádejte o nový.",
-  "error.reason.OIDC_IDENTITY_ALREADY_LINKED": "Tento účet poskytovatele je už propojen s jiným účtem Scryeru.",
-  "error.reason.OIDC_USER_ALREADY_LINKED": "Tento účet Scryeru je už propojen s účtem poskytovatele.",
-  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH": "Potvrďte účtem poskytovatele propojeným s tímto účtem Scryeru.",
-  "error.reason.OIDC_AUTH_TIME_REQUIRED": "Poskytovatel neuvedl, kdy jste se přihlásili, takže vás nemůže potvrdit.",
-  "error.reason.OIDC_CODE_INVALID": "Platnost tohoto přihlášení vypršela. Přihlaste se znovu.",
-  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP": "Než s ním budete potvrzovat, propojte ve svém profilu účet poskytovatele.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "K tomuto přihlášení není propojen žádný účet Scryeru. Požádejte správce o odkaz.",
+  "error.reason.OIDC_ACCOUNT_DISABLED":
+    "Tento účet Scryeru se nemůže přihlásit.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "Váš účet u poskytovatele není ve skupině, která se smí přihlásit do Scryeru.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "Váš účet u poskytovatele je v příliš mnoha skupinách, než aby je Scryer mohl přečíst.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "Platnost odkazu vypršela nebo už byl použit. Požádejte o nový.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "Tento účet poskytovatele je už propojen s jiným účtem Scryeru.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "Tento účet Scryeru je už propojen s účtem poskytovatele.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "Potvrďte účtem poskytovatele propojeným s tímto účtem Scryeru.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "Poskytovatel neuvedl, kdy jste se přihlásili, takže vás nemůže potvrdit.",
+  "error.reason.OIDC_CODE_INVALID":
+    "Platnost tohoto přihlášení vypršela. Přihlaste se znovu.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "Než s ním budete potvrzovat, propojte ve svém profilu účet poskytovatele.",
   "transcoding.tab.optical": "Optické disky",
   "activity.optical": "Optické disky",
   "optical.settings.title": "Optické disky",
-  "optical.settings.help": "Importujte filmy a epizody z disků Blu-ray a DVD v mechanice překódovacího workeru.",
-  "optical.settings.needsPermission": "Nastavení optických disků mohou měnit jen administrátoři, kteří spravují nastavení systému.",
+  "optical.settings.help":
+    "Importujte filmy a epizody z disků Blu-ray a DVD v mechanice překódovacího workeru.",
+  "optical.settings.needsPermission":
+    "Nastavení optických disků mohou měnit jen administrátoři, kteří spravují nastavení systému.",
   "optical.settings.saved": "Nastavení optických disků bylo uloženo.",
   "optical.settings.enabled": "Importovat z optických disků",
-  "optical.settings.enabledHelp": "Dokud je to vypnuté, nezobrazí se žádná mechanika a nelze číst žádný disk.",
+  "optical.settings.enabledHelp":
+    "Dokud je to vypnuté, nezobrazí se žádná mechanika a nelze číst žádný disk.",
   "optical.settings.autoFallback": "Přejít na MakeMKV",
-  "optical.settings.autoFallbackHelp": "Když FreeMKV nedokáže přečíst Blu-ray, worker s registrací MakeMKV sám zkusí MakeMKV.",
+  "optical.settings.autoFallbackHelp":
+    "Když FreeMKV nedokáže přečíst Blu-ray, worker s registrací MakeMKV sám zkusí MakeMKV.",
   "optical.settings.ejectAfterRead": "Po přečtení vysunout",
-  "optical.settings.ejectAfterReadHelp": "Otevřít mechaniku, jakmile se disk úspěšně přečte.",
+  "optical.settings.ejectAfterReadHelp":
+    "Otevřít mechaniku, jakmile se disk úspěšně přečte.",
   "optical.workerDrives": "Optické mechaniky",
   "optical.driveNumber": "Mechanika {{number}}",
   "optical.inspecting": "Probíhá zkoumání…",
   "optical.noDrives": "Nejsou připojeny žádné optické mechaniky.",
-  "optical.noDrivesHelp": "Mechaniky se zde zobrazí, jakmile je zapnutý import z optických disků a ozve se worker s mechanikou.",
+  "optical.noDrivesHelp":
+    "Mechaniky se zde zobrazí, jakmile je zapnutý import z optických disků a ozve se worker s mechanikou.",
   "optical.driveState.EMPTY": "Žádný disk",
   "optical.driveState.LOADING": "Načítání disku",
   "optical.driveState.READY": "Disk připraven",
@@ -16612,45 +16700,66 @@ const cs: LocaleDictionary = {
   "optical.refusal.disabled": "Import z optických disků je vypnutý.",
   "optical.refusal.driveNotFound": "Tato mechanika už není připojená.",
   "optical.refusal.driveBusy": "Mechanika právě čte disk.",
-  "optical.refusal.drivePermissionDenied": "Worker nemá přístup k optické mechanice.",
-  "optical.refusal.discChanged": "Disk v mechanice se změnil. Prozkoumejte jej znovu.",
+  "optical.refusal.drivePermissionDenied":
+    "Worker nemá přístup k optické mechanice.",
+  "optical.refusal.discChanged":
+    "Disk v mechanice se změnil. Prozkoumejte jej znovu.",
   "optical.refusal.discRemoved": "Mechanika je prázdná.",
   "optical.refusal.discUnreadable": "Disk nelze přečíst.",
-  "optical.refusal.discFormatUnsupported": "Tento formát disku není podporován.",
-  "optical.refusal.navigationTooLarge": "Navigační soubory disku jsou příliš velké na přečtení.",
-  "optical.refusal.readerUnavailable": "Na workeru není k dispozici žádná čtečka disků.",
-  "optical.refusal.readerKeysMissing": "FreeMKV potřebuje k přečtení tohoto disku soubor klíčů.",
-  "optical.refusal.readerRegistrationRequired": "MakeMKV potřebuje k přečtení tohoto disku registrační klíč.",
+  "optical.refusal.discFormatUnsupported":
+    "Tento formát disku není podporován.",
+  "optical.refusal.navigationTooLarge":
+    "Navigační soubory disku jsou příliš velké na přečtení.",
+  "optical.refusal.readerUnavailable":
+    "Na workeru není k dispozici žádná čtečka disků.",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV potřebuje k přečtení tohoto disku soubor klíčů.",
+  "optical.refusal.readerRegistrationRequired":
+    "MakeMKV potřebuje k přečtení tohoto disku registrační klíč.",
   "optical.refusal.readerCannotOpen": "Čtečka nedokázala disk otevřít.",
   "optical.refusal.readerFailed": "Čtečka skončila s chybou.",
-  "optical.refusal.workerScratchInsufficient": "Worker nemá dost volného místa na přečtení disku.",
-  "optical.refusal.scratchInsufficient": "Scryer nemá dost volného místa na přijetí disku.",
+  "optical.refusal.workerScratchInsufficient":
+    "Worker nemá dost volného místa na přečtení disku.",
+  "optical.refusal.scratchInsufficient":
+    "Scryer nemá dost volného místa na přijetí disku.",
   "optical.refusal.workerDisconnected": "Worker se odpojil.",
-  "optical.refusal.readIncomplete": "Čtení skončilo dříve, než byl přečten celý disk.",
-  "optical.refusal.uploadVerificationFailed": "Kopie přijatá od workeru neprošla ověřením.",
-  "optical.refusal.selectionStale": "Tituly disku se změnily. Zkontrolujte výběr znovu.",
+  "optical.refusal.readIncomplete":
+    "Čtení skončilo dříve, než byl přečten celý disk.",
+  "optical.refusal.uploadVerificationFailed":
+    "Kopie přijatá od workeru neprošla ověřením.",
+  "optical.refusal.selectionStale":
+    "Tituly disku se změnily. Zkontrolujte výběr znovu.",
   "optical.refusal.selectionTooLarge": "Je vybráno příliš mnoho titulů.",
   "optical.refusal.copyExpired": "Platnost kopie tohoto disku vypršela.",
-  "optical.refusal.previewUnavailable": "Pro tento titul není k dispozici náhled.",
-  "optical.refusal.previewLimit": "Běží příliš mnoho náhledů. Zkuste to za chvíli znovu.",
-  "optical.refusal.settingInvalid": "Cesta je příliš dlouhá nebo obsahuje řídicí znaky.",
+  "optical.refusal.previewUnavailable":
+    "Náhledy teď nemůže vytvořit žádný worker. Zkuste to za chvíli znovu.",
+  "optical.refusal.previewLimit":
+    "Běží příliš mnoho náhledů. Zkuste to za chvíli znovu.",
+  "optical.refusal.settingInvalid":
+    "Cesta je příliš dlouhá nebo obsahuje řídicí znaky.",
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
-  "optical.refusal.navigationTimedOut": "Worker nestihl včas načíst navigační soubory disku.",
+  "optical.refusal.navigationTimedOut":
+    "Worker nestihl včas načíst navigační soubory disku.",
   "optical.refusal.importNotFound": "Tento import z disku již neexistuje.",
-  "optical.refusal.importNotReady": "Disk ještě nebyl prozkoumán nebo jeho čtení již začalo.",
+  "optical.refusal.importNotReady":
+    "Disk ještě nebyl prozkoumán nebo jeho čtení již začalo.",
   "optical.refusal.importEnded": "Tento import disku již skončil.",
   "optical.refusal.cursorInvalid": "Seznam se změnil. Načtěte ho znovu.",
   "optical.refusal.ejectFailed": "Mechaniku disku se nepodařilo otevřít.",
   "optical.refusal.workerDisabled": "Čtení disků je pro tento worker vypnuté.",
-  "optical.refusal.keyFileNameInvalid": "Pojmenujte soubor s klíči prostým názvem souboru.",
+  "optical.refusal.keyFileNameInvalid":
+    "Pojmenujte soubor s klíči prostým názvem souboru.",
   "optical.refusal.keyFileEmpty": "Soubor s klíči je prázdný.",
   "optical.refusal.keyFileTooLarge": "Soubor s klíči může mít nejvýše 256 MiB.",
-  "optical.refusal.keyFileLimit": "Scryer uchovává nejvýše 16 souborů s klíči. Nejprve jeden odeberte.",
+  "optical.refusal.keyFileLimit":
+    "Scryer uchovává nejvýše 16 souborů s klíči. Nejprve jeden odeberte.",
   "optical.refusal.keyFileNotFound": "Tento soubor s klíči již není uchován.",
   "optical.refusal.menuPictureNotFound": "Nabídka disku takový obrázek nemá.",
   "optical.refusal.previewNotFound": "Import takový náhled nemá.",
+  "optical.refusal.previewTimedOut": "Náhled nebyl vytvořen včas.",
+  "optical.refusal.menuTimedOut": "Nabídku se nepodařilo včas vykreslit.",
   "optical.drive.import": "Importovat",
   "optical.drive.viewImport": "Zobrazit import",
   "optical.drive.eject": "Vysunout",
@@ -16661,23 +16770,35 @@ const cs: LocaleDictionary = {
   "optical.importView.title": "Import disku",
   "optical.discImport.action": "Importovat z disku",
   "optical.discImport.chooseDrive": "Vyberte mechaniku, ve které je disk.",
-  "optical.discImport.noReadyDrive": "V žádné mechanice není disk připravený ke čtení.",
+  "optical.discImport.noReadyDrive":
+    "V žádné mechanice není disk připravený ke čtení.",
   "optical.discImport.titleHeading": "Importovat disk",
-  "optical.discImport.chooseTitle": "Vyberte titul knihovny, do kterého se má tento disk importovat.",
+  "optical.discImport.chooseTitle":
+    "Vyberte titul knihovny, do kterého se má tento disk importovat.",
   "optical.discImport.titlePlaceholder": "Hledat v knihovně",
+  "optical.discImport.readDisc": "Načíst disk",
   "optical.menu.pending": "Nabídka disku se zobrazí po načtení disku.",
-  "optical.menu.java": "Nabídka tohoto disku je nabídka Java a nelze ji přečíst. Pořadí přehrávání, snímky kapitol a klipy zůstávají k dispozici.",
+  "optical.menu.drawing": "Kreslí se nabídka disku…",
+  "optical.menu.restNotDrawn": "Zbytek nabídky se nepodařilo včas vykreslit.",
+  "optical.menu.language": "Jazyk nabídky: {{language}}",
+  "optical.menu.java":
+    "Nabídka tohoto disku je nabídka Java a nelze ji přečíst. Pořadí přehrávání, snímky kapitol a klipy zůstávají k dispozici.",
   "optical.menu.none": "Tento disk nemá nabídku.",
-  "optical.menu.unreadable": "Nabídku disku se nepodařilo přečíst. Pořadí přehrávání, snímky kapitol a klipy zůstávají k dispozici.",
+  "optical.menu.unreadable":
+    "Nabídku disku se nepodařilo přečíst. Pořadí přehrávání, snímky kapitol a klipy zůstávají k dispozici.",
   "optical.menu.page": "Strana {{number}} z {{count}}",
   "optical.menu.buttonLabel": "Tlačítko {{number}}: {{action}}",
   "optical.menu.opensPage": "Otevře stránku nabídky {{number}}",
   "optical.menu.heading": "Nabídka disku",
-  "optical.menu.hint": "Vyberte tlačítko a zvolíte titul, který přehrává. Tlačítka, která nic nevybírají, jsou zobrazena, ale nic nedělají.",
+  "optical.menu.hint":
+    "Vyberte tlačítko a zvolíte titul, který přehrává. Tlačítka, která nic nevybírají, jsou zobrazena, ale nic nedělají.",
   "optical.menu.selectsTitle": "Vybere {{title}}",
-  "optical.menu.selectsTitleChapter": "Vybere {{title}} od kapitoly {{chapter}}",
+  "optical.menu.selectsTitleChapter":
+    "Vybere {{title}} od kapitoly {{chapter}}",
   "optical.menu.playAll": "Přehraje postupně {{count}} titulů a nic nevybere",
-  "optical.menu.titleNotOffered": "Přehrává titul, který není nabízen k importu",
+  "optical.menu.playAllAs": "Přehraje vše jako {{title}} a nic nevybere",
+  "optical.menu.titleNotOffered":
+    "Přehrává titul, který není nabízen k importu",
   "optical.menu.selectsNothing": "Na tomto disku nic nevybírá",
   "optical.preview.showFrames": "Zobrazit snímky kapitol",
   "optical.preview.show": "Náhled",
@@ -16685,6 +16806,10 @@ const cs: LocaleDictionary = {
   "optical.preview.waiting": "Čeká se na worker, který vytváří náhledy…",
   "optical.preview.running": "Vytváří se náhled…",
   "optical.preview.failed": "Náhled se nepodařilo vytvořit.",
+  "optical.preview.remake": "Vytvořit znovu",
+  "optical.preview.gone": "Tento náhled už není uložen.",
+  "optical.preview.readIncomplete":
+    "Tento náhled se nepodařilo vytvořit: v kopii disku chybí soubory, které potřebuje.",
   "optical.preview.sheet": "Snímky, list {{number}}",
   "optical.status.inspecting": "Probíhá kontrola",
   "optical.status.inspectionFailed": "Kontrola selhala",
@@ -16719,28 +16844,112 @@ const cs: LocaleDictionary = {
   "optical.import.copyKeptUntil": "Kopie uchována do {{date}}",
   "optical.film.target": "Import do",
   "optical.film.qualityProfile": "Profil kvality: {{profile}}",
-  "optical.film.readBanner": "Titul můžete vybrat, zatímco se disk ještě čte. Import začne, jakmile čtení skončí a váš výběr bude potvrzen.",
+  "optical.film.readBanner":
+    "Titul můžete vybrat, zatímco se disk ještě čte. Import začne, jakmile čtení skončí a váš výběr bude potvrzen.",
   "optical.film.readDone": "Disk byl přečten.",
-  "optical.film.chooseTitle": "Vyberte, který titul tohoto disku je film. Importuje se jen tento titul.",
+  "optical.film.chooseTitle":
+    "Vyberte, který titul tohoto disku je film. Importuje se jen tento titul.",
   "optical.mapping.discTitle": "Titul disku",
   "optical.mapping.episodes": "Epizody",
-  "optical.mapping.needsEpisode": "Potřebuje epizodu",
   "optical.mapping.overlap": "Epizoda je i u jiného titulu",
   "optical.mapping.chooseEpisodes": "Epizody pro {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Vybrat epizody",
   "optical.mapping.playClip": "Přehrát klip",
   "optical.keyFiles.title": "Vaše soubory s klíči",
-  "optical.keyFiles.help": "Volitelné. Přidané soubory s klíči se posílají každému workeru, který čte disky, navíc k těm, které už má.",
-  "optical.keyFiles.never": "Scryer nikdy klíče nestahuje. Posílají se jen soubory, které sem přidáte.",
+  "optical.keyFiles.help":
+    "Volitelné. Přidané soubory s klíči se posílají každému workeru, který čte disky, navíc k těm, které už má.",
+  "optical.keyFiles.never":
+    "Scryer nikdy klíče nestahuje. Posílají se jen soubory, které sem přidáte.",
   "optical.keyFiles.add": "Přidat soubor s klíči",
-  "optical.keyFiles.empty": "Nejsou přidány žádné soubory s klíči. Workery používají klíče, které už mají.",
+  "optical.keyFiles.empty":
+    "Nejsou přidány žádné soubory s klíči. Workery používají klíče, které už mají.",
   "optical.keyFiles.added": "Přidáno {{date}}",
   "optical.keyFiles.heldBy": "Drží workery: {{count}}",
   "optical.keyFiles.addedStatus": "Soubor s klíči byl přidán.",
   "optical.keyFiles.removedStatus": "Soubor s klíči byl odebrán.",
   "optical.keyFiles.uploading": "Nahrávání souboru s klíči… {{percent}} %",
-  "optical.workers.startedWithout": "Tento worker byl spuštěn bez čtení disků, proto ho zde nelze zapnout.",
+  "optical.workers.startedWithout":
+    "Tento worker byl spuštěn bez čtení disků, proto ho zde nelze zapnout.",
   "optical.workers.readDiscs": "Číst disky",
+  "optical.refusal.selectionLocked":
+    "Vybraný titul se už kopíruje nebo je v knihovně, proto výběr už nelze změnit.",
+  "optical.refusal.selectionInvalid":
+    "Tyto tituly nelze importovat společně. Vyberte tituly, které tento disk má, každý jednou.",
+  "optical.refusal.episodesRequired":
+    "Každému vybranému titulu přiřaďte jeho epizody, nebo jej vynechte.",
+  "optical.refusal.episodeChosenTwice":
+    "Tento titul má epizodu, kterou má i jiný titul. Každou epizodu přiřaďte jen jednomu titulu.",
+  "optical.refusal.episodeNotInTitle":
+    "Epizoda u tohoto titulu nepatří k epizodám seriálu. Vyberte jeho epizody znovu.",
+  "optical.refusal.episodeSeasonsMixed":
+    "Epizody tohoto titulu jsou z různých řad. Jeden titul obsahuje epizody jedné řady.",
+  "optical.refusal.titlePlayAll":
+    "Tento titul přehrává ostatní vybrané tituly jeden po druhém. Vynechte jej.",
+  "optical.refusal.titleDuplicate":
+    "Tento titul přehrává totéž co jiný vybraný titul. Vyberte jen jeden z nich.",
+  "optical.refusal.titleDeleted":
+    "Titul v knihovně byl smazán dřív, než byl tento titul umístěn.",
+  "optical.refusal.importCancelled":
+    "Import byl zrušen dřív, než byl tento titul umístěn.",
+  "optical.refusal.titleNotRetryable":
+    "Žádný titul neskončil bez svého souboru, proto není co zkoušet znovu.",
+  "optical.refusal.noTranscodePolicy":
+    "Profil kvality titulu nemá zásadu překódování, proto nelze zkopírovat žádný titul disku.",
+  "optical.refusal.readerUnsuited":
+    "Tato čtečka tento disk nepřečte. MakeMKV nečte DVD.",
+  "optical.workers.title": "Čtení disků",
+  "optical.workers.help":
+    "Zda Scryer čte disky na jednotlivých workerech a jaké čtečky každý worker má.",
+  "optical.workers.empty": "Žádný připojený worker nečte disky.",
+  "optical.workers.unnamed": "Worker bez názvu",
+  "optical.workers.builtIn": "Vestavěný",
+  "optical.title.pending": "Čeká",
+  "optical.title.running": "Kopíruje se",
+  "optical.title.placed": "V knihovně",
+  "optical.title.held": "Pozdrženo",
+  "optical.title.failed": "Selhalo",
+  "optical.title.cancelled": "Zrušeno",
+  "optical.import.chosenTitles": "Vybrané tituly",
+  "optical.import.titlesPlaced": "{{placed}} z {{total}} v knihovně",
+  "optical.import.confirm": "Potvrdit výběr",
+  "optical.import.retry": "Zkusit znovu",
+  "optical.import.retryAll": "Zkusit vše znovu",
+  "optical.import.unlistedTitle": "Titul, který disk už neuvádí",
+  "optical.refusal.driveReadError":
+    "Část disku se nepodařilo přečíst. Příčinou může být disk (škrábanec, šmouha nebo prach) nebo samotná mechanika. Disk opatrně otřete od středu k okraji a načtěte ho znovu. Pokud se čtení znovu zastaví, zkuste jinou mechaniku.",
+  "optical.refusal.readHashMismatch":
+    "Část přečtených dat neodpovídá kontrolním součtům disku. Opětovné čtení to obvykle vyřeší.",
+  "optical.refusal.readerAuthRefused":
+    "Mechanika nedovolila čtečce tento disk odemknout. Přečtěte ho znovu, nebo níže zvolte jinou čtečku.",
+  "optical.read.stoppedTitle": "Čtení se zastavilo před koncem",
+  "optical.read.stoppedUnknown":
+    "Čtení se zastavilo z důvodu, který Scryer nedokázal určit.",
+  "optical.read.nothingLost":
+    "Nic se neztratilo: disk i vaše volby zůstávají, jak jsou, a čtení lze spustit znovu.",
+  "optical.read.triedHeading": "Vyzkoušené čtečky",
+  "optical.read.triedFinished": "Dokončeno",
+  "optical.read.triedSame": "Zastaveno z výše uvedeného důvodu",
+  "optical.read.readerLabel": "Čtečka pro další čtení",
+  "optical.read.readerAutomatic": "Automaticky",
+  "optical.read.readerAutomaticHelp":
+    "Nejprve FreeMKV, pak MakeMKV pro Blu-ray, je-li zapnuto automatické přepnutí.",
+  "optical.read.readerAlone":
+    "Použije se jen tato čtečka, bez přepnutí na jinou.",
+  "optical.read.again": "Přečíst znovu",
+  "optical.read.hashesUnverified":
+    "Kontrolní součty disku nebylo možné při tomto čtení ověřit, proto byly jeho soubory přečteny bez této kontroly.",
+  "optical.mapping.intro":
+    "Každému titulu disku, který chcete importovat, přiřaďte jeho epizody. Kliknutím na tlačítko v nabídce disku zjistíte, který titul přehrává. Tituly bez epizody se neimportují.",
+  "optical.mapping.season": "Řada",
+  "optical.mapping.allSeasons": "Všechny řady",
+  "optical.import.cancelDescription":
+    "Čtení se zastaví a dosud načtená kopie disku se odstraní. Tituly, které už jsou ve vaší knihovně, zůstanou na svém místě.",
+  "optical.import.keepImport": "Ponechat import",
+  "optical.film.inspectingNoTitle":
+    "Vyberte titul z knihovny, ke kterému tento disk patří, a pak zvolte Načíst disk. Čtení začne, jakmile Scryer disk prohlédne.",
+  "optical.mapping.confirmed": "Tyto díly jsou pro tituly disku potvrzeny.",
+  "optical.mapping.change": "Změnit",
+  "optical.mapping.notImported": "Neimportuje se",
 };
 
 export default cs;

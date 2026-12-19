@@ -120,17 +120,26 @@ const nl: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "De eigenaar van de API-sleutel bestaat niet meer.",
   "error.reason.API_KEY_VALUE_INVALID": "Ongeldige API-sleutel.",
-  "error.reason.API_KEY_PERMISSION_NOT_HELD": "Een API-sleutel kan alleen rechten krijgen die u zelf hebt.",
-  "error.reason.API_KEY_PERMISSION_NOT_OFFERED": "Een API-sleutel kan geen gebruikers of rechten beheren.",
-  "error.reason.API_KEY_LIBRARY_NOT_FOUND": "Een voor deze API-sleutel gekozen bibliotheek bestaat niet.",
-  "error.reason.API_KEY_NOT_FOUND": "U hebt geen actieve API-sleutel met deze ID.",
-  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS": "Deze API-sleutel heeft hier geen recht voor gekregen.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "Een API-sleutel kan alleen rechten krijgen die u zelf hebt.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "Een API-sleutel kan geen gebruikers of rechten beheren.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "Een voor deze API-sleutel gekozen bibliotheek bestaat niet.",
+  "error.reason.API_KEY_NOT_FOUND":
+    "U hebt geen actieve API-sleutel met deze ID.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "Deze API-sleutel heeft hier geen recht voor gekregen.",
   "apiKeys.permissions.selectEverything": "Alles kiezen",
-  "apiKeys.permissions.description": "Een sleutel kan alleen wat hij hier krijgt en wat u zelf mag. Een sleutel kan nooit gebruikers of rechten beheren.",
+  "apiKeys.permissions.description":
+    "Een sleutel kan alleen wat hij hier krijgt en wat u zelf mag. Een sleutel kan nooit gebruikers of rechten beheren.",
   "apiKeys.permissions.mcpAccess": "MCP toestaan",
-  "apiKeys.permissions.mcpAccessDescription": "Laat AI-assistenten deze sleutel gebruiken via het MCP-eindpunt van Scryer.",
-  "apiKeys.permissions.chooseSome": "Kies minstens één recht voor deze API-sleutel.",
-  "apiKeys.permissions.unableToSave": "De toegang van deze API-sleutel kon niet worden opgeslagen.",
+  "apiKeys.permissions.mcpAccessDescription":
+    "Laat AI-assistenten deze sleutel gebruiken via het MCP-eindpunt van Scryer.",
+  "apiKeys.permissions.chooseSome":
+    "Kies minstens één recht voor deze API-sleutel.",
+  "apiKeys.permissions.unableToSave":
+    "De toegang van deze API-sleutel kon niet worden opgeslagen.",
   "apiKeys.permissions.fullAccess": "Volledige toegang",
   "apiKeys.permissions.limited": "Beperkt",
   "apiKeys.permissions.mcp": "MCP",
@@ -138,7 +147,8 @@ const nl: LocaleDictionary = {
   "apiKeys.permissions.editTitle": "Toegang van API-sleutel",
   "apiKeys.permissions.editDescription": "Kies wat '{{label}}' mag doen.",
   "apiKeys.permissions.limitKey": "Deze sleutel beperken tot gekozen rechten",
-  "apiKeys.permissions.limitKeyDescription": "Een beperkte sleutel kan geen volledige toegang meer krijgen.",
+  "apiKeys.permissions.limitKeyDescription":
+    "Een beperkte sleutel kan geen volledige toegang meer krijgen.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "De updatemelding van de applicatie is niet beschikbaar.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -16644,33 +16654,48 @@ const nl: LocaleDictionary = {
   "titleArtwork.refusal.fetchFailed":
     "Het artwork kon nu niet worden opgehaald. Er is niets gewijzigd; probeer het zo opnieuw.",
   "wanted.tabSubtitles": "Ondertitels",
-  "subtitleMissing.noItems": "Geen enkel bewaakt bestand mist een gewenste ondertitel.",
-  "subtitleMissing.loadFailed": "De bestanden zonder ondertitels konden niet worden geladen.",
+  "subtitleMissing.noItems":
+    "Geen enkel bewaakt bestand mist een gewenste ondertitel.",
+  "subtitleMissing.loadFailed":
+    "De bestanden zonder ondertitels konden niet worden geladen.",
   "subtitleMissing.totalCount": "Bestanden zonder ondertitels: {{count}}",
   "subtitleMissing.searchSelected": "Selectie zoeken ({{count}})",
   "subtitleMissing.searchAll": "Alles zoeken",
-  "subtitleMissing.searchAllHint": "Zoekt op de achtergrond naar de eerste 1000 bestanden van deze lijst.",
+  "subtitleMissing.searchAllHint":
+    "Zoekt op de achtergrond naar de eerste 1000 bestanden van deze lijst.",
   "subtitleMissing.selectPage": "Alle bestanden op deze pagina selecteren",
   "subtitleMissing.selectFile": "{{name}} selecteren",
   "subtitleMissing.columnFile": "Bestand",
   "subtitleMissing.columnMissing": "Ontbrekende talen",
   "subtitleMissing.stateSearchDue": "Zoeken gepland",
-  "subtitleMissing.stateNothingFound": "Nog niets gevonden; zoekt opnieuw {{time}}",
-  "subtitleMissing.selectionInvalid": "Selecteer tussen één en 1000 bestanden uit deze lijst.",
-  "subtitleMissing.alreadyRunning": "Er loopt al een zoekopdracht naar ondertitels.",
+  "subtitleMissing.stateNothingFound":
+    "Nog niets gevonden; zoekt opnieuw {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "Selecteer tussen één en 1000 bestanden uit deze lijst.",
+  "subtitleMissing.alreadyRunning":
+    "Er loopt al een zoekopdracht naar ondertitels.",
   "subtitle.titleProfileHeading": "Ondertitelprofiel",
-  "subtitle.titleProfileHelp": "De ondertiteltalen die voor deze titel worden gezocht.",
+  "subtitle.titleProfileHelp":
+    "De ondertiteltalen die voor deze titel worden gezocht.",
   "subtitle.titleProfileFromLibrary": "Profiel van de bibliotheek",
-  "subtitle.titleProfileFromLibraryNamed": "Profiel van de bibliotheek ({{name}})",
-  "subtitle.titleProfileSaveFailed": "Het ondertitelprofiel kon niet worden gewijzigd.",
-  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Deze lijst is verouderd. Laad hem opnieuw.",
-  "settings.sub.upgradeEnabled": "Ondertitels zonder volledige match verbeteren",
-  "settings.sub.upgradeEnabledHelp": "Zoekt elke 12 uur opnieuw naar een betere ondertitel voor ondertitels die Scryer zonder volledige match koos, en vervangt die alleen door een duidelijk betere. Het oude bestand gaat naar de prullenbak; staat die uit, dan wordt niets vervangen. Ondertitels die je zelf koos, importeerde of bewerkte, worden nooit aangeraakt.",
-  "settings.sub.upgradeWindowDays": "Zoeken naar verbeteringen gedurende (dagen)",
+  "subtitle.titleProfileFromLibraryNamed":
+    "Profiel van de bibliotheek ({{name}})",
+  "subtitle.titleProfileSaveFailed":
+    "Het ondertitelprofiel kon niet worden gewijzigd.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "Deze lijst is verouderd. Laad hem opnieuw.",
+  "settings.sub.upgradeEnabled":
+    "Ondertitels zonder volledige match verbeteren",
+  "settings.sub.upgradeEnabledHelp":
+    "Zoekt elke 12 uur opnieuw naar een betere ondertitel voor ondertitels die Scryer zonder volledige match koos, en vervangt die alleen door een duidelijk betere. Het oude bestand gaat naar de prullenbak; staat die uit, dan wordt niets vervangen. Ondertitels die je zelf koos, importeerde of bewerkte, worden nooit aangeraakt.",
+  "settings.sub.upgradeWindowDays":
+    "Zoeken naar verbeteringen gedurende (dagen)",
   "settings.recycleBinReasonSubtitleUpgrade": "Ondertitel-upgrade",
-  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "De periode voor ondertitel-upgrades moet tussen 1 en 30 dagen liggen.",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "De periode voor ondertitel-upgrades moet tussen 1 en 30 dagen liggen.",
   "subtitle.tools.upload": "Ondertitel uploaden",
-  "subtitle.tools.uploadHint": "De ondertitel wordt naast de video opgeslagen onder de ondertitelnaam van Scryer. Een bestaande ondertitel wordt nooit vervangen.",
+  "subtitle.tools.uploadHint":
+    "De ondertitel wordt naast de video opgeslagen onder de ondertitelnaam van Scryer. Een bestaande ondertitel wordt nooit vervangen.",
   "subtitle.tools.file": "Ondertitelbestand",
   "subtitle.tools.language": "Taalcode",
   "subtitle.tools.uploaded": "Ondertitel geüpload.",
@@ -16679,37 +16704,55 @@ const nl: LocaleDictionary = {
   "subtitle.tools.shift": "Verschuiven",
   "subtitle.tools.resync": "Opnieuw synchroniseren",
   "subtitle.tools.offsetMs": "Verschuiving in milliseconden",
-  "subtitle.tools.previewOnly": "Alleen een voorbeeld. Het bestand op schijf wordt niet gewijzigd.",
+  "subtitle.tools.previewOnly":
+    "Alleen een voorbeeld. Het bestand op schijf wordt niet gewijzigd.",
   "subtitle.tools.runPreview": "Voorbeeld",
-  "subtitle.tools.truncated": "Alleen het begin van de ondertitel wordt getoond.",
+  "subtitle.tools.truncated":
+    "Alleen het begin van de ondertitel wordt getoond.",
   "subtitle.tools.shiftedCues": "Verschoven regels: {{count}}",
   "subtitle.tools.audioTrack": "Audiospoor",
   "subtitle.tools.defaultAudio": "Standaard audiospoor",
   "subtitle.tools.reference": "Referentieondertitel",
   "subtitle.tools.noReference": "Geen",
   "subtitle.tools.embeddedTrack": "Ingebed spoor {{number}}",
-  "subtitle.tools.aligned": "Uitgelijnd met een verschuiving van {{offset}} ms.",
+  "subtitle.tools.aligned":
+    "Uitgelijnd met een verschuiving van {{offset}} ms.",
   "subtitle.tools.skip.alreadyInSync": "De ondertitel is al synchroon.",
-  "subtitle.tools.skip.offsetTooLarge": "De gevonden verschuiving is groter dan het toegestane maximum.",
-  "subtitle.tools.skip.audioUnreadable": "Het audiospoor kon niet worden gelezen.",
-  "subtitle.tools.skip.formatUnsupported": "De synchronisatie kan dit ondertitelformaat niet lezen.",
-  "subtitle.tools.skip.pluginMissing": "De plugin voor ondertitelsynchronisatie is niet geïnstalleerd of is te oud.",
+  "subtitle.tools.skip.offsetTooLarge":
+    "De gevonden verschuiving is groter dan het toegestane maximum.",
+  "subtitle.tools.skip.audioUnreadable":
+    "Het audiospoor kon niet worden gelezen.",
+  "subtitle.tools.skip.formatUnsupported":
+    "De synchronisatie kan dit ondertitelformaat niet lezen.",
+  "subtitle.tools.skip.pluginMissing":
+    "De plugin voor ondertitelsynchronisatie is niet geïnstalleerd of is te oud.",
   "subtitle.tools.skip.noMatch": "Er is geen betrouwbare uitlijning gevonden.",
-  "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "De ondertitel is niet gevonden.",
+  "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND":
+    "De ondertitel is niet gevonden.",
   "error.reason.SUBTITLES_UPLOAD_EMPTY": "Het geüploade bestand is leeg.",
-  "error.reason.SUBTITLES_UPLOAD_UNREADABLE": "Het geüploade bestand kon niet worden gelezen.",
-  "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "De ondertitel is groter dan 8 MiB.",
-  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED": "Upload een SRT-, ASS-, SSA- of WebVTT-ondertitel.",
-  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN": "Er bestaat al een ondertitel met deze taal en deze kenmerken voor dit bestand.",
-  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED": "Alleen SRT-, WebVTT-, ASS- en SSA-ondertitels kunnen worden verschoven.",
-  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE": "De verschuiving mag in beide richtingen hooguit tien uur zijn.",
-  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID": "Die referentie kan niet voor deze ondertitel worden gebruikt.",
-  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID": "Kies een audiospoor met een taal.",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "Het geüploade bestand kon niet worden gelezen.",
+  "error.reason.SUBTITLES_UPLOAD_TOO_LARGE":
+    "De ondertitel is groter dan 8 MiB.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "Upload een SRT-, ASS-, SSA- of WebVTT-ondertitel.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "Er bestaat al een ondertitel met deze taal en deze kenmerken voor dit bestand.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "Alleen SRT-, WebVTT-, ASS- en SSA-ondertitels kunnen worden verschoven.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "De verschuiving mag in beide richtingen hooguit tien uur zijn.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "Die referentie kan niet voor deze ondertitel worden gebruikt.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "Kies een audiospoor met een taal.",
   "settings.sub.cleanDownloaded": "Gedownloade ondertitels opschonen",
-  "settings.sub.cleanDownloadedHelp": "Haalt een gedownloade SRT-ondertitel vóór het opslaan door de regels van een geïnstalleerde opschoonplugin voor de taal. Ondertitels die al op de schijf staan, worden niet gewijzigd.",
+  "settings.sub.cleanDownloadedHelp":
+    "Haalt een gedownloade SRT-ondertitel vóór het opslaan door de regels van een geïnstalleerde opschoonplugin voor de taal. Ondertitels die al op de schijf staan, worden niet gewijzigd.",
   "subtitle.generated": "Gegenereerd",
   "subtitle.generate.title": "Ondertitels maken van beeldondertitels",
-  "subtitle.generate.hint": "Leest een PGS- of VobSub-ondertitel en slaat de herkende tekst naast de video op. Een bestaand bestand wordt nooit vervangen.",
+  "subtitle.generate.hint":
+    "Leest een PGS- of VobSub-ondertitel en slaat de herkende tekst naast de video op. Een bestaand bestand wordt nooit vervangen.",
   "subtitle.generate.none": "Dit bestand heeft geen beeldondertitels.",
   "subtitle.generate.source": "Beeldondertitel",
   "subtitle.generate.start": "Starten",
@@ -16718,32 +16761,57 @@ const nl: LocaleDictionary = {
   "subtitle.generate.kindEmbedded": "Spoor",
   "subtitle.generate.kindSup": "SUP-bestand",
   "subtitle.generate.kindIdxSub": "IDX/SUB-bestand",
-  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID": "Die beeldondertitel is niet beschikbaar voor dit bestand.",
-  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED": "Dit beeldondertitelspoor is opgeslagen op een manier die niet gelezen kan worden.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE": "De beeldondertitel kon niet worden gelezen.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY": "De beeldondertitel bevat geen tekst om te herkennen.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE": "De beeldondertitel is te groot om te verwerken.",
-  "error.reason.SUBTITLES_GENERATE_READ_LIMIT": "Voor het lezen van dit spoor is meer van de video nodig dan is toegestaan.",
-  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE": "Geen geïnstalleerde plugin kan van deze beeldondertitel ondertitels in deze taal maken.",
-  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING": "Er worden al ondertitels voor dit bestand gemaakt.",
-  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN": "Er bestaat al een ondertitel met deze taal en deze kenmerken voor dit bestand.",
-  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED": "De gegenereerde ondertitel kon niet worden vastgelegd.",
-  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED": "Kies de taal van de ondertitel.",
-  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE": "De herkenningsgegevens van de plugin konden niet worden gedownload.",
-  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID": "De pluginbeschrijving geeft ongeldige bronnen op.",
-  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Installeer de plugin voor ondertitelsynchronisatie om ondertitels opnieuw te synchroniseren.",
-  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Het ingebedde spoor loopt verder dan het deel van de video dat een hersynchronisatie leest. Kies in plaats daarvan een audiospoor of een externe ondertitel.",
-  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "De ondertitel kon niet worden opgeslagen. Probeer het opnieuw.",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "Die beeldondertitel is niet beschikbaar voor dit bestand.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "Dit beeldondertitelspoor is opgeslagen op een manier die niet gelezen kan worden.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "De beeldondertitel kon niet worden gelezen.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "De beeldondertitel bevat geen tekst om te herkennen.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "De beeldondertitel is te groot om te verwerken.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "Voor het lezen van dit spoor is meer van de video nodig dan is toegestaan.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "Geen geïnstalleerde plugin kan van deze beeldondertitel ondertitels in deze taal maken.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "Er worden al ondertitels voor dit bestand gemaakt.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "Er bestaat al een ondertitel met deze taal en deze kenmerken voor dit bestand.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "De gegenereerde ondertitel kon niet worden vastgelegd.",
+  "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED":
+    "Kies de taal van de ondertitel.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "De herkenningsgegevens van de plugin konden niet worden gedownload.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "De pluginbeschrijving geeft ongeldige bronnen op.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "Installeer de plugin voor ondertitelsynchronisatie om ondertitels opnieuw te synchroniseren.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "Het ingebedde spoor loopt verder dan het deel van de video dat een hersynchronisatie leest. Kies in plaats daarvan een audiospoor of een externe ondertitel.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "De ondertitel kon niet worden opgeslagen. Probeer het opnieuw.",
   "subtitle.tools.apply": "Toepassen",
-  "subtitle.tools.applyConfirm": "Het huidige ondertitelbestand gaat naar de prullenbak en deze versie neemt de plaats in onder dezelfde naam.",
-  "subtitle.tools.applied": "Ondertitel gewijzigd. Het oude bestand staat in de prullenbak.",
-  "settings.recycleBinReasonSubtitleAdjusted": "Ondertitel verschoven of opnieuw gesynchroniseerd",
-  "error.reason.SUBTITLES_APPLY_BUSY": "Een andere ondertiteltaak werkt aan dit bestand. Probeer het zo opnieuw.",
-  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "De prullenbak staat uit of kan geen bestanden aannemen, dus de oude ondertitel kan niet bewaard worden. Er is niets gewijzigd.",
-  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Het ondertitelbestand veranderde terwijl de wijziging werd toegepast. Er is niets vervangen; maak opnieuw een voorbeeld.",
-  "error.reason.SUBTITLES_APPLY_UNCHANGED": "De ondertitel zou precies hetzelfde blijven.",
-  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "De synchronisatie vond geen nieuwe timing, dus er is niets toe te passen.",
-  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Het resultaat is niet meer wat er in het voorbeeld stond. Bekijk het voorbeeld opnieuw voordat je het toepast.",
+  "subtitle.tools.applyConfirm":
+    "Het huidige ondertitelbestand gaat naar de prullenbak en deze versie neemt de plaats in onder dezelfde naam.",
+  "subtitle.tools.applied":
+    "Ondertitel gewijzigd. Het oude bestand staat in de prullenbak.",
+  "settings.recycleBinReasonSubtitleAdjusted":
+    "Ondertitel verschoven of opnieuw gesynchroniseerd",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "Een andere ondertiteltaak werkt aan dit bestand. Probeer het zo opnieuw.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "De prullenbak staat uit of kan geen bestanden aannemen, dus de oude ondertitel kan niet bewaard worden. Er is niets gewijzigd.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "Het ondertitelbestand veranderde terwijl de wijziging werd toegepast. Er is niets vervangen; maak opnieuw een voorbeeld.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED":
+    "De ondertitel zou precies hetzelfde blijven.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "De synchronisatie vond geen nieuwe timing, dus er is niets toe te passen.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "Het resultaat is niet meer wat er in het voorbeeld stond. Bekijk het voorbeeld opnieuw voordat je het toepast.",
   "settings.groups.title": "Groepen",
   "settings.groups.description":
     "Een groep geeft zijn leden rechten bovenop die van hun eigen account. Een groep voegt alleen toegang toe.",
@@ -16806,33 +16874,43 @@ const nl: LocaleDictionary = {
   "sso.clientSecret": "Clientgeheim",
   "sso.clientSecretKept": "Opgeslagen. Laat leeg om het te behouden.",
   "sso.requiredGroup": "Vereiste providergroep",
-  "sso.requiredGroupHint": "Als dit leeg is, kan iedereen bij de provider aanmelden.",
+  "sso.requiredGroupHint":
+    "Als dit leeg is, kan iedereen bij de provider aanmelden.",
   "sso.callbackUrl": "Omleidings-URL voor de provider",
-  "sso.callbackUrlMissing": "Stel eerst de openbare URL in via Instellingen → Algemeen.",
+  "sso.callbackUrlMissing":
+    "Stel eerst de openbare URL in via Instellingen → Algemeen.",
   "sso.addNewUsers": "Een account aanmaken bij iemands eerste aanmelding",
   "sso.startingGroups": "Groepen voor nieuwe accounts",
   "sso.requireSecondFactor": "Ook de tweede factor van Scryer vereisen",
   "sso.caCertificate": "CA-certificaat van de provider (PEM, optioneel)",
-  "sso.backChannelNote": "Stel de back-channel-afmeld-URL van de provider in op /auth/oidc/backchannel-logout, zodat afmelden daar ook Scryer-sessies beëindigt. API-sleutels worden niet beïnvloed.",
+  "sso.backChannelNote":
+    "Stel de back-channel-afmeld-URL van de provider in op /auth/oidc/backchannel-logout, zodat afmelden daar ook Scryer-sessies beëindigt. API-sleutels worden niet beïnvloed.",
   "sso.test": "Testen",
-  "sso.testPassed": "Het discovery-document en de sleutels van de provider zijn geladen.",
+  "sso.testPassed":
+    "Het discovery-document en de sleutels van de provider zijn geladen.",
   "sso.testFailed": "De provider kon niet worden gecontroleerd.",
   "sso.saved": "Single sign-on opgeslagen.",
   "sso.delete": "Provider verwijderen",
-  "sso.deleteConfirm": "De single-sign-on-provider verwijderen? Wie alleen daarmee aanmeldt, heeft dan een andere manier nodig.",
-  "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Bevestig liever met je authenticator-app of passkey.",
-  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Rond het aanmelden af in de browser waarin je bent begonnen.",
+  "sso.deleteConfirm":
+    "De single-sign-on-provider verwijderen? Wie alleen daarmee aanmeldt, heeft dan een andere manier nodig.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "Bevestig liever met je authenticator-app of passkey.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "Rond het aanmelden af in de browser waarin je bent begonnen.",
   "sso.issuerChangeTitle": "Issuer wijzigen?",
-  "sso.issuerChangeConfirm": "Een nieuwe issuer is een andere groep mensen. Alle single-sign-on-koppelingen en alle groepslidmaatschappen die de provider gaf, worden verwijderd.",
+  "sso.issuerChangeConfirm":
+    "Een nieuwe issuer is een andere groep mensen. Alle single-sign-on-koppelingen en alle groepslidmaatschappen die de provider gaf, worden verwijderd.",
   "sso.linkedAccountCount": "Mensen die single sign-on kwijtraken: {{count}}",
   "sso.mappings": "Groepskoppelingen",
-  "sso.mappingsHint": "Elke providergroep geeft een Scryer-groep. Nieuwe koppelingen gelden vanaf iemands volgende aanmelding. Een koppeling verwijderen neemt alleen de toegang weg die ze gaf; handmatig gegeven toegang verandert nooit.",
+  "sso.mappingsHint":
+    "Elke providergroep geeft een Scryer-groep. Nieuwe koppelingen gelden vanaf iemands volgende aanmelding. Een koppeling verwijderen neemt alleen de toegang weg die ze gaf; handmatig gegeven toegang verandert nooit.",
   "sso.mappingProviderGroup": "Providergroep",
   "sso.mappingGroup": "Scryer-groep",
   "sso.signInWith": "Aanmelden met {{name}}",
   "sso.signInFailed": "Single sign-on is niet voltooid. Probeer het opnieuw.",
   "sso.claimTitle": "Je account koppelen",
-  "sso.claimDescription": "Meld je aan met {{name}} om het aan je bestaande Scryer-account te koppelen. Deze link werkt één keer.",
+  "sso.claimDescription":
+    "Meld je aan met {{name}} om het aan je bestaande Scryer-account te koppelen. Deze link werkt één keer.",
   "sso.confirmWith": "Bevestigen met {{name}}",
   "sso.linkWith": "{{name}} koppelen",
   "sso.linkFailed": "Koppelen kon niet starten.",
@@ -16840,44 +16918,69 @@ const nl: LocaleDictionary = {
   "sso.claimLinkCreate": "Single-sign-on-link maken",
   "sso.claimLinkFailed": "De link kon niet worden gemaakt.",
   "sso.claimLinkCopied": "Link gekopieerd.",
-  "sso.claimLinkHint": "Stuur deze eenmalige link naar de persoon. Diens volgende single sign-on wordt aan dit account gekoppeld.",
-  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Single sign-on is niet ingesteld.",
-  "error.reason.OIDC_PUBLIC_URL_REQUIRED": "Single sign-on heeft de openbare URL nodig. Stel die in via Instellingen → Algemeen.",
-  "error.reason.OIDC_DISPLAY_NAME_INVALID": "Voer een providernaam in van maximaal 100 tekens.",
+  "sso.claimLinkHint":
+    "Stuur deze eenmalige link naar de persoon. Diens volgende single sign-on wordt aan dit account gekoppeld.",
+  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
+    "Single sign-on is niet ingesteld.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "Single sign-on heeft de openbare URL nodig. Stel die in via Instellingen → Algemeen.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "Voer een providernaam in van maximaal 100 tekens.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Voer het clientgeheim in.",
-  "error.reason.OIDC_REQUIRED_GROUP_INVALID": "De naam van de vereiste groep is ongeldig.",
+  "error.reason.OIDC_REQUIRED_GROUP_INVALID":
+    "De naam van de vereiste groep is ongeldig.",
   "error.reason.OIDC_GROUP_MAPPING_INVALID": "Die groepskoppeling is ongeldig.",
-  "error.reason.OIDC_SIGN_IN_EXPIRED": "Het aanmelden duurde te lang of is in een andere browser gestart. Probeer het opnieuw.",
-  "error.reason.OIDC_SIGN_IN_BUSY": "Er lopen te veel aanmeldingen. Probeer het zo opnieuw.",
-  "error.reason.OIDC_RETURN_PATH_INVALID": "De pagina om naar terug te keren is ongeldig.",
-  "error.reason.OIDC_ACCOUNT_NOT_LINKED": "Er is geen Scryer-account aan deze aanmelding gekoppeld. Vraag een beheerder om een link.",
-  "error.reason.OIDC_ACCOUNT_DISABLED": "Dit Scryer-account kan niet aanmelden.",
-  "error.reason.OIDC_REQUIRED_GROUP_MISSING": "Je provideraccount zit niet in de groep die mag aanmelden bij Scryer.",
-  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY": "Je provideraccount zit in te veel groepen om door Scryer gelezen te worden.",
-  "error.reason.OIDC_CLAIM_LINK_INVALID": "Deze link is verlopen of al gebruikt. Vraag een nieuwe aan.",
-  "error.reason.OIDC_IDENTITY_ALREADY_LINKED": "Dat provideraccount is al aan een ander Scryer-account gekoppeld.",
-  "error.reason.OIDC_USER_ALREADY_LINKED": "Dit Scryer-account is al aan een provideraccount gekoppeld.",
-  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH": "Bevestig met het provideraccount dat aan dit Scryer-account is gekoppeld.",
-  "error.reason.OIDC_AUTH_TIME_REQUIRED": "De provider gaf niet aan wanneer je je hebt aangemeld en kan je daarom niet bevestigen.",
-  "error.reason.OIDC_CODE_INVALID": "Deze aanmelding is verlopen. Meld je opnieuw aan.",
-  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP": "Koppel eerst een provideraccount in je profiel voordat je ermee bevestigt.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "Het aanmelden duurde te lang of is in een andere browser gestart. Probeer het opnieuw.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "Er lopen te veel aanmeldingen. Probeer het zo opnieuw.",
+  "error.reason.OIDC_RETURN_PATH_INVALID":
+    "De pagina om naar terug te keren is ongeldig.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "Er is geen Scryer-account aan deze aanmelding gekoppeld. Vraag een beheerder om een link.",
+  "error.reason.OIDC_ACCOUNT_DISABLED":
+    "Dit Scryer-account kan niet aanmelden.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "Je provideraccount zit niet in de groep die mag aanmelden bij Scryer.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "Je provideraccount zit in te veel groepen om door Scryer gelezen te worden.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "Deze link is verlopen of al gebruikt. Vraag een nieuwe aan.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "Dat provideraccount is al aan een ander Scryer-account gekoppeld.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "Dit Scryer-account is al aan een provideraccount gekoppeld.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "Bevestig met het provideraccount dat aan dit Scryer-account is gekoppeld.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "De provider gaf niet aan wanneer je je hebt aangemeld en kan je daarom niet bevestigen.",
+  "error.reason.OIDC_CODE_INVALID":
+    "Deze aanmelding is verlopen. Meld je opnieuw aan.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "Koppel eerst een provideraccount in je profiel voordat je ermee bevestigt.",
   "transcoding.tab.optical": "Optische schijven",
   "activity.optical": "Optische schijven",
   "optical.settings.title": "Optische schijven",
-  "optical.settings.help": "Importeer films en afleveringen van Blu-ray- en dvd-schijven in het station van een transcodeerworker.",
-  "optical.settings.needsPermission": "Alleen beheerders die systeeminstellingen beheren, kunnen de instellingen voor optische schijven wijzigen.",
+  "optical.settings.help":
+    "Importeer films en afleveringen van Blu-ray- en dvd-schijven in het station van een transcodeerworker.",
+  "optical.settings.needsPermission":
+    "Alleen beheerders die systeeminstellingen beheren, kunnen de instellingen voor optische schijven wijzigen.",
   "optical.settings.saved": "Instellingen voor optische schijven opgeslagen.",
   "optical.settings.enabled": "Importeren van optische schijven",
-  "optical.settings.enabledHelp": "Zolang dit uit staat, wordt geen station getoond en kan geen schijf worden gelezen.",
+  "optical.settings.enabledHelp":
+    "Zolang dit uit staat, wordt geen station getoond en kan geen schijf worden gelezen.",
   "optical.settings.autoFallback": "Terugvallen op MakeMKV",
-  "optical.settings.autoFallbackHelp": "Als FreeMKV een Blu-ray niet kan lezen, probeert een worker met een MakeMKV-registratie zelf MakeMKV.",
+  "optical.settings.autoFallbackHelp":
+    "Als FreeMKV een Blu-ray niet kan lezen, probeert een worker met een MakeMKV-registratie zelf MakeMKV.",
   "optical.settings.ejectAfterRead": "Uitwerpen na het lezen",
-  "optical.settings.ejectAfterReadHelp": "De lade openen zodra een schijf goed is gelezen.",
+  "optical.settings.ejectAfterReadHelp":
+    "De lade openen zodra een schijf goed is gelezen.",
   "optical.workerDrives": "Optische stations",
   "optical.driveNumber": "Station {{number}}",
   "optical.inspecting": "Bezig met inspecteren…",
   "optical.noDrives": "Er zijn geen optische stations verbonden.",
-  "optical.noDrivesHelp": "Stations verschijnen hier zodra importeren van optische schijven aan staat en een worker met een station zich meldt.",
+  "optical.noDrivesHelp":
+    "Stations verschijnen hier zodra importeren van optische schijven aan staat en een worker met een station zich meldt.",
   "optical.driveState.EMPTY": "Geen schijf",
   "optical.driveState.LOADING": "Schijf wordt geladen",
   "optical.driveState.READY": "Schijf gereed",
@@ -16889,46 +16992,73 @@ const nl: LocaleDictionary = {
   "optical.discFormat.UNKNOWN": "Ander formaat",
   "optical.refusal.disabled": "Importeren van optische schijven staat uit.",
   "optical.refusal.driveNotFound": "Dat station is niet meer verbonden.",
-  "optical.refusal.driveBusy": "Het station is bezig met het lezen van een schijf.",
-  "optical.refusal.drivePermissionDenied": "De worker heeft geen toegang tot het optische station.",
-  "optical.refusal.discChanged": "De schijf in het station is gewisseld. Inspecteer hem opnieuw.",
+  "optical.refusal.driveBusy":
+    "Het station is bezig met het lezen van een schijf.",
+  "optical.refusal.drivePermissionDenied":
+    "De worker heeft geen toegang tot het optische station.",
+  "optical.refusal.discChanged":
+    "De schijf in het station is gewisseld. Inspecteer hem opnieuw.",
   "optical.refusal.discRemoved": "Het station is leeg.",
   "optical.refusal.discUnreadable": "De schijf kan niet worden gelezen.",
-  "optical.refusal.discFormatUnsupported": "Dit schijfformaat wordt niet ondersteund.",
-  "optical.refusal.navigationTooLarge": "De navigatiebestanden van de schijf zijn te groot om te lezen.",
-  "optical.refusal.readerUnavailable": "Er is geen schijflezer beschikbaar op de worker.",
-  "optical.refusal.readerKeysMissing": "FreeMKV heeft een sleutelbestand nodig om deze schijf te lezen.",
-  "optical.refusal.readerRegistrationRequired": "MakeMKV heeft een registratiesleutel nodig om deze schijf te lezen.",
+  "optical.refusal.discFormatUnsupported":
+    "Dit schijfformaat wordt niet ondersteund.",
+  "optical.refusal.navigationTooLarge":
+    "De navigatiebestanden van de schijf zijn te groot om te lezen.",
+  "optical.refusal.readerUnavailable":
+    "Er is geen schijflezer beschikbaar op de worker.",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV heeft een sleutelbestand nodig om deze schijf te lezen.",
+  "optical.refusal.readerRegistrationRequired":
+    "MakeMKV heeft een registratiesleutel nodig om deze schijf te lezen.",
   "optical.refusal.readerCannotOpen": "De lezer kon de schijf niet openen.",
   "optical.refusal.readerFailed": "De lezer is met een fout gestopt.",
-  "optical.refusal.workerScratchInsufficient": "De worker heeft niet genoeg vrije ruimte om de schijf te lezen.",
-  "optical.refusal.scratchInsufficient": "Scryer heeft niet genoeg vrije ruimte om de schijf te ontvangen.",
-  "optical.refusal.workerDisconnected": "De verbinding met de worker is verbroken.",
-  "optical.refusal.readIncomplete": "Het lezen stopte voordat de hele schijf was gelezen.",
-  "optical.refusal.uploadVerificationFailed": "De kopie die van de worker is ontvangen, is niet door de controle gekomen.",
-  "optical.refusal.selectionStale": "De titels van de schijf zijn gewijzigd. Bekijk de selectie opnieuw.",
+  "optical.refusal.workerScratchInsufficient":
+    "De worker heeft niet genoeg vrije ruimte om de schijf te lezen.",
+  "optical.refusal.scratchInsufficient":
+    "Scryer heeft niet genoeg vrije ruimte om de schijf te ontvangen.",
+  "optical.refusal.workerDisconnected":
+    "De verbinding met de worker is verbroken.",
+  "optical.refusal.readIncomplete":
+    "Het lezen stopte voordat de hele schijf was gelezen.",
+  "optical.refusal.uploadVerificationFailed":
+    "De kopie die van de worker is ontvangen, is niet door de controle gekomen.",
+  "optical.refusal.selectionStale":
+    "De titels van de schijf zijn gewijzigd. Bekijk de selectie opnieuw.",
   "optical.refusal.selectionTooLarge": "Er zijn te veel titels geselecteerd.",
   "optical.refusal.copyExpired": "De kopie van deze schijf is verlopen.",
-  "optical.refusal.previewUnavailable": "Voor deze titel is geen voorbeeld beschikbaar.",
-  "optical.refusal.previewLimit": "Er lopen te veel voorbeelden. Probeer het zo meteen opnieuw.",
+  "optical.refusal.previewUnavailable":
+    "Er is nu geen worker die voorbeelden kan maken. Probeer het zo meteen opnieuw.",
+  "optical.refusal.previewLimit":
+    "Er lopen te veel voorbeelden. Probeer het zo meteen opnieuw.",
   "optical.refusal.settingInvalid": "Een pad is te lang of bevat stuurtekens.",
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
-  "optical.refusal.navigationTimedOut": "De worker heeft de navigatiebestanden van de schijf niet op tijd gelezen.",
+  "optical.refusal.navigationTimedOut":
+    "De worker heeft de navigatiebestanden van de schijf niet op tijd gelezen.",
   "optical.refusal.importNotFound": "Deze schijfimport bestaat niet meer.",
-  "optical.refusal.importNotReady": "De schijf is nog niet geïnspecteerd, of het lezen is al begonnen.",
+  "optical.refusal.importNotReady":
+    "De schijf is nog niet geïnspecteerd, of het lezen is al begonnen.",
   "optical.refusal.importEnded": "Deze schijfimport is al beëindigd.",
   "optical.refusal.cursorInvalid": "De lijst is gewijzigd. Laad hem opnieuw.",
-  "optical.refusal.ejectFailed": "De lade van het station kon niet worden geopend.",
-  "optical.refusal.workerDisabled": "Het lezen van schijven staat uit voor deze worker.",
-  "optical.refusal.keyFileNameInvalid": "Geef het sleutelbestand een gewone bestandsnaam.",
+  "optical.refusal.ejectFailed":
+    "De lade van het station kon niet worden geopend.",
+  "optical.refusal.workerDisabled":
+    "Het lezen van schijven staat uit voor deze worker.",
+  "optical.refusal.keyFileNameInvalid":
+    "Geef het sleutelbestand een gewone bestandsnaam.",
   "optical.refusal.keyFileEmpty": "Het sleutelbestand is leeg.",
-  "optical.refusal.keyFileTooLarge": "Een sleutelbestand mag hoogstens 256 MiB groot zijn.",
-  "optical.refusal.keyFileLimit": "Scryer bewaart hoogstens 16 sleutelbestanden. Verwijder er eerst een.",
-  "optical.refusal.keyFileNotFound": "Dat sleutelbestand wordt niet meer bewaard.",
-  "optical.refusal.menuPictureNotFound": "Het schijfmenu heeft zo’n afbeelding niet.",
+  "optical.refusal.keyFileTooLarge":
+    "Een sleutelbestand mag hoogstens 256 MiB groot zijn.",
+  "optical.refusal.keyFileLimit":
+    "Scryer bewaart hoogstens 16 sleutelbestanden. Verwijder er eerst een.",
+  "optical.refusal.keyFileNotFound":
+    "Dat sleutelbestand wordt niet meer bewaard.",
+  "optical.refusal.menuPictureNotFound":
+    "Het schijfmenu heeft zo’n afbeelding niet.",
   "optical.refusal.previewNotFound": "De import heeft zo’n voorbeeld niet.",
+  "optical.refusal.previewTimedOut": "Het voorbeeld is niet op tijd gemaakt.",
+  "optical.refusal.menuTimedOut": "Het menu kon niet op tijd worden getekend.",
   "optical.drive.import": "Importeren",
   "optical.drive.viewImport": "Import bekijken",
   "optical.drive.eject": "Uitwerpen",
@@ -16939,23 +17069,38 @@ const nl: LocaleDictionary = {
   "optical.importView.title": "Schijfimport",
   "optical.discImport.action": "Importeren van schijf",
   "optical.discImport.chooseDrive": "Kies het station met de schijf.",
-  "optical.discImport.noReadyDrive": "Geen station bevat een schijf die klaar is om te lezen.",
+  "optical.discImport.noReadyDrive":
+    "Geen station bevat een schijf die klaar is om te lezen.",
   "optical.discImport.titleHeading": "Een schijf importeren",
-  "optical.discImport.chooseTitle": "Kies de bibliotheektitel waarin deze schijf wordt geïmporteerd.",
+  "optical.discImport.chooseTitle":
+    "Kies de bibliotheektitel waarin deze schijf wordt geïmporteerd.",
   "optical.discImport.titlePlaceholder": "Zoeken in je bibliotheek",
-  "optical.menu.pending": "Het menu van de schijf wordt getoond zodra de schijf is gelezen.",
-  "optical.menu.java": "Het menu van deze schijf is een Java-menu en kan niet worden gelezen. Afspeelvolgorde, hoofdstukbeelden en clips blijven beschikbaar.",
+  "optical.discImport.readDisc": "Schijf lezen",
+  "optical.menu.pending":
+    "Het menu van de schijf wordt getoond zodra de schijf is gelezen.",
+  "optical.menu.drawing": "Het schijfmenu wordt getekend…",
+  "optical.menu.restNotDrawn":
+    "De rest van het menu kon niet op tijd worden getekend.",
+  "optical.menu.language": "Menutaal: {{language}}",
+  "optical.menu.java":
+    "Het menu van deze schijf is een Java-menu en kan niet worden gelezen. Afspeelvolgorde, hoofdstukbeelden en clips blijven beschikbaar.",
   "optical.menu.none": "Deze schijf heeft geen menu.",
-  "optical.menu.unreadable": "Het menu van de schijf kon niet worden gelezen. Afspeelvolgorde, hoofdstukbeelden en clips blijven beschikbaar.",
+  "optical.menu.unreadable":
+    "Het menu van de schijf kon niet worden gelezen. Afspeelvolgorde, hoofdstukbeelden en clips blijven beschikbaar.",
   "optical.menu.page": "Pagina {{number}} van {{count}}",
   "optical.menu.buttonLabel": "Knop {{number}}: {{action}}",
   "optical.menu.opensPage": "Opent menupagina {{number}}",
   "optical.menu.heading": "Schijfmenu",
-  "optical.menu.hint": "Kies een knop om de titel te selecteren die hij afspeelt. Knoppen die niets selecteren, worden getoond maar doen niets.",
+  "optical.menu.hint":
+    "Kies een knop om de titel te selecteren die hij afspeelt. Knoppen die niets selecteren, worden getoond maar doen niets.",
   "optical.menu.selectsTitle": "Selecteert {{title}}",
-  "optical.menu.selectsTitleChapter": "Selecteert {{title}} vanaf hoofdstuk {{chapter}}",
-  "optical.menu.playAll": "Speelt {{count}} titels achter elkaar af en selecteert niets",
-  "optical.menu.titleNotOffered": "Speelt een titel af die niet voor import wordt aangeboden",
+  "optical.menu.selectsTitleChapter":
+    "Selecteert {{title}} vanaf hoofdstuk {{chapter}}",
+  "optical.menu.playAll":
+    "Speelt {{count}} titels achter elkaar af en selecteert niets",
+  "optical.menu.playAllAs": "Speelt alles af als {{title}} en selecteert niets",
+  "optical.menu.titleNotOffered":
+    "Speelt een titel af die niet voor import wordt aangeboden",
   "optical.menu.selectsNothing": "Selecteert niets op deze schijf",
   "optical.preview.showFrames": "Hoofdstukbeelden tonen",
   "optical.preview.show": "Voorbeeld",
@@ -16963,6 +17108,10 @@ const nl: LocaleDictionary = {
   "optical.preview.waiting": "Wachten op een worker die voorbeelden maakt…",
   "optical.preview.running": "Het voorbeeld wordt gemaakt…",
   "optical.preview.failed": "Het voorbeeld kon niet worden gemaakt.",
+  "optical.preview.remake": "Opnieuw maken",
+  "optical.preview.gone": "Dit voorbeeld wordt niet meer bewaard.",
+  "optical.preview.readIncomplete":
+    "Dit voorbeeld kon niet worden gemaakt: in de kopie van de schijf ontbreken bestanden die het nodig heeft.",
   "optical.preview.sheet": "Beelden, vel {{number}}",
   "optical.status.inspecting": "Wordt geïnspecteerd",
   "optical.status.inspectionFailed": "Inspectie mislukt",
@@ -16997,28 +17146,113 @@ const nl: LocaleDictionary = {
   "optical.import.copyKeptUntil": "Kopie bewaard tot {{date}}",
   "optical.film.target": "Importeren naar",
   "optical.film.qualityProfile": "Kwaliteitsprofiel: {{profile}}",
-  "optical.film.readBanner": "Je kunt de titel kiezen terwijl de schijf nog wordt gelezen. De import begint zodra het lezen klaar is en je keuze is bevestigd.",
+  "optical.film.readBanner":
+    "Je kunt de titel kiezen terwijl de schijf nog wordt gelezen. De import begint zodra het lezen klaar is en je keuze is bevestigd.",
   "optical.film.readDone": "De schijf is gelezen.",
-  "optical.film.chooseTitle": "Kies welke titel van deze schijf de film is. Alleen die titel wordt geïmporteerd.",
+  "optical.film.chooseTitle":
+    "Kies welke titel van deze schijf de film is. Alleen die titel wordt geïmporteerd.",
   "optical.mapping.discTitle": "Schijftitel",
   "optical.mapping.episodes": "Afleveringen",
-  "optical.mapping.needsEpisode": "Heeft een aflevering nodig",
   "optical.mapping.overlap": "Aflevering ook bij een andere titel",
   "optical.mapping.chooseEpisodes": "Afleveringen voor {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Afleveringen kiezen",
   "optical.mapping.playClip": "Clip afspelen",
   "optical.keyFiles.title": "Je sleutelbestanden",
-  "optical.keyFiles.help": "Optioneel. Toegevoegde sleutelbestanden worden naar elke worker gestuurd die schijven leest, naast de sleutels die de worker al heeft.",
-  "optical.keyFiles.never": "Scryer downloadt nooit sleutels. Alleen de bestanden die je hier toevoegt worden verstuurd.",
+  "optical.keyFiles.help":
+    "Optioneel. Toegevoegde sleutelbestanden worden naar elke worker gestuurd die schijven leest, naast de sleutels die de worker al heeft.",
+  "optical.keyFiles.never":
+    "Scryer downloadt nooit sleutels. Alleen de bestanden die je hier toevoegt worden verstuurd.",
   "optical.keyFiles.add": "Sleutelbestand toevoegen",
-  "optical.keyFiles.empty": "Geen sleutelbestanden toegevoegd. Workers gebruiken de sleutels die ze al hebben.",
+  "optical.keyFiles.empty":
+    "Geen sleutelbestanden toegevoegd. Workers gebruiken de sleutels die ze al hebben.",
   "optical.keyFiles.added": "Toegevoegd op {{date}}",
   "optical.keyFiles.heldBy": "In bezit van workers: {{count}}",
   "optical.keyFiles.addedStatus": "Sleutelbestand toegevoegd.",
   "optical.keyFiles.removedStatus": "Sleutelbestand verwijderd.",
   "optical.keyFiles.uploading": "Sleutelbestand uploaden… {{percent}}%",
-  "optical.workers.startedWithout": "Deze worker is gestart zonder schijven te lezen en kan hier dus niet worden aangezet.",
+  "optical.workers.startedWithout":
+    "Deze worker is gestart zonder schijven te lezen en kan hier dus niet worden aangezet.",
   "optical.workers.readDiscs": "Schijven lezen",
+  "optical.refusal.selectionLocked":
+    "Een gekozen titel wordt al gekopieerd of staat in de bibliotheek, dus de keuze kan niet meer veranderen.",
+  "optical.refusal.selectionInvalid":
+    "Deze titels kunnen niet samen worden geïmporteerd. Kies titels die deze schijf heeft, elk één keer.",
+  "optical.refusal.episodesRequired":
+    "Geef elke gekozen titel zijn afleveringen, of laat hem weg.",
+  "optical.refusal.episodeChosenTwice":
+    "Deze titel bevat een aflevering die ook een andere titel bevat. Geef elke aflevering aan één titel.",
+  "optical.refusal.episodeNotInTitle":
+    "Een aflevering van deze titel hoort niet bij de afleveringen van de serie. Kies de afleveringen opnieuw.",
+  "optical.refusal.episodeSeasonsMixed":
+    "De afleveringen van deze titel komen uit verschillende seizoenen. Eén titel bevat afleveringen van één seizoen.",
+  "optical.refusal.titlePlayAll":
+    "Deze titel speelt de andere gekozen titels na elkaar af. Laat hem weg.",
+  "optical.refusal.titleDuplicate":
+    "Deze titel speelt hetzelfde af als een andere gekozen titel. Kies er één van.",
+  "optical.refusal.titleDeleted":
+    "De bibliotheektitel is verwijderd voordat deze titel werd geplaatst.",
+  "optical.refusal.importCancelled":
+    "De import is geannuleerd voordat deze titel werd geplaatst.",
+  "optical.refusal.titleNotRetryable":
+    "Geen enkele titel eindigde zonder zijn bestand, dus er is niets opnieuw te proberen.",
+  "optical.refusal.noTranscodePolicy":
+    "Het kwaliteitsprofiel van de titel heeft geen transcodeerbeleid, dus geen enkele titel van de schijf kan worden gekopieerd.",
+  "optical.refusal.readerUnsuited":
+    "Deze lezer kan deze schijf niet lezen. MakeMKV leest geen dvd's.",
+  "optical.workers.title": "Schijven lezen",
+  "optical.workers.help":
+    "Of Scryer op elke worker schijven leest, en welke lezers elke worker heeft.",
+  "optical.workers.empty": "Geen verbonden worker leest schijven.",
+  "optical.workers.unnamed": "Naamloze worker",
+  "optical.workers.builtIn": "Ingebouwd",
+  "optical.title.pending": "Wachtend",
+  "optical.title.running": "Kopiëren",
+  "optical.title.placed": "In de bibliotheek",
+  "optical.title.held": "Vastgehouden",
+  "optical.title.failed": "Mislukt",
+  "optical.title.cancelled": "Geannuleerd",
+  "optical.import.chosenTitles": "Gekozen titels",
+  "optical.import.titlesPlaced": "{{placed}} van {{total}} in de bibliotheek",
+  "optical.import.confirm": "Keuze bevestigen",
+  "optical.import.retry": "Opnieuw proberen",
+  "optical.import.retryAll": "Alles opnieuw proberen",
+  "optical.import.unlistedTitle": "Een titel die de schijf niet meer vermeldt",
+  "optical.refusal.driveReadError":
+    "Een deel van de schijf kon niet worden gelezen. De oorzaak kan de schijf zijn (een kras, een vlek of stof) of het station zelf. Maak de schijf voorzichtig schoon van het midden naar buiten en lees haar opnieuw. Stopt het weer, probeer dan een ander station.",
+  "optical.refusal.readHashMismatch":
+    "Een deel van wat gelezen is, klopte niet met de controlesommen van de schijf. Opnieuw lezen lost dit meestal op.",
+  "optical.refusal.readerAuthRefused":
+    "De drive liet de lezer deze schijf niet ontgrendelen. Lees hem opnieuw of kies hieronder een andere lezer.",
+  "optical.read.stoppedTitle": "Het lezen stopte voor het einde",
+  "optical.read.stoppedUnknown":
+    "Het lezen stopte om een reden die Scryer niet kon benoemen.",
+  "optical.read.nothingLost":
+    "Er gaat niets verloren: de schijf en je keuzes blijven zoals ze zijn, en het lezen kan opnieuw starten.",
+  "optical.read.triedHeading": "Geprobeerde lezers",
+  "optical.read.triedFinished": "Klaar",
+  "optical.read.triedSame": "Gestopt om de reden hierboven",
+  "optical.read.readerLabel": "Lezer voor de volgende keer lezen",
+  "optical.read.readerAutomatic": "Automatisch",
+  "optical.read.readerAutomaticHelp":
+    "Eerst FreeMKV, daarna MakeMKV voor een Blu-ray als automatisch terugvallen aan staat.",
+  "optical.read.readerAlone":
+    "Alleen deze lezer wordt gebruikt, zonder terugvallen.",
+  "optical.read.again": "Opnieuw lezen",
+  "optical.read.hashesUnverified":
+    "De controlesommen van de schijf konden bij deze keer lezen niet worden gecontroleerd, dus de bestanden zijn zonder die controle gelezen.",
+  "optical.mapping.intro":
+    "Geef elke schijftitel die je wilt importeren zijn afleveringen. Klik op een knop in het schijfmenu om te zien welke titel die afspeelt. Titels zonder aflevering worden niet geïmporteerd.",
+  "optical.mapping.season": "Seizoen",
+  "optical.mapping.allSeasons": "Alle seizoenen",
+  "optical.import.cancelDescription":
+    "Het lezen stopt en de tot nu toe van de schijf gelezen kopie wordt verwijderd. Titels die al in je bibliotheek staan, blijven waar ze zijn.",
+  "optical.import.keepImport": "Import behouden",
+  "optical.film.inspectingNoTitle":
+    "Kies de bibliotheektitel waar deze schijf bij hoort en kies daarna Schijf lezen. Het lezen begint zodra Scryer de schijf heeft bekeken.",
+  "optical.mapping.confirmed":
+    "Deze afleveringen zijn bevestigd voor de titels van de schijf.",
+  "optical.mapping.change": "Wijzigen",
+  "optical.mapping.notImported": "Wordt niet geïmporteerd",
 };
 
 export default nl;

@@ -666,17 +666,26 @@ const pl: LocaleDictionary = {
   "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
     "Właściciel klucza API już nie istnieje.",
   "error.reason.API_KEY_VALUE_INVALID": "Nieprawidłowy klucz API.",
-  "error.reason.API_KEY_PERMISSION_NOT_HELD": "Kluczowi API można nadać tylko uprawnienia, które masz.",
-  "error.reason.API_KEY_PERMISSION_NOT_OFFERED": "Klucz API nie może zarządzać użytkownikami ani uprawnieniami.",
-  "error.reason.API_KEY_LIBRARY_NOT_FOUND": "Biblioteka wybrana dla tego klucza API nie istnieje.",
-  "error.reason.API_KEY_NOT_FOUND": "Nie masz aktywnego klucza API o tym identyfikatorze.",
-  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS": "Ten klucz API nie otrzymał uprawnienia do tej czynności.",
+  "error.reason.API_KEY_PERMISSION_NOT_HELD":
+    "Kluczowi API można nadać tylko uprawnienia, które masz.",
+  "error.reason.API_KEY_PERMISSION_NOT_OFFERED":
+    "Klucz API nie może zarządzać użytkownikami ani uprawnieniami.",
+  "error.reason.API_KEY_LIBRARY_NOT_FOUND":
+    "Biblioteka wybrana dla tego klucza API nie istnieje.",
+  "error.reason.API_KEY_NOT_FOUND":
+    "Nie masz aktywnego klucza API o tym identyfikatorze.",
+  "error.reason.API_KEY_OUTSIDE_KEY_PERMISSIONS":
+    "Ten klucz API nie otrzymał uprawnienia do tej czynności.",
   "apiKeys.permissions.selectEverything": "Zaznacz wszystko",
-  "apiKeys.permissions.description": "Klucz może robić tylko to, co mu tu nadano i co możesz zrobić sam. Klucz nigdy nie może zarządzać użytkownikami ani uprawnieniami.",
+  "apiKeys.permissions.description":
+    "Klucz może robić tylko to, co mu tu nadano i co możesz zrobić sam. Klucz nigdy nie może zarządzać użytkownikami ani uprawnieniami.",
   "apiKeys.permissions.mcpAccess": "Zezwól na MCP",
-  "apiKeys.permissions.mcpAccessDescription": "Pozwala asystentom AI używać tego klucza przez punkt końcowy MCP Scryera.",
-  "apiKeys.permissions.chooseSome": "Wybierz co najmniej jedno uprawnienie dla tego klucza API.",
-  "apiKeys.permissions.unableToSave": "Nie można zapisać dostępu tego klucza API.",
+  "apiKeys.permissions.mcpAccessDescription":
+    "Pozwala asystentom AI używać tego klucza przez punkt końcowy MCP Scryera.",
+  "apiKeys.permissions.chooseSome":
+    "Wybierz co najmniej jedno uprawnienie dla tego klucza API.",
+  "apiKeys.permissions.unableToSave":
+    "Nie można zapisać dostępu tego klucza API.",
   "apiKeys.permissions.fullAccess": "Pełny dostęp",
   "apiKeys.permissions.limited": "Ograniczony",
   "apiKeys.permissions.mcp": "MCP",
@@ -684,7 +693,8 @@ const pl: LocaleDictionary = {
   "apiKeys.permissions.editTitle": "Dostęp klucza API",
   "apiKeys.permissions.editDescription": "Wybierz, co może robić „{{label}}”.",
   "apiKeys.permissions.limitKey": "Ogranicz ten klucz do wybranych uprawnień",
-  "apiKeys.permissions.limitKeyDescription": "Ograniczonemu kluczowi nie można ponownie nadać pełnego dostępu.",
+  "apiKeys.permissions.limitKeyDescription":
+    "Ograniczonemu kluczowi nie można ponownie nadać pełnego dostępu.",
   "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
     "Powiadomienie o aktualizacji aplikacji jest niedostępne.",
   "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
@@ -16706,33 +16716,41 @@ const pl: LocaleDictionary = {
   "titleArtwork.refusal.fetchFailed":
     "Nie udało się teraz pobrać tej grafiki. Nic nie zostało zmienione; spróbuj ponownie za chwilę.",
   "wanted.tabSubtitles": "Napisy",
-  "subtitleMissing.noItems": "Żadnemu monitorowanemu plikowi nie brakuje wymaganych napisów.",
+  "subtitleMissing.noItems":
+    "Żadnemu monitorowanemu plikowi nie brakuje wymaganych napisów.",
   "subtitleMissing.loadFailed": "Nie udało się wczytać plików bez napisów.",
   "subtitleMissing.totalCount": "Pliki bez napisów: {{count}}",
   "subtitleMissing.searchSelected": "Szukaj zaznaczonych ({{count}})",
   "subtitleMissing.searchAll": "Szukaj wszystkich",
-  "subtitleMissing.searchAllHint": "Wyszukuje w tle pierwsze 1000 plików z tej listy.",
+  "subtitleMissing.searchAllHint":
+    "Wyszukuje w tle pierwsze 1000 plików z tej listy.",
   "subtitleMissing.selectPage": "Zaznacz wszystkie pliki na tej stronie",
   "subtitleMissing.selectFile": "Zaznacz {{name}}",
   "subtitleMissing.columnFile": "Plik",
   "subtitleMissing.columnMissing": "Brakujące języki",
   "subtitleMissing.stateSearchDue": "Wyszukiwanie zaplanowane",
-  "subtitleMissing.stateNothingFound": "Jeszcze nic nie znaleziono; kolejne wyszukiwanie {{time}}",
-  "subtitleMissing.selectionInvalid": "Zaznacz od jednego do 1000 plików z tej listy.",
+  "subtitleMissing.stateNothingFound":
+    "Jeszcze nic nie znaleziono; kolejne wyszukiwanie {{time}}",
+  "subtitleMissing.selectionInvalid":
+    "Zaznacz od jednego do 1000 plików z tej listy.",
   "subtitleMissing.alreadyRunning": "Wyszukiwanie napisów już trwa.",
   "subtitle.titleProfileHeading": "Profil napisów",
   "subtitle.titleProfileHelp": "Języki napisów wyszukiwane dla tego tytułu.",
   "subtitle.titleProfileFromLibrary": "Profil biblioteki",
   "subtitle.titleProfileFromLibraryNamed": "Profil biblioteki ({{name}})",
   "subtitle.titleProfileSaveFailed": "Nie udało się zmienić profilu napisów.",
-  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID": "Ta lista jest nieaktualna. Wczytaj ją ponownie.",
+  "error.reason.SUBTITLES_MISSING_CURSOR_INVALID":
+    "Ta lista jest nieaktualna. Wczytaj ją ponownie.",
   "settings.sub.upgradeEnabled": "Ulepszaj napisy bez pełnego dopasowania",
-  "settings.sub.upgradeEnabledHelp": "Co 12 godzin ponownie szuka lepszych napisów dla tych, które Scryer wybrał bez pełnego dopasowania, i zastępuje je tylko wyraźnie lepszymi. Stary plik trafia do kosza; przy wyłączonym koszu nic nie jest zastępowane. Napisy wybrane, zaimportowane lub edytowane przez Ciebie nigdy nie są zmieniane.",
+  "settings.sub.upgradeEnabledHelp":
+    "Co 12 godzin ponownie szuka lepszych napisów dla tych, które Scryer wybrał bez pełnego dopasowania, i zastępuje je tylko wyraźnie lepszymi. Stary plik trafia do kosza; przy wyłączonym koszu nic nie jest zastępowane. Napisy wybrane, zaimportowane lub edytowane przez Ciebie nigdy nie są zmieniane.",
   "settings.sub.upgradeWindowDays": "Szukaj ulepszeń przez (dni)",
   "settings.recycleBinReasonSubtitleUpgrade": "Ulepszenie napisów",
-  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE": "Okres ulepszania napisów musi wynosić od 1 do 30 dni.",
+  "error.reason.SETTINGS_SUBTITLE_UPGRADE_WINDOW_OUT_OF_RANGE":
+    "Okres ulepszania napisów musi wynosić od 1 do 30 dni.",
   "subtitle.tools.upload": "Prześlij napisy",
-  "subtitle.tools.uploadHint": "Napisy są zapisywane obok wideo pod nazwą napisów Scryera. Istniejące napisy nigdy nie są zastępowane.",
+  "subtitle.tools.uploadHint":
+    "Napisy są zapisywane obok wideo pod nazwą napisów Scryera. Istniejące napisy nigdy nie są zastępowane.",
   "subtitle.tools.file": "Plik napisów",
   "subtitle.tools.language": "Kod języka",
   "subtitle.tools.uploaded": "Napisy przesłane.",
@@ -16741,7 +16759,8 @@ const pl: LocaleDictionary = {
   "subtitle.tools.shift": "Przesuń",
   "subtitle.tools.resync": "Synchronizuj ponownie",
   "subtitle.tools.offsetMs": "Przesunięcie w milisekundach",
-  "subtitle.tools.previewOnly": "Tylko podgląd. Plik na dysku nie jest zmieniany.",
+  "subtitle.tools.previewOnly":
+    "Tylko podgląd. Plik na dysku nie jest zmieniany.",
   "subtitle.tools.runPreview": "Podgląd",
   "subtitle.tools.truncated": "Wyświetlany jest tylko początek napisów.",
   "subtitle.tools.shiftedCues": "Przesunięte kwestie: {{count}}",
@@ -16752,26 +16771,39 @@ const pl: LocaleDictionary = {
   "subtitle.tools.embeddedTrack": "Osadzona ścieżka {{number}}",
   "subtitle.tools.aligned": "Wyrównano z przesunięciem {{offset}} ms.",
   "subtitle.tools.skip.alreadyInSync": "Napisy są już zsynchronizowane.",
-  "subtitle.tools.skip.offsetTooLarge": "Znalezione przesunięcie przekracza dozwolone maksimum.",
-  "subtitle.tools.skip.audioUnreadable": "Nie udało się odczytać ścieżki dźwiękowej.",
-  "subtitle.tools.skip.formatUnsupported": "Mechanizm synchronizacji nie odczytuje tego formatu napisów.",
-  "subtitle.tools.skip.pluginMissing": "Wtyczka synchronizacji napisów nie jest zainstalowana lub jest zbyt stara.",
+  "subtitle.tools.skip.offsetTooLarge":
+    "Znalezione przesunięcie przekracza dozwolone maksimum.",
+  "subtitle.tools.skip.audioUnreadable":
+    "Nie udało się odczytać ścieżki dźwiękowej.",
+  "subtitle.tools.skip.formatUnsupported":
+    "Mechanizm synchronizacji nie odczytuje tego formatu napisów.",
+  "subtitle.tools.skip.pluginMissing":
+    "Wtyczka synchronizacji napisów nie jest zainstalowana lub jest zbyt stara.",
   "subtitle.tools.skip.noMatch": "Nie znaleziono wiarygodnego wyrównania.",
   "error.reason.SUBTITLES_SUBTITLE_NOT_FOUND": "Nie znaleziono napisów.",
   "error.reason.SUBTITLES_UPLOAD_EMPTY": "Przesłany plik jest pusty.",
-  "error.reason.SUBTITLES_UPLOAD_UNREADABLE": "Nie udało się odczytać przesłanego pliku.",
+  "error.reason.SUBTITLES_UPLOAD_UNREADABLE":
+    "Nie udało się odczytać przesłanego pliku.",
   "error.reason.SUBTITLES_UPLOAD_TOO_LARGE": "Napisy są większe niż 8 MiB.",
-  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED": "Prześlij napisy w formacie SRT, ASS, SSA lub WebVTT.",
-  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN": "Dla tego pliku istnieją już napisy w tym języku i z tymi oznaczeniami.",
-  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED": "Przesuwać można tylko napisy SRT, WebVTT, ASS i SSA.",
-  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE": "Przesunięcie może wynosić najwyżej dziesięć godzin w każdą stronę.",
-  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID": "Tych napisów referencyjnych nie można użyć dla tych napisów.",
-  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID": "Wybierz ścieżkę dźwiękową z określonym językiem.",
+  "error.reason.SUBTITLES_UPLOAD_FORMAT_UNSUPPORTED":
+    "Prześlij napisy w formacie SRT, ASS, SSA lub WebVTT.",
+  "error.reason.SUBTITLES_UPLOAD_DESTINATION_TAKEN":
+    "Dla tego pliku istnieją już napisy w tym języku i z tymi oznaczeniami.",
+  "error.reason.SUBTITLES_TIMING_FORMAT_UNSUPPORTED":
+    "Przesuwać można tylko napisy SRT, WebVTT, ASS i SSA.",
+  "error.reason.SUBTITLES_SHIFT_OUT_OF_RANGE":
+    "Przesunięcie może wynosić najwyżej dziesięć godzin w każdą stronę.",
+  "error.reason.SUBTITLES_RESYNC_REFERENCE_INVALID":
+    "Tych napisów referencyjnych nie można użyć dla tych napisów.",
+  "error.reason.SUBTITLES_RESYNC_AUDIO_TRACK_INVALID":
+    "Wybierz ścieżkę dźwiękową z określonym językiem.",
   "settings.sub.cleanDownloaded": "Czyść pobrane napisy",
-  "settings.sub.cleanDownloadedHelp": "Przed zapisaniem przepuszcza pobrane napisy SRT przez reguły zainstalowanej wtyczki czyszczącej dla ich języka. Napisy, które już są na dysku, nie są zmieniane.",
+  "settings.sub.cleanDownloadedHelp":
+    "Przed zapisaniem przepuszcza pobrane napisy SRT przez reguły zainstalowanej wtyczki czyszczącej dla ich języka. Napisy, które już są na dysku, nie są zmieniane.",
   "subtitle.generated": "Wygenerowane",
   "subtitle.generate.title": "Utwórz napisy z napisów obrazkowych",
-  "subtitle.generate.hint": "Odczytuje napisy PGS lub VobSub i zapisuje rozpoznany tekst obok wideo. Istniejący plik nigdy nie jest zastępowany.",
+  "subtitle.generate.hint":
+    "Odczytuje napisy PGS lub VobSub i zapisuje rozpoznany tekst obok wideo. Istniejący plik nigdy nie jest zastępowany.",
   "subtitle.generate.none": "Ten plik nie ma napisów obrazkowych.",
   "subtitle.generate.source": "Napisy obrazkowe",
   "subtitle.generate.start": "Rozpocznij",
@@ -16780,32 +16812,55 @@ const pl: LocaleDictionary = {
   "subtitle.generate.kindEmbedded": "Ścieżka",
   "subtitle.generate.kindSup": "Plik SUP",
   "subtitle.generate.kindIdxSub": "Plik IDX/SUB",
-  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID": "Te napisy obrazkowe nie są dostępne dla tego pliku.",
-  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED": "Ta ścieżka napisów obrazkowych jest zapisana w sposób, którego nie da się odczytać.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE": "Nie udało się odczytać napisów obrazkowych.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY": "Napisy obrazkowe nie zawierają tekstu do rozpoznania.",
-  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE": "Napisy obrazkowe są zbyt duże do przetworzenia.",
-  "error.reason.SUBTITLES_GENERATE_READ_LIMIT": "Odczytanie tej ścieżki wymaga większej części wideo, niż jest dozwolone.",
-  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE": "Żadna zainstalowana wtyczka nie potrafi utworzyć napisów w tym języku z tych napisów obrazkowych.",
-  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING": "Napisy dla tego pliku są już tworzone.",
-  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN": "Dla tego pliku istnieją już napisy w tym języku i z tymi oznaczeniami.",
-  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED": "Nie udało się zarejestrować wygenerowanych napisów.",
+  "error.reason.SUBTITLES_GENERATE_SOURCE_INVALID":
+    "Te napisy obrazkowe nie są dostępne dla tego pliku.",
+  "error.reason.SUBTITLES_GENERATE_TRACK_UNSUPPORTED":
+    "Ta ścieżka napisów obrazkowych jest zapisana w sposób, którego nie da się odczytać.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_UNREADABLE":
+    "Nie udało się odczytać napisów obrazkowych.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_EMPTY":
+    "Napisy obrazkowe nie zawierają tekstu do rozpoznania.",
+  "error.reason.SUBTITLES_GENERATE_INPUT_TOO_LARGE":
+    "Napisy obrazkowe są zbyt duże do przetworzenia.",
+  "error.reason.SUBTITLES_GENERATE_READ_LIMIT":
+    "Odczytanie tej ścieżki wymaga większej części wideo, niż jest dozwolone.",
+  "error.reason.SUBTITLES_GENERATE_GENERATOR_UNAVAILABLE":
+    "Żadna zainstalowana wtyczka nie potrafi utworzyć napisów w tym języku z tych napisów obrazkowych.",
+  "error.reason.SUBTITLES_GENERATE_ALREADY_RUNNING":
+    "Napisy dla tego pliku są już tworzone.",
+  "error.reason.SUBTITLES_GENERATE_DESTINATION_TAKEN":
+    "Dla tego pliku istnieją już napisy w tym języku i z tymi oznaczeniami.",
+  "error.reason.SUBTITLES_GENERATE_NOT_RECORDED":
+    "Nie udało się zarejestrować wygenerowanych napisów.",
   "error.reason.SUBTITLES_GENERATE_LANGUAGE_REQUIRED": "Wybierz język napisów.",
-  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE": "Nie udało się pobrać danych rozpoznawania wtyczki.",
-  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID": "Deskryptor wtyczki deklaruje nieprawidłowe zasoby.",
-  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE": "Zainstaluj wtyczkę synchronizacji napisów, aby ponownie synchronizować napisy.",
-  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT": "Osadzona ścieżka sięga dalej niż część wideo odczytywana przy ponownej synchronizacji. Wybierz zamiast tego ścieżkę dźwiękową lub zewnętrzne napisy.",
-  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED": "Nie udało się zapisać napisów. Spróbuj ponownie.",
+  "error.reason.SUBTITLES_GENERATE_RESOURCE_UNAVAILABLE":
+    "Nie udało się pobrać danych rozpoznawania wtyczki.",
+  "error.reason.PLUGIN_DESCRIPTOR_RESOURCES_INVALID":
+    "Deskryptor wtyczki deklaruje nieprawidłowe zasoby.",
+  "error.reason.SUBTITLES_SYNC_PLUGIN_UNAVAILABLE":
+    "Zainstaluj wtyczkę synchronizacji napisów, aby ponownie synchronizować napisy.",
+  "error.reason.SUBTITLES_RESYNC_EMBEDDED_READ_LIMIT":
+    "Osadzona ścieżka sięga dalej niż część wideo odczytywana przy ponownej synchronizacji. Wybierz zamiast tego ścieżkę dźwiękową lub zewnętrzne napisy.",
+  "error.reason.SUBTITLES_UPLOAD_NOT_RECORDED":
+    "Nie udało się zapisać napisów. Spróbuj ponownie.",
   "subtitle.tools.apply": "Zastosuj",
-  "subtitle.tools.applyConfirm": "Obecny plik napisów trafi do kosza, a ta wersja zajmie jego miejsce pod tą samą nazwą.",
+  "subtitle.tools.applyConfirm":
+    "Obecny plik napisów trafi do kosza, a ta wersja zajmie jego miejsce pod tą samą nazwą.",
   "subtitle.tools.applied": "Napisy zmienione. Stary plik jest w koszu.",
-  "settings.recycleBinReasonSubtitleAdjusted": "Przesunięcie lub ponowna synchronizacja napisów",
-  "error.reason.SUBTITLES_APPLY_BUSY": "Inne zadanie dotyczące napisów pracuje nad tym plikiem. Spróbuj ponownie za chwilę.",
-  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE": "Kosz jest wyłączony lub nie może przyjmować plików, więc starych napisów nie da się zachować. Nic nie zmieniono.",
-  "error.reason.SUBTITLES_APPLY_FILE_CHANGED": "Plik napisów zmienił się podczas stosowania zmiany. Niczego nie zastąpiono; wygeneruj podgląd ponownie.",
-  "error.reason.SUBTITLES_APPLY_UNCHANGED": "Napisy pozostałyby dokładnie takie same.",
-  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED": "Silnik synchronizacji nie znalazł nowego taktowania, więc nie ma czego zastosować.",
-  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED": "Wynik nie odpowiada już podglądowi. Przed zastosowaniem wyświetl podgląd ponownie.",
+  "settings.recycleBinReasonSubtitleAdjusted":
+    "Przesunięcie lub ponowna synchronizacja napisów",
+  "error.reason.SUBTITLES_APPLY_BUSY":
+    "Inne zadanie dotyczące napisów pracuje nad tym plikiem. Spróbuj ponownie za chwilę.",
+  "error.reason.SUBTITLES_APPLY_RECYCLE_BIN_UNAVAILABLE":
+    "Kosz jest wyłączony lub nie może przyjmować plików, więc starych napisów nie da się zachować. Nic nie zmieniono.",
+  "error.reason.SUBTITLES_APPLY_FILE_CHANGED":
+    "Plik napisów zmienił się podczas stosowania zmiany. Niczego nie zastąpiono; wygeneruj podgląd ponownie.",
+  "error.reason.SUBTITLES_APPLY_UNCHANGED":
+    "Napisy pozostałyby dokładnie takie same.",
+  "error.reason.SUBTITLES_APPLY_RESYNC_NOT_ALIGNED":
+    "Silnik synchronizacji nie znalazł nowego taktowania, więc nie ma czego zastosować.",
+  "error.reason.SUBTITLES_APPLY_PREVIEW_CHANGED":
+    "Wynik nie odpowiada już podglądowi. Przed zastosowaniem wyświetl podgląd ponownie.",
   "settings.groups.title": "Grupy",
   "settings.groups.description":
     "Grupa daje swoim członkom uprawnienia oprócz tych z ich własnego konta. Grupa zawsze tylko dodaje dostęp.",
@@ -16872,31 +16927,41 @@ const pl: LocaleDictionary = {
   "sso.requiredGroup": "Wymagana grupa u dostawcy",
   "sso.requiredGroupHint": "Gdy puste, zalogować się może każdy u dostawcy.",
   "sso.callbackUrl": "URL przekierowania dla dostawcy",
-  "sso.callbackUrlMissing": "Najpierw ustaw publiczny URL w Ustawienia → Ogólne.",
+  "sso.callbackUrlMissing":
+    "Najpierw ustaw publiczny URL w Ustawienia → Ogólne.",
   "sso.addNewUsers": "Twórz konto przy pierwszym logowaniu danej osoby",
   "sso.startingGroups": "Grupy dla nowych kont",
   "sso.requireSecondFactor": "Wymagaj też drugiego składnika Scryer",
   "sso.caCertificate": "Certyfikat CA dostawcy (PEM, opcjonalnie)",
-  "sso.backChannelNote": "Ustaw u dostawcy URL wylogowania back-channel na /auth/oidc/backchannel-logout, aby wylogowanie tam kończyło też sesje Scryer. Nie dotyczy to kluczy API.",
+  "sso.backChannelNote":
+    "Ustaw u dostawcy URL wylogowania back-channel na /auth/oidc/backchannel-logout, aby wylogowanie tam kończyło też sesje Scryer. Nie dotyczy to kluczy API.",
   "sso.test": "Testuj",
   "sso.testPassed": "Wczytano dokument discovery i klucze dostawcy.",
   "sso.testFailed": "Nie udało się sprawdzić dostawcy.",
   "sso.saved": "Zapisano logowanie jednokrotne.",
   "sso.delete": "Usuń dostawcę",
-  "sso.deleteConfirm": "Usunąć dostawcę logowania jednokrotnego? Osoby logujące się tylko przez niego będą potrzebować innego sposobu logowania.",
-  "error.reason.OIDC_STEP_UP_NOT_ALLOWED": "Zamiast tego potwierdź aplikacją uwierzytelniającą lub kluczem dostępu.",
-  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER": "Dokończ logowanie w przeglądarce, w której je rozpocząłeś.",
+  "sso.deleteConfirm":
+    "Usunąć dostawcę logowania jednokrotnego? Osoby logujące się tylko przez niego będą potrzebować innego sposobu logowania.",
+  "error.reason.OIDC_STEP_UP_NOT_ALLOWED":
+    "Zamiast tego potwierdź aplikacją uwierzytelniającą lub kluczem dostępu.",
+  "error.reason.OIDC_SIGN_IN_OTHER_BROWSER":
+    "Dokończ logowanie w przeglądarce, w której je rozpocząłeś.",
   "sso.issuerChangeTitle": "Zmienić wystawcę?",
-  "sso.issuerChangeConfirm": "Nowy wystawca to inna grupa osób. Wszystkie powiązania logowania jednokrotnego i wszystkie członkostwa w grupach nadane przez dostawcę zostaną usunięte.",
-  "sso.linkedAccountCount": "Osoby, które stracą logowanie jednokrotne: {{count}}",
+  "sso.issuerChangeConfirm":
+    "Nowy wystawca to inna grupa osób. Wszystkie powiązania logowania jednokrotnego i wszystkie członkostwa w grupach nadane przez dostawcę zostaną usunięte.",
+  "sso.linkedAccountCount":
+    "Osoby, które stracą logowanie jednokrotne: {{count}}",
   "sso.mappings": "Mapowania grup",
-  "sso.mappingsHint": "Każda grupa dostawcy nadaje grupę Scryer. Nowe mapowania działają od następnego logowania danej osoby. Usunięcie mapowania odbiera tylko dostęp, który ono dawało; dostęp nadany ręcznie nigdy się nie zmienia.",
+  "sso.mappingsHint":
+    "Każda grupa dostawcy nadaje grupę Scryer. Nowe mapowania działają od następnego logowania danej osoby. Usunięcie mapowania odbiera tylko dostęp, który ono dawało; dostęp nadany ręcznie nigdy się nie zmienia.",
   "sso.mappingProviderGroup": "Grupa dostawcy",
   "sso.mappingGroup": "Grupa Scryer",
   "sso.signInWith": "Zaloguj się przez {{name}}",
-  "sso.signInFailed": "Logowanie jednokrotne nie zostało ukończone. Spróbuj ponownie.",
+  "sso.signInFailed":
+    "Logowanie jednokrotne nie zostało ukończone. Spróbuj ponownie.",
   "sso.claimTitle": "Połącz swoje konto",
-  "sso.claimDescription": "Zaloguj się przez {{name}}, aby połączyć je z istniejącym kontem Scryer. Ten link działa raz.",
+  "sso.claimDescription":
+    "Zaloguj się przez {{name}}, aby połączyć je z istniejącym kontem Scryer. Ten link działa raz.",
   "sso.confirmWith": "Potwierdź przez {{name}}",
   "sso.linkWith": "Połącz {{name}}",
   "sso.linkFailed": "Nie udało się rozpocząć łączenia.",
@@ -16904,44 +16969,69 @@ const pl: LocaleDictionary = {
   "sso.claimLinkCreate": "Utwórz link logowania jednokrotnego",
   "sso.claimLinkFailed": "Nie udało się utworzyć linku.",
   "sso.claimLinkCopied": "Skopiowano link.",
-  "sso.claimLinkHint": "Wyślij tej osobie ten jednorazowy link. Jej następne logowanie jednokrotne zostanie połączone z tym kontem.",
-  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED": "Logowanie jednokrotne nie jest skonfigurowane.",
-  "error.reason.OIDC_PUBLIC_URL_REQUIRED": "Logowanie jednokrotne wymaga publicznego URL. Ustaw go w Ustawienia → Ogólne.",
-  "error.reason.OIDC_DISPLAY_NAME_INVALID": "Podaj nazwę dostawcy o długości do 100 znaków.",
+  "sso.claimLinkHint":
+    "Wyślij tej osobie ten jednorazowy link. Jej następne logowanie jednokrotne zostanie połączone z tym kontem.",
+  "error.reason.OIDC_PROVIDER_NOT_CONFIGURED":
+    "Logowanie jednokrotne nie jest skonfigurowane.",
+  "error.reason.OIDC_PUBLIC_URL_REQUIRED":
+    "Logowanie jednokrotne wymaga publicznego URL. Ustaw go w Ustawienia → Ogólne.",
+  "error.reason.OIDC_DISPLAY_NAME_INVALID":
+    "Podaj nazwę dostawcy o długości do 100 znaków.",
   "error.reason.OIDC_CLIENT_SECRET_REQUIRED": "Podaj sekret klienta.",
-  "error.reason.OIDC_REQUIRED_GROUP_INVALID": "Nazwa wymaganej grupy jest nieprawidłowa.",
-  "error.reason.OIDC_GROUP_MAPPING_INVALID": "To mapowanie grupy jest nieprawidłowe.",
-  "error.reason.OIDC_SIGN_IN_EXPIRED": "Logowanie trwało zbyt długo lub zostało rozpoczęte w innej przeglądarce. Spróbuj ponownie.",
-  "error.reason.OIDC_SIGN_IN_BUSY": "Trwa zbyt wiele logowań. Spróbuj ponownie za chwilę.",
+  "error.reason.OIDC_REQUIRED_GROUP_INVALID":
+    "Nazwa wymaganej grupy jest nieprawidłowa.",
+  "error.reason.OIDC_GROUP_MAPPING_INVALID":
+    "To mapowanie grupy jest nieprawidłowe.",
+  "error.reason.OIDC_SIGN_IN_EXPIRED":
+    "Logowanie trwało zbyt długo lub zostało rozpoczęte w innej przeglądarce. Spróbuj ponownie.",
+  "error.reason.OIDC_SIGN_IN_BUSY":
+    "Trwa zbyt wiele logowań. Spróbuj ponownie za chwilę.",
   "error.reason.OIDC_RETURN_PATH_INVALID": "Strona powrotu jest nieprawidłowa.",
-  "error.reason.OIDC_ACCOUNT_NOT_LINKED": "Z tym logowaniem nie jest połączone żadne konto Scryer. Poproś administratora o link.",
-  "error.reason.OIDC_ACCOUNT_DISABLED": "To konto Scryer nie może się zalogować.",
-  "error.reason.OIDC_REQUIRED_GROUP_MISSING": "Twoje konto u dostawcy nie należy do grupy, która może logować się do Scryer.",
-  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY": "Twoje konto u dostawcy należy do zbyt wielu grup, by Scryer mógł je odczytać.",
-  "error.reason.OIDC_CLAIM_LINK_INVALID": "Ten link wygasł lub został już użyty. Poproś o nowy.",
-  "error.reason.OIDC_IDENTITY_ALREADY_LINKED": "To konto dostawcy jest już połączone z innym kontem Scryer.",
-  "error.reason.OIDC_USER_ALREADY_LINKED": "To konto Scryer jest już połączone z kontem dostawcy.",
-  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH": "Potwierdź kontem dostawcy połączonym z tym kontem Scryer.",
-  "error.reason.OIDC_AUTH_TIME_REQUIRED": "Dostawca nie podał, kiedy się zalogowałeś, więc nie może cię potwierdzić.",
-  "error.reason.OIDC_CODE_INVALID": "To logowanie wygasło. Zaloguj się ponownie.",
-  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP": "Połącz konto dostawcy w swoim profilu, zanim nim potwierdzisz.",
+  "error.reason.OIDC_ACCOUNT_NOT_LINKED":
+    "Z tym logowaniem nie jest połączone żadne konto Scryer. Poproś administratora o link.",
+  "error.reason.OIDC_ACCOUNT_DISABLED":
+    "To konto Scryer nie może się zalogować.",
+  "error.reason.OIDC_REQUIRED_GROUP_MISSING":
+    "Twoje konto u dostawcy nie należy do grupy, która może logować się do Scryer.",
+  "error.reason.OIDC_GROUPS_CLAIM_TOO_MANY":
+    "Twoje konto u dostawcy należy do zbyt wielu grup, by Scryer mógł je odczytać.",
+  "error.reason.OIDC_CLAIM_LINK_INVALID":
+    "Ten link wygasł lub został już użyty. Poproś o nowy.",
+  "error.reason.OIDC_IDENTITY_ALREADY_LINKED":
+    "To konto dostawcy jest już połączone z innym kontem Scryer.",
+  "error.reason.OIDC_USER_ALREADY_LINKED":
+    "To konto Scryer jest już połączone z kontem dostawcy.",
+  "error.reason.OIDC_STEP_UP_SUBJECT_MISMATCH":
+    "Potwierdź kontem dostawcy połączonym z tym kontem Scryer.",
+  "error.reason.OIDC_AUTH_TIME_REQUIRED":
+    "Dostawca nie podał, kiedy się zalogowałeś, więc nie może cię potwierdzić.",
+  "error.reason.OIDC_CODE_INVALID":
+    "To logowanie wygasło. Zaloguj się ponownie.",
+  "error.reason.OIDC_NOT_LINKED_FOR_STEP_UP":
+    "Połącz konto dostawcy w swoim profilu, zanim nim potwierdzisz.",
   "transcoding.tab.optical": "Dyski optyczne",
   "activity.optical": "Dyski optyczne",
   "optical.settings.title": "Dyski optyczne",
-  "optical.settings.help": "Importuj filmy i odcinki z płyt Blu-ray i DVD w napędzie procesu roboczego transkodowania.",
-  "optical.settings.needsPermission": "Ustawienia dysków optycznych mogą zmieniać tylko administratorzy zarządzający ustawieniami systemu.",
+  "optical.settings.help":
+    "Importuj filmy i odcinki z płyt Blu-ray i DVD w napędzie procesu roboczego transkodowania.",
+  "optical.settings.needsPermission":
+    "Ustawienia dysków optycznych mogą zmieniać tylko administratorzy zarządzający ustawieniami systemu.",
   "optical.settings.saved": "Zapisano ustawienia dysków optycznych.",
   "optical.settings.enabled": "Importuj z dysków optycznych",
-  "optical.settings.enabledHelp": "Gdy ta opcja jest wyłączona, żaden napęd nie jest wyświetlany i nie można odczytać żadnej płyty.",
+  "optical.settings.enabledHelp":
+    "Gdy ta opcja jest wyłączona, żaden napęd nie jest wyświetlany i nie można odczytać żadnej płyty.",
   "optical.settings.autoFallback": "Przejdź na MakeMKV",
-  "optical.settings.autoFallbackHelp": "Gdy FreeMKV nie może odczytać płyty Blu-ray, proces roboczy z rejestracją MakeMKV sam próbuje użyć MakeMKV.",
+  "optical.settings.autoFallbackHelp":
+    "Gdy FreeMKV nie może odczytać płyty Blu-ray, proces roboczy z rejestracją MakeMKV sam próbuje użyć MakeMKV.",
   "optical.settings.ejectAfterRead": "Wysuń po odczycie",
-  "optical.settings.ejectAfterReadHelp": "Otwórz tackę, gdy płyta zostanie odczytana bez błędów.",
+  "optical.settings.ejectAfterReadHelp":
+    "Otwórz tackę, gdy płyta zostanie odczytana bez błędów.",
   "optical.workerDrives": "Napędy optyczne",
   "optical.driveNumber": "Napęd {{number}}",
   "optical.inspecting": "Sprawdzanie…",
   "optical.noDrives": "Brak podłączonych napędów optycznych.",
-  "optical.noDrivesHelp": "Napędy pojawią się tutaj, gdy import z dysków optycznych będzie włączony, a proces roboczy z napędem się zgłosi.",
+  "optical.noDrivesHelp":
+    "Napędy pojawią się tutaj, gdy import z dysków optycznych będzie włączony, a proces roboczy z napędem się zgłosi.",
   "optical.driveState.EMPTY": "Brak płyty",
   "optical.driveState.LOADING": "Wczytywanie płyty",
   "optical.driveState.READY": "Płyta gotowa",
@@ -16954,45 +17044,68 @@ const pl: LocaleDictionary = {
   "optical.refusal.disabled": "Import z dysków optycznych jest wyłączony.",
   "optical.refusal.driveNotFound": "Ten napęd nie jest już podłączony.",
   "optical.refusal.driveBusy": "Napęd jest zajęty odczytem płyty.",
-  "optical.refusal.drivePermissionDenied": "Proces roboczy nie ma dostępu do napędu optycznego.",
-  "optical.refusal.discChanged": "Płyta w napędzie została zmieniona. Sprawdź ją ponownie.",
+  "optical.refusal.drivePermissionDenied":
+    "Proces roboczy nie ma dostępu do napędu optycznego.",
+  "optical.refusal.discChanged":
+    "Płyta w napędzie została zmieniona. Sprawdź ją ponownie.",
   "optical.refusal.discRemoved": "Napęd jest pusty.",
   "optical.refusal.discUnreadable": "Nie można odczytać płyty.",
-  "optical.refusal.discFormatUnsupported": "Ten format płyty nie jest obsługiwany.",
-  "optical.refusal.navigationTooLarge": "Pliki nawigacyjne płyty są zbyt duże, aby je odczytać.",
-  "optical.refusal.readerUnavailable": "W procesie roboczym nie jest dostępny żaden czytnik płyt.",
-  "optical.refusal.readerKeysMissing": "FreeMKV potrzebuje pliku kluczy, aby odczytać tę płytę.",
-  "optical.refusal.readerRegistrationRequired": "MakeMKV potrzebuje klucza rejestracyjnego, aby odczytać tę płytę.",
+  "optical.refusal.discFormatUnsupported":
+    "Ten format płyty nie jest obsługiwany.",
+  "optical.refusal.navigationTooLarge":
+    "Pliki nawigacyjne płyty są zbyt duże, aby je odczytać.",
+  "optical.refusal.readerUnavailable":
+    "W procesie roboczym nie jest dostępny żaden czytnik płyt.",
+  "optical.refusal.readerKeysMissing":
+    "FreeMKV potrzebuje pliku kluczy, aby odczytać tę płytę.",
+  "optical.refusal.readerRegistrationRequired":
+    "MakeMKV potrzebuje klucza rejestracyjnego, aby odczytać tę płytę.",
   "optical.refusal.readerCannotOpen": "Czytnik nie mógł otworzyć płyty.",
   "optical.refusal.readerFailed": "Czytnik zatrzymał się z błędem.",
-  "optical.refusal.workerScratchInsufficient": "Proces roboczy nie ma dość wolnego miejsca, aby odczytać płytę.",
-  "optical.refusal.scratchInsufficient": "Scryer nie ma dość wolnego miejsca, aby odebrać płytę.",
+  "optical.refusal.workerScratchInsufficient":
+    "Proces roboczy nie ma dość wolnego miejsca, aby odczytać płytę.",
+  "optical.refusal.scratchInsufficient":
+    "Scryer nie ma dość wolnego miejsca, aby odebrać płytę.",
   "optical.refusal.workerDisconnected": "Proces roboczy się rozłączył.",
-  "optical.refusal.readIncomplete": "Odczyt zakończył się, zanim odczytano całą płytę.",
-  "optical.refusal.uploadVerificationFailed": "Kopia otrzymana od procesu roboczego nie przeszła weryfikacji.",
-  "optical.refusal.selectionStale": "Tytuły płyty się zmieniły. Przejrzyj wybór ponownie.",
+  "optical.refusal.readIncomplete":
+    "Odczyt zakończył się, zanim odczytano całą płytę.",
+  "optical.refusal.uploadVerificationFailed":
+    "Kopia otrzymana od procesu roboczego nie przeszła weryfikacji.",
+  "optical.refusal.selectionStale":
+    "Tytuły płyty się zmieniły. Przejrzyj wybór ponownie.",
   "optical.refusal.selectionTooLarge": "Wybrano zbyt wiele tytułów.",
   "optical.refusal.copyExpired": "Kopia tej płyty wygasła.",
-  "optical.refusal.previewUnavailable": "Podgląd tego tytułu jest niedostępny.",
-  "optical.refusal.previewLimit": "Trwa zbyt wiele podglądów. Spróbuj ponownie za chwilę.",
-  "optical.refusal.settingInvalid": "Ścieżka jest zbyt długa lub zawiera znaki sterujące.",
+  "optical.refusal.previewUnavailable":
+    "Żaden proces roboczy nie może teraz tworzyć podglądów. Spróbuj ponownie za chwilę.",
+  "optical.refusal.previewLimit":
+    "Trwa zbyt wiele podglądów. Spróbuj ponownie za chwilę.",
+  "optical.refusal.settingInvalid":
+    "Ścieżka jest zbyt długa lub zawiera znaki sterujące.",
   "optical.discFormat.BLU_RAY": "Blu-ray",
   "optical.discFormat.UHD": "UHD Blu-ray",
   "optical.discFormat.DVD": "DVD",
-  "optical.refusal.navigationTimedOut": "Worker nie zdążył odczytać plików nawigacyjnych płyty.",
+  "optical.refusal.navigationTimedOut":
+    "Worker nie zdążył odczytać plików nawigacyjnych płyty.",
   "optical.refusal.importNotFound": "Ten import z płyty już nie istnieje.",
-  "optical.refusal.importNotReady": "Płyta nie została jeszcze sprawdzona albo jej odczyt już się rozpoczął.",
+  "optical.refusal.importNotReady":
+    "Płyta nie została jeszcze sprawdzona albo jej odczyt już się rozpoczął.",
   "optical.refusal.importEnded": "Ten import płyty już się zakończył.",
   "optical.refusal.cursorInvalid": "Lista się zmieniła. Wczytaj ją ponownie.",
   "optical.refusal.ejectFailed": "Nie udało się otworzyć tacki napędu.",
-  "optical.refusal.workerDisabled": "Odczyt płyt jest wyłączony dla tego workera.",
-  "optical.refusal.keyFileNameInvalid": "Nadaj plikowi kluczy zwykłą nazwę pliku.",
+  "optical.refusal.workerDisabled":
+    "Odczyt płyt jest wyłączony dla tego workera.",
+  "optical.refusal.keyFileNameInvalid":
+    "Nadaj plikowi kluczy zwykłą nazwę pliku.",
   "optical.refusal.keyFileEmpty": "Plik kluczy jest pusty.",
   "optical.refusal.keyFileTooLarge": "Plik kluczy może mieć najwyżej 256 MiB.",
-  "optical.refusal.keyFileLimit": "Scryer przechowuje najwyżej 16 plików kluczy. Najpierw usuń jeden.",
-  "optical.refusal.keyFileNotFound": "Ten plik kluczy nie jest już przechowywany.",
+  "optical.refusal.keyFileLimit":
+    "Scryer przechowuje najwyżej 16 plików kluczy. Najpierw usuń jeden.",
+  "optical.refusal.keyFileNotFound":
+    "Ten plik kluczy nie jest już przechowywany.",
   "optical.refusal.menuPictureNotFound": "Menu płyty nie ma takiego obrazu.",
   "optical.refusal.previewNotFound": "Import nie ma takiego podglądu.",
+  "optical.refusal.previewTimedOut": "Podgląd nie został utworzony na czas.",
+  "optical.refusal.menuTimedOut": "Nie udało się narysować menu na czas.",
   "optical.drive.import": "Importuj",
   "optical.drive.viewImport": "Pokaż import",
   "optical.drive.eject": "Wysuń",
@@ -17003,23 +17116,37 @@ const pl: LocaleDictionary = {
   "optical.importView.title": "Import płyty",
   "optical.discImport.action": "Importuj z płyty",
   "optical.discImport.chooseDrive": "Wybierz napęd, w którym jest płyta.",
-  "optical.discImport.noReadyDrive": "W żadnym napędzie nie ma płyty gotowej do odczytu.",
+  "optical.discImport.noReadyDrive":
+    "W żadnym napędzie nie ma płyty gotowej do odczytu.",
   "optical.discImport.titleHeading": "Importuj płytę",
-  "optical.discImport.chooseTitle": "Wybierz tytuł z biblioteki, do którego zostanie zaimportowana ta płyta.",
+  "optical.discImport.chooseTitle":
+    "Wybierz tytuł z biblioteki, do którego zostanie zaimportowana ta płyta.",
   "optical.discImport.titlePlaceholder": "Szukaj w bibliotece",
+  "optical.discImport.readDisc": "Odczytaj płytę",
   "optical.menu.pending": "Menu płyty zostanie pokazane po odczytaniu płyty.",
-  "optical.menu.java": "Menu tej płyty to menu Java i nie można go odczytać. Kolejność odtwarzania, klatki rozdziałów i klipy są nadal dostępne.",
+  "optical.menu.drawing": "Rysowanie menu płyty…",
+  "optical.menu.restNotDrawn": "Reszty menu nie udało się narysować na czas.",
+  "optical.menu.language": "Język menu: {{language}}",
+  "optical.menu.java":
+    "Menu tej płyty to menu Java i nie można go odczytać. Kolejność odtwarzania, klatki rozdziałów i klipy są nadal dostępne.",
   "optical.menu.none": "Ta płyta nie ma menu.",
-  "optical.menu.unreadable": "Nie udało się odczytać menu płyty. Kolejność odtwarzania, klatki rozdziałów i klipy są nadal dostępne.",
+  "optical.menu.unreadable":
+    "Nie udało się odczytać menu płyty. Kolejność odtwarzania, klatki rozdziałów i klipy są nadal dostępne.",
   "optical.menu.page": "Strona {{number}} z {{count}}",
   "optical.menu.buttonLabel": "Przycisk {{number}}: {{action}}",
   "optical.menu.opensPage": "Otwiera stronę menu {{number}}",
   "optical.menu.heading": "Menu płyty",
-  "optical.menu.hint": "Wybierz przycisk, aby zaznaczyć tytuł, który odtwarza. Przyciski, które niczego nie zaznaczają, są pokazane, ale nic nie robią.",
+  "optical.menu.hint":
+    "Wybierz przycisk, aby zaznaczyć tytuł, który odtwarza. Przyciski, które niczego nie zaznaczają, są pokazane, ale nic nie robią.",
   "optical.menu.selectsTitle": "Zaznacza {{title}}",
-  "optical.menu.selectsTitleChapter": "Zaznacza {{title}} od rozdziału {{chapter}}",
-  "optical.menu.playAll": "Odtwarza kolejno tytuły ({{count}}) i niczego nie zaznacza",
-  "optical.menu.titleNotOffered": "Odtwarza tytuł, który nie jest oferowany do importu",
+  "optical.menu.selectsTitleChapter":
+    "Zaznacza {{title}} od rozdziału {{chapter}}",
+  "optical.menu.playAll":
+    "Odtwarza kolejno tytuły ({{count}}) i niczego nie zaznacza",
+  "optical.menu.playAllAs":
+    "Odtwarza wszystko jako {{title}} i niczego nie zaznacza",
+  "optical.menu.titleNotOffered":
+    "Odtwarza tytuł, który nie jest oferowany do importu",
   "optical.menu.selectsNothing": "Niczego nie zaznacza na tej płycie",
   "optical.preview.showFrames": "Pokaż klatki rozdziałów",
   "optical.preview.show": "Podgląd",
@@ -17027,6 +17154,10 @@ const pl: LocaleDictionary = {
   "optical.preview.waiting": "Oczekiwanie na workera, który tworzy podglądy…",
   "optical.preview.running": "Tworzenie podglądu…",
   "optical.preview.failed": "Nie udało się utworzyć podglądu.",
+  "optical.preview.remake": "Utwórz ponownie",
+  "optical.preview.gone": "Ten podgląd nie jest już przechowywany.",
+  "optical.preview.readIncomplete":
+    "Nie udało się utworzyć tego podglądu: w kopii płyty brakuje potrzebnych plików.",
   "optical.preview.sheet": "Klatki, arkusz {{number}}",
   "optical.status.inspecting": "Sprawdzanie",
   "optical.status.inspectionFailed": "Sprawdzanie nie powiodło się",
@@ -17061,28 +17192,112 @@ const pl: LocaleDictionary = {
   "optical.import.copyKeptUntil": "Kopia przechowywana do {{date}}",
   "optical.film.target": "Import do",
   "optical.film.qualityProfile": "Profil jakości: {{profile}}",
-  "optical.film.readBanner": "Tytuł można wybrać, gdy płyta jest jeszcze odczytywana. Import rozpocznie się po zakończeniu odczytu i potwierdzeniu wyboru.",
+  "optical.film.readBanner":
+    "Tytuł można wybrać, gdy płyta jest jeszcze odczytywana. Import rozpocznie się po zakończeniu odczytu i potwierdzeniu wyboru.",
   "optical.film.readDone": "Płyta została odczytana.",
-  "optical.film.chooseTitle": "Wybierz, który tytuł tej płyty jest filmem. Zaimportowany zostanie tylko ten tytuł.",
+  "optical.film.chooseTitle":
+    "Wybierz, który tytuł tej płyty jest filmem. Zaimportowany zostanie tylko ten tytuł.",
   "optical.mapping.discTitle": "Tytuł płyty",
   "optical.mapping.episodes": "Odcinki",
-  "optical.mapping.needsEpisode": "Wymaga odcinka",
   "optical.mapping.overlap": "Odcinek jest też przy innym tytule",
   "optical.mapping.chooseEpisodes": "Odcinki dla {{title}}",
   "optical.mapping.chooseEpisodesPlaceholder": "Wybierz odcinki",
   "optical.mapping.playClip": "Odtwórz klip",
   "optical.keyFiles.title": "Twoje pliki kluczy",
-  "optical.keyFiles.help": "Opcjonalne. Dodane pliki kluczy są wysyłane do każdego workera, który odczytuje płyty, oprócz kluczy, które już ma.",
-  "optical.keyFiles.never": "Scryer nigdy nie pobiera kluczy. Wysyłane są tylko pliki dodane tutaj.",
+  "optical.keyFiles.help":
+    "Opcjonalne. Dodane pliki kluczy są wysyłane do każdego workera, który odczytuje płyty, oprócz kluczy, które już ma.",
+  "optical.keyFiles.never":
+    "Scryer nigdy nie pobiera kluczy. Wysyłane są tylko pliki dodane tutaj.",
   "optical.keyFiles.add": "Dodaj plik kluczy",
-  "optical.keyFiles.empty": "Nie dodano plików kluczy. Workery używają kluczy, które już mają.",
+  "optical.keyFiles.empty":
+    "Nie dodano plików kluczy. Workery używają kluczy, które już mają.",
   "optical.keyFiles.added": "Dodano {{date}}",
   "optical.keyFiles.heldBy": "Ma go workerów: {{count}}",
   "optical.keyFiles.addedStatus": "Dodano plik kluczy.",
   "optical.keyFiles.removedStatus": "Usunięto plik kluczy.",
   "optical.keyFiles.uploading": "Przesyłanie pliku kluczy… {{percent}}%",
-  "optical.workers.startedWithout": "Ten worker został uruchomiony bez odczytu płyt, więc nie można go tutaj włączyć.",
+  "optical.workers.startedWithout":
+    "Ten worker został uruchomiony bez odczytu płyt, więc nie można go tutaj włączyć.",
   "optical.workers.readDiscs": "Odczytuj płyty",
+  "optical.refusal.selectionLocked":
+    "Wybrany tytuł jest już kopiowany lub znajduje się w bibliotece, więc wyboru nie można już zmienić.",
+  "optical.refusal.selectionInvalid":
+    "Tych tytułów nie można zaimportować razem. Wybierz tytuły, które ma ta płyta, każdy jeden raz.",
+  "optical.refusal.episodesRequired":
+    "Przypisz każdemu wybranemu tytułowi jego odcinki albo go pomiń.",
+  "optical.refusal.episodeChosenTwice":
+    "Ten tytuł ma odcinek, który ma też inny tytuł. Przypisz każdy odcinek tylko jednemu tytułowi.",
+  "optical.refusal.episodeNotInTitle":
+    "Odcinek tego tytułu nie należy do odcinków serialu. Wybierz jego odcinki ponownie.",
+  "optical.refusal.episodeSeasonsMixed":
+    "Odcinki tego tytułu pochodzą z różnych sezonów. Jeden tytuł zawiera odcinki jednego sezonu.",
+  "optical.refusal.titlePlayAll":
+    "Ten tytuł odtwarza pozostałe wybrane tytuły jeden po drugim. Pomiń go.",
+  "optical.refusal.titleDuplicate":
+    "Ten tytuł odtwarza to samo co inny wybrany tytuł. Wybierz jeden z nich.",
+  "optical.refusal.titleDeleted":
+    "Tytuł w bibliotece został usunięty, zanim ten tytuł został umieszczony.",
+  "optical.refusal.importCancelled":
+    "Import został anulowany, zanim ten tytuł został umieszczony.",
+  "optical.refusal.titleNotRetryable":
+    "Żaden tytuł nie zakończył się bez swojego pliku, więc nie ma czego ponawiać.",
+  "optical.refusal.noTranscodePolicy":
+    "Profil jakości tytułu nie ma zasady transkodowania, więc nie można skopiować żadnego tytułu z płyty.",
+  "optical.refusal.readerUnsuited":
+    "Ten czytnik nie może odczytać tej płyty. MakeMKV nie odczytuje płyt DVD.",
+  "optical.workers.title": "Odczyt płyt",
+  "optical.workers.help":
+    "Czy Scryer odczytuje płyty na każdym workerze i jakie czytniki ma każdy worker.",
+  "optical.workers.empty": "Żaden połączony worker nie odczytuje płyt.",
+  "optical.workers.unnamed": "Worker bez nazwy",
+  "optical.workers.builtIn": "Wbudowany",
+  "optical.title.pending": "Oczekuje",
+  "optical.title.running": "Kopiowanie",
+  "optical.title.placed": "W bibliotece",
+  "optical.title.held": "Wstrzymany",
+  "optical.title.failed": "Niepowodzenie",
+  "optical.title.cancelled": "Anulowany",
+  "optical.import.chosenTitles": "Wybrane tytuły",
+  "optical.import.titlesPlaced": "{{placed}} z {{total}} w bibliotece",
+  "optical.import.confirm": "Potwierdź wybór",
+  "optical.import.retry": "Ponów",
+  "optical.import.retryAll": "Ponów wszystkie",
+  "optical.import.unlistedTitle": "Tytuł, którego płyta już nie wymienia",
+  "optical.refusal.driveReadError":
+    "Nie udało się odczytać części płyty. Przyczyną może być płyta (rysa, smuga lub kurz) albo sam napęd. Delikatnie przetrzyj płytę od środka na zewnątrz i odczytaj ją ponownie. Jeśli odczyt znów się zatrzyma, spróbuj innego napędu.",
+  "optical.refusal.readHashMismatch":
+    "Część odczytanych danych nie zgadza się z sumami kontrolnymi płyty. Ponowny odczyt zwykle to naprawia.",
+  "optical.refusal.readerAuthRefused":
+    "Napęd nie pozwolił czytnikowi odblokować tej płyty. Odczytaj ją ponownie lub wybierz poniżej inny czytnik.",
+  "optical.read.stoppedTitle": "Odczyt zatrzymał się przed końcem",
+  "optical.read.stoppedUnknown":
+    "Odczyt zatrzymał się z powodu, którego Scryer nie potrafił określić.",
+  "optical.read.nothingLost":
+    "Nic nie przepadło: płyta i Twoje wybory pozostają bez zmian, a odczyt można zacząć ponownie.",
+  "optical.read.triedHeading": "Wypróbowane czytniki",
+  "optical.read.triedFinished": "Zakończono",
+  "optical.read.triedSame": "Zatrzymano z powodu podanego wyżej",
+  "optical.read.readerLabel": "Czytnik do następnego odczytu",
+  "optical.read.readerAutomatic": "Automatycznie",
+  "optical.read.readerAutomaticHelp":
+    "Najpierw FreeMKV, potem MakeMKV dla Blu-ray, gdy automatyczne przełączanie jest włączone.",
+  "optical.read.readerAlone":
+    "Używany jest tylko ten czytnik, bez przełączania.",
+  "optical.read.again": "Odczytaj ponownie",
+  "optical.read.hashesUnverified":
+    "Sum kontrolnych płyty nie udało się sprawdzić przy tym odczycie, więc jej pliki odczytano bez tej kontroli.",
+  "optical.mapping.intro":
+    "Przypisz każdemu tytułowi płyty, który chcesz zaimportować, jego odcinki. Kliknij przycisk w menu płyty, aby zobaczyć, który tytuł odtwarza. Tytuły bez odcinka nie są importowane.",
+  "optical.mapping.season": "Sezon",
+  "optical.mapping.allSeasons": "Wszystkie sezony",
+  "optical.import.cancelDescription":
+    "Odczyt zostanie zatrzymany, a dotąd odczytana kopia płyty zostanie usunięta. Tytuły, które są już w bibliotece, pozostaną na swoim miejscu.",
+  "optical.import.keepImport": "Zachowaj import",
+  "optical.film.inspectingNoTitle":
+    "Wybierz tytuł z biblioteki, do którego należy ta płyta, a potem Odczytaj płytę. Odczyt zacznie się, gdy tylko Scryer przejrzy płytę.",
+  "optical.mapping.confirmed": "Te odcinki są potwierdzone dla tytułów płyty.",
+  "optical.mapping.change": "Zmień",
+  "optical.mapping.notImported": "Nie będzie importowany",
 };
 
 export default pl;
