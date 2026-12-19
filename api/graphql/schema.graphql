@@ -10185,6 +10185,10 @@ enum ImportTypeValue {
 	Rename plan was stale.
 	"""
 	RENAME_STALE_PLAN
+	"""
+	The titles of a disc read from a worker's drive.
+	"""
+	OPTICAL_DISC
 }
 
 """

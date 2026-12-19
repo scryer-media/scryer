@@ -1245,6 +1245,8 @@ pub enum ImportTypeValue {
     RenameMove,
     /// Rename plan was stale.
     RenameStalePlan,
+    /// The titles of a disc read from a worker's drive.
+    OpticalDisc,
 }
 
 impl ImportTypeValue {
@@ -1260,6 +1262,7 @@ impl ImportTypeValue {
             ImportType::RenameIoFailed => Self::RenameIoFailed,
             ImportType::RenameMove => Self::RenameMove,
             ImportType::RenameStalePlan => Self::RenameStalePlan,
+            ImportType::OpticalDisc => Self::OpticalDisc,
         }
     }
 }
