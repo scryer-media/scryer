@@ -1,6 +1,8 @@
 //! Optical import policy and navigation inspection.
 
 mod access;
+#[cfg(feature = "runtime-media-analysis")]
+mod episodes;
 pub mod folder;
 #[cfg(feature = "runtime-media-analysis")]
 mod inspection;

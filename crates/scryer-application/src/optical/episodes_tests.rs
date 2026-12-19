@@ -1,0 +1,183 @@
+use chrono::Utc;
+use scryer_domain::EpisodeType;
+
+use super::*;
+
+fn chosen(id: &str, episodes: &[&str]) -> OpticalSelectedTitle {
+    OpticalSelectedTitle {
+        disc_title_id: id.into(),
+        episode_ids: episodes.iter().map(|id| id.to_string()).collect(),
+    }
+}
+
+fn range(clip: &str, from: f64, to: f64) -> PlayedRange {
+    PlayedRange {
+        clip: clip.into(),
+        in_seconds: from,
+        out_seconds: to,
+    }
+}
+
+fn episode(id: &str, title: &str, season: &str) -> Episode {
+    Episode {
+        layout: None,
+        id: id.into(),
+        title_id: title.into(),
+        collection_id: None,
+        episode_type: EpisodeType::Standard,
+        episode_number: Some("1".into()),
+        season_number: Some(season.into()),
+        episode_label: None,
+        title: None,
+        air_date: None,
+        duration_seconds: None,
+        has_multi_audio: false,
+        has_subtitle: false,
+        is_filler: false,
+        is_recap: false,
+        absolute_number: None,
+        contiguous_absolute_number: None,
+        overview: None,
+        tvdb_id: None,
+        tmdb_id: None,
+        image_url: None,
+        monitored: true,
+        created_at: Utc::now(),
+    }
+}
+
+fn reason(result: AppResult<()>) -> Option<&'static str> {
+    result.err().and_then(|error| error.validation_reason())
+}
+
+/// Three episodes as ranges of one shared clip, a play-all over all three,
+/// and a title that plays the first episode again.
+fn ranges() -> HashMap<String, Vec<PlayedRange>> {
+    HashMap::from([
+        ("00801".into(), vec![range("00010", 0.0, 1300.0)]),
+        ("00802".into(), vec![range("00010", 1300.0, 2600.0)]),
+        ("00803".into(), vec![range("00010", 2600.0, 3900.0)]),
+        ("00800".into(), vec![range("00010", 0.0, 3900.0)]),
+        ("00901".into(), vec![range("00010", 0.0, 1300.02)]),
+    ])
+}
+
+#[test]
+fn episodes_named_once_each_on_distinct_titles_pass() {
+    let titles = [
+        chosen("00801", &["e1"]),
+        chosen("00802", &["e2", "e3"]),
+        chosen("00803", &["e4"]),
+    ];
+    assert!(check_series_assignment(&titles, &ranges()).is_ok());
+}
+
+#[test]
+fn a_series_title_without_episodes_is_refused() {
+    let titles = [chosen("00801", &["e1"]), chosen("00802", &[])];
+    assert_eq!(
+        reason(check_series_assignment(&titles, &ranges())),
+        Some(refusal::EPISODES_REQUIRED)
+    );
+}
+
+#[test]
+fn one_episode_on_two_titles_is_refused() {
+    let titles = [chosen("00801", &["e1"]), chosen("00802", &["e1"])];
+    let error = check_series_assignment(&titles, &ranges()).unwrap_err();
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::EPISODE_CHOSEN_TWICE)
+    );
+    assert_eq!(
+        error.refusal_facts(),
+        [RefusalFact::list(
+            refusal::EPISODE_IDS_FACT,
+            vec!["e1".to_string()]
+        )]
+    );
+}
+
+#[test]
+fn a_play_all_with_its_episodes_is_refused() {
+    let titles = [
+        chosen("00800", &["e9"]),
+        chosen("00801", &["e1"]),
+        chosen("00802", &["e2"]),
+    ];
+    let error = check_series_assignment(&titles, &ranges()).unwrap_err();
+    assert_eq!(error.validation_reason(), Some(refusal::TITLE_PLAY_ALL));
+    assert_eq!(
+        error.refusal_facts(),
+        [RefusalFact::list(
+            refusal::TITLE_IDS_FACT,
+            vec!["00800".to_string()]
+        )]
+    );
+}
+
+#[test]
+fn a_play_all_alone_is_not_judged_by_its_length() {
+    // Without the titles it plays, nothing shows it is a play-all; Scryer
+    // never decides that from a runtime.
+    let titles = [chosen("00800", &["e1", "e2", "e3"])];
+    assert!(check_series_assignment(&titles, &ranges()).is_ok());
+}
+
+#[test]
+fn two_titles_that_play_the_same_are_refused() {
+    let titles = [chosen("00801", &["e1"]), chosen("00901", &["e2"])];
+    let error = check_series_assignment(&titles, &ranges()).unwrap_err();
+    assert_eq!(error.validation_reason(), Some(refusal::TITLE_DUPLICATE));
+    assert_eq!(
+        error.refusal_facts(),
+        [RefusalFact::list(
+            refusal::TITLE_IDS_FACT,
+            vec!["00901".to_string(), "00801".to_string()]
+        )]
+    );
+}
+
+#[test]
+fn assigned_episodes_must_be_the_titles_and_share_a_season() {
+    let episodes = [
+        episode("e1", "show", "1"),
+        episode("e2", "show", "1"),
+        episode("e3", "show", "2"),
+        episode("x1", "other", "1"),
+    ];
+    assert!(check_assigned_episodes("show", &[chosen("00801", &["e1", "e2"])], &episodes).is_ok());
+    assert_eq!(
+        reason(check_assigned_episodes(
+            "show",
+            &[chosen("00801", &["x1"])],
+            &episodes
+        )),
+        Some(refusal::EPISODE_NOT_IN_TITLE)
+    );
+    assert_eq!(
+        reason(check_assigned_episodes(
+            "show",
+            &[chosen("00801", &["gone"])],
+            &episodes
+        )),
+        Some(refusal::EPISODE_NOT_IN_TITLE)
+    );
+    assert_eq!(
+        reason(check_assigned_episodes(
+            "show",
+            &[chosen("00801", &["e2", "e3"])],
+            &episodes
+        )),
+        Some(refusal::EPISODE_SEASONS_MIXED)
+    );
+}
+
+#[test]
+fn a_film_title_carries_no_episodes() {
+    assert!(check_film_assignment(&[chosen("00800", &[])]).is_ok());
+    assert_eq!(
+        reason(check_film_assignment(&[chosen("00800", &["e1"])])),
+        Some(refusal::SELECTION_INVALID)
+    );
+}

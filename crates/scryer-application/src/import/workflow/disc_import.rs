@@ -1540,21 +1540,39 @@ async fn complete_optical_title(
             &title.id,
         )
         .await?;
-    let video = ImportVideoFile::working_file(output.to_path_buf(), Some(format!("{release_name}.mkv")));
     let actor = crate::identity::scryer_caller();
     let started_at = Utc::now();
-    let result = Box::pin(import_movie_download(
-        app,
-        &actor,
-        &title,
-        import_id,
-        &completed,
-        &release_evidence,
-        std::slice::from_ref(&video),
-        started_at,
-        crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck,
-    ))
-    .await;
+    let result = if title.facet == scryer_domain::MediaFacet::Movie {
+        let video = ImportVideoFile::working_file(
+            output.to_path_buf(),
+            Some(format!("{release_name}.mkv")),
+        );
+        Box::pin(import_movie_download(
+            app,
+            &actor,
+            &title,
+            import_id,
+            &completed,
+            &release_evidence,
+            std::slice::from_ref(&video),
+            started_at,
+            crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck,
+        ))
+        .await
+    } else {
+        Box::pin(place_optical_episodes(
+            app,
+            &actor,
+            &title,
+            import_id,
+            disc_title_id,
+            &completed,
+            &release_evidence,
+            output,
+            started_at,
+        ))
+        .await
+    };
     let result = match result {
         Ok(result) => result,
         Err(error) if crate::transcoding::jobs::placement_error_may_pass(&error) => {
@@ -1578,6 +1596,231 @@ async fn complete_optical_title(
     note_title_placed(app, import_id, disc_title_id, &result).await;
     finish_optical_import(app, import_id).await;
     Ok(DiscImportPlacement::Placed { released: false })
+}
+
+/// Place the copied title `disc_title_id` of a series disc as the episodes
+/// the operator assigned it, one file for all of them, through the same
+/// episode import an operator's manual mapping uses. An episode with no
+/// file gets it as its file. An episode's file of the same quality profile
+/// is replaced as that import replaces it: the old file is recycled only
+/// once the new one is in place, and the new one takes its role.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the placement keeps the disc's completion and release evidence apart"
+)]
+async fn place_optical_episodes(
+    app: &AppUseCase,
+    actor: &User,
+    title: &scryer_domain::Title,
+    import_id: &str,
+    disc_title_id: &str,
+    completed: &CompletedDownload,
+    release_evidence: &ReleaseEvidence,
+    output: &Path,
+    started_at: chrono::DateTime<Utc>,
+) -> AppResult<ImportResult> {
+    use super::EpisodeImportOutcome;
+    let failed = |reason: &str, message: &str| ImportResult {
+        decision: ImportDecision::Failed,
+        reason_code: Some(reason.to_string()),
+        error_message: Some(message.to_string()),
+        title_id: Some(title.id.clone()),
+        ..base_completed_import_result(import_id, completed, release_evidence, started_at)
+    };
+    let episode_ids = app
+        .services
+        .workflow
+        .imports
+        .disc_import_titles(import_id)
+        .await?
+        .into_iter()
+        .find(|row| row.disc_title_id == disc_title_id)
+        .map(|row| row.episode_ids)
+        .unwrap_or_default();
+    if episode_ids.is_empty() {
+        return Ok(failed(
+            crate::optical::refusal::EPISODES_REQUIRED,
+            "The disc title carries no episodes.",
+        ));
+    }
+    let mut episodes = app
+        .services
+        .catalog
+        .shows
+        .get_episodes_by_ids(&episode_ids)
+        .await?;
+    // The assignment's own order, which names the file.
+    episodes.sort_by_key(|episode| episode_ids.iter().position(|id| *id == episode.id));
+    if episodes.len() != episode_ids.len()
+        || episodes.iter().any(|episode| episode.title_id != title.id)
+    {
+        return Ok(failed(
+            crate::optical::refusal::EPISODE_NOT_IN_TITLE,
+            "An assigned episode is no longer one of the title's.",
+        ));
+    }
+    let seasons: std::collections::HashSet<&str> = episodes
+        .iter()
+        .map(|episode| episode.season_number.as_deref().unwrap_or_default().trim())
+        .collect();
+    if seasons.len() > 1 {
+        return Ok(failed(
+            crate::optical::refusal::EPISODE_SEASONS_MIXED,
+            "The title's episodes are in different seasons.",
+        ));
+    }
+    let first = episodes[0].clone();
+    let naming = app.title_for_naming(title).await;
+    let super::ImportPathSettings {
+        media_root,
+        rename_enabled,
+        rename_template,
+        folder_template,
+        season_folder_template,
+        specials_folder_template,
+    } = super::resolve_import_paths(app, &naming).await?;
+    let folder = super::effective_title_folder_path(&media_root, &naming, &folder_template, None);
+    super::ensure_import_title_folder_available(app, &naming, &folder).await?;
+    let profile_slot = release_evidence.profile_slot().clone();
+    let quality_profile =
+        super::resolve_import_quality_profile(app, &naming, &profile_slot).await?;
+    let placed_files =
+        super::DownloadPlacedFiles::load_for_manual_import(app, import_id, Some(completed)).await?;
+    let bad_files = crate::post_download_gate::TitleBadFiles::for_title(&naming.id);
+    let parsed = super::build_augmented_episode_import_metadata_for_title(
+        output,
+        release_evidence,
+        &naming,
+        false,
+    );
+    let season: u32 = first
+        .season_number
+        .as_deref()
+        .and_then(|season| season.trim().parse().ok())
+        .unwrap_or(1);
+    let number = first.episode_number.clone().unwrap_or_default();
+    let outcome = super::execute_resolved_episode_import(
+        app,
+        actor,
+        &naming,
+        import_id,
+        Some(completed),
+        rename_enabled,
+        &rename_template,
+        &season_folder_template,
+        &specials_folder_template,
+        &folder,
+        output,
+        None,
+        &parsed,
+        &episodes,
+        &episodes,
+        season,
+        &number,
+        first.absolute_number.as_deref(),
+        first.title.as_deref(),
+        &quality_profile,
+        None,
+        crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck,
+        crate::import_decide::ImportOrigin::OperatorQueued,
+        None,
+        None,
+        false,
+        None,
+        &placed_files,
+        &bad_files,
+        &profile_slot,
+        false,
+        false,
+    )
+    .await?;
+    Ok(match outcome {
+        EpisodeImportOutcome::Imported {
+            dest_path,
+            episode_ids,
+            imported_media_file_id,
+            reason_code,
+            link_type,
+            source_cleanup,
+            size_bytes,
+            ..
+        } => {
+            super::finalize_deferred_import_source_cleanup(
+                app,
+                source_cleanup.map(|guard| *guard),
+                &crate::stored_paths::stored_path_to_path_buf(&dest_path),
+                Some(completed),
+            )
+            .await?;
+            // An additional file is not the episode and gets no sidecar,
+            // as with an operator's manual import.
+            if reason_code.as_deref() != Some("additional_file") {
+                super::write_imported_media_nfo(
+                    app,
+                    &naming,
+                    &crate::stored_paths::stored_path_to_path_buf(&dest_path),
+                    imported_media_file_id.as_deref(),
+                    super::ImportedSidecar::Episodes(&episodes),
+                    None,
+                )
+                .await;
+            }
+            ImportResult {
+                decision: ImportDecision::Imported,
+                title_id: Some(title.id.clone()),
+                dest_path: Some(dest_path),
+                quality: parsed.quality.clone(),
+                episode_ids,
+                file_size_bytes: size_bytes,
+                link_type,
+                reason_code,
+                ..base_completed_import_result(import_id, completed, release_evidence, started_at)
+            }
+        }
+        EpisodeImportOutcome::Skipped {
+            message,
+            reason_code,
+            skip_reason,
+            episode_ids,
+            declared_extent,
+            ..
+        } => ImportResult {
+            decision: ImportDecision::Skipped,
+            skip_reason,
+            error_message: Some(message),
+            reason_code,
+            episode_ids,
+            declared_extent,
+            title_id: Some(title.id.clone()),
+            ..base_completed_import_result(import_id, completed, release_evidence, started_at)
+        },
+        EpisodeImportOutcome::Ignored {
+            message,
+            reason_code,
+            episode_ids,
+        } => ImportResult {
+            decision: ImportDecision::Skipped,
+            error_message: Some(message),
+            reason_code: Some(reason_code),
+            episode_ids,
+            title_id: Some(title.id.clone()),
+            ..base_completed_import_result(import_id, completed, release_evidence, started_at)
+        },
+        EpisodeImportOutcome::Rejected {
+            rejection,
+            reason_code,
+            episode_ids,
+            ..
+        } => ImportResult {
+            decision: ImportDecision::Failed,
+            skip_reason: rejection.skip_reason.clone(),
+            error_message: Some(rejection.message.clone()),
+            reason_code,
+            episode_ids,
+            title_id: Some(title.id.clone()),
+            ..base_completed_import_result(import_id, completed, release_evidence, started_at)
+        },
+    })
 }
 
 /// A title of the read disc `import_id` changed: announce its optical

@@ -7,9 +7,9 @@ use std::collections::HashSet;
 
 use chrono::Utc;
 use scryer_domain::{
-    DiscImportTitle, ImportRecord, ImportStatus,
-    ImportType, LibraryPermission, MAX_OPTICAL_SELECTED_TITLES, MAX_OPTICAL_TITLE_EPISODES,
-    OpticalImport, OpticalImportState, OpticalSelectedTitle, User,
+    DiscImportTitle, ImportRecord, ImportStatus, ImportType, LibraryPermission,
+    MAX_OPTICAL_SELECTED_TITLES, MAX_OPTICAL_TITLE_EPISODES, OpticalImport, OpticalImportState,
+    OpticalSelectedTitle, User,
 };
 #[cfg(feature = "runtime-media-analysis")]
 use scryer_domain::{
@@ -188,20 +188,7 @@ impl AppUseCase {
         }
         let import_id = row.import_id.clone().ok_or_else(not_ready)?;
         check_selection(&titles)?;
-        let known = self.optical_navigation_title_ids(&row).await?;
-        if let Some(unknown) = titles
-            .iter()
-            .find(|title| !known.contains(&title.disc_title_id))
-        {
-            return Err(AppError::validation_refused_with_facts(
-                refusal::SELECTION_INVALID,
-                "The disc has no such title.",
-                vec![RefusalFact::list(
-                    refusal::TITLE_IDS_FACT,
-                    vec![unknown.disc_title_id.clone()],
-                )],
-            ));
-        }
+        self.check_optical_selection(&row, &titles).await?;
         let now = Utc::now();
         let rows: Vec<DiscImportTitle> = titles
             .into_iter()
@@ -264,9 +251,106 @@ impl AppUseCase {
         self.optical_import(actor, id).await
     }
 
-    /// The ids of the titles the disc's stored navigation lists.
+    /// Check a selection against the disc's stored navigation and the
+    /// library title: every chosen title is the disc's; a film's carry no
+    /// episodes; a series' each carry episodes of that title, no episode
+    /// twice, and none is a play-all or a duplicate of another chosen one.
+    /// The episodes are read in one call.
     #[cfg(feature = "runtime-media-analysis")]
-    async fn optical_navigation_title_ids(&self, row: &OpticalImport) -> AppResult<HashSet<String>> {
+    async fn check_optical_selection(
+        &self,
+        row: &OpticalImport,
+        titles: &[OpticalSelectedTitle],
+    ) -> AppResult<()> {
+        use super::episodes;
+        let disc = self.optical_navigation_disc(row).await?;
+        let known: HashSet<&str> = disc.titles.iter().map(|title| title.id.as_str()).collect();
+        if let Some(unknown) = titles
+            .iter()
+            .find(|title| !known.contains(title.disc_title_id.as_str()))
+        {
+            return Err(AppError::validation_refused_with_facts(
+                refusal::SELECTION_INVALID,
+                "The disc has no such title.",
+                vec![RefusalFact::list(
+                    refusal::TITLE_IDS_FACT,
+                    vec![unknown.disc_title_id.clone()],
+                )],
+            ));
+        }
+        let title_id = row.title_id.as_deref().ok_or_else(not_ready)?;
+        let title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(title_id)
+            .await?
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::catalog::TITLE_NOT_FOUND,
+                    format!("title {title_id}"),
+                )
+            })?;
+        if title.facet == scryer_domain::MediaFacet::Movie {
+            return episodes::check_film_assignment(titles);
+        }
+        let chosen: HashSet<&str> = titles
+            .iter()
+            .map(|title| title.disc_title_id.as_str())
+            .collect();
+        let ranges = disc
+            .titles
+            .iter()
+            .filter(|title| chosen.contains(title.id.as_str()))
+            .map(|title| {
+                // The first angle stands for the title; another angle plays
+                // the same story.
+                let angle = title.segments.iter().map(|segment| segment.angle).min();
+                let played = title
+                    .segments
+                    .iter()
+                    .filter(|segment| Some(segment.angle) == angle)
+                    .map(|segment| episodes::PlayedRange {
+                        clip: segment.path.clone(),
+                        in_seconds: segment.in_seconds,
+                        out_seconds: segment.out_seconds,
+                    })
+                    .collect();
+                (title.id.clone(), played)
+            })
+            .collect();
+        episodes::check_series_assignment(titles, &ranges)?;
+        let ids: Vec<String> = titles
+            .iter()
+            .flat_map(|title| title.episode_ids.iter().cloned())
+            .collect();
+        let found = self
+            .services
+            .catalog
+            .shows
+            .get_episodes_by_ids(&ids)
+            .await?;
+        episodes::check_assigned_episodes(&title.id, titles, &found)
+    }
+
+    #[cfg(not(feature = "runtime-media-analysis"))]
+    async fn check_optical_selection(
+        &self,
+        _row: &OpticalImport,
+        _titles: &[OpticalSelectedTitle],
+    ) -> AppResult<()> {
+        Err(AppError::validation_refused(
+            refusal::DISABLED,
+            "This build of Scryer does not read discs.",
+        ))
+    }
+
+    /// The disc as its stored navigation lists it.
+    #[cfg(feature = "runtime-media-analysis")]
+    async fn optical_navigation_disc(
+        &self,
+        row: &OpticalImport,
+    ) -> AppResult<scryer_media_types::DiscMetadata> {
         let scratch = self
             .transcode_scratch()
             .ok_or_else(not_ready)?
@@ -280,18 +364,7 @@ impl AppUseCase {
         .map_err(|reason| {
             AppError::validation_refused(reason, "The disc's titles could not be read.")
         })?;
-        Ok(disc.titles.into_iter().map(|title| title.id).collect())
-    }
-
-    #[cfg(not(feature = "runtime-media-analysis"))]
-    async fn optical_navigation_title_ids(
-        &self,
-        _row: &OpticalImport,
-    ) -> AppResult<HashSet<String>> {
-        Err(AppError::validation_refused(
-            refusal::DISABLED,
-            "This build of Scryer does not read discs.",
-        ))
+        Ok(disc)
     }
 
     /// Queue the copies of the confirmed titles of the disc `id` waiting
@@ -419,10 +492,8 @@ impl AppUseCase {
         };
         let root = std::path::PathBuf::from(&payload.folder_root);
         for pending_title in &pending {
-            let queued = if title.facet != scryer_domain::MediaFacet::Movie {
-                Err(refusal::EPISODES_UNSUPPORTED)
-            } else {
-                self.queue_optical_title(
+            let queued = self
+                .queue_optical_title(
                     &import_id,
                     &title,
                     &after,
@@ -430,8 +501,7 @@ impl AppUseCase {
                     &pending_title.disc_title_id,
                     &policy,
                 )
-                .await
-            };
+                .await;
             match queued {
                 Ok(job_id) => {
                     let change = DiscImportTitleChange {
@@ -481,8 +551,12 @@ impl AppUseCase {
             .flatten()
             .ok_or(refusal::READ_INCOMPLETE)?
         };
+        // A film's runtime checks its title; an episode's title is the one
+        // the operator assigned, and no runtime judges it.
         let evidence = DiscEvidence {
-            runtime_seconds: crate::import::workflow::disc_import::title_runtime_seconds(title),
+            runtime_seconds: (title.facet == scryer_domain::MediaFacet::Movie)
+                .then(|| crate::import::workflow::disc_import::title_runtime_seconds(title))
+                .flatten(),
             lookup: None,
         };
         let choice = disc_selection::film_title(disc, &evidence, Some(disc_title_id))

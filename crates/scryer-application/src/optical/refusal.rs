@@ -93,9 +93,18 @@ pub const SELECTION_LOCKED: &str = "OPTICAL_SELECTION_LOCKED";
 /// A selection names no title, a title twice, more titles or episodes than
 /// one import places, or a title the disc does not have.
 pub const SELECTION_INVALID: &str = "OPTICAL_SELECTION_INVALID";
-/// A disc title chosen for a series' episodes; only films are placed from
-/// a read disc.
-pub const EPISODES_UNSUPPORTED: &str = "OPTICAL_EPISODES_UNSUPPORTED";
+/// A chosen title of a series disc names no episode.
+pub const EPISODES_REQUIRED: &str = "OPTICAL_EPISODES_REQUIRED";
+/// An episode is assigned to two chosen titles of the disc.
+pub const EPISODE_CHOSEN_TWICE: &str = "OPTICAL_EPISODE_CHOSEN_TWICE";
+/// An assigned episode is not one of the library title's.
+pub const EPISODE_NOT_IN_TITLE: &str = "OPTICAL_EPISODE_NOT_IN_TITLE";
+/// One chosen title's episodes are in different seasons.
+pub const EPISODE_SEASONS_MIXED: &str = "OPTICAL_EPISODE_SEASONS_MIXED";
+/// A chosen title plays two or more other chosen titles one after another.
+pub const TITLE_PLAY_ALL: &str = "OPTICAL_TITLE_PLAY_ALL";
+/// Two chosen titles play the same clips.
+pub const TITLE_DUPLICATE: &str = "OPTICAL_TITLE_DUPLICATE";
 /// The title, or every title, has not ended without a file: nothing to try
 /// again.
 pub const TITLE_NOT_RETRYABLE: &str = "OPTICAL_TITLE_NOT_RETRYABLE";
@@ -108,6 +117,8 @@ pub const READER_UNSUITED: &str = "OPTICAL_READER_UNSUITED";
 
 /// The fact naming the disc titles a code is about.
 pub const TITLE_IDS_FACT: &str = "titleIds";
+/// The fact naming the episodes a code is about.
+pub const EPISODE_IDS_FACT: &str = "episodeIds";
 
 pub const ALL: &[&str] = &[
     DISABLED,
@@ -149,7 +160,12 @@ pub const ALL: &[&str] = &[
     KEY_FILE_NAME_INVALID,
     SELECTION_LOCKED,
     SELECTION_INVALID,
-    EPISODES_UNSUPPORTED,
+    EPISODES_REQUIRED,
+    EPISODE_CHOSEN_TWICE,
+    EPISODE_NOT_IN_TITLE,
+    EPISODE_SEASONS_MIXED,
+    TITLE_PLAY_ALL,
+    TITLE_DUPLICATE,
     TITLE_NOT_RETRYABLE,
     NO_TRANSCODE_POLICY,
     READER_UNSUITED,
