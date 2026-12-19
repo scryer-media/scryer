@@ -3033,6 +3033,58 @@ async fn jobs_whose_sources_scryer_moved_together_follow_in_one_write() {
     }
 }
 
+/// A job joining its pieces follows a move of its source even when no other
+/// job is open, so it places from the new path.
+#[tokio::test]
+async fn a_joining_job_alone_follows_its_moved_source() {
+    let mut w = source_watch().await;
+    w.f.app.services.config.transcode_assembler =
+        Arc::new(crate::transcoding::jobs::UnavailableTranscodeAssembler);
+    let mut failed = w.f.job(&w.running.id).await;
+    failed.state = TranscodeJobState::Failed;
+    failed.worker_id = None;
+    w.f.jobs.inner.update(&failed, None).await.expect("stored");
+    let mut assembling = w.f.job(&w.kept.id).await;
+    assembling.state = TranscodeJobState::Assembling;
+    assembling.output_path = Some("/synthetic-scratch/joined.mkv".to_string());
+    w.f.jobs
+        .inner
+        .update(&assembling, None)
+        .await
+        .expect("stored");
+    w.f.jobs
+        .inner
+        .mark_clean_stops(std::slice::from_ref(&w.kept.id))
+        .await
+        .expect("marked");
+    w.f.app = restarted(&w.f);
+    w.f.app
+        .transcode_dispatch_pass()
+        .await
+        .expect("dispatch pass");
+    assert_eq!(
+        w.f.job(&w.kept.id).await.state,
+        TranscodeJobState::Assembling
+    );
+
+    let file = stored_file(&w.f, "file-c").await;
+    let to = "/synthetic-library/moved/file-c renamed.mkv";
+    move_stored_file(&w.f, "file-c", to).await;
+    w.watch(vec![crate::library_rename::media_file_renamed_payload(
+        &synthetic_title(),
+        &[
+            crate::activity::NotificationMediaUpdate::deleted(file.file_path.clone()),
+            crate::activity::NotificationMediaUpdate::created(to),
+        ],
+        Vec::new(),
+    )])
+    .await;
+
+    let joined = w.f.job(&w.kept.id).await;
+    assert_eq!(joined.state, TranscodeJobState::Assembling);
+    assert_eq!(joined.source_path, to);
+}
+
 #[tokio::test]
 async fn a_rename_onto_a_path_ends_no_job_reading_that_path() {
     let w = source_watch().await;
