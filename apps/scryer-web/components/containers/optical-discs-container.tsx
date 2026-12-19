@@ -4,9 +4,9 @@ import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { Button } from "@/components/ui/button";
 import {
-  STATUS_TONE_CLASS,
-  TranscodeSectionCard,
-} from "@/components/views/settings/transcoding/transcode-section-card";
+  OpticalDriveRow,
+  OpticalWorkerGroup,
+} from "@/components/views/optical/optical-drive-row";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
@@ -16,14 +16,10 @@ import {
 } from "@/lib/graphql/optical";
 import { transcodeWorkersChangedSubscription } from "@/lib/graphql/transcoding";
 import { useRefreshOnChange } from "@/lib/hooks/use-refresh-on-change";
-import { cn } from "@/lib/utils";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   groupOpticalDrivesByWorker,
-  OPTICAL_DISC_FORMAT_KEYS,
-  OPTICAL_DRIVE_STATE_KEYS,
   opticalDriveCanInspect,
-  opticalDriveTone,
 } from "@/lib/utils/optical-drives";
 import { opticalErrorMessage } from "@/lib/utils/optical-error-message";
 
@@ -121,48 +117,22 @@ export function OpticalDiscsContainer() {
       {groups.map((group, groupIndex) => {
         const groupId = selectorId("optical-worker", String(groupIndex));
         return (
-          <TranscodeSectionCard
+          <OpticalWorkerGroup
             key={group.workerId}
             id={groupId}
-            title={group.workerName}
+            workerName={group.workerName}
           >
-            <ul className="divide-y divide-[var(--scry-border3)]">
-              {group.drives.map((drive, driveIndex) => {
-                const rowId = selectorId(groupId, "drive", String(driveIndex));
-                const tone = opticalDriveTone(drive.state);
-                const formats = drive.formats
-                  .filter((format) => format !== "UNKNOWN")
-                  .map((format) => t(OPTICAL_DISC_FORMAT_KEYS[format]))
-                  .join(", ");
-                const busy = inspecting === drive.id;
-                return (
-                  <li
-                    key={drive.id}
-                    id={rowId}
-                    data-state={drive.state}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="font-medium text-[var(--scry-ink2)]">
-                        {drive.label ??
-                          t("optical.driveNumber", {
-                            number: driveIndex + 1,
-                          })}
-                      </div>
-                      <div className="flex flex-wrap gap-x-2 text-xs">
-                        <span
-                          className={cn(tone ? STATUS_TONE_CLASS[tone] : null)}
-                        >
-                          {t(OPTICAL_DRIVE_STATE_KEYS[drive.state])}
-                        </span>
-                        {formats ? (
-                          <span className="text-muted-foreground">
-                            {formats}
-                          </span>
-                        ) : null}
-                      </div>
-                    </div>
-                    {opticalDriveCanInspect(drive) ? (
+            {group.drives.map((drive, driveIndex) => {
+              const rowId = selectorId(groupId, "drive", String(driveIndex));
+              const busy = inspecting === drive.id;
+              return (
+                <OpticalDriveRow
+                  key={drive.id}
+                  id={rowId}
+                  drive={drive}
+                  index={driveIndex}
+                  actions={
+                    opticalDriveCanInspect(drive) ? (
                       <Button
                         id={selectorId(rowId, "inspect")}
                         type="button"
@@ -174,12 +144,12 @@ export function OpticalDiscsContainer() {
                         {busy ? <LoadingMark className="h-3.5 w-3.5" /> : null}
                         {busy ? t("optical.inspecting") : t("optical.inspect")}
                       </Button>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          </TranscodeSectionCard>
+                    ) : null
+                  }
+                />
+              );
+            })}
+          </OpticalWorkerGroup>
         );
       })}
     </div>
