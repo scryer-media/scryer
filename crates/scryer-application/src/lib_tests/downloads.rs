@@ -33765,6 +33765,101 @@ async fn a_read_series_disc_places_each_title_as_its_assigned_episodes() {
     );
 }
 
+/// A disc title placed onto an episode that already has its file replaces
+/// that file as an operator's manual import of the same file does: the old
+/// file goes to the recycle bin once the new one is in place, the new one
+/// takes its place as the episode's file, and a neighbouring file the
+/// operator keeps in the same folder is not touched.
+#[cfg(all(unix, feature = "runtime-media-analysis"))]
+#[tokio::test]
+async fn a_series_disc_title_replaces_an_episodes_file_as_a_manual_import_does() {
+    use scryer_domain::DiscImportTitleState;
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    let (fixture, _submissions) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        series_root_at_library_dir: true,
+        media_files: media_files.clone(),
+        ..Default::default()
+    })
+    .await;
+    let episode = vec![fixture.episode.id.clone()];
+    let scratch = tempfile::tempdir().expect("scratch");
+    let placed = |import: &'static str, bytes: &'static [u8]| {
+        let fixture = &fixture;
+        let scratch = scratch.path().to_path_buf();
+        let episode = episode.clone();
+        async move {
+            let optical = format!("optical-{import}");
+            let import = format!("import-{import}");
+            seed_optical_series_import(fixture, &optical, &import, &[("00801", &episode)]).await;
+            let placed = place_optical_title(
+                &fixture.app,
+                &import,
+                &fixture.title.id,
+                &scratch,
+                "00801",
+                bytes,
+            )
+            .await
+            .expect("placed");
+            assert!(
+                matches!(
+                    placed,
+                    crate::import_workflow::disc_import::DiscImportPlacement::Placed { .. }
+                ),
+                "{import}: {placed:?}"
+            );
+            assert_eq!(
+                optical_title_states(fixture, &import).await,
+                [("00801".to_string(), DiscImportTitleState::Placed)]
+            );
+        }
+    };
+    let on_episode = || async {
+        media_files
+            .store
+            .lock()
+            .await
+            .iter()
+            .filter(|file| file.episode_id.as_deref() == Some(fixture.episode.id.as_str()))
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+
+    placed("first", b"synthetic first disc").await;
+    let [old] = &on_episode().await[..] else {
+        panic!("one file")
+    };
+    assert!(old.role.is_primary());
+    let old_path = PathBuf::from(&old.file_path);
+    let neighbour = old_path.with_file_name("Kept By The Operator.mkv");
+    std::fs::write(&neighbour, b"the operator's own file").unwrap();
+
+    placed("second", b"synthetic second disc").await;
+    let files = on_episode().await;
+    let [new] = &files[..] else {
+        panic!("{files:#?}")
+    };
+    assert_ne!(new.id, old.id, "the episode's file is the new one");
+    assert!(new.role.is_primary(), "it takes the replaced file's role");
+    assert_eq!(
+        std::fs::read(&new.file_path).unwrap(),
+        b"synthetic second disc"
+    );
+
+    // The old file is in the recycle bin, whole; nothing else is.
+    let bin = recycle_bin_beside(Path::new(&new.file_path)).expect("a recycle bin");
+    let recycled: Vec<Vec<u8>> = std::fs::read_dir(&bin)
+        .expect("read bin")
+        .map(|entry| entry.expect("bin entry").path())
+        .filter_map(|entry| std::fs::read(entry.join(old_path.file_name().unwrap())).ok())
+        .collect();
+    assert_eq!(recycled, [b"synthetic first disc".to_vec()]);
+    assert_eq!(
+        std::fs::read(&neighbour).unwrap(),
+        b"the operator's own file"
+    );
+}
+
 /// Holds a copy at its copying point until the import is cancelled, as a
 /// long copy into the library would run. Says whether `folder` was still
 /// there when the copy stopped.
