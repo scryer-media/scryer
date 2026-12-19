@@ -25,5 +25,5 @@ tokio-util = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }
+metrics-util = { version = "0.21", default-features = false, features = ["debugging"] }
 wiremock = { workspace = true }
