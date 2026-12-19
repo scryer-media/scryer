@@ -43,10 +43,10 @@ scryer-matroska-join = { path = "../scryer-matroska-join" }
 scryer-plugin-sdk = { path = "../scryer-plugin-sdk" }
 # The worker link's reader of ffmpeg's listings, shared with the SSH hosts'
 # capability probe.
-scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "553fd476f67befee6ec69bac69a9c0c0fefab3b6" }
-scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "553fd476f67befee6ec69bac69a9c0c0fefab3b6" }
-scryer-transcode-menu = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "553fd476f67befee6ec69bac69a9c0c0fefab3b6", optional = true }
-scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "553fd476f67befee6ec69bac69a9c0c0fefab3b6" }
+scryer-transcode-command = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "cd4c2edaf0b0f3124dfe8367aa9276ef4c383432" }
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "cd4c2edaf0b0f3124dfe8367aa9276ef4c383432" }
+scryer-transcode-menu = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "cd4c2edaf0b0f3124dfe8367aa9276ef4c383432", optional = true }
+scryer-transcode-run = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "cd4c2edaf0b0f3124dfe8367aa9276ef4c383432" }
 scryer-release-parser = { path = "../scryer-release-parser" }
 scryer-rules = { path = "../scryer-rules" }
 mediaprobe = { workspace = true, optional = true }
