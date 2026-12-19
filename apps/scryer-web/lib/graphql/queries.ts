@@ -4101,8 +4101,8 @@ export const titleSubtitleLanguageProfileQuery = `query TitleSubtitleLanguagePro
 }`;
 
 /** One page of the Wanted subtitles list. */
-export const subtitleMissingFilesQuery = `query SubtitleMissingFiles($facets: [MediaFacetValue!], $libraryIds: [ID!], $after: String, $limit: Int!, $withTotal: Boolean!) {
-  subtitleMissingFiles(facets: $facets, libraryIds: $libraryIds, after: $after, limit: $limit) {
+export const subtitleMissingFilesQuery = `query SubtitleMissingFiles($facets: [MediaFacetValue!], $libraryIds: [ID!], $ocrState: SubtitleMissingOcrFilterValue!, $after: String, $limit: Int!, $withTotal: Boolean!) {
+  subtitleMissingFiles(facets: $facets, libraryIds: $libraryIds, ocrState: $ocrState, after: $after, limit: $limit) {
     items {
       mediaFileId
       titleId

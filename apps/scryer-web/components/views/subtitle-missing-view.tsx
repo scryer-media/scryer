@@ -33,7 +33,10 @@ import { startSubtitleMissingSearchMutation } from "@/lib/graphql/mutations";
 import { subtitleMissingFilesQuery } from "@/lib/graphql/queries";
 import { PUBLIC_ERROR_REASON_KEYS } from "@/lib/graphql/public-error-reason-keys";
 import type { Facet, LibraryRecord } from "@/lib/types";
-import type { SubtitleOcrState } from "@/lib/types/subtitles";
+import type {
+  SubtitleMissingOcrFilter,
+  SubtitleOcrState,
+} from "@/lib/types/subtitles";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { normalizeJobRun } from "@/lib/utils/job-runs";
 import { TABLE_FRAME_CLASS } from "@/lib/utils/panel-styles";
@@ -69,6 +72,17 @@ const OCR_STATE_KEYS: Readonly<Record<SubtitleOcrState, string>> = {
   BACKLOG: "subtitleMissing.ocrBacklog",
   FAILED: "subtitleMissing.ocrFailed",
 };
+
+const OCR_FILTERS: readonly {
+  value: SubtitleMissingOcrFilter;
+  labelKey: string;
+}[] = [
+  { value: "ANY", labelKey: "subtitleMissing.ocrAll" },
+  { value: "IMMEDIATE", labelKey: OCR_STATE_KEYS.IMMEDIATE },
+  { value: "BACKLOG", labelKey: OCR_STATE_KEYS.BACKLOG },
+  { value: "FAILED", labelKey: OCR_STATE_KEYS.FAILED },
+  { value: "NONE", labelKey: "subtitleMissing.ocrNone" },
+];
 
 type SubtitleMissingPage = {
   items: SubtitleMissingFile[];
@@ -121,6 +135,8 @@ export function SubtitleMissingView({
   const [selectedLibraryIds, setSelectedLibraryIds] = React.useState<string[]>(
     [],
   );
+  const [ocrFilter, setOcrFilter] =
+    React.useState<SubtitleMissingOcrFilter>("ANY");
   const [items, setItems] = React.useState<SubtitleMissingFile[]>([]);
   const [nextCursor, setNextCursor] = React.useState<string | null>(null);
   const [total, setTotal] = React.useState<number | null>(null);
@@ -144,7 +160,7 @@ export function SubtitleMissingView({
     () => (facetFilter ? [facetFilter] : visible.ids),
     [facetFilter, visible.ids],
   );
-  const filterKey = `${facets.join(",")}|${selectedLibraryIds.join(",")}`;
+  const filterKey = `${facets.join(",")}|${selectedLibraryIds.join(",")}|${ocrFilter}`;
   // Each load takes a number; only the latest load's answer is shown, so a
   // page asked for under an earlier filter never joins the current list.
   const latestLoad = React.useRef(0);
@@ -167,6 +183,7 @@ export function SubtitleMissingView({
             {
               facets,
               libraryIds: selectedLibraryIds.length ? selectedLibraryIds : null,
+              ocrState: ocrFilter,
               after,
               limit: PAGE_SIZE,
               // The count is read once per filter, not per page.
@@ -191,7 +208,7 @@ export function SubtitleMissingView({
         if (load === latestLoad.current) setLoading(false);
       }
     },
-    // filterKey stands for facets and selectedLibraryIds.
+    // filterKey stands for facets, selectedLibraryIds and ocrFilter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [client, filterKey, setStatus, t],
   );
@@ -226,6 +243,7 @@ export function SubtitleMissingView({
             mediaFileIds,
             facets,
             libraryIds: selectedLibraryIds,
+            ocrState: ocrFilter,
           },
         })
         .toPromise();
@@ -290,6 +308,26 @@ export function SubtitleMissingView({
                   {t("dashboard.metricAnime")}
                 </SelectItem>
               </FacetGate>
+            </SelectContent>
+          </Select>
+          <Select
+            value={ocrFilter}
+            onValueChange={(value) =>
+              setOcrFilter(value as SubtitleMissingOcrFilter)
+            }
+          >
+            <SelectTrigger
+              aria-label={t("subtitleMissing.ocrFilter")}
+              className="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[170px]"
+            >
+              <SelectValue placeholder={t("subtitleMissing.ocrFilter")} />
+            </SelectTrigger>
+            <SelectContent>
+              {OCR_FILTERS.map((filter) => (
+                <SelectItem key={filter.value} value={filter.value}>
+                  {t(filter.labelKey)}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
@@ -427,8 +465,7 @@ export function SubtitleMissingView({
                         {item.ocrState === "IMMEDIATE" ||
                         item.ocrState === "BACKLOG" ? null : (
                           <div>
-                            {item.state === "NOTHING_FOUND" &&
-                            item.nextSearchAt
+                            {item.state === "NOTHING_FOUND" && item.nextSearchAt
                               ? t("subtitleMissing.stateNothingFound", {
                                   time: formatUiDateTime(
                                     item.nextSearchAt,

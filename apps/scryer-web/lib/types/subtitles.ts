@@ -66,6 +66,9 @@ export type SubtitleOcrGenerator = {
 
 export type SubtitleOcrState = "IMMEDIATE" | "BACKLOG" | "FAILED";
 
+/** Which files the Wanted subtitles list keeps by their OCR state. */
+export type SubtitleMissingOcrFilter = "ANY" | SubtitleOcrState | "NONE";
+
 export type SubtitleResyncPreview = {
   externalSubtitleId: string;
   aligned: boolean;
