@@ -16,24 +16,64 @@ pub(crate) fn lock(
     set.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// The optical import changes one subscriber may see, from its permissions
+/// as they stood when it subscribed: a change in a library where it may
+/// resolve imports, and a change with no library yet when the import is
+/// its own or it is an administrator.
+#[derive(Clone, Debug)]
+pub struct OpticalImportChangeFilter {
+    viewer: super::OpticalImportViewer,
+    library_ids: HashSet<String>,
+}
+
+impl OpticalImportChangeFilter {
+    /// Whether the subscriber may see `change`.
+    pub fn passes(&self, change: &super::OpticalImportChanged) -> bool {
+        match change.library_id.as_deref() {
+            Some(library_id) => self.library_ids.contains(library_id),
+            None => self.viewer.may_see_unplaced(&change.created_by),
+        }
+    }
+}
+
 impl AppUseCase {
     /// Changes to optical imports, each with the library and owner that
-    /// decide who may see it, for those who may see any. A subscriber reads
-    /// its own permissions once and passes on only the changes it may see.
+    /// decide who may see it, for those who may see any, with the filter
+    /// that passes on only the changes this actor may see. The actor's
+    /// permissions are read once, here, never per change. Refused with
+    /// `LIBRARY_ACCESS_DENIED` when it may resolve imports in no library.
     pub async fn subscribe_optical_import_changes(
         &self,
         actor: &User,
-    ) -> AppResult<tokio::sync::broadcast::Receiver<super::OpticalImportChanged>> {
-        self.require_any_library_permission(
-            actor,
-            scryer_domain::LibraryPermission::ResolveImports,
-        )
-        .await?;
-        Ok(self
+    ) -> AppResult<(
+        tokio::sync::broadcast::Receiver<super::OpticalImportChanged>,
+        OpticalImportChangeFilter,
+    )> {
+        let library_ids: HashSet<String> = self
+            .authorized_library_ids(
+                actor,
+                None,
+                scryer_domain::LibraryPermission::ResolveImports,
+            )
+            .await?
+            .into_iter()
+            .collect();
+        if library_ids.is_empty() {
+            return Err(crate::AppError::unauthorized_reason(
+                crate::error_reasons::integration::LIBRARY_ACCESS_DENIED,
+                "You do not have access to this library".to_string(),
+            ));
+        }
+        let filter = OpticalImportChangeFilter {
+            viewer: self.optical_import_viewer(actor).await?,
+            library_ids,
+        };
+        let receiver = self
             .runtime
             .events
             .optical_import_changed_broadcast
-            .subscribe())
+            .subscribe();
+        Ok((receiver, filter))
     }
 
     /// Announce that the import `id` changed, with its library and owner.

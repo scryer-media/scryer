@@ -31,6 +31,13 @@ impl OpticalImportViewer {
     pub fn may_cancel(&self, row: &OpticalImport) -> bool {
         self.administrator || row.created_by == self.actor_id
     }
+
+    /// Whether the viewer may see an import that has no library yet, so no
+    /// library permission decides: its owner or an administrator, as the
+    /// reads by id and the listing decide it.
+    pub fn may_see_unplaced(&self, created_by: &str) -> bool {
+        self.administrator || created_by == self.actor_id
+    }
 }
 
 /// Which optical imports a listing returns.

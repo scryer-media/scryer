@@ -31,6 +31,7 @@ pub use access::{
     OpticalWorkerReading, OpticalWorkerView, optical_attention_facts, optical_readers_tried,
 };
 pub use keys::{OpticalKeyFileView, valid_key_file_name};
+pub use records::OpticalImportChangeFilter;
 pub use menu::{
     OpticalDiscMenu, OpticalMenuBackground, OpticalMenuButton, OpticalMenuButtonRef,
     OpticalMenuButtonState, OpticalMenuPage, OpticalMenuPicture, OpticalMenuRect,

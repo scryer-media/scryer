@@ -8970,3 +8970,69 @@ async fn an_optical_import_with_no_library_is_read_and_listed_to_its_owner_or_an
         ["admins-own", "members-own", "placed"]
     );
 }
+
+#[tokio::test]
+async fn an_optical_import_subscriber_sees_only_the_changes_its_permissions_allow() {
+    use crate::optical::OpticalImportChanged;
+    let f = fixture();
+    let movies = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let series = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    let mut member = test_user_with_app_permissions("member", AppPermissionMask::NONE);
+    member.authorization.libraries = [(
+        movies.clone(),
+        scryer_domain::LibraryPermissionMask::RESOLVE_IMPORTS.normalized_for_storage(),
+    )]
+    .into_iter()
+    .collect();
+    let change = |id: &str, library_id: Option<&str>, created_by: &str| OpticalImportChanged {
+        id: id.into(),
+        library_id: library_id.map(Into::into),
+        created_by: created_by.into(),
+    };
+    let mut admin = test_user_with_app_permissions("root", AppPermissionMask::NONE);
+    admin.authorization = scryer_domain::UserAuthorization::full_admin();
+    admin.authorization.loaded = true;
+    let changes = [
+        change("in-movies", Some(&movies), &admin.id),
+        change("in-series", Some(&series), &member.id),
+        change("members-own", None, &member.id),
+        change("admins-own", None, &admin.id),
+    ];
+
+    let (_, member_filter) = f
+        .app
+        .subscribe_optical_import_changes(&member)
+        .await
+        .expect("the member resolves imports in movies");
+    let (_, admin_filter) = f
+        .app
+        .subscribe_optical_import_changes(&admin)
+        .await
+        .expect("an administrator subscribes");
+    let seen = |filter: &crate::optical::OpticalImportChangeFilter| -> Vec<&str> {
+        changes
+            .iter()
+            .filter(|c| filter.passes(c))
+            .map(|c| c.id.as_str())
+            .collect()
+    };
+    assert_eq!(
+        seen(&member_filter),
+        ["in-movies", "members-own"],
+        "a library change by its library, an unplaced one only when it is the member's own"
+    );
+    assert_eq!(
+        seen(&admin_filter),
+        ["in-movies", "in-series", "members-own", "admins-own"],
+        "an administrator sees every library and every unplaced import"
+    );
+
+    let outsider = test_user_with_app_permissions("outsider", AppPermissionMask::NONE);
+    assert!(
+        f.app
+            .subscribe_optical_import_changes(&outsider)
+            .await
+            .is_err(),
+        "no library to resolve imports in: no subscription"
+    );
+}
