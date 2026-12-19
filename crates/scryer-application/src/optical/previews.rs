@@ -845,6 +845,7 @@ fn source_of(dvd: bool) -> command::Source {
         },
         seek_cs: 0,
         probe: None,
+        video_codec: None,
     }
 }
 

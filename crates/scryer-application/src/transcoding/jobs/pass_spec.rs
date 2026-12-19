@@ -44,6 +44,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                 duration_us: MPEGTS_PROBE_US,
                 bytes: MPEGTS_PROBE_BYTES,
             }),
+            video_codec: None,
         }),
         video: pass.video.as_ref().map(|video| match &video.expert {
             Some(arguments) => expert_video(pass, video.encoder, video.stream, arguments),
@@ -270,6 +271,7 @@ fn remux_spec(
                 duration_us: MPEGTS_PROBE_US,
                 bytes: MPEGTS_PROBE_BYTES,
             }),
+            video_codec: None,
         }),
         video: None,
         tracks: tracks.iter().map(|track| remux_track(*track)).collect(),
