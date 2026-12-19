@@ -29,7 +29,7 @@ const MPEGTS_PROBE_BYTES: u64 = 256 << 20;
 /// a remux of one play item's streams.
 pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
     if let Some(side) = &pass.remux {
-        return remux_spec(&side.tracks, pass.threads);
+        return remux_spec(pass.source_format, &side.tracks, pass.threads);
     }
     command::PassSpec {
         kind: command::PassKind::Transcode,
@@ -255,12 +255,16 @@ fn expert_video(
 }
 
 /// A copy pass of `tracks`, read from an MPEG-TS byte range.
-fn remux_spec(tracks: &[RemuxTrack], threads: Option<u16>) -> command::PassSpec {
+fn remux_spec(
+    format: PlannedSourceFormat,
+    tracks: &[RemuxTrack],
+    threads: Option<u16>,
+) -> command::PassSpec {
     command::PassSpec {
         kind: command::PassKind::Remux,
         threads,
         source: Some(command::Source {
-            format: command::SourceFormat::Mpegts,
+            format: source_format(format),
             seek_cs: 0,
             probe: Some(command::Probe {
                 duration_us: MPEGTS_PROBE_US,
@@ -285,7 +289,7 @@ fn remux_spec(tracks: &[RemuxTrack], threads: Option<u16>) -> command::PassSpec 
 /// track gives two, the TrueHD and then the AC-3 core its packet id also
 /// carries; every other track gives one.
 pub fn remux_track_outputs(tracks: &[RemuxTrack]) -> Vec<std::ops::Range<u32>> {
-    remux_spec(tracks, None).track_outputs()
+    remux_spec(PlannedSourceFormat::Mpegts, tracks, None).track_outputs()
 }
 
 /// A copy pass's stream, named by its packet id.
@@ -761,6 +765,7 @@ pub(crate) mod tests {
             clip_path: "BDMV/STREAM/00001.m2ts".into(),
             offset: 0,
             length: 192 * 100,
+            continued: Vec::new(),
             in_45k: 0,
             out_45k: 45_000,
             connection: 1,

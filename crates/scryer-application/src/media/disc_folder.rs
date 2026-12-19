@@ -160,36 +160,40 @@ pub(crate) fn probe_blocking(
     mediaprobe::probe_disc_folder(&mut folder, selection, &mediaprobe::ProbeOptions::new())
 }
 
-/// A disc's `BDMV/STREAM` folder as it is spelled on disk, and its files.
+/// The folder that holds a disc's stream files as it is spelled on disk,
+/// and its files: a Blu-ray's `BDMV/STREAM`, a DVD's `VIDEO_TS`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct StreamFolder {
     /// The folder, relative to the disc folder, with the names' own case
-    /// (`BDMV/STREAM`).
+    /// (`BDMV/STREAM`, `VIDEO_TS`).
     pub(crate) dir: String,
     /// The name and size of every file directly in it.
     pub(crate) files: Vec<(String, u64)>,
 }
 
-/// The disc's `BDMV/STREAM` folder, whatever the letter case of the two
-/// folder names. Blocking; three directory listings. `None` when the folder
-/// has no such directory.
+/// The disc's `BDMV/STREAM` folder or, with no `BDMV`, its `VIDEO_TS`
+/// folder, whatever the letter case of the folder names. Blocking; at most
+/// three directory listings. `None` when the folder has neither.
 pub(crate) fn stream_folder_blocking(root: &Path) -> io::Result<Option<StreamFolder>> {
     use mediaprobe::DiscFolder as _;
     let mut folder = DiscFolderOnDisk::new(Disk::process(), root.to_path_buf());
-    let mut dir = String::new();
-    for wanted in ["BDMV", "STREAM"] {
-        let found = folder
-            .list(&dir)?
-            .into_iter()
-            .find(|entry| entry.len.is_none() && entry.name.eq_ignore_ascii_case(wanted));
-        let Some(found) = found else {
+    let top = folder.list("")?;
+    let directory = |entries: &[mediaprobe::DiscFolderEntry], wanted: &str| {
+        entries
+            .iter()
+            .find(|entry| entry.len.is_none() && entry.name.eq_ignore_ascii_case(wanted))
+            .map(|entry| entry.name.clone())
+    };
+    let dir = if let Some(bdmv) = directory(&top, "BDMV") {
+        let Some(stream) = directory(&folder.list(&bdmv)?, "STREAM") else {
             return Ok(None);
         };
-        if !dir.is_empty() {
-            dir.push('/');
-        }
-        dir.push_str(&found.name);
-    }
+        format!("{bdmv}/{stream}")
+    } else if let Some(video_ts) = directory(&top, "VIDEO_TS") {
+        video_ts
+    } else {
+        return Ok(None);
+    };
     let files = folder
         .list(&dir)?
         .into_iter()
@@ -284,6 +288,23 @@ mod tests {
         assert_eq!(
             files,
             [("00001.M2TS".to_owned(), 3), ("00002.m2ts".to_owned(), 5)]
+        );
+
+        let dvd = tempfile::tempdir().expect("temp dir");
+        write(dvd.path(), "video_ts/VTS_01_1.VOB", b"1234");
+        write(dvd.path(), "video_ts/VIDEO_TS.IFO", b"12");
+        let folder = stream_folder_blocking(dvd.path())
+            .expect("list")
+            .expect("a stream folder");
+        assert_eq!(folder.dir, "video_ts");
+        let mut files = folder.files;
+        files.sort();
+        assert_eq!(
+            files,
+            [
+                ("VIDEO_TS.IFO".to_owned(), 2),
+                ("VTS_01_1.VOB".to_owned(), 4)
+            ]
         );
 
         let empty = tempfile::tempdir().expect("temp dir");

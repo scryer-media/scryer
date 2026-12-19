@@ -1261,7 +1261,8 @@ impl StreamDemands {
             .iter()
             .any(|track| matches!(track, PlannedTrack::Opus { added: true, .. }));
         Self {
-            probe: source_format == PlannedSourceFormat::Mpegts,
+            // A copy always tells ffmpeg how far to look for its streams.
+            probe: source_format == PlannedSourceFormat::Mpegts || remux.is_some(),
             attachments,
             // A copy names every stream it takes by its packet id.
             stream_ids: !stream_ids.is_empty() || remux.is_some(),
@@ -3502,10 +3503,11 @@ fn resolve_with(
 }
 
 /// A disc job's copy pass for one play item: its streams by packet id,
-/// read from the item's byte range of its clip.
+/// read from the item's byte ranges, as the plan's source format (MPEG-TS
+/// for a Blu-ray, an MPEG program stream for a DVD).
 pub fn remux_pass(plan: &TranscodePlan, item: &super::disc::DiscItem) -> TranscodePass {
     TranscodePass {
-        source_format: PlannedSourceFormat::Mpegts,
+        source_format: plan.source_format,
         video: None,
         tracks: Vec::new(),
         attachments: false,
@@ -3539,7 +3541,12 @@ pub fn compose_disc(
     });
     Ok(TranscodePlan {
         profile: crate::transcoding::record::ProfileSnapshot::of(profile),
-        source_format: PlannedSourceFormat::Mpegts,
+        // A DVD title's video object files are an MPEG program stream.
+        source_format: if disc.dvd.is_some() {
+            PlannedSourceFormat::Mpeg
+        } else {
+            PlannedSourceFormat::Mpegts
+        },
         video: None,
         tracks: Vec::new(),
         attachments: 0,
@@ -4160,6 +4167,7 @@ mod tests {
             clip_path: "BDMV/STREAM/00001.m2ts".into(),
             offset: 0,
             length: 6144,
+            continued: Vec::new(),
             in_45k,
             out_45k,
             connection: 1,
@@ -4183,6 +4191,7 @@ mod tests {
             clip_records: Default::default(),
             appended: 0,
             dolby_vision_layer: None,
+            dvd: None,
         };
         let profile = profile(
             intermediate_video(),
@@ -4204,6 +4213,25 @@ mod tests {
             ..WorkerCheckIn::default()
         };
         assert!(pass.read_by(&knows_all));
+
+        // A DVD title's copy reads its video objects as a program stream,
+        // and still tells ffmpeg how far to look for its streams.
+        let mut dvd = disc.clone();
+        dvd.dvd = Some(super::super::disc::DvdPicture {
+            width: 720,
+            height: 480,
+            palette: vec![0; 16],
+        });
+        let plan = compose_disc(&profile, &dvd).unwrap();
+        assert_eq!(plan.source_format, PlannedSourceFormat::Mpeg);
+        let pass = remux_pass(&plan, &dvd.items[0]);
+        assert_eq!(pass.source_format, PlannedSourceFormat::Mpeg);
+        assert!(pass.fields_used().contains(&fields::PROBE));
+        let spec = super::super::pass_spec::pass_spec(&pass);
+        assert_eq!(
+            spec.source.map(|source| source.format),
+            Some(scryer_transcode_command::SourceFormat::Mpeg)
+        );
     }
 
     fn check_in_offering(encoders: &[&str], hardware: &[&str]) -> WorkerCheckIn {

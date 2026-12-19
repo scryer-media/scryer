@@ -1,9 +1,11 @@
-//! Decides whether a Blu-ray disc says, on its own, which title is the film
-//! and which streams it has. Anything short of that is a hold for review.
+//! Decides whether a Blu-ray or DVD disc says, on its own, which title is
+//! the film and which streams it has. Anything short of that is a hold for
+//! review.
 //!
 //! The rules read only what the disc reader reported; nothing here touches
 //! the disk.
 
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use scryer_media_types::{
@@ -27,6 +29,16 @@ const LOOKUP_DURATION_SLACK_SECONDS: f64 = 1.0;
 /// Blu-ray coding types the remux carries over.
 const AUDIO_CODING_TYPES: [u8; 7] = [0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86];
 const PRESENTATION_GRAPHICS: u8 = 0x90;
+
+/// Whether the disc reader read the disc as a DVD.
+pub(crate) fn is_dvd(disc: &DiscMetadata) -> bool {
+    disc.disc_type == "dvd"
+}
+
+/// Whether the disc is one whose titles can be copied.
+fn copyable_format(disc: &DiscMetadata) -> bool {
+    matches!(disc.disc_type.as_str(), "bluray" | "uhd_bluray") || is_dvd(disc)
+}
 
 /// What a disc lookup says the film is.
 ///
@@ -95,13 +107,15 @@ pub(crate) fn decide(
     disc: &DiscMetadata,
     evidence: &DiscEvidence<'_>,
 ) -> Result<DiscChoice, DiscHold> {
-    if !matches!(disc.disc_type.as_str(), "bluray" | "uhd_bluray") {
+    if !copyable_format(disc) {
         return Err(DiscHold::new(reason::DISC_FORMAT_UNSUPPORTED)
             .fact(reason::DISC_FORMAT_FACT, json!(disc.disc_type)));
     }
-    let Some(index) = &disc.index else {
+    // A DVD has no Blu-ray index; its titles are the video manager's.
+    let index = disc.index.as_ref();
+    if index.is_none() && !is_dvd(disc) {
         return Err(DiscHold::new(reason::DISC_NAVIGATION_INCOMPLETE));
-    };
+    }
     // A playlist that could not be read has no length, so it cannot be ruled
     // out as the film.
     if let Some(title) = disc
@@ -187,23 +201,33 @@ pub(crate) fn decide(
     let (film, by) = match looked_up {
         Some(title) => (title, ClearBy::Lookup),
         None => {
-            let java = index
-                .first_play
-                .iter()
-                .chain(&index.titles)
-                .any(|entry| entry.java_object.is_some());
+            let java = index.is_some_and(|index| {
+                index
+                    .first_play
+                    .iter()
+                    .chain(&index.titles)
+                    .any(|entry| entry.java_object.is_some())
+            });
             if java {
                 return Err(DiscHold::new(reason::DISC_BDJ_UNRESOLVED));
             }
             let film = films[0];
-            // The disc starts the film through any of its offers.
-            let playlists = started_playlists(disc, index);
-            let started = offers[0].iter().any(|(title, _)| {
-                title
-                    .id
-                    .parse()
-                    .is_ok_and(|playlist: u32| playlists.contains(&playlist))
-            });
+            // A Blu-ray starts the film through any of its offers. A DVD's
+            // titles are each reachable from its menus; the commands that
+            // pick one are not followed, so its film must stand out by
+            // length alone.
+            let started = match index {
+                Some(index) => {
+                    let playlists = started_playlists(disc, index);
+                    offers[0].iter().any(|(title, _)| {
+                        title
+                            .id
+                            .parse()
+                            .is_ok_and(|playlist: u32| playlists.contains(&playlist))
+                    })
+                }
+                None => true,
+            };
             // A long title left out for a still or a play item mediaprobe
             // cannot read may still be the film, so it competes here as any
             // other title does. One that repeats a clip is a loop, not a film.
@@ -235,7 +259,7 @@ pub(crate) fn decide(
             .fact(reason::DISC_ANGLE_COUNT_FACT, json!(film.angle_count)));
     }
 
-    let table = streams(disc, film)?;
+    let table = title_streams(disc, film)?;
     Ok(DiscChoice {
         title_id: film.id.clone(),
         by,
@@ -257,7 +281,7 @@ pub(crate) fn film_title(
     let Some(picked) = picked else {
         return decide(disc, evidence);
     };
-    if !matches!(disc.disc_type.as_str(), "bluray" | "uhd_bluray") {
+    if !copyable_format(disc) {
         return Err(DiscHold::new(reason::DISC_FORMAT_UNSUPPORTED)
             .fact(reason::DISC_FORMAT_FACT, json!(disc.disc_type)));
     }
@@ -283,7 +307,7 @@ pub(crate) fn film_title(
         return Err(DiscHold::new(reason::DISC_MULTI_ANGLE)
             .fact(reason::DISC_ANGLE_COUNT_FACT, json!(film.angle_count)));
     }
-    let table = streams(disc, film)?;
+    let table = title_streams(disc, film)?;
     Ok(DiscChoice {
         title_id: film.id.clone(),
         by: ClearBy::Operator,
@@ -420,6 +444,9 @@ const MAX_REMUX_ITEMS: usize = 65_536;
 /// ([`reason::DISC_STREAMS_UNCLEAR`]); a layout no source can carry is
 /// [`reason::DISC_LAYOUT_TOO_LARGE`]. A title with a Dolby Vision
 /// enhancement layer copies it too, or is held ([`dolby_vision_layer`]).
+///
+/// A DVD title is copied by [`dvd_remux`]; `stream_dir` and `clip_files`
+/// are then its `VIDEO_TS` folder as listed.
 pub(crate) fn remux(
     disc: &DiscMetadata,
     choice: &DiscChoice,
@@ -436,6 +463,9 @@ pub(crate) fn remux(
         )
         .fact(reason::DISC_TITLE_FACT, json!(choice.title_id)));
     };
+    if is_dvd(disc) {
+        return dvd_remux(film, root, stream_dir, clip_files);
+    }
     let table = streams(disc, film)?;
     if film.segments.len() > MAX_REMUX_ITEMS || film.play_items.len() != film.segments.len() {
         return Err(DiscHold::new(reason::DISC_LAYOUT_TOO_LARGE));
@@ -525,6 +555,7 @@ pub(crate) fn remux(
             clip_path: format!("{stream_dir}/{name}"),
             offset,
             length,
+            continued: Vec::new(),
             in_45k: play.in_time_45k,
             out_45k: play.out_time_45k,
             connection: play.connection_condition,
@@ -561,6 +592,7 @@ pub(crate) fn remux(
         clip_records: Default::default(),
         appended: 0,
         dolby_vision_layer,
+        dvd: None,
     })
 }
 
@@ -732,6 +764,307 @@ fn lists(table: &DiscStreamTable) -> [(&'static str, &[DiscTableStream]); 3] {
         ("audio", table.audio.as_slice()),
         ("subtitle", table.subtitles.as_slice()),
     ]
+}
+
+/// The title's streams, in the order a player numbers them: a Blu-ray
+/// title's stream list ([`streams`]), or a DVD title's ([`dvd_streams`]).
+fn title_streams<'a>(
+    disc: &DiscMetadata,
+    title: &'a DiscTitle,
+) -> Result<Cow<'a, DiscStreamTable>, DiscHold> {
+    if is_dvd(disc) {
+        dvd_streams(title).map(Cow::Owned)
+    } else {
+        streams(disc, title).map(Cow::Borrowed)
+    }
+}
+
+/// The id ffmpeg's program stream reader gives a DVD stream the disc
+/// reader names `id`: a private stream's substream (`bd80`) by its
+/// substream number, any other stream by its stream id with `0x100` added.
+fn dvd_stream_id(id: &str) -> Option<u32> {
+    let id = u32::from_str_radix(id, 16).ok()?;
+    match id {
+        0xbd00..=0xbdff => Some(id & 0xff),
+        0xc0..=0xef => Some(id | 0x100),
+        _ => None,
+    }
+}
+
+/// A DVD title's streams, from its title set's stream attributes, each
+/// named by its ffmpeg program stream id: exactly one MPEG video stream,
+/// and audio and subpictures the copy carries
+/// ([`crate::transcoding::jobs::disc::dvd_codec`]). Languages are ISO
+/// 639-2.
+fn dvd_streams(title: &DiscTitle) -> Result<DiscStreamTable, DiscHold> {
+    use crate::transcoding::jobs::disc::{DiscTrackKind, dvd_codec};
+    use scryer_media_types::StreamKind;
+    let mut table = DiscStreamTable::default();
+    let hold = |category: &'static str, position: usize| {
+        DiscHold::new(reason::DISC_STREAMS_UNCLEAR)
+            .fact(reason::DISC_PLAY_ITEM_FACT, json!(0))
+            .fact(reason::DISC_STREAM_CATEGORY_FACT, json!(category))
+            .fact(reason::DISC_STREAM_POSITION_FACT, json!(position))
+    };
+    for stream in &title.streams {
+        let (category, wanted, list) = match stream.kind {
+            StreamKind::Video => ("video", DiscTrackKind::Video, &mut table.video),
+            StreamKind::Audio => ("audio", DiscTrackKind::Audio, &mut table.audio),
+            StreamKind::Subtitle => ("subtitle", DiscTrackKind::Subtitle, &mut table.subtitles),
+        };
+        let position = list.len();
+        let id = stream.metadata.id.as_deref().and_then(dvd_stream_id);
+        let carried = id
+            .and_then(dvd_codec)
+            .is_some_and(|(kind, _, _)| kind == wanted);
+        let (Some(id), true) = (id, carried) else {
+            return Err(hold(category, position));
+        };
+        list.push(DiscTableStream {
+            pid: Some(id as u16),
+            coding_type: 0,
+            codec: stream.codec.as_ref().map(|codec| codec.as_str().to_owned()),
+            language: stream
+                .language
+                .as_deref()
+                .and_then(super::language::normalize_known_audio_language_code),
+            subpath: None,
+        });
+    }
+    if table.video.len() != 1 {
+        return Err(hold("video", table.video.len().min(1)));
+    }
+    Ok(table)
+}
+
+/// The copy of a DVD title: per run of its cells that play on from one
+/// another (the same video object, the next sectors, a seamless join and an
+/// unbroken clock), one play item that reads the run's sectors from the
+/// title set's video object files, in order, across files.
+///
+/// A cell with no presentation times, or with an end before its start, is
+/// [`reason::DISC_SEAM_UNALIGNED`]; sectors past the files' end, or a file
+/// the listing lacks, [`reason::DISC_STREAMS_UNCLEAR`]; subpictures without
+/// the title's sixteen palette colours, too.
+fn dvd_remux(
+    film: &DiscTitle,
+    root: String,
+    stream_dir: &str,
+    files: &[(String, u64)],
+) -> Result<crate::transcoding::jobs::disc::DiscRemux, DiscHold> {
+    use crate::transcoding::jobs::disc::{
+        DiscChapter, DiscItem, DiscPart, DiscRemux, DiscStage, DiscTrack, DvdPicture, RemuxTrack,
+        dvd_codec,
+    };
+    const SECTOR: u64 = 2048;
+    let table = dvd_streams(film)?;
+    if film.segments.len() > MAX_REMUX_ITEMS {
+        return Err(DiscHold::new(reason::DISC_LAYOUT_TOO_LARGE));
+    }
+    let unclear = |item: usize, category: &'static str| {
+        DiscHold::new(reason::DISC_STREAMS_UNCLEAR)
+            .fact(reason::DISC_PLAY_ITEM_FACT, json!(item))
+            .fact(reason::DISC_STREAM_CATEGORY_FACT, json!(category))
+            .fact(reason::DISC_STREAM_POSITION_FACT, json!(0))
+    };
+    let mut tracks = Vec::new();
+    let mut item_tracks = Vec::new();
+    for (_, list) in lists(&table) {
+        for stream in list {
+            let id = u32::from(stream.pid.unwrap_or_default());
+            let Some((kind, codec_id, lpcm)) = dvd_codec(id) else {
+                return Err(unclear(0, "table"));
+            };
+            tracks.push(DiscTrack {
+                kind,
+                pid: id as u16,
+                coding_type: 0,
+                codec_id: codec_id.to_owned(),
+                language: stream.language.clone(),
+            });
+            item_tracks.push(if lpcm {
+                RemuxTrack::Lpcm { stream_id: id }
+            } else {
+                RemuxTrack::Copy { stream_id: id }
+            });
+        }
+    }
+    let picture = film
+        .streams
+        .iter()
+        .find(|stream| stream.kind == scryer_media_types::StreamKind::Video)
+        .map(|video| (video.width, video.height));
+    let dvd = match picture {
+        Some((Some(width), Some(height))) if width > 0 && height > 0 => DvdPicture {
+            width: width as u32,
+            height: height as u32,
+            palette: film.subpicture_palette.clone(),
+        },
+        _ => return Err(unclear(0, "video")),
+    };
+    if !table.subtitles.is_empty() && dvd.palette.len() != 16 {
+        return Err(unclear(0, "palette"));
+    }
+
+    // The title set's video object files, in order, with where each starts
+    // in the set.
+    let mut set_files: Vec<(&str, u64, u64)> = Vec::new();
+    let mut set: Option<String> = None;
+    let mut items: Vec<DiscItem> = Vec::new();
+    let mut last: Option<scryer_media_types::DvdCell> = None;
+    let mut runs: Vec<(usize, u32, u32, u32, u32, u8)> = Vec::new();
+    // Per cell, where it starts on the title's timeline as the disc's cell
+    // playback times count it (seconds) and as the copy lays it out (45 kHz
+    // ticks), so a chapter at a cell's start lands on that cell's first
+    // frame.
+    let mut cell_starts: Vec<(f64, u64)> = Vec::with_capacity(film.segments.len());
+    let (mut listed, mut laid) = (0.0f64, 0u64);
+    for (at, segment) in film.segments.iter().enumerate() {
+        let unaligned = || {
+            DiscHold::new(reason::DISC_SEAM_UNALIGNED).fact(reason::DISC_PLAY_ITEM_FACT, json!(at))
+        };
+        let Some(cell) = segment.dvd_cell else {
+            return Err(unaligned());
+        };
+        let (Some(start), Some(end)) = (cell.start_90k, cell.end_90k) else {
+            return Err(unaligned());
+        };
+        if end <= start || cell.last_sector < cell.first_sector {
+            return Err(unaligned());
+        }
+        cell_starts.push((listed, laid));
+        listed += (segment.out_seconds - segment.in_seconds).max(0.0);
+        laid += u64::from(end / 2 - start / 2);
+        // `VIDEO_TS/VTS_01_TITLE.VOB#first-last`: the title set's name.
+        let name = segment
+            .path
+            .split('#')
+            .next()
+            .and_then(|path| path.rsplit('/').next())
+            .and_then(|name| name.get(..7))
+            .filter(|prefix| prefix.to_ascii_uppercase().starts_with("VTS_"))
+            .ok_or_else(|| unclear(at, "clip"))?
+            .to_ascii_uppercase();
+        match &set {
+            None => set = Some(name),
+            Some(known) if *known != name => return Err(unclear(at, "clip")),
+            Some(_) => {}
+        }
+        let joins = last.is_some_and(|before| {
+            before.vob_id == cell.vob_id
+                && before.last_sector.checked_add(1) == Some(cell.first_sector)
+                && before.end_90k == Some(start)
+                && cell.seamless
+                && !cell.stc_discontinuity
+        });
+        match runs.last_mut() {
+            Some(run) if joins => {
+                run.2 = cell.last_sector;
+                run.4 = end;
+            }
+            _ => {
+                let connection = if cell.seamless && !cell.stc_discontinuity {
+                    5
+                } else {
+                    1
+                };
+                runs.push((
+                    at,
+                    cell.first_sector,
+                    cell.last_sector,
+                    start,
+                    end,
+                    connection,
+                ));
+            }
+        }
+        last = Some(cell);
+    }
+    let set = set.ok_or_else(|| DiscHold::new(reason::DISC_SEAM_UNALIGNED))?;
+    let mut numbered: Vec<(u8, &str, u64)> = files
+        .iter()
+        .filter_map(|(name, length)| {
+            let upper = name.to_ascii_uppercase();
+            let number = upper.strip_prefix(&set)?.strip_suffix(".VOB")?;
+            let number: u8 = number.parse().ok()?;
+            (1..=9)
+                .contains(&number)
+                .then_some((number, name.as_str(), *length))
+        })
+        .collect();
+    numbered.sort_by_key(|(number, _, _)| *number);
+    let mut start = 0u64;
+    for (_, name, length) in numbered {
+        set_files.push((name, start, length));
+        start = start.saturating_add(length);
+    }
+    for (at, first, last_sector, start_90k, end_90k, connection) in runs {
+        let from = u64::from(first) * SECTOR;
+        let to = (u64::from(last_sector) + 1) * SECTOR;
+        let mut parts = set_files
+            .iter()
+            .filter(|(_, begins, length)| *begins < to && begins + length > from)
+            .map(|(name, begins, length)| {
+                let offset = from.saturating_sub(*begins);
+                let end = (to - begins).min(*length);
+                DiscPart {
+                    clip_path: format!("{stream_dir}/{name}"),
+                    offset,
+                    length: end - offset,
+                }
+            });
+        let Some(head) = parts.next() else {
+            return Err(unclear(at, "clip"));
+        };
+        let continued: Vec<DiscPart> = parts.collect();
+        let read = continued
+            .iter()
+            .fold(head.length, |sum, part| sum + part.length);
+        if read != to - from {
+            return Err(unclear(at, "clip"));
+        }
+        items.push(DiscItem {
+            clip_path: head.clip_path,
+            offset: head.offset,
+            length: head.length,
+            continued,
+            in_45k: start_90k / 2,
+            out_45k: end_90k / 2,
+            connection,
+            tracks: item_tracks.clone(),
+        });
+    }
+    // A chapter starts a program, which starts at a cell; one that matches
+    // no cell's start is placed by its own time.
+    const SAME_START_SECONDS: f64 = 0.0005;
+    let chapters = film
+        .chapters
+        .iter()
+        .filter(|chapter| chapter.start_seconds.is_finite() && chapter.start_seconds >= 0.0)
+        .map(|chapter| DiscChapter {
+            at_45k: cell_starts
+                .iter()
+                .find(|(listed, _)| (listed - chapter.start_seconds).abs() <= SAME_START_SECONDS)
+                .map_or_else(
+                    || (chapter.start_seconds * 45_000.0).round() as u64,
+                    |(_, laid)| *laid,
+                ),
+            name: chapter.title.clone(),
+        })
+        .collect();
+    Ok(DiscRemux {
+        root,
+        title_id: film.id.clone(),
+        tracks,
+        items,
+        chapters,
+        forced_subtitle: None,
+        stage: DiscStage::Remux,
+        clip_records: Default::default(),
+        appended: 0,
+        dolby_vision_layer: None,
+        dvd: Some(dvd),
+    })
 }
 
 /// The title's stream list, when every clip it plays offers the same one and
@@ -1212,11 +1545,11 @@ mod tests {
     fn discs_that_cannot_be_read_as_a_film_are_held_with_the_cause() {
         let film = || title("00800", 121.0, &["00010"]);
 
-        let mut dvd = disc(vec![film()]);
-        dvd.disc_type = "dvd".into();
-        let hold = held(&dvd, &evidence());
+        let mut hd_dvd = disc(vec![film()]);
+        hd_dvd.disc_type = "hd_dvd".into();
+        let hold = held(&hd_dvd, &evidence());
         assert_eq!(hold.reason, reason::DISC_FORMAT_UNSUPPORTED);
-        assert_eq!(fact(&hold, reason::DISC_FORMAT_FACT), json!("dvd"));
+        assert_eq!(fact(&hold, reason::DISC_FORMAT_FACT), json!("hd_dvd"));
 
         let mut no_index = disc(vec![film()]);
         no_index.index = None;
@@ -1861,5 +2194,286 @@ mod tests {
             .reason,
             reason::DISC_LAYOUT_TOO_LARGE
         );
+    }
+
+    mod dvd {
+        use super::*;
+        use crate::transcoding::jobs::disc::{DiscPart, DvdPicture, RemuxTrack};
+        use scryer_media_types::{Chapter, DvdCell, StreamDetail, StreamKind, StreamMetadata};
+
+        fn stream(kind: StreamKind, codec: &str, id: &str, language: Option<&str>) -> StreamDetail {
+            StreamDetail {
+                kind,
+                codec: Some(codec.into()),
+                width: (kind == StreamKind::Video).then_some(720),
+                height: (kind == StreamKind::Video).then_some(480),
+                language: language.map(str::to_owned),
+                metadata: StreamMetadata {
+                    id: Some(id.into()),
+                    ..Default::default()
+                },
+                ..Default::default()
+            }
+        }
+
+        /// One cell of title set 1: its sectors, its video object, its
+        /// presentation times (90 kHz) and its listed length.
+        fn cell(
+            sectors: (u32, u32),
+            vob_id: u16,
+            times: Option<(u32, u32)>,
+            joins: bool,
+            seconds: f64,
+        ) -> DiscSegment {
+            DiscSegment {
+                path: format!("VIDEO_TS/VTS_01_TITLE.VOB#{}-{}", sectors.0, sectors.1),
+                out_seconds: seconds,
+                dvd_cell: Some(DvdCell {
+                    first_sector: sectors.0,
+                    last_sector: sectors.1,
+                    last_unit_sector: sectors.1,
+                    vob_id,
+                    cell_id: 1,
+                    seamless: joins,
+                    stc_discontinuity: !joins,
+                    start_90k: times.map(|times| times.0),
+                    end_90k: times.map(|times| times.1),
+                }),
+                ..Default::default()
+            }
+        }
+
+        /// A 90-minute film of three cells: the first two play on in video
+        /// object 1, the third restarts the clock in video object 2 and runs
+        /// past the end of the first video object file.
+        fn film() -> DiscTitle {
+            DiscTitle {
+                id: "1".into(),
+                duration_seconds: Some(90.0 * 60.0),
+                angle_count: 1,
+                segments: vec![
+                    cell((0, 99), 1, Some((9_000, 90_009_000)), false, 1000.0),
+                    cell((100, 199), 1, Some((90_009_000, 180_009_000)), true, 1000.0),
+                    cell((200, 349), 2, Some((4_500, 306_004_500)), false, 3400.0),
+                ],
+                chapters: vec![
+                    Chapter {
+                        start_seconds: 0.0,
+                        ..Default::default()
+                    },
+                    Chapter {
+                        start_seconds: 2000.0,
+                        ..Default::default()
+                    },
+                ],
+                streams: vec![
+                    stream(StreamKind::Video, "mpeg2video", "00e0", None),
+                    stream(StreamKind::Audio, "ac3", "bd81", Some("es")),
+                    stream(StreamKind::Audio, "pcm_dvd", "bda0", Some("en")),
+                    stream(StreamKind::Audio, "mp2", "00c0", None),
+                    stream(StreamKind::Subtitle, "dvd_subtitle", "bd20", Some("en")),
+                    stream(StreamKind::Subtitle, "dvd_subtitle", "bd21", Some("en")),
+                ],
+                subpicture_palette: vec![0x0010_8080; 16],
+                report: ProbeReport {
+                    status: ProbeStatus::Complete,
+                    ..Default::default()
+                },
+                ..Default::default()
+            }
+        }
+
+        fn extra() -> DiscTitle {
+            DiscTitle {
+                id: "2".into(),
+                duration_seconds: Some(20.0 * 60.0),
+                segments: vec![cell((350, 399), 3, Some((0, 900)), false, 20.0 * 60.0)],
+                ..film()
+            }
+        }
+
+        fn dvd(titles: Vec<DiscTitle>) -> DiscMetadata {
+            DiscMetadata {
+                disc_type: "dvd".into(),
+                titles,
+                ..Default::default()
+            }
+        }
+
+        /// Title set 1's files: 300 sectors, then 100, as listed.
+        fn listing() -> Vec<(String, u64)> {
+            vec![
+                ("VIDEO_TS.IFO".into(), 2048),
+                ("vts_01_2.vob".into(), 100 * 2048),
+                ("VTS_01_0.VOB".into(), 2048),
+                ("VTS_01_1.VOB".into(), 300 * 2048),
+                ("VTS_02_1.VOB".into(), 2048),
+            ]
+        }
+
+        #[test]
+        fn a_dvd_film_is_chosen_and_copied_cell_run_by_cell_run_across_its_files() {
+            let disc = dvd(vec![film(), extra()]);
+            let choice = decide(&disc, &DiscEvidence::default()).expect("the film");
+            assert_eq!(choice.title_id, "1");
+            assert_eq!(choice.video.pid, Some(0x1e0));
+            assert_eq!(
+                choice
+                    .audio
+                    .iter()
+                    .map(|stream| (stream.pid, stream.language.as_deref()))
+                    .collect::<Vec<_>>(),
+                [
+                    (Some(0x81), Some("spa")),
+                    (Some(0xa0), Some("eng")),
+                    (Some(0x1c0), None)
+                ]
+            );
+
+            let remux = remux(
+                &disc,
+                &choice,
+                "/synthetic/dvd".into(),
+                "VIDEO_TS",
+                &listing(),
+            )
+            .expect("the copy");
+            assert_eq!(
+                remux
+                    .tracks
+                    .iter()
+                    .map(|track| (track.codec_id.as_str(), track.language.as_deref()))
+                    .collect::<Vec<_>>(),
+                [
+                    ("V_MPEG2", None),
+                    ("A_AC3", Some("spa")),
+                    ("A_FLAC", Some("eng")),
+                    ("A_MPEG/L2", None),
+                    ("S_VOBSUB", Some("eng")),
+                    ("S_VOBSUB", Some("eng")),
+                ]
+            );
+            assert_eq!(
+                remux.dvd,
+                Some(DvdPicture {
+                    width: 720,
+                    height: 480,
+                    palette: vec![0x0010_8080; 16],
+                })
+            );
+            // Two items: cells 1 and 2 as one, then cell 3, which starts a
+            // new clock and reads on into the second file.
+            assert_eq!(remux.items.len(), 2);
+            let first = &remux.items[0];
+            assert_eq!(
+                (first.clip_path.as_str(), first.offset, first.length),
+                ("VIDEO_TS/VTS_01_1.VOB", 0, 200 * 2048)
+            );
+            assert!(first.continued.is_empty());
+            assert_eq!((first.in_45k, first.out_45k), (4_500, 90_004_500));
+            let second = &remux.items[1];
+            assert_eq!(
+                (second.clip_path.as_str(), second.offset, second.length),
+                ("VIDEO_TS/VTS_01_1.VOB", 200 * 2048, 100 * 2048)
+            );
+            assert_eq!(
+                second.continued,
+                [DiscPart {
+                    clip_path: "VIDEO_TS/vts_01_2.vob".into(),
+                    offset: 0,
+                    length: 50 * 2048,
+                }]
+            );
+            assert_eq!(
+                (second.in_45k, second.out_45k, second.connection),
+                (2_250, 153_002_250, 1)
+            );
+            assert_eq!(second.bytes(), 150 * 2048);
+            assert_eq!(
+                second.tracks,
+                [
+                    RemuxTrack::Copy { stream_id: 0x1e0 },
+                    RemuxTrack::Copy { stream_id: 0x81 },
+                    RemuxTrack::Lpcm { stream_id: 0xa0 },
+                    RemuxTrack::Copy { stream_id: 0x1c0 },
+                    RemuxTrack::Copy { stream_id: 0x20 },
+                    RemuxTrack::Copy { stream_id: 0x21 },
+                ]
+            );
+            // The second chapter starts the third cell: where the copy lays
+            // that cell, not the listed 2000 s.
+            assert_eq!(
+                remux
+                    .chapters
+                    .iter()
+                    .map(|chapter| chapter.at_45k)
+                    .collect::<Vec<_>>(),
+                [0, 90_000_000]
+            );
+        }
+
+        #[test]
+        fn a_dvd_title_the_copy_cannot_lay_out_is_held_with_its_reason() {
+            let fact = |hold: &DiscHold, key: &str| {
+                hold.facts
+                    .iter()
+                    .find(|(name, _)| *name == key)
+                    .map(|(_, value)| value.clone())
+            };
+            let copy = |title: DiscTitle, listing: &[(String, u64)]| {
+                let disc = dvd(vec![title]);
+                let choice = film_title(&disc, &DiscEvidence::default(), Some("1"))?;
+                remux(&disc, &choice, "/synthetic/dvd".into(), "VIDEO_TS", listing)
+            };
+
+            // A cell whose navigation packs gave no times.
+            let mut untimed = film();
+            untimed.segments[1].dvd_cell.as_mut().unwrap().end_90k = None;
+            let hold = copy(untimed, &listing()).unwrap_err();
+            assert_eq!(hold.reason, reason::DISC_SEAM_UNALIGNED);
+            assert_eq!(fact(&hold, reason::DISC_PLAY_ITEM_FACT), Some(json!(1)));
+
+            // Subpictures with no palette to show them in.
+            let mut unpainted = film();
+            unpainted.subpicture_palette.clear();
+            let hold = copy(unpainted, &listing()).unwrap_err();
+            assert_eq!(hold.reason, reason::DISC_STREAMS_UNCLEAR);
+            assert_eq!(
+                fact(&hold, reason::DISC_STREAM_CATEGORY_FACT),
+                Some(json!("palette"))
+            );
+
+            // A stream the copy does not carry.
+            let mut odd = film();
+            odd.streams[1].metadata.id = Some("bdff".into());
+            let hold = copy(odd, &listing()).unwrap_err();
+            assert_eq!(hold.reason, reason::DISC_STREAMS_UNCLEAR);
+            assert_eq!(
+                fact(&hold, reason::DISC_STREAM_CATEGORY_FACT),
+                Some(json!("audio"))
+            );
+
+            // A video object file the folder does not have.
+            let short: Vec<(String, u64)> = listing()
+                .into_iter()
+                .filter(|(name, _)| !name.eq_ignore_ascii_case("VTS_01_2.VOB"))
+                .collect();
+            let hold = copy(film(), &short).unwrap_err();
+            assert_eq!(hold.reason, reason::DISC_STREAMS_UNCLEAR);
+            assert_eq!(fact(&hold, reason::DISC_PLAY_ITEM_FACT), Some(json!(2)));
+            assert_eq!(
+                fact(&hold, reason::DISC_STREAM_CATEGORY_FACT),
+                Some(json!("clip"))
+            );
+
+            // Two films of one length are no clearer on a DVD.
+            let twin = DiscTitle {
+                id: "2".into(),
+                segments: vec![cell((400, 499), 3, Some((0, 900)), false, 5400.0)],
+                ..film()
+            };
+            let hold = decide(&dvd(vec![film(), twin]), &DiscEvidence::default()).unwrap_err();
+            assert_eq!(hold.reason, reason::DISC_TITLE_UNCLEAR);
+        }
     }
 }

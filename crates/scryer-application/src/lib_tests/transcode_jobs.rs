@@ -5307,6 +5307,7 @@ fn synthetic_disc(
             clip_path: format!("BDMV/STREAM/{name}"),
             offset: 192,
             length: 768,
+            continued: Vec::new(),
             in_45k: 45_000,
             out_45k: 90_000,
             connection: 1,
@@ -5343,6 +5344,7 @@ fn synthetic_disc(
         clip_records: Default::default(),
         appended: 0,
         dolby_vision_layer: None,
+        dvd: None,
     }
 }
 
@@ -5524,9 +5526,7 @@ impl DiscFixture {
         let disc = job.disc.as_ref().expect("disc");
         assert_eq!(
             start.source,
-            crate::transcoding::jobs::TranscodeSource::Extents(vec![
-                disc.extent(&disc.items[item])
-            ]),
+            crate::transcoding::jobs::TranscodeSource::Extents(disc.extents(&disc.items[item])),
             "the run reads item {item}'s range"
         );
         assert_eq!(start.run, job.run);
@@ -8744,10 +8744,18 @@ async fn cancelling_an_optical_import_ends_its_titles_and_only_its_owner_or_an_a
     administrator.authorization = scryer_domain::UserAuthorization::full_admin();
     administrator.authorization.loaded = true;
     // The flag the API shows is the rule the cancel applies.
-    let row = f.app.optical_import(&member, ID).await.expect("the member sees it");
+    let row = f
+        .app
+        .optical_import(&member, ID)
+        .await
+        .expect("the member sees it");
     let may_cancel = |viewer: crate::optical::OpticalImportViewer| viewer.may_cancel(&row);
-    assert!(!may_cancel(f.app.optical_import_viewer(&member).await.unwrap()));
-    assert!(may_cancel(f.app.optical_import_viewer(&f.admin).await.unwrap()));
+    assert!(!may_cancel(
+        f.app.optical_import_viewer(&member).await.unwrap()
+    ));
+    assert!(may_cancel(
+        f.app.optical_import_viewer(&f.admin).await.unwrap()
+    ));
     assert!(may_cancel(
         f.app.optical_import_viewer(&administrator).await.unwrap()
     ));

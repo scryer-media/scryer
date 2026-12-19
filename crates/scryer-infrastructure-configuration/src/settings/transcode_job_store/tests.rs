@@ -1184,6 +1184,7 @@ fn disc_job(id: &str, import_id: &str, minute: u32) -> TranscodeJob {
             clip_path: "BDMV/STREAM/00010.m2ts".to_string(),
             offset: 192 * 4,
             length: 192 * 1000,
+            continued: Vec::new(),
             in_45k: 900,
             out_45k: 45_900,
             connection: 1,
@@ -1205,6 +1206,7 @@ fn disc_job(id: &str, import_id: &str, minute: u32) -> TranscodeJob {
         .into(),
         appended: 0,
         dolby_vision_layer: Some(0x1015),
+        dvd: None,
     });
     disc
 }

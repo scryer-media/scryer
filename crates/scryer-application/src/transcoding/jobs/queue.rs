@@ -987,7 +987,7 @@ pub(crate) fn transcode_source(job: &TranscodeJob) -> TranscodeSource {
         .filter(|disc| disc.stage == DiscStage::Remux)
         && let Some(item) = disc.items.get(disc.next_item())
     {
-        return TranscodeSource::Extents(vec![disc.extent(item)]);
+        return TranscodeSource::Extents(disc.extents(item));
     }
     TranscodeSource::File {
         path: crate::stored_paths::stored_path_to_path_buf(&job.source_path),

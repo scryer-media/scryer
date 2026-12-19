@@ -1,6 +1,7 @@
-//! What a disc job reads and writes: one Blu-ray title copied play item by
-//! play item into one Matroska file, then encoded like any file when its
-//! profile asks for that.
+//! What a disc job reads and writes: one Blu-ray or DVD title copied play
+//! item by play item into one Matroska file, then encoded like any file when
+//! its profile asks for that. A DVD title's play items are its runs of
+//! cells that play on from one another in its video object files.
 //!
 //! The description is made once, when the import queues the job, from the
 //! disc reader's report, and stored with the job. The disc folder itself is
@@ -23,7 +24,7 @@ pub fn title_files(scratch: &std::path::Path, job_id: &str) -> [std::path::PathB
 /// A disc job's title, its play items and where it is.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiscRemux {
-    /// The disc folder: the directory that holds `BDMV`.
+    /// The disc folder: the directory that holds `BDMV` or `VIDEO_TS`.
     pub root: String,
     /// The playlist the film plays, as the disc reader names titles.
     pub title_id: String,
@@ -53,6 +54,57 @@ pub struct DiscRemux {
     /// and the join merges it into the video track.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dolby_vision_layer: Option<u16>,
+    /// What a DVD title's copy needs beside its streams; `None` for a
+    /// Blu-ray title. Its pieces are MPEG program streams, and its streams
+    /// are named by the ids ffmpeg's program stream reader gives them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dvd: Option<DvdPicture>,
+}
+
+/// A DVD title's picture size and subpicture palette, which its VobSub
+/// subtitle tracks carry in their codec private data.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DvdPicture {
+    pub width: u32,
+    pub height: u32,
+    /// The title's sixteen subpicture colours, each `0x00YYCrCb`.
+    pub palette: Vec<u32>,
+}
+
+impl DvdPicture {
+    /// The VobSub codec private data of the title's subtitle tracks: the
+    /// index file's `size` and `palette` lines, the colours as RGB.
+    pub fn vobsub_private(&self) -> String {
+        let colours: Vec<String> = self
+            .palette
+            .iter()
+            .map(|&colour| {
+                let [_, y, cr, cb] = colour.to_be_bytes();
+                let [r, g, b] = ycrcb_to_rgb(y, cr, cb);
+                format!("{r:02x}{g:02x}{b:02x}")
+            })
+            .collect();
+        format!(
+            "size: {}x{}\npalette: {}\n",
+            self.width,
+            self.height,
+            colours.join(", ")
+        )
+    }
+}
+
+/// A studio-range BT.601 colour as full-range RGB, as DVD players show a
+/// subpicture palette entry.
+fn ycrcb_to_rgb(y: u8, cr: u8, cb: u8) -> [u8; 3] {
+    let y = 1.164 * (f64::from(y) - 16.0);
+    let cr = f64::from(cr) - 128.0;
+    let cb = f64::from(cb) - 128.0;
+    let clamp = |value: f64| value.round().clamp(0.0, 255.0) as u8;
+    [
+        clamp(y + 1.596 * cr),
+        clamp(y - 0.813 * cr - 0.391 * cb),
+        clamp(y + 2.018 * cb),
+    ]
 }
 
 impl DiscRemux {
@@ -66,23 +118,23 @@ impl DiscRemux {
     ) -> Result<(), (String, crate::disk::Fit)> {
         let root = crate::stored_paths::stored_path_to_path_buf(&self.root);
         let mut records = std::collections::BTreeMap::new();
-        for item in &self.items {
-            if records.contains_key(&item.clip_path) {
+        for path in self.items.iter().flat_map(DiscItem::clip_paths) {
+            if records.contains_key(path) {
                 continue;
             }
             let record = disk
-                .record_followed_blocking(&root.join(&item.clip_path))
-                .map_err(|fit| (item.clip_path.clone(), fit))?;
-            records.insert(item.clip_path.clone(), record);
+                .record_followed_blocking(&root.join(path))
+                .map_err(|fit| (path.to_owned(), fit))?;
+            records.insert(path.to_owned(), record);
         }
         self.clip_records = records;
         Ok(())
     }
 
-    /// Whether the clip play item `item` was copied from still holds the
+    /// Whether each clip play item `item` was copied from still holds the
     /// file recorded of it when the job was queued, as the disk service
-    /// judges it. An item or clip with no record did not read. Blocking;
-    /// one probe.
+    /// judges it: the first that does not. An item or clip with no record
+    /// did not read. Blocking; one probe per clip the item reads.
     pub(crate) fn item_clip_fit_blocking(
         &self,
         disk: &crate::disk::Disk,
@@ -91,13 +143,16 @@ impl DiscRemux {
         let Some(item) = self.items.get(item) else {
             return crate::disk::Fit::Unread(format!("the title has no play item {item}"));
         };
-        let Some(record) = self.clip_records.get(&item.clip_path) else {
-            return crate::disk::Fit::Unread(format!(
-                "no record was taken of clip {}",
-                item.clip_path
-            ));
-        };
-        disk.still_fits_record_followed_blocking(&self.extent(item).path, record)
+        for (path, extent) in item.clip_paths().zip(self.extents(item)) {
+            let Some(record) = self.clip_records.get(path) else {
+                return crate::disk::Fit::Unread(format!("no record was taken of clip {path}"));
+            };
+            let fit = disk.still_fits_record_followed_blocking(&extent.path, record);
+            if !matches!(fit, crate::disk::Fit::Fits) {
+                return fit;
+            }
+        }
+        crate::disk::Fit::Fits
     }
 
     /// The play item copied next: the first the title's file does not
@@ -106,20 +161,29 @@ impl DiscRemux {
         self.appended as usize
     }
 
-    /// The byte range of the item's clip that its copy reads.
-    pub fn extent(&self, item: &DiscItem) -> super::SourceExtent {
-        super::SourceExtent {
-            path: crate::stored_paths::stored_path_to_path_buf(&self.root).join(&item.clip_path),
-            offset: item.offset,
-            length: item.length,
-        }
+    /// The byte ranges the item's copy reads, in order: its clip's, then
+    /// those of [`DiscItem::continued`].
+    pub fn extents(&self, item: &DiscItem) -> Vec<super::SourceExtent> {
+        let root = crate::stored_paths::stored_path_to_path_buf(&self.root);
+        std::iter::once((&item.clip_path, item.offset, item.length))
+            .chain(
+                item.continued
+                    .iter()
+                    .map(|part| (&part.clip_path, part.offset, part.length)),
+            )
+            .map(|(path, offset, length)| super::SourceExtent {
+                path: root.join(path),
+                offset,
+                length,
+            })
+            .collect()
     }
 
     /// The bytes every play item reads, summed.
     pub fn total_bytes(&self) -> u64 {
         self.items
             .iter()
-            .fold(0u64, |sum, item| sum.saturating_add(item.length))
+            .fold(0u64, |sum, item| sum.saturating_add(item.bytes()))
     }
 
     /// Whether the title carries a Dolby Vision enhancement layer.
@@ -129,7 +193,7 @@ impl DiscRemux {
 
     /// The largest number of bytes one play item reads.
     pub fn largest_item_bytes(&self) -> u64 {
-        self.items.iter().map(|item| item.length).max().unwrap_or(0)
+        self.items.iter().map(DiscItem::bytes).max().unwrap_or(0)
     }
 
     /// The bytes of the items not yet added to the title.
@@ -137,7 +201,7 @@ impl DiscRemux {
         self.items
             .iter()
             .skip(self.next_item())
-            .fold(0u64, |sum, item| sum.saturating_add(item.length))
+            .fold(0u64, |sum, item| sum.saturating_add(item.bytes()))
     }
 }
 
@@ -217,12 +281,17 @@ pub enum DiscTrackKind {
 /// the clip's clock, and how each output track is copied from it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiscItem {
-    /// The clip, relative to the disc folder (`BDMV/STREAM/00010.m2ts`).
+    /// The clip, relative to the disc folder (`BDMV/STREAM/00010.m2ts`,
+    /// `VIDEO_TS/VTS_01_1.VOB`).
     pub clip_path: String,
     /// Where the range starts in the clip file.
     pub offset: u64,
     /// How many bytes the range holds.
     pub length: u64,
+    /// The ranges read after this one, in order: a DVD item whose cells run
+    /// on into the title set's next video object file.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub continued: Vec<DiscPart>,
     /// The item's in-time and out-time on its clip's 45 kHz clock.
     pub in_45k: u32,
     pub out_45k: u32,
@@ -234,13 +303,37 @@ pub struct DiscItem {
     pub tracks: Vec<RemuxTrack>,
 }
 
+impl DiscItem {
+    /// The bytes the item's copy reads.
+    pub fn bytes(&self) -> u64 {
+        self.continued
+            .iter()
+            .fold(self.length, |sum, part| sum.saturating_add(part.length))
+    }
+
+    /// The clips the item reads, in order.
+    pub fn clip_paths(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(self.clip_path.as_str())
+            .chain(self.continued.iter().map(|part| part.clip_path.as_str()))
+    }
+}
+
+/// A further byte range a play item reads.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiscPart {
+    /// The file, relative to the disc folder.
+    pub clip_path: String,
+    pub offset: u64,
+    pub length: u64,
+}
+
 /// How a copy pass writes one stream of a play item.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RemuxTrack {
     /// Copied as it is.
     Copy { stream_id: u32 },
-    /// Blu-ray LPCM, written losslessly as FLAC.
+    /// Blu-ray or DVD LPCM, written losslessly as FLAC.
     Lpcm { stream_id: u32 },
     /// HDMV TrueHD. Its packet id also carries an AC-3 core, which the copy
     /// writes as the next stream of the piece and the join leaves out.
@@ -248,7 +341,8 @@ pub enum RemuxTrack {
 }
 
 impl RemuxTrack {
-    /// The packet id the track is read from.
+    /// The packet id the track is read from; for a DVD, the id ffmpeg's
+    /// program stream reader gives the stream.
     pub fn stream_id(self) -> u32 {
         match self {
             Self::Copy { stream_id }
@@ -291,6 +385,21 @@ pub fn matroska_codec_id(coding_type: u8) -> Option<&'static str> {
         CODING_TRUEHD => "A_TRUEHD",
         0x84 => "A_EAC3",
         0x90 => "S_HDMV/PGS",
+        _ => return None,
+    })
+}
+
+/// The Matroska codec id a DVD copy writes for a stream ffmpeg's program
+/// stream reader names `stream_id`, with whether it is DVD LPCM; `None` for
+/// a stream the copy does not carry.
+pub fn dvd_codec(stream_id: u32) -> Option<(DiscTrackKind, &'static str, bool)> {
+    Some(match stream_id {
+        0x1e0 => (DiscTrackKind::Video, "V_MPEG2", false),
+        0x1c0..=0x1c7 => (DiscTrackKind::Audio, "A_MPEG/L2", false),
+        0x80..=0x87 => (DiscTrackKind::Audio, "A_AC3", false),
+        0x88..=0x8f => (DiscTrackKind::Audio, "A_DTS", false),
+        0xa0..=0xa7 => (DiscTrackKind::Audio, "A_FLAC", true),
+        0x20..=0x3f => (DiscTrackKind::Subtitle, "S_VOBSUB", false),
         _ => return None,
     })
 }

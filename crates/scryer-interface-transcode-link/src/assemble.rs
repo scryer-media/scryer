@@ -240,6 +240,9 @@ fn dolby_vision_layers(disc: &DiscRemux) -> Result<Option<DolbyVisionLayers>, Di
     }))
 }
 
+/// The Matroska codec id of DVD subpictures.
+const VOBSUB_CODEC_ID: &str = "S_VOBSUB";
+
 /// The appender's plan for a disc title. Each piece numbers its tracks from
 /// 1 in output order, as the copy pass writes them; a title track is the
 /// first stream its copy gives, so a TrueHD track's AC-3 core is left out.
@@ -283,6 +286,13 @@ fn append_plan(disc: &DiscRemux) -> Result<AppendPlan, DiscAppendFailure> {
             .iter()
             .map(|track| OutputTrack {
                 language: track.language.clone().unwrap_or_else(|| "und".to_string()),
+                // A DVD's subpictures take their colours from the title's
+                // palette, which the copy of each item cannot write.
+                codec_private: disc
+                    .dvd
+                    .as_ref()
+                    .filter(|_| track.codec_id == VOBSUB_CODEC_ID)
+                    .map(|dvd| dvd.vobsub_private().into_bytes()),
             })
             .collect(),
         chapters: disc
@@ -1462,6 +1472,7 @@ mod tests {
                         clip_path: format!("BDMV/STREAM/0000{index}.m2ts"),
                         offset: 0,
                         length: 1000,
+                        continued: Vec::new(),
                         in_45k: (*in_ms as u32) * 45,
                         out_45k: (*out_ms as u32) * 45,
                         connection: 1,
@@ -1477,7 +1488,63 @@ mod tests {
                 clip_records: Default::default(),
                 appended: 0,
                 dolby_vision_layer: None,
+                dvd: None,
             }
+        }
+
+        #[test]
+        fn a_dvd_titles_subpictures_carry_its_palette_and_its_other_tracks_their_own() {
+            use scryer_application::transcoding::jobs::disc::DvdPicture;
+            let mut dvd = disc(1);
+            dvd.tracks.push(DiscTrack {
+                kind: DiscTrackKind::Subtitle,
+                pid: 0x20,
+                coding_type: 0,
+                codec_id: VOBSUB_CODEC_ID.into(),
+                language: Some("fra".into()),
+            });
+            dvd.items[0]
+                .tracks
+                .push(RemuxTrack::Copy { stream_id: 0x20 });
+            // Black, then studio white, then the rest black.
+            let mut palette = vec![0x0010_8080; 16];
+            palette[1] = 0x00eb_8080;
+            dvd.dvd = Some(DvdPicture {
+                width: 720,
+                height: 480,
+                palette,
+            });
+            let plan = append_plan(&dvd).expect("plan");
+            let private: Vec<Option<String>> = plan
+                .tracks
+                .iter()
+                .map(|track| {
+                    track
+                        .codec_private
+                        .clone()
+                        .map(|bytes| String::from_utf8(bytes).unwrap())
+                })
+                .collect();
+            let colours = std::iter::once("000000")
+                .chain(std::iter::once("ffffff"))
+                .chain(std::iter::repeat_n("000000", 14))
+                .collect::<Vec<_>>()
+                .join(", ");
+            assert_eq!(
+                private,
+                [
+                    None,
+                    None,
+                    Some(format!("size: 720x480\npalette: {colours}\n")),
+                ]
+            );
+            // A Blu-ray title gives no track a CodecPrivate of its own.
+            let plan = append_plan(&disc(1)).expect("plan");
+            assert!(
+                plan.tracks
+                    .iter()
+                    .all(|track| track.codec_private.is_none())
+            );
         }
 
         /// A piece of the item: video with a key frame at its in-time and
