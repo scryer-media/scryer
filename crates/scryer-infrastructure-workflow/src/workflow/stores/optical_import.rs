@@ -750,6 +750,11 @@ mod tests {
         "../../../../scryer/src/db/postgres/migrations/0397_optical_hashes_unverified.sql"
     );
 
+    const SQLITE_BY_TITLE: &str =
+        include_str!("../../../../scryer/src/db/migrations/0399_disc_titles_by_title.sql");
+    const POSTGRES_BY_TITLE: &str =
+        include_str!("../../../../scryer/src/db/postgres/migrations/0399_disc_titles_by_title.sql");
+
     #[test]
     fn optical_reader_choice_is_the_same_on_both_engines() {
         assert_eq!(POSTGRES_READER_CHOICE.replace("text", "TEXT"), SQLITE_READER_CHOICE);

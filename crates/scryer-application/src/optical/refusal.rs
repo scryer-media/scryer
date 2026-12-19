@@ -99,6 +99,8 @@ pub const EPISODES_UNSUPPORTED: &str = "OPTICAL_EPISODES_UNSUPPORTED";
 /// The title, or every title, has not ended without a file: nothing to try
 /// again.
 pub const TITLE_NOT_RETRYABLE: &str = "OPTICAL_TITLE_NOT_RETRYABLE";
+/// The library title was deleted before the disc title was placed.
+pub const TITLE_DELETED: &str = "OPTICAL_TITLE_DELETED";
 /// The quality profile copies no disc title: it has no transcode policy.
 pub const NO_TRANSCODE_POLICY: &str = "OPTICAL_NO_TRANSCODE_POLICY";
 /// The reader cannot read this disc: MakeMKV reads no DVD.
@@ -151,6 +153,7 @@ pub const ALL: &[&str] = &[
     TITLE_NOT_RETRYABLE,
     NO_TRANSCODE_POLICY,
     READER_UNSUITED,
+    TITLE_DELETED,
     DRIVE_READ_ERROR,
     READ_HASH_MISMATCH,
     READER_AUTH_REFUSED,

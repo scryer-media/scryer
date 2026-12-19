@@ -851,6 +851,7 @@ impl TitleStore {
                 }
                 delete_title_search_projection_sql_tx(tx, &id).await?;
                 delete_indexer_search_learning_for_title_tx(tx, &id).await?;
+                end_disc_titles_of_titles_tx(tx, std::slice::from_ref(&id), Utc::now()).await?;
                 // `monitor_selections` is keyed by (owner_kind, owner_id) with
                 // no foreign key, so the cascade has to be explicit.
                 replace_monitor_selection_tx(tx, OWNER_KIND_TITLE, &id, None).await?;
@@ -4339,6 +4340,7 @@ impl TitleRepository for TitleStore {
                             )
                             .await?;
                         }
+                        end_disc_titles_of_titles_tx(tx, chunk, Utc::now()).await?;
                         for id in chunk {
                             delete_title_search_projection_sql_tx(tx, id).await?;
                         }
@@ -8826,6 +8828,55 @@ async fn record_title_recycle_purges_tx(
     Ok(())
 }
 
+/// End, as cancelled with `OPTICAL_TITLE_DELETED`, every disc title still to
+/// copy or copying for an import of the titles `ids`: those an optical
+/// import read for them, and those a copy job of theirs runs. One statement
+/// per bind-limit chunk.
+async fn end_disc_titles_of_titles_tx(
+    tx: &mut SqlTx<'_>,
+    ids: &[String],
+    at: DateTime<Utc>,
+) -> AppResult<()> {
+    // Each id binds twice, beside two other binds: a list the caller's
+    // statements fit in one may need two here.
+    let per_statement = (max_binds(&SqlExec::Tx(tx)).saturating_sub(2) / 2).max(1);
+    for chunk in ids.chunks(per_statement) {
+        end_disc_titles_of_title_chunk_tx(tx, chunk, at).await?;
+    }
+    Ok(())
+}
+
+async fn end_disc_titles_of_title_chunk_tx(
+    tx: &mut SqlTx<'_>,
+    ids: &[String],
+    at: DateTime<Utc>,
+) -> AppResult<()> {
+    let placeholders = sql_placeholders(ids.len());
+    let mut args = vec![
+        SqlArg::Text(scryer_application::optical::refusal::TITLE_DELETED.to_string()),
+        SqlArg::Timestamp(at),
+    ];
+    args.extend(ids.iter().cloned().map(SqlArg::Text));
+    args.extend(ids.iter().cloned().map(SqlArg::Text));
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        &format!(
+            "UPDATE disc_import_titles SET state = 'cancelled', reason_code = {{}}, updated_at = {{}}
+             WHERE state IN ('pending', 'running')
+               AND import_id IN (
+                 SELECT import_id FROM optical_imports
+                  WHERE title_id IN ({placeholders}) AND import_id IS NOT NULL
+                 UNION
+                 SELECT import_id FROM transcode_jobs
+                  WHERE title_id IN ({placeholders}) AND import_id IS NOT NULL
+               )"
+        ),
+        &args,
+    )
+    .await?;
+    Ok(())
+}
+
 async fn delete_indexer_search_learning_for_title_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
@@ -8844,6 +8895,8 @@ mod catalog_condition_tests;
 pub mod catalog_conditions;
 #[cfg(test)]
 mod catalog_presence_tests;
+#[cfg(test)]
+mod disc_title_delete_tests;
 #[cfg(test)]
 mod external_id_presence_tests;
 

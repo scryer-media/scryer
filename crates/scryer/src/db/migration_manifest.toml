@@ -5002,3 +5002,20 @@ kind = "sql"
 file = "postgres/migrations/0397_optical_hashes_unverified.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 399
+description = "disc titles by title"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0399_disc_titles_by_title.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0399_disc_titles_by_title.sql"
+engine = "postgres"
+scope = "all"
