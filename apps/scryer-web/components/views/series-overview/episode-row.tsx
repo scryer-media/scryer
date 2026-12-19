@@ -541,7 +541,10 @@ export const EpisodeRow = React.memo(function EpisodeRow({
           </div>
         </div>
         {isPanelOpen ? (
-          <div className={cn("mt-3 border-t border-border pt-3", cardDimClass)}>
+          <div
+            id={selectorId("series-overview-episode-panel", episode.id)}
+            className={cn("mt-3 border-t border-border pt-3", cardDimClass)}
+          >
             {panelContent}
           </div>
         ) : null}
