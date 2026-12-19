@@ -85,8 +85,25 @@ pub struct OpticalImport {
     pub received_bytes: u64,
     pub expires_at: DateTime<Utc>,
     pub selection_json: Option<String>,
+    /// The library title the read was started for; `None` until started.
+    pub title_id: Option<String>,
+    /// That title's library, which decides who may see the import once
+    /// started.
+    pub library_id: Option<String>,
+    /// The facts beside `attention_code`, as a JSON object of fact name to
+    /// a string or a list of strings.
+    pub attention_facts_json: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+}
+
+/// One reader a read tried, and how it ended: `None` while it runs or when
+/// its files were used.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpticalReaderTried {
+    pub reader: OpticalReaderKind,
+    #[serde(default)]
+    pub end: Option<String>,
 }
 
 impl OpticalImport {
@@ -119,10 +136,30 @@ impl OpticalImport {
             received_bytes: 0,
             expires_at: now + chrono::Duration::days(7),
             selection_json: None,
+            title_id: None,
+            library_id: None,
+            attention_facts_json: None,
             created_at: now,
             updated_at: now,
         }
     }
+}
+
+/// The most optical imports one page lists, and the default.
+pub const MAX_OPTICAL_IMPORTS_PAGE: usize = 200;
+pub const DEFAULT_OPTICAL_IMPORTS_PAGE: usize = 50;
+
+/// A page of optical imports, newest first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpticalImportListing {
+    /// Only imports in this state; every state when `None`.
+    pub state: Option<OpticalImportState>,
+    /// Started imports only in these libraries; an import not started yet
+    /// is listed whatever this says. `None` lists every library.
+    pub library_ids: Option<Vec<String>>,
+    /// The import the page starts after: its creation time and id.
+    pub after: Option<(DateTime<Utc>, String)>,
+    pub limit: usize,
 }
 
 /// How long an idle copy of a disc is kept after the last change to its
@@ -139,6 +176,9 @@ pub fn optical_copy_expires_at(at: DateTime<Utc>) -> DateTime<Utc> {
 pub struct OpticalReadReservation {
     pub id: String,
     pub job_id: String,
+    /// The library title the read is started for, and its library.
+    pub title_id: String,
+    pub library_id: String,
     /// Bytes the read needs on Scryer's scratch volume.
     pub required_bytes: u64,
     /// Bytes free on that volume now.
@@ -156,7 +196,10 @@ pub enum OpticalReadQueued {
     DriveBusy,
     /// The volume is short: `available` is free space less what every
     /// other open read still reserves.
-    Short { required: u64, available: u64 },
+    Short {
+        required: u64,
+        available: u64,
+    },
 }
 
 /// A change to a read, kept on its inspection.

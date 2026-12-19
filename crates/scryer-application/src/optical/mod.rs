@@ -1,5 +1,6 @@
 //! Optical import policy and navigation inspection.
 
+mod access;
 pub mod folder;
 #[cfg(feature = "runtime-media-analysis")]
 mod inspection;
@@ -15,6 +16,10 @@ pub mod titles;
 
 use std::time::Duration;
 
+pub use access::{
+    OpticalDiscTitlePage, OpticalImportPage, OpticalImportsFilter, OpticalWorkerReading,
+    OpticalWorkerView, optical_attention_facts, optical_readers_tried,
+};
 pub use scryer_domain::OpticalReaderKind;
 
 /// What every navigation job's id starts with, followed by a UUID.

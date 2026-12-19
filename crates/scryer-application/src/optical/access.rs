@@ -1,0 +1,582 @@
+//! What a caller may read of optical imports and do to them. Every read
+//! goes through here: an import not started yet is visible to anyone who
+//! may resolve imports in some library; a started one only to those who may
+//! in its title's library. An import a caller may not see is not found.
+
+use chrono::{DateTime, Utc};
+use scryer_domain::{
+    DEFAULT_OPTICAL_IMPORTS_PAGE, LibraryPermission, MAX_OPTICAL_IMPORTS_PAGE, OpticalImport,
+    OpticalImportListing, OpticalImportState, OpticalReadPhase, OpticalReaderTried,
+};
+use scryer_transcode_link::checkin::{Drive, OPTICAL_CONTRACT, Reader};
+use tracing::info;
+
+use super::refusal;
+use crate::{AppError, AppResult, AppUseCase, RefusalFact, User};
+
+/// How long Scryer waits for a worker to say how an eject went.
+const EJECT_DEADLINE: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// Which optical imports a listing returns.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OpticalImportsFilter {
+    /// Only imports in this state; every state when `None`.
+    pub state: Option<OpticalImportState>,
+}
+
+/// A page of optical imports, newest first. Imports carry no selection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpticalImportPage {
+    pub items: Vec<OpticalImport>,
+    /// The cursor to pass as `after` for the next page; `None` when the
+    /// page is empty.
+    pub end_cursor: Option<String>,
+    pub has_next_page: bool,
+}
+
+/// Whether a worker reads discs, as it reports it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpticalWorkerReading {
+    /// The worker reads discs and speaks this build's contract.
+    On,
+    /// The worker understands disc reading and has it turned off.
+    Off,
+    /// The worker does not report disc reading, or reports a contract this
+    /// build does not speak.
+    NotUnderstood,
+    /// The worker is not connected, so Scryer does not know.
+    Disconnected,
+}
+
+/// One worker's disc reading, for its detail screen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpticalWorkerView {
+    pub worker_id: String,
+    pub reading: OpticalWorkerReading,
+    /// The readers the worker has, each with its version, whether it is
+    /// ready, and what it misses. Empty unless `reading` is `On`.
+    pub readers: Vec<Reader>,
+    /// The drives the worker reports, with their states. Empty unless
+    /// `reading` is `On`.
+    pub drives: Vec<Drive>,
+}
+
+/// A page of the titles an operator picks from on an inspected disc.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpticalDiscTitlePage {
+    /// Why automatic selection holds the disc, as an `import` reason code;
+    /// `None` when the disc names its film on its own.
+    pub hold_reason: Option<&'static str>,
+    /// The title automatic selection chooses; `None` when it holds.
+    pub automatic_title_id: Option<String>,
+    /// How many titles the disc has, listed or not.
+    pub title_count: usize,
+    /// The listed titles of this page, longest first.
+    pub titles: Vec<crate::DiscFolderTitle>,
+    /// The cursor to pass as `after` for the next page.
+    pub end_cursor: Option<String>,
+    pub has_next_page: bool,
+}
+
+/// The readers an import's read tried, in order. A stored list that does
+/// not read is no list.
+pub fn optical_readers_tried(row: &OpticalImport) -> Vec<OpticalReaderTried> {
+    serde_json::from_str(&row.readers_tried_json).unwrap_or_default()
+}
+
+/// The names a stored fact may have: those the optical codes carry.
+const FACT_KEYS: &[&str] = &[
+    "driveId",
+    "workerId",
+    "files",
+    "discType",
+    "bytes",
+    "reader",
+    "requiredBytes",
+    "availableBytes",
+    "titleIds",
+];
+
+/// The facts stored with a code, as a JSON object of name to a string or a
+/// list of strings. A name no code carries, or a value of another shape,
+/// is left out.
+fn stored_facts(json: Option<&str>) -> Vec<RefusalFact> {
+    let Some(object) = json.and_then(|json| {
+        serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(json).ok()
+    }) else {
+        return Vec::new();
+    };
+    FACT_KEYS
+        .iter()
+        .filter_map(|key| match object.get(*key)? {
+            serde_json::Value::String(value) => Some(RefusalFact::new(key, value.clone())),
+            serde_json::Value::Array(values) => values
+                .iter()
+                .map(|value| value.as_str().map(str::to_owned))
+                .collect::<Option<Vec<_>>>()
+                .map(|values| RefusalFact::list(key, values)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The facts beside an import's attention code: those stored with it, and
+/// the worker or drive a code names, from the row itself.
+pub fn optical_attention_facts(row: &OpticalImport) -> Vec<RefusalFact> {
+    let Some(code) = row.attention_code.as_deref() else {
+        return Vec::new();
+    };
+    let mut facts = stored_facts(row.attention_facts_json.as_deref());
+    let has = |facts: &[RefusalFact], key: &str| facts.iter().any(|fact| fact.key == key);
+    if code == refusal::WORKER_DISCONNECTED && !has(&facts, "workerId") {
+        facts.push(RefusalFact::new("workerId", row.worker_id.clone()));
+    }
+    let names_drive = [
+        refusal::DRIVE_NOT_FOUND,
+        refusal::DRIVE_BUSY,
+        refusal::DRIVE_PERMISSION_DENIED,
+        refusal::DISC_CHANGED,
+        refusal::DISC_REMOVED,
+        refusal::DISC_UNREADABLE,
+    ];
+    if names_drive.contains(&code) && !has(&facts, "driveId") {
+        facts.push(RefusalFact::new(
+            "driveId",
+            format!("{}:{}", row.worker_id, row.drive_id),
+        ));
+    }
+    facts
+}
+
+fn not_found(id: &str) -> AppError {
+    AppError::not_found_reason(refusal::IMPORT_NOT_FOUND, format!("optical import {id}"))
+}
+
+fn encode_cursor(row: &OpticalImport) -> String {
+    format!(
+        "{}|{}",
+        row.created_at
+            .to_rfc3339_opts(chrono::SecondsFormat::Nanos, true),
+        row.id
+    )
+}
+
+fn decode_cursor(cursor: &str) -> AppResult<(DateTime<Utc>, String)> {
+    let invalid =
+        || AppError::validation_refused(refusal::CURSOR_INVALID, "The page cursor is not valid.");
+    let (at, id) = cursor.split_once('|').ok_or_else(invalid)?;
+    let at = DateTime::parse_from_rfc3339(at).map_err(|_| invalid())?;
+    if id.is_empty() {
+        return Err(invalid());
+    }
+    Ok((at.with_timezone(&Utc), id.to_owned()))
+}
+
+impl AppUseCase {
+    /// The import `id` without its selection, when the caller may see it.
+    /// Refuses with `OPTICAL_IMPORT_NOT_FOUND` otherwise.
+    pub async fn optical_import(&self, actor: &User, id: &str) -> AppResult<OpticalImport> {
+        self.require_any_library_permission(actor, LibraryPermission::ResolveImports)
+            .await?;
+        let row = self
+            .services
+            .workflow
+            .imports
+            .optical_import_summary(id)
+            .await?
+            .ok_or_else(|| not_found(id))?;
+        if let Some(library_id) = row.library_id.as_deref()
+            && !self
+                .has_library_permission(actor, library_id, LibraryPermission::ResolveImports)
+                .await?
+        {
+            return Err(not_found(id));
+        }
+        Ok(row)
+    }
+
+    /// A page of the imports the caller may see, newest first: `first`
+    /// (default 50, at most 200) after the cursor `after`.
+    pub async fn optical_imports(
+        &self,
+        actor: &User,
+        first: Option<usize>,
+        after: Option<&str>,
+        filter: &OpticalImportsFilter,
+    ) -> AppResult<OpticalImportPage> {
+        let libraries = self
+            .authorized_library_ids(actor, None, LibraryPermission::ResolveImports)
+            .await?;
+        if libraries.is_empty() {
+            return Err(AppError::unauthorized_reason(
+                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                "You do not have access to this library".to_string(),
+            ));
+        }
+        let limit = first
+            .unwrap_or(DEFAULT_OPTICAL_IMPORTS_PAGE)
+            .clamp(1, MAX_OPTICAL_IMPORTS_PAGE);
+        let listing = OpticalImportListing {
+            state: filter.state,
+            library_ids: Some(libraries),
+            after: after.map(decode_cursor).transpose()?,
+            limit: limit + 1,
+        };
+        let mut items = self
+            .services
+            .workflow
+            .imports
+            .list_optical_imports(&listing)
+            .await?;
+        let has_next_page = items.len() > limit;
+        items.truncate(limit);
+        Ok(OpticalImportPage {
+            end_cursor: items.last().map(encode_cursor),
+            items,
+            has_next_page,
+        })
+    }
+
+    /// The titles of the import's disc that an operator picks from, read
+    /// from its navigation files, or from the read folder once the read is
+    /// ready: `first` (default and most: every listed title, at most 20)
+    /// after the title id `after`. Refuses with `OPTICAL_IMPORT_NOT_READY`
+    /// before the disc is inspected, and with `OPTICAL_DISABLED` in a build
+    /// without media analysis.
+    pub async fn optical_disc_titles(
+        &self,
+        actor: &User,
+        import_id: &str,
+        first: Option<usize>,
+        after: Option<&str>,
+    ) -> AppResult<OpticalDiscTitlePage> {
+        let row = self.optical_import(actor, import_id).await?;
+        let listed = self.optical_listed_titles(&row).await?;
+        let start = match after {
+            None => 0,
+            Some(after) => {
+                listed
+                    .titles
+                    .iter()
+                    .position(|title| title.id == after)
+                    .ok_or_else(|| {
+                        AppError::validation_refused(
+                            refusal::CURSOR_INVALID,
+                            "The page cursor is not valid.",
+                        )
+                    })?
+                    + 1
+            }
+        };
+        let limit = first.unwrap_or(usize::MAX).max(1);
+        let titles: Vec<_> = listed.titles.into_iter().skip(start).collect();
+        let has_next_page = titles.len() > limit;
+        let titles: Vec<_> = titles.into_iter().take(limit).collect();
+        Ok(OpticalDiscTitlePage {
+            hold_reason: listed.hold_reason,
+            automatic_title_id: listed.automatic_title_id,
+            title_count: listed.title_count,
+            end_cursor: titles.last().map(|title| title.id.clone()),
+            titles,
+            has_next_page,
+        })
+    }
+
+    #[cfg(feature = "runtime-media-analysis")]
+    async fn optical_listed_titles(
+        &self,
+        row: &OpticalImport,
+    ) -> AppResult<crate::DiscFolderTitles> {
+        use crate::import::disc_folder_pick;
+        use crate::media::disc_selection::DiscEvidence;
+        let not_ready = || {
+            AppError::validation_refused(
+                refusal::IMPORT_NOT_READY,
+                "The disc is not inspected yet.",
+            )
+        };
+        if row.disc_fingerprint.is_none() || row.read_phase == OpticalReadPhase::Navigating {
+            return Err(not_ready());
+        }
+        let scratch = self
+            .transcode_scratch()
+            .ok_or_else(not_ready)?
+            .to_path_buf();
+        let id = row.id.clone();
+        let read = row.read_phase == OpticalReadPhase::Ready;
+        let disc = tokio::task::spawn_blocking(move || {
+            if read {
+                super::titles::probe_tree_blocking(&scratch, &id)
+            } else {
+                super::titles::probe_stored_navigation_blocking(&scratch, &id).map(|(_, disc)| disc)
+            }
+        })
+        .await
+        .map_err(|error| AppError::Repository(format!("reading a disc's titles: {error}")))?
+        .map_err(|reason| {
+            AppError::validation_refused(reason, "The disc's titles could not be read.")
+        })?;
+        let runtime_seconds = match row.title_id.as_deref() {
+            Some(title_id) => self
+                .services
+                .catalog
+                .titles
+                .get_by_id(title_id)
+                .await?
+                .and_then(|title| {
+                    crate::import::workflow::disc_import::title_runtime_seconds(&title)
+                }),
+            None => None,
+        };
+        Ok(disc_folder_pick::list_titles(
+            &disc,
+            &DiscEvidence {
+                runtime_seconds,
+                lookup: None,
+            },
+        ))
+    }
+
+    #[cfg(not(feature = "runtime-media-analysis"))]
+    async fn optical_listed_titles(
+        &self,
+        _row: &OpticalImport,
+    ) -> AppResult<crate::DiscFolderTitles> {
+        Err(AppError::validation_refused(
+            refusal::DISABLED,
+            "This build of Scryer does not read discs.",
+        ))
+    }
+
+    /// Cancel the import `id`: its read ends, the import closes cancelled
+    /// and its folder goes. A cancelled import is returned as it is.
+    /// Refuses with `OPTICAL_IMPORT_ENDED` for one that completed or
+    /// expired.
+    pub async fn cancel_optical_import(&self, actor: &User, id: &str) -> AppResult<OpticalImport> {
+        let row = self.optical_import(actor, id).await?;
+        match row.state {
+            OpticalImportState::Cancelled => {
+                // A cancel whose folder removal did not finish finishes it.
+                self.remove_optical_folder(id).await;
+                return Ok(row);
+            }
+            OpticalImportState::Open | OpticalImportState::Failed => {}
+            OpticalImportState::Completed | OpticalImportState::Expired => {
+                return Err(AppError::validation_refused(
+                    refusal::IMPORT_ENDED,
+                    "The optical import has already ended.",
+                ));
+            }
+        }
+        // The row closes first: from then on nothing of the read writes to
+        // it, and the read job's end, which waits for any move into the
+        // folder to finish, comes before the folder goes.
+        let closed = self
+            .services
+            .workflow
+            .imports
+            .cancel_optical_import(id, Utc::now())
+            .await?;
+        if let Some(job_id) = row.read_job_id.as_deref() {
+            self.cancel_transcode_job_now(job_id).await?;
+        }
+        self.remove_optical_folder(id).await;
+        if closed {
+            info!(optical_import_id = id, "an optical import was cancelled");
+            self.announce_optical_import(id);
+        }
+        self.optical_import(actor, id).await
+    }
+
+    /// Eject the disc in the drive `drive_id` and return once the worker
+    /// says the tray opened. While an import is open on the drive only its
+    /// owner or an administrator may; while it inspects or reads, no one
+    /// may (`OPTICAL_DRIVE_BUSY`). A worker that could not eject refuses
+    /// with its code when it is an optical one, else `OPTICAL_EJECT_FAILED`.
+    pub async fn eject_optical_disc(&self, actor: &User, drive_id: &str) -> AppResult<()> {
+        let drives = self.optical_drives(actor).await?;
+        let drive = drives
+            .into_iter()
+            .find(|drive| drive.id == drive_id)
+            .ok_or_else(|| {
+                AppError::validation_refused_with_facts(
+                    refusal::DRIVE_NOT_FOUND,
+                    "No connected worker offers this drive.",
+                    vec![RefusalFact::new("driveId", drive_id)],
+                )
+            })?;
+        if let Some((_, owner, phase)) = self
+            .services
+            .workflow
+            .imports
+            .open_optical_import_on_drive(&drive.worker_id, &drive.drive.id)
+            .await?
+        {
+            if matches!(
+                phase,
+                OpticalReadPhase::Navigating | OpticalReadPhase::Queued | OpticalReadPhase::Reading
+            ) {
+                return Err(AppError::validation_refused_with_facts(
+                    refusal::DRIVE_BUSY,
+                    "The drive is busy.",
+                    vec![RefusalFact::new("driveId", drive_id)],
+                ));
+            }
+            if owner != actor.id && !self.is_administrator(actor).await? {
+                return Err(AppError::unauthorized_reason(
+                    crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+                    "Only the import's owner or an administrator can eject this disc.",
+                ));
+            }
+        }
+        let request = scryer_domain::Id::new().0;
+        let outcome = tokio::time::timeout(
+            EJECT_DEADLINE,
+            self.services
+                .config
+                .transcode_worker_connections
+                .eject_optical_disc(
+                    &drive.worker_id,
+                    &drive.drive.id,
+                    drive.drive.generation,
+                    &request,
+                ),
+        )
+        .await
+        .unwrap_or(Err(refusal::WORKER_DISCONNECTED));
+        let code = match outcome {
+            Ok(None) => return Ok(()),
+            Ok(Some(code)) => refusal::ALL
+                .iter()
+                .copied()
+                .find(|known| *known == code)
+                .unwrap_or(refusal::EJECT_FAILED),
+            Err(code) => code,
+        };
+        Err(AppError::validation_refused_with_facts(
+            code,
+            "The disc was not ejected.",
+            vec![RefusalFact::new("driveId", drive_id)],
+        ))
+    }
+
+    /// The worker's disc reading as it reports it, for its detail screen.
+    pub async fn optical_worker(
+        &self,
+        actor: &User,
+        worker_id: &str,
+    ) -> AppResult<OpticalWorkerView> {
+        self.require_transcode_worker_admin(actor).await?;
+        let reported = self
+            .services
+            .config
+            .transcode_worker_connections
+            .optical_workers()
+            .into_iter()
+            .find(|worker| worker.worker_id == worker_id);
+        let (reading, readers, drives) = match reported {
+            None => (OpticalWorkerReading::Disconnected, Vec::new(), Vec::new()),
+            Some(worker) if worker.off => (OpticalWorkerReading::Off, Vec::new(), Vec::new()),
+            Some(worker) => match worker.optical {
+                Some(optical) if optical.contract == OPTICAL_CONTRACT => {
+                    (OpticalWorkerReading::On, optical.readers, optical.drives)
+                }
+                _ => (OpticalWorkerReading::NotUnderstood, Vec::new(), Vec::new()),
+            },
+        };
+        Ok(OpticalWorkerView {
+            worker_id: worker_id.to_owned(),
+            reading,
+            readers,
+            drives,
+        })
+    }
+
+    /// A build without media analysis inspects no disc: the entry point
+    /// stays so callers need no feature of their own.
+    #[cfg(not(feature = "runtime-media-analysis"))]
+    pub async fn inspect_optical_disc(&self, actor: &User, _drive_id: &str) -> AppResult<String> {
+        self.require_any_library_permission(actor, LibraryPermission::ResolveImports)
+            .await?;
+        Err(AppError::validation_refused(
+            refusal::DISABLED,
+            "This build of Scryer does not read discs.",
+        ))
+    }
+
+    /// Whether the caller holds every app permission an administrator has.
+    async fn is_administrator(&self, actor: &User) -> AppResult<bool> {
+        let authorization = self.authorization_for_actor(actor).await?;
+        Ok(
+            crate::identity::authorization::holds_every_administrator_app_permission(
+                &authorization,
+            ),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::RefusalFactValue;
+
+    fn row() -> OpticalImport {
+        OpticalImport::navigating(
+            "id-1".into(),
+            "owner".into(),
+            "worker".into(),
+            "drive".into(),
+            DateTime::from_timestamp(1_750_000_000, 123_456_789).unwrap(),
+        )
+    }
+
+    #[test]
+    fn a_cursor_reads_back_and_a_bad_one_is_refused() {
+        let row = row();
+        let (at, id) = decode_cursor(&encode_cursor(&row)).unwrap();
+        assert_eq!((at, id.as_str()), (row.created_at, row.id.as_str()));
+        for bad in ["", "no-bar", "nonsense|id", "2026-01-01T00:00:00Z|"] {
+            let error = decode_cursor(bad).unwrap_err();
+            assert_eq!(error.validation_reason(), Some(refusal::CURSOR_INVALID));
+        }
+    }
+
+    #[test]
+    fn attention_facts_name_the_worker_or_drive_the_code_is_about() {
+        let mut row = row();
+        assert!(optical_attention_facts(&row).is_empty());
+        row.attention_code = Some(refusal::WORKER_DISCONNECTED.into());
+        let facts = optical_attention_facts(&row);
+        assert_eq!(facts.len(), 1);
+        assert_eq!(facts[0].key, "workerId");
+        assert_eq!(facts[0].value, RefusalFactValue::Text("worker".into()));
+        row.attention_code = Some(refusal::DISC_REMOVED.into());
+        row.attention_facts_json =
+            Some(r#"{"files":["BDMV/STREAM/00001.m2ts"],"other":"x"}"#.into());
+        let facts = optical_attention_facts(&row);
+        let keys: Vec<&str> = facts.iter().map(|fact| fact.key).collect();
+        assert_eq!(keys, ["files", "driveId"]);
+        assert_eq!(
+            facts[0].value,
+            RefusalFactValue::List(vec!["BDMV/STREAM/00001.m2ts".into()])
+        );
+        assert_eq!(
+            facts[1].value,
+            RefusalFactValue::Text("worker:drive".into())
+        );
+    }
+
+    #[test]
+    fn readers_tried_read_back_and_a_bad_list_is_none() {
+        let mut row = row();
+        assert!(optical_readers_tried(&row).is_empty());
+        row.readers_tried_json =
+            r#"[{"reader":"free_mkv","end":"OPTICAL_READER_FAILED"},{"reader":"make_mkv"}]"#.into();
+        let tried = optical_readers_tried(&row);
+        assert_eq!(tried.len(), 2);
+        assert_eq!(tried[0].end.as_deref(), Some(refusal::READER_FAILED));
+        assert_eq!(tried[1].end, None);
+        row.readers_tried_json = "not json".into();
+        assert!(optical_readers_tried(&row).is_empty());
+    }
+}

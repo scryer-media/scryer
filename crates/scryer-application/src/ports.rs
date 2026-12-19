@@ -10449,6 +10449,50 @@ pub trait ImportRepository: Send + Sync {
 
     /// The open inspections whose read has ended well, with the id of the
     /// read that left each so.
+    /// One optical import without its selection.
+    async fn optical_import_summary(
+        &self,
+        _id: &str,
+    ) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// A page of optical imports, newest first, without their selections.
+    async fn list_optical_imports(
+        &self,
+        _listing: &scryer_domain::OpticalImportListing,
+    ) -> AppResult<Vec<scryer_domain::OpticalImport>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// The newest open optical import on a drive: its id, owner and read
+    /// phase.
+    async fn open_optical_import_on_drive(
+        &self,
+        _worker_id: &str,
+        _drive_id: &str,
+    ) -> AppResult<Option<(String, String, scryer_domain::OpticalReadPhase)>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Close an open or failed optical import as cancelled and end its
+    /// reservation. Returns whether this call closed it.
+    async fn cancel_optical_import(
+        &self,
+        _id: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     async fn ready_optical_imports(&self) -> AppResult<Vec<(String, Option<String>)>> {
         Err(AppError::Repository(
             "optical inspections are unavailable".into(),

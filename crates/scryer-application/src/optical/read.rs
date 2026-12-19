@@ -59,7 +59,10 @@ impl AppUseCase {
             .await?
             .filter(|row| row.state == OpticalImportState::Open)
             .ok_or_else(|| {
-                AppError::not_found_reason(refusal::IMPORT_NOT_FOUND, format!("optical import {id}"))
+                AppError::not_found_reason(
+                    refusal::IMPORT_NOT_FOUND,
+                    format!("optical import {id}"),
+                )
             })?;
         match row.read_phase {
             OpticalReadPhase::Queued | OpticalReadPhase::Reading => {
@@ -144,7 +147,9 @@ impl AppUseCase {
         )
         .await
         .map_err(|error| {
-            AppError::Repository(format!("reading the transcode scratch's free space: {error}"))
+            AppError::Repository(format!(
+                "reading the transcode scratch's free space: {error}"
+            ))
         })?;
         let now = Utc::now();
         let job = TranscodeJob {
@@ -196,6 +201,8 @@ impl AppUseCase {
         let reservation = OpticalReadReservation {
             id: row.id.clone(),
             job_id: job.id.clone(),
+            title_id: title.id.clone(),
+            library_id,
             required_bytes: required,
             free_bytes: free,
             at: now,
@@ -273,7 +280,10 @@ impl AppUseCase {
 
 /// FreeMKV, then MakeMKV for a Blu-ray when fallback is on. A DVD is read
 /// by FreeMKV alone.
-pub(crate) fn default_readers(disc: OpticalDiscType, auto_fallback: bool) -> Vec<OpticalReaderKind> {
+pub(crate) fn default_readers(
+    disc: OpticalDiscType,
+    auto_fallback: bool,
+) -> Vec<OpticalReaderKind> {
     match disc {
         OpticalDiscType::Dvd => vec![OpticalReaderKind::FreeMkv],
         _ if auto_fallback => vec![OpticalReaderKind::FreeMkv, OpticalReaderKind::MakeMkv],

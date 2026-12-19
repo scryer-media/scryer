@@ -58,6 +58,13 @@ pub const SETTING_INVALID: &str = "OPTICAL_SETTING_INVALID";
 pub const IMPORT_NOT_FOUND: &str = "OPTICAL_IMPORT_NOT_FOUND";
 /// The import is not inspected yet, or its read cannot start now.
 pub const IMPORT_NOT_READY: &str = "OPTICAL_IMPORT_NOT_READY";
+/// The import completed or expired; it cannot be cancelled or changed.
+pub const IMPORT_ENDED: &str = "OPTICAL_IMPORT_ENDED";
+/// A page cursor that no listing gave.
+pub const CURSOR_INVALID: &str = "OPTICAL_CURSOR_INVALID";
+/// The worker could not open the drive's tray, for a reason it did not
+/// name with an optical code.
+pub const EJECT_FAILED: &str = "OPTICAL_EJECT_FAILED";
 
 pub const ALL: &[&str] = &[
     DISABLED,
@@ -88,6 +95,9 @@ pub const ALL: &[&str] = &[
     SETTING_INVALID,
     IMPORT_NOT_FOUND,
     IMPORT_NOT_READY,
+    IMPORT_ENDED,
+    CURSOR_INVALID,
+    EJECT_FAILED,
 ];
 
 /// A successful pass has no refusal. A transport failure alone does not

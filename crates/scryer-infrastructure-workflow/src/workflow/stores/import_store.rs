@@ -161,6 +161,36 @@ impl ImportRepository for ImportStore {
         optical_import::expire(&self.datastore, now, code).await
     }
 
+    async fn optical_import_summary(
+        &self,
+        id: &str,
+    ) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        optical_import::summary(&self.datastore, id).await
+    }
+
+    async fn list_optical_imports(
+        &self,
+        listing: &scryer_domain::OpticalImportListing,
+    ) -> AppResult<Vec<scryer_domain::OpticalImport>> {
+        optical_import::list(&self.datastore, listing).await
+    }
+
+    async fn open_optical_import_on_drive(
+        &self,
+        worker_id: &str,
+        drive_id: &str,
+    ) -> AppResult<Option<(String, String, scryer_domain::OpticalReadPhase)>> {
+        optical_import::open_on_drive(&self.datastore, worker_id, drive_id).await
+    }
+
+    async fn cancel_optical_import(
+        &self,
+        id: &str,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        optical_import::cancel(&self.datastore, id, at).await
+    }
+
     async fn ready_optical_imports(&self) -> AppResult<Vec<(String, Option<String>)>> {
         optical_import::ready(&self.datastore).await
     }

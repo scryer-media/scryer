@@ -26,6 +26,9 @@ CREATE TABLE optical_imports (
     received_bytes INTEGER NOT NULL DEFAULT 0 CHECK (received_bytes >= 0),
     expires_at TEXT NOT NULL,
     selection_json TEXT CHECK (length(CAST(selection_json AS BLOB)) <= 1048576),
+    title_id TEXT,
+    library_id TEXT,
+    attention_facts_json TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -49,3 +52,16 @@ CREATE INDEX idx_optical_imports_expires
 CREATE INDEX idx_optical_imports_history
     ON optical_imports(updated_at, id)
     WHERE import_id IS NULL AND state <> 'open';
+
+-- The import list, newest first: every state, the open ones, and one
+-- ended state at a time.
+CREATE INDEX idx_optical_imports_listing
+    ON optical_imports(created_at, id);
+
+CREATE INDEX idx_optical_imports_open_listing
+    ON optical_imports(created_at, id)
+    WHERE state = 'open';
+
+CREATE INDEX idx_optical_imports_ended_listing
+    ON optical_imports(state, created_at, id)
+    WHERE state IN ('completed', 'cancelled', 'expired', 'failed');

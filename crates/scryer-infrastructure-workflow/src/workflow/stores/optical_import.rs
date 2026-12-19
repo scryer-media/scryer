@@ -2,9 +2,10 @@
 //! supports the advisory availability check and arbitrates concurrent claims.
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
-    MAX_OPTICAL_SELECTION_BYTES, OpticalDiscType, OpticalImport, OpticalImportState,
-    OpticalReadChange, OpticalReadPhase, OpticalReadQueued, OpticalReadReservation,
-    OpticalReaderKind, OpticalSelectionPhase, optical_copy_expires_at,
+    MAX_OPTICAL_IMPORTS_PAGE, MAX_OPTICAL_SELECTION_BYTES, OpticalDiscType, OpticalImport,
+    OpticalImportListing, OpticalImportState, OpticalReadChange, OpticalReadPhase,
+    OpticalReadQueued, OpticalReadReservation, OpticalReaderKind, OpticalSelectionPhase,
+    optical_copy_expires_at,
 };
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
@@ -28,11 +29,29 @@ const FINISH: &str = "UPDATE optical_imports
     WHERE id = {} AND worker_id = {} AND drive_id = {} AND created_by = {}
       AND state = 'open' AND read_phase = 'navigating' AND import_id IS NULL";
 
-const READ: &str = "SELECT id, import_id, created_by, worker_id, drive_id,
+/// Every column but the selection, which alone can be large.
+const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     disc_fingerprint, disc_label, disc_type, state, read_phase, attempt, read_job_id,
     selection_phase, attention_code, reader_kind, readers_tried_json, total_bytes,
-    reserved_bytes, received_bytes, expires_at, selection_json, created_at, updated_at
-    FROM optical_imports WHERE id = {}";
+    reserved_bytes, received_bytes, expires_at, title_id, library_id,
+    attention_facts_json, created_at, updated_at";
+
+fn read_sql(selection: bool) -> String {
+    let selection = if selection { ", selection_json" } else { "" };
+    format!("SELECT {COLUMNS}{selection} FROM optical_imports WHERE id = {{}}")
+}
+
+/// The ended states, as the ended listing index names them.
+const ENDED_STATES: &str = "state IN ('completed', 'cancelled', 'expired', 'failed')";
+
+/// The newest open import on a drive.
+const OPEN_ON_DRIVE: &str = "SELECT id, created_by, read_phase FROM optical_imports
+    WHERE state = 'open' AND worker_id = {} AND drive_id = {}
+    ORDER BY created_at DESC, id DESC LIMIT 1";
+
+const CANCEL: &str = "UPDATE optical_imports
+    SET state = 'cancelled', reserved_bytes = 0, updated_at = {}
+    WHERE id = {} AND state IN ('open', 'failed')";
 
 /// Read through an open-row index; the few ids are put in order after.
 const NAVIGATING_ALL: &str = "SELECT id FROM optical_imports
@@ -121,11 +140,13 @@ const RESERVED: &str = "SELECT CAST(COALESCE(SUM(
 
 const QUEUE: &str = "UPDATE optical_imports
     SET read_phase = 'queued', read_job_id = {}, reserved_bytes = {}, received_bytes = 0,
-        attention_code = NULL, attempt = 0, expires_at = {}, updated_at = {}
+        attention_code = NULL, attention_facts_json = NULL, attempt = 0,
+        title_id = {}, library_id = {}, expires_at = {}, updated_at = {}
     WHERE id = {} AND state = 'open' AND read_phase IN ('none', 'failed')";
 
 const CHANGE: &str = "UPDATE optical_imports
-    SET state = {}, read_phase = {}, attention_code = {}, attempt = {}, received_bytes = {},
+    SET state = {}, read_phase = {}, attention_code = {}, attention_facts_json = NULL,
+        attempt = {}, received_bytes = {},
         reserved_bytes = CASE WHEN {} THEN 0 ELSE reserved_bytes END,
         expires_at = {}, updated_at = {}
     WHERE id = {} AND read_job_id = {} AND state = 'open'";
@@ -139,7 +160,9 @@ const READY: &str = "SELECT id, read_job_id FROM optical_imports
     WHERE state = 'open' AND read_phase = 'ready'";
 
 fn byte_arg(bytes: u64) -> AppResult<SqlArg> {
-    Ok(SqlArg::I64(i64::try_from(bytes).map_err(|_| invalid("size"))?))
+    Ok(SqlArg::I64(
+        i64::try_from(bytes).map_err(|_| invalid("size"))?,
+    ))
 }
 
 /// Check the drive and the space and take both, in one transaction.
@@ -192,6 +215,8 @@ pub(super) async fn queue_read(
                 &[
                     SqlArg::Text(reservation.job_id.clone()),
                     required,
+                    SqlArg::Text(reservation.title_id.clone()),
+                    SqlArg::Text(reservation.library_id.clone()),
                     SqlArg::Timestamp(optical_copy_expires_at(reservation.at)),
                     SqlArg::Timestamp(reservation.at),
                     id,
@@ -208,7 +233,10 @@ pub(super) async fn queue_read(
     .await
 }
 
-pub(super) async fn change_read(db: &StoreDatastore, change: &OpticalReadChange) -> AppResult<bool> {
+pub(super) async fn change_read(
+    db: &StoreDatastore,
+    change: &OpticalReadChange,
+) -> AppResult<bool> {
     let changed = SqlRuntime::execute_write(
         db,
         "change_optical_read",
@@ -370,13 +398,111 @@ pub(super) async fn finish(db: &StoreDatastore, row: &OpticalImport) -> AppResul
 }
 
 pub(super) async fn get(db: &StoreDatastore, id: &str) -> AppResult<Option<OpticalImport>> {
-    SqlRuntime::fetch_optional(db.read_exec(), READ, &[SqlArg::Text(id.into())])
+    SqlRuntime::fetch_optional(db.read_exec(), &read_sql(true), &[SqlArg::Text(id.into())])
         .await?
-        .map(decode)
+        .map(|row| decode(row, true))
         .transpose()
 }
 
-fn decode(row: SqlRow) -> AppResult<OpticalImport> {
+/// One import without its selection.
+pub(super) async fn summary(db: &StoreDatastore, id: &str) -> AppResult<Option<OpticalImport>> {
+    SqlRuntime::fetch_optional(db.read_exec(), &read_sql(false), &[SqlArg::Text(id.into())])
+        .await?
+        .map(|row| decode(row, false))
+        .transpose()
+}
+
+/// A page of imports, newest first, without their selections. Served by
+/// the listing indexes: every state, the open ones, or one ended state.
+pub(super) async fn list(
+    db: &StoreDatastore,
+    listing: &OpticalImportListing,
+) -> AppResult<Vec<OpticalImport>> {
+    let mut clauses = Vec::new();
+    let mut args = Vec::new();
+    // The state is written into the statement, as the partial listing
+    // indexes need: open, or one ended state under the ended index's own
+    // predicate.
+    match listing.state {
+        None => {}
+        Some(OpticalImportState::Open) => clauses.push("state = 'open'".to_string()),
+        Some(state) => clauses.push(format!("{ENDED_STATES} AND state = '{}'", state.as_str())),
+    }
+    if let Some((at, id)) = &listing.after {
+        clauses.push("(created_at < {} OR (created_at = {} AND id < {}))".to_string());
+        args.extend([
+            SqlArg::Timestamp(*at),
+            SqlArg::Timestamp(*at),
+            SqlArg::Text(id.clone()),
+        ]);
+    }
+    if let Some(libraries) = &listing.library_ids {
+        if libraries.is_empty() {
+            clauses.push("library_id IS NULL".to_string());
+        } else {
+            let marks = vec!["{}"; libraries.len()].join(", ");
+            clauses.push(format!("(library_id IS NULL OR library_id IN ({marks}))"));
+            args.extend(libraries.iter().cloned().map(SqlArg::Text));
+        }
+    }
+    let filter = if clauses.is_empty() {
+        String::new()
+    } else {
+        format!("WHERE {}", clauses.join(" AND "))
+    };
+    let limit = listing.limit.clamp(1, MAX_OPTICAL_IMPORTS_PAGE + 1);
+    let sql = format!(
+        "SELECT {COLUMNS} FROM optical_imports {filter}
+         ORDER BY created_at DESC, id DESC LIMIT {limit}"
+    );
+    SqlRuntime::fetch_all(db.read_exec(), &sql, &args)
+        .await?
+        .into_iter()
+        .map(|row| decode(row, false))
+        .collect()
+}
+
+/// The newest open import on the drive: its id, owner and read phase.
+pub(super) async fn open_on_drive(
+    db: &StoreDatastore,
+    worker: &str,
+    drive: &str,
+) -> AppResult<Option<(String, String, OpticalReadPhase)>> {
+    SqlRuntime::fetch_optional(
+        db.read_exec(),
+        OPEN_ON_DRIVE,
+        &[SqlArg::Text(worker.into()), SqlArg::Text(drive.into())],
+    )
+    .await?
+    .map(|row| {
+        Ok((
+            row.text("id")?,
+            row.text("created_by")?,
+            OpticalReadPhase::parse(&row.text("read_phase")?)
+                .ok_or_else(|| invalid("read phase"))?,
+        ))
+    })
+    .transpose()
+}
+
+/// Close an open or failed import as cancelled, ending its reservation.
+/// Returns whether this call closed it.
+pub(super) async fn cancel(
+    db: &StoreDatastore,
+    id: &str,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<bool> {
+    let changed = SqlRuntime::execute_write(
+        db,
+        "cancel_optical_import",
+        CANCEL,
+        vec![SqlArg::Timestamp(at), SqlArg::Text(id.into())],
+    )
+    .await?;
+    Ok(changed == 1)
+}
+
+fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
     let bytes = |name| u64::try_from(row.i64(name)?).map_err(|_| invalid(name));
     Ok(OpticalImport {
         id: row.text("id")?,
@@ -407,7 +533,14 @@ fn decode(row: SqlRow) -> AppResult<OpticalImport> {
         reserved_bytes: bytes("reserved_bytes")?,
         received_bytes: bytes("received_bytes")?,
         expires_at: row.timestamp("expires_at")?,
-        selection_json: row.opt_text("selection_json")?,
+        selection_json: if selection {
+            row.opt_text("selection_json")?
+        } else {
+            None
+        },
+        title_id: row.opt_text("title_id")?,
+        library_id: row.opt_text("library_id")?,
+        attention_facts_json: row.opt_text("attention_facts_json")?,
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
     })
@@ -488,6 +621,10 @@ mod tests {
                 (RESERVED, "INDEX idx_optical_imports_"),
                 (LAPSED, "idx_optical_imports_expires"),
                 (READY, "INDEX idx_optical_imports_"),
+                (OPEN_ON_DRIVE, "idx_optical_imports_open_worker"),
+                ("SELECT id FROM optical_imports WHERE (created_at < {} OR (created_at = {} AND id < {})) AND (library_id IS NULL OR library_id IN ({})) ORDER BY created_at DESC, id DESC LIMIT 51", "idx_optical_imports_listing"),
+                ("SELECT id FROM optical_imports WHERE state = 'open' AND (library_id IS NULL OR library_id IN ({})) ORDER BY created_at DESC, id DESC LIMIT 51", "idx_optical_imports_open_listing"),
+                ("SELECT id FROM optical_imports WHERE state IN ('completed', 'cancelled', 'expired', 'failed') AND state = 'cancelled' AND (library_id IS NULL OR library_id IN ({})) ORDER BY created_at DESC, id DESC LIMIT 51", "idx_optical_imports_ended_listing"),
             ] {
                 let plan = SqlRuntime::fetch_optional(
                     store.datastore.read_exec(),
@@ -502,14 +639,25 @@ mod tests {
     #[tokio::test]
     async fn reads_reserve_space_together_and_expire_only_when_idle() {
         tokio::time::timeout(std::time::Duration::from_secs(60), async {
-            let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
-            sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)").execute(&pool).await.unwrap();
+            let pool = SqlitePoolOptions::new()
+                .max_connections(1)
+                .connect("sqlite::memory:")
+                .await
+                .unwrap();
+            sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)")
+                .execute(&pool)
+                .await
+                .unwrap();
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
             for (id, drive) in [("first", "a"), ("second", "b"), ("third", "a")] {
                 let mut row = OpticalImport::navigating(
-                    id.into(), "operator".into(), "worker".into(), drive.into(), now,
+                    id.into(),
+                    "operator".into(),
+                    "worker".into(),
+                    drive.into(),
+                    now,
                 );
                 assert!(store.create_optical_import(&row).await.unwrap());
                 row.read_phase = OpticalReadPhase::None;
@@ -521,19 +669,45 @@ mod tests {
             let reserve = |id: &str, required: u64, free: u64| OpticalReadReservation {
                 id: id.into(),
                 job_id: format!("job-{id}"),
+                title_id: "title".into(),
+                library_id: "library".into(),
                 required_bytes: required,
                 free_bytes: free,
                 at: now,
             };
-            assert_eq!(store.queue_optical_read(&reserve("first", 60, 100)).await.unwrap(), OpticalReadQueued::Queued);
-            assert_eq!(store.queue_optical_read(&reserve("first", 60, 100)).await.unwrap(), OpticalReadQueued::NotReady);
+            assert_eq!(
+                store
+                    .queue_optical_read(&reserve("first", 60, 100))
+                    .await
+                    .unwrap(),
+                OpticalReadQueued::Queued
+            );
+            assert_eq!(
+                store
+                    .queue_optical_read(&reserve("first", 60, 100))
+                    .await
+                    .unwrap(),
+                OpticalReadQueued::NotReady
+            );
             // The first read holds 60 of the 100 free bytes.
             assert_eq!(
-                store.queue_optical_read(&reserve("second", 60, 100)).await.unwrap(),
-                OpticalReadQueued::Short { required: 60, available: 40 }
+                store
+                    .queue_optical_read(&reserve("second", 60, 100))
+                    .await
+                    .unwrap(),
+                OpticalReadQueued::Short {
+                    required: 60,
+                    available: 40
+                }
             );
             // Another import on the same drive waits for it.
-            assert_eq!(store.queue_optical_read(&reserve("third", 1, 100)).await.unwrap(), OpticalReadQueued::DriveBusy);
+            assert_eq!(
+                store
+                    .queue_optical_read(&reserve("third", 1, 100))
+                    .await
+                    .unwrap(),
+                OpticalReadQueued::DriveBusy
+            );
 
             let change = |id: &str, job: &str, phase, received, release| OpticalReadChange {
                 id: id.into(),
@@ -546,15 +720,63 @@ mod tests {
                 release_reservation: release,
                 at: now,
             };
-            assert!(!store.change_optical_read(&change("first", "job-other", OpticalReadPhase::Reading, 30, false)).await.unwrap());
+            assert!(
+                !store
+                    .change_optical_read(&change(
+                        "first",
+                        "job-other",
+                        OpticalReadPhase::Reading,
+                        30,
+                        false
+                    ))
+                    .await
+                    .unwrap()
+            );
             // Bytes received count against the reservation once.
-            assert!(store.change_optical_read(&change("first", "job-first", OpticalReadPhase::Reading, 30, false)).await.unwrap());
-            assert_eq!(store.queue_optical_read(&reserve("second", 60, 100)).await.unwrap(), OpticalReadQueued::Queued);
-            assert!(store.change_optical_read(&change("first", "job-first", OpticalReadPhase::Ready, 30, true)).await.unwrap());
-            assert_eq!(store.ready_optical_imports().await.unwrap(), [("first".to_string(), Some("job-first".to_string()))]);
+            assert!(
+                store
+                    .change_optical_read(&change(
+                        "first",
+                        "job-first",
+                        OpticalReadPhase::Reading,
+                        30,
+                        false
+                    ))
+                    .await
+                    .unwrap()
+            );
+            assert_eq!(
+                store
+                    .queue_optical_read(&reserve("second", 60, 100))
+                    .await
+                    .unwrap(),
+                OpticalReadQueued::Queued
+            );
+            assert!(
+                store
+                    .change_optical_read(&change(
+                        "first",
+                        "job-first",
+                        OpticalReadPhase::Ready,
+                        30,
+                        true
+                    ))
+                    .await
+                    .unwrap()
+            );
+            assert_eq!(
+                store.ready_optical_imports().await.unwrap(),
+                [("first".to_string(), Some("job-first".to_string()))]
+            );
 
             let code = scryer_application::optical::refusal::COPY_EXPIRED;
-            assert!(store.expire_optical_imports(now, code).await.unwrap().is_empty());
+            assert!(
+                store
+                    .expire_optical_imports(now, code)
+                    .await
+                    .unwrap()
+                    .is_empty()
+            );
             let later = now + chrono::Duration::days(scryer_domain::OPTICAL_COPY_LIFETIME_DAYS + 1);
             // A queued read keeps its import open; the others expire.
             let mut expired = store.expire_optical_imports(later, code).await.unwrap();
@@ -563,9 +785,157 @@ mod tests {
             let first = store.optical_import("first").await.unwrap().unwrap();
             assert_eq!(first.state, OpticalImportState::Expired);
             assert_eq!(first.attention_code.as_deref(), Some(code));
-            assert_eq!(store.optical_import("second").await.unwrap().unwrap().state, OpticalImportState::Open);
-            assert!(store.expire_optical_imports(later, code).await.unwrap().is_empty());
-        }).await.expect("bounded optical read fixture");
+            assert_eq!(
+                store.optical_import("second").await.unwrap().unwrap().state,
+                OpticalImportState::Open
+            );
+            assert!(
+                store
+                    .expire_optical_imports(later, code)
+                    .await
+                    .unwrap()
+                    .is_empty()
+            );
+        })
+        .await
+        .expect("bounded optical read fixture");
+    }
+
+    #[tokio::test]
+    async fn imports_list_newest_first_by_library_and_cancel_once() {
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let pool = SqlitePoolOptions::new()
+                .max_connections(1)
+                .connect("sqlite::memory:")
+                .await
+                .unwrap();
+            sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)")
+                .execute(&pool)
+                .await
+                .unwrap();
+            sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
+            let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
+            let base = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
+            for (at, (id, drive)) in [("a", "1"), ("b", "2"), ("c", "3"), ("d", "4")]
+                .into_iter()
+                .enumerate()
+            {
+                let mut row = OpticalImport::navigating(
+                    id.into(),
+                    "operator".into(),
+                    "worker".into(),
+                    drive.into(),
+                    base + chrono::Duration::seconds(at as i64),
+                );
+                assert!(store.create_optical_import(&row).await.unwrap());
+                row.selection_json = Some("{}".into());
+                row.read_phase = OpticalReadPhase::None;
+                row.disc_type = Some(OpticalDiscType::BluRay);
+                row.disc_fingerprint = Some("cd".repeat(32));
+                assert!(store.finish_optical_navigation(&row).await.unwrap());
+            }
+            // "b" is started in library one, "c" in library two.
+            for (id, library) in [("b", "one"), ("c", "two")] {
+                let reservation = OpticalReadReservation {
+                    id: id.into(),
+                    job_id: format!("job-{id}"),
+                    title_id: format!("title-{id}"),
+                    library_id: library.into(),
+                    required_bytes: 1,
+                    free_bytes: 100,
+                    at: base,
+                };
+                assert_eq!(
+                    store.queue_optical_read(&reservation).await.unwrap(),
+                    OpticalReadQueued::Queued
+                );
+            }
+            let ids =
+                |rows: Vec<OpticalImport>| rows.into_iter().map(|row| row.id).collect::<Vec<_>>();
+            let mut listing = OpticalImportListing {
+                state: None,
+                library_ids: None,
+                after: None,
+                limit: 10,
+            };
+            assert_eq!(
+                ids(store.list_optical_imports(&listing).await.unwrap()),
+                ["d", "c", "b", "a"]
+            );
+            listing.library_ids = Some(vec!["one".into()]);
+            let page = store.list_optical_imports(&listing).await.unwrap();
+            assert!(page.iter().all(|row| row.selection_json.is_none()));
+            assert_eq!(ids(page), ["d", "b", "a"]);
+            listing.library_ids = Some(Vec::new());
+            assert_eq!(
+                ids(store.list_optical_imports(&listing).await.unwrap()),
+                ["d", "a"]
+            );
+            listing.library_ids = None;
+            listing.limit = 2;
+            let first = store.list_optical_imports(&listing).await.unwrap();
+            let last = first.last().unwrap();
+            listing.after = Some((last.created_at, last.id.clone()));
+            assert_eq!(
+                ids(store.list_optical_imports(&listing).await.unwrap()),
+                ["b", "a"]
+            );
+            let summary = store.optical_import_summary("b").await.unwrap().unwrap();
+            assert_eq!(
+                (summary.title_id.as_deref(), summary.library_id.as_deref()),
+                (Some("title-b"), Some("one"))
+            );
+            assert!(summary.selection_json.is_none());
+            assert_eq!(
+                store
+                    .optical_import("a")
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .selection_json
+                    .as_deref(),
+                Some("{}")
+            );
+
+            assert_eq!(
+                store
+                    .open_optical_import_on_drive("worker", "2")
+                    .await
+                    .unwrap(),
+                Some(("b".into(), "operator".into(), OpticalReadPhase::Queued))
+            );
+            assert!(store.cancel_optical_import("b", base).await.unwrap());
+            assert!(!store.cancel_optical_import("b", base).await.unwrap());
+            let cancelled = store.optical_import("b").await.unwrap().unwrap();
+            assert_eq!(
+                (cancelled.state, cancelled.reserved_bytes),
+                (OpticalImportState::Cancelled, 0)
+            );
+            assert_eq!(
+                store
+                    .open_optical_import_on_drive("worker", "2")
+                    .await
+                    .unwrap(),
+                None
+            );
+            listing = OpticalImportListing {
+                state: Some(OpticalImportState::Cancelled),
+                library_ids: None,
+                after: None,
+                limit: 10,
+            };
+            assert_eq!(
+                ids(store.list_optical_imports(&listing).await.unwrap()),
+                ["b"]
+            );
+            listing.state = Some(OpticalImportState::Open);
+            assert_eq!(
+                ids(store.list_optical_imports(&listing).await.unwrap()),
+                ["d", "c", "a"]
+            );
+        })
+        .await
+        .expect("bounded optical listing fixture");
     }
 
     #[tokio::test]
