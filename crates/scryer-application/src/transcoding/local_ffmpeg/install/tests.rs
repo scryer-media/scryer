@@ -2423,3 +2423,201 @@ async fn an_ffmpeg_repair_that_fails_its_check_leaves_nothing_active() {
     bench.neighbours_survive();
 }
 
+fn manifest_requests(requests: &[wiremock::Request]) -> usize {
+    requests
+        .iter()
+        .filter(|request| {
+            request
+                .url
+                .path()
+                .ends_with("/scryer-transcode-worker.json")
+        })
+        .count()
+}
+
+/// A worker held back after its start-up install failed is installed again
+/// by the auto-update tick: one attempt per tick, none while an install
+/// holds the flight, and it stops once the worker Scryer needs is in place.
+#[tokio::test]
+async fn a_held_worker_is_retried_once_per_auto_update_tick() {
+    let bench = WorkerBench::new().await;
+    bench.installed_by_an_earlier_build("0.2.3").await;
+    bench.transcode_here().await;
+    assert!(bench.app.ensure_managed_worker().await);
+    bench.settle().await;
+    assert_eq!(
+        bench.status().await.held_reason,
+        Some(refusal::worker::OUTDATED)
+    );
+    bench.server.reset().await;
+
+    // Still unreachable: one attempt, and the worker stays held.
+    bench.app.managed_worker_auto_update_pass().await;
+    bench.settle().await;
+    let requests = bench.server.received_requests().await.expect("recorded");
+    assert_eq!(manifest_requests(&requests), 1);
+    assert_eq!(
+        bench.status().await.held_reason,
+        Some(refusal::worker::OUTDATED)
+    );
+
+    // An install in flight: the tick starts nothing.
+    bench.server.reset().await;
+    {
+        let _flight = bench
+            .app
+            .take_install_flight(Product::Worker)
+            .expect("flight");
+        bench.app.managed_worker_auto_update_pass().await;
+    }
+    assert_eq!(
+        bench
+            .server
+            .received_requests()
+            .await
+            .expect("recorded")
+            .len(),
+        0
+    );
+
+    // Published: the next tick puts it in place.
+    WorkerRelease::good(release::WORKER_DEFAULT_VERSION)
+        .publish(&bench.server)
+        .await;
+    bench.app.managed_worker_auto_update_pass().await;
+    bench.settle().await;
+    let status = bench.status().await;
+    assert_eq!(status.held_reason, None);
+    assert_eq!(status.last_failure, None);
+    assert_eq!(status.installed_version.as_deref(), Some("0.2.4"));
+    assert_eq!(
+        bench.active().as_deref(),
+        Some(bench.binary("0.2.4").as_path())
+    );
+}
+
+/// The app's settings, counting writes.
+struct CountingWrites(
+    Arc<dyn crate::SettingsRepository>,
+    Arc<std::sync::atomic::AtomicUsize>,
+);
+
+impl CountingWrites {
+    fn wrote(&self) {
+        self.1.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::SettingsRepository for CountingWrites {
+    async fn get_setting_json(
+        &self,
+        scope: &str,
+        key_name: &str,
+        scope_id: Option<String>,
+    ) -> AppResult<Option<String>> {
+        self.0.get_setting_json(scope, key_name, scope_id).await
+    }
+
+    async fn get_setting_json_explicit(
+        &self,
+        scope: &str,
+        key_name: &str,
+        scope_id: Option<String>,
+    ) -> AppResult<Option<String>> {
+        self.0
+            .get_setting_json_explicit(scope, key_name, scope_id)
+            .await
+    }
+
+    async fn upsert_setting_json(
+        &self,
+        scope: &str,
+        key_name: &str,
+        scope_id: Option<String>,
+        value_json: String,
+        source: &str,
+        updated_by_user_id: Option<String>,
+    ) -> AppResult<()> {
+        self.wrote();
+        self.0
+            .upsert_setting_json(
+                scope,
+                key_name,
+                scope_id,
+                value_json,
+                source,
+                updated_by_user_id,
+            )
+            .await
+    }
+
+    async fn upsert_global_settings_json(
+        &self,
+        scope: &str,
+        values: &[(String, String)],
+        source: &str,
+        updated_by_user_id: Option<String>,
+    ) -> AppResult<()> {
+        self.wrote();
+        self.0
+            .upsert_global_settings_json(scope, values, source, updated_by_user_id)
+            .await
+    }
+
+    async fn delete_setting_value(
+        &self,
+        scope: &str,
+        key_name: &str,
+        scope_id: Option<String>,
+    ) -> AppResult<()> {
+        self.wrote();
+        self.0.delete_setting_value(scope, key_name, scope_id).await
+    }
+
+    async fn delete_values_for_scope_id(&self, scope_id: &str) -> AppResult<u32> {
+        self.wrote();
+        self.0.delete_values_for_scope_id(scope_id).await
+    }
+}
+
+/// With nothing held, the tick is the auto-update alone: while that is off
+/// it makes no request and writes nothing, whatever release is installed.
+#[tokio::test]
+async fn a_tick_with_nothing_held_makes_no_request_and_no_write() {
+    for version in [None, Some(release::WORKER_DEFAULT_VERSION), Some("0.2.5")] {
+        let bench = WorkerBench::new().await;
+        match version {
+            Some(version) => bench.installed_by_an_earlier_build(version).await,
+            None => bench.restart().await,
+        }
+        bench.transcode_here().await;
+        bench.server.reset().await;
+        let writes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let settings = bench.app.services.config.settings.clone();
+        let app = bench.app.with_test_overrides(|builder| {
+            builder.with_settings(Arc::new(CountingWrites(settings, writes.clone())))
+        });
+
+        app.managed_worker_auto_update_pass().await;
+        bench.settle().await;
+
+        assert_eq!(
+            bench
+                .server
+                .received_requests()
+                .await
+                .expect("recorded")
+                .len(),
+            0,
+            "{version:?}: no request"
+        );
+        assert_eq!(
+            writes.load(std::sync::atomic::Ordering::SeqCst),
+            0,
+            "{version:?}: no write"
+        );
+        assert_eq!(bench.status().await.progress, None, "{version:?}");
+    }
+}
+

@@ -969,8 +969,20 @@ impl AppUseCase {
 
     /// One pass of the managed worker's auto-update, as for ffmpeg. Putting
     /// the release Scryer needs in place is [`Self::ensure_managed_worker`]'s,
-    /// at startup and when transcoding on this machine is turned on.
+    /// at startup and when transcoding on this machine is turned on. While
+    /// the installed worker is held back as older than that release, as
+    /// after a start-up install that failed, each pass tries that install
+    /// once more, under the one install flight; otherwise the pass is the
+    /// auto-update alone.
     pub async fn managed_worker_auto_update_pass(&self) {
+        let held = matches!(
+            self.installed_managed(Product::Worker).await,
+            Ok(Some((installed, _))) if worker_outdated(&installed)
+        );
+        if held {
+            self.ensure_managed_worker().await;
+            return;
+        }
         self.managed_auto_update_pass(Product::Worker).await;
     }
 
