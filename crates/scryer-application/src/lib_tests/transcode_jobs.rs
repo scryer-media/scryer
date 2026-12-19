@@ -42,6 +42,11 @@ struct RecordingLink {
     trial_answer: StdMutex<Option<TrialAnswer>>,
     /// Rung when a trial reaches the link.
     trial_reached: tokio::sync::Notify,
+    /// The optical report of each worker with a drive, as connected ones
+    /// give it.
+    optical: StdMutex<Vec<crate::optical::inventory::OpticalWorker>>,
+    /// Every optical read run given to a worker.
+    optical_started: StdMutex<Vec<(String, crate::transcoding::jobs::OpticalReadStart)>>,
 }
 
 type TrialAnswer = tokio::sync::oneshot::Receiver<
@@ -60,6 +65,29 @@ impl TranscodeWorkerConnections for RecordingLink {
 
     fn start_transcode_job(&self, worker_id: &str, start: &TranscodeStart) -> bool {
         self.started
+            .lock()
+            .unwrap()
+            .push((worker_id.to_string(), start.clone()));
+        true
+    }
+
+    fn optical_workers(&self) -> Vec<crate::optical::inventory::OpticalWorker> {
+        let live = self.live.lock().unwrap();
+        self.optical
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|worker| live.contains_key(&worker.worker_id))
+            .cloned()
+            .collect()
+    }
+
+    fn start_optical_read(
+        &self,
+        worker_id: &str,
+        start: &crate::transcoding::jobs::OpticalReadStart,
+    ) -> bool {
+        self.optical_started
             .lock()
             .unwrap()
             .push((worker_id.to_string(), start.clone()));
@@ -7962,4 +7990,125 @@ async fn a_caller_that_goes_away_keeps_the_worker_held_until_the_trial_ends() {
     }
     f.pass().await;
     assert_eq!(f.link.started_on(&job.id).len(), 1);
+}
+
+/// A disc read whose worker is lost is started again by Scryer at most
+/// twice, each time as a new run on the same drive; when the worker is lost
+/// a third time the read ends with the worker's loss.
+#[tokio::test]
+async fn a_lost_disc_read_starts_again_at_most_twice() {
+    use scryer_transcode_link::checkin::{Drive, DriveState, OPTICAL_CONTRACT, Optical};
+    let f = fixture();
+    let worker = f.worker("Drive", software_worker()).await;
+    f.link
+        .optical
+        .lock()
+        .unwrap()
+        .push(crate::optical::inventory::OpticalWorker {
+            worker_id: worker.clone(),
+            name: "Drive".into(),
+            off: false,
+            optical: Some(Optical {
+                contract: OPTICAL_CONTRACT,
+                readers: vec![],
+                drives: vec![Drive {
+                    id: "drive-1".into(),
+                    generation: 4,
+                    label: None,
+                    formats: vec![],
+                    state: DriveState::Ready,
+                }],
+            }),
+        });
+    let now = Utc::now();
+    let job = TranscodeJob {
+        id: "read-job".into(),
+        subject: crate::transcoding::jobs::TranscodeSubject::OpticalDisc {
+            optical_import_id: "optical-1".into(),
+        },
+        title_id: "title-1".into(),
+        facet: Some(scryer_domain::MediaFacet::Movie),
+        episode_id: None,
+        profile_id: String::new(),
+        profile_revision: 0,
+        executor: crate::transcoding::jobs::TranscodeExecutorKind::of(&worker),
+        state: TranscodeJobState::Queued,
+        worker_id: None,
+        run: 0,
+        failed_runs: 0,
+        confirmed_segments: 0,
+        plan: crate::transcoding::jobs::TranscodePlan::optical_read(),
+        ledger: Default::default(),
+        disc: None,
+        optical: Some(crate::transcoding::jobs::OpticalRead::new(
+            worker.clone(),
+            "drive-1".into(),
+            "ab".repeat(32),
+            vec![scryer_domain::OpticalReaderKind::FreeMkv],
+            vec![crate::transcoding::jobs::OpticalReadFile {
+                path: "BDMV/STREAM/00800.m2ts".into(),
+                length: 6144,
+            }],
+        )),
+        source_path: String::new(),
+        source_size: 0,
+        output_path: None,
+        output_size: None,
+        output_blake3: None,
+        reason: None,
+        reason_facts: Vec::new(),
+        detail: None,
+        failure: None,
+        job_run_id: None,
+        queued_by: Some(f.admin.id.clone()),
+        queued_at: now,
+        started_at: None,
+        updated_at: now,
+        finished_at: None,
+        original: None,
+        started_by: crate::JobTriggerSource::Manual,
+        started_by_ref_id: Some("optical-1".into()),
+        placement_settle: false,
+    };
+    f.app.queue_optical_read_job(job).await.expect("queued");
+    let runs = || {
+        f.link
+            .optical_started
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(on, start)| on == &worker && start.job_id == "read-job")
+            .map(|(_, start)| (start.run, start.generation))
+            .collect::<Vec<_>>()
+    };
+    let queue = f.app.transcode_queue();
+    queue.set_worker_away_limit(Duration::ZERO);
+
+    f.pass().await;
+    assert_eq!(runs(), [(1, 4)], "the operator's run");
+    for run in 2..=3 {
+        lose_run_to_absence(&f, &worker).await;
+        let waiting = f.job("read-job").await;
+        assert_eq!(waiting.state, TranscodeJobState::Queued);
+        f.pass().await;
+        let running = f.job("read-job").await;
+        assert_eq!((running.state, running.run), (TranscodeJobState::Running, run));
+        assert_eq!(runs().last(), Some(&(run, 4)));
+    }
+    lose_run_to_absence(&f, &worker).await;
+    f.pass().await;
+    let ended = f.job("read-job").await;
+    assert!(
+        !matches!(
+            ended.state,
+            TranscodeJobState::Queued | TranscodeJobState::Running
+        ),
+        "{:?}",
+        ended.state
+    );
+    assert_eq!(
+        ended.reason.as_deref(),
+        Some(crate::optical::refusal::WORKER_DISCONNECTED)
+    );
+    assert_eq!(runs().len(), 3, "no fourth run");
 }
