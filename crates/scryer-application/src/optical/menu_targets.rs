@@ -7,6 +7,9 @@
 //! marked so, whether the disc plays them as a run of playlists or as one
 //! title made of the others' segments: it is never offered as one episode.
 
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+
 use scryer_media_types::{DiscMetadata, MenuTarget, MenuTargetKind};
 use serde::{Deserialize, Serialize};
 
@@ -39,6 +42,60 @@ pub enum ResolvedMenuTarget {
     Unresolved,
 }
 
+/// The disc a menu's targets resolve against, as its navigation describes
+/// it, with its titles looked up by id, by alias and by the file of their
+/// first segment. Built once for a menu; each title's play all is worked
+/// out once.
+pub struct MenuDisc<'a> {
+    disc: &'a DiscMetadata,
+    /// Each title by its own id; the first title of an id wins.
+    own: HashMap<&'a str, usize>,
+    /// Each title by its id and its aliases; the first title in title
+    /// order that has a name, as id or alias, is the one it names.
+    named: HashMap<&'a str, usize>,
+    /// The titles, in title order, whose first segment is in each file.
+    starting_in: HashMap<&'a str, Vec<usize>>,
+    play_all: RefCell<HashMap<usize, Option<Vec<String>>>>,
+}
+
+impl<'a> MenuDisc<'a> {
+    pub fn new(disc: &'a DiscMetadata) -> Self {
+        let mut own = HashMap::with_capacity(disc.titles.len());
+        let mut named = HashMap::with_capacity(disc.titles.len());
+        let mut starting_in: HashMap<&str, Vec<usize>> = HashMap::new();
+        for (at, title) in disc.titles.iter().enumerate() {
+            own.entry(title.id.as_str()).or_insert(at);
+            named.entry(title.id.as_str()).or_insert(at);
+            for alias in &title.aliases {
+                named.entry(alias.as_str()).or_insert(at);
+            }
+            if let Some(first) = title.segments.first() {
+                starting_in.entry(first.path.as_str()).or_default().push(at);
+            }
+        }
+        Self {
+            disc,
+            own,
+            named,
+            starting_in,
+            play_all: RefCell::default(),
+        }
+    }
+
+    /// The disc title named `id`, itself or as an alias of the title kept
+    /// for it.
+    fn title_of(&self, id: &str) -> Option<String> {
+        self.named
+            .get(id)
+            .map(|at| self.disc.titles[*at].id.clone())
+    }
+
+    fn title(&self, id: &str) -> Option<(usize, &'a scryer_media_types::DiscTitle)> {
+        let at = *self.own.get(id)?;
+        Some((at, &self.disc.titles[at]))
+    }
+}
+
 /// Resolve `target` against the disc `disc` as its navigation describes it.
 /// `page_ids` are the menu's page ids in page order. `title_pages` names,
 /// for each Blu-ray index title whose playlist carries pages of the menu,
@@ -46,7 +103,7 @@ pub enum ResolvedMenuTarget {
 /// not the titles it plays.
 pub fn resolve_menu_target(
     target: &MenuTarget,
-    disc: &DiscMetadata,
+    disc: &MenuDisc<'_>,
     page_ids: &[u8],
     title_pages: &[(u32, u32)],
 ) -> ResolvedMenuTarget {
@@ -56,7 +113,7 @@ pub fn resolve_menu_target(
     let Some(number) = target.number else {
         return ResolvedMenuTarget::Unresolved;
     };
-    let dvd = disc.disc_type == "dvd";
+    let dvd = disc.disc.disc_type == "dvd";
     let titles = |ids: Vec<String>, chapter: Option<u32>| match ids.as_slice() {
         [] => ResolvedMenuTarget::Unresolved,
         // One title made of others' segments plays them all.
@@ -89,7 +146,7 @@ pub fn resolve_menu_target(
     }
     match target.kind {
         MenuTargetKind::Playlist if !dvd => {
-            let id = title_of(disc, &format!("{number:05}"));
+            let id = disc.title_of(&format!("{number:05}"));
             let chapter = id
                 .as_deref()
                 .zip(target.mark)
@@ -100,12 +157,12 @@ pub fn resolve_menu_target(
             ResolvedMenuTarget::Menu
         }
         MenuTargetKind::Title if dvd => titles(
-            title_of(disc, &number.to_string()).into_iter().collect(),
+            disc.title_of(&number.to_string()).into_iter().collect(),
             None,
         ),
         MenuTargetKind::Title => titles(index_title_playlists(disc, number), None),
         MenuTargetKind::Chapter if dvd => titles(
-            title_of(disc, &number.to_string()).into_iter().collect(),
+            disc.title_of(&number.to_string()).into_iter().collect(),
             target.chapter,
         ),
         MenuTargetKind::Page => u8::try_from(number)
@@ -128,7 +185,7 @@ pub fn resolve_menu_target(
 /// what it resolves to.
 pub fn resolve_button_targets(
     targets: &[MenuTarget],
-    disc: &DiscMetadata,
+    disc: &MenuDisc<'_>,
     page_ids: &[u8],
     title_pages: &[(u32, u32)],
     menu_playlists: &[u32],
@@ -169,19 +226,19 @@ fn run_length(targets: &[MenuTarget], at: usize) -> usize {
 }
 
 /// The titles a run plays, in order, once each.
-fn resolve_run(run: &[&MenuTarget], disc: &DiscMetadata) -> ResolvedMenuTarget {
+fn resolve_run(run: &[&MenuTarget], disc: &MenuDisc<'_>) -> ResolvedMenuTarget {
     if run
         .iter()
         .any(|member| member.computed || member.number.is_none())
     {
         return ResolvedMenuTarget::Unresolved;
     }
-    let mut ids = Vec::new();
+    let (mut ids, mut seen) = (Vec::new(), HashSet::new());
     for member in run {
-        let Some(id) = title_of(disc, &format!("{:05}", member.number.unwrap_or_default())) else {
+        let Some(id) = disc.title_of(&format!("{:05}", member.number.unwrap_or_default())) else {
             return ResolvedMenuTarget::Unresolved;
         };
-        if !ids.contains(&id) {
+        if seen.insert(id.clone()) {
             ids.push(id);
         }
     }
@@ -198,8 +255,8 @@ fn resolve_run(run: &[&MenuTarget], disc: &DiscMetadata) -> ResolvedMenuTarget {
 /// The chapter, from 1, that Blu-ray title `id` starts at its playlist
 /// mark `mark`; `None` for the title's start or a mark that starts no
 /// chapter.
-fn chapter_at_mark(disc: &DiscMetadata, id: &str, mark: u32) -> Option<u32> {
-    let title = disc.titles.iter().find(|title| title.id == id)?;
+fn chapter_at_mark(disc: &MenuDisc<'_>, id: &str, mark: u32) -> Option<u32> {
+    let (_, title) = disc.title(id)?;
     let mark = mark.to_string();
     let at = title
         .chapters
@@ -213,8 +270,23 @@ const PLAY_ALL_SEGMENTS: usize = 512;
 
 /// The titles, in order, whose whole segments one after another are the
 /// segments of title `id`, when there are two or more: a play-all title.
-fn play_all_parts(disc: &DiscMetadata, id: &str) -> Option<Vec<String>> {
-    let title = disc.titles.iter().find(|title| title.id == id)?;
+/// Worked out once for each title; only titles whose first segment is in
+/// the same file are tried at each place.
+fn play_all_parts(disc: &MenuDisc<'_>, id: &str) -> Option<Vec<String>> {
+    let (index, title) = disc.title(id)?;
+    if let Some(known) = disc.play_all.borrow().get(&index) {
+        return known.clone();
+    }
+    let parts = find_play_all_parts(disc, index, title);
+    disc.play_all.borrow_mut().insert(index, parts.clone());
+    parts
+}
+
+fn find_play_all_parts(
+    disc: &MenuDisc<'_>,
+    index: usize,
+    title: &scryer_media_types::DiscTitle,
+) -> Option<Vec<String>> {
     let segments = &title.segments;
     if segments.len() < 2 || segments.len() > PLAY_ALL_SEGMENTS {
         return None;
@@ -228,13 +300,16 @@ fn play_all_parts(disc: &DiscMetadata, id: &str) -> Option<Vec<String>> {
     let mut parts = Vec::new();
     let mut at = 0;
     while at < segments.len() {
-        // The longest other title that starts here, made of fewer segments.
+        // The longest other title that starts here, made of fewer segments;
+        // of several equally long, the last in title order.
         let part = disc
-            .titles
+            .starting_in
+            .get(segments[at].path.as_str())?
             .iter()
-            .filter(|part| {
-                part.id != title.id
-                    && !part.segments.is_empty()
+            .map(|other| (*other, &disc.disc.titles[*other]))
+            .filter(|(other, part)| {
+                *other != index
+                    && part.id != title.id
                     && part.segments.len() < segments.len()
                     && segments[at..].len() >= part.segments.len()
                     && part
@@ -243,7 +318,8 @@ fn play_all_parts(disc: &DiscMetadata, id: &str) -> Option<Vec<String>> {
                         .zip(&segments[at..])
                         .all(|(a, b)| same(a, b))
             })
-            .max_by_key(|part| part.segments.len())?;
+            .max_by_key(|(_, part)| part.segments.len())?
+            .1;
         at += part.segments.len();
         parts.push(part.id.clone());
     }
@@ -253,32 +329,24 @@ fn play_all_parts(disc: &DiscMetadata, id: &str) -> Option<Vec<String>> {
 /// How far two segments' in and out times may differ and be the same.
 const SEGMENT_TOLERANCE: f64 = 0.05;
 
-/// The disc title named `id`, itself or as an alias of the title kept for
-/// it.
-fn title_of(disc: &DiscMetadata, id: &str) -> Option<String> {
-    disc.titles
-        .iter()
-        .find(|title| title.id == id || title.aliases.iter().any(|alias| alias == id))
-        .map(|title| title.id.clone())
-}
-
 /// The disc titles of the playlists the movie object of Blu-ray index
 /// title `number` (from 1) names, once each. A Java title, or an object
 /// that names none, gives none.
-fn index_title_playlists(disc: &DiscMetadata, number: u32) -> Vec<String> {
+fn index_title_playlists(disc: &MenuDisc<'_>, number: u32) -> Vec<String> {
     let object = disc
+        .disc
         .index
         .as_ref()
         .and_then(|index| index.titles.get(number.checked_sub(1)? as usize))
         .and_then(|entry| entry.movie_object)
-        .and_then(|object| disc.movie_objects.get(usize::from(object)));
-    let mut ids = Vec::new();
+        .and_then(|object| disc.disc.movie_objects.get(usize::from(object)));
+    let (mut ids, mut seen) = (Vec::new(), HashSet::new());
     for playlist in object
         .map(|object| object.playlists.as_slice())
         .unwrap_or_default()
     {
-        if let Some(id) = title_of(disc, &format!("{playlist:05}"))
-            && !ids.contains(&id)
+        if let Some(id) = disc.title_of(&format!("{playlist:05}"))
+            && seen.insert(id.clone())
         {
             ids.push(id);
         }
@@ -366,7 +434,7 @@ mod tests {
         let resolve = |number| {
             resolve_menu_target(
                 &target(MenuTargetKind::Playlist, Some(number)),
-                &disc,
+                &MenuDisc::new(&disc),
                 &[],
                 &[],
             )
@@ -383,7 +451,7 @@ mod tests {
         let resolve = |number| {
             resolve_menu_target(
                 &target(MenuTargetKind::Title, Some(number)),
-                &disc,
+                &MenuDisc::new(&disc),
                 &[],
                 &[],
             )
@@ -402,7 +470,12 @@ mod tests {
     fn dvd_titles_and_chapters_resolve_by_title_number() {
         let disc = dvd();
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Title, Some(2)), &disc, &[], &[]),
+            resolve_menu_target(
+                &target(MenuTargetKind::Title, Some(2)),
+                &MenuDisc::new(&disc),
+                &[],
+                &[]
+            ),
             played(&["2"], None)
         );
         let chapter = MenuTarget {
@@ -410,30 +483,45 @@ mod tests {
             ..target(MenuTargetKind::Chapter, Some(1))
         };
         assert_eq!(
-            resolve_menu_target(&chapter, &disc, &[], &[]),
+            resolve_menu_target(&chapter, &MenuDisc::new(&disc), &[], &[]),
             played(&["1"], Some(4))
         );
         // On a DVD, title 0 is no top menu and names no title.
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Title, Some(0)), &disc, &[], &[]),
+            resolve_menu_target(
+                &target(MenuTargetKind::Title, Some(0)),
+                &MenuDisc::new(&disc),
+                &[],
+                &[]
+            ),
             ResolvedMenuTarget::Unresolved
         );
         assert_eq!(
             resolve_menu_target(
                 &target(MenuTargetKind::Title, Some(FIRST_PLAY)),
-                &disc,
+                &MenuDisc::new(&disc),
                 &[],
                 &[]
             ),
             ResolvedMenuTarget::Menu
         );
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Menu, Some(3)), &disc, &[], &[]),
+            resolve_menu_target(
+                &target(MenuTargetKind::Menu, Some(3)),
+                &MenuDisc::new(&disc),
+                &[],
+                &[]
+            ),
             ResolvedMenuTarget::Menu
         );
         // A playlist is a Blu-ray target.
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Playlist, Some(1)), &disc, &[], &[]),
+            resolve_menu_target(
+                &target(MenuTargetKind::Playlist, Some(1)),
+                &MenuDisc::new(&disc),
+                &[],
+                &[]
+            ),
             ResolvedMenuTarget::Unresolved
         );
     }
@@ -442,8 +530,14 @@ mod tests {
     fn a_blu_ray_title_that_shows_a_page_resolves_to_it() {
         let disc = bluray();
         let shown = [(TOP_MENU, 1), (1, 3)];
-        let resolve =
-            |kind, number| resolve_menu_target(&target(kind, Some(number)), &disc, &[], &shown);
+        let resolve = |kind, number| {
+            resolve_menu_target(
+                &target(kind, Some(number)),
+                &MenuDisc::new(&disc),
+                &[],
+                &shown,
+            )
+        };
         assert_eq!(
             resolve(MenuTargetKind::Title, TOP_MENU),
             ResolvedMenuTarget::Page { page: 1 }
@@ -465,7 +559,7 @@ mod tests {
         assert_eq!(
             resolve_menu_target(
                 &target(MenuTargetKind::Title, Some(2)),
-                &dvd(),
+                &MenuDisc::new(&dvd()),
                 &[],
                 &[(2, 0)]
             ),
@@ -478,15 +572,30 @@ mod tests {
         let disc = bluray();
         let ids = [4, 7];
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Page, Some(7)), &disc, &ids, &[]),
+            resolve_menu_target(
+                &target(MenuTargetKind::Page, Some(7)),
+                &MenuDisc::new(&disc),
+                &ids,
+                &[]
+            ),
             ResolvedMenuTarget::Page { page: 1 }
         );
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Page, Some(5)), &disc, &ids, &[]),
+            resolve_menu_target(
+                &target(MenuTargetKind::Page, Some(5)),
+                &MenuDisc::new(&disc),
+                &ids,
+                &[]
+            ),
             ResolvedMenuTarget::Unresolved
         );
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Page, Some(260)), &disc, &ids, &[]),
+            resolve_menu_target(
+                &target(MenuTargetKind::Page, Some(260)),
+                &MenuDisc::new(&disc),
+                &ids,
+                &[]
+            ),
             ResolvedMenuTarget::Unresolved
         );
         let computed = MenuTarget {
@@ -494,15 +603,25 @@ mod tests {
             ..target(MenuTargetKind::Playlist, Some(2))
         };
         assert_eq!(
-            resolve_menu_target(&computed, &disc, &ids, &[]),
+            resolve_menu_target(&computed, &MenuDisc::new(&disc), &ids, &[]),
             ResolvedMenuTarget::Unresolved
         );
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Playlist, None), &disc, &ids, &[]),
+            resolve_menu_target(
+                &target(MenuTargetKind::Playlist, None),
+                &MenuDisc::new(&disc),
+                &ids,
+                &[]
+            ),
             ResolvedMenuTarget::Unresolved
         );
         assert_eq!(
-            resolve_menu_target(&target(MenuTargetKind::Object, Some(1)), &disc, &ids, &[]),
+            resolve_menu_target(
+                &target(MenuTargetKind::Object, Some(1)),
+                &MenuDisc::new(&disc),
+                &ids,
+                &[]
+            ),
             ResolvedMenuTarget::Unresolved
         );
     }
@@ -521,7 +640,7 @@ mod tests {
             mark: Some(mark),
             ..target(MenuTargetKind::Playlist, Some(2))
         };
-        let resolve = |mark| resolve_menu_target(&at_mark(mark), &disc, &[], &[]);
+        let resolve = |mark| resolve_menu_target(&at_mark(mark), &MenuDisc::new(&disc), &[], &[]);
         assert_eq!(resolve(3), played(&["00002"], Some(3)));
         // The first mark is the title's start; a mark that starts no
         // chapter is the title.
@@ -537,12 +656,109 @@ mod tests {
             ..target(MenuTargetKind::Playlist, Some(2))
         };
         assert_eq!(
-            resolve_menu_target(&through, &disc, &[], &[(1, 3)]),
+            resolve_menu_target(&through, &MenuDisc::new(&disc), &[], &[(1, 3)]),
             ResolvedMenuTarget::Page { page: 3 }
         );
         assert_eq!(
-            resolve_menu_target(&through, &disc, &[], &[(5, 3)]),
+            resolve_menu_target(&through, &MenuDisc::new(&disc), &[], &[(5, 3)]),
             played(&["00002"], None)
         );
+    }
+
+    fn segment(path: &str, from: f64, to: f64) -> scryer_media_types::DiscSegment {
+        scryer_media_types::DiscSegment {
+            path: path.into(),
+            in_seconds: from,
+            out_seconds: to,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_name_is_the_first_title_in_order_that_has_it_as_id_or_alias() {
+        let disc = DiscMetadata {
+            disc_type: "bluray".into(),
+            titles: vec![
+                title("00001", &["00011"]),
+                title("00002", &[]),
+                title("00004", &["00002", "00005"]),
+                title("00011", &[]),
+                title("00004", &["00006"]),
+            ],
+            ..Default::default()
+        };
+        let menu = MenuDisc::new(&disc);
+        let playlist = |number| {
+            resolve_menu_target(
+                &target(MenuTargetKind::Playlist, Some(number)),
+                &menu,
+                &[],
+                &[],
+            )
+        };
+        assert_eq!(playlist(1), played(&["00001"], None));
+        // An alias of an earlier title names it, not a later title of
+        // that id.
+        assert_eq!(playlist(11), played(&["00001"], None));
+        // An id names its own title, not a later title's alias of it.
+        assert_eq!(playlist(2), played(&["00002"], None));
+        assert_eq!(playlist(5), played(&["00004"], None));
+        // A second title of an id is named only by its own aliases.
+        assert_eq!(playlist(4), played(&["00004"], None));
+        assert_eq!(playlist(6), played(&["00004"], None));
+        assert_eq!(playlist(7), ResolvedMenuTarget::Unresolved);
+    }
+
+    #[test]
+    fn a_play_all_is_made_of_the_longest_titles_that_cover_its_segments() {
+        let mut disc = DiscMetadata {
+            disc_type: "bluray".into(),
+            ..Default::default()
+        };
+        let mut add = |id: &str, segments| {
+            let mut made = title(id, &[]);
+            made.segments = segments;
+            disc.titles.push(made);
+        };
+        let a = || segment("STREAM/00001.m2ts", 0.0, 60.0);
+        let b = || segment("STREAM/00002.m2ts", 0.0, 60.0);
+        let c = || segment("STREAM/00003.m2ts", 0.0, 60.0);
+        add("00010", vec![a(), b(), c()]);
+        add("00011", vec![a()]);
+        // Two segments starting where the play all starts: longer than
+        // "00011", so it is taken.
+        add("00012", vec![a(), b()]);
+        // Two titles of the third segment, equally long, the second
+        // within the tolerance: the later one is taken.
+        add("00013", vec![c()]);
+        add("00014", vec![segment("STREAM/00003.m2ts", 0.01, 60.0)]);
+        // Outside the tolerance: not the same segment.
+        add("00015", vec![segment("STREAM/00003.m2ts", 1.0, 60.0)]);
+        add("00016", vec![segment("STREAM/00009.m2ts", 0.0, 60.0)]);
+        // Two segments, one of which no other title covers.
+        add("00017", vec![a(), segment("STREAM/00008.m2ts", 0.0, 60.0)]);
+        let menu = MenuDisc::new(&disc);
+        let play = |number| {
+            resolve_menu_target(
+                &target(MenuTargetKind::Playlist, Some(number)),
+                &menu,
+                &[],
+                &[],
+            )
+        };
+        let all = ResolvedMenuTarget::Titles {
+            title_ids: vec!["00012".into(), "00014".into()],
+            chapter: None,
+            play_all: true,
+        };
+        assert_eq!(play(10), all);
+        // Asked again, the play all worked out once answers the same.
+        assert_eq!(play(10), all);
+        assert_eq!(menu.play_all.borrow().len(), 1);
+        // A segment no other title starts at leaves a title of its own.
+        assert_eq!(play(12), played(&["00012"], None));
+        // One segment is no play all, nor are segments no title covers.
+        assert_eq!(play(16), played(&["00016"], None));
+        assert_eq!(play(17), played(&["00017"], None));
     }
 }

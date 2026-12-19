@@ -10447,6 +10447,65 @@ pub trait ImportRepository: Send + Sync {
         ))
     }
 
+    /// Record a preview that waits for a worker.
+    async fn insert_optical_preview(
+        &self,
+        _preview: &crate::optical::previews::OpticalPreviewRecord,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Move each waiting or running preview of `changes` as it says, in one
+    /// transaction; a preview no longer open is left as it is. Failures past
+    /// the 64 that ended last remove the oldest. Returns how many changed.
+    async fn change_optical_previews(
+        &self,
+        _changes: &[crate::optical::previews::OpticalPreviewChange],
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<usize> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Forget the preview `job_id`: it finished, or was asked for again.
+    async fn delete_optical_preview(&self, _job_id: &str) -> AppResult<()> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Forget every preview of the optical import `import_id`.
+    async fn delete_optical_previews_of(&self, _import_id: &str) -> AppResult<()> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Fail every waiting or running preview with `code`, in one statement,
+    /// and return them as they were. At start-up: no pass outlives the
+    /// process.
+    async fn end_open_optical_previews(
+        &self,
+        _code: &str,
+        _at: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<crate::optical::previews::OpticalPreviewRecord>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Every recorded preview, oldest first.
+    async fn optical_previews(
+        &self,
+    ) -> AppResult<Vec<crate::optical::previews::OpticalPreviewRecord>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     /// The open inspections whose read has ended well, with the id of the
     /// read that left each so.
     /// One optical import without its selection.

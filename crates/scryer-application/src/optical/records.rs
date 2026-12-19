@@ -78,6 +78,7 @@ impl AppUseCase {
     /// [`refusal::COPY_EXPIRED`], and remove their folders. A read that is
     /// queued or running holds its import open.
     pub(crate) async fn expire_optical_imports(&self) {
+        self.end_lapsed_optical_previews(Utc::now()).await;
         let expired = self
             .services
             .workflow
@@ -88,6 +89,8 @@ impl AppUseCase {
             Ok(expired) => {
                 for id in expired {
                     debug!(optical_import_id = %id, reason = refusal::COPY_EXPIRED, "an optical import's copy expired");
+                    self.end_optical_previews_of(&id, refusal::COPY_EXPIRED)
+                        .await;
                     self.remove_optical_folder(&id).await;
                     self.announce_optical_import(&id);
                 }
@@ -160,18 +163,31 @@ impl AppUseCase {
         }
     }
 
-    /// Remove an optical import's own scratch folder, naming it.
+    /// Remove an optical import's own scratch folder, naming it. Previews
+    /// of the import still open end first, with `OPTICAL_IMPORT_ENDED`
+    /// unless the caller ended them with its own reason. Called once the
+    /// import's row is closed. The import's folder lock is held from ending
+    /// its previews to forgetting them, so no menu draw, preview request,
+    /// arriving preview file or keep writes into the folder as it goes;
+    /// each of those reads under the same lock that the import is open, or
+    /// that its preview still runs, and does nothing otherwise.
     pub(crate) async fn remove_optical_folder(&self, id: &str) {
+        let _folder = self.optical_previews_state().folders.lock(id).await;
+        self.end_optical_previews_of(id, refusal::IMPORT_ENDED)
+            .await;
         let Some(scratch) = self.transcode_scratch().map(Path::to_path_buf) else {
+            self.forget_optical_previews(id).await;
             return;
         };
-        let id = id.to_owned();
+        let removed_id = id.to_owned();
         let removed = tokio::task::spawn_blocking(move || {
-            folder::remove_import_folder_blocking(&scratch, &id).map_err(|reason| (id, reason))
+            folder::remove_import_folder_blocking(&scratch, &removed_id)
+                .map_err(|reason| (removed_id, reason))
         })
         .await;
         if let Ok(Err((id, reason))) = removed {
             warn!(optical_import_id = %id, reason, "could not remove an optical import's scratch folder");
         }
+        self.forget_optical_previews(id).await;
     }
 }

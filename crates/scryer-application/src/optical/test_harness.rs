@@ -8,13 +8,20 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use scryer_domain::{OpticalImport, OpticalReadPhase};
 
+use crate::optical::previews::{OpticalPreviewChange, OpticalPreviewRecord, OpticalPreviewState};
 use crate::transcoding::workers::TranscodeWorkerConnections;
 use crate::{AppResult, AppUseCase, User};
 
-/// Answers one optical import's summary; everything else is empty.
+/// Answers one optical import's summary and keeps its previews' records;
+/// everything else is empty.
 #[derive(Default)]
 pub(crate) struct OneImport {
     pub(crate) row: Mutex<Option<OpticalImport>>,
+    pub(crate) previews: Mutex<Vec<OpticalPreviewRecord>>,
+    /// Whether the import's copy has outlived its lifetime.
+    pub(crate) lapsed: std::sync::atomic::AtomicBool,
+    /// How many writes of preview changes it took.
+    pub(crate) writes: std::sync::atomic::AtomicUsize,
 }
 
 #[async_trait]
@@ -78,6 +85,99 @@ impl crate::ImportRepository for OneImport {
     async fn optical_import_summary(&self, id: &str) -> AppResult<Option<OpticalImport>> {
         Ok(self.row.lock().unwrap().clone().filter(|row| row.id == id))
     }
+    async fn insert_optical_preview(&self, preview: &OpticalPreviewRecord) -> AppResult<()> {
+        self.previews.lock().unwrap().push(preview.clone());
+        Ok(())
+    }
+    async fn change_optical_previews(
+        &self,
+        changes: &[OpticalPreviewChange],
+        _: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<usize> {
+        self.writes
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let mut previews = self.previews.lock().unwrap();
+        let mut changed = 0;
+        for change in changes {
+            let Some(preview) = previews.iter_mut().find(|preview| {
+                preview.job_id == change.job_id
+                    && matches!(
+                        preview.state,
+                        OpticalPreviewState::Waiting | OpticalPreviewState::Running
+                    )
+            }) else {
+                continue;
+            };
+            preview.state = change.state;
+            preview.worker_id = change.worker_id.clone();
+            preview.reason = change.reason.clone();
+            changed += 1;
+        }
+        Ok(changed)
+    }
+    async fn delete_optical_preview(&self, job_id: &str) -> AppResult<()> {
+        self.previews
+            .lock()
+            .unwrap()
+            .retain(|preview| preview.job_id != job_id);
+        Ok(())
+    }
+    async fn delete_optical_previews_of(&self, import_id: &str) -> AppResult<()> {
+        self.previews
+            .lock()
+            .unwrap()
+            .retain(|preview| preview.optical_import_id != import_id);
+        Ok(())
+    }
+    async fn end_open_optical_previews(
+        &self,
+        code: &str,
+        _: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<Vec<OpticalPreviewRecord>> {
+        let mut previews = self.previews.lock().unwrap();
+        let mut ended = Vec::new();
+        for preview in previews.iter_mut() {
+            if matches!(
+                preview.state,
+                OpticalPreviewState::Waiting | OpticalPreviewState::Running
+            ) {
+                ended.push(preview.clone());
+                preview.state = OpticalPreviewState::Failed;
+                preview.reason = Some(code.to_owned());
+            }
+        }
+        Ok(ended)
+    }
+    async fn optical_previews(&self) -> AppResult<Vec<OpticalPreviewRecord>> {
+        Ok(self.previews.lock().unwrap().clone())
+    }
+    async fn cancel_optical_import(
+        &self,
+        id: &str,
+        _: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<bool> {
+        let mut row = self.row.lock().unwrap();
+        let Some(row) = row.as_mut().filter(|row| row.id == id) else {
+            return Ok(false);
+        };
+        row.state = scryer_domain::OpticalImportState::Cancelled;
+        Ok(true)
+    }
+    async fn expire_optical_imports(
+        &self,
+        _: chrono::DateTime<chrono::Utc>,
+        _: &str,
+    ) -> AppResult<Vec<String>> {
+        if !self.lapsed.load(std::sync::atomic::Ordering::SeqCst) {
+            return Ok(Vec::new());
+        }
+        let mut row = self.row.lock().unwrap();
+        let Some(row) = row.as_mut() else {
+            return Ok(Vec::new());
+        };
+        row.state = scryer_domain::OpticalImportState::Expired;
+        Ok(vec![row.id.clone()])
+    }
 }
 
 /// Records the previews it is given; reports `workers` as making them.
@@ -85,6 +185,8 @@ impl crate::ImportRepository for OneImport {
 pub(crate) struct PreviewLink {
     pub(crate) workers: Mutex<Vec<String>>,
     pub(crate) started: Mutex<Vec<(String, crate::optical::OpticalPreviewStart)>>,
+    /// The jobs it was told to stop, with their workers.
+    pub(crate) stopped: Mutex<Vec<(String, String)>>,
 }
 
 #[async_trait]
@@ -106,6 +208,13 @@ impl TranscodeWorkerConnections for PreviewLink {
             .push((worker_id.to_owned(), start.clone()));
         true
     }
+
+    fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {
+        self.stopped
+            .lock()
+            .unwrap()
+            .push((worker_id.to_owned(), job_id.to_owned()));
+    }
 }
 
 pub(crate) const IMPORT_ID: &str = "0b8f6f0c-5d0e-4f43-9d7c-6a0f3e2d1c4b";
@@ -114,6 +223,8 @@ pub(crate) struct Harness {
     pub(crate) app: AppUseCase,
     pub(crate) admin: User,
     pub(crate) link: Arc<PreviewLink>,
+    #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+    pub(crate) imports: Arc<OneImport>,
     pub(crate) scratch: tempfile::TempDir,
 }
 
@@ -135,16 +246,30 @@ impl Harness {
         );
         row.read_phase = phase;
         *imports.row.lock().unwrap() = Some(row);
+        // As the dispatcher's start leaves it.
+        app.runtime.imports.optical_previews.mark_restored();
         Self {
             app,
             admin,
             link,
+            imports,
             scratch,
         }
     }
 
     pub(crate) fn scratch(&self) -> &Path {
         self.scratch.path()
+    }
+
+    /// The previews and indexes the use case holds.
+    pub(crate) fn previews(&self) -> Arc<crate::optical::previews::OpticalPreviews> {
+        self.app.runtime.imports.optical_previews.clone()
+    }
+
+    /// The menu language the use case draws in now.
+    #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
+    pub(crate) async fn menu_language(&self) -> Option<&'static str> {
+        crate::media::language::two_letter_language_code(&self.app.metadata_language().await)
     }
 
     /// The import's folder, made with its `nav/` and `tree/`.

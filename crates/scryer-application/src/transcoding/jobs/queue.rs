@@ -3560,6 +3560,8 @@ impl AppUseCase {
         self.end_stale_optical_navigation(None).await;
         // A disc read's files must still be where a ready import says.
         self.reconcile_ready_optical_imports().await;
+        // No preview's pass outlives the process that started it.
+        self.restore_optical_previews().await;
         // While the host turned transcoding off, nothing is dispatched. The
         // open jobs are read once and not changed, so Activity shows that they
         // wait and can cancel them.
@@ -3593,6 +3595,15 @@ impl AppUseCase {
                     warn!(error = %error, "a transcode dispatch pass failed");
                     Some(RETRY_AFTER_ERROR)
                 }
+            };
+            // Optical previews end at their deadline; the pass wakes for it.
+            let preview_wait = self
+                .end_lapsed_optical_previews(Utc::now())
+                .await
+                .map(|at| (at - Utc::now()).to_std().unwrap_or_default());
+            let wait = match (wait, preview_wait) {
+                (Some(wait), Some(preview)) => Some(wait.min(preview)),
+                (wait, preview) => wait.or(preview),
             };
             let sleep = async {
                 match wait {

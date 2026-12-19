@@ -2,6 +2,7 @@
 
 mod access;
 pub mod folder;
+mod indexes;
 #[cfg(feature = "runtime-media-analysis")]
 mod inspection;
 pub mod inventory;

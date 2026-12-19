@@ -6,6 +6,7 @@ const STREAM: &str = "BDMV/STREAM/00001.m2ts";
 const INDEX: &str = "BDMV/index.bdmv";
 
 /// A Blu-ray index whose first play is `first_play`, with no titles.
+#[cfg(feature = "runtime-media-analysis")]
 fn index_bdmv(first_play: [u8; 12]) -> Vec<u8> {
     let mut body = first_play.to_vec();
     body.extend_from_slice(&[0; 12]);
@@ -18,6 +19,7 @@ fn index_bdmv(first_play: [u8; 12]) -> Vec<u8> {
     bytes
 }
 
+#[cfg(feature = "runtime-media-analysis")]
 fn java_entry() -> [u8; 12] {
     let mut entry = [0; 12];
     entry[0] = 0x80;
@@ -67,6 +69,7 @@ fn menus_drawn(harness: &Harness) -> usize {
     harness.app.runtime.imports.optical_previews.menus_drawn()
 }
 
+#[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
 async fn before_the_read_a_java_menu_is_known_from_the_navigation_files() {
     let harness = Harness::new(OpticalReadPhase::Queued);
@@ -81,12 +84,13 @@ async fn before_the_read_a_java_menu_is_known_from_the_navigation_files() {
     assert_eq!(menus_drawn(&harness), 0);
     // Nothing is kept before the read.
     assert!(
-        cached_menu_blocking(harness.scratch(), IMPORT_ID)
+        cached_menu_blocking(&harness.previews(), harness.scratch(), IMPORT_ID)
             .unwrap()
             .is_none()
     );
 }
 
+#[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
 async fn before_the_read_a_disc_without_an_index_has_no_menu() {
     let harness = Harness::new(OpticalReadPhase::Reading);
@@ -99,6 +103,7 @@ async fn before_the_read_a_disc_without_an_index_has_no_menu() {
     assert_eq!(menu.status, OpticalMenuStatus::None);
 }
 
+#[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
 async fn a_ready_import_whose_tree_is_gone_is_not_ready() {
     let harness = Harness::new(OpticalReadPhase::Ready);
@@ -112,6 +117,7 @@ async fn a_ready_import_whose_tree_is_gone_is_not_ready() {
     assert_eq!(menus_drawn(&harness), 0);
 }
 
+#[cfg(feature = "runtime-media-analysis")]
 #[tokio::test]
 async fn the_menu_is_read_once_after_the_read_and_served_from_its_cache() {
     let harness = Harness::new(OpticalReadPhase::Ready);
@@ -157,7 +163,7 @@ async fn a_caller_without_import_permission_is_refused() {
     );
     assert_eq!(menus_drawn(&harness), 0);
     assert!(
-        cached_menu_blocking(harness.scratch(), IMPORT_ID)
+        cached_menu_blocking(&harness.previews(), harness.scratch(), IMPORT_ID)
             .unwrap()
             .is_none()
     );
@@ -228,10 +234,12 @@ mod drawn {
         store_navigation(&harness, None);
         finish_read(&harness);
         let kept = cache_menu_blocking(
+            &harness.previews(),
             harness.scratch(),
             IMPORT_ID,
             &synthetic_menu(),
             &DiscMetadata::default(),
+            harness.menu_language().await,
         )
         .unwrap();
         assert_eq!(kept.status, OpticalMenuStatus::Available);
@@ -246,7 +254,7 @@ mod drawn {
             .optical_disc_menu(&harness.admin, IMPORT_ID)
             .await
             .unwrap();
-        assert_eq!(served, kept);
+        assert_eq!(served, *kept);
         // Served from the cache: the menu is not read or drawn again.
         assert_eq!(menus_drawn(&harness), 0);
 
@@ -301,10 +309,12 @@ mod drawn {
         store_navigation(&harness, None);
         finish_read(&harness);
         cache_menu_blocking(
+            &harness.previews(),
             harness.scratch(),
             IMPORT_ID,
             &synthetic_menu(),
             &DiscMetadata::default(),
+            harness.menu_language().await,
         )
         .unwrap();
         let neighbour_id = "7c1e3a52-9b8d-4f6e-a0c2-3d4e5f6a7b8c";
@@ -356,10 +366,12 @@ mod drawn {
             pages: vec![top, passing, extras],
         };
         let kept = cache_menu_blocking(
+            &harness.previews(),
             harness.scratch(),
             IMPORT_ID,
             &menu,
             &DiscMetadata::default(),
+            harness.menu_language().await,
         )
         .unwrap();
         let resolved = |page: usize| kept.pages[page].buttons[0].targets[0].resolved.clone();
@@ -479,7 +491,15 @@ mod drawn {
             status: DiscMenuStatus::Available,
             pages: vec![episodes, passing],
         };
-        let kept = cache_menu_blocking(harness.scratch(), IMPORT_ID, &menu, &disc).unwrap();
+        let kept = cache_menu_blocking(
+            &harness.previews(),
+            harness.scratch(),
+            IMPORT_ID,
+            &menu,
+            &disc,
+            None,
+        )
+        .unwrap();
         let resolved = |button: usize| {
             kept.pages[0].buttons[button]
                 .targets
@@ -514,5 +534,218 @@ mod drawn {
         assert_eq!(leading("00002"), [at(0, 1)]);
         assert_eq!(leading("00003"), [at(0, 4), at(1, 0)]);
         assert_eq!(leading("00004"), []);
+    }
+
+    #[tokio::test]
+    async fn the_navigation_status_is_read_once_before_the_read_ends() {
+        let harness = Harness::new(OpticalReadPhase::Reading);
+        store_navigation(&harness, Some(&index_bdmv(java_entry())));
+        let ask = || harness.app.optical_disc_menu(&harness.admin, IMPORT_ID);
+        assert_eq!(ask().await.unwrap().status, OpticalMenuStatus::Java);
+        // Held: the navigation files are not read again.
+        let nav = harness.import_folder_path().join(NAV_FOLDER);
+        std::fs::remove_file(nav.join(INDEX)).unwrap();
+        std::fs::remove_file(nav.join(LISTING_FILE)).unwrap();
+        assert_eq!(ask().await.unwrap().status, OpticalMenuStatus::Java);
+        // An unreadable answer is not held.
+        let other = Harness::new(OpticalReadPhase::Reading);
+        let ask = || other.app.optical_disc_menu(&other.admin, IMPORT_ID);
+        assert_eq!(ask().await.unwrap().status, OpticalMenuStatus::NotReady);
+        store_navigation(&other, None);
+        assert_eq!(ask().await.unwrap().status, OpticalMenuStatus::None);
+    }
+
+    #[tokio::test]
+    async fn the_menu_is_drawn_as_the_read_ends_and_not_again_by_a_query() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        store_navigation(&harness, None);
+        finish_read(&harness);
+        harness.app.draw_optical_menu_after_read(IMPORT_ID).await;
+        assert_eq!(menus_drawn(&harness), 1);
+        let served = harness
+            .app
+            .optical_disc_menu(&harness.admin, IMPORT_ID)
+            .await
+            .unwrap();
+        assert_eq!(served.status, OpticalMenuStatus::None);
+        assert_eq!(served.language.as_deref(), harness.menu_language().await);
+        assert_eq!(menus_drawn(&harness), 1);
+    }
+
+    #[tokio::test]
+    async fn a_menu_drawn_in_another_language_is_drawn_again_and_its_pictures_go() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        store_navigation(&harness, None);
+        finish_read(&harness);
+        let language = harness.menu_language().await;
+        let other = if language == Some("fr") { "de" } else { "fr" };
+        let before = cache_menu_blocking(
+            &harness.previews(),
+            harness.scratch(),
+            IMPORT_ID,
+            &synthetic_menu(),
+            &DiscMetadata::default(),
+            Some(other),
+        )
+        .unwrap();
+        let menus = harness
+            .import_folder_path()
+            .join(PREVIEWS_FOLDER)
+            .join(MENU_FOLDER);
+        let pictures = before.picture_names();
+        assert!(!pictures.is_empty());
+        assert!(pictures.iter().all(|name| menus.join(name).is_file()));
+        std::fs::write(menus.join("unrelated.png"), b"kept").unwrap();
+
+        let served = harness
+            .app
+            .optical_disc_menu(&harness.admin, IMPORT_ID)
+            .await
+            .unwrap();
+        assert_eq!(menus_drawn(&harness), 1);
+        assert_eq!(served.language.as_deref(), language);
+        // The tree holds no menu of its own, so the pictures drawn before go.
+        assert_eq!(served.status, OpticalMenuStatus::None);
+        assert!(pictures.iter().all(|name| !menus.join(name).exists()));
+        assert_eq!(std::fs::read(menus.join("unrelated.png")).unwrap(), b"kept");
+        harness
+            .app
+            .optical_disc_menu(&harness.admin, IMPORT_ID)
+            .await
+            .unwrap();
+        assert_eq!(menus_drawn(&harness), 1);
+    }
+
+    #[tokio::test]
+    async fn menu_pictures_are_served_from_memory_until_the_import_folder_goes() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        store_navigation(&harness, None);
+        finish_read(&harness);
+        cache_menu_blocking(
+            &harness.previews(),
+            harness.scratch(),
+            IMPORT_ID,
+            &synthetic_menu(),
+            &DiscMetadata::default(),
+            harness.menu_language().await,
+        )
+        .unwrap();
+        let picture = || {
+            harness.app.optical_menu_picture(
+                &harness.admin,
+                IMPORT_ID,
+                0,
+                Some(0),
+                OpticalMenuButtonState::Normal,
+            )
+        };
+        let first = picture().await.unwrap();
+        let menu = harness
+            .app
+            .optical_disc_menu(&harness.admin, IMPORT_ID)
+            .await
+            .unwrap();
+        let index = harness
+            .import_folder_path()
+            .join(PREVIEWS_FOLDER)
+            .join(MENU_FOLDER)
+            .join(MENU_INDEX_FILE);
+        std::fs::write(&index, b"not json").unwrap();
+        assert_eq!(picture().await.unwrap(), first);
+        assert_eq!(
+            harness
+                .app
+                .optical_disc_menu(&harness.admin, IMPORT_ID)
+                .await
+                .unwrap(),
+            menu
+        );
+        assert_eq!(menus_drawn(&harness), 0);
+        harness.app.remove_optical_folder(IMPORT_ID).await;
+        assert!(!harness.import_folder_path().exists());
+        assert_eq!(
+            picture().await.unwrap_err().reason(),
+            Some(refusal::MENU_PICTURE_NOT_FOUND)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_closed_import_draws_no_menu_and_its_folder_is_left_alone() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        store_navigation(&harness, None);
+        finish_read(&harness);
+        harness.imports.row.lock().unwrap().as_mut().unwrap().state =
+            scryer_domain::OpticalImportState::Cancelled;
+        let error = harness
+            .app
+            .optical_disc_menu(&harness.admin, IMPORT_ID)
+            .await
+            .unwrap_err();
+        assert_eq!(error.reason(), Some(refusal::IMPORT_ENDED));
+        harness.app.draw_optical_menu_after_read(IMPORT_ID).await;
+        assert_eq!(menus_drawn(&harness), 0);
+        assert!(!harness.import_folder_path().join(PREVIEWS_FOLDER).exists());
+        assert_eq!(harness.previews().folders.held(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_draw_past_its_deadline_stops_and_keeps_no_menu() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        store_navigation(&harness, None);
+        finish_read(&harness);
+        let lapsed = std::time::Instant::now();
+        let error = reading::cache_menu_until_blocking(
+            &harness.previews(),
+            harness.scratch(),
+            IMPORT_ID,
+            &synthetic_menu(),
+            &DiscMetadata::default(),
+            None,
+            Some(lapsed),
+        )
+        .unwrap_err();
+        assert_eq!(error, refusal::MENU_TIMED_OUT);
+        assert!(
+            cached_menu_blocking(&harness.previews(), harness.scratch(), IMPORT_ID)
+                .unwrap()
+                .is_none()
+        );
+        // With time left it is drawn.
+        let later = std::time::Instant::now() + MENU_DRAW_DEADLINE;
+        let kept = reading::cache_menu_until_blocking(
+            &harness.previews(),
+            harness.scratch(),
+            IMPORT_ID,
+            &synthetic_menu(),
+            &DiscMetadata::default(),
+            None,
+            Some(later),
+        )
+        .unwrap();
+        assert_eq!(kept.status, OpticalMenuStatus::Available);
+    }
+
+    #[tokio::test]
+    async fn reading_the_menu_from_the_tree_stops_at_the_deadline() {
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        store_navigation(&harness, None);
+        finish_read(&harness);
+        let lapsed = std::time::Instant::now();
+        assert_eq!(
+            reading::read_tree_menu_until_blocking(
+                harness.scratch(),
+                IMPORT_ID,
+                None,
+                Some(lapsed)
+            )
+            .unwrap_err(),
+            refusal::MENU_TIMED_OUT
+        );
+        // With time left, the tree is read: it holds no menu.
+        let later = std::time::Instant::now() + MENU_DRAW_DEADLINE;
+        let menu =
+            reading::read_tree_menu_until_blocking(harness.scratch(), IMPORT_ID, None, Some(later))
+                .unwrap();
+        assert_eq!(menu.status, DiscMenuStatus::None);
     }
 }
