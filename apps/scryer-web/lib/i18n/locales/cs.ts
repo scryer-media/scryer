@@ -15257,7 +15257,7 @@ const cs: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Jediné dlouhé tituly na tomto disku se zastavují na statickém obrázku nebo čekají na vstup.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Tento disk není Blu-ray. Na filmový soubor lze převést jen disky Blu-ray.",
+    "Tento disk není Blu-ray ani DVD. Na filmový soubor lze převést jen disky Blu-ray a DVD.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Disk se převádí na soubor filmu. Import bude pokračovat, až to bude hotové.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

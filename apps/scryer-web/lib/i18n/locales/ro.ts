@@ -15768,7 +15768,7 @@ const ro: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Singurele titluri lungi de pe acest disc se opresc pe o imagine statică sau așteaptă o acțiune.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Acest disc nu este Blu-ray. Doar discurile Blu-ray pot fi transformate într-un fișier film.",
+    "Acest disc nu este nici Blu-ray, nici DVD. Doar discurile Blu-ray și DVD pot fi transformate într-un fișier film.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Discul este transformat într-un fișier film. Importul continuă când se termină.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":

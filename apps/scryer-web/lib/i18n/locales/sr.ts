@@ -15480,7 +15480,7 @@ const sr: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Једини дуги наслови на овом диску заустављају се на статичној слици или чекају унос.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Овај диск није Blu-ray. Само Blu-ray дискови могу да се претворе у датотеку филма.",
+    "Овај диск није ни Blu-ray ни DVD. Само Blu-ray и DVD дискови могу да се претворе у датотеку филма.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Диск се претвара у датотеку филма. Увоз се наставља када се то заврши.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":

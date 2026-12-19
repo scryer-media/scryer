@@ -155,11 +155,19 @@ fn only_a_clip_of_a_blu_ray_stream_folder_names_a_disc_root() {
         ),
         ("/downloads/Synth/BDMV/00001.m2ts", None),
         ("/downloads/Synth/STREAM/00001.m2ts", None),
-        ("/downloads/Synth/VIDEO_TS/VTS_01_1.VOB", None),
+        (
+            "/downloads/Synth/VIDEO_TS/VTS_01_1.VOB",
+            Some("/downloads/Synth"),
+        ),
+        (
+            "/downloads/Synth/video_ts/vts_01_1.vob",
+            Some("/downloads/Synth"),
+        ),
+        ("/downloads/Synth/HVDVD_TS/FEATURE.EVO", None),
         ("/downloads/Synth/Synth.2026.mkv", None),
     ] {
         assert_eq!(
-            blu_ray_folder_root(Path::new(clip)),
+            disc_folder_root(Path::new(clip)),
             root.map(Path::new),
             "{clip}"
         );
@@ -418,7 +426,7 @@ fn pick(title_id: Option<&str>) -> DiscSelection {
 }
 
 #[tokio::test]
-async fn a_disc_selection_needs_an_image_or_a_blu_ray_folder() {
+async fn a_disc_selection_needs_an_image_or_a_disc_folder() {
     use crate::error_reasons::media as reasons;
     let image = disc_selection_source(Path::new("/dl/Synth.2026.iso"), &pick(Some("00001")))
         .await
@@ -428,7 +436,7 @@ async fn a_disc_selection_needs_an_image_or_a_blu_ray_folder() {
     for path in [
         "/dl/Synth.2026.mkv",
         "/dl/Synth/BDMV/00001.m2ts",
-        "/dl/Synth/VIDEO_TS/VTS_01_1.VOB",
+        "/dl/Synth/HVDVD_TS/FEATURE_1.EVO",
     ] {
         let rejection = disc_selection_source(Path::new(path), &pick(Some("00001")))
             .await
@@ -441,11 +449,15 @@ async fn a_disc_selection_needs_an_image_or_a_blu_ray_folder() {
     }
 
     let clip = Path::new("/dl/Synth/BDMV/STREAM/00001.m2ts");
-    // The automatic choice needs no read.
-    assert_eq!(
-        disc_selection_source(clip, &pick(None)).await.ok(),
-        Some(DiscSelectionSource::BluRayFolder)
-    );
+    // The automatic choice needs no read, on a Blu-ray or a DVD folder.
+    for folder_file in [clip, Path::new("/dl/Synth/VIDEO_TS/VTS_01_1.VOB")] {
+        assert_eq!(
+            disc_selection_source(folder_file, &pick(None)).await.ok(),
+            Some(DiscSelectionSource::DiscFolder),
+            "{}",
+            folder_file.display()
+        );
+    }
     let mut mapped = pick(None);
     mapped.episode_mappings.push(DiscEpisodeMapping {
         disc_title_id: "00001".into(),
@@ -511,7 +523,7 @@ async fn a_pick_on_a_blu_ray_folder_must_name_one_of_its_titles() {
         disc_selection_source(&clip, &pick(Some("00002")))
             .await
             .ok(),
-        Some(DiscSelectionSource::BluRayFolder)
+        Some(DiscSelectionSource::DiscFolder)
     );
     let rejection = disc_selection_source(&clip, &pick(Some("00009")))
         .await

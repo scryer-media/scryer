@@ -15482,7 +15482,7 @@ const nb: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "De eneste lange titlene på denne disken stopper på et stillbilde eller venter på inndata.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Denne disken er ikke en Blu-ray. Bare Blu-ray-disker kan gjøres om til en filmfil.",
+    "Denne disken er verken en Blu-ray eller en DVD. Bare Blu-ray- og DVD-disker kan gjøres om til en filmfil.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Disken gjøres om til en filmfil. Importen fortsetter når det er ferdig.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":

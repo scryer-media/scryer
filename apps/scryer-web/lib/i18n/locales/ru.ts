@@ -15619,7 +15619,7 @@ const ru: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Единственные длинные тайтлы на этом диске останавливаются на неподвижном кадре или ждут ввода.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Этот диск не Blu-ray. В файл фильма можно преобразовать только диски Blu-ray.",
+    "Этот диск не Blu-ray и не DVD. В файл фильма можно преобразовать только диски Blu-ray и DVD.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Диск превращается в файл фильма. Импорт продолжится, когда это закончится.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

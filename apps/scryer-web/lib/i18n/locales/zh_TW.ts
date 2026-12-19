@@ -13922,7 +13922,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "此光碟上僅有的長標題會停在靜止畫面或等待輸入。",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "此光碟不是 Blu-ray。只有 Blu-ray 光碟可以轉換為電影檔案。",
+    "此光碟不是 Blu-ray 或 DVD。只有 Blu-ray 和 DVD 光碟可以轉換為電影檔案。",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "正在將光碟轉換成影片檔案。完成後匯入會繼續。",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

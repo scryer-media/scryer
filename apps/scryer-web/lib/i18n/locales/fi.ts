@@ -15412,7 +15412,7 @@ const fi: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Tämän levyn ainoat pitkät nimikkeet pysähtyvät pysäytyskuvaan tai odottavat syötettä.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Tämä levy ei ole Blu-ray. Vain Blu-ray-levyistä voi tehdä elokuvatiedoston.",
+    "Tämä levy ei ole Blu-ray eikä DVD. Vain Blu-ray- ja DVD-levyistä voi tehdä elokuvatiedoston.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Levystä tehdään elokuvatiedostoa. Tuonti jatkuu, kun se on valmis.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":

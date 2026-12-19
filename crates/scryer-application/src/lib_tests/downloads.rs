@@ -20103,10 +20103,11 @@ async fn an_automatic_movie_import_of_a_disc_folder_is_held() {
             ["00001.m2ts", "00002.m2ts"],
             cfg!(feature = "runtime-media-analysis").then_some(reason::DISC_NAVIGATION_INCOMPLETE),
         ),
+        // A DVD folder with video objects and no navigation files.
         (
             &["VIDEO_TS"][..],
             ["VTS_01_1.VOB", "VTS_01_2.VOB"],
-            Some(reason::DISC_FORMAT_UNSUPPORTED),
+            cfg!(feature = "runtime-media-analysis").then_some(reason::DISC_NAVIGATION_INCOMPLETE),
         ),
     ] {
         let release_title = "Quillon.2026.1080p.BluRay-SYNTH";

@@ -21,21 +21,21 @@ use scryer_media_types::{DiscClip, DiscMetadata, DiscStreamTable, DiscTitle};
 #[cfg(any(feature = "runtime-media-analysis", test))]
 pub(crate) const LISTED_TITLE_LIMIT: usize = 20;
 
-/// The most Blu-ray folders read for one download, by the import and by the
+/// The most disc folders read for one download, by the import and by the
 /// manual-import preview alike. A download with more is a collection, which
 /// does not say which disc is the film: the import holds it, and the preview
 /// lists the first ones under that hold and the rest as plain clips.
 #[cfg(any(feature = "runtime-media-analysis", test))]
 pub(crate) const MAX_DISC_FOLDERS_READ: usize = 4;
 
-/// The Blu-ray folders a preview reads, and whether the download has more.
+/// The disc folders a preview reads, and whether the download has more.
 #[cfg(any(feature = "runtime-media-analysis", test))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct DiscFolders {
     /// Each folder with the index of its largest clip, which stands for the
     /// disc; at most [`MAX_DISC_FOLDERS_READ`].
     pub(crate) read: Vec<(usize, PathBuf)>,
-    /// The download holds more Blu-ray folders than [`MAX_DISC_FOLDERS_READ`].
+    /// The download holds more disc folders than [`MAX_DISC_FOLDERS_READ`].
     pub(crate) more: bool,
 }
 
@@ -117,7 +117,7 @@ pub struct DiscFolderSubtitleTrack {
     pub language: Option<String>,
 }
 
-/// One title of a Blu-ray folder, with what the pick dialog shows.
+/// One title of a disc folder, with what the pick dialog shows.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DiscFolderTitle {
     /// The playlist id, as the disc reader reports title ids.
@@ -141,7 +141,7 @@ pub struct DiscFolderTitle {
     pub same_clips_copied_title_id: Option<String>,
 }
 
-/// The titles of a Blu-ray folder an operator picks the film from.
+/// The titles of a disc folder an operator picks the film from.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DiscFolderTitles {
     /// Why automatic import holds the disc, as an `import` reason code;
@@ -156,17 +156,21 @@ pub struct DiscFolderTitles {
     pub titles: Vec<DiscFolderTitle>,
 }
 
-/// The folder holding the disc whose `BDMV/STREAM` directory holds `clip`,
-/// whatever the letter case of the two names. Judged from the path alone.
-pub(crate) fn blu_ray_folder_root(clip: &Path) -> Option<&Path> {
+/// The folder holding the disc whose `BDMV/STREAM` or `VIDEO_TS` directory
+/// holds `clip`, whatever the letter case of the names. Judged from the path
+/// alone.
+pub(crate) fn disc_folder_root(clip: &Path) -> Option<&Path> {
     let named = |dir: &Path, name: &str| {
         dir.file_name()
             .and_then(|found| found.to_str())
             .is_some_and(|found| found.eq_ignore_ascii_case(name))
     };
-    let stream = clip.parent()?;
-    let bdmv = stream.parent()?;
-    if named(stream, "STREAM") && named(bdmv, "BDMV") {
+    let parent = clip.parent()?;
+    if named(parent, "VIDEO_TS") {
+        return parent.parent();
+    }
+    let bdmv = parent.parent()?;
+    if named(parent, "STREAM") && named(bdmv, "BDMV") {
         bdmv.parent()
     } else {
         None
@@ -287,7 +291,7 @@ fn first_stream_table(title: &DiscTitle) -> Option<&DiscStreamTable> {
         .or_else(|| title.stream_tables.first())
 }
 
-/// The Blu-ray folders among `clips`, each with the index of its largest
+/// The disc folders among `clips`, each with the index of its largest
 /// clip, which stands for the disc; at most [`MAX_DISC_FOLDERS_READ`], in the
 /// order their first clip comes, and whether there are more. Ties on size go
 /// to the earliest clip.
@@ -298,7 +302,7 @@ pub(crate) fn folders_for_clips<'a>(
     let mut folders: Vec<(PathBuf, usize, i64)> = Vec::new();
     let mut by_root: HashMap<PathBuf, usize> = HashMap::new();
     for (index, (clip, size)) in clips.into_iter().enumerate() {
-        let Some(root) = blu_ray_folder_root(clip) else {
+        let Some(root) = disc_folder_root(clip) else {
             continue;
         };
         match by_root.get(root) {

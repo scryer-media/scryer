@@ -802,7 +802,7 @@ const DISC_TITLE_ALREADY_PLACED_PICK_MESSAGE: &str = "This download's disc alrea
 /// - an import that waits for its disc copy, or runs a pick of a disc that
 ///   copies, takes no other pick until that ends.
 ///
-/// `pick_is_disc` says the new pick maps a clip of a Blu-ray folder; a
+/// `pick_is_disc` says the new pick maps a file of a disc folder; a
 /// running import is then refused before its own copy has started. An
 /// import whose copy failed or was cancelled takes a new pick as before.
 pub fn disc_pick_refusal(
@@ -839,12 +839,12 @@ pub fn disc_pick_refusal(
     None
 }
 
-/// Whether a manual pick payload maps a clip of a Blu-ray folder.
+/// Whether a manual pick payload maps a file of a Blu-ray or DVD folder.
 pub fn manual_pick_payload_is_disc(payload_json: &str) -> bool {
     serde_json::from_str::<ManualImportRequestPayload>(payload_json).is_ok_and(|payload| {
         payload.files.iter().any(|file| {
             let path = crate::stored_paths::stored_path_to_path_buf(&file.file_path);
-            crate::import::disc_folder_pick::blu_ray_folder_root(&path).is_some()
+            crate::import::disc_folder_pick::disc_folder_root(&path).is_some()
         })
     })
 }
@@ -895,7 +895,7 @@ use crate::import::disc_folder_pick::MAX_DISC_FOLDERS_READ;
 /// disc job when `quality_profile_id` names a transcode profile.
 ///
 /// The title is the one `disc_selection` picks, or the disc's own
-/// choice. Without a pick, every Blu-ray folder among `video_files` is read
+/// choice. Without a pick, every disc folder among `video_files` is read
 /// once, up to [`MAX_DISC_FOLDERS_READ`], and more than one that could hold
 /// the film is a hold. With a pick, only the picked clip's folder is read.
 /// The chosen folder's clip directory is then listed once. The disc download
@@ -912,8 +912,8 @@ pub(super) async fn start_disc_import(
     quality_profile_id: &str,
 ) -> AppResult<DiscStart> {
     use crate::error_reasons::import as reason;
-    let Some(root) = crate::import::disc_folder_pick::blu_ray_folder_root(clip) else {
-        // A DVD or HD DVD folder.
+    let Some(root) = crate::import::disc_folder_pick::disc_folder_root(clip) else {
+        // An HD DVD folder.
         return Ok(DiscStart::Held(Some(reason::DISC_FORMAT_UNSUPPORTED)));
     };
     // While the host turned transcoding off, no copy is queued and the disc
@@ -1093,7 +1093,12 @@ async fn disc_lookup_for_files(
     title: &scryer_domain::Title,
     files: &[(String, u64)],
 ) -> Option<crate::media::disc_selection::LookedUpTitle> {
-    if files.is_empty() {
+    // TheDiscDB keys Blu-rays by their clips; a DVD's listing has none.
+    let has_clips = files.iter().any(|(name, _)| {
+        name.rsplit_once('.')
+            .is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("m2ts"))
+    });
+    if !has_clips {
         return None;
     }
     let hash = crate::import::thediscdb::content_hash(files);
@@ -1122,8 +1127,8 @@ pub(crate) fn title_runtime_seconds(title: &scryer_domain::Title) -> Option<f64>
         .map(|minutes| f64::from(minutes) * 60.0)
 }
 
-/// The disc folder's `BDMV/STREAM` directory as listed on disk, off the
-/// async runtime.
+/// The disc folder's `BDMV/STREAM` or `VIDEO_TS` directory as listed on
+/// disk, off the async runtime.
 #[cfg(feature = "runtime-media-analysis")]
 async fn stream_folder(root: &Path) -> Option<crate::media::disc_folder::StreamFolder> {
     let listed_root = root.to_path_buf();
@@ -1153,8 +1158,7 @@ async fn film_remux(
     let mut roots: Vec<std::path::PathBuf> = vec![largest_root.to_path_buf()];
     if picked.is_none() {
         for video in video_files {
-            if let Some(root) =
-                crate::import::disc_folder_pick::blu_ray_folder_root(&video.physical)
+            if let Some(root) = crate::import::disc_folder_pick::disc_folder_root(&video.physical)
                 && !roots.iter().any(|known| known == root)
             {
                 if roots.len() == MAX_DISC_FOLDERS_READ {

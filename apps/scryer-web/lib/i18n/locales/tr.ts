@@ -15210,7 +15210,7 @@ const tr: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Bu diskteki tek uzun başlıklar bir durağan görüntüde duruyor ya da giriş bekliyor.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Bu disk bir Blu-ray değil. Yalnızca Blu-ray diskler film dosyasına dönüştürülebilir.",
+    "Bu disk bir Blu-ray ya da DVD değil. Yalnızca Blu-ray ve DVD diskler film dosyasına dönüştürülebilir.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Disk bir film dosyasına dönüştürülüyor. İçe aktarma bittiğinde devam eder.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":

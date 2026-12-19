@@ -15662,7 +15662,7 @@ const it: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Gli unici titoli lunghi di questo disco si fermano su un'immagine fissa o attendono un comando.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Questo disco non è un Blu-ray. Solo i dischi Blu-ray possono essere convertiti in un file di film.",
+    "Questo disco non è un Blu-ray né un DVD. Solo i dischi Blu-ray e DVD possono essere convertiti in un file di film.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Il disco viene trasformato in un file del film. L'importazione riprenderà al termine.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

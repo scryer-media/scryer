@@ -13888,7 +13888,7 @@ const zh_CN: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "此光盘上仅有的长标题会停在静止画面或等待输入。",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "此光盘不是 Blu-ray。只有 Blu-ray 光盘可以转换为电影文件。",
+    "此光盘不是 Blu-ray 或 DVD。只有 Blu-ray 和 DVD 光盘可以转换为电影文件。",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "正在将光盘转换为影片文件。完成后导入将继续。",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

@@ -15496,7 +15496,7 @@ const uk: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Єдині довгі тайтли на цьому диску зупиняються на нерухомому зображенні або чекають на введення.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Цей диск не є Blu-ray. Лише диски Blu-ray можна перетворити на файл фільму.",
+    "Цей диск не є ні Blu-ray, ні DVD. Лише диски Blu-ray і DVD можна перетворити на файл фільму.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Диск перетворюється на файл фільму. Імпорт продовжиться, коли це завершиться.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":

@@ -172,14 +172,14 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   film plays is missing or unreadable. `IMPORT_DISC_MULTI_ANGLE`: the film has several camera angles.
   `IMPORT_DISC_BDJ_UNRESOLVED`: the disc starts its titles from Java
   programs. `IMPORT_DISC_STILL_OR_INTERACTIVE`: the long titles hold on a
-  still or wait for input. `IMPORT_DISC_FORMAT_UNSUPPORTED`: the disc is a
-  DVD or HD DVD, not a Blu-ray. Nothing in the download is moved or removed.
-  For a Blu-ray folder, manual import lists the titles long enough to be the
+  still or wait for input. `IMPORT_DISC_FORMAT_UNSUPPORTED`: the disc is an
+  HD DVD, not a Blu-ray or a DVD. Nothing in the download is moved or removed.
+  For a Blu-ray or DVD folder, manual import lists the titles long enough to be the
   film, longest first, with the hold code and the one Scryer would choose
   marked, so the operator picks the film there. The picked title is copied by
   a transcode job exactly as a clear film is, and the same profile codes
-  apply. A title chosen for a file that is neither an ISO image nor a clip of
-  a Blu-ray folder is refused with `MEDIA_DISC_SELECTION_REQUIRES_DISC`.
+  apply. A title chosen for a file that is neither an ISO image nor a file of
+  a Blu-ray or DVD folder is refused with `MEDIA_DISC_SELECTION_REQUIRES_DISC`.
   One import copies one title at a time: while a copy of the download is
   queued or runs, opening Manual Import for it or queueing another pick is
   refused with `IMPORT_DISC_OTHER_TITLE_QUEUED`, and nothing is queued.

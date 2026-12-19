@@ -15451,7 +15451,7 @@ const ja: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "このディスクの長いタイトルは、どれも静止画で停止するか入力を待ちます。",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "このディスクは Blu-ray ではありません。映画ファイルに変換できるのは Blu-ray ディスクだけです。",
+    "このディスクは Blu-ray でも DVD でもありません。映画ファイルに変換できるのは Blu-ray と DVD のディスクだけです。",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "ディスクを動画ファイルに変換しています。完了するとインポートが続行されます。",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

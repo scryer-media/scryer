@@ -15624,7 +15624,7 @@ const pt_BR: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Os únicos títulos longos deste disco param em uma imagem estática ou aguardam uma ação.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Este disco não é um Blu-ray. Somente discos Blu-ray podem ser convertidos em um arquivo de filme.",
+    "Este disco não é um Blu-ray nem um DVD. Somente discos Blu-ray e DVD podem ser convertidos em um arquivo de filme.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "O disco está sendo transformado em um arquivo de filme. A importação continua quando isso terminar.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

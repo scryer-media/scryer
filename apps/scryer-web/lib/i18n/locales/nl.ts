@@ -15520,7 +15520,7 @@ const nl: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "De enige lange titels op deze schijf stoppen op een stilstaand beeld of wachten op invoer.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Deze schijf is geen Blu-ray. Alleen Blu-ray-schijven kunnen in een filmbestand worden omgezet.",
+    "Deze schijf is geen Blu-ray en geen dvd. Alleen Blu-ray- en dvd-schijven kunnen in een filmbestand worden omgezet.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "De schijf wordt omgezet in een filmbestand. De import gaat verder zodra dat klaar is.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

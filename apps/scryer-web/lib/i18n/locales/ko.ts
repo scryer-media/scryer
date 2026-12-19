@@ -15065,7 +15065,7 @@ const ko: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "이 디스크의 긴 타이틀은 모두 정지 화면에서 멈추거나 입력을 기다립니다.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "이 디스크는 Blu-ray가 아닙니다. Blu-ray 디스크만 영화 파일로 변환할 수 있습니다.",
+    "이 디스크는 Blu-ray도 DVD도 아닙니다. Blu-ray와 DVD 디스크만 영화 파일로 변환할 수 있습니다.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "디스크를 영화 파일로 만드는 중입니다. 완료되면 가져오기가 계속됩니다.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

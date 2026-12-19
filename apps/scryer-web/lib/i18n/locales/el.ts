@@ -15803,7 +15803,7 @@ const el: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Οι μόνοι μεγάλοι τίτλοι αυτού του δίσκου σταματούν σε στατική εικόνα ή περιμένουν ενέργεια.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Αυτός ο δίσκος δεν είναι Blu-ray. Μόνο δίσκοι Blu-ray μπορούν να γίνουν αρχείο ταινίας.",
+    "Αυτός ο δίσκος δεν είναι Blu-ray ούτε DVD. Μόνο δίσκοι Blu-ray και DVD μπορούν να γίνουν αρχείο ταινίας.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Ο δίσκος μετατρέπεται σε αρχείο ταινίας. Η εισαγωγή συνεχίζεται όταν τελειώσει.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":

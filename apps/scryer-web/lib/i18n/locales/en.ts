@@ -15153,7 +15153,7 @@ const en: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "The only long titles on this disc pause on a still image or wait for input.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "This disc is not a Blu-ray. Only Blu-ray discs can be turned into a movie file.",
+    "This disc is not a Blu-ray or a DVD. Only Blu-ray and DVD discs can be turned into a movie file.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "The disc is being turned into a movie file. The import continues when it is done.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":

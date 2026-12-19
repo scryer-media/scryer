@@ -15476,7 +15476,7 @@ const hu: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "A lemez egyetlen hosszú címei állóképen megállnak vagy bevitelre várnak.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Ez a lemez nem Blu-ray. Csak Blu-ray lemezekből lehet filmfájlt készíteni.",
+    "Ez a lemez nem Blu-ray és nem DVD. Csak Blu-ray és DVD lemezekből lehet filmfájlt készíteni.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "A lemezből filmfájl készül. Az importálás akkor folytatódik, amikor elkészül.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":

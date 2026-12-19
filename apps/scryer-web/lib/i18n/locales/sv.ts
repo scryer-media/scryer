@@ -15508,7 +15508,7 @@ const sv: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "De enda långa titlarna på den här skivan stannar på en stillbild eller väntar på inmatning.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Den här skivan är inte en Blu-ray. Bara Blu-ray-skivor kan göras om till en filmfil.",
+    "Den här skivan är varken en Blu-ray eller en DVD. Bara Blu-ray- och DVD-skivor kan göras om till en filmfil.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Skivan görs om till en filmfil. Importen fortsätter när det är klart.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":

@@ -15586,7 +15586,7 @@ const pl: LocaleDictionary = {
   "error.reason.IMPORT_DISC_STILL_OR_INTERACTIVE":
     "Jedyne długie tytuły na tej płycie zatrzymują się na nieruchomym obrazie lub czekają na działanie użytkownika.",
   "error.reason.IMPORT_DISC_FORMAT_UNSUPPORTED":
-    "Ta płyta nie jest płytą Blu-ray. Tylko płyty Blu-ray można zamienić w plik filmu.",
+    "Ta płyta nie jest płytą Blu-ray ani DVD. Tylko płyty Blu-ray i DVD można zamienić w plik filmu.",
   "error.reason.IMPORT_DISC_REMUX_QUEUED":
     "Płyta jest zamieniana w plik filmu. Import będzie kontynuowany, gdy to się skończy.",
   "error.reason.IMPORT_DISC_NO_REMUX_POLICY":
