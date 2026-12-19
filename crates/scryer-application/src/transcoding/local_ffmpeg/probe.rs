@@ -1,4 +1,4 @@
-//! The check a newly installed managed ffmpeg runs before it is made
+//! The checks a newly installed managed ffmpeg or worker runs before it is made
 //! active: that it starts, prints its version line, and is a release passes
 //! run with. What it can do is read by the local transcode worker, as any
 //! worker reads its ffmpeg.
@@ -111,4 +111,46 @@ async fn read_capped(mut stream: impl AsyncRead + Unpin, keep: usize) -> Vec<u8>
         }
     }
     kept
+}
+
+/// Check a newly installed worker at `path`: run `--version` within `limit`
+/// with a cleared environment, and refuse it when it did not run, exited
+/// with a status other than 0, or its banner
+/// (`scryer-transcode-worker <version> (link protocol <n>)`) does not name
+/// `version`. `None` when it passed.
+pub async fn probe_worker(path: &Path, version: &str, limit: Duration) -> Option<&'static str> {
+    use super::refusal::worker;
+    let mut command = tokio::process::Command::new(path);
+    command
+        .arg("--version")
+        .env_clear()
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    let Ok(mut child) = command.spawn() else {
+        return Some(worker::NEW_BINARY_DID_NOT_RUN);
+    };
+    let Some(stdout) = child.stdout.take() else {
+        return Some(worker::NEW_BINARY_DID_NOT_RUN);
+    };
+    let finished = tokio::time::timeout(limit, async {
+        let stdout = read_capped(stdout, MAX_LISTING + 1).await;
+        let exit = child.wait().await;
+        (stdout, exit)
+    })
+    .await;
+    let Ok((stdout, Ok(exit))) = finished else {
+        return Some(worker::NEW_BINARY_DID_NOT_RUN);
+    };
+    let banner = String::from_utf8_lossy(&stdout);
+    let Some(line) = banner.lines().next().filter(|_| exit.success()) else {
+        return Some(worker::NEW_BINARY_DID_NOT_RUN);
+    };
+    let mut words = line.split_whitespace();
+    match (words.next(), words.next()) {
+        (Some("scryer-transcode-worker"), Some(reported)) if reported == version => None,
+        (Some("scryer-transcode-worker"), Some(_)) => Some(worker::NEW_BINARY_WRONG_VERSION),
+        _ => Some(worker::NEW_BINARY_DID_NOT_RUN),
+    }
 }

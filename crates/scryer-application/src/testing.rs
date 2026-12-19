@@ -182,9 +182,19 @@ pub trait AppUseCaseTestExt {
         &self,
         client: std::sync::Arc<dyn crate::IndexerClient>,
     ) -> AppUseCase;
+
+    /// Read the managed transcode worker's releases from `base_url` in place
+    /// of the published ones, so a test that turns transcoding on this
+    /// machine on never reaches GitHub.
+    fn read_managed_worker_releases_from(&self, base_url: &str);
 }
 
 impl AppUseCaseTestExt for AppUseCase {
+    fn read_managed_worker_releases_from(&self, base_url: &str) {
+        self.managed_state(crate::transcoding::local_ffmpeg::release::Product::Worker)
+            .set_source(crate::transcoding::local_ffmpeg::release::ReleaseSource::at(base_url));
+    }
+
     fn with_test_overrides<F>(&self, configure: F) -> AppUseCase
     where
         F: FnOnce(AppServicesBuilder) -> AppServicesBuilder,

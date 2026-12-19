@@ -7,9 +7,11 @@ use std::pin::Pin;
 
 use tracing::{info, warn};
 
-use super::super::refusal;
-use super::super::release::{ForkVersion, ReleaseSource};
-use super::{InstallProgress, is_leftover, refused};
+use super::super::refusal::InstallReasons;
+use super::super::release::{Product, ReleaseSource, ReleaseVersion};
+use super::{
+    InstallProgress, folder_version, is_leftover, is_staging_name, managed_file_names, refused,
+};
 use crate::disk::{Disk, FileInFolderRemoval, FolderFilesRemoval, Parents};
 use crate::plugins::catalog::RequiredSigner;
 use crate::{AppError, AppResult};
@@ -35,7 +37,7 @@ pub(super) fn verify_manifest_signature(
 pub(super) struct InstallRequest<'a> {
     pub dir: &'a Path,
     pub source: &'a ReleaseSource,
-    pub version: &'a ForkVersion,
+    pub version: &'a ReleaseVersion,
     pub target: &'static str,
     pub verify: VerifyManifest,
     /// The host's glibc, on Linux with glibc; `None` elsewhere.
@@ -100,39 +102,94 @@ pub(super) fn host_glibc_version() -> Option<GlibcVersion> {
     None
 }
 
-/// Create the managed folder when it is missing.
-pub(super) async fn ensure_dir(dir: &Path) -> AppResult<()> {
+/// Create a managed folder when it is missing.
+pub(super) async fn ensure_dir(reasons: &InstallReasons, dir: &Path) -> AppResult<()> {
     Disk::process()
         .create_dir(dir.to_path_buf(), Parents::Create)
         .await
-        .map_err(|error| refused(refusal::INSTALL_WRITE_FAILED, error.to_string()))
+        .map_err(|error| refused(reasons.install_write_failed, error.to_string()))
 }
 
-/// Remove what Scryer left in the managed folder: staging files, and every
-/// managed binary but `keep`. Only regular files with those exact names
-/// are removed; anything else, a link or a folder included, stays. A file
-/// that cannot be removed now (a binary still running on Windows) is tried
-/// again by the next sweep.
-pub(super) async fn sweep_leftovers(dir: &Path, keep: Option<String>) {
+/// Remove what Scryer left in `product`'s managed folder: staging files,
+/// and every installed release but `keep`. Only regular files with the
+/// exact names Scryer builds are removed; anything else, a link or a folder
+/// included, stays. A release kept in its own folder (the worker's) has the
+/// names Scryer put there removed, then the folder itself only once it is
+/// empty, so anything else in it keeps the folder too. A file that cannot
+/// be removed now (a binary still running on Windows) is tried again by the
+/// next sweep.
+pub(super) async fn sweep_leftovers(product: Product, dir: &Path, keep: Option<&ReleaseVersion>) {
     let disk = Disk::process();
     let listed = match disk.list(dir.to_path_buf()).await {
         Ok(listed) => listed,
         Err(error) => {
-            warn!(dir = %dir.display(), error = %error, "could not list the managed ffmpeg folder");
+            warn!(dir = %dir.display(), error = %error, "could not list a managed install folder");
             return;
         }
     };
-    let names: Vec<std::ffi::OsString> = listed
+    let file_names: Vec<String> = listed
         .iter()
-        .filter_map(|entry| entry.path.file_name())
-        .filter(|name| {
-            name.to_str()
-                .is_some_and(|name| is_leftover(name, keep.as_deref()))
-        })
-        .map(ToOwned::to_owned)
+        .filter_map(|entry| entry.path.file_name()?.to_str().map(str::to_string))
         .collect();
+    let names: Vec<std::ffi::OsString> = file_names
+        .iter()
+        .filter(|name| is_leftover(product, name, keep))
+        .map(Into::into)
+        .collect();
+    if !names.is_empty() {
+        remove_files(dir, names).await;
+    }
+    for name in &file_names {
+        let Some(version) = folder_version(product, name) else {
+            continue;
+        };
+        let folder = dir.join(name);
+        let stale = keep != Some(&version);
+        let inside = match disk.list(folder.clone()).await {
+            Ok(inside) => inside,
+            Err(error) => {
+                warn!(dir = %folder.display(), error = %error, "could not list a managed release folder");
+                continue;
+            }
+        };
+        let ours = managed_file_names(product);
+        let names: Vec<std::ffi::OsString> = inside
+            .iter()
+            .filter_map(|entry| entry.path.file_name()?.to_str())
+            .filter(|name| is_staging_name(name) || (stale && ours.iter().any(|ours| ours == name)))
+            .map(Into::into)
+            .collect();
+        let held = remove_files(&folder, names).await;
+        if stale && held {
+            match disk
+                .remove(folder.clone(), crate::disk::Remove::EmptyDir)
+                .await
+            {
+                Ok(_) => info!(dir = %folder.display(), "removed a replaced managed release"),
+                Err(error) => {
+                    warn!(dir = %folder.display(), error = %error, "kept a replaced managed release folder that is not empty");
+                }
+            }
+        }
+    }
+}
+
+/// Remove the regular files `names` from `dir`, never through a link at
+/// `dir`. Whether `dir` was held as a folder: `false` for a link or
+/// anything else there, which is then left alone.
+async fn remove_files(dir: &Path, names: Vec<std::ffi::OsString>) -> bool {
+    let disk = Disk::process();
     if names.is_empty() {
-        return;
+        // Nothing to remove; whether it is a folder is still asked, so a
+        // link is never taken for an empty folder.
+        let held_dir = dir.to_path_buf();
+        return matches!(
+            tokio::task::spawn_blocking(move || {
+                disk.remove_files_in_folder_unfollowed_blocking(&held_dir, &[])
+            })
+            .await,
+            Ok(FolderFilesRemoval::Held(_))
+        );
     }
     let held_dir = dir.to_path_buf();
     let asked = names.clone();
@@ -145,20 +202,23 @@ pub(super) async fn sweep_leftovers(dir: &Path, keep: Option<String>) {
             for (name, outcome) in names.iter().zip(outcomes) {
                 match outcome {
                     FileInFolderRemoval::Removed => {
-                        info!(file = ?name, "removed a leftover managed ffmpeg file");
+                        info!(file = ?name, "removed a leftover managed install file");
                     }
                     FileInFolderRemoval::AlreadyAbsent | FileInFolderRemoval::Kept(_) => {}
                     FileInFolderRemoval::Failed(error) => {
-                        warn!(file = ?name, error = %error, "could not remove a leftover managed ffmpeg file");
+                        warn!(file = ?name, error = %error, "could not remove a leftover managed install file");
                     }
                 }
             }
+            true
         }
         Ok(other) => {
-            warn!(dir = %dir.display(), outcome = ?other, "the managed ffmpeg folder could not be held to remove leftovers");
+            warn!(dir = %dir.display(), outcome = ?other, "a managed install folder could not be held to remove leftovers");
+            false
         }
         Err(error) => {
-            warn!(error = %error, "the managed ffmpeg sweep did not finish");
+            warn!(error = %error, "a managed install sweep did not finish");
+            false
         }
     }
 }
@@ -173,26 +233,30 @@ pub(super) async fn install_release(request: InstallRequest<'_>) -> AppResult<Pa
 
 /// Without the shared verifier compiled in, nothing can be installed.
 #[cfg(not(feature = "runtime-plugin-trust"))]
-pub(super) async fn install_release(_request: InstallRequest<'_>) -> AppResult<PathBuf> {
+pub(super) async fn install_release(request: InstallRequest<'_>) -> AppResult<PathBuf> {
     Err(refused(
-        refusal::VERIFICATION_NOT_COMPILED,
+        request
+            .version
+            .product()
+            .reasons()
+            .verification_not_compiled,
         "release verification is not compiled into this build",
     ))
 }
 
 /// The reason a failed signature check is reported under.
 #[cfg_attr(not(feature = "runtime-plugin-trust"), allow(dead_code))]
-pub(super) fn signature_failure(error: AppError) -> AppError {
+pub(super) fn signature_failure(reasons: &InstallReasons, error: AppError) -> AppError {
     if error.validation_reason()
         == Some(crate::error_reasons::plugins::SIGNATURE_VERIFICATION_NOT_COMPILED_INTO_TARGET)
     {
         return refused(
-            refusal::VERIFICATION_NOT_COMPILED,
+            reasons.verification_not_compiled,
             "release verification is not compiled into this build",
         );
     }
     refused(
-        refusal::RELEASE_SIGNATURE_INVALID,
+        reasons.release_signature_invalid,
         format!("the release manifest's signature was refused: {error}"),
     )
 }
