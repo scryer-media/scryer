@@ -52,6 +52,11 @@ pub enum OpticalWorkerReading {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpticalWorkerView {
     pub worker_id: String,
+    /// The worker's name: as it reports it, or as its record keeps it while
+    /// it is not connected. `None` for a worker Scryer has no record of.
+    pub name: Option<String>,
+    /// Whether it is Scryer's own worker.
+    pub own: bool,
     /// Scryer's own switch: whether it reads discs on this worker. On
     /// unless an administrator turned it off.
     pub enabled: bool,
@@ -182,8 +187,14 @@ fn decode_cursor(cursor: &str) -> AppResult<(DateTime<Utc>, String)> {
 fn optical_worker_view(
     worker_id: &str,
     reported: Option<super::inventory::OpticalWorker>,
+    stored_name: Option<String>,
     enabled: bool,
 ) -> OpticalWorkerView {
+    let name = reported
+        .as_ref()
+        .map(|worker| worker.name.clone())
+        .filter(|name| !name.is_empty())
+        .or(stored_name);
     let (reading, readers, drives) = match reported {
         None => (OpticalWorkerReading::Disconnected, Vec::new(), Vec::new()),
         Some(worker) if worker.off => (OpticalWorkerReading::Off, Vec::new(), Vec::new()),
@@ -196,6 +207,8 @@ fn optical_worker_view(
     };
     OpticalWorkerView {
         worker_id: worker_id.to_owned(),
+        name,
+        own: crate::transcoding::local_ffmpeg::is_local(worker_id),
         enabled,
         reading,
         readers,
@@ -501,7 +514,23 @@ impl AppUseCase {
             .into_iter()
             .find(|worker| worker.worker_id == worker_id);
         let enabled = self.optical_worker_enabled(worker_id).await?;
-        Ok(optical_worker_view(worker_id, reported, enabled))
+        // A worker that is not connected reports no name: its record has it.
+        let stored_name = if reported.is_none() {
+            self.services
+                .config
+                .transcode_workers
+                .get(worker_id)
+                .await?
+                .map(|worker| worker.name)
+        } else {
+            None
+        };
+        Ok(optical_worker_view(
+            worker_id,
+            reported,
+            stored_name,
+            enabled,
+        ))
     }
 
     /// The disc reading of every connected worker that reports any, Scryer's
@@ -519,7 +548,7 @@ impl AppUseCase {
             .map(|worker| {
                 let id = worker.worker_id.clone();
                 let enabled = !disabled.contains(&id);
-                optical_worker_view(&id, Some(worker), enabled)
+                optical_worker_view(&id, Some(worker), None, enabled)
             })
             .collect();
         views.sort_by(|a, b| a.worker_id.cmp(&b.worker_id));
@@ -613,5 +642,34 @@ mod tests {
         assert_eq!(tried[1].end, None);
         row.readers_tried_json = "not json".into();
         assert!(optical_readers_tried(&row).is_empty());
+    }
+
+    #[test]
+    fn a_worker_view_names_the_worker_and_marks_scryers_own() {
+        let reported = |id: &str, name: &str| super::super::inventory::OpticalWorker {
+            worker_id: id.into(),
+            name: name.into(),
+            off: true,
+            optical: None,
+        };
+        let own = optical_worker_view(
+            crate::transcoding::local_ffmpeg::LOCAL_EXECUTOR_ID,
+            Some(reported("local", "Scryer")),
+            None,
+            true,
+        );
+        assert_eq!((own.name.as_deref(), own.own), (Some("Scryer"), true));
+        let enrolled =
+            optical_worker_view("worker-1", Some(reported("worker-1", "Den")), None, true);
+        assert_eq!(
+            (enrolled.name.as_deref(), enrolled.own),
+            (Some("Den"), false)
+        );
+        let gone = optical_worker_view("worker-1", None, Some("Den".into()), true);
+        assert_eq!(
+            (gone.name.as_deref(), gone.reading),
+            (Some("Den"), OpticalWorkerReading::Disconnected)
+        );
+        assert_eq!(optical_worker_view("unknown", None, None, true).name, None);
     }
 }
