@@ -2273,6 +2273,7 @@ html[data-style="GLASS"]
     :is(
         [data-slot="card"],
         [data-slot="glass-pane"],
+        [data-slot="facet-footer"],
         [data-slot="dialog-content"],
         [data-slot="popover-content"],
         [data-slot="sheet-content"],
