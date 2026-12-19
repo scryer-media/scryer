@@ -587,16 +587,37 @@ impl AppUseCase {
         // Recognised text always goes through the cleanup rules for its
         // language, when a plugin has them.
         if let Some(cleaner) = provider.text_cleanup_client(language) {
-            let cleaned = cleaner
+            // Recognition is the long part and its text is usable as it is,
+            // so a cleanup that fails does not throw it away: the subtitle
+            // is saved uncleaned and can be cleaned later.
+            match cleaner
                 .cleanup(&SubtitleCleanupInput {
-                    content,
+                    content: content.clone(),
                     format: format.clone(),
                     language: language.to_string(),
                     source: SubtitleCleanupOrigin::Ocr,
                 })
-                .await?;
-            content = cleaned.content;
-            format = cleaned.format.trim().to_ascii_lowercase();
+                .await
+            {
+                Ok(cleaned)
+                    if !cleaned.content.is_empty()
+                        && cleaned.format.trim().eq_ignore_ascii_case(&format) =>
+                {
+                    content = cleaned.content;
+                }
+                Ok(cleaned) => tracing::warn!(
+                    media_file_id = media_file.id.as_str(),
+                    cleaner = cleaner.name(),
+                    format = cleaned.format.as_str(),
+                    "subtitle cleanup answered nothing usable; saving the recognised text as it is"
+                ),
+                Err(error) => tracing::warn!(
+                    media_file_id = media_file.id.as_str(),
+                    cleaner = cleaner.name(),
+                    error = %error,
+                    "subtitle cleanup failed; saving the recognised text as it is"
+                ),
+            }
         }
         if content.is_empty() {
             return Err(AppError::validation_refused(

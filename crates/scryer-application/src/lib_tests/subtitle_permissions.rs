@@ -532,6 +532,9 @@ impl crate::SubtitleProviderClient for StubGeneratorClient {
             .unwrap()
             .clone()
             .expect("cleanup output");
+        if content == CLEANUP_FAILS {
+            return Err(AppError::Repository("the cleanup plugin trapped".into()));
+        }
         Ok(crate::SubtitleCleanupOutput {
             content,
             format: request.format.clone(),
@@ -4390,6 +4393,8 @@ async fn an_apply_that_would_write_something_other_than_the_preview_is_refused()
 /// A minimal PGS stream: one segment header and an empty end segment.
 const SYNTHETIC_SUP: &[u8] = b"PG\0\0\0\0\0\0\0\0\x80\0\0";
 const RECOGNISED_SRT: &[u8] = b"1\n00:00:01,000 --> 00:00:02,000\n| know.\n";
+/// Cleanup output that makes the stub cleanup call fail.
+const CLEANUP_FAILS: &[u8] = b"fail";
 const CLEANED_SRT: &[u8] = b"1\n00:00:01,000 --> 00:00:02,000\nI know.\n";
 
 /// The movie's video, with a `.sup` file beside it and a generator installed.
@@ -4479,6 +4484,33 @@ async fn a_generated_subtitle_is_cleaned_saved_beside_the_video_and_recorded() {
         vec![RECOGNISED_SRT.to_vec()]
     );
     assert_neighbours_kept(&neighbours);
+}
+
+#[tokio::test]
+async fn a_cleanup_that_fails_or_answers_nothing_keeps_the_recognised_text() {
+    for cleanup in [CLEANUP_FAILS.to_vec(), Vec::new()] {
+        let (fixture, video, sup) = seed_image_subtitle().await;
+        *fixture.search_control.cleanup_output.lock().unwrap() = Some(cleanup);
+
+        let mut events = fixture.app.runtime.jobs.job_run_tracker.subscribe();
+        let accepted = fixture
+            .app
+            .start_subtitle_generation(
+                &fixture.admin,
+                &fixture.movie_media_file_id,
+                &sup_source(&sup),
+                Some("fra".to_string()),
+            )
+            .await
+            .expect("accepted");
+        let run = wait_subtitle_batch(&mut events, &accepted.id).await;
+        assert_eq!(run.activity.outcome_reason, None, "{run:?}");
+        assert_eq!(
+            std::fs::read(video.with_extension("fra.srt")).expect("generated subtitle"),
+            RECOGNISED_SRT
+        );
+        assert_eq!(fixture.search_control.cleaned.lock().unwrap().len(), 1);
+    }
 }
 
 #[tokio::test]
