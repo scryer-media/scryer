@@ -82,6 +82,7 @@ mod middleware;
 mod nab_api;
 mod oauth_routes;
 mod oidc_routes;
+mod optical_key_file_routes;
 mod rate_limit;
 mod runtime_health;
 mod settings_bootstrap;
@@ -2918,6 +2919,11 @@ async fn bootstrap_application(
         .route(
             "/api/indexer-search/artifacts",
             post(download_indexer_search_artifacts_handler).with_state(auth_state.clone()),
+        )
+        .route(
+            optical_key_file_routes::OPTICAL_KEY_FILES_PATH,
+            post(optical_key_file_routes::upload_optical_key_file_handler)
+                .with_state(auth_state.clone()),
         )
         .route(
             diagnostics_routes::DIAGNOSTICS_BUNDLE_PATH,
