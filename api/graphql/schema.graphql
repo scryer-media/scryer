@@ -26038,6 +26038,29 @@ type MutationRoot {
 		id: ID!
 	): Boolean!
 	"""
+	Save the optical import settings. Needs the system settings
+	permission. Paths are refused with `OPTICAL_SETTING_INVALID` when
+	they are too long or hold control characters.
+	"""
+	updateOpticalSettings(
+		"""
+		Every optical setting, saved together.
+		"""
+		input: UpdateOpticalSettingsInput!
+	): OpticalSettings!
+	"""
+	Read the navigation files of the disc in a drive and record the
+	disc, without reading its streams or starting an import. Returns the
+	optical import's id. Refusals carry an `OPTICAL_*` reason with
+	`driveId` or `workerId` beside it.
+	"""
+	inspectOpticalDisc(
+		"""
+		The drive, as `opticalDrives` names it.
+		"""
+		driveId: ID!
+	): ID!
+	"""
 	Checks and saves the single sign-on provider. The provider's discovery document and keys must load. A new issuer removes every account link and the memberships the provider set, and is refused when that would leave no administrator. Requires the manage-users and manage-permissions permissions.
 	"""
 	saveOidcProvider(
@@ -27027,6 +27050,141 @@ type OidcSettingsPayload {
 	lose single sign-on when it is removed or its issuer changes.
 	"""
 	linkedAccountCount: Int!
+}
+
+"""
+A disc format a drive reads.
+"""
+enum OpticalDiscFormat {
+	"""
+	Blu-ray.
+	"""
+	BLU_RAY
+	"""
+	UHD Blu-ray.
+	"""
+	UHD
+	"""
+	DVD.
+	"""
+	DVD
+	"""
+	A format this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+An optical drive on a connected transcode worker. Holds no device path.
+"""
+type OpticalDrive {
+	"""
+	Identifies the drive to the mutations; not for display.
+	"""
+	id: ID!
+	"""
+	The worker the drive is attached to; not for display.
+	"""
+	workerId: ID!
+	"""
+	The worker's name.
+	"""
+	workerName: String!
+	"""
+	What the drive reports.
+	"""
+	state: OpticalDriveState!
+	"""
+	The disc formats the drive reads.
+	"""
+	formats: [OpticalDiscFormat!]!
+	"""
+	The label of the disc in the drive, when it has one.
+	"""
+	label: String
+}
+
+"""
+What a drive reports about the disc in it.
+"""
+enum OpticalDriveState {
+	"""
+	No disc.
+	"""
+	EMPTY
+	"""
+	A disc was inserted and is spinning up.
+	"""
+	LOADING
+	"""
+	A disc is in the drive and can be inspected.
+	"""
+	READY
+	"""
+	A job is reading the disc.
+	"""
+	READING
+	"""
+	The worker may not open the drive's device nodes.
+	"""
+	PERMISSION_DENIED
+	"""
+	The drive does not answer.
+	"""
+	UNAVAILABLE
+	"""
+	The drive reported a fault.
+	"""
+	FAULTED
+	"""
+	A state this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+Optical import settings. Paths here reach only Scryer's own worker, as
+its launch arguments; a remote worker takes its own from its command line.
+"""
+type OpticalSettings {
+	"""
+	Whether optical imports are on. Off by default; while off no disc is
+	offered and no drive is listed.
+	"""
+	enabled: Boolean!
+	"""
+	Whether a worker falls back to MakeMKV by itself when FreeMKV cannot
+	read a Blu-ray and a MakeMKV registration is present.
+	"""
+	autoFallback: Boolean!
+	"""
+	Whether the tray opens once a read ends well.
+	"""
+	ejectAfterRead: Boolean!
+	"""
+	Whether Scryer's own worker reads discs. It does so only while
+	optical imports are on as well.
+	"""
+	localWorkerEnabled: Boolean!
+	"""
+	Drives Scryer's own worker is limited to, as device paths; empty for
+	every optical drive it finds.
+	"""
+	localWorkerDrives: [String!]!
+	"""
+	FreeMKV's key file for Scryer's own worker.
+	"""
+	freemkvKeydbPath: String
+	"""
+	The MakeMKV executable for Scryer's own worker; without it MakeMKV is
+	never run there.
+	"""
+	makemkvPath: String
+	"""
+	Whether a MakeMKV registration is present on Scryer's host, for a
+	host where the worker cannot detect one.
+	"""
+	makemkvRegistered: Boolean!
 }
 
 """
@@ -32192,6 +32350,16 @@ type QueryRoot {
 		"""
 		executorId: ID!
 	): [TranscodeStorageMapping!]!
+	"""
+	The optical import settings. Needs the system settings permission.
+	"""
+	opticalSettings: OpticalSettings!
+	"""
+	Every optical drive on every connected worker that reads discs, by
+	worker and drive. Empty while optical imports are off. Changes ride
+	on `transcodeWorkersChanged`.
+	"""
+	opticalDrives: [OpticalDrive!]!
 	"""
 	Whether the sign-in page offers single sign-on, and under which name. Null when it is not set up or turned off.
 	"""
@@ -47271,6 +47439,44 @@ input UpdateOAuthClientRegistrationInput {
 	Whether the application is active. Disabling revokes its existing grants.
 	"""
 	enabled: Boolean!
+}
+
+"""
+The optical settings to save, all of them at once.
+"""
+input UpdateOpticalSettingsInput {
+	"""
+	Whether optical imports are on.
+	"""
+	enabled: Boolean!
+	"""
+	Whether a worker falls back to MakeMKV by itself.
+	"""
+	autoFallback: Boolean!
+	"""
+	Whether the tray opens once a read ends well.
+	"""
+	ejectAfterRead: Boolean!
+	"""
+	Whether Scryer's own worker reads discs.
+	"""
+	localWorkerEnabled: Boolean!
+	"""
+	Device paths Scryer's own worker is limited to; empty for every drive.
+	"""
+	localWorkerDrives: [String!]!
+	"""
+	FreeMKV's key file for Scryer's own worker; null for none.
+	"""
+	freemkvKeydbPath: String
+	"""
+	The MakeMKV executable for Scryer's own worker; null for none.
+	"""
+	makemkvPath: String
+	"""
+	Whether a MakeMKV registration is present on Scryer's host.
+	"""
+	makemkvRegistered: Boolean!
 }
 
 """

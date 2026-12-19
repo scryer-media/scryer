@@ -948,8 +948,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `singleSignOnSignOutUrl`: 260->267.
     assert!(query_field_names.contains(&"permissionGroups"));
     assert!(query_field_names.contains(&"oidcSettings"));
+    // Image subtitle sources add `imageSubtitleSources`: 268. Optical disc
+    // import adds `opticalSettings` and `opticalDrives`: 268->270.
+    assert!(query_field_names.contains(&"opticalDrives"));
     assert_eq!(
-        query_field_count, 267,
+        query_field_count, 270,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1236,8 +1239,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Permission groups, API key permissions and single sign-on add eighteen
     // mutations: 384->402.
     assert!(mutation_field_names.contains(&"completeOidcSignIn"));
+    // Making text subtitles from image subtitles adds
+    // `startSubtitleGeneration`: 403. Optical disc import adds
+    // `updateOpticalSettings` and `inspectOpticalDisc`: 403->405.
+    assert!(mutation_field_names.contains(&"inspectOpticalDisc"));
     assert_eq!(
-        mutation_field_count, 402,
+        mutation_field_count, 405,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2114,9 +2121,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // enums: 1354.
     // Permission groups, API key permissions and single sign-on add fifteen
     // payloads, nine inputs and two enums: 1380.
+    // Text subtitles from image subtitles add ImageSubtitleSourcePayload,
+    // StartSubtitleGenerationInput, ImageSubtitleCodecValue and
+    // ImageSubtitleSourceKindValue: 1384. Optical disc import adds
+    // OpticalSettings, OpticalDrive, UpdateOpticalSettingsInput,
+    // OpticalDriveState and OpticalDiscFormat: 1389.
     assert_eq!(
         public_types.len(),
-        1380,
+        1389,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2279,7 +2291,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 697->701.
     // RecycleBinFreeSpaceClearingPayload: 701->702.
     // Permission groups, API key permissions and single sign-on: 711->726.
-    assert_eq!(kind_count("OBJECT"), 726);
+    // ImageSubtitleSourcePayload: 727. OpticalSettings and OpticalDrive:
+    // 727->729.
+    assert_eq!(kind_count("OBJECT"), 729);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2322,7 +2336,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // SetTitleArtworkInput and ClearTitleArtworkChoiceInput: 306->308.
     // RecycleBinFreeSpaceClearingInput: 308->309.
     // Permission groups, API key permissions and single sign-on: 316->325.
-    assert_eq!(kind_count("INPUT_OBJECT"), 325);
+    // StartSubtitleGenerationInput: 326. UpdateOpticalSettingsInput:
+    // 326->327.
+    assert_eq!(kind_count("INPUT_OBJECT"), 327);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -2399,7 +2415,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // TitleArtworkKindValue and ScriptInterpreterStatusValue: 308->310.
     // RecycleBinFreeSpaceUnitValue: 310->311.
     // Permission groups and single sign-on: 315->317.
-    assert_eq!(kind_count("ENUM"), 317);
+    // ImageSubtitleCodecValue and ImageSubtitleSourceKindValue: 319.
+    // OpticalDriveState and OpticalDiscFormat: 319->321.
+    assert_eq!(kind_count("ENUM"), 321);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

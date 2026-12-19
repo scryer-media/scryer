@@ -6303,6 +6303,7 @@ dependencies = [
  "scryer-domain",
  "scryer-interface-core",
  "scryer-interface-media",
+ "scryer-transcode-link",
  "serde_json",
 ]
 
