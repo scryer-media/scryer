@@ -75,7 +75,10 @@ import {
   formatDate,
   formatFileSize,
 } from "./helpers";
-import { TitleOverviewActions } from "../title-overview-actions";
+import {
+  TitleDiscImportAction,
+  TitleOverviewActions,
+} from "../title-overview-actions";
 import { OverviewBackLink } from "../overview-back-link";
 import {
   TitleMoreLikeThisStrip,
@@ -538,7 +541,7 @@ function SeriesOverviewViewImpl({
   // The series' import opens for its episodes to be mapped; it never starts
   // a read on its own.
   const discImport = useTitleDiscImport(
-    canManageTitle && title
+    title
       ? { id: title.id, facet: title.facet, libraryId: title.libraryId }
       : null,
   );
@@ -1634,6 +1637,12 @@ function SeriesOverviewViewImpl({
                 discImport.available ? { onClick: discImport.open } : null
               }
             />
+            {discImport.dialogs}
+          </div>
+        ) : discImport.available ? (
+          // A viewer who may resolve imports here but not manage the title.
+          <div>
+            <TitleDiscImportAction onClick={discImport.open} />
             {discImport.dialogs}
           </div>
         ) : null}

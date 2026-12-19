@@ -11,6 +11,7 @@ import {
   Zap,
 } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import {
   TitleWorkspaceActionButton,
   TitleWorkspaceActionGrid,
@@ -193,5 +194,27 @@ export function TitleOverviewActions({
         </div>
       ) : null}
     </>
+  );
+}
+
+/**
+ * "Import from disc" on its own, for a viewer who may resolve imports in the
+ * title's library but not manage the title, so sees no action bar.
+ */
+export function TitleDiscImportAction({ onClick }: { onClick: () => void }) {
+  const t = useTranslate();
+  return (
+    <div className="mb-3 flex justify-end">
+      <Button
+        id="title-overview-disc-import"
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={onClick}
+      >
+        <Disc3 aria-hidden="true" />
+        {t("optical.discImport.action")}
+      </Button>
+    </div>
   );
 }

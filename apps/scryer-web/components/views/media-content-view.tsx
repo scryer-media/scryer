@@ -223,7 +223,10 @@ import {
   type GraphPagingState,
 } from "@/lib/utils/library-graph-paging";
 import { TitleSettingsPanel } from "./title-settings-panel";
-import { TitleOverviewActions } from "./title-overview-actions";
+import {
+  TitleDiscImportAction,
+  TitleOverviewActions,
+} from "./title-overview-actions";
 import { TitleOverviewPosterEdit } from "./title-overview-poster-edit";
 import { useTitleSettingsFocusRequest } from "@/lib/hooks/use-title-settings-focus";
 import { TitleBlockedReleasesSection } from "@/components/common/title-blocked-releases-section";
@@ -1259,9 +1262,10 @@ function TitleContextPanel({
   // on this title's library gets no bar rather than a row of failing buttons.
   const canManageThisTitle = useCanManageOverviewTitle(title?.libraryId);
   const titleId = title?.id ?? null;
-  // Offered in the action bar, so only to a viewer who sees the bar.
+  // Offered to a viewer who may resolve imports in the title's library: in
+  // the action bar when it shows, on its own otherwise.
   const discImport = useTitleDiscImport(
-    canManageThisTitle && title
+    title
       ? { id: title.id, facet: title.facet, libraryId: title.libraryId }
       : null,
   );
@@ -1807,6 +1811,8 @@ function TitleContextPanel({
             }
             busy={bulkActionBusy}
           />
+        ) : discImport.available ? (
+          <TitleDiscImportAction onClick={discImport.open} />
         ) : null}
         {discImport.dialogs}
 
