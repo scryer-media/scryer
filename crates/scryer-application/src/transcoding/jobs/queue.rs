@@ -2319,6 +2319,27 @@ impl AppUseCase {
             .ok_or_else(|| not_found(id))
     }
 
+    /// The progress the active runs of the jobs `job_ids` last reported, by
+    /// job, from the queue's memory under its one lock: a job not running
+    /// now has none.
+    pub(crate) async fn transcode_jobs_progress(
+        &self,
+        job_ids: &[&str],
+    ) -> std::collections::HashMap<String, crate::JobRunProgress> {
+        if job_ids.is_empty() {
+            return Default::default();
+        }
+        let queue = self.transcode_queue();
+        let state = queue.state.lock().await;
+        job_ids
+            .iter()
+            .filter_map(|id| {
+                let run = state.runs.get(*id)?;
+                Some((id.to_string(), run.record().activity.progress.clone()))
+            })
+            .collect()
+    }
+
     /// One job.
     pub async fn transcode_job(&self, actor: &User, id: &str) -> AppResult<TranscodeJob> {
         self.require_transcode_job_admin(actor).await?;

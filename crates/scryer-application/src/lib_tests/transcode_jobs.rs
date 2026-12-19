@@ -8127,6 +8127,79 @@ async fn a_lost_disc_read_starts_again_at_most_twice() {
     assert_eq!(runs().len(), 3, "no fourth run");
 }
 
+/// A running title's progress is read from its job's run in memory, with
+/// the import's permission, and writes nothing.
+#[tokio::test]
+async fn a_running_titles_progress_is_read_from_its_job() {
+    use scryer_domain::{DiscImportTitle, DiscImportTitleState, OpticalImport, OpticalReadPhase};
+    let mut f = fixture();
+    let imports = Arc::new(TrackingImportRepo::default());
+    f.app = f
+        .app
+        .with_test_overrides(|services| services.with_imports(imports.clone()));
+    let worker = queue_disc_read(&f).await;
+    f.pass().await;
+    let now = Utc::now();
+    imports.optical_rows.lock().await.push(OpticalImport {
+        read_phase: OpticalReadPhase::Ready,
+        import_id: Some("import-progress".into()),
+        ..OpticalImport::navigating(
+            "optical-progress".into(),
+            f.admin.id.clone(),
+            worker.clone(),
+            "drive-1".into(),
+            now + chrono::Duration::days(1),
+        )
+    });
+    let title = |id: &str, state, job: Option<&str>| DiscImportTitle {
+        state,
+        job_id: job.map(str::to_string),
+        ..DiscImportTitle::pending(
+            "import-progress".into(),
+            scryer_domain::OpticalSelectedTitle {
+                disc_title_id: id.into(),
+                episode_ids: Vec::new(),
+            },
+            now,
+        )
+    };
+    // The running read stands in for a title's copy job.
+    imports.disc_titles.lock().await.extend([
+        title("00800", DiscImportTitleState::Running, Some("read-job")),
+        title("00801", DiscImportTitleState::Running, Some("no-such-job")),
+        title("00802", DiscImportTitleState::Placed, Some("read-job")),
+    ]);
+    assert!(
+        f.app
+            .record_transcode_piece(
+                &worker,
+                "read-job",
+                TranscodePiece {
+                    run: 1,
+                    segment: Some(0),
+                    path: "/synthetic-scratch/r1-00800.m2ts".into(),
+                    size: 2048,
+                    crc: None,
+                    item: None,
+                },
+            )
+            .await
+            .expect("recorded")
+    );
+
+    let progress = f
+        .app
+        .optical_import_title_progress(&f.admin, "optical-progress")
+        .await
+        .expect("read");
+    assert_eq!(progress.len(), 1, "{progress:?}");
+    assert_eq!(progress[0].0, "00800");
+    assert_eq!(
+        (progress[0].1.done, progress[0].1.total),
+        (Some(2048), Some(6144))
+    );
+}
+
 /// A drive read error and a hash mismatch end the read at once with their
 /// own reason, as the import's attention, and Scryer starts no new run of
 /// its own: the operator may start the read again.

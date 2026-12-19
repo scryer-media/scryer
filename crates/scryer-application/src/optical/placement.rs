@@ -139,6 +139,28 @@ impl AppUseCase {
         }
     }
 
+    /// How far each running copy of the read disc `id` has come, by disc
+    /// title, as its job last reported it. Read from memory with the
+    /// import's own permission; a title not copying now has none.
+    pub async fn optical_import_title_progress(
+        &self,
+        actor: &User,
+        id: &str,
+    ) -> AppResult<Vec<(String, crate::JobRunProgress)>> {
+        let titles = self.optical_import_titles(actor, id).await?;
+        let running: Vec<(&str, &str)> = titles
+            .iter()
+            .filter(|title| title.state == scryer_domain::DiscImportTitleState::Running)
+            .filter_map(|title| Some((title.disc_title_id.as_str(), title.job_id.as_deref()?)))
+            .collect();
+        let job_ids: Vec<&str> = running.iter().map(|(_, job)| *job).collect();
+        let mut progress = self.transcode_jobs_progress(&job_ids).await;
+        Ok(running
+            .into_iter()
+            .filter_map(|(title, job)| Some((title.to_string(), progress.remove(job)?)))
+            .collect())
+    }
+
     /// Confirm which titles of the disc `id` go into the library, and the
     /// episodes each carries. Nothing is copied by the confirmation
     /// itself: the copies queue once the read has left the disc ready.
