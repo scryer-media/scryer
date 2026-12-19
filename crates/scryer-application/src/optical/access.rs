@@ -216,6 +216,11 @@ fn optical_worker_view(
     }
 }
 
+/// The disc titles a page holds when the caller names no size.
+pub const DEFAULT_OPTICAL_DISC_TITLES_PAGE: usize = 50;
+/// The most disc titles one page holds.
+pub const MAX_OPTICAL_DISC_TITLES_PAGE: usize = 200;
+
 impl AppUseCase {
     /// The import `id` without its selection, when the caller may see it.
     /// Refuses with `OPTICAL_IMPORT_NOT_FOUND` otherwise.
@@ -283,8 +288,7 @@ impl AppUseCase {
 
     /// The titles of the import's disc that an operator picks from, read
     /// from its navigation files, or from the read folder once the read is
-    /// ready: `first` (default and most: every listed title, at most 20)
-    /// after the title id `after`. Refuses with `OPTICAL_IMPORT_NOT_READY`
+    /// ready: `first` (default 50, at most 200) after the title id `after`. Refuses with `OPTICAL_IMPORT_NOT_READY`
     /// before the disc is inspected, and with `OPTICAL_DISABLED` in a build
     /// without media analysis.
     pub async fn optical_disc_titles(
@@ -312,10 +316,17 @@ impl AppUseCase {
                     + 1
             }
         };
-        let limit = first.unwrap_or(usize::MAX).max(1);
-        let titles: Vec<_> = listed.titles.into_iter().skip(start).collect();
+        let limit = first
+            .unwrap_or(DEFAULT_OPTICAL_DISC_TITLES_PAGE)
+            .clamp(1, MAX_OPTICAL_DISC_TITLES_PAGE);
+        let mut titles: Vec<_> = listed
+            .titles
+            .into_iter()
+            .skip(start)
+            .take(limit + 1)
+            .collect();
         let has_next_page = titles.len() > limit;
-        let titles: Vec<_> = titles.into_iter().take(limit).collect();
+        titles.truncate(limit);
         Ok(OpticalDiscTitlePage {
             hold_reason: listed.hold_reason,
             automatic_title_id: listed.automatic_title_id,
