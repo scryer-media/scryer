@@ -9,7 +9,7 @@ CREATE TABLE optical_imports (
     drive_id text NOT NULL,
     disc_fingerprint text,
     disc_label text,
-    disc_type text CHECK (disc_type IN ('blu_ray', 'uhd', 'dvd')),
+    disc_type text,
     state text NOT NULL CHECK (state IN ('open', 'completed', 'cancelled', 'expired', 'failed')),
     read_phase text NOT NULL CHECK (read_phase IN (
         'none', 'navigating', 'navigation_failed', 'queued', 'reading',
@@ -19,7 +19,7 @@ CREATE TABLE optical_imports (
     read_job_id text,
     selection_phase text NOT NULL CHECK (selection_phase IN ('awaiting', 'confirmed')),
     attention_code text,
-    reader_kind text CHECK (reader_kind IN ('free_mkv', 'make_mkv')),
+    reader_kind text,
     readers_tried_json text NOT NULL DEFAULT '[]',
     total_bytes bigint NOT NULL DEFAULT 0 CHECK (total_bytes >= 0),
     reserved_bytes bigint NOT NULL DEFAULT 0 CHECK (reserved_bytes >= 0),
