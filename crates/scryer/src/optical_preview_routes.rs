@@ -19,7 +19,7 @@ use axum::extract::{ConnectInfo, Path as AxumPath, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use scryer_application::disk::{Disk, Open};
-use scryer_application::optical::OpticalMenuButtonState;
+use scryer_application::optical::{OpticalMenuButtonState, OpticalPreviewFile};
 use scryer_application::{AppError, JwtSessionScope};
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
@@ -38,6 +38,36 @@ pub(crate) const OPTICAL_MENU_BUTTON_PICTURE_PATH: &str =
     "/api/optical/imports/{id}/menu/{page}/buttons/{button}/{state}";
 pub(crate) const OPTICAL_PREVIEW_FILE_PATH: &str =
     "/api/optical/imports/{id}/previews/{number}/{index}";
+
+/// The optical routes that carry bytes: menu pictures, preview files and the
+/// key file upload. They are metered by the API rate limit like every other
+/// `/api/` route, and mounted outside compression, since a preview clip is
+/// played with byte ranges that a compressed body would not answer.
+pub(crate) fn optical_file_router(auth_state: AuthState) -> axum::Router {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .route(
+            OPTICAL_MENU_PAGE_PICTURE_PATH,
+            get(optical_menu_page_picture_handler).with_state(auth_state.clone()),
+        )
+        .route(
+            OPTICAL_MENU_BUTTON_PICTURE_PATH,
+            get(optical_menu_button_picture_handler).with_state(auth_state.clone()),
+        )
+        .route(
+            OPTICAL_PREVIEW_FILE_PATH,
+            get(optical_preview_file_handler).with_state(auth_state.clone()),
+        )
+        .route(
+            crate::optical_key_file_routes::OPTICAL_KEY_FILES_PATH,
+            post(crate::optical_key_file_routes::upload_optical_key_file_handler)
+                .with_state(auth_state.clone()),
+        )
+        .layer(axum::middleware::from_fn_with_state(
+            auth_state,
+            crate::middleware::rate_limit_http_api,
+        ))
+}
 
 fn button_state(value: &str) -> Option<OpticalMenuButtonState> {
     OpticalMenuButtonState::ALL
@@ -122,6 +152,10 @@ async fn menu_picture(
                 header::CACHE_CONTROL,
                 HeaderValue::from_static("private, no-store"),
             );
+            headers.insert(
+                header::X_CONTENT_TYPE_OPTIONS,
+                HeaderValue::from_static("nosniff"),
+            );
             response
         }
         Err(error) => refused(error),
@@ -149,8 +183,27 @@ pub(crate) async fn optical_preview_file_handler(
         Ok(file) => file,
         Err(error) => return refused(error),
     };
-    let size = file.size;
-    let range = match requested_range(&headers, size) {
+    serve_preview_file(&id, file, &headers).await
+}
+
+/// Streams a preview file the application named, whole or by the range asked.
+async fn serve_preview_file(id: &str, file: OpticalPreviewFile, headers: &HeaderMap) -> Response {
+    let mut opened = match Disk::process().open(&file.path, Open::read()).await {
+        Ok(opened) => opened,
+        Err(error) => {
+            tracing::warn!(import = %id, reason = error.reason(), error = %error, "could not open an optical preview file");
+            return not_found();
+        }
+    };
+    // The length served is the open file's own, so the body always ends where
+    // its Content-Length says. A file that no longer has the size the
+    // application recorded is not the preview it made.
+    let size = match opened.metadata().await {
+        Ok(metadata) if metadata.len() == file.size => file.size,
+        Ok(_) => return preview_changed(),
+        Err(_) => return failed(),
+    };
+    let range = match requested_range(headers, size) {
         Some(Err(())) => {
             let mut response = Response::new(Body::empty());
             *response.status_mut() = StatusCode::RANGE_NOT_SATISFIABLE;
@@ -161,13 +214,6 @@ pub(crate) async fn optical_preview_file_handler(
         }
         Some(Ok(range)) => Some(range),
         None => None,
-    };
-    let mut opened = match Disk::process().open(&file.path, Open::read()).await {
-        Ok(opened) => opened,
-        Err(error) => {
-            tracing::warn!(import = %id, reason = error.reason(), error = %error, "could not open an optical preview file");
-            return not_found();
-        }
     };
     let (first, last) = range.unwrap_or((0, size.saturating_sub(1)));
     let length = if size == 0 { 0 } else { last - first + 1 };
@@ -184,6 +230,10 @@ pub(crate) async fn optical_preview_file_handler(
     headers.insert(
         header::CACHE_CONTROL,
         HeaderValue::from_static("private, no-store"),
+    );
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
     );
     if let Ok(value) = HeaderValue::from_str(&length.to_string()) {
         headers.insert(header::CONTENT_LENGTH, value);
@@ -227,6 +277,14 @@ fn not_found() -> Response {
     )
 }
 
+fn preview_changed() -> Response {
+    refusal(
+        StatusCode::NOT_FOUND,
+        scryer_application::optical::refusal::PREVIEW_NOT_FOUND,
+        "the preview file is not the one Scryer made".into(),
+    )
+}
+
 fn failed() -> Response {
     refusal(
         StatusCode::INTERNAL_SERVER_ERROR,
@@ -238,9 +296,12 @@ fn failed() -> Response {
 fn refusal(status: StatusCode, reason: &'static str, message: String) -> Response {
     let mut response =
         (status, Json(json!({ "error": message, "reason": reason }))).into_response();
-    response
-        .headers_mut()
-        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    let headers = response.headers_mut();
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
     response
 }
 
@@ -255,6 +316,112 @@ mod tests {
     use axum::routing::get;
     use std::net::Ipv4Addr;
     use tower::ServiceExt as _;
+
+    async fn served(file: OpticalPreviewFile, range: Option<&str>) -> (Response, Vec<u8>) {
+        let mut headers = HeaderMap::new();
+        if let Some(range) = range {
+            headers.insert(header::RANGE, HeaderValue::from_str(range).unwrap());
+        }
+        let response = serve_preview_file("synthetic", file, &headers).await;
+        let (parts, body) = response.into_parts();
+        let bytes = axum::body::to_bytes(body, usize::MAX).await.unwrap();
+        (Response::from_parts(parts, Body::empty()), bytes.to_vec())
+    }
+
+    #[tokio::test]
+    async fn a_preview_file_is_served_at_its_own_length_and_refused_once_it_changed() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("synthetic-preview.mp4");
+        std::fs::write(&path, b"0123456789").unwrap();
+        let file = |size| OpticalPreviewFile {
+            path: path.clone(),
+            size,
+            media_type: "video/mp4",
+        };
+
+        let (response, body) = served(file(10), None).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CONTENT_LENGTH], "10");
+        assert_eq!(
+            response.headers()[header::X_CONTENT_TYPE_OPTIONS],
+            "nosniff"
+        );
+        assert_eq!(body, b"0123456789");
+
+        let (response, body) = served(file(10), Some("bytes=2-4")).await;
+        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(response.headers()[header::CONTENT_RANGE], "bytes 2-4/10");
+        assert_eq!(response.headers()[header::CONTENT_LENGTH], "3");
+        assert_eq!(body, b"234");
+
+        // A file shorter or longer than the size the application recorded is
+        // refused, not served truncated.
+        for recorded in [12, 8] {
+            let (response, body) = served(file(recorded), None).await;
+            assert_eq!(response.status(), StatusCode::NOT_FOUND, "{recorded}");
+            assert_eq!(
+                response.headers()[header::X_CONTENT_TYPE_OPTIONS],
+                "nosniff"
+            );
+            let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            assert_eq!(
+                body["reason"],
+                scryer_application::optical::refusal::PREVIEW_NOT_FOUND
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn optical_file_routes_are_metered_by_the_api_rate_limit() {
+        let context = common::TestContext::new().await;
+        let state = AuthState {
+            app: context.app.clone(),
+            schema: context.schema.clone(),
+            auth_runtime: scryer_interface::context::AuthRuntimeStateHandle::new(
+                scryer_interface::context::AuthRuntimeStateSnapshot {
+                    form_login_enabled: true,
+                    skip_login_for_local_ips: false,
+                    effective_form_login_enabled: true,
+                    webauthn_configured: false,
+                    passkey_enabled: false,
+                    env_override_active: false,
+                    env_override_description: None,
+                    epoch: 1,
+                },
+            ),
+            rate_limiter: ScryerRateLimiter::for_api_test(4),
+            ws_origin_policy: WebSocketOriginPolicy::default(),
+            list_account_origin_policy: Default::default(),
+            authless_web_client_proof: AuthlessWebClientProofState::new(),
+        };
+        let router = optical_file_router(state);
+        let routes = [
+            ("GET", "/api/optical/imports/missing/menu/0/selected"),
+            (
+                "GET",
+                "/api/optical/imports/missing/menu/0/buttons/2/normal",
+            ),
+            ("GET", "/api/optical/imports/missing/previews/1/0"),
+            ("POST", "/api/optical/key-files?name=KEYDB.cfg"),
+        ];
+        let mut statuses = Vec::new();
+        for (method, uri) in routes.into_iter().chain(routes) {
+            let mut request = axum::http::Request::builder()
+                .method(method)
+                .uri(uri)
+                .body(Body::empty())
+                .expect("optical request");
+            request
+                .extensions_mut()
+                .insert(ConnectInfo(SocketAddr::from((Ipv4Addr::LOCALHOST, 3000))));
+            let response = router.clone().oneshot(request).await.expect("response");
+            statuses.push(response.status());
+        }
+        // The bucket admits four requests; every later one, on any of the
+        // routes, is turned away before its handler runs.
+        assert_eq!(&statuses[..4], &[StatusCode::UNAUTHORIZED; 4]);
+        assert_eq!(&statuses[4..], &[StatusCode::TOO_MANY_REQUESTS; 4]);
+    }
 
     #[test]
     fn button_states_are_read_by_their_route_names_only() {
