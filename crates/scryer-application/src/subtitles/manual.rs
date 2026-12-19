@@ -1,10 +1,10 @@
 //! Subtitle tools a library user starts by hand: upload a subtitle, read
-//! one, and work out a timing shift or a re-sync against a chosen audio
-//! track or subtitle.
+//! one, work out a timing shift or a re-sync against a chosen audio track
+//! or subtitle, and fix recognition errors with a plugin's cleanup rules.
 //!
 //! An upload is saved under the name Scryer gives subtitles and never
-//! replaces a file. The shift and re-sync tools work the new timing out and
-//! return it; they write nothing.
+//! replaces a file. The shift, re-sync and cleanup previews work the change
+//! out and return it; they write nothing.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -48,6 +48,8 @@ pub struct SubtitleTextPreview {
     pub truncated: bool,
     /// Cues the tool moved; `None` for a plain preview.
     pub shifted_cues: Option<u32>,
+    /// Replacements the cleanup rules made; `None` unless this is a cleanup.
+    pub cleanup_changes: Option<u64>,
     /// BLAKE3 of the whole content previewed, not only the text shown. An
     /// apply names it, so only what was previewed is written.
     pub content_hash: String,
@@ -120,6 +122,9 @@ impl AppUseCase {
                     format!("invalid subtitle language code: {:?}", request.language),
                 )
             })?;
+        let content = self
+            .clean_uploaded(&language, format, request.content)
+            .await?;
         let video_path = stored_path_to_path_buf(&media_file.file_path);
         let dest = build_subtitle_path(
             &video_path,
@@ -129,10 +134,10 @@ impl AppUseCase {
             request.hearing_impaired,
         );
         // Kept to recognise this call's own file if recording it fails.
-        let written_hash = blake3::hash(&request.content);
+        let written_hash = blake3::hash(&content);
         // Never replaces anything: a file already at the name refuses the upload.
         Disk::process()
-            .write_atomic(&dest, request.content, Replace::Never, Access::Default)
+            .write_atomic(&dest, content, Replace::Never, Access::Default)
             .await
             .map_err(|error| {
                 if error.reason() == crate::disk::reason::DISK_DESTINATION_EXISTS {
@@ -245,6 +250,134 @@ impl AppUseCase {
             &shifted.content,
             Some(u32::try_from(shifted.cues).unwrap_or(u32::MAX)),
         ))
+    }
+
+    /// A recorded subtitle run through the cleanup rules a plugin has for its
+    /// language, worked out and returned; the file is not changed.
+    pub async fn preview_subtitle_cleanup(
+        &self,
+        actor: &User,
+        subtitle_id: &str,
+    ) -> AppResult<SubtitleTextPreview> {
+        let subtitle = self.manual_subtitle(actor, subtitle_id).await?;
+        let content = read_subtitle(&subtitle.path).await?;
+        let (cleaned, changes) = self.cleaned_subtitle(&subtitle, &content).await?;
+        let mut preview = text_preview(&subtitle, &cleaned, None);
+        preview.cleanup_changes = Some(changes);
+        Ok(preview)
+    }
+
+    /// Runs a recorded subtitle through the cleanup rules for its language
+    /// and puts the result in place of the file, which goes to the recycle
+    /// bin. The rules run again on the file as it is now, as the preview did.
+    pub async fn apply_subtitle_cleanup(
+        &self,
+        actor: &User,
+        subtitle_id: &str,
+        previewed_hash: &str,
+    ) -> AppResult<SubtitleDownload> {
+        let subtitle = self.manual_subtitle(actor, subtitle_id).await?;
+        let adjustment = self.begin_adjustment(&subtitle).await?;
+        let (cleaned, _) = self
+            .cleaned_subtitle(&subtitle, &adjustment.content)
+            .await?;
+        check_previewed(&cleaned, previewed_hash)?;
+        self.finish_adjustment(actor, &subtitle, adjustment, cleaned, None, None)
+            .await
+    }
+
+    /// `content` through the cleanup rules a plugin has for the subtitle's
+    /// language, with the number of replacements made. Only UTF-8 SRT is
+    /// cleaned.
+    async fn cleaned_subtitle(
+        &self,
+        subtitle: &ManualSubtitle,
+        content: &[u8],
+    ) -> AppResult<(Vec<u8>, u64)> {
+        if extension_of(&subtitle.path).as_deref() != Some("srt")
+            || std::str::from_utf8(content).is_err()
+        {
+            return Err(AppError::validation_refused(
+                reasons::CLEANUP_FORMAT_UNSUPPORTED,
+                "only UTF-8 SRT subtitles can be cleaned",
+            ));
+        }
+        let language =
+            crate::subtitles::normalize_subtitle_language_code(&subtitle.record.language);
+        let cleaner = language.as_deref().and_then(|language| {
+            self.services
+                .integrations
+                .subtitle_plugin_provider
+                .available()?
+                .text_cleanup_client(language)
+        });
+        let (Some(language), Some(cleaner)) = (language, cleaner) else {
+            return Err(AppError::validation_refused(
+                reasons::CLEANUP_LANGUAGE_UNSUPPORTED,
+                format!(
+                    "no installed plugin has cleanup rules for {}",
+                    subtitle.record.language
+                ),
+            ));
+        };
+        let cleaned = cleaner
+            .cleanup(&crate::SubtitleCleanupInput {
+                content: content.to_vec(),
+                format: "srt".to_string(),
+                language,
+                source: crate::SubtitleCleanupOrigin::Ocr,
+            })
+            .await
+            .map_err(|error| {
+                AppError::validation_refused(
+                    reasons::CLEANUP_FAILED,
+                    format!("the cleanup plugin failed: {error}"),
+                )
+            })?;
+        if cleaned.content.is_empty() || !cleaned.format.trim().eq_ignore_ascii_case("srt") {
+            return Err(AppError::validation_refused(
+                reasons::CLEANUP_FAILED,
+                "the cleanup plugin answered nothing usable",
+            ));
+        }
+        Ok((cleaned.content, cleaned.changes))
+    }
+
+    /// An uploaded SRT through the cleanup rules for its language, when the
+    /// operator turned cleaning on and a plugin has rules for it. A failed
+    /// cleanup keeps the upload as it came.
+    async fn clean_uploaded(
+        &self,
+        language: &str,
+        format: &str,
+        content: Vec<u8>,
+    ) -> AppResult<Vec<u8>> {
+        if format != "srt"
+            || std::str::from_utf8(&content).is_err()
+            || !self.clean_downloaded_subtitles().await?
+        {
+            return Ok(content);
+        }
+        let Some(cleaner) = self
+            .services
+            .integrations
+            .subtitle_plugin_provider
+            .available()
+            .and_then(|provider| provider.text_cleanup_client(language))
+        else {
+            return Ok(content);
+        };
+        let file = crate::subtitles::provider::SubtitleFile {
+            content,
+            format: format.to_string(),
+            filename: None,
+            content_type: None,
+        };
+        Ok(
+            crate::subtitles::download::clean_downloaded(cleaner.as_ref(), language, file)
+                .await
+                .content,
+        )
     }
 
     /// Asks the sync engine to align a recorded subtitle against a chosen
@@ -467,7 +600,7 @@ impl AppUseCase {
             media_file_id = %subtitle.media_file.id,
             subtitle_id = %record.id,
             path = %subtitle.path.display(),
-            "subtitle re-timed in place; the old file is in the recycle bin"
+            "subtitle changed in place; the old file is in the recycle bin"
         );
         self.emit_subtitle_downloaded_event(
             Some(actor),
@@ -849,6 +982,7 @@ fn text_preview(
         text,
         truncated,
         shifted_cues,
+        cleanup_changes: None,
         content_hash: super::upgrade::subtitle_content_hash(content),
     }
 }

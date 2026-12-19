@@ -267,7 +267,7 @@ pub(crate) async fn fetch_subtitle_file(
 /// Runs a downloaded SRT through `cleaner`. A failed or empty cleanup keeps
 /// the subtitle as downloaded: cleaning is an improvement, never a reason to
 /// lose a download.
-async fn clean_downloaded(
+pub(crate) async fn clean_downloaded(
     cleaner: &dyn crate::SubtitleProviderClient,
     language: &str,
     file: SubtitleFile,
