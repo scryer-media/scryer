@@ -2669,6 +2669,11 @@ pub struct AppRuntimeImportState {
     /// read again after each change; held while one is added or removed.
     pub(crate) optical_key_files:
         Arc<tokio::sync::Mutex<Option<Arc<Vec<scryer_transcode_link::keys::KeyFile>>>>>,
+    /// Whether disc import is on and the workers Scryer reads no disc on,
+    /// as key file fetches check them: read once and read again after
+    /// each change of the optical settings; held while one is stored.
+    pub(crate) optical_key_access:
+        Arc<tokio::sync::Mutex<Option<Arc<crate::optical::settings::OpticalKeyAccess>>>>,
 }
 
 #[derive(Clone)]
@@ -3132,6 +3137,7 @@ impl AppRuntimeState {
                 optical_inspections: Default::default(),
                 optical_reservations: Default::default(),
                 optical_key_files: Default::default(),
+                optical_key_access: Default::default(),
             },
             library: AppRuntimeLibraryState {
                 library_scan_tracker: LibraryScanTracker::new(),

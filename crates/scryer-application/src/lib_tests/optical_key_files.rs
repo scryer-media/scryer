@@ -134,3 +134,85 @@ async fn a_streamed_key_file_needs_the_settings_permission() {
     );
     assert!(kept_names(&root).is_empty());
 }
+
+/// A worker's fetch of a key file reads the optical settings once, not for
+/// each piece, and a change of the switch or of the worker's own setting
+/// reaches the next piece.
+#[tokio::test]
+async fn key_file_pieces_read_the_optical_settings_once_until_they_change() {
+    let (mut app, _imports, _root) = app_with_key_folder();
+    let settings = Arc::new(StoredSettingsRepo::default());
+    app.services.config.settings = settings.clone();
+    let admin = test_admin_user();
+    let on = crate::optical::settings::OpticalSettings {
+        enabled: true,
+        ..Default::default()
+    };
+    app.update_optical_settings(&admin, on.clone())
+        .await
+        .expect("disc import on");
+    let file = app
+        .add_optical_key_file_streamed(&admin, "KEYDB.cfg", body(&[b"synthetic key bytes"]))
+        .await
+        .expect("the key file is kept");
+    let settings_read = |settings: &StoredSettingsRepo| {
+        settings
+            .read_log()
+            .into_iter()
+            .filter(|key| key.starts_with("optical."))
+            .count()
+    };
+
+    settings.reset_read_log();
+    let piece = |offset: u64| {
+        let app = app.clone();
+        let id = file.id.clone();
+        async move {
+            app.read_optical_key_file("worker-a", &id, offset, 4)
+                .await
+                .expect("a piece")
+        }
+    };
+    assert_eq!(piece(0).await, b"synt");
+    let first = settings_read(&settings);
+    assert!(first > 0, "the first piece reads the settings");
+    for offset in [4, 8, 12] {
+        assert_eq!(
+            piece(offset).await,
+            b"synthetic key bytes"[offset as usize..offset as usize + 4]
+        );
+    }
+    assert_eq!(settings_read(&settings), first, "later pieces read none");
+
+    app.set_optical_worker_enabled(&admin, "worker-a", false)
+        .await
+        .expect("worker off");
+    assert!(
+        app.read_optical_key_file("worker-a", &file.id, 0, 4)
+            .await
+            .is_err()
+    );
+    app.read_optical_key_file("worker-b", &file.id, 0, 4)
+        .await
+        .expect("another worker still fetches");
+    app.set_optical_worker_enabled(&admin, "worker-a", true)
+        .await
+        .expect("worker on");
+    app.read_optical_key_file("worker-a", &file.id, 0, 4)
+        .await
+        .expect("the worker fetches again");
+    app.update_optical_settings(
+        &admin,
+        crate::optical::settings::OpticalSettings {
+            enabled: false,
+            ..on
+        },
+    )
+    .await
+    .expect("disc import off");
+    assert!(
+        app.read_optical_key_file("worker-a", &file.id, 0, 4)
+            .await
+            .is_err()
+    );
+}

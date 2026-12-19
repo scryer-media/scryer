@@ -3,6 +3,7 @@
 //! on, how a read falls back and ends, and which workers it reads no disc
 //! on.
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use super::refusal;
 use crate::{AppError, AppResult, AppUseCase, User};
@@ -17,6 +18,21 @@ pub const DISABLED_WORKERS: &str = "optical.disabled_workers";
 
 /// The most workers the disabled list holds.
 pub const MAX_DISABLED_WORKERS: usize = 4096;
+
+/// What a worker's key file fetch is checked against: whether disc import
+/// is on, and the workers Scryer reads no disc on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpticalKeyAccess {
+    pub enabled: bool,
+    pub disabled_workers: BTreeSet<String>,
+}
+
+impl OpticalKeyAccess {
+    /// Whether the worker `worker_id` may fetch key files.
+    pub fn allows(&self, worker_id: &str) -> bool {
+        self.enabled && !self.disabled_workers.contains(worker_id)
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpticalSettings {
@@ -177,21 +193,44 @@ impl AppUseCase {
         Ok(input)
     }
 
+    /// Whether disc import is on and the workers Scryer reads no disc on,
+    /// read from the settings once and kept until they change.
+    pub(crate) async fn optical_key_access(&self) -> AppResult<Arc<OpticalKeyAccess>> {
+        let mut cached = self.runtime.imports.optical_key_access.lock().await;
+        if let Some(access) = cached.as_ref() {
+            return Ok(access.clone());
+        }
+        let access = Arc::new(OpticalKeyAccess {
+            enabled: self.optical_enabled().await?,
+            disabled_workers: self.optical_disabled_workers().await?,
+        });
+        *cached = Some(access.clone());
+        Ok(access)
+    }
+
     async fn store_optical_settings(
         &self,
         actor: &User,
         values: Vec<(String, String)>,
     ) -> AppResult<()> {
-        self.services
-            .config
-            .settings
-            .upsert_global_settings_json(
-                crate::settings::keys::SETTINGS_SCOPE_SYSTEM,
-                &values,
-                crate::settings::keys::SETTINGS_SOURCE_TYPED_GRAPHQL,
-                Some(actor.id.clone()),
-            )
-            .await?;
+        {
+            // Held across the write, so no read of the old values is kept
+            // after it.
+            let mut access = self.runtime.imports.optical_key_access.lock().await;
+            let stored = self
+                .services
+                .config
+                .settings
+                .upsert_global_settings_json(
+                    crate::settings::keys::SETTINGS_SCOPE_SYSTEM,
+                    &values,
+                    crate::settings::keys::SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    Some(actor.id.clone()),
+                )
+                .await;
+            *access = None;
+            stored?;
+        }
         // The dispatcher starts Scryer's own worker again on the new
         // setting; the SSH hosts' workers are brought in line here.
         self.ring_transcode_queue();

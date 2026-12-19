@@ -557,6 +557,11 @@ impl AppUseCase {
         offset: u64,
         length: u64,
     ) -> AppResult<Vec<u8>> {
+        // The settings are read once and kept until they change, not read
+        // again for each piece a worker fetches.
+        if !self.optical_key_access().await?.allows(worker_id) {
+            return Err(not_found());
+        }
         let set = self.optical_key_file_set().await?;
         let file = set
             .iter()
