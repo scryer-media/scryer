@@ -81,8 +81,17 @@ turns on the fallback to it, or asks about it.
 
 5. **Know the disc's titles.**
    - `OpticalDiscTitles.graphql` pages the titles (50 a page, follow
-     `endCursor`). `automaticTitleId` is the main title Scryer picked;
-     `sameClipsAs` names titles that play the same clips.
+     `endCursor`). For a film it lists the titles long enough to be the
+     film, longest first; `automaticTitleId` is the main title Scryer
+     picked. For a series it lists the titles of 5 minutes or more in disc
+     order. `sameClipsAs` names titles that play the same clips.
+   - A series play-all is often listed with one title per episode after it:
+     those have `partOf` (the play-all's id and the item, from 0), and the
+     play-all has `partCount`. Choose the episode titles. The play-all is
+     refused for a single episode or beside its own episode titles; choose
+     it only to keep all its episodes in one file.
+   - A shorter title is not listed but can still be chosen: pass its id in
+     `ids` to see its facts.
    - `OpticalDiscMenu.graphql` (when `status` is `AVAILABLE`) says which
      titles the menu's buttons play. A target with `playAll: true` plays
      several titles in a row; do not choose it beside the titles it plays.

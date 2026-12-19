@@ -17,6 +17,10 @@ use crate::error_reasons::import as reason;
 
 /// A title shorter than this is not a film.
 const MIN_FILM_SECONDS: f64 = 40.0 * 60.0;
+/// The shortest title a series disc lists as one that could hold an
+/// episode. It only shortens the list: a title reached another way, by a
+/// menu button or by its id, is offered whatever its length.
+const MIN_EPISODE_SECONDS: f64 = 5.0 * 60.0;
 /// More long titles than this is a disc that hides its film among copies.
 const MAX_CANDIDATES: usize = 20;
 /// Two different titles this close in length cannot be told apart.
@@ -230,12 +234,15 @@ pub(crate) fn decide(
             };
             // A long title left out for a still or a play item mediaprobe
             // cannot read may still be the film, so it competes here as any
-            // other title does. One that repeats a clip is a loop, not a film.
+            // other title does. One that repeats a clip is a loop, not a film,
+            // and a play item's own title is part of its playlist.
             let doubtful: Vec<&DiscTitle> = disc
                 .titles
                 .iter()
                 .filter(long)
-                .filter(|title| !could_be_film(title) && !repeats_a_clip(title))
+                .filter(|title| {
+                    title.part_of.is_none() && !could_be_film(title) && !repeats_a_clip(title)
+                })
                 .collect();
             // With a known runtime the film is the only title near it; with
             // none it is the only long title the disc has.
@@ -347,7 +354,85 @@ pub(crate) struct FilmCandidate<'a> {
 /// enough, playable, not a still and not a loop. Longest first; equal
 /// lengths keep the disc's order.
 pub(crate) fn candidates(disc: &DiscMetadata) -> Vec<FilmCandidate<'_>> {
-    let candidates = film_candidates(disc);
+    with_same_clips(film_candidates(disc))
+}
+
+/// Every title of a series disc that could hold an episode: at least
+/// [`MIN_EPISODE_SECONDS`], playable, not a still and not a loop. In the
+/// disc's order, the titles the disc reader made of a playlist's items
+/// right after that playlist, in item order.
+pub(crate) fn episode_candidates(disc: &DiscMetadata) -> Vec<FilmCandidate<'_>> {
+    let could_hold_episode =
+        |title: &DiscTitle| seconds(title) >= MIN_EPISODE_SECONDS && could_be_offered(title);
+    with_same_clips(in_disc_order(
+        disc.titles.iter().filter(|title| could_hold_episode(title)),
+    ))
+}
+
+/// The titles `ids` name, by id or alias, that could be offered at all:
+/// playable, not a still and not a loop. Each once, in the disc's order as
+/// [`episode_candidates`] gives it.
+pub(crate) fn named_candidates<'a>(
+    disc: &'a DiscMetadata,
+    ids: &[String],
+) -> Vec<FilmCandidate<'a>> {
+    let named: HashSet<*const DiscTitle> = ids
+        .iter()
+        .filter_map(|id| find_title(disc, id))
+        .map(std::ptr::from_ref)
+        .collect();
+    with_same_clips(in_disc_order(disc.titles.iter().filter(|title| {
+        named.contains(&std::ptr::from_ref(*title)) && could_be_offered(title)
+    })))
+}
+
+/// Whether a title could be offered for import at all, whatever its length.
+fn could_be_offered(title: &DiscTitle) -> bool {
+    title.report.status != ProbeStatus::Unsupported && !is_still(title) && !repeats_a_clip(title)
+}
+
+/// `titles` in the disc's order, each title the disc reader made of a
+/// playlist's item right after that playlist, in item order; one whose
+/// playlist is not among them stays where it is.
+fn in_disc_order<'a>(titles: impl Iterator<Item = &'a DiscTitle>) -> Vec<&'a DiscTitle> {
+    let titles: Vec<&DiscTitle> = titles.collect();
+    let listed: HashSet<&str> = titles
+        .iter()
+        .filter(|title| title.part_of.is_none())
+        .map(|title| title.id.as_str())
+        .collect();
+    let mut by_parent: HashMap<&str, Vec<&DiscTitle>> = HashMap::new();
+    for title in &titles {
+        if let Some(of) = &title.part_of
+            && listed.contains(of.title_id.as_str())
+        {
+            by_parent
+                .entry(of.title_id.as_str())
+                .or_default()
+                .push(title);
+        }
+    }
+    let mut ordered = Vec::with_capacity(titles.len());
+    for title in &titles {
+        match &title.part_of {
+            // Listed with its playlist.
+            Some(of) if listed.contains(of.title_id.as_str()) => {}
+            Some(_) => ordered.push(*title),
+            None => {
+                ordered.push(*title);
+                if let Some(mut parts) = by_parent.remove(title.id.as_str()) {
+                    parts.sort_by_key(|part| part.part_of.as_ref().map(|of| of.item));
+                    ordered.extend(parts);
+                }
+            }
+        }
+    }
+    ordered
+}
+
+/// `candidates`, in their order, each with the others that play the same
+/// clips.
+fn with_same_clips(candidates: Vec<&DiscTitle>) -> Vec<FilmCandidate<'_>> {
     let position: HashMap<*const DiscTitle, usize> = candidates
         .iter()
         .enumerate()
@@ -387,8 +472,13 @@ pub(crate) fn plays_dolby_vision_layer(title: &DiscTitle) -> bool {
         .any(|path| path.kind == SUBPATH_DOLBY_VISION_LAYER)
 }
 
+/// Whether `title` could be the film. A title the disc reader made from one
+/// play item of a playlist is a part of that playlist, never the film on its
+/// own: a film played as several items (seamless branching, a film in
+/// parts) is its playlist.
 fn could_be_film(title: &DiscTitle) -> bool {
-    seconds(title) >= MIN_FILM_SECONDS
+    title.part_of.is_none()
+        && seconds(title) >= MIN_FILM_SECONDS
         && title.report.status != ProbeStatus::Unsupported
         && !is_still(title)
         && !repeats_a_clip(title)
@@ -410,14 +500,15 @@ type Offer<'a> = (&'a DiscTitle, BTreeSet<(usize, Option<u16>, u8)>);
 /// keep the candidates' order.
 fn offers<'a>(candidates: &[&'a DiscTitle]) -> Vec<Vec<Offer<'a>>> {
     let mut offers: Vec<Vec<Offer<'a>>> = Vec::new();
+    let mut by_clips: HashMap<Vec<&'a str>, usize> = HashMap::with_capacity(candidates.len());
     for &title in candidates {
         let entry = (title, offered(title));
-        match offers
-            .iter_mut()
-            .find(|offer| clips(offer[0].0).eq(clips(title)))
-        {
-            Some(offer) => offer.push(entry),
-            None => offers.push(vec![entry]),
+        match by_clips.entry(clips(title).collect()) {
+            std::collections::hash_map::Entry::Occupied(found) => offers[*found.get()].push(entry),
+            std::collections::hash_map::Entry::Vacant(slot) => {
+                slot.insert(offers.len());
+                offers.push(vec![entry]);
+            }
         }
     }
     offers
@@ -1267,6 +1358,31 @@ mod tests {
             titles,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn a_film_played_as_several_items_is_its_playlist_and_never_one_of_its_parts() {
+        // Seamless branching: the film plays three clips, each long enough
+        // to be a film, and the disc reader lists each item as a part.
+        let film = title("00800", 135.0, &["00001", "00002", "00003"]);
+        let mut titles = vec![film];
+        for (item, clip) in ["00001", "00002", "00003"].into_iter().enumerate() {
+            let mut part = title(&format!("00800.{}", item + 1), 45.0, &[clip]);
+            part.part_of = Some(scryer_media_types::DiscTitlePart {
+                title_id: "00800".into(),
+                item: u32::try_from(item).unwrap(),
+            });
+            titles.push(part);
+        }
+        let disc = disc(titles);
+        let ids: Vec<&str> = candidates(&disc)
+            .iter()
+            .map(|candidate| candidate.title.id.as_str())
+            .collect();
+        assert_eq!(ids, ["00800"]);
+        let choice = decide(&disc, &DiscEvidence::default()).unwrap();
+        assert_eq!(choice.title_id, "00800");
+        assert!(could_hold_film(&disc));
     }
 
     /// Every clip the titles play, declaring the streams its tables name.

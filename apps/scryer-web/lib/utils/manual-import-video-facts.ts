@@ -43,6 +43,13 @@ export type ManualDiscFolderTitle = {
   dolbyVision: boolean;
   sameClipsAs: string[];
   sameClipsCopiedTitleId: string | null;
+  /**
+   * The playlist and play item, from 0, this title is, when the disc reader
+   * made it of one play item; asked for only where it is shown.
+   */
+  partOf?: { titleId: string; item: number } | null;
+  /** How many titles the disc reader made of this title's play items. */
+  partCount?: number;
 };
 
 /** The titles of a Blu-ray folder to pick the film from, longest first. */

@@ -318,18 +318,29 @@ impl AppUseCase {
 
     /// The titles of the import's disc that an operator picks from, read
     /// from its navigation files, or from the read folder once the read is
-    /// ready: `first` (default 50, at most 200) after the title id `after`. Refuses with `OPTICAL_IMPORT_NOT_READY`
-    /// before the disc is inspected, and with `OPTICAL_DISABLED` in a build
-    /// without media analysis.
+    /// ready: `first` (default 50, at most 200) after the title id `after`.
+    /// A film's are the titles that could be the film; a series' those
+    /// that could hold an episode. `ids` lists only the titles it names that
+    /// could be offered at all, whatever their length, at most 200. Refuses
+    /// with `OPTICAL_IMPORT_NOT_READY` before the disc is inspected, with
+    /// `OPTICAL_SELECTION_TOO_LARGE` for more ids, and with
+    /// `OPTICAL_DISABLED` in a build without media analysis.
     pub async fn optical_disc_titles(
         &self,
         actor: &User,
         import_id: &str,
         first: Option<usize>,
         after: Option<&str>,
+        ids: Option<&[String]>,
     ) -> AppResult<OpticalDiscTitlePage> {
+        if ids.is_some_and(|ids| ids.len() > MAX_OPTICAL_DISC_TITLES_PAGE) {
+            return Err(AppError::validation_refused(
+                refusal::SELECTION_TOO_LARGE,
+                "Too many disc titles are asked for at once.",
+            ));
+        }
         let row = self.optical_import(actor, import_id).await?;
-        let listed = self.optical_listed_titles(&row).await?;
+        let listed = self.optical_listed_titles(&row, ids).await?;
         let start = match after {
             None => 0,
             Some(after) => {
@@ -371,6 +382,7 @@ impl AppUseCase {
     async fn optical_listed_titles(
         &self,
         row: &OpticalImport,
+        ids: Option<&[String]>,
     ) -> AppResult<crate::DiscFolderTitles> {
         use crate::import::disc_folder_pick;
         use crate::media::disc_selection::DiscEvidence;
@@ -401,31 +413,37 @@ impl AppUseCase {
         .map_err(|reason| {
             AppError::validation_refused(reason, "The disc's titles could not be read.")
         })?;
-        let runtime_seconds = match row.title_id.as_deref() {
-            Some(title_id) => self
-                .services
-                .catalog
-                .titles
-                .get_by_id(title_id)
-                .await?
-                .and_then(|title| {
-                    crate::import::workflow::disc_import::title_runtime_seconds(&title)
-                }),
+        let title = match row.title_id.as_deref() {
+            Some(title_id) => self.services.catalog.titles.get_by_id(title_id).await?,
             None => None,
         };
-        Ok(disc_folder_pick::list_titles(
+        if title
+            .as_ref()
+            .is_some_and(|title| title.facet != scryer_domain::MediaFacet::Movie)
+        {
+            return Ok(disc_folder_pick::list_series_titles(&disc, ids));
+        }
+        let runtime_seconds = title
+            .as_ref()
+            .and_then(crate::import::workflow::disc_import::title_runtime_seconds);
+        let mut listed = disc_folder_pick::list_titles(
             &disc,
             &DiscEvidence {
                 runtime_seconds,
                 lookup: None,
             },
-        ))
+        );
+        if let Some(ids) = ids {
+            listed.titles.retain(|title| ids.contains(&title.id));
+        }
+        Ok(listed)
     }
 
     #[cfg(not(feature = "runtime-media-analysis"))]
     async fn optical_listed_titles(
         &self,
         _row: &OpticalImport,
+        _ids: Option<&[String]>,
     ) -> AppResult<crate::DiscFolderTitles> {
         Err(AppError::validation_refused(
             refusal::DISABLED,

@@ -471,14 +471,21 @@ impl OpticalQueries {
     }
 
     /// The titles of an import's disc to pick from, from its navigation
-    /// files, or from the read once it is ready. Refused with
-    /// `OPTICAL_IMPORT_NOT_READY` before the disc is inspected.
+    /// files, or from the read once it is ready: for a film, those that
+    /// could be the film, longest first; for a series, those that could
+    /// hold an episode, in disc order, each play item's title after its
+    /// playlist. Refused with `OPTICAL_IMPORT_NOT_READY` before the disc is
+    /// inspected and `OPTICAL_SELECTION_TOO_LARGE` for more than 200 ids.
     async fn optical_disc_titles(
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "The optical import.")] import_id: ID,
         #[graphql(desc = "Titles to list: 50 when omitted, at most 200.")] first: Option<i32>,
         #[graphql(desc = "The `endCursor` of the page before.")] after: Option<String>,
+        #[graphql(
+            desc = "List only these titles, by id, whatever their length; at most 200. Unsupported titles and ids the disc lacks are left out."
+        )]
+        ids: Option<Vec<String>>,
     ) -> GqlResult<OpticalDiscTitleConnectionPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -487,6 +494,7 @@ impl OpticalQueries {
             import_id.as_str(),
             first.map(|first| usize::try_from(first).unwrap_or(0)),
             after.as_deref(),
+            ids.as_deref(),
         )
         .await
         .map(Into::into)

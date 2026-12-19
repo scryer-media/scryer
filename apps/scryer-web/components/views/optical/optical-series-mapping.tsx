@@ -22,24 +22,35 @@ import type { OpticalPreviews } from "@/components/containers/optical-disc-menu"
 import {
   DiscMenuPanel,
   type DiscMenuTitle,
+  MenuButtonThumbnail,
 } from "@/components/views/optical/disc-menu-panel";
 import { OpticalTitlePreviews } from "@/components/views/optical/optical-title-previews";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
 import { formatDiscDuration } from "@/lib/utils/disc-review";
 import { selectorId } from "@/lib/utils/dom-ids";
-import type { DiscMenu, DiscMenuStop } from "@/lib/utils/optical-menu";
+import {
+  type DiscMenu,
+  type DiscMenuStop,
+  type MenuButtonPlace,
+  titleButtons,
+} from "@/lib/utils/optical-menu";
 import {
   type OpticalEpisodeAssignments,
   type OpticalMappingRefusal,
   assignOpticalEpisodes,
   opticalMappingFlags,
   opticalTitleSeason,
+  opticalTitlesGrouped,
 } from "@/lib/utils/optical-mapping";
 
 /** One disc title in the mapping table. */
 export type OpticalMappingTitle = DiscMenuTitle & {
   durationSeconds: number | null;
+  /** The playlist and play item, from 0, the disc reader made it of. */
+  partOf?: { titleId: string; item: number } | null;
+  /** How many titles the disc reader made of its play items. */
+  partCount?: number;
 };
 
 /** An episode of the series, with the season it belongs to. */
@@ -61,6 +72,7 @@ export function OpticalMappingTable({
   season = null,
   highlighted,
   previews,
+  buttons = null,
   locked = false,
   refusal = null,
   onAssignmentsChange,
@@ -75,6 +87,8 @@ export function OpticalMappingTable({
   highlighted: ReadonlySet<string>;
   /** Null until the disc's read is ready. */
   previews: OpticalPreviews | null;
+  /** The menu button that leads to each title, when the menu is read. */
+  buttons?: ReadonlyMap<string, MenuButtonPlace> | null;
   /** A confirmed mapping is shown, not edited. */
   locked?: boolean;
   /** The last confirmation's refusal, shown on the rows it concerns. */
@@ -83,6 +97,13 @@ export function OpticalMappingTable({
 }) {
   const t = useTranslate();
   const [playing, setPlaying] = useState<string | null>(null);
+  // Each title the disc reader made of a playlist's items is listed under
+  // that playlist, in item order.
+  const rows = useMemo(() => opticalTitlesGrouped(titles), [titles]);
+  const labels = useMemo(
+    () => new Map(titles.map((title) => [title.id, title.label])),
+    [titles],
+  );
   const flags = useMemo(
     () =>
       opticalMappingFlags(
@@ -151,7 +172,7 @@ export function OpticalMappingTable({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {titles.map((title, index) => {
+        {rows.map((title, index) => {
           const rowId = selectorId(id, "title", index);
           const chosen = assignments.get(title.id) ?? [];
           // One title is one file in one season folder: once it holds an
@@ -161,6 +182,7 @@ export function OpticalMappingTable({
           const offered = offeredFor(ownSeason, chosen);
           const refused = refusal?.titleIds.has(title.id) ?? false;
           const isPlaying = playing === title.id && previews !== null;
+          const button = buttons?.get(title.id);
           return (
             <Fragment key={title.id}>
               <TableRow
@@ -171,10 +193,38 @@ export function OpticalMappingTable({
                     "bg-[rgba(var(--scry-accent-rgb),0.1)]",
                 )}
               >
-                <TableCell className="align-top">
+                <TableCell className={cn("align-top", title.partOf && "pl-8")}>
                   <div className="font-medium whitespace-nowrap text-[var(--scry-ink2)]">
                     {title.label}
                   </div>
+                  {title.partOf ? (
+                    <div className="text-xs text-muted-foreground">
+                      {t("optical.mapping.partOf", {
+                        number: title.partOf.item + 1,
+                        title:
+                          labels.get(title.partOf.titleId) ??
+                          t("mediaFile.discTitleIdentity", {
+                            id: title.partOf.titleId,
+                          }),
+                      })}
+                    </div>
+                  ) : null}
+                  {(title.partCount ?? 0) > 1 ? (
+                    <div className="text-xs text-muted-foreground">
+                      {t("optical.mapping.playsParts", {
+                        count: title.partCount ?? 0,
+                      })}
+                    </div>
+                  ) : null}
+                  {button ? (
+                    <MenuButtonThumbnail
+                      id={selectorId(rowId, "button")}
+                      place={button}
+                      label={t("optical.mapping.menuButton", {
+                        title: title.label,
+                      })}
+                    />
+                  ) : null}
                 </TableCell>
                 <TableCell className="align-top whitespace-nowrap tabular-nums">
                   {formatDiscDuration(title.durationSeconds) ??
@@ -300,6 +350,7 @@ export function OpticalSeriesMapping({
   locked = false,
   refusal = null,
   onChangeConfirmed,
+  onTitleWanted,
   onAssignmentsChange,
 }: {
   id?: string;
@@ -320,9 +371,18 @@ export function OpticalSeriesMapping({
   refusal?: OpticalMappingRefusal | null;
   /** Offered while the application takes a new confirmation. */
   onChangeConfirmed?: () => void;
+  /**
+   * A menu button leads to a title the table does not list yet: list it,
+   * whatever its length.
+   */
+  onTitleWanted?: (titleId: string) => void;
   onAssignmentsChange: (next: OpticalEpisodeAssignments) => void;
 }) {
   const t = useTranslate();
+  const buttons = useMemo(
+    () => (menu?.status === "AVAILABLE" ? titleButtons(menu) : null),
+    [menu],
+  );
   const [highlighted, setHighlighted] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -346,7 +406,13 @@ export function OpticalSeriesMapping({
         onPageShown={previews?.requestBackground}
         onBackgroundGone={previews?.backgroundGone}
         idPrefix={selectorId(id, "menu")}
-        onChooseTitle={(titleId) => setHighlighted(new Set([titleId]))}
+        reachesUnlisted={onTitleWanted !== undefined}
+        onChooseTitle={(titleId) => {
+          setHighlighted(new Set([titleId]));
+          if (!titles.some((title) => title.id === titleId)) {
+            onTitleWanted?.(titleId);
+          }
+        }}
       />
       <div className="min-w-0 space-y-3">
         {locked ? (
@@ -414,6 +480,7 @@ export function OpticalSeriesMapping({
             season={season}
             highlighted={highlighted}
             previews={previews}
+            buttons={buttons}
             locked={locked}
             refusal={refusal}
             onAssignmentsChange={onAssignmentsChange}

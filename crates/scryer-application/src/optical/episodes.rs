@@ -42,10 +42,14 @@ fn refused(code: &'static str, message: &str, fact: &'static str, ids: Vec<Strin
 /// least one episode, no episode is carried by two titles, and no chosen
 /// title only plays what other chosen titles play: a play-all, which plays
 /// two or more of them, or a duplicate of one. `ranges` are the clip ranges
-/// each chosen title plays, by its id.
+/// each chosen title plays, by its id. `play_alls` are the chosen titles
+/// whose play items the disc reader also lists as titles of their own: one
+/// of them holds several episodes or none, and is never chosen with a title
+/// it plays.
 pub(crate) fn check_series_assignment(
     titles: &[OpticalSelectedTitle],
     ranges: &HashMap<String, Vec<PlayedRange>>,
+    play_alls: &HashSet<&str>,
 ) -> AppResult<()> {
     let bare: Vec<String> = titles
         .iter()
@@ -86,6 +90,16 @@ pub(crate) fn check_series_assignment(
             .filter(|other| other.disc_title_id != title.disc_title_id)
             .filter(|other| covers(outer, played(&other.disc_title_id)))
             .collect();
+        if play_alls.contains(title.disc_title_id.as_str())
+            && (title.episode_ids.len() == 1 || !covered.is_empty())
+        {
+            return Err(refused(
+                refusal::TITLE_PLAY_ALL,
+                "A chosen title plays the disc's episode titles one after another; choose the episode's own title.",
+                refusal::TITLE_IDS_FACT,
+                vec![title.disc_title_id.clone()],
+            ));
+        }
         match covered.as_slice() {
             [] => {}
             [one] => {

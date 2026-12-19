@@ -18888,6 +18888,14 @@ type ManualImportDiscFolderTitlePayload {
 	Among this title and those in sameClipsAs, the one whose streams hold every other's, which automatic import copies; null when no listed title does or the title shares its clips with none.
 	"""
 	sameClipsCopiedTitleId: String
+	"""
+	The playlist and play item this title is, when the disc reader made it of one play item of a playlist; null otherwise.
+	"""
+	partOf: ManualImportDiscTitlePartPayload
+	"""
+	How many titles the disc reader made of this title's play items; a series' play-all lists its episodes this way.
+	"""
+	partCount: Int!
 }
 
 """
@@ -18898,6 +18906,20 @@ type ManualImportDiscSubtitleTrackPayload {
 	ISO 639-2 language code, or null when the disc states none.
 	"""
 	language: String
+}
+
+"""
+The playlist a disc title made of one play item comes from.
+"""
+type ManualImportDiscTitlePartPayload {
+	"""
+	The playlist's title id.
+	"""
+	titleId: String!
+	"""
+	The play item, from 0.
+	"""
+	item: Int!
 }
 
 """
@@ -27319,7 +27341,8 @@ type OpticalDiscTitleConnection {
 	"""
 	titleCount: Int!
 	"""
-	The listed titles of this page, longest first.
+	The listed titles of this page: a film's longest first, a series'
+	in disc order.
 	"""
 	titles: [ManualImportDiscFolderTitlePayload!]!
 	"""
@@ -33575,8 +33598,11 @@ type QueryRoot {
 	): OpticalImportConnection!
 	"""
 	The titles of an import's disc to pick from, from its navigation
-	files, or from the read once it is ready. Refused with
-	`OPTICAL_IMPORT_NOT_READY` before the disc is inspected.
+	files, or from the read once it is ready: for a film, those that
+	could be the film, longest first; for a series, those that could
+	hold an episode, in disc order, each play item's title after its
+	playlist. Refused with `OPTICAL_IMPORT_NOT_READY` before the disc is
+	inspected and `OPTICAL_SELECTION_TOO_LARGE` for more than 200 ids.
 	"""
 	opticalDiscTitles(
 		"""
@@ -33590,7 +33616,11 @@ type QueryRoot {
 		"""
 		The `endCursor` of the page before.
 		"""
-		after: String
+		after: String,
+		"""
+		List only these titles, by id, whatever their length; at most 200. Unsupported titles and ids the disc lacks are left out.
+		"""
+		ids: [String!]
 	): OpticalDiscTitleConnection!
 	"""
 	The titles chosen from an import's disc, with how far each has come;

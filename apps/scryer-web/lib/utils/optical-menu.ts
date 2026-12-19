@@ -281,3 +281,25 @@ export function menuPageByNumber(
     choicePages(menu).find((candidate) => candidate.number === page) ?? null
   );
 }
+
+/** A button of a page that offers a choice, as it is drawn there. */
+export type MenuButtonPlace = { page: MenuPage; button: MenuButton };
+
+/**
+ * The first button, in menu order, that selects each disc title: the
+ * picture the mapping table shows beside the title it leads to.
+ */
+export function titleButtons(
+  menu: Pick<DiscMenu, "pages">,
+): ReadonlyMap<string, MenuButtonPlace> {
+  const found = new Map<string, MenuButtonPlace>();
+  for (const page of choicePages(menu)) {
+    for (const button of page.buttons) {
+      const choice = menuButtonChoice(button, menu);
+      if (choice.kind === "TITLE" && !found.has(choice.titleId)) {
+        found.set(choice.titleId, { page, button });
+      }
+    }
+  }
+  return found;
+}

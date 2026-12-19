@@ -351,7 +351,8 @@ pub struct OpticalDiscTitleConnectionPayload {
     automatic_title_id: Option<String>,
     /// How many titles the disc has, listed or not.
     title_count: i32,
-    /// The listed titles of this page, longest first.
+    /// The listed titles of this page: a film's longest first, a series'
+    /// in disc order.
     titles: Vec<ManualImportDiscFolderTitlePayload>,
     /// The cursor to pass as `after` for the next page.
     end_cursor: Option<String>,

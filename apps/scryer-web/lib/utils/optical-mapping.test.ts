@@ -9,6 +9,7 @@ import {
   opticalMappingSelection,
   opticalMixedSeasonTitles,
   opticalTitleSeason,
+  opticalTitlesGrouped,
 } from "./optical-mapping.ts";
 
 const titles = ["t1", "t2", "t3"];
@@ -134,5 +135,23 @@ test("a mapping that gives episodes to a title no longer listed is not confirmed
       ]),
     ),
     true,
+  );
+});
+
+test("each play item's title follows its playlist in item order", () => {
+  const part = (id: string, titleId: string, item: number) => ({
+    id,
+    partOf: { titleId, item },
+  });
+  const grouped = opticalTitlesGrouped([
+    { id: "00001" },
+    { id: "00004" },
+    part("00001.2", "00001", 1),
+    part("00009.1", "00009", 0),
+    part("00001.1", "00001", 0),
+  ]);
+  assert.deepEqual(
+    grouped.map((title) => title.id),
+    ["00001", "00001.1", "00001.2", "00004", "00009.1"],
   );
 });

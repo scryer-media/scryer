@@ -145,6 +145,29 @@ pub fn resolve_menu_target(
         return ResolvedMenuTarget::Page { page: *page };
     }
     match target.kind {
+        MenuTargetKind::Playlist if !dvd && let Some(item) = target.item => {
+            // A button that plays a playlist from one of its items leads to
+            // the title the disc reader made of that item; without one, to
+            // the playlist at the item's first chapter.
+            let Some(id) = disc.title_of(&format!("{number:05}")) else {
+                return ResolvedMenuTarget::Unresolved;
+            };
+            let part = item
+                .checked_add(1)
+                .and_then(|place| disc.title(&format!("{id}.{place}")));
+            match part {
+                Some((_, part)) => ResolvedMenuTarget::Titles {
+                    title_ids: vec![part.id.clone()],
+                    chapter: None,
+                    play_all: false,
+                },
+                None => ResolvedMenuTarget::Titles {
+                    chapter: chapter_at_item(disc, &id, item),
+                    title_ids: vec![id],
+                    play_all: false,
+                },
+            }
+        }
         MenuTargetKind::Playlist if !dvd => {
             let id = disc.title_of(&format!("{number:05}"));
             let chapter = id
@@ -263,6 +286,25 @@ fn chapter_at_mark(disc: &MenuDisc<'_>, id: &str, mark: u32) -> Option<u32> {
         .iter()
         .position(|chapter| chapter.id == mark)?;
     (at > 0).then_some(at as u32 + 1)
+}
+
+/// The chapter, from 1, that Blu-ray title `id`'s play item `item`, from
+/// 0, starts in: its first chapter at or after the item's start. `None` for
+/// the title's start, an item the title does not have, or an item no chapter
+/// starts in.
+fn chapter_at_item(disc: &MenuDisc<'_>, id: &str, item: u32) -> Option<u32> {
+    let (_, title) = disc.title(id)?;
+    let ticks = |play: &scryer_media_types::DiscPlayItem| {
+        f64::from(play.out_time_45k.saturating_sub(play.in_time_45k)) / 45_000.0
+    };
+    let items = title.play_items.get(..=usize::try_from(item).ok()?)?;
+    let (own, before) = items.split_last()?;
+    let start: f64 = before.iter().map(ticks).sum();
+    let end = start + ticks(own);
+    let at = title.chapters.iter().position(|chapter| {
+        chapter.start_seconds + SEGMENT_TOLERANCE >= start && chapter.start_seconds < end
+    })?;
+    (at > 0).then_some(u32::try_from(at).ok()? + 1)
 }
 
 /// The most segments of a title checked for a play all.
@@ -646,6 +688,49 @@ mod tests {
         // chapter is the title.
         assert_eq!(resolve(0), played(&["00002"], None));
         assert_eq!(resolve(1), played(&["00002"], None));
+    }
+
+    #[test]
+    fn an_episode_button_leads_to_the_title_made_of_its_item_or_else_its_chapter() {
+        let mut disc = bluray();
+        let item = |seconds: u32| scryer_media_types::DiscPlayItem {
+            in_time_45k: 0,
+            out_time_45k: seconds * 45_000,
+            ..Default::default()
+        };
+        disc.titles[1].play_items = vec![item(60), item(60), item(60)];
+        disc.titles[1].chapters = [(0, 0.0), (1, 30.0), (2, 60.0), (3, 120.0)]
+            .iter()
+            .map(|(id, start)| scryer_media_types::Chapter {
+                id: id.to_string(),
+                start_seconds: *start,
+                ..Default::default()
+            })
+            .collect();
+        let mut part = title("00002.2", &[]);
+        part.part_of = Some(scryer_media_types::DiscTitlePart {
+            title_id: "00002".into(),
+            item: 1,
+        });
+        disc.titles.push(part);
+        let menu = MenuDisc::new(&disc);
+        let at_item = |item| {
+            resolve_menu_target(
+                &MenuTarget {
+                    item: Some(item),
+                    ..target(MenuTargetKind::Playlist, Some(2))
+                },
+                &menu,
+                &[],
+                &[],
+            )
+        };
+        assert_eq!(at_item(1), played(&["00002.2"], None));
+        // No title of its own: the playlist, at the item's first chapter,
+        // never a play all.
+        assert_eq!(at_item(2), played(&["00002"], Some(4)));
+        assert_eq!(at_item(0), played(&["00002"], None));
+        assert_eq!(at_item(7), played(&["00002"], None));
     }
 
     #[test]

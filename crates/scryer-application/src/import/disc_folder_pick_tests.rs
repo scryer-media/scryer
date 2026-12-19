@@ -218,8 +218,103 @@ fn a_clear_disc_lists_its_film_candidates_and_marks_the_automatic_choice() {
             dolby_vision: false,
             same_clips_as: Vec::new(),
             same_clips_copied_title_id: None,
+            part_of: None,
+            part_count: 0,
         }]
     );
+}
+
+/// A series disc: a play-all of three episode clips listed as playlist 1,
+/// its items as titles 00001.1 to 00001.3, a three-minute recap, a still and
+/// a twenty-minute extra.
+fn series_disc() -> DiscMetadata {
+    let mut play_all = title("00001", 3.0 * 1400.0, "00011");
+    play_all.segments = ["00011", "00012", "00013"]
+        .iter()
+        .map(|clip| DiscSegment {
+            path: format!("BDMV/STREAM/{clip}.M2TS"),
+            out_seconds: 1400.0,
+            angle: 1,
+            ..Default::default()
+        })
+        .collect();
+    play_all.play_items = vec![play_all.play_items[0].clone(); 3];
+    let mut titles = vec![play_all];
+    titles.push(title("00002", 180.0, "00020"));
+    let mut still = title("00003", 1200.0, "00030");
+    still
+        .report
+        .warnings
+        .push(scryer_media_types::ProbeWarning {
+            code: scryer_media_types::warning::BLURAY_STILL.into(),
+            ..Default::default()
+        });
+    titles.push(still);
+    titles.push(title("00004", 1200.0, "00040"));
+    // The disc reader lists the items after every playlist, out of order
+    // here.
+    for item in [2_u32, 0, 1] {
+        let mut part = title(
+            &format!("00001.{}", item + 1),
+            1400.0,
+            ["00011", "00012", "00013"][item as usize],
+        );
+        part.part_of = Some(scryer_media_types::DiscTitlePart {
+            title_id: "00001".into(),
+            item,
+        });
+        titles.push(part);
+    }
+    DiscMetadata {
+        disc_type: "bluray".into(),
+        titles,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn a_series_disc_lists_its_episode_length_titles_with_each_item_after_its_playlist() {
+    let disc = series_disc();
+    let listed = list_series_titles(&disc, None);
+    assert_eq!(listed.hold_reason, None);
+    assert_eq!(listed.automatic_title_id, None);
+    assert_eq!(listed.title_count, 7);
+    let ids: Vec<&str> = listed
+        .titles
+        .iter()
+        .map(|title| title.id.as_str())
+        .collect();
+    assert_eq!(ids, ["00001", "00001.1", "00001.2", "00001.3", "00004"]);
+    assert_eq!(listed.titles[0].part_count, 3);
+    assert_eq!(listed.titles[0].part_of, None);
+    assert_eq!(
+        listed.titles[2].part_of,
+        Some(DiscFolderTitlePart {
+            title_id: "00001".into(),
+            item: 1
+        })
+    );
+    // The film list never offers a part.
+    assert!(
+        crate::media::disc_selection::candidates(&disc)
+            .iter()
+            .all(|candidate| candidate.title.part_of.is_none())
+    );
+}
+
+#[test]
+fn a_series_title_asked_for_by_id_is_listed_whatever_its_length() {
+    let disc = series_disc();
+    let ids = ["00002", "00003", "00009", "00001.2"].map(String::from);
+    let listed = list_series_titles(&disc, Some(&ids));
+    let ids: Vec<&str> = listed
+        .titles
+        .iter()
+        .map(|title| title.id.as_str())
+        .collect();
+    // The recap is short but asked for; a still and an id the disc lacks
+    // are not offered.
+    assert_eq!(ids, ["00002", "00001.2"]);
 }
 
 #[test]

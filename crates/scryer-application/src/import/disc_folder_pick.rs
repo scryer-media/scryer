@@ -139,6 +139,20 @@ pub struct DiscFolderTitle {
     /// Among this title and `same_clips_as`, the listed one whose streams
     /// hold every other's, which the automatic import copies.
     pub same_clips_copied_title_id: Option<String>,
+    /// The playlist and item this title is, when the disc reader made it of
+    /// one play item of a playlist.
+    pub part_of: Option<DiscFolderTitlePart>,
+    /// How many titles the disc reader made of this title's play items.
+    pub part_count: usize,
+}
+
+/// The playlist a title made of one play item comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiscFolderTitlePart {
+    /// The playlist's title id.
+    pub title_id: String,
+    /// The play item, from 0.
+    pub item: u32,
 }
 
 /// The titles of a disc folder an operator picks the film from.
@@ -151,8 +165,10 @@ pub struct DiscFolderTitles {
     pub automatic_title_id: Option<String>,
     /// How many titles the disc has, listed or not.
     pub title_count: usize,
-    /// Every title that could be the film, longest first, at most
-    /// [`LISTED_TITLE_LIMIT`]. The automatic choice is always among them.
+    /// For a film, every title that could be the film, longest first, at
+    /// most [`LISTED_TITLE_LIMIT`]; the automatic choice is always among
+    /// them. For a series disc, every title that could hold an episode, in
+    /// the disc's order.
     pub titles: Vec<DiscFolderTitle>,
 }
 
@@ -191,6 +207,41 @@ pub(crate) fn list_titles(
     };
     let mut candidates = disc_selection::candidates(disc);
     candidates.truncate(LISTED_TITLE_LIMIT);
+    let titles = folder_titles(disc, &candidates);
+    DiscFolderTitles {
+        hold_reason,
+        automatic_title_id,
+        title_count: disc.titles.len(),
+        titles,
+    }
+}
+
+/// What the series mapping lists for `disc`: every title that could hold an
+/// episode, or, when `ids` names titles, those of them that could be offered
+/// at all, whatever their length. A series disc has no automatic choice.
+#[cfg(any(feature = "runtime-media-analysis", test))]
+pub(crate) fn list_series_titles(disc: &DiscMetadata, ids: Option<&[String]>) -> DiscFolderTitles {
+    use crate::media::disc_selection;
+    let candidates = match ids {
+        Some(ids) => disc_selection::named_candidates(disc, ids),
+        None => disc_selection::episode_candidates(disc),
+    };
+    DiscFolderTitles {
+        hold_reason: None,
+        automatic_title_id: None,
+        title_count: disc.titles.len(),
+        titles: folder_titles(disc, &candidates),
+    }
+}
+
+/// Each of `candidates` as the dialogs list it; titles a candidate shares
+/// its clips with are named only when they are listed too.
+#[cfg(any(feature = "runtime-media-analysis", test))]
+fn folder_titles(
+    disc: &DiscMetadata,
+    candidates: &[crate::media::disc_selection::FilmCandidate<'_>],
+) -> Vec<DiscFolderTitle> {
+    use crate::media::disc_selection;
     let listed: HashSet<&str> = candidates
         .iter()
         .map(|candidate| candidate.title.id.as_str())
@@ -200,7 +251,13 @@ pub(crate) fn list_titles(
         .iter()
         .map(|clip| (clip.path.as_str(), clip))
         .collect();
-    let titles = candidates
+    let mut part_counts: HashMap<&str, usize> = HashMap::new();
+    for title in &disc.titles {
+        if let Some(of) = &title.part_of {
+            *part_counts.entry(of.title_id.as_str()).or_default() += 1;
+        }
+    }
+    candidates
         .iter()
         .map(|candidate| {
             let title = candidate.title;
@@ -232,15 +289,14 @@ pub(crate) fn list_titles(
                     .fullest_of_same_clips
                     .filter(|id| listed.contains(id))
                     .map(str::to_owned),
+                part_of: title.part_of.as_ref().map(|of| DiscFolderTitlePart {
+                    title_id: of.title_id.clone(),
+                    item: of.item,
+                }),
+                part_count: part_counts.get(title.id.as_str()).copied().unwrap_or(0),
             }
         })
-        .collect();
-    DiscFolderTitles {
-        hold_reason,
-        automatic_title_id,
-        title_count: disc.titles.len(),
-        titles,
-    }
+        .collect()
 }
 
 /// The audio streams of `table`, each with the layout its clip declares. The

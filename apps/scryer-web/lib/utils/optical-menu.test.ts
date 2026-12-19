@@ -18,6 +18,7 @@ import {
   menuPageByNumber,
   menuPicture,
   menuRectPercent,
+  titleButtons,
 } from "./optical-menu.ts";
 
 const RECT = { x: 100, y: 100, width: 200, height: 50 };
@@ -250,4 +251,25 @@ test("a rectangle is placed as percentages of its page and clipped to it", () =>
     width: 0,
     height: 0,
   });
+});
+
+test("each title is led to by the first button in menu order that selects it", () => {
+  const menu: DiscMenu = {
+    status: "AVAILABLE",
+    pages: [
+      page(0, [button(0, [resolved("PAGE", { page: 1 })], true)], true),
+      page(1, [
+        button(0, [resolved("TITLES", { titleIds: ["00001"], playAll: true })]),
+        button(1, [resolved("TITLES", { titleIds: ["00001.1"] })]),
+        button(2, [resolved("TITLES", { titleIds: ["00001.2"] })]),
+      ]),
+      page(2, [
+        button(0, [resolved("TITLES", { titleIds: ["00001.1"], chapter: 3 })]),
+      ]),
+    ],
+  };
+  const found = titleButtons(menu);
+  assert.deepEqual([...found.keys()], ["00001.1", "00001.2"]);
+  assert.equal(found.get("00001.1")?.page.number, 1);
+  assert.equal(found.get("00001.1")?.button.number, 1);
 });

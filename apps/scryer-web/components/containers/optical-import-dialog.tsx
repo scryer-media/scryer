@@ -593,6 +593,44 @@ export function OpticalImportDialog({
     }
   };
 
+  // A title a menu button leads to that the list leaves out, as a short
+  // one: listed once asked for, whatever its length.
+  const listTitle = async (discTitleId: string) => {
+    if (!titlesImportId) return;
+    const generation = titlesGeneration.current;
+    try {
+      const { data, error } = await client
+        .query<TitlesResult>(
+          opticalDiscTitlesQuery,
+          { importId: titlesImportId, ids: [discTitleId] },
+          { requestPolicy: "network-only" },
+        )
+        .toPromise();
+      if (generation !== titlesGeneration.current) return;
+      if (error) throw error;
+      const found = data?.opticalDiscTitles?.titles ?? [];
+      if (found.length === 0) return;
+      setFolder((current) =>
+        current
+          ? {
+              ...current,
+              titles: [
+                ...current.titles,
+                ...found.filter(
+                  (title) =>
+                    !current.titles.some((each) => each.id === title.id),
+                ),
+              ],
+            }
+          : current,
+      );
+    } catch (error) {
+      setGlobalStatus(opticalErrorMessage(error, t, t("status.failedToLoad")), {
+        level: "ERROR",
+      });
+    }
+  };
+
   const titleId = row?.titleId ?? null;
   useEffect(() => {
     if (!titleId) {
@@ -837,6 +875,8 @@ export function OpticalImportDialog({
             // The table shows the duration in its own column.
             label: discFolderTitleName(title, folder, t),
             durationSeconds: title.durationSeconds,
+            partOf: title.partOf ?? null,
+            partCount: title.partCount ?? 0,
           }))
         : [],
     [folder, t],
@@ -999,6 +1039,7 @@ export function OpticalImportDialog({
                       ? () => setChangingMapping(true)
                       : undefined
                   }
+                  onTitleWanted={(discTitleId) => void listTitle(discTitleId)}
                   onAssignmentsChange={setAssignments}
                 />
               ) : null}

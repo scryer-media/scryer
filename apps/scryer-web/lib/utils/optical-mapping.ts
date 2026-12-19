@@ -188,3 +188,43 @@ export function opticalAssignmentsFrom(
       .map((title) => [title.discTitleId, [...title.episodeIds]]),
   );
 }
+
+/** A disc title the mapping lists, with the playlist it is an item of. */
+export type OpticalMappingPart = {
+  id: string;
+  partOf?: { titleId: string; item: number } | null;
+};
+
+/**
+ * `titles` with each title the disc reader made of a playlist's item right
+ * after that playlist, in item order. A part whose playlist is not listed
+ * stays where it is; every other title keeps its place.
+ */
+export function opticalTitlesGrouped<T extends OpticalMappingPart>(
+  titles: readonly T[],
+): T[] {
+  const listed = new Set(
+    titles.filter((title) => !title.partOf).map((title) => title.id),
+  );
+  const parts = new Map<string, T[]>();
+  for (const title of titles) {
+    const parent = title.partOf?.titleId;
+    if (parent === undefined || !listed.has(parent)) continue;
+    const list = parts.get(parent);
+    if (list) list.push(title);
+    else parts.set(parent, [title]);
+  }
+  const ordered: T[] = [];
+  for (const title of titles) {
+    const parent = title.partOf?.titleId;
+    if (parent !== undefined && listed.has(parent)) continue;
+    ordered.push(title);
+    const own = parts.get(title.id);
+    if (own && !title.partOf) {
+      own.sort((a, b) => (a.partOf?.item ?? 0) - (b.partOf?.item ?? 0));
+      ordered.push(...own);
+      parts.delete(title.id);
+    }
+  }
+  return ordered;
+}

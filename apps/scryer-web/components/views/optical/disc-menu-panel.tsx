@@ -15,6 +15,7 @@ import {
   MENU_TIMED_OUT,
   type MenuButton,
   type MenuButtonChoice,
+  type MenuButtonPlace,
   type MenuNavState,
   type MenuPage,
   type MenuRectPercent,
@@ -33,12 +34,21 @@ import {
 /** A disc title the form offers, as the panel names it to the operator. */
 export type DiscMenuTitle = { id: string; label: string };
 
-/** A choice the panel acts on: a title the form offers, or a page. */
+/**
+ * A choice the panel acts on: a title the form offers, or a page. With
+ * `reachesUnlisted`, a title the form does not list yet is still chosen,
+ * so the form can list it.
+ */
 function effectiveChoice(
   choice: MenuButtonChoice,
   offered: ReadonlySet<string>,
+  reachesUnlisted: boolean,
 ): MenuButtonChoice | { kind: "NOT_OFFERED" } {
-  if (choice.kind === "TITLE" && !offered.has(choice.titleId)) {
+  if (
+    choice.kind === "TITLE" &&
+    !reachesUnlisted &&
+    !offered.has(choice.titleId)
+  ) {
     return { kind: "NOT_OFFERED" };
   }
   return choice;
@@ -53,7 +63,9 @@ function describeChoice(
 ): string {
   switch (choice.kind) {
     case "TITLE": {
-      const title = labels.get(choice.titleId) ?? "";
+      const title =
+        labels.get(choice.titleId) ??
+        t("mediaFile.discTitleIdentity", { id: choice.titleId });
       return choice.chapter !== null
         ? t("optical.menu.selectsTitleChapter", {
             title,
@@ -141,6 +153,39 @@ function MenuImage({
           : undefined
       }
     />
+  );
+}
+
+/**
+ * The picture of the menu button that leads to a title, as small as a table
+ * row; nothing when the disc draws the button into the page's video.
+ */
+export function MenuButtonThumbnail({
+  id,
+  place,
+  label,
+}: {
+  id: string;
+  place: MenuButtonPlace;
+  /** What the picture shows, for assistive technology. */
+  label: string;
+}) {
+  const { page, button } = place;
+  const rect = menuRectPercent(button.rect, page);
+  const picture = buttonPicture(button, page, "NORMAL", rect);
+  if (!picture || button.rect.width <= 0 || button.rect.height <= 0) {
+    return null;
+  }
+  return (
+    <div
+      id={id}
+      role="img"
+      aria-label={label}
+      className="relative mt-1 h-8 overflow-hidden rounded-sm bg-black/80"
+      style={{ aspectRatio: `${button.rect.width} / ${button.rect.height}` }}
+    >
+      <MenuImage path={picture.path} crop={picture.crop} />
+    </div>
   );
 }
 
@@ -331,6 +376,7 @@ export function DiscMenuPanel({
   selected,
   backgroundPath,
   idPrefix = "optical-disc-menu",
+  reachesUnlisted = false,
   onPageShown,
   onBackgroundGone,
   onChooseTitle,
@@ -349,6 +395,11 @@ export function DiscMenuPanel({
   /** The background still of a page, once its preview is ready. */
   backgroundPath: (page: MenuPage) => string | null;
   idPrefix?: string;
+  /**
+   * A button that selects a title not in `titles` still chooses it: the
+   * form lists it once chosen.
+   */
+  reachesUnlisted?: boolean;
   /** A page is shown: its background can be asked for. */
   onPageShown?: (page: MenuPage) => void;
   /** A shown page's background is no longer kept. */
@@ -386,11 +437,15 @@ export function DiscMenuPanel({
     for (const button of page.buttons) {
       map.set(
         button.number,
-        effectiveChoice(menuButtonChoice(button, available), offered),
+        effectiveChoice(
+          menuButtonChoice(button, available),
+          offered,
+          reachesUnlisted,
+        ),
       );
     }
     return map;
-  }, [page, available, offered]);
+  }, [page, available, offered, reachesUnlisted]);
 
   if (!available || !page || pages.length === 0) {
     return (

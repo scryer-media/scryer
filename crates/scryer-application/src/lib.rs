@@ -540,7 +540,7 @@ pub use events::activity_api::{
 };
 pub use import::disc_folder_pick::{
     DiscAudioCodec, DiscAudioLayout, DiscFolderAudioTrack, DiscFolderSubtitleTrack,
-    DiscFolderTitle, DiscFolderTitles,
+    DiscFolderTitle, DiscFolderTitlePart, DiscFolderTitles,
 };
 pub use import_workflow::disc_import::{
     disc_pick_refusal, ended_disc_copy_for_same_title, manual_pick_payload_is_disc,

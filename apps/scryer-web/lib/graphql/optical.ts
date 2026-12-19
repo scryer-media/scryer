@@ -169,8 +169,8 @@ export const opticalImportQuery = `query OpticalImport($id: ID!) {
   }
 }`;
 
-export const opticalDiscTitlesQuery = `query OpticalDiscTitles($importId: ID!, $first: Int, $after: String) {
-  opticalDiscTitles(importId: $importId, first: $first, after: $after) {
+export const opticalDiscTitlesQuery = `query OpticalDiscTitles($importId: ID!, $first: Int, $after: String, $ids: [String!]) {
+  opticalDiscTitles(importId: $importId, first: $first, after: $after, ids: $ids) {
     holdReasonCode
     automaticTitleId
     titleCount
@@ -185,6 +185,8 @@ export const opticalDiscTitlesQuery = `query OpticalDiscTitles($importId: ID!, $
       dolbyVision
       sameClipsAs
       sameClipsCopiedTitleId
+      partOf { titleId item }
+      partCount
     }
     endCursor
     hasNextPage

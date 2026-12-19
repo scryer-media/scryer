@@ -2177,10 +2177,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // add OpticalImportTitle, OpticalImportTitleState and
     // OpticalSelectedTitleInput: 1427. A copying title's progress adds
     // OpticalImportTitleProgress: 1428. A preview file's ticket adds
-    // OpticalPreviewTicket: 1429.
+    // OpticalPreviewTicket: 1429. A disc title made of one play item names
+    // its playlist with ManualImportDiscTitlePartPayload: 1430.
     assert_eq!(
         public_types.len(),
-        1429,
+        1430,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2360,7 +2361,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"OpticalImportTitleProgress"));
     // OpticalPreviewTicket: 749->750.
     assert!(public_type_names.contains(&"OpticalPreviewTicket"));
-    assert_eq!(kind_count("OBJECT"), 750);
+    // ManualImportDiscTitlePartPayload: 750->751.
+    assert!(public_type_names.contains(&"ManualImportDiscTitlePartPayload"));
+    assert_eq!(kind_count("OBJECT"), 751);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -3794,6 +3797,8 @@ async fn graphql_introspection_begin_manual_import_selection_uses_input_object()
             "dolbyVision",
             "sameClipsAs",
             "sameClipsCopiedTitleId",
+            "partOf",
+            "partCount",
         ]
     );
 }

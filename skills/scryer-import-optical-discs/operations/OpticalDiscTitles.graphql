@@ -1,7 +1,7 @@
-# The disc's titles to choose from, one page at a time.
-# Variables: {"importId": "...", "first": 50, "after": null}
-query OpticalDiscTitles($importId: ID!, $first: Int, $after: String) {
-  opticalDiscTitles(importId: $importId, first: $first, after: $after) {
+# The disc's titles to choose from, one page at a time; with ids, only those.
+# Variables: {"importId": "...", "first": 50, "after": null, "ids": null}
+query OpticalDiscTitles($importId: ID!, $first: Int, $after: String, $ids: [String!]) {
+  opticalDiscTitles(importId: $importId, first: $first, after: $after, ids: $ids) {
     holdReasonCode
     automaticTitleId
     titleCount
@@ -20,6 +20,11 @@ query OpticalDiscTitles($importId: ID!, $first: Int, $after: String) {
         language
       }
       sameClipsAs
+      partOf {
+        titleId
+        item
+      }
+      partCount
     }
     endCursor
     hasNextPage

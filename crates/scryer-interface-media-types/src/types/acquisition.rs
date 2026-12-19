@@ -1729,6 +1729,19 @@ pub struct ManualImportDiscFolderTitlePayload {
     pub same_clips_as: Vec<String>,
     /// Among this title and those in sameClipsAs, the one whose streams hold every other's, which automatic import copies; null when no listed title does or the title shares its clips with none.
     pub same_clips_copied_title_id: Option<String>,
+    /// The playlist and play item this title is, when the disc reader made it of one play item of a playlist; null otherwise.
+    pub part_of: Option<ManualImportDiscTitlePartPayload>,
+    /// How many titles the disc reader made of this title's play items; a series' play-all lists its episodes this way.
+    pub part_count: i32,
+}
+
+#[derive(SimpleObject, Clone)]
+/// The playlist a disc title made of one play item comes from.
+pub struct ManualImportDiscTitlePartPayload {
+    /// The playlist's title id.
+    pub title_id: String,
+    /// The play item, from 0.
+    pub item: i32,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1785,6 +1798,11 @@ impl From<scryer_application::DiscFolderTitle> for ManualImportDiscFolderTitlePa
             dolby_vision: title.dolby_vision,
             same_clips_as: title.same_clips_as,
             same_clips_copied_title_id: title.same_clips_copied_title_id,
+            part_of: title.part_of.map(|part| ManualImportDiscTitlePartPayload {
+                title_id: part.title_id,
+                item: i32::try_from(part.item).unwrap_or(i32::MAX),
+            }),
+            part_count: count(title.part_count),
         }
     }
 }

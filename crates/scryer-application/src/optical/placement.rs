@@ -319,7 +319,14 @@ impl AppUseCase {
                 (title.id.clone(), played)
             })
             .collect();
-        episodes::check_series_assignment(titles, &ranges)?;
+        let play_alls: HashSet<&str> = disc
+            .titles
+            .iter()
+            .filter_map(|title| title.part_of.as_ref())
+            .map(|part| part.title_id.as_str())
+            .filter(|id| chosen.contains(id))
+            .collect();
+        episodes::check_series_assignment(titles, &ranges, &play_alls)?;
         let ids: Vec<String> = titles
             .iter()
             .flat_map(|title| title.episode_ids.iter().cloned())
