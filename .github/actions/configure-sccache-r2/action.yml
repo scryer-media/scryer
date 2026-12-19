@@ -5,7 +5,7 @@ inputs:
   bucket:
     description: R2 bucket for this cache.
     required: false
-    default: release-sccache
+    default: scryer-release-sccache
   endpoint:
     description: S3-compatible R2 endpoint.
     required: true
@@ -32,6 +32,15 @@ runs:
         SCCACHE_R2_KEY_PREFIX_INPUT: ${{ inputs.key-prefix }}
       run: |
         set -euo pipefail
+        case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+          pull_request:*) expected=pr-sccache:scryer/trusted-pr/ ;;
+          push:refs/tags/scryer-v*) expected=scryer-release-sccache:scryer/trusted-release/ ;;
+          *) echo "::error::Unexpected cache event or ref"; exit 1 ;;
+        esac
+        if [[ "$SCCACHE_R2_BUCKET_INPUT:$SCCACHE_R2_KEY_PREFIX_INPUT" != "$expected"* ]]; then
+          echo "::error::Unexpected cache bucket or prefix"
+          exit 1
+        fi
         for required in \
           SCCACHE_R2_BUCKET_INPUT \
           SCCACHE_R2_ENDPOINT_INPUT \
