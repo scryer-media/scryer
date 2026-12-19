@@ -62,7 +62,8 @@ the file `DELETE`s:
 - both: `api/v3/system/status`, `api/v3/release/push`, `api/v3/tag`,
   `api/v3/rootfolder` (also `rootFolder`), `api/v3/command`,
   `api/v3/command/{id}`, `api/v3/history`, `api/v3/history/failed/{id}`,
-  `api/v3/queue`, `api/v3/queue/details`, `api/v3/downloadclient`
+  `api/v3/queue`, `api/v3/queue/details`, `api`, `api/v3/downloadclient`,
+  `api/v3/downloadclient/{id}`, `POST api/v3/downloadclient/test`
 - Sonarr: `api/v3/series`, `api/v3/series/{id}`,
   `api/v3/episodefile?seriesId=`, `api/v3/episodefile/{id}` (also
   `episodeFile`; `DELETE` too), `api/v3/episode/{id}`,
@@ -83,7 +84,13 @@ each one's host, port, `useSsl`, `urlBase` and the category Scryer files the
 flavor's downloads under (`tvCategory` or `movieCategory`). Keys and passwords
 are never sent. InfiniDysk reports as `Sabnzbd`. The key needs Manage Titles on
 a library of the flavor; otherwise 403 with `reason`
-`AUTHORIZATION_LIBRARY_ACCESS_DENIED`.
+`AUTHORIZATION_LIBRARY_ACCESS_DENIED`. `api/v3/downloadclient/test` dials a
+listed client with its saved settings and key; only `urlBase` may differ from
+the list. Another host, port or `useSsl` answers 400 with `errorCode`
+`ARR_COMPAT_DOWNLOAD_CLIENT_ADDRESS_MISMATCH`, an id not in the list
+`ARR_COMPAT_DOWNLOAD_CLIENT_UNKNOWN`, and a plugin client
+`ARR_COMPAT_DOWNLOAD_CLIENT_TEST_UNSUPPORTED`. InfiniDysk uses this test to
+find which listed client is itself.
 
 History: grabs (`eventType` 1), imports (3) and failed downloads (4), newest
 first, paged by `page` and `pageSize` (default 10, at most 1,000). Filters:

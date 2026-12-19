@@ -497,7 +497,12 @@ async fn arr_compat_repair_ids_survive_a_restart() {
     .expect("bounded restart fixture");
 }
 
-async fn post(router: &Router, key: &str, uri: &str, body: Value) -> (StatusCode, Value) {
+pub(crate) async fn post(
+    router: &Router,
+    key: &str,
+    uri: &str,
+    body: Value,
+) -> (StatusCode, Value) {
     let response = router
         .clone()
         .oneshot(

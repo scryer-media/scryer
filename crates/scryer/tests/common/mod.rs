@@ -1442,7 +1442,12 @@ impl TestContext {
         // so the test host declares what the real one does.
         .with_supported_plugin_required_features(
             scryer_plugins::detect_plugin_runtime_capabilities(),
-        );
+        )
+        // Built-in clients are dialled as an installed instance dials them;
+        // nothing is reached unless a test asks for a connection test.
+        .with_builtin_download_client_connection_tester(Arc::new(
+            scryer_infrastructure_acquisition::downloads::clients::BuiltinDownloadClientConnectionTester,
+        ));
         let services = if http_media_server_signals {
             services.with_media_server_signal_source(Arc::new(HttpMediaServerSignalSource::new()))
         } else {

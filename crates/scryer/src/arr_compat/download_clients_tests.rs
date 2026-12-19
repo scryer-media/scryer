@@ -1,7 +1,7 @@
 use scryer_domain::{LibraryGrant, LibraryPermission, LibraryPermissionMask, MediaFacet};
 use serde_json::{Value, json};
 
-use super::repair::tests::{api_key, get, library, test_router};
+use super::repair::tests::{api_key, get, library, post, test_router};
 use crate::middleware::integration_test_common::TestContext;
 
 const BOUND: std::time::Duration = std::time::Duration::from_secs(120);
@@ -124,4 +124,148 @@ async fn arr_compat_download_clients_need_manage_titles() {
     })
     .await
     .expect("bounded download client refusal");
+}
+
+/// A stand-in InfiniDysk on a loopback port that answers the SABnzbd calls a
+/// connection test makes and records the path of each.
+async fn fake_infinidysk() -> (u16, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+    use axum::extract::{OriginalUri, Query};
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let recorded = seen.clone();
+    let app = axum::Router::new().fallback(
+        move |OriginalUri(uri): OriginalUri,
+              Query(query): Query<std::collections::HashMap<String, String>>| {
+            let recorded = recorded.clone();
+            async move {
+                recorded.lock().unwrap().push(uri.path().to_string());
+                match query.get("mode").map(String::as_str) {
+                    Some("version") => axum::Json(json!({ "version": "4.5.1" })),
+                    _ => axum::Json(json!({ "categories": ["*", "tv"] })),
+                }
+            }
+        },
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (port, seen)
+}
+
+fn test_body(id: i64, host: &str, port: u16, url_base: &str) -> Value {
+    json!({
+        "id": id,
+        "implementation": "Sabnzbd",
+        "configContract": "SabnzbdSettings",
+        "fields": [
+            { "order": 0, "name": "host", "value": host },
+            { "order": 1, "name": "port", "value": port },
+            { "order": 2, "name": "useSsl", "value": false },
+            { "order": 3, "name": "urlBase", "value": url_base },
+            { "order": 4, "name": "tvCategory", "value": "tv" },
+        ],
+    })
+}
+
+#[tokio::test]
+async fn arr_compat_tests_a_listed_client_under_another_url_base_only() {
+    tokio::time::timeout(BOUND, async {
+        let (port, seen) = fake_infinidysk().await;
+        let context = TestContext::new().await;
+        let admin = context.app.find_or_create_default_user().await.unwrap();
+        library(&context, &admin, MediaFacet::Series, "/fixture/series").await;
+        context
+            .app
+            .create_download_client_config(
+                &admin,
+                scryer_domain::NewDownloadClientConfig {
+                    name: "Fixture Dysk".into(),
+                    client_type: "infinidysk".into(),
+                    config_json: json!({
+                        "host": "127.0.0.1",
+                        "port": port.to_string(),
+                        "use_ssl": false,
+                        "api_key": "fixture-secret-key",
+                    })
+                    .to_string(),
+                    client_priority: 1,
+                    is_enabled: true,
+                    proxy_config_id: None,
+                },
+            )
+            .await
+            .unwrap();
+        let key = api_key(&context, &admin).await;
+        let router = test_router(&context);
+
+        let (status, body) = get(&router, &key, "/compat/sonarr/api").await;
+        assert_eq!(status, axum::http::StatusCode::OK, "{body}");
+        assert_eq!(body["current"], "v3");
+
+        let (_, list) = get(&router, &key, "/compat/sonarr/api/v3/downloadclient").await;
+        let id = list[0]["id"].as_i64().unwrap();
+        let (status, one) = get(
+            &router,
+            &key,
+            &format!("/compat/sonarr/api/v3/downloadclient/{id}"),
+        )
+        .await;
+        assert_eq!(status, axum::http::StatusCode::OK, "{one}");
+        assert_eq!(one, list[0]);
+        let (status, _) = get(
+            &router,
+            &key,
+            &format!("/compat/sonarr/api/v3/downloadclient/{}", id + 1000),
+        )
+        .await;
+        assert_eq!(status, axum::http::StatusCode::NOT_FOUND);
+
+        // The client is dialled at its own address under the posted URL base.
+        let (status, body) = post(
+            &router,
+            &key,
+            "/compat/sonarr/api/v3/downloadclient/test",
+            test_body(id, "127.0.0.1", port, "/fixture-probe"),
+        )
+        .await;
+        assert_eq!(status, axum::http::StatusCode::OK, "{body}");
+        let dialled = seen.lock().unwrap().clone();
+        assert!(!dialled.is_empty(), "the client was dialled");
+        assert!(
+            dialled.iter().all(|path| path == "/fixture-probe/api"),
+            "{dialled:?}"
+        );
+
+        // Any other address is refused before anything is dialled.
+        seen.lock().unwrap().clear();
+        for (body, reason) in [
+            (
+                test_body(id, "elsewhere.invalid", port, "/fixture-probe"),
+                "ARR_COMPAT_DOWNLOAD_CLIENT_ADDRESS_MISMATCH",
+            ),
+            (
+                test_body(id, "127.0.0.1", port.wrapping_add(1), "/fixture-probe"),
+                "ARR_COMPAT_DOWNLOAD_CLIENT_ADDRESS_MISMATCH",
+            ),
+            (
+                test_body(id + 1000, "127.0.0.1", port, "/fixture-probe"),
+                "ARR_COMPAT_DOWNLOAD_CLIENT_UNKNOWN",
+            ),
+        ] {
+            let (status, refused) = post(
+                &router,
+                &key,
+                "/compat/sonarr/api/v3/downloadclient/test",
+                body,
+            )
+            .await;
+            assert_eq!(status, axum::http::StatusCode::BAD_REQUEST, "{refused}");
+            assert_eq!(refused[0]["errorCode"], reason, "{refused}");
+        }
+        assert!(
+            seen.lock().unwrap().is_empty(),
+            "a refused test dials nothing"
+        );
+    })
+    .await
+    .expect("bounded download client test");
 }

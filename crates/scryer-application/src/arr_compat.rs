@@ -24,7 +24,7 @@ pub mod refusal;
 pub use commands::{
     ARR_COMMAND_MAX_IDS, ArrCommandName, ArrCommandStarted, ArrCommandStatus, ArrCommandView,
 };
-pub use download_clients::ArrDownloadClientView;
+pub use download_clients::{ArrDownloadClientTest, ArrDownloadClientView};
 pub use files::{ARR_FILE_DELETE_MAX_IDS, ArrFileDeleteOutcome};
 pub use history::{
     ARR_HISTORY_DEFAULT_PAGE_SIZE, ARR_HISTORY_MAX_MOVIE_IDS, ARR_HISTORY_MAX_PAGE_SIZE,

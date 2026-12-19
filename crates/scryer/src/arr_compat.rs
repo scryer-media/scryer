@@ -45,7 +45,10 @@ pub(crate) fn router(auth: AuthState) -> Router {
             .route("/api/v3/system/status", get(status))
             .route("/api/v3/release/push", post(push))
             .route("/api/v3/tag", get(tags))
+            .route("/api", get(api_versions))
             .route("/api/v3/downloadclient", get(download_clients))
+            .route("/api/v3/downloadclient/test", post(test_download_client))
+            .route("/api/v3/downloadclient/{id}", get(download_client))
             .route("/api/v3/rootfolder", get(repair::root_folders))
             .route("/api/v3/rootFolder", get(repair::root_folders))
             .route("/api/v3/command", get(commands::list).post(commands::start))
@@ -227,6 +230,15 @@ async fn tags(State(state): State<CompatState>, path: LibraryPath, headers: Head
     Json(json!([])).into_response()
 }
 
+/// `GET /api`: the API versions this endpoint serves, as Sonarr and Radarr
+/// answer it.
+async fn api_versions(State(state): State<CompatState>, headers: HeaderMap) -> Response {
+    if let Err(error) = actor(&state, &headers).await {
+        return *error;
+    }
+    Json(json!({ "current": "v3", "deprecated": [] })).into_response()
+}
+
 /// The configured download clients, in Sonarr's and Radarr's shape. A
 /// client that registers Scryer as its Arr reads this to find the clients
 /// that point at it. Reported settings are the address and the category;
@@ -236,41 +248,7 @@ async fn download_clients(
     path: LibraryPath,
     headers: HeaderMap,
 ) -> Response {
-    let actor = match actor(&state, &headers).await {
-        Ok(actor) => actor,
-        Err(error) => return *error,
-    };
-    // The list names where downloads land, so it is for a key that may
-    // manage titles in a library of the flavor; any other key is refused.
-    let (library_id, libraries) = match scoped_libraries(
-        &state,
-        &actor,
-        path,
-        scryer_domain::LibraryPermission::ManageTitles,
-    )
-    .await
-    {
-        Ok(scope) => scope,
-        Err(error) => return *error,
-    };
-    if libraries.is_empty() {
-        return repair::arr_error(scryer_application::AppError::unauthorized_reason(
-            scryer_application::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
-            "This key may not manage titles in any library of this endpoint".to_string(),
-        ));
-    }
-    // A library endpoint files downloads under its own facet's category.
-    let facet = match (&library_id, state.flavor) {
-        (Some(_), _) => libraries[0].facet.clone(),
-        (None, Flavor::Sonarr) => MediaFacet::Series,
-        (None, Flavor::Radarr) => MediaFacet::Movie,
-    };
-    match state
-        .auth
-        .app
-        .arr_compat_download_clients(&facet, library_id.as_deref())
-        .await
-    {
+    match listed_download_clients(&state, path, &headers).await {
         Ok(clients) => Json(
             clients
                 .into_iter()
@@ -278,8 +256,130 @@ async fn download_clients(
                 .collect::<Vec<_>>(),
         )
         .into_response(),
-        Err(error) => map_app_error(error),
+        Err(response) => *response,
     }
+}
+
+/// `GET /api/v3/downloadclient/{id}`: one client of the list.
+async fn download_client(
+    State(state): State<CompatState>,
+    path: LibraryPath,
+    headers: HeaderMap,
+) -> Response {
+    let id = repair::path_id(&path);
+    let clients = match listed_download_clients(&state, path, &headers).await {
+        Ok(clients) => clients,
+        Err(response) => return *response,
+    };
+    match clients.into_iter().find(|client| Some(client.arr_id) == id) {
+        Some(client) => Json(download_client_json(state.flavor, client)).into_response(),
+        None => repair::not_found(),
+    }
+}
+
+#[derive(Deserialize, Default)]
+struct DownloadClientTestInput {
+    #[serde(default)]
+    id: i64,
+    #[serde(default)]
+    fields: Vec<DownloadClientField>,
+}
+
+#[derive(Deserialize)]
+struct DownloadClientField {
+    name: String,
+    #[serde(default)]
+    value: Value,
+}
+
+/// `POST /api/v3/downloadclient/test`: dial a listed client, as Sonarr's own
+/// test does. The test may change only the URL base, so it reaches only the
+/// host the client is saved with; Scryer dials it with the saved settings and
+/// key. A client that registers Scryer as its Arr tests itself this way under
+/// a URL base of its own, to learn which listed client it is.
+async fn test_download_client(
+    State(state): State<CompatState>,
+    path: LibraryPath,
+    headers: HeaderMap,
+    body: Result<Json<DownloadClientTestInput>, JsonRejection>,
+) -> Response {
+    let clients = match listed_download_clients(&state, path, &headers).await {
+        Ok(clients) => clients,
+        Err(response) => return *response,
+    };
+    let Json(input) = match body {
+        Ok(body) => body,
+        Err(_) => return validation("", "A download client body is required"),
+    };
+    if !clients.iter().any(|client| client.arr_id == input.id) {
+        return repair::arr_error(AppError::validation_refused(
+            scryer_application::arr_compat::refusal::DOWNLOAD_CLIENT_UNKNOWN,
+            format!("Download client {} does not exist", input.id),
+        ));
+    }
+    let field = |name: &str| {
+        input
+            .fields
+            .iter()
+            .find(|field| field.name.eq_ignore_ascii_case(name))
+            .map(|field| &field.value)
+    };
+    let text = |value: Option<&Value>| match value {
+        Some(Value::String(text)) => Some(text.trim().to_string()).filter(|text| !text.is_empty()),
+        Some(Value::Number(number)) => Some(number.to_string()),
+        _ => None,
+    };
+    let test = scryer_application::arr_compat::ArrDownloadClientTest {
+        arr_id: input.id,
+        host: text(field("host")),
+        port: match field("port") {
+            Some(Value::Number(number)) => number.as_i64(),
+            Some(Value::String(text)) => text.trim().parse().ok(),
+            _ => None,
+        },
+        use_ssl: field("useSsl").and_then(Value::as_bool).unwrap_or(false),
+        url_base: text(field("urlBase")),
+    };
+    match state.auth.app.arr_compat_test_download_client(test).await {
+        Ok(()) => Json(json!({})).into_response(),
+        Err(error) => repair::arr_error(error),
+    }
+}
+
+/// The download clients a key may see on this endpoint. The list names where
+/// downloads land, so it is for a key that may manage titles in a library of
+/// the flavor; any other key is refused.
+async fn listed_download_clients(
+    state: &CompatState,
+    path: LibraryPath,
+    headers: &HeaderMap,
+) -> Result<Vec<scryer_application::arr_compat::ArrDownloadClientView>, Box<Response>> {
+    let actor = actor(state, headers).await?;
+    let (library_id, libraries) = scoped_libraries(
+        state,
+        &actor,
+        path,
+        scryer_domain::LibraryPermission::ManageTitles,
+    )
+    .await?;
+    if libraries.is_empty() {
+        return Err(Box::new(repair::arr_error(AppError::unauthorized_reason(
+            scryer_application::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+            "This key may not manage titles in any library of this endpoint".to_string(),
+        ))));
+    }
+    // A library endpoint files downloads under its own facet's category.
+    let facet = match (&library_id, state.flavor) {
+        (Some(_), _) => libraries[0].facet.clone(),
+        (None, Flavor::Sonarr) => MediaFacet::Series,
+        (None, Flavor::Radarr) => MediaFacet::Movie,
+    };
+    state
+        .auth
+        .app
+        .arr_compat_download_clients(&facet, library_id.as_deref())
+        .await
+        .map_err(|error| Box::new(map_app_error(error)))
 }
 
 fn download_client_json(

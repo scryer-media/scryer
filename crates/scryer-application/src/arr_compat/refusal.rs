@@ -24,6 +24,15 @@ pub const FILE_DELETE_UNFINISHED: &str = "ARR_COMPAT_FILE_DELETE_UNFINISHED";
 /// that names a release: the grab is gone, or the download was only observed.
 pub const HISTORY_NO_GRAB: &str = "ARR_COMPAT_HISTORY_NO_GRAB";
 
+/// A download client test names no client Scryer has configured.
+pub const DOWNLOAD_CLIENT_UNKNOWN: &str = "ARR_COMPAT_DOWNLOAD_CLIENT_UNKNOWN";
+/// A download client test names a host, port or TLS setting other than the
+/// client's own; only its URL base may differ.
+pub const DOWNLOAD_CLIENT_ADDRESS_MISMATCH: &str = "ARR_COMPAT_DOWNLOAD_CLIENT_ADDRESS_MISMATCH";
+/// The client's type cannot be tested through this API: it is a plugin
+/// client, or its settings name no host.
+pub const DOWNLOAD_CLIENT_TEST_UNSUPPORTED: &str = "ARR_COMPAT_DOWNLOAD_CLIENT_TEST_UNSUPPORTED";
+
 /// Every reason above.
 pub const ALL: &[&str] = &[
     COMMAND_UNSUPPORTED,
@@ -34,6 +43,9 @@ pub const ALL: &[&str] = &[
     FILE_DELETE_FAILED,
     FILE_DELETE_UNFINISHED,
     HISTORY_NO_GRAB,
+    DOWNLOAD_CLIENT_UNKNOWN,
+    DOWNLOAD_CLIENT_ADDRESS_MISMATCH,
+    DOWNLOAD_CLIENT_TEST_UNSUPPORTED,
 ];
 
 #[cfg(test)]
