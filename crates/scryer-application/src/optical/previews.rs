@@ -62,6 +62,7 @@ const SECOND_US: u64 = 1_000_000;
 const STRIP_STEP_US: u64 = 2 * SECOND_US;
 const STRIP_HEAD_US: u64 = 240 * SECOND_US;
 const STRIP_TAIL_US: u64 = 120 * SECOND_US;
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 const STRIP_COLUMNS: u32 = 10;
 const CHAPTER_FRAMES: u64 = 4;
 const CHAPTER_FIRST_US: u64 = SECOND_US / 2;
@@ -249,6 +250,7 @@ pub struct OpticalPreviews {
 }
 
 impl OpticalPreviews {
+    #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
     pub(crate) fn note_menu_drawn(&self) {
         self.menus_drawn.fetch_add(1, Ordering::Relaxed);
     }
@@ -461,6 +463,7 @@ pub fn chapter_frames(chapters_us: &[u64], duration_us: Option<u64>) -> Vec<u64>
     frames
 }
 
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 fn still_spec(source: command::Source, stills: command::Stills) -> command::PassSpec {
     command::PassSpec {
         kind: command::PassKind::Stills,
@@ -469,6 +472,7 @@ fn still_spec(source: command::Source, stills: command::Stills) -> command::Pass
     }
 }
 
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 fn clip_spec(source: command::Source, clip: command::PreviewClip) -> command::PassSpec {
     command::PassSpec {
         kind: command::PassKind::PreviewClip,
@@ -477,6 +481,7 @@ fn clip_spec(source: command::Source, clip: command::PreviewClip) -> command::Pa
     }
 }
 
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 fn empty_spec(source: command::Source) -> command::PassSpec {
     command::PassSpec {
         kind: command::PassKind::Stills,
@@ -495,6 +500,7 @@ fn empty_spec(source: command::Source) -> command::PassSpec {
     }
 }
 
+#[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
 fn source_of(dvd: bool) -> command::Source {
     command::Source {
         format: if dvd {
@@ -504,6 +510,21 @@ fn source_of(dvd: bool) -> command::Source {
         },
         seek_cs: 0,
         probe: None,
+    }
+}
+
+#[cfg(not(feature = "runtime-media-analysis"))]
+mod prepare {
+    use super::*;
+
+    /// Without the disc reader no preview is made.
+    pub fn prepare_blocking(
+        _: &Path,
+        _: &str,
+        _: &OpticalPreviewRequest,
+        _: Option<command::Tonemap>,
+    ) -> Result<(TranscodeSource, command::PassSpec, u32), &'static str> {
+        Err(refusal::DISABLED)
     }
 }
 
@@ -802,19 +823,12 @@ impl AppUseCase {
             },
         );
         let (blocking_scratch, id, asked) = (scratch.clone(), row.id.clone(), request.clone());
-        #[cfg(feature = "runtime-media-analysis")]
-        let prepared = tokio::task::spawn_blocking(move || {
+        let (source, spec, expected) = tokio::task::spawn_blocking(move || {
             prepare::prepare_blocking(&blocking_scratch, &id, &asked, tonemap)
         })
         .await
         .map_err(|_| preview_refusal(refusal::READ_INCOMPLETE))?
         .map_err(preview_refusal)?;
-        #[cfg(not(feature = "runtime-media-analysis"))]
-        let prepared: (TranscodeSource, command::PassSpec, u32) = {
-            let _ = (blocking_scratch, id, asked, tonemap);
-            return Err(preview_refusal(refusal::DISABLED));
-        };
-        let (source, spec, expected) = prepared;
         let job_id = format!("{PREVIEW_JOB_PREFIX}{}", uuid::Uuid::new_v4());
         let view = {
             let mut open = state.lock();

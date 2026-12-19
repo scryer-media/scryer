@@ -7,7 +7,6 @@
 //! Before the read ends, whether the disc runs a Java menu or has none is
 //! answered from the stored navigation files alone.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use scryer_domain::OpticalReadPhase;
@@ -172,6 +171,7 @@ pub struct OpticalDiscMenu {
 }
 
 impl OpticalDiscMenu {
+    #[cfg_attr(not(feature = "runtime-media-analysis"), allow(dead_code))]
     fn of(status: OpticalMenuStatus) -> Self {
         Self {
             status,
@@ -268,6 +268,7 @@ pub fn menu_picture_blocking(
 mod reading {
     use super::*;
     use scryer_disk::{Access, Disk, Replace};
+    use std::collections::BTreeMap;
     use scryer_media_types::{
         DiscMenu, DiscMenuStatus, DiscMetadata, MenuPage, MenuTarget, MenuTargetKind,
     };
