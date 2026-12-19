@@ -1,5 +1,6 @@
 //! The requests a connected worker makes.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -180,6 +181,23 @@ impl Handler for LinkHandler {
                 | Route::Report { .. } => {
                     match self.jobs.leases().authorize(&worker.worker_id, route) {
                         Ok(authorized) => {
+                            let job = match &authorized {
+                                Authorized::UploadBlock { upload, .. }
+                                | Authorized::UploadFinish { upload }
+                                    if matches!(
+                                        upload.target(),
+                                        scryer_transcode_link::api::Target::Navigation { .. }
+                                    ) =>
+                                {
+                                    Some(upload.job())
+                                }
+                                Authorized::Report { pass } => Some(pass.job()),
+                                _ => None,
+                            };
+                            if job.is_some_and(|job| self.jobs.wrong_navigation_connection(id, job))
+                            {
+                                return refuse(&mut respond, &ended());
+                            }
                             return self
                                 .job_route(&worker, authorized, crc, body, respond)
                                 .await;
@@ -217,6 +235,7 @@ impl Handler for LinkHandler {
 
     fn closed(&self, accepted: &Accepted) {
         let closed = self.registry.close(connection_id(accepted));
+        self.jobs.disconnect_navigation(connection_id(accepted));
         set_connected_workers(self.registry.connected_workers());
         self.app.transcode_workers_changed();
         let Some((worker_id, last_seen)) = closed else {
@@ -248,6 +267,8 @@ impl LinkHandler {
     ) -> Result<(), LinkError> {
         let bytes = read_body(body, MAX_CHECKIN).await?;
         let check_in = CheckIn::decode_for(&bytes, who)?;
+        self.registry
+            .note_optical(id, check_in.optical_off, check_in.optical.clone());
         self.app.transcode_worker_probed(&worker.worker_id);
         let record = convert::check_in(&check_in);
         let version = check_in.worker_version.to_string();
@@ -324,23 +345,56 @@ impl LinkHandler {
         Ok(())
     }
 
-    /// After the control stream opened, the first status says which job and
-    /// run the worker is on; the queue answers what it runs next.
+    /// Settle retained runs after reconnect and release resource holds on status.
     async fn settle(&self, worker_id: &str, status: &Status) {
-        let running = match &status.job {
-            JobState::Running { job, run } => Some((job.as_str(), *run)),
-            JobState::Idle => None,
-            // A state this build does not know settles nothing.
-            JobState::Unknown => return,
-        };
-        if !self.jobs.take_settle(worker_id) {
+        if matches!(status.job, JobState::Unknown)
+            || status
+                .held_jobs()
+                .iter()
+                .any(|job| matches!(job, JobState::Unknown))
+        {
             return;
         }
-        match self.app.transcode_worker_status(worker_id, running).await {
-            Ok(answer) => self.jobs.act(worker_id, answer),
+        let watch = self.jobs.take_hold_watch(worker_id);
+        let expected = self.jobs.take_settle(worker_id);
+        if !watch && expected.is_none() {
+            return;
+        }
+        let mut running: Vec<_> = status
+            .held_jobs()
+            .iter()
+            .filter_map(|job| match job {
+                JobState::Running { job, run } => Some((job.as_str(), *run)),
+                _ => None,
+            })
+            .collect();
+        let encoder_idle = matches!(status.job, JobState::Idle);
+        if watch
+            && self
+                .app
+                .transcode_worker_still_held(worker_id, &running, encoder_idle)
+                .await
+        {
+            self.jobs.watch_holds(worker_id);
+        }
+        let Some(expected) = expected else {
+            return;
+        };
+        self.jobs
+            .filter_settlement(worker_id, &expected, &mut running);
+        match self
+            .app
+            .transcode_worker_status(worker_id, &expected, &running, encoder_idle)
+            .await
+        {
+            Ok(answers) => {
+                for answer in answers {
+                    self.jobs.act(worker_id, answer);
+                }
+            }
             Err(error) => {
-                warn!(worker_id, error = %error, "could not settle a transcode worker's job");
-                self.jobs.settle_later(worker_id);
+                warn!(worker_id, error = %error, "could not settle a transcode worker's jobs");
+                self.jobs.settle_later(worker_id, expected);
             }
         }
     }
@@ -348,13 +402,23 @@ impl LinkHandler {
     /// A notice from the worker's control stream.
     async fn notice(&self, id: ConnectionId, worker_id: &str, notice: Notice) {
         match notice {
-            Notice::JobRefused { job, reason, .. } => {
+            Notice::JobRefused { job, reason, held } => {
+                if self.jobs.refuse_navigation(id, &job, reason) {
+                    return;
+                }
+                let watch = matches!(
+                    reason,
+                    scryer_transcode_link::messages::JobRefusal::WorkerHoldsAnother
+                );
                 if let Err(error) = self
                     .app
-                    .transcode_job_refused_by_worker(worker_id, &job, worker_refusal(reason))
+                    .transcode_job_refused_by_worker(worker_id, &job, worker_refusal(reason, held))
                     .await
                 {
                     warn!(worker_id, job_id = %job, error = %error, "could not record a transcode job its worker refused");
+                }
+                if watch {
+                    self.jobs.watch_holds(worker_id);
                 }
                 self.jobs.end(worker_id, &job);
             }
@@ -362,7 +426,11 @@ impl LinkHandler {
                 job,
                 run,
                 encoded_us,
+                ..
             } => {
+                if job.starts_with("optical-nav-") {
+                    return;
+                }
                 self.app
                     .transcode_job_encoded_progress(worker_id, &job, run, encoded_us)
                     .await;
@@ -372,7 +440,7 @@ impl LinkHandler {
                     debug!(worker_id, trial_id = %trial, "a transcode worker ended a trial nothing waits for");
                 }
             }
-            Notice::Unknown => {}
+            Notice::Ejected { .. } | Notice::Unknown => {}
         }
     }
 
@@ -601,7 +669,7 @@ impl LinkHandler {
                 |assignment| assignment.job_id.as_str(),
             )
             .await;
-        let (assignment, pending, mut pushes) = match opened {
+        let (assignments, pending, mut pushes) = match opened {
             Ok(opened) => opened,
             Err(error) => {
                 // Without it the worker cannot be told which job to keep;
@@ -616,7 +684,7 @@ impl LinkHandler {
         let Ok(mut stream) = respond.send_response(response, false) else {
             return;
         };
-        let retained: Vec<String> = assignment
+        let retained: Vec<String> = assignments
             .iter()
             .map(|assignment| assignment.job_id.clone())
             .collect();
@@ -626,21 +694,26 @@ impl LinkHandler {
         // A job given while the stream opened is already among the pending
         // pushes, with its pass after it: it is not given twice, and its
         // run is not settled again from a status sent before the pass.
-        let given = |job_id: &str| {
-            pending
-                .iter()
-                .any(|push| matches!(push, Push::Job { job, .. } if job == job_id))
-        };
-        let passed = pending.iter().any(|push| match push {
-            Push::Pass { job, .. } => assignment
-                .as_ref()
-                .is_none_or(|assignment| &assignment.job_id == job),
-            _ => false,
-        });
-        if !passed {
-            self.jobs.settle_later(&worker.worker_id);
+        let mut given = HashSet::new();
+        let mut passed = HashSet::new();
+        for push in &pending {
+            match push {
+                Push::Job { job, .. } => {
+                    given.insert(job);
+                }
+                Push::Pass { job, .. } => {
+                    passed.insert(job);
+                }
+                _ => {}
+            }
         }
-        if let Some(assignment) = assignment.filter(|assignment| !given(&assignment.job_id)) {
+        let expected = assignments
+            .iter()
+            .filter(|a| !passed.contains(&a.job_id))
+            .map(|a| (a.job_id.clone(), a.run))
+            .collect();
+        self.jobs.settle_on_open(&worker.worker_id, expected);
+        for assignment in assignments.iter().filter(|a| !given.contains(&a.job_id)) {
             let job = self
                 .jobs
                 .grant(&worker.worker_id, &assignment.job_id, &assignment.source);

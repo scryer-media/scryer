@@ -81,6 +81,7 @@ fn facts() -> HelloFacts {
 fn status(rev: u64, health: Vec<Problem>) -> Status {
     Status {
         checkin_rev: rev,
+        jobs: Vec::new(),
         uptime_s: 1,
         memory_available_bytes: Some(1 << 32),
         scratch: ScratchStatus {
@@ -266,6 +267,9 @@ fn check_in() -> CheckIn {
         status: status(1, Vec::new()),
         pass_fields: every_pass_field(),
         trials: false,
+        optical: None,
+        optical_off: false,
+        previews: false,
     }
 }
 
@@ -1151,6 +1155,7 @@ async fn upload(
         at = end;
     }
     let finish = UploadFinish {
+        blake3: None,
         size: bytes.len() as u64,
         crc: crc64(bytes),
     };
@@ -1178,6 +1183,9 @@ fn report_from(end: PassEnd, source: Option<SourceUse>) -> Vec<u8> {
 /// A pass report that also says how many attachments the side piece holds.
 fn report_with(end: PassEnd, source: Option<SourceUse>, attachments: Option<u32>) -> Vec<u8> {
     PassReport {
+        reader: None,
+        tried: Vec::new(),
+        unreadable: Vec::new(),
         end,
         detail: "synthetic pass".to_string(),
         exit_code: Some(0),

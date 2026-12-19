@@ -105,8 +105,30 @@ async fn active_binding_download_id(
     .transpose()
 }
 
+#[path = "optical_import.rs"]
+mod optical_import;
+
 #[async_trait]
 impl ImportRepository for ImportStore {
+    async fn create_optical_import(&self, row: &scryer_domain::OpticalImport) -> AppResult<bool> {
+        optical_import::create(&self.datastore, row).await
+    }
+
+    async fn optical_import(&self, id: &str) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        optical_import::get(&self.datastore, id).await
+    }
+
+    async fn optical_drive_busy(&self, worker_id: &str, drive_id: &str) -> AppResult<bool> {
+        optical_import::busy(&self.datastore, worker_id, drive_id).await
+    }
+
+    async fn finish_optical_navigation(
+        &self,
+        row: &scryer_domain::OpticalImport,
+    ) -> AppResult<bool> {
+        optical_import::finish(&self.datastore, row).await
+    }
+
     async fn set_archive_processing_pending(
         &self,
         import_id: &str,

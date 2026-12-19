@@ -709,6 +709,19 @@ impl FailStreak {
     }
 }
 
+const ENCODER: &str = "encoder";
+
+/// Existing file and folder jobs both use the encoder. Exhaustive so new
+/// sources have to choose a resource when they join the queue.
+fn job_resource(job: &TranscodeJob) -> &str {
+    match &job.subject {
+        TranscodeSubject::MediaFile { .. } | TranscodeSubject::DiscImport { .. } => ENCODER,
+    }
+}
+
+/// Worker, then resource, then the optional id supplied by the worker.
+type ResourceHolds = HashMap<String, HashMap<String, Option<String>>>;
+
 #[derive(Default)]
 struct QueueState {
     /// Whether the open jobs were read from the store.
@@ -721,9 +734,8 @@ struct QueueState {
     runs: HashMap<String, JobRunHandle>,
     /// When each worker last gave a job back.
     idle_since: HashMap<String, DateTime<Utc>>,
-    /// Workers that refused a job because they hold one Scryer did not give
-    /// them; not given another until they report themselves idle.
-    holding_elsewhere: HashSet<String>,
+    /// A refusal blocks only the resource that refused the job.
+    holding_elsewhere: ResourceHolds,
     /// The last rate reading of each running job.
     marks: HashMap<String, ProgressMark>,
     /// The workers a job's passes failed on, by job id: its next run goes
@@ -774,7 +786,7 @@ struct PassInputs {
     allowed: bool,
     blocked_by: Option<TranscodeBlock>,
     workers: Vec<WorkerInputs>,
-    holding_elsewhere: Vec<String>,
+    holding_elsewhere: ResourceHolds,
     /// The executors a trial holds, sorted.
     trialing: Vec<String>,
 }
@@ -907,15 +919,44 @@ impl QueueState {
         self.jobs.remove(id)
     }
 
-    /// The open job given to `worker`.
-    fn job_of_worker(&self, worker_id: &str) -> Option<&TranscodeJob> {
+    fn release_absent_holds(
+        &mut self,
+        worker: &str,
+        reported: &HashMap<&str, Option<u32>>,
+        encoder_idle: bool,
+    ) -> bool {
+        let Some(holds) = self.holding_elsewhere.get_mut(worker) else {
+            return false;
+        };
+        let before = holds.len();
+        holds.retain(|resource, id| match id {
+            Some(id) => reported.contains_key(id.as_str()),
+            None => resource != ENCODER || !encoder_idle,
+        });
+        let changed = before != holds.len();
+        if holds.is_empty() {
+            self.holding_elsewhere.remove(worker);
+        }
+        changed
+    }
+
+    fn held_elsewhere(&self, worker: &str, resource: &str) -> bool {
+        self.holding_elsewhere
+            .get(worker)
+            .is_some_and(|held| held.contains_key(resource))
+    }
+
+    /// Each resource can hold its own job on a worker.
+    fn jobs_of_worker(&self, worker_id: &str) -> impl Iterator<Item = &TranscodeJob> {
         self.active
             .iter()
-            .filter_map(|id| self.jobs.get(id))
-            .find(|job| {
-                job.state == TranscodeJobState::Running
-                    && job.worker_id.as_deref() == Some(worker_id)
-            })
+            .filter_map(move |id| self.running_job(worker_id, id))
+    }
+
+    fn running_job(&self, worker_id: &str, id: &str) -> Option<&TranscodeJob> {
+        self.jobs.get(id).filter(|job| {
+            job.state == TranscodeJobState::Running && job.worker_id.as_deref() == Some(worker_id)
+        })
     }
 }
 
@@ -1027,8 +1068,8 @@ pub struct TranscodePassEnd {
 /// Why a worker did not take a pushed job.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TranscodeWorkerRefusal {
-    /// It holds another job.
-    HoldsAnother,
+    /// The optional job holding the refused resource.
+    HoldsAnother(Option<String>),
     SourceSizeOutOfRange,
     Other,
 }
@@ -1654,14 +1695,9 @@ impl AppUseCase {
         let queue = self.transcode_queue();
         let state = queue.state.lock().await;
         let running = state
-            .active
-            .iter()
-            .filter_map(|id| state.jobs.get(id))
-            .any(|job| {
-                job.state == TranscodeJobState::Running
-                    && job.worker_id.as_deref() == Some(executor_id)
-            });
-        if running || state.holding_elsewhere.contains(executor_id) {
+            .jobs_of_worker(executor_id)
+            .any(|job| job_resource(job) == ENCODER);
+        if running || state.held_elsewhere(executor_id, ENCODER) {
             return Err(TrialUnavailable::BusyWithJob);
         }
         if !queue.trials().insert(executor_id.to_string()) {
@@ -3634,8 +3670,7 @@ impl AppUseCase {
         let now = Utc::now();
         let allowance = transcode_allowance(settings.paused, &settings.schedule, now, &Local);
         let views = self.transcode_worker_views_for_dispatch().await?;
-        let mut holding_elsewhere: Vec<String> = state.holding_elsewhere.iter().cloned().collect();
-        holding_elsewhere.sort_unstable();
+        let holding_elsewhere = state.holding_elsewhere.clone();
         let trialing = queue.trialing();
         let mut inputs = PassInputs {
             version: state.version,
@@ -3747,18 +3782,21 @@ impl AppUseCase {
             }
         }
 
-        let mut busy: HashSet<String> = state
-            .active
-            .iter()
-            .filter_map(|id| state.jobs.get(id))
-            .filter(|job| job.state == TranscodeJobState::Running)
-            .filter_map(|job| job.worker_id.clone())
-            .collect();
+        let mut busy: HashMap<String, HashSet<String>> = HashMap::new();
+        for job in state.active.iter().filter_map(|id| state.jobs.get(id)) {
+            if job.state == TranscodeJobState::Running
+                && let Some(worker) = &job.worker_id
+            {
+                busy.entry(worker.clone())
+                    .or_default()
+                    .insert(job_resource(job).to_owned());
+            }
+        }
         let eligible: Vec<&TranscodeWorkerView> = views
             .iter()
             .filter(|view| {
                 worker_eligible(view)
-                    && !state.holding_elsewhere.contains(&view.worker.id)
+                    && !state.held_elsewhere(&view.worker.id, ENCODER)
                     && !inputs.trialing.contains(&view.worker.id)
             })
             .collect();
@@ -3894,11 +3932,16 @@ impl AppUseCase {
                 });
             let failed_on = state.failed_on.get(&job_id);
             let cannot_on = state.cannot_on.get(&job_id);
+            let resource = job_resource(job).to_owned();
             let free = || {
                 capable
                     .workers
                     .iter()
-                    .filter(|(worker, _)| !busy.contains(worker))
+                    .filter(|(worker, _)| {
+                        !busy
+                            .get(worker)
+                            .is_some_and(|held| held.contains(&resource))
+                    })
                     .filter(|(worker, _)| cannot_on.is_none_or(|on| !on.contains(worker)))
                     .map(|(worker, encoder)| (worker.as_str(), *encoder))
             };
@@ -3976,14 +4019,14 @@ impl AppUseCase {
                 if pending {
                     // The job stays queued for this round and the worker is
                     // kept for it.
-                    busy.insert(worker_id);
+                    busy.entry(worker_id).or_default().insert(resource);
                     continue;
                 }
                 // A start whose held pieces must be read first keeps the
                 // worker for it, like a proof.
                 self.start_transcode_job_on(&mut state, job, view, encoder)
                     .await?;
-                busy.insert(worker_id);
+                busy.entry(worker_id).or_default().insert(resource);
                 continue;
             }
             let waiting_for = if eligible.is_empty() {
@@ -4444,93 +4487,113 @@ impl AppUseCase {
         mapped
     }
 
-    /// The job a worker holds, when its control stream opens. Its run is
+    /// All jobs held when the control stream opens. Each run is
     /// settled at its next status.
     pub async fn transcode_assignment_for_worker(
         &self,
         worker_id: &str,
-    ) -> AppResult<Option<TranscodeAssignment>> {
+    ) -> AppResult<Vec<TranscodeAssignment>> {
         let queue = self.transcode_queue();
         let mut state = queue.state.lock().await;
         self.load_transcode_queue(&mut state).await?;
         state.holding_elsewhere.remove(worker_id);
         let assignment = state
-            .job_of_worker(worker_id)
+            .jobs_of_worker(worker_id)
             .map(|job| TranscodeAssignment {
                 job_id: job.id.clone(),
                 run: job.run,
                 source: transcode_source(job),
-            });
+            })
+            .collect();
         drop(state);
         queue.ring();
         Ok(assignment)
     }
 
-    /// What a worker that reconnected runs, as its status says: `running`
-    /// is the job and run it reports, if any.
+    /// Follow a refusal until its resource becomes free, independently of
+    /// reconnect settlement. Other live jobs keep their leases.
+    pub async fn transcode_worker_still_held(
+        &self,
+        worker_id: &str,
+        running: &[(&str, Option<u32>)],
+        encoder_idle: bool,
+    ) -> bool {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        let reported = running.iter().copied().collect();
+        if state.release_absent_holds(worker_id, &reported, encoder_idle) {
+            queue.ring();
+        }
+        state.holding_elsewhere.contains_key(worker_id)
+    }
+
+    /// Reconcile only the runs held when the control stream opened. A pass
+    /// sent meanwhile may be newer than the worker's first status.
     pub async fn transcode_worker_status(
         &self,
         worker_id: &str,
-        running: Option<(&str, Option<u32>)>,
-    ) -> AppResult<TranscodeRunAnswer> {
-        // A comparison is not the queue's. Its lease ended with the
-        // connection it ran on, so the worker drops it and it ends.
-        if let Some((job_id, _)) =
-            running.filter(|(job_id, _)| crate::transcoding::compare::is_compare_job(job_id))
-        {
-            self.comparison_ended_early(
-                worker_id,
-                job_id,
-                crate::transcode_profiles::arguments_test::refusal::CONNECTION_LOST,
-            );
-            return Ok(TranscodeRunAnswer::Drop {
-                job_id: job_id.to_string(),
-            });
-        }
+        expected: &HashMap<String, u32>,
+        running: &[(&str, Option<u32>)],
+        encoder_idle: bool,
+    ) -> AppResult<Vec<TranscodeRunAnswer>> {
+        let reported: HashMap<_, _> = running.iter().copied().collect();
         let queue = self.transcode_queue();
-        // A next run may need its proof: taken before the lock, not under it.
-        let wanted = {
-            let mut state = queue.state.lock().await;
-            self.load_transcode_queue(&mut state).await?;
-            state.job_of_worker(worker_id).and_then(|job| {
-                let continues =
-                    running.is_some_and(|(running, run)| running == job.id && run == Some(job.run));
-                (!continues && needs_proof(&queue, job, worker_id)).then(|| ProofWanted {
-                    job_id: job.id.clone(),
+        let mut answers = Vec::new();
+        let mut restart = Vec::new();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        if state.release_absent_holds(worker_id, &reported, encoder_idle) {
+            queue.ring();
+        }
+        for &(id, _) in running {
+            if state.running_job(worker_id, id).is_none() {
+                answers.push(TranscodeRunAnswer::Drop {
+                    job_id: id.to_owned(),
+                });
+            }
+        }
+        for (id, &run) in expected {
+            let Some(job) = state
+                .running_job(worker_id, id)
+                .filter(|job| job.run == run)
+            else {
+                continue;
+            };
+            if reported.get(id.as_str()) == Some(&Some(run)) {
+                answers.push(TranscodeRunAnswer::Continue {
+                    job_id: id.clone(),
+                    run,
+                });
+            } else {
+                let proof = needs_proof(&queue, job, worker_id).then(|| ProofWanted {
+                    job_id: id.clone(),
                     worker_id: worker_id.to_string(),
                     source_path: job.source_path.clone(),
                     pictures: false,
-                })
-            })
-        };
-        if let Some(wanted) = wanted {
-            self.prepare_transcode_proof(wanted).await;
-        }
-        let mut state = queue.state.lock().await;
-        self.load_transcode_queue(&mut state).await?;
-        if running.is_none() && state.holding_elsewhere.remove(worker_id) {
-            queue.ring();
-        }
-        let Some(job) = state.job_of_worker(worker_id).cloned() else {
-            return Ok(match running {
-                Some((job_id, _)) => TranscodeRunAnswer::Drop {
-                    job_id: job_id.to_string(),
-                },
-                None => TranscodeRunAnswer::Nothing,
-            });
-        };
-        if let Some((running_job, run)) = running
-            && running_job == job.id
-            && run == Some(job.run)
-        {
-            return Ok(TranscodeRunAnswer::Continue {
-                job_id: job.id,
-                run: job.run,
-            });
+                });
+                restart.push((id, run, proof));
+            }
         }
         drop(state);
-        self.next_transcode_run_read(worker_id, &job.id, job.run)
-            .await
+        for answer in &answers {
+            if let TranscodeRunAnswer::Drop { job_id } = answer
+                && crate::transcoding::compare::is_compare_job(job_id)
+            {
+                self.comparison_ended_early(
+                    worker_id,
+                    job_id,
+                    crate::transcode_profiles::arguments_test::refusal::CONNECTION_LOST,
+                );
+            }
+        }
+        for (id, run, proof) in restart {
+            if let Some(proof) = proof {
+                self.prepare_transcode_proof(proof).await;
+            }
+            // Rechecks worker, job and run after the queue lock was released.
+            answers.push(self.next_transcode_run_read(worker_id, id, run).await?);
+        }
+        Ok(answers)
     }
 
     /// Keep an output piece the link wrote and checked. Returns false when
@@ -4942,11 +5005,12 @@ impl AppUseCase {
         };
         let failed_on = state.failed_on.get(job_id).filter(|_| free_now);
         let cannot_on = state.cannot_on.get(job_id);
+        let resource = job_resource(job);
         let busy: HashSet<&str> = state
             .active
             .iter()
             .filter_map(|id| state.jobs.get(id))
-            .filter(|job| job.state == TranscodeJobState::Running)
+            .filter(|job| job.state == TranscodeJobState::Running && job_resource(job) == resource)
             .filter_map(|job| job.worker_id.as_deref())
             .collect();
         let queue = self.transcode_queue();
@@ -4958,7 +5022,7 @@ impl AppUseCase {
             .filter(|view| {
                 let id = view.worker.id.as_str();
                 worker_eligible(view)
-                    && (!free_now || !state.holding_elsewhere.contains(id))
+                    && (!free_now || !state.held_elsewhere(id, resource))
                     && (!free_now || !busy.contains(id))
                     && (!free_now || !trialing.iter().any(|trial| trial == id))
                     && failed_on.is_none_or(|on| !on.contains(id))
@@ -4994,7 +5058,7 @@ impl AppUseCase {
         if crate::transcoding::compare::is_compare_job(job_id) {
             use crate::transcode_profiles::arguments_test::refusal as test_refusal;
             let reason = match refused {
-                TranscodeWorkerRefusal::HoldsAnother => test_refusal::MACHINE_BUSY,
+                TranscodeWorkerRefusal::HoldsAnother(_) => test_refusal::MACHINE_BUSY,
                 TranscodeWorkerRefusal::SourceSizeOutOfRange | TranscodeWorkerRefusal::Other => {
                     test_refusal::MACHINE_UNABLE
                 }
@@ -5012,8 +5076,13 @@ impl AppUseCase {
             return Ok(());
         }
         match refused {
-            TranscodeWorkerRefusal::HoldsAnother => {
-                state.holding_elsewhere.insert(worker_id.to_string());
+            TranscodeWorkerRefusal::HoldsAnother(held) => {
+                let resource = job_resource(&state.jobs[job_id]).to_owned();
+                state
+                    .holding_elsewhere
+                    .entry(worker_id.to_owned())
+                    .or_default()
+                    .insert(resource, held);
                 self.requeue_transcode_job(&mut state, job_id, false).await
             }
             TranscodeWorkerRefusal::SourceSizeOutOfRange => {

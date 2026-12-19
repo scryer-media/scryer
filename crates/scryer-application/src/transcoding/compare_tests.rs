@@ -180,7 +180,7 @@ fn a_comparison_made_of_a_jobs_pass_carries_only_its_video() {
     );
     let spec = compare_spec(spec, 1234, COMPARE_LENGTH_US, CompareCodec::Hevc);
     assert_eq!(spec.kind, command::PassKind::Compare);
-    assert_eq!(spec.source.seek_cs, 1234);
+    assert_eq!(spec.source.unwrap().seek_cs, 1234);
     assert_eq!(spec.length_us, Some(COMPARE_LENGTH_US));
     assert!(spec.tracks.is_empty() && spec.audio_arguments.is_empty());
     spec.validate().expect("a comparison pass the worker takes");

@@ -2372,16 +2372,29 @@ impl HousekeepingRepository for HousekeepingStore {
     }
 
     async fn delete_terminal_imports_older_than(&self, days: i64) -> AppResult<u32> {
-        execute_housekeeping_delete_batched(
+        // Inspections that never started an import have no parent whose
+        // removal could cascade to them. Use the same retention boundary.
+        let cutoff = housekeeping_cutoff_arg(days);
+        let inspections = execute_housekeeping_delete_batched(
+            &self.datastore,
+            "delete_terminal_optical_inspections_older_than",
+            "optical_imports",
+            "id",
+            "import_id IS NULL AND state <> 'open' AND updated_at < {}",
+            vec![cutoff.clone()],
+        )
+        .await?;
+        let imports = execute_housekeeping_delete_batched(
             &self.datastore,
             "delete_terminal_imports_older_than",
             "imports",
             "id",
             "status IN ('completed', 'failed', 'skipped')
                 AND updated_at < {}",
-            vec![housekeeping_cutoff_arg(days)],
+            vec![cutoff],
         )
-        .await
+        .await?;
+        Ok(imports.saturating_add(inspections))
     }
 
     async fn delete_terminal_download_queue_commands_older_than(

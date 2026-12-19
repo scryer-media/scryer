@@ -1,0 +1,125 @@
+//! Stable reasons for optical import refusals.
+use scryer_transcode_link::messages::PassEnd;
+
+/// Optical imports are disabled.
+pub const DISABLED: &str = "OPTICAL_DISABLED";
+/// No connected worker offers this drive.
+pub const DRIVE_NOT_FOUND: &str = "OPTICAL_DRIVE_NOT_FOUND";
+/// Another job holds this drive.
+pub const DRIVE_BUSY: &str = "OPTICAL_DRIVE_BUSY";
+/// The worker cannot access the device nodes.
+pub const DRIVE_PERMISSION_DENIED: &str = "OPTICAL_DRIVE_PERMISSION_DENIED";
+/// The generation or fingerprint changed.
+pub const DISC_CHANGED: &str = "OPTICAL_DISC_CHANGED";
+/// The drive no longer contains the disc.
+pub const DISC_REMOVED: &str = "OPTICAL_DISC_REMOVED";
+/// The worker could not read the navigation files.
+pub const DISC_UNREADABLE: &str = "OPTICAL_DISC_UNREADABLE";
+/// The disc is not a supported format.
+pub const DISC_FORMAT_UNSUPPORTED: &str = "OPTICAL_DISC_FORMAT_UNSUPPORTED";
+/// The navigation frame exceeds a size or count limit.
+pub const NAVIGATION_TOO_LARGE: &str = "OPTICAL_NAVIGATION_TOO_LARGE";
+/// The requested reader is unavailable.
+pub const READER_UNAVAILABLE: &str = "OPTICAL_READER_UNAVAILABLE";
+/// The reader reported missing keys.
+pub const READER_KEYS_MISSING: &str = "OPTICAL_READER_KEYS_MISSING";
+/// The selected reader needs registration.
+pub const READER_REGISTRATION_REQUIRED: &str = "OPTICAL_READER_REGISTRATION_REQUIRED";
+/// The reader could not open the disc.
+pub const READER_CANNOT_OPEN: &str = "OPTICAL_READER_CANNOT_OPEN";
+/// The reader ended with a failure.
+pub const READER_FAILED: &str = "OPTICAL_READER_FAILED";
+/// The worker lacks scratch space for this disc.
+pub const WORKER_SCRATCH_INSUFFICIENT: &str = "OPTICAL_WORKER_SCRATCH_INSUFFICIENT";
+/// The core lacks scratch space for this import.
+pub const SCRATCH_INSUFFICIENT: &str = "OPTICAL_SCRATCH_INSUFFICIENT";
+/// The drive worker disconnected before the operation finished.
+pub const WORKER_DISCONNECTED: &str = "OPTICAL_WORKER_DISCONNECTED";
+/// One or more required files are missing.
+pub const READ_INCOMPLETE: &str = "OPTICAL_READ_INCOMPLETE";
+/// An uploaded file failed verification.
+pub const UPLOAD_VERIFICATION_FAILED: &str = "OPTICAL_UPLOAD_VERIFICATION_FAILED";
+/// The selected titles no longer match the disc.
+pub const SELECTION_STALE: &str = "OPTICAL_SELECTION_STALE";
+/// The stored selection exceeds its size limit.
+pub const SELECTION_TOO_LARGE: &str = "OPTICAL_SELECTION_TOO_LARGE";
+/// The retained copy has expired.
+pub const COPY_EXPIRED: &str = "OPTICAL_COPY_EXPIRED";
+/// No worker can render this preview.
+pub const PREVIEW_UNAVAILABLE: &str = "OPTICAL_PREVIEW_UNAVAILABLE";
+/// The requested preview exceeds its bounds.
+pub const PREVIEW_LIMIT: &str = "OPTICAL_PREVIEW_LIMIT";
+/// A device or executable path setting exceeds its bounds or contains invalid characters.
+pub const SETTING_INVALID: &str = "OPTICAL_SETTING_INVALID";
+
+pub const ALL: &[&str] = &[
+    DISABLED,
+    DRIVE_NOT_FOUND,
+    DRIVE_BUSY,
+    DRIVE_PERMISSION_DENIED,
+    DISC_CHANGED,
+    DISC_REMOVED,
+    DISC_UNREADABLE,
+    DISC_FORMAT_UNSUPPORTED,
+    NAVIGATION_TOO_LARGE,
+    READER_UNAVAILABLE,
+    READER_KEYS_MISSING,
+    READER_REGISTRATION_REQUIRED,
+    READER_CANNOT_OPEN,
+    READER_FAILED,
+    WORKER_SCRATCH_INSUFFICIENT,
+    SCRATCH_INSUFFICIENT,
+    WORKER_DISCONNECTED,
+    READ_INCOMPLETE,
+    UPLOAD_VERIFICATION_FAILED,
+    SELECTION_STALE,
+    SELECTION_TOO_LARGE,
+    COPY_EXPIRED,
+    PREVIEW_UNAVAILABLE,
+    PREVIEW_LIMIT,
+    SETTING_INVALID,
+];
+
+/// A successful pass has no refusal. A transport failure alone does not
+/// imply that the contents failed digest verification.
+pub fn pass_reason(end: PassEnd) -> Option<&'static str> {
+    Some(match end {
+        PassEnd::PassDone => return None,
+        PassEnd::PassDiscRemoved => DISC_REMOVED,
+        PassEnd::PassDiscChanged => DISC_CHANGED,
+        PassEnd::PassDiscUnreadable => DISC_UNREADABLE,
+        PassEnd::PassDiscTooLarge => NAVIGATION_TOO_LARGE,
+        PassEnd::PassReaderKeysMissing => READER_KEYS_MISSING,
+        PassEnd::PassReaderRegistrationRequired => READER_REGISTRATION_REQUIRED,
+        PassEnd::PassReaderCannotOpen => READER_CANNOT_OPEN,
+        PassEnd::PassReaderUnavailable => READER_UNAVAILABLE,
+        PassEnd::PassReaderFailed => READER_FAILED,
+        PassEnd::PassNotHeld => WORKER_DISCONNECTED,
+        PassEnd::PassScratchLow => WORKER_SCRATCH_INSUFFICIENT,
+        _ => READ_INCOMPLETE,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn distinct_stable_optical_reasons() {
+        let mut seen = std::collections::HashSet::new();
+        for code in ALL {
+            assert!(code.starts_with("OPTICAL_") && seen.insert(*code));
+            assert!(
+                code.bytes()
+                    .all(|c| c.is_ascii_uppercase() || c == b'_' || c.is_ascii_digit())
+            );
+        }
+        assert_eq!(pass_reason(PassEnd::PassDone), None);
+        assert_eq!(pass_reason(PassEnd::PassDiscChanged), Some(DISC_CHANGED));
+        assert_eq!(pass_reason(PassEnd::PassDiscRemoved), Some(DISC_REMOVED));
+        assert_eq!(
+            pass_reason(PassEnd::PassReaderCannotOpen),
+            Some(READER_CANNOT_OPEN)
+        );
+    }
+}

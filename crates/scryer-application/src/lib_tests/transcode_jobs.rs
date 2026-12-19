@@ -1907,12 +1907,12 @@ async fn a_job_whose_worker_stays_away_goes_to_another_and_the_old_one_is_droppe
     f.link.connect(&away);
     assert_eq!(
         f.app
-            .transcode_worker_status(&away, Some((&job.id, Some(1))))
+            .transcode_worker_status(&away, &Default::default(), &[(&job.id, Some(1))], false)
             .await
             .expect("answered"),
-        TranscodeRunAnswer::Drop {
+        [TranscodeRunAnswer::Drop {
             job_id: job.id.clone()
-        }
+        }]
     );
     assert!(
         !f.app
@@ -1976,28 +1976,49 @@ async fn a_worker_that_drops_off_keeps_its_job_and_continues_it() {
     );
 
     f.link.connect(&worker);
-    let assignment = f
+    let assignments = f
         .app
         .transcode_assignment_for_worker(&worker)
         .await
-        .expect("read")
-        .expect("the worker still holds the job");
-    assert_eq!(assignment.job_id, job.id);
+        .expect("read");
+    assert_eq!(assignments.len(), 1);
+    assert_eq!(assignments[0].job_id, job.id);
+    let expected = assignments.into_iter().map(|a| (a.job_id, a.run)).collect();
+    // A pass already pushed on this connection is outside the snapshot.
+    assert!(
+        f.app
+            .transcode_worker_status(&worker, &Default::default(), &[], true)
+            .await
+            .expect("answered")
+            .is_empty()
+    );
     assert_eq!(
         f.app
-            .transcode_worker_status(&worker, Some((&job.id, Some(1))))
+            .transcode_worker_status(
+                &worker,
+                &expected,
+                &[(&job.id, Some(1)), ("stale", Some(4))],
+                false,
+            )
             .await
             .expect("answered"),
-        TranscodeRunAnswer::Continue {
-            job_id: job.id.clone(),
-            run: 1
-        }
+        [
+            TranscodeRunAnswer::Drop {
+                job_id: "stale".to_owned()
+            },
+            TranscodeRunAnswer::Continue {
+                job_id: job.id.clone(),
+                run: 1
+            },
+        ]
     );
     match f
         .app
-        .transcode_worker_status(&worker, None)
+        .transcode_worker_status(&worker, &expected, &[], true)
         .await
         .expect("answered")
+        .pop()
+        .expect("one lost run")
     {
         TranscodeRunAnswer::Start { job_id, run, .. } => {
             assert_eq!(job_id, job.id);
@@ -3874,13 +3895,13 @@ async fn a_new_run_deletes_only_the_unfinished_uploads_of_earlier_runs() {
         .transcode_job_refused_by_worker(
             &worker,
             &job.id,
-            crate::transcoding::jobs::TranscodeWorkerRefusal::HoldsAnother,
+            crate::transcoding::jobs::TranscodeWorkerRefusal::HoldsAnother(None),
         )
         .await
         .expect("handled");
     f.pass().await;
     f.app
-        .transcode_worker_status(&worker, None)
+        .transcode_worker_status(&worker, &Default::default(), &[], true)
         .await
         .expect("answered");
     f.pass().await;
@@ -3910,18 +3931,28 @@ async fn a_worker_holding_another_job_gets_none_until_it_is_idle() {
         .transcode_job_refused_by_worker(
             &worker,
             &job.id,
-            crate::transcoding::jobs::TranscodeWorkerRefusal::HoldsAnother,
+            crate::transcoding::jobs::TranscodeWorkerRefusal::HoldsAnother(Some("held".into())),
         )
         .await
         .expect("handled");
+    assert!(
+        f.app
+            .transcode_worker_still_held(
+                &worker,
+                &[("held", Some(2)), ("drive-job", Some(1))],
+                false
+            )
+            .await
+    );
     f.pass().await;
     assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
     assert_eq!(f.job(&job.id).await.worker_id, None);
 
-    f.app
-        .transcode_worker_status(&worker, None)
-        .await
-        .expect("answered");
+    assert!(
+        !f.app
+            .transcode_worker_still_held(&worker, &[("drive-job", Some(1))], true)
+            .await
+    );
     f.pass().await;
     assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
 }

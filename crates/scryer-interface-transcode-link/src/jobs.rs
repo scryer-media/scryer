@@ -71,6 +71,9 @@ const CHECK_CHUNK: usize = 1 << 20;
 /// which a restart may read again.
 const KEEP_FROM: u64 = 0;
 
+#[path = "navigation.rs"]
+mod navigation;
+
 /// What the served jobs ask of the use cases.
 #[async_trait]
 pub trait JobSink: Send + Sync {
@@ -191,6 +194,58 @@ struct Part {
     file: Arc<File>,
 }
 
+/// Read the persisted bytes once. Disc files carry a digest in addition
+/// to the transport checksum.
+fn verify_upload(check: &Part, target: Target, finish: &UploadFinish) -> Result<(), LinkError> {
+    let size = finish.size;
+    let expected = finish.crc;
+    check
+        .file
+        .set_len(size)
+        .map_err(|error| io_error("size an upload file", &error))?;
+    let mut digest = matches!(target, Target::Disc { .. }).then(blake3::Hasher::new);
+    let mut crc = Crc64::default();
+    let mut buf = vec![0u8; CHECK_CHUNK];
+    let mut at = 0u64;
+    while at < size {
+        let len = (size - at).min(CHECK_CHUNK as u64) as usize;
+        match Disk::process().read_exact_at_blocking(&check.path, &check.file, &mut buf[..len], at)
+        {
+            Ok(ReadAt::Filled) => {}
+            Ok(ReadAt::Short) => {
+                return Err(io_error(
+                    "read an upload file back",
+                    &io::ErrorKind::UnexpectedEof.into(),
+                ));
+            }
+            Err(error) => return Err(io_error("read an upload file back", &error.into())),
+        }
+        crc.update(&buf[..len]);
+        if let Some(hash) = &mut digest {
+            hash.update(&buf[..len]);
+        }
+        at += len as u64;
+    }
+    if crc.finish() != expected {
+        return Err(LinkError::new(
+            ErrorKind::UploadMismatch,
+            "the upload does not match its CRC64-NVMe",
+        ));
+    }
+    if let Some(hash) = digest
+        && Some(*hash.finalize().as_bytes()) != finish.blake3
+    {
+        return Err(LinkError::new(
+            ErrorKind::UploadMismatch,
+            "the disc file does not match its BLAKE3 digest",
+        ));
+    }
+    check
+        .file
+        .sync_all()
+        .map_err(|error| io_error("sync an upload file", &error))
+}
+
 /// A job leased to a worker.
 struct Served {
     worker: String,
@@ -212,10 +267,12 @@ struct Served {
 #[derive(Default)]
 struct Inner {
     jobs: HashMap<String, Served>,
+    navigation: HashMap<String, navigation::Navigation>,
     /// How many grants have been made.
     grants: u64,
-    /// Workers whose run is settled at their next status.
-    settle: HashSet<String>,
+    /// Runs awaiting reconciliation at each worker’s next status.
+    settle: HashMap<String, HashMap<String, u32>>,
+    watching_holds: HashSet<String>,
 }
 
 /// An upload block refused, with the bytes the target holds in order when
@@ -464,11 +521,11 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
 }
 
 /// Why a worker did not take a pushed job, as the job queue acts on it.
-pub fn worker_refusal(reason: JobRefusal) -> TranscodeWorkerRefusal {
+pub fn worker_refusal(reason: JobRefusal, held: Option<String>) -> TranscodeWorkerRefusal {
     match reason {
-        JobRefusal::WorkerHoldsAnother => TranscodeWorkerRefusal::HoldsAnother,
+        JobRefusal::WorkerHoldsAnother => TranscodeWorkerRefusal::HoldsAnother(held),
         JobRefusal::SourceSizeOutOfRange => TranscodeWorkerRefusal::SourceSizeOutOfRange,
-        JobRefusal::Unknown => TranscodeWorkerRefusal::Other,
+        JobRefusal::ResourceUnavailable | JobRefusal::Unknown => TranscodeWorkerRefusal::Other,
     }
 }
 
@@ -567,6 +624,8 @@ impl LinkJobs {
             size,
             prefetch: Vec::new(),
             slice_units: None,
+            drive: None,
+            resource: None,
         }
     }
 
@@ -596,10 +655,12 @@ impl LinkJobs {
     /// The worker was revoked or removed: every lease it held ends.
     pub fn end_worker(&self, worker_id: &str) {
         self.leases.end_worker(worker_id);
+        self.disconnect_worker_navigation(worker_id);
         let mut paths = Vec::new();
         {
             let mut inner = self.lock();
             inner.settle.remove(worker_id);
+            inner.watching_holds.remove(worker_id);
             inner.jobs.retain(|_, served| {
                 if served.worker == worker_id {
                     paths.extend(served.created.drain());
@@ -628,20 +689,21 @@ impl LinkJobs {
         &self,
         id: ConnectionId,
         worker_id: &str,
-        held: impl Future<Output = Result<Option<T>, E>>,
+        held: impl Future<Output = Result<Vec<T>, E>>,
         job_of: impl Fn(&T) -> &str,
-    ) -> Result<(Option<T>, Vec<Push>, mpsc::Receiver<Push>), E> {
+    ) -> Result<(Vec<T>, Vec<Push>, mpsc::Receiver<Push>), E> {
         let (sender, mut pushes) = mpsc::channel(CONTROL_QUEUE);
         self.registry.set_control(id, sender);
         let before = self.lock().grants;
         let held = held.await?;
-        let kept = held.as_ref().map(&job_of);
+        let kept: HashSet<_> = held.iter().map(job_of).collect();
         let ended: Vec<String> = {
             let inner = self.lock();
             self.leases
                 .jobs(worker_id)
                 .into_iter()
-                .filter(|job| Some(job.as_str()) != kept)
+                .filter(|job| !kept.contains(job.as_str()))
+                .filter(|job| !inner.navigation.contains_key(job))
                 .filter(|job| {
                     inner
                         .jobs
@@ -660,13 +722,43 @@ impl LinkJobs {
         Ok((held, pending, pushes))
     }
 
-    /// Settle the worker's run at its next status.
-    pub fn settle_later(&self, worker_id: &str) {
-        self.lock().settle.insert(worker_id.to_string());
+    /// Replace the previous connection's snapshot when the control stream opens.
+    pub fn settle_on_open(&self, worker_id: &str, runs: HashMap<String, u32>) {
+        self.lock().settle.insert(worker_id.to_owned(), runs);
     }
 
-    /// Whether the worker's run is to be settled now.
-    pub fn take_settle(&self, worker_id: &str) -> bool {
+    /// A failed push only affects its own job.
+    pub fn settle_later(&self, worker_id: &str, runs: impl IntoIterator<Item = (String, u32)>) {
+        let mut inner = self.lock();
+        let pending = inner.settle.entry(worker_id.to_owned()).or_default();
+        for (id, run) in runs {
+            let previous = pending.entry(id).or_default();
+            *previous = (*previous).max(run);
+        }
+    }
+
+    /// Retained jobs need a run decision and unleased jobs must be dropped.
+    /// A live lease outside the snapshot was granted on the new connection,
+    /// including direct passes which never appear in the durable queue.
+    pub fn filter_settlement(
+        &self,
+        worker_id: &str,
+        expected: &HashMap<String, u32>,
+        running: &mut Vec<(&str, Option<u32>)>,
+    ) {
+        let leased: HashSet<_> = self.leases.jobs(worker_id).into_iter().collect();
+        running.retain(|(id, _)| expected.contains_key(*id) || !leased.contains(*id));
+    }
+
+    pub fn watch_holds(&self, worker_id: &str) {
+        self.lock().watching_holds.insert(worker_id.to_owned());
+    }
+
+    pub fn take_hold_watch(&self, worker_id: &str) -> bool {
+        self.lock().watching_holds.remove(worker_id)
+    }
+
+    pub fn take_settle(&self, worker_id: &str) -> Option<HashMap<String, u32>> {
         self.lock().settle.remove(worker_id)
     }
 
@@ -751,7 +843,7 @@ impl LinkJobs {
                     let job = self.grant(worker_id, &job_id, &source);
                     if !self.registry.push(worker_id, &job) {
                         debug!(job_id = %job_id, worker_id, "no control stream took a transcode job's new source");
-                        self.settle_later(worker_id);
+                        self.settle_later(worker_id, [(job_id, run)]);
                         return;
                     }
                 }
@@ -768,7 +860,7 @@ impl LinkJobs {
                 };
                 if !self.registry.push(worker_id, &pass) {
                     debug!(job_id = %job_id, worker_id, "no control stream took a transcode pass");
-                    self.settle_later(worker_id);
+                    self.settle_later(worker_id, [(job_id, run)]);
                 }
             }
             TranscodeRunAnswer::Drop { job_id } => self.stop(worker_id, &job_id),
@@ -1060,6 +1152,16 @@ impl LinkJobs {
             }
             Err(error) => return Err(error.into()),
         };
+        if matches!(upload.target(), Target::Navigation { .. }) {
+            let bytes = self.navigation_bytes(worker_id, upload.job())?;
+            self.blocking(move || {
+                navigation::write_block(&bytes, offset, data, crc)?;
+                block.written();
+                Ok(())
+            })
+            .await?;
+            return Ok(());
+        }
         let part = self.part(sink, worker_id, upload).await?;
         let full = self
             .blocking(move || {
@@ -1104,6 +1206,9 @@ impl LinkJobs {
         finish: UploadFinish,
     ) -> Result<u64, LinkError> {
         let target = upload.target();
+        if matches!(target, Target::Navigation { .. }) {
+            return self.finish_navigation(worker_id, upload, finish).await;
+        }
         let sealed = match self.leases.seal(upload, &finish) {
             Ok(sealed) => sealed,
             Err(error) if error.kind() == ErrorKind::UploadCommitted => {
@@ -1125,46 +1230,8 @@ impl LinkJobs {
         let size = finish.size;
         let expected = finish.crc;
         let check = part.clone();
-        self.blocking(move || {
-            check
-                .file
-                .set_len(size)
-                .map_err(|error| io_error("size an upload file", &error))?;
-            let mut crc = Crc64::default();
-            let mut buf = vec![0u8; CHECK_CHUNK];
-            let mut at = 0u64;
-            while at < size {
-                let len = (size - at).min(CHECK_CHUNK as u64) as usize;
-                match Disk::process().read_exact_at_blocking(
-                    &check.path,
-                    &check.file,
-                    &mut buf[..len],
-                    at,
-                ) {
-                    Ok(ReadAt::Filled) => {}
-                    Ok(ReadAt::Short) => {
-                        return Err(io_error(
-                            "read an upload file back",
-                            &io::ErrorKind::UnexpectedEof.into(),
-                        ));
-                    }
-                    Err(error) => return Err(io_error("read an upload file back", &error.into())),
-                }
-                crc.update(&buf[..len]);
-                at += len as u64;
-            }
-            if crc.finish() != expected {
-                return Err(LinkError::new(
-                    ErrorKind::UploadMismatch,
-                    "the upload does not match its CRC64-NVMe",
-                ));
-            }
-            check
-                .file
-                .sync_all()
-                .map_err(|error| io_error("sync an upload file", &error))
-        })
-        .await?;
+        self.blocking(move || verify_upload(&check, target, &finish))
+            .await?;
         let half = CompareHalf::of_target(target);
         let piece_path = part
             .path
@@ -1272,6 +1339,9 @@ impl LinkJobs {
     ) -> Result<(), LinkError> {
         if !self.leases.current(pass) {
             return Err(unknown());
+        }
+        if self.navigation_report(worker_id, pass.job(), report.end) {
+            return Ok(());
         }
         let answer = sink
             .pass_ended(worker_id, pass.job(), pass.run(), pass_end(report))

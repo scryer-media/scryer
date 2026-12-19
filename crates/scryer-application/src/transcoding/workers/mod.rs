@@ -361,6 +361,24 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         HashMap::new()
     }
 
+    /// Latest optical report from each worker with an open control stream.
+    fn optical_workers(&self) -> Vec<crate::optical::inventory::OpticalWorker> {
+        Vec::new()
+    }
+
+    /// Request a bounded navigation frame on this connection only.
+    /// A lost connection ends the request, even if the worker reconnects.
+    async fn optical_navigation(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+    ) -> Result<Vec<u8>, &'static str> {
+        let _ = (worker_id, job_id, drive_id, generation);
+        Err(crate::optical::refusal::WORKER_DISCONNECTED)
+    }
+
     /// Tell the worker, if it is connected, that a parked job was released.
     /// Returns whether a connection took the message; a worker that is not
     /// connected is told when it next connects.

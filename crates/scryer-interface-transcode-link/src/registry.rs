@@ -33,6 +33,7 @@ pub struct Known {
 }
 
 struct Connection {
+    opened: u64,
     worker_id: String,
     name: String,
     closer: Closer,
@@ -43,6 +44,7 @@ struct Connection {
     /// Whether its last check-in said it runs trials; `None` before its
     /// first check-in.
     trials: Option<bool>,
+    optical: Option<scryer_application::optical::inventory::OpticalWorker>,
 }
 
 /// A trial pushed down a connection, waiting for its end.
@@ -72,10 +74,35 @@ struct Inner {
     /// whose handshake was under way when that happened is closed as it
     /// opens.
     ended: HashSet<String>,
+    opened: u64,
     connections: HashMap<ConnectionId, Connection>,
     written: HashMap<String, Written>,
     /// Trials waiting for their end, by trial id.
     trials: HashMap<String, TrialWaiter>,
+}
+
+pub(crate) struct OpticalControl<'a> {
+    pub id: ConnectionId,
+    pub worker: &'a scryer_application::optical::inventory::OpticalWorker,
+    pub control: &'a mpsc::Sender<Push>,
+    opened: u64,
+}
+
+impl Inner {
+    fn optical_controls(&self) -> impl Iterator<Item = OpticalControl<'_>> {
+        self.connections.iter().filter_map(|(&id, conn)| {
+            let control = conn.control.as_ref()?;
+            if control.is_closed() || self.ended.contains(&conn.worker_id) {
+                return None;
+            }
+            Some(OpticalControl {
+                id,
+                worker: conn.optical.as_ref()?,
+                control,
+                opened: conn.opened,
+            })
+        })
+    }
 }
 
 #[derive(Default)]
@@ -119,9 +146,12 @@ impl Registry {
             closer.close();
             return None;
         };
+        inner.opened += 1;
+        let opened = inner.opened;
         inner.connections.insert(
             id,
             Connection {
+                opened,
                 worker_id: known.worker_id.clone(),
                 name: known.name.clone(),
                 closer,
@@ -129,6 +159,7 @@ impl Registry {
                 status: None,
                 control: None,
                 trials: None,
+                optical: None,
             },
         );
         Some(known)
@@ -262,6 +293,55 @@ impl Registry {
             }
         }
         taken
+    }
+
+    /// Labels and insertion generations only live with their source connection.
+    pub fn note_optical(
+        &self,
+        id: ConnectionId,
+        off: bool,
+        optical: Option<scryer_transcode_link::checkin::Optical>,
+    ) {
+        if let Some(conn) = self.lock().connections.get_mut(&id) {
+            conn.optical = Some(scryer_application::optical::inventory::OpticalWorker {
+                worker_id: conn.worker_id.clone(),
+                name: conn.name.clone(),
+                off,
+                optical,
+            });
+        }
+    }
+
+    pub fn optical_workers(&self) -> Vec<scryer_application::optical::inventory::OpticalWorker> {
+        let inner = self.lock();
+        let mut latest = HashMap::new();
+        for conn in inner.optical_controls() {
+            let slot = latest
+                .entry(&conn.worker.worker_id)
+                .or_insert((conn.opened, conn.worker));
+            if conn.opened > slot.0 {
+                *slot = (conn.opened, conn.worker);
+            }
+        }
+        latest
+            .into_values()
+            .map(|(_, worker)| worker.clone())
+            .collect()
+    }
+
+    /// Submit only on the connection whose inventory we expose. Pin it
+    /// through dispatch so close and check-in cannot race the grant.
+    pub(crate) fn with_optical_control<T>(
+        &self,
+        worker: &str,
+        submit: impl FnOnce(OpticalControl<'_>) -> T,
+    ) -> Option<T> {
+        let inner = self.lock();
+        let conn = inner
+            .optical_controls()
+            .filter(|conn| conn.worker.worker_id == worker)
+            .max_by_key(|conn| conn.opened)?;
+        Some(submit(conn))
     }
 
     /// How many workers hold a live connection.
@@ -564,6 +644,32 @@ mod tests {
             );
             assert_eq!(registry.close(2), Some((worker.to_string(), later)));
         }
+    }
+
+    #[test]
+    fn optical_inventory_tracks_only_live_control_streams() {
+        let registry = Registry::default();
+        registry.remember("fp-a", known("worker-a"));
+        registry
+            .open(1, "fp-a", Closer::default(), Utc::now())
+            .unwrap();
+        registry.note_optical(1, true, None);
+        assert!(registry.optical_workers().is_empty());
+        let (send, _receive) = mpsc::channel(1);
+        registry.set_control(1, send);
+        assert!(registry.optical_workers()[0].off);
+        registry.note_optical(
+            1,
+            false,
+            Some(scryer_transcode_link::checkin::Optical {
+                contract: 1,
+                readers: vec![],
+                drives: vec![],
+            }),
+        );
+        assert!(registry.optical_workers()[0].optical.is_some());
+        registry.close(1);
+        assert!(registry.optical_workers().is_empty());
     }
 
     #[test]

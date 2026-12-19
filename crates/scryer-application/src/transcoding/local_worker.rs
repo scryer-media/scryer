@@ -170,6 +170,8 @@ pub(crate) struct LocalWorkerWanted {
     /// Scryer's transcode scratch; the worker gets
     /// [`local_worker_scratch`] inside it.
     pub scratch: PathBuf,
+    /// None disables discovery. An empty allowlist discovers all drives.
+    pub optical_drives: Option<Vec<String>>,
 }
 
 /// Reason codes for how the local worker last ended.
@@ -400,9 +402,27 @@ pub(crate) fn local_worker_seat(threads: ExecutorThreads) -> StartedWorkerSeat {
 
 /// What starting the local worker depends on; a change starts it again.
 fn launch_key(wanted: &LocalWorkerWanted) -> String {
-    [&wanted.executable, &wanted.ffmpeg, &wanted.scratch]
+    let mut key = [&wanted.executable, &wanted.ffmpeg, &wanted.scratch]
         .map(|path| path.to_string_lossy())
-        .join("\n")
+        .join("\n");
+    if let Some(drives) = &wanted.optical_drives {
+        key.push_str("\n--optical");
+        for device in drives {
+            key.push('\n');
+            key.push_str(device);
+        }
+    }
+    key
+}
+
+fn append_optical_args(args: &mut Vec<OsString>, wanted: &LocalWorkerWanted) {
+    if let Some(drives) = &wanted.optical_drives {
+        args.push("--optical".into());
+        for device in drives {
+            args.push("--optical-drive".into());
+            args.push(device.into());
+        }
+    }
 }
 
 impl AppUseCase {
@@ -424,7 +444,23 @@ impl AppUseCase {
         if !self.local_ffmpeg_enabled().await? {
             return Ok(None);
         }
+        use crate::optical::settings::{LOCAL_WORKER_DRIVES, LOCAL_WORKER_ENABLED};
+        let optical_drives = if self.optical_enabled().await?
+            && self
+                .read_setting_bool_value(LOCAL_WORKER_ENABLED, None)
+                .await?
+                .unwrap_or(false)
+        {
+            Some(
+                self.read_setting_json_value(LOCAL_WORKER_DRIVES, None)
+                    .await?
+                    .unwrap_or_default(),
+            )
+        } else {
+            None
+        };
         Ok(Some(LocalWorkerWanted {
+            optical_drives,
             executable,
             ffmpeg,
             scratch,
@@ -602,7 +638,8 @@ impl LocalWorkerRunner {
                 ))
             })?;
         let floor = app.services.config.transcode_scratch_floor;
-        let args = worker_args(&core, &scratch, &wanted.ffmpeg, floor);
+        let mut args = worker_args(&core, &scratch, &wanted.ffmpeg, floor);
+        append_optical_args(&mut args, &wanted);
         let worker = spawn_worker(&wanted.executable, &args).map_err(|error| {
             crate::AppError::Repository(format!(
                 "could not start the local transcode worker: {error}"
@@ -751,6 +788,37 @@ mod tests {
         assert_eq!(
             LocalWorkerExit::of(ExitStatus::from_raw(9)),
             LocalWorkerExit::Killed
+        );
+    }
+
+    #[test]
+    fn optical_launch_changes_only_for_enabled_discovery_and_its_device_list() {
+        let mut wanted = LocalWorkerWanted {
+            executable: "worker".into(),
+            scratch: "scratch".into(),
+            ffmpeg: "ffmpeg".into(),
+            optical_drives: None,
+        };
+        let mut args = Vec::new();
+        append_optical_args(&mut args, &wanted);
+        assert!(args.is_empty());
+        let off = launch_key(&wanted);
+        wanted.optical_drives = Some(Vec::new());
+        let all = launch_key(&wanted);
+        assert_ne!(off, all);
+        wanted.optical_drives = Some(vec!["/dev/sr0".into(), "/dev/sr2".into()]);
+        assert_ne!(all, launch_key(&wanted));
+        append_optical_args(&mut args, &wanted);
+        assert_eq!(
+            args,
+            [
+                "--optical",
+                "--optical-drive",
+                "/dev/sr0",
+                "--optical-drive",
+                "/dev/sr2"
+            ]
+            .map(OsString::from)
         );
     }
 

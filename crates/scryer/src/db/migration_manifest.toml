@@ -4900,3 +4900,20 @@ kind = "sql"
 file = "postgres/migrations/0391_oidc_sign_in.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 392
+description = "optical disc inspections"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0392_optical_imports.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0392_optical_imports.sql"
+engine = "postgres"
+scope = "all"

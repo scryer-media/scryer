@@ -34,7 +34,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
     command::PassSpec {
         kind: command::PassKind::Transcode,
         threads: pass.threads,
-        source: command::Source {
+        source: Some(command::Source {
             format: source_format(pass.source_format),
             seek_cs: pass.resume.map_or(0, |resume| resume.seek_cs),
             // An MPEG-TS source can bury a stream's first packet deep in
@@ -44,7 +44,7 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                 duration_us: MPEGTS_PROBE_US,
                 bytes: MPEGTS_PROBE_BYTES,
             }),
-        },
+        }),
         video: pass.video.as_ref().map(|video| match &video.expert {
             Some(arguments) => expert_video(pass, video.encoder, video.stream, arguments),
             None => command::VideoEncode {
@@ -209,6 +209,9 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
         covers: pass.covers,
         audio_arguments: pass.audio_arguments.clone(),
         length_us: pass.length_us,
+        disc_read: None,
+        stills: None,
+        preview_clip: None,
         compare: None,
     }
 }
@@ -256,20 +259,23 @@ fn remux_spec(tracks: &[RemuxTrack], threads: Option<u16>) -> command::PassSpec 
     command::PassSpec {
         kind: command::PassKind::Remux,
         threads,
-        source: command::Source {
+        source: Some(command::Source {
             format: command::SourceFormat::Mpegts,
             seek_cs: 0,
             probe: Some(command::Probe {
                 duration_us: MPEGTS_PROBE_US,
                 bytes: MPEGTS_PROBE_BYTES,
             }),
-        },
+        }),
         video: None,
         tracks: tracks.iter().map(|track| remux_track(*track)).collect(),
         attachments: false,
         covers: false,
         audio_arguments: Vec::new(),
         length_us: None,
+        disc_read: None,
+        stills: None,
+        preview_clip: None,
         compare: None,
     }
 }
@@ -518,7 +524,7 @@ pub(crate) mod tests {
     fn a_planned_pass_becomes_a_spec_the_worker_accepts() {
         let spec = pass_spec(&pass(PlannedEncoder::SvtAv1));
         spec.validate().expect("the spec is valid");
-        assert_eq!(spec.source.format, command::SourceFormat::Mov);
+        assert_eq!(spec.source.unwrap().format, command::SourceFormat::Mov);
         let video = spec.video.as_ref().expect("an encoded video");
         assert_eq!(video.encoder, command::VideoEncoder::SvtAv1);
         assert_eq!(video.decode, command::Decode::Software);
@@ -703,7 +709,7 @@ pub(crate) mod tests {
     fn a_full_pass_names_ids_probe_subtitle_and_an_untitled_added_track() {
         let spec = pass_spec(&full_pass());
         spec.validate().expect("the spec is valid");
-        assert!(spec.source.probe.is_some());
+        assert!(spec.source.unwrap().probe.is_some());
         assert_eq!(
             spec.video.as_ref().and_then(|video| video.stream_id),
             Some(256)
@@ -774,7 +780,7 @@ pub(crate) mod tests {
         let spec = pass_spec(&pass);
         spec.validate().expect("the remux spec is valid");
         assert_eq!(spec.kind, command::PassKind::Remux);
-        assert_eq!(spec.source.format, command::SourceFormat::Mpegts);
+        assert_eq!(spec.source.unwrap().format, command::SourceFormat::Mpegts);
         assert!(spec.video.is_none());
         assert_eq!(
             spec.tracks[1],

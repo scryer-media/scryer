@@ -294,8 +294,8 @@ impl AppUseCase {
                 let mut state = queue.state.lock().await;
                 self.load_transcode_queue(&mut state).await?;
                 let Some(job) = state
-                    .job_of_worker(worker_id)
-                    .filter(|job| job.id == job_id && job.run == run)
+                    .running_job(worker_id, job_id)
+                    .filter(|job| job.run == run)
                     .cloned()
                 else {
                     return Ok(TranscodeRunAnswer::Drop {
@@ -310,8 +310,8 @@ impl AppUseCase {
             let mut state = queue.state.lock().await;
             self.load_transcode_queue(&mut state).await?;
             let Some(job) = state
-                .job_of_worker(worker_id)
-                .filter(|job| job.id == job_id && job.run == run)
+                .running_job(worker_id, job_id)
+                .filter(|job| job.run == run)
                 .cloned()
             else {
                 return Ok(TranscodeRunAnswer::Drop {

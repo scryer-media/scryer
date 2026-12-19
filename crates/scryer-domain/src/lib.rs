@@ -8,6 +8,8 @@ pub mod download_identity;
 pub mod import_space;
 pub mod lists;
 pub mod newznab_categories;
+mod optical;
+pub use optical::*;
 pub mod publish_time;
 pub mod title_naming;
 pub mod title_normalization;

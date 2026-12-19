@@ -240,6 +240,22 @@ impl TranscodeWorkerConnections for TranscodeLink {
         self.registry.live()
     }
 
+    fn optical_workers(&self) -> Vec<scryer_application::optical::inventory::OpticalWorker> {
+        self.registry.optical_workers()
+    }
+
+    async fn optical_navigation(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        drive_id: &str,
+        generation: u64,
+    ) -> Result<Vec<u8>, &'static str> {
+        self.jobs
+            .optical_navigation(worker_id, job_id, drive_id, generation)
+            .await
+    }
+
     fn release_parked(&self, worker_id: &str, job_id: &str) -> bool {
         // The next beat reconciles the worker's list again, so a worker that
         // missed this push is told once more while it still lists the job.

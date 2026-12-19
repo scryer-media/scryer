@@ -10363,6 +10363,38 @@ pub struct ImportStatusUpdate {
 
 #[async_trait]
 pub trait ImportRepository: Send + Sync {
+    /// Claim this worker's drive for navigation, without starting an import.
+    /// False when another active job owns the drive.
+    async fn create_optical_import(&self, _row: &scryer_domain::OpticalImport) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    async fn optical_import(&self, _id: &str) -> AppResult<Option<scryer_domain::OpticalImport>> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// An advisory check. The unique drive claim still decides concurrent requests.
+    async fn optical_drive_busy(&self, _worker_id: &str, _drive_id: &str) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
+    /// Apply the navigation result only while this inspection still owns
+    /// the drive. A late result cannot reopen it or overwrite a later phase.
+    async fn finish_optical_navigation(
+        &self,
+        _row: &scryer_domain::OpticalImport,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "optical inspections are unavailable".into(),
+        ))
+    }
+
     async fn set_archive_processing_pending(
         &self,
         _import_id: &str,

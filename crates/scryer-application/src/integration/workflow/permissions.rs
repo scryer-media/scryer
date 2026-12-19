@@ -18,7 +18,7 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
-    async fn require_any_library_permission(
+    pub(crate) async fn require_any_library_permission(
         &self,
         actor: &User,
         permission: scryer_domain::LibraryPermission,

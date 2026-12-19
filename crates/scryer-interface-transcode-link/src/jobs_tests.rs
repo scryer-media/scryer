@@ -171,10 +171,14 @@ impl Fixture {
     }
 
     fn upload_lease(&self, target: Target) -> UploadLease {
+        self.job_upload_lease(JOB, target)
+    }
+
+    fn job_upload_lease(&self, job: &str, target: Target) -> UploadLease {
         match self.jobs.leases().authorize(
             WORKER,
             Route::UploadFinish {
-                job: JOB.to_string(),
+                job: job.to_owned(),
                 target,
             },
         ) {
@@ -224,6 +228,9 @@ impl Fixture {
 
 fn report(end: PassEnd) -> PassReport {
     PassReport {
+        reader: None,
+        tried: Vec::new(),
+        unreadable: Vec::new(),
         end,
         detail: "synthetic detail".to_string(),
         exit_code: Some(0),
@@ -240,6 +247,9 @@ fn report(end: PassEnd) -> PassReport {
         fault: None,
     }
 }
+
+#[path = "navigation_tests.rs"]
+mod navigation_tests;
 
 fn copy_pass() -> TranscodePass {
     TranscodePass {
@@ -390,6 +400,7 @@ async fn an_upload_is_checked_renamed_into_a_piece_and_recorded() {
     let target = Target::Video { run: 1, index: 0 };
     let upload = fixture.upload(target, &output, 1000).await;
     let finish = UploadFinish {
+        blake3: None,
         size: output.len() as u64,
         crc: crc64(&output),
     };
@@ -443,6 +454,7 @@ async fn an_empty_side_stream_finishes_as_an_empty_piece() {
             WORKER,
             &upload,
             UploadFinish {
+                blake3: None,
                 size: 0,
                 crc: crc64(&[]),
             },
@@ -575,6 +587,7 @@ async fn a_bad_finish_is_refused_and_ending_the_job_deletes_only_its_upload_file
             WORKER,
             &upload,
             UploadFinish {
+                blake3: None,
                 size: output.len() as u64,
                 crc: crc64(&output) ^ 1,
             },
@@ -617,6 +630,7 @@ async fn a_piece_the_job_no_longer_wants_is_deleted_and_refused() {
             WORKER,
             &upload,
             UploadFinish {
+                blake3: None,
                 size: 50,
                 crc: crc64(&output),
             },
@@ -737,14 +751,27 @@ async fn starting_a_job_pushes_the_job_then_its_pass() {
 /// The queue gives a job while a worker's control stream reads what the
 /// worker holds: the job's lease stands and its pushes wait on the new
 /// stream, while a lease from before the read that the worker no longer
-/// keeps ends and the one it keeps stays.
+/// keeps ends and both retained partial uploads resume.
 #[tokio::test]
 async fn a_job_given_while_a_control_stream_opens_is_kept_and_sent() {
     let fixture = Fixture::new("opening", 4096);
     let stale = "job-stale";
     let kept = "job-kept";
+    let second = "job-second";
     fixture.jobs.grant(WORKER, stale, &fixture.file_source());
-    fixture.jobs.grant(WORKER, kept, &fixture.file_source());
+    for id in [kept, second] {
+        fixture.jobs.grant(WORKER, id, &fixture.file_source());
+        assert!(fixture.jobs.leases().allow_run(WORKER, id, 1));
+        let lease = fixture.job_upload_lease(id, Target::Video { run: 1, index: 0 });
+        let data = Bytes::copy_from_slice(id.as_bytes());
+        let crc = crc64(&data);
+        fixture
+            .jobs
+            .upload_block(&fixture.sink, WORKER, &lease, 0, data, Some(crc))
+            .await
+            .map_err(|e| e.error)
+            .unwrap();
+    }
     let start = TranscodeStart {
         job_id: JOB.to_string(),
         run: 1,
@@ -761,17 +788,53 @@ async fn a_job_given_while_a_control_stream_opens_is_kept_and_sent() {
                 // The dispatch lands after pushes are taken and before the
                 // worker's job is answered.
                 assert!(fixture.jobs.start(WORKER, &start));
-                Ok::<_, ()>(Some(kept.to_string()))
+                Ok::<_, ()>(vec![kept.to_string(), second.to_string()])
             },
             |job| job.as_str(),
         )
         .await
         .unwrap();
-    assert_eq!(held.as_deref(), Some(kept));
+    assert_eq!(held, [kept, second]);
 
     let mut leased = fixture.jobs.leased_jobs(WORKER);
     leased.sort();
-    assert_eq!(leased, vec![JOB.to_string(), kept.to_string()]);
+    assert_eq!(leased, [JOB, kept, second]);
+    let expected = held.into_iter().map(|id| (id, 1)).collect();
+    let mut status = vec![
+        (JOB, None),
+        (kept, Some(1)),
+        (second, None),
+        (stale, Some(2)),
+    ];
+    fixture
+        .jobs
+        .filter_settlement(WORKER, &expected, &mut status);
+    assert_eq!(status, [(kept, Some(1)), (second, None), (stale, Some(2))]);
+    for id in [kept, second] {
+        fixture.jobs.grant(WORKER, id, &fixture.file_source());
+        assert!(fixture.jobs.leases().allow_run(WORKER, id, 1));
+        let lease = fixture.job_upload_lease(id, Target::Video { run: 1, index: 0 });
+        let data = Bytes::from_static(b"-tail");
+        let crc = crc64(&data);
+        fixture
+            .jobs
+            .upload_block(
+                &fixture.sink,
+                WORKER,
+                &lease,
+                id.len() as u64,
+                data,
+                Some(crc),
+            )
+            .await
+            .map_err(|e| e.error)
+            .unwrap();
+        let part = fixture.folder.0.join("scratch").join(id).join("r1-v0.part");
+        assert_eq!(
+            tokio::fs::read(part).await.unwrap(),
+            format!("{id}-tail").as_bytes()
+        );
+    }
     // The job and its pass wait, in order, to be sent after the opening.
     assert_eq!(pending.len(), 2, "{pending:?}");
     assert!(matches!(&pending[0], Push::Job { job, .. } if job == JOB));
