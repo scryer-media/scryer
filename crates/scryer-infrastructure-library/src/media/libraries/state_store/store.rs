@@ -2384,6 +2384,18 @@ impl HousekeepingRepository for HousekeepingStore {
             vec![cutoff.clone()],
         )
         .await?;
+        // A disc import's titles have no key their import's removal
+        // cascades through; they go first, with the same boundary.
+        let titles = execute_housekeeping_delete_batched(
+            &self.datastore,
+            "delete_terminal_disc_import_titles_older_than",
+            "disc_import_titles",
+            "import_id",
+            "import_id IN (SELECT id FROM imports
+                WHERE status IN ('completed', 'failed', 'skipped') AND updated_at < {})",
+            vec![cutoff.clone()],
+        )
+        .await?;
         let imports = execute_housekeeping_delete_batched(
             &self.datastore,
             "delete_terminal_imports_older_than",
@@ -2394,6 +2406,10 @@ impl HousekeepingRepository for HousekeepingStore {
             vec![cutoff],
         )
         .await?;
+        tracing::debug!(
+            titles,
+            "removed the disc titles of terminal imports past retention"
+        );
         Ok(imports.saturating_add(inspections))
     }
 

@@ -2021,6 +2021,65 @@ async fn housekeeping_retention_keeps_blocklist_rows_and_still_prunes_history() 
     let _ = std::fs::remove_file(db);
 }
 
+/// A disc import's titles go with their import when it passes retention,
+/// and an import still kept keeps its titles.
+#[tokio::test]
+async fn housekeeping_prunes_disc_titles_with_their_import() {
+    let (services, db) = temp_services("scryer_housekeeping_disc_titles").await;
+    let ancient = (Utc::now() - chrono::Duration::days(3_650)).to_rfc3339();
+    let recent = Utc::now().to_rfc3339();
+    for (id, status, at) in [
+        ("import-old-done", "completed", &ancient),
+        ("import-old-open", "running", &ancient),
+        ("import-new-done", "completed", &recent),
+    ] {
+        sqlx::query(
+            "INSERT INTO imports (
+                id, source_system, source_ref, import_type, status, payload_json,
+                created_at, updated_at
+             ) VALUES (?, 'optical', ?, 'optical_disc', ?, '{}', ?, ?)",
+        )
+        .bind(id)
+        .bind(format!("ref-{id}"))
+        .bind(status)
+        .bind(at)
+        .bind(at)
+        .execute(services.pool())
+        .await
+        .expect("seed import");
+        for title in ["00800.mpls", "00801.mpls"] {
+            sqlx::query(
+                "INSERT INTO disc_import_titles
+                     (import_id, disc_title_id, state, created_at, updated_at)
+                 VALUES (?, ?, 'placed', ?, ?)",
+            )
+            .bind(id)
+            .bind(title)
+            .bind(at)
+            .bind(at)
+            .execute(services.pool())
+            .await
+            .expect("seed disc title");
+        }
+    }
+    housekeeping_store(&services)
+        .delete_terminal_imports_older_than(1)
+        .await
+        .expect("import prune");
+    let kept: Vec<String> =
+        sqlx::query_scalar("SELECT DISTINCT import_id FROM disc_import_titles ORDER BY import_id")
+            .fetch_all(services.pool())
+            .await
+            .expect("list disc titles");
+    assert_eq!(kept, ["import-new-done", "import-old-open"]);
+    let imports: Vec<String> = sqlx::query_scalar("SELECT id FROM imports ORDER BY id")
+        .fetch_all(services.pool())
+        .await
+        .expect("list imports");
+    assert_eq!(imports, ["import-new-done", "import-old-open"]);
+    let _ = std::fs::remove_file(db);
+}
+
 /// A report on a series movie's file waits for a new file of that series
 /// movie. A file added for anything else in the series does not read as its
 /// replacement.
