@@ -29,6 +29,13 @@ pub const READER_REGISTRATION_REQUIRED: &str = "OPTICAL_READER_REGISTRATION_REQU
 pub const READER_CANNOT_OPEN: &str = "OPTICAL_READER_CANNOT_OPEN";
 /// The reader ended with a failure.
 pub const READER_FAILED: &str = "OPTICAL_READER_FAILED";
+/// The drive could not read part of the disc: a scratch, dirt or a drive
+/// fault. Another reader is not tried; the read may be started again,
+/// after cleaning the disc.
+pub const DRIVE_READ_ERROR: &str = "OPTICAL_DRIVE_READ_ERROR";
+/// The reader found that what it read does not match the disc's own
+/// hashes. The read may be started again.
+pub const READ_HASH_MISMATCH: &str = "OPTICAL_READ_HASH_MISMATCH";
 /// The worker lacks scratch space for this disc.
 pub const WORKER_SCRATCH_INSUFFICIENT: &str = "OPTICAL_WORKER_SCRATCH_INSUFFICIENT";
 /// The core lacks scratch space for this import.
@@ -141,6 +148,8 @@ pub const ALL: &[&str] = &[
     TITLE_NOT_RETRYABLE,
     NO_TRANSCODE_POLICY,
     READER_UNSUITED,
+    DRIVE_READ_ERROR,
+    READ_HASH_MISMATCH,
 ];
 
 /// A successful pass has no refusal. A transport failure alone does not
@@ -157,6 +166,8 @@ pub fn pass_reason(end: PassEnd) -> Option<&'static str> {
         PassEnd::PassReaderCannotOpen => READER_CANNOT_OPEN,
         PassEnd::PassReaderUnavailable => READER_UNAVAILABLE,
         PassEnd::PassReaderFailed => READER_FAILED,
+        PassEnd::PassReaderReadError => DRIVE_READ_ERROR,
+        PassEnd::PassReaderHashMismatch => READ_HASH_MISMATCH,
         PassEnd::PassNotHeld => WORKER_DISCONNECTED,
         PassEnd::PassScratchLow => WORKER_SCRATCH_INSUFFICIENT,
         _ => READ_INCOMPLETE,
@@ -183,6 +194,14 @@ mod tests {
         assert_eq!(
             pass_reason(PassEnd::PassReaderCannotOpen),
             Some(READER_CANNOT_OPEN)
+        );
+        assert_eq!(
+            pass_reason(PassEnd::PassReaderReadError),
+            Some(DRIVE_READ_ERROR)
+        );
+        assert_eq!(
+            pass_reason(PassEnd::PassReaderHashMismatch),
+            Some(READ_HASH_MISMATCH)
         );
     }
 }

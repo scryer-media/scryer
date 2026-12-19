@@ -7992,13 +7992,10 @@ async fn a_caller_that_goes_away_keeps_the_worker_held_until_the_trial_ends() {
     assert_eq!(f.link.started_on(&job.id).len(), 1);
 }
 
-/// A disc read whose worker is lost is started again by Scryer at most
-/// twice, each time as a new run on the same drive; when the worker is lost
-/// a third time the read ends with the worker's loss.
-#[tokio::test]
-async fn a_lost_disc_read_starts_again_at_most_twice() {
+/// A connected worker with one ready drive, and a disc read queued on it
+/// as `read-job` for the optical import `optical-1`. Returns the worker.
+async fn queue_disc_read(f: &Fixture) -> String {
     use scryer_transcode_link::checkin::{Drive, DriveState, OPTICAL_CONTRACT, Optical};
-    let f = fixture();
     let worker = f.worker("Drive", software_worker()).await;
     f.link
         .optical
@@ -8071,16 +8068,30 @@ async fn a_lost_disc_read_starts_again_at_most_twice() {
         placement_settle: false,
     };
     f.app.queue_optical_read_job(job).await.expect("queued");
-    let runs = || {
-        f.link
-            .optical_started
-            .lock()
-            .unwrap()
-            .iter()
-            .filter(|(on, start)| on == &worker && start.job_id == "read-job")
-            .map(|(_, start)| (start.run, start.generation))
-            .collect::<Vec<_>>()
-    };
+    worker
+}
+
+/// The optical read runs the link gave `worker` for `read-job`, each with
+/// the drive's generation.
+fn disc_read_runs(f: &Fixture, worker: &str) -> Vec<(u32, u64)> {
+    f.link
+        .optical_started
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(on, start)| on == worker && start.job_id == "read-job")
+        .map(|(_, start)| (start.run, start.generation))
+        .collect()
+}
+
+/// A disc read whose worker is lost is started again by Scryer at most
+/// twice, each time as a new run on the same drive; when the worker is lost
+/// a third time the read ends with the worker's loss.
+#[tokio::test]
+async fn a_lost_disc_read_starts_again_at_most_twice() {
+    let f = fixture();
+    let worker = queue_disc_read(&f).await;
+    let runs = || disc_read_runs(&f, &worker);
     let queue = f.app.transcode_queue();
     queue.set_worker_away_limit(Duration::ZERO);
 
@@ -8111,4 +8122,69 @@ async fn a_lost_disc_read_starts_again_at_most_twice() {
         Some(crate::optical::refusal::WORKER_DISCONNECTED)
     );
     assert_eq!(runs().len(), 3, "no fourth run");
+}
+
+/// A drive read error and a hash mismatch end the read at once with their
+/// own reason, as the import's attention, and Scryer starts no new run of
+/// its own: the operator may start the read again.
+#[tokio::test]
+async fn a_drive_read_error_or_hash_mismatch_ends_the_read_for_the_operator_to_retry() {
+    use crate::optical::refusal;
+    for (code, reason) in [
+        ("PASS_READER_READ_ERROR", refusal::DRIVE_READ_ERROR),
+        ("PASS_READER_HASH_MISMATCH", refusal::READ_HASH_MISMATCH),
+    ] {
+        let mut f = fixture();
+        let imports = Arc::new(TrackingImportRepo::default());
+        f.app = f
+            .app
+            .with_test_overrides(|services| services.with_imports(imports.clone()));
+        let worker = queue_disc_read(&f).await;
+        f.pass().await;
+        assert_eq!(disc_read_runs(&f, &worker), [(1, 4)]);
+        let answer = f
+            .app
+            .optical_read_pass_ended(
+                &worker,
+                "read-job",
+                1,
+                pass_end(TranscodePassOutcome::Failed, code),
+                Some(reason),
+            )
+            .await
+            .expect("answered");
+        assert!(matches!(answer, TranscodeRunAnswer::Drop { .. }), "{code}");
+        let ended = f.job("read-job").await;
+        assert_eq!(
+            (ended.state, ended.reason.as_deref()),
+            (TranscodeJobState::Failed, Some(reason)),
+            "{code}"
+        );
+        f.pass().await;
+        assert_eq!(disc_read_runs(&f, &worker).len(), 1, "{code}: no run of Scryer's own");
+        let last = imports
+            .optical_reads
+            .lock()
+            .await
+            .last()
+            .cloned()
+            .expect("the import heard of the end");
+        assert_eq!(
+            (
+                last.id.as_str(),
+                last.state,
+                last.read_phase,
+                last.attention_code.as_deref(),
+                last.release_reservation
+            ),
+            (
+                "optical-1",
+                scryer_domain::OpticalImportState::Open,
+                scryer_domain::OpticalReadPhase::Failed,
+                Some(reason),
+                true
+            ),
+            "{code}: a failed read the operator may start again"
+        );
+    }
 }

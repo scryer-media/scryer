@@ -1685,6 +1685,8 @@ pub(super) struct TrackingImportRepo {
     pub(super) optical_key_files: Arc<Mutex<Vec<scryer_domain::OpticalKeyFile>>>,
     /// The titles of disc imports, as the store keeps them.
     pub(super) disc_titles: Arc<Mutex<Vec<scryer_domain::DiscImportTitle>>>,
+    /// Every change of an optical import's read, as written.
+    pub(super) optical_reads: Arc<Mutex<Vec<scryer_domain::OpticalReadChange>>>,
 }
 
 fn tracking_payload_has_hold(record: &ImportRecord) -> bool {
@@ -2422,6 +2424,14 @@ impl ImportRepository for TrackingImportRepo {
             .collect();
         titles.sort_by(|a, b| a.disc_title_id.cmp(&b.disc_title_id));
         Ok(titles)
+    }
+
+    async fn change_optical_read(
+        &self,
+        change: &scryer_domain::OpticalReadChange,
+    ) -> AppResult<bool> {
+        self.optical_reads.lock().await.push(change.clone());
+        Ok(true)
     }
 
     async fn insert_disc_import_title(
