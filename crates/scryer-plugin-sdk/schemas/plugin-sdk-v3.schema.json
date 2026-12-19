@@ -10090,7 +10090,7 @@
           "type": "string"
         },
         "changes": {
-          "description": "How many replacements were made.",
+          "description": "How many changes were made, counted the plugin's own way (changed\ncues or single replacements). Zero means the content is unchanged.",
           "type": "integer",
           "format": "uint64",
           "minimum": 0,
