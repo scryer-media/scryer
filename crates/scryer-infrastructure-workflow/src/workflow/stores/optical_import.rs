@@ -36,13 +36,29 @@ const COLUMNS: &str = "id, import_id, created_by, worker_id, drive_id,
     reserved_bytes, received_bytes, expires_at, title_id, library_id,
     attention_facts_json, created_at, updated_at";
 
+/// [`COLUMNS`] of `optical_imports o`, with the library title's name and
+/// facet from `titles t`.
+fn joined_columns() -> String {
+    let mut columns: Vec<String> = COLUMNS
+        .split(',')
+        .map(|column| format!("o.{}", column.trim()))
+        .collect();
+    columns.push("t.name AS title_name".to_string());
+    columns.push("t.facet AS title_facet".to_string());
+    columns.join(", ")
+}
+
+/// The import and its title, if it has one, in one statement: by the
+/// title's primary key.
+const TITLE_JOIN: &str = "optical_imports o LEFT JOIN titles t ON t.id = o.title_id";
+
 fn read_sql(selection: bool) -> String {
     let selection = if selection { ", selection_json" } else { "" };
     format!("SELECT {COLUMNS}{selection} FROM optical_imports WHERE id = {{}}")
 }
 
 /// The ended states, as the ended listing index names them.
-const ENDED_STATES: &str = "state IN ('completed', 'cancelled', 'expired', 'failed')";
+const ENDED_STATES: &str = "o.state IN ('completed', 'cancelled', 'expired', 'failed')";
 
 /// The newest open import on a drive.
 const OPEN_ON_DRIVE: &str = "SELECT id, created_by, read_phase FROM optical_imports
@@ -406,17 +422,81 @@ pub(super) async fn get(db: &StoreDatastore, id: &str) -> AppResult<Option<Optic
 
 /// One import without its selection.
 pub(super) async fn summary(db: &StoreDatastore, id: &str) -> AppResult<Option<OpticalImport>> {
-    SqlRuntime::fetch_optional(db.read_exec(), &read_sql(false), &[SqlArg::Text(id.into())])
+    let sql = format!(
+        "SELECT {} FROM {TITLE_JOIN} WHERE o.id = {{}}",
+        joined_columns()
+    );
+    SqlRuntime::fetch_optional(db.read_exec(), &sql, &[SqlArg::Text(id.into())])
         .await?
-        .map(|row| decode(row, false))
+        .map(|row| decode_titled(row))
         .transpose()
 }
+
+fn decode_titled(row: SqlRow) -> AppResult<OpticalImport> {
+    let title_name = row.opt_text("title_name")?;
+    let title_facet = row.opt_text("title_facet")?;
+    Ok(OpticalImport {
+        title_name,
+        title_facet,
+        ..decode(row, false)?
+    })
+}
+
+/// Most library ids one listing statement binds. A list that fits is one
+/// statement; a longer one, past what either engine binds, is read in
+/// chunks of this many and merged.
+const LIBRARY_IDS_PER_STATEMENT: usize = 30_000;
 
 /// A page of imports, newest first, without their selections. Served by
 /// the listing indexes: every state, the open ones, or one ended state.
 pub(super) async fn list(
     db: &StoreDatastore,
     listing: &OpticalImportListing,
+) -> AppResult<Vec<OpticalImport>> {
+    list_chunked(db, listing, LIBRARY_IDS_PER_STATEMENT).await
+}
+
+async fn list_chunked(
+    db: &StoreDatastore,
+    listing: &OpticalImportListing,
+    per_statement: usize,
+) -> AppResult<Vec<OpticalImport>> {
+    let Some(libraries) = listing
+        .library_ids
+        .as_ref()
+        .filter(|libraries| libraries.len() > per_statement)
+    else {
+        return list_page(db, listing, listing.library_ids.as_deref()).await;
+    };
+    // Each chunk's page, newest first, holds every row of the merged page
+    // that falls in its libraries. The imports with no library match in
+    // every chunk, so rows are merged by id.
+    let mut distinct = libraries.clone();
+    distinct.sort();
+    distinct.dedup();
+    let mut merged: std::collections::BTreeMap<
+        (std::cmp::Reverse<chrono::DateTime<chrono::Utc>>, std::cmp::Reverse<String>),
+        OpticalImport,
+    > = std::collections::BTreeMap::new();
+    for chunk in distinct.chunks(per_statement.max(1)) {
+        for row in list_page(db, listing, Some(chunk)).await? {
+            merged.insert(
+                (
+                    std::cmp::Reverse(row.created_at),
+                    std::cmp::Reverse(row.id.clone()),
+                ),
+                row,
+            );
+        }
+    }
+    let limit = listing.limit.clamp(1, MAX_OPTICAL_IMPORTS_PAGE + 1);
+    Ok(merged.into_values().take(limit).collect())
+}
+
+async fn list_page(
+    db: &StoreDatastore,
+    listing: &OpticalImportListing,
+    library_ids: Option<&[String]>,
 ) -> AppResult<Vec<OpticalImport>> {
     let mut clauses = Vec::new();
     let mut args = Vec::new();
@@ -425,23 +505,23 @@ pub(super) async fn list(
     // predicate.
     match listing.state {
         None => {}
-        Some(OpticalImportState::Open) => clauses.push("state = 'open'".to_string()),
-        Some(state) => clauses.push(format!("{ENDED_STATES} AND state = '{}'", state.as_str())),
+        Some(OpticalImportState::Open) => clauses.push("o.state = 'open'".to_string()),
+        Some(state) => clauses.push(format!("{ENDED_STATES} AND o.state = '{}'", state.as_str())),
     }
     if let Some((at, id)) = &listing.after {
-        clauses.push("(created_at < {} OR (created_at = {} AND id < {}))".to_string());
+        clauses.push("(o.created_at < {} OR (o.created_at = {} AND o.id < {}))".to_string());
         args.extend([
             SqlArg::Timestamp(*at),
             SqlArg::Timestamp(*at),
             SqlArg::Text(id.clone()),
         ]);
     }
-    if let Some(libraries) = &listing.library_ids {
+    if let Some(libraries) = library_ids {
         if libraries.is_empty() {
-            clauses.push("library_id IS NULL".to_string());
+            clauses.push("o.library_id IS NULL".to_string());
         } else {
             let marks = vec!["{}"; libraries.len()].join(", ");
-            clauses.push(format!("(library_id IS NULL OR library_id IN ({marks}))"));
+            clauses.push(format!("(o.library_id IS NULL OR o.library_id IN ({marks}))"));
             args.extend(libraries.iter().cloned().map(SqlArg::Text));
         }
     }
@@ -452,13 +532,14 @@ pub(super) async fn list(
     };
     let limit = listing.limit.clamp(1, MAX_OPTICAL_IMPORTS_PAGE + 1);
     let sql = format!(
-        "SELECT {COLUMNS} FROM optical_imports {filter}
-         ORDER BY created_at DESC, id DESC LIMIT {limit}"
+        "SELECT {} FROM {TITLE_JOIN} {filter}
+         ORDER BY o.created_at DESC, o.id DESC LIMIT {limit}",
+        joined_columns()
     );
     SqlRuntime::fetch_all(db.read_exec(), &sql, &args)
         .await?
         .into_iter()
-        .map(|row| decode(row, false))
+        .map(decode_titled)
         .collect()
 }
 
@@ -543,6 +624,8 @@ fn decode(row: SqlRow, selection: bool) -> AppResult<OpticalImport> {
         attention_facts_json: row.opt_text("attention_facts_json")?,
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
+        title_name: None,
+        title_facet: None,
     })
 }
 
@@ -577,6 +660,7 @@ mod tests {
             let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
             sqlx::query("CREATE TABLE imports (id TEXT PRIMARY KEY NOT NULL)").execute(&pool).await.unwrap();
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
+            sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
             let inspection = |id: &str, drive: &str| OpticalImport::navigating(
@@ -622,9 +706,10 @@ mod tests {
                 (LAPSED, "idx_optical_imports_expires"),
                 (READY, "INDEX idx_optical_imports_"),
                 (OPEN_ON_DRIVE, "idx_optical_imports_open_worker"),
-                ("SELECT id FROM optical_imports WHERE (created_at < {} OR (created_at = {} AND id < {})) AND (library_id IS NULL OR library_id IN ({})) ORDER BY created_at DESC, id DESC LIMIT 51", "idx_optical_imports_listing"),
-                ("SELECT id FROM optical_imports WHERE state = 'open' AND (library_id IS NULL OR library_id IN ({})) ORDER BY created_at DESC, id DESC LIMIT 51", "idx_optical_imports_open_listing"),
-                ("SELECT id FROM optical_imports WHERE state IN ('completed', 'cancelled', 'expired', 'failed') AND state = 'cancelled' AND (library_id IS NULL OR library_id IN ({})) ORDER BY created_at DESC, id DESC LIMIT 51", "idx_optical_imports_ended_listing"),
+                ("SELECT o.id, t.name FROM optical_imports o LEFT JOIN titles t ON t.id = o.title_id WHERE (o.created_at < {} OR (o.created_at = {} AND o.id < {})) AND (o.library_id IS NULL OR o.library_id IN ({})) ORDER BY o.created_at DESC, o.id DESC LIMIT 51", "idx_optical_imports_listing"),
+                ("SELECT o.id, t.name FROM optical_imports o LEFT JOIN titles t ON t.id = o.title_id WHERE o.state = 'open' AND (o.library_id IS NULL OR o.library_id IN ({})) ORDER BY o.created_at DESC, o.id DESC LIMIT 51", "idx_optical_imports_open_listing"),
+                ("SELECT o.id, t.name FROM optical_imports o LEFT JOIN titles t ON t.id = o.title_id WHERE o.state IN ('completed', 'cancelled', 'expired', 'failed') AND o.state = 'cancelled' AND (o.library_id IS NULL OR o.library_id IN ({})) ORDER BY o.created_at DESC, o.id DESC LIMIT 51", "idx_optical_imports_ended_listing"),
+                ("SELECT o.id, t.name FROM optical_imports o LEFT JOIN titles t ON t.id = o.title_id WHERE o.id = {}", "sqlite_autoindex_optical_imports"),
             ] {
                 let plan = SqlRuntime::fetch_optional(
                     store.datastore.read_exec(),
@@ -649,6 +734,7 @@ mod tests {
                 .await
                 .unwrap();
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
+            sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
             for (id, drive) in [("first", "a"), ("second", "b"), ("third", "a")] {
@@ -814,6 +900,7 @@ mod tests {
                 .await
                 .unwrap();
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
+            sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let base = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
             for (at, (id, drive)) in [("a", "1"), ("b", "2"), ("c", "3"), ("d", "4")]
@@ -880,10 +967,51 @@ mod tests {
                 ids(store.list_optical_imports(&listing).await.unwrap()),
                 ["b", "a"]
             );
+            // A long library list is read in chunks and gives the page one
+            // statement gives.
+            listing.after = None;
+            listing.limit = 10;
+            listing.library_ids = Some(vec!["two".into(), "one".into(), "one".into()]);
+            let whole = ids(list_chunked(&store.datastore, &listing, 10).await.unwrap());
+            assert_eq!(whole, ["d", "c", "b", "a"]);
+            assert_eq!(ids(list_chunked(&store.datastore, &listing, 1).await.unwrap()), whole);
+            listing.limit = 3;
+            assert_eq!(
+                ids(list_chunked(&store.datastore, &listing, 1).await.unwrap()),
+                ["d", "c", "b"]
+            );
+            listing.library_ids = None;
+            listing.limit = 2;
+
+            sqlx::query("INSERT INTO titles (id, name, facet) VALUES ('title-b', 'Synthetic Film', 'movie')")
+                .execute(&pool)
+                .await
+                .unwrap();
             let summary = store.optical_import_summary("b").await.unwrap().unwrap();
             assert_eq!(
                 (summary.title_id.as_deref(), summary.library_id.as_deref()),
                 (Some("title-b"), Some("one"))
+            );
+            assert_eq!(
+                (summary.title_name.as_deref(), summary.title_facet.as_deref()),
+                (Some("Synthetic Film"), Some("movie"))
+            );
+            let listed = store
+                .list_optical_imports(&OpticalImportListing {
+                    state: None,
+                    library_ids: None,
+                    after: None,
+                    limit: 10,
+                })
+                .await
+                .unwrap();
+            let named: Vec<_> = listed
+                .iter()
+                .map(|row| (row.id.as_str(), row.title_name.as_deref()))
+                .collect();
+            assert_eq!(
+                named,
+                [("d", None), ("c", None), ("b", Some("Synthetic Film")), ("a", None)]
             );
             assert!(summary.selection_json.is_none());
             assert_eq!(
@@ -951,6 +1079,7 @@ mod tests {
                 .await
                 .unwrap();
             sqlx::raw_sql(SQLITE).execute(&pool).await.unwrap();
+            sqlx::query("CREATE TABLE titles (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, facet TEXT NOT NULL)").execute(&pool).await.unwrap();
             let store = ImportStore::new(StoreDatastore::sqlite(pool.clone(), Default::default()));
             let now = chrono::DateTime::from_timestamp(1_750_000_000, 0).unwrap();
             let navigating = |id: &str, worker: &str, drive: &str| {

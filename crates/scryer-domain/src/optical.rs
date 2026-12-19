@@ -95,6 +95,10 @@ pub struct OpticalImport {
     pub attention_facts_json: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// The library title's name and facet, read with the import when it
+    /// has a title; not stored on the import.
+    pub title_name: Option<String>,
+    pub title_facet: Option<String>,
 }
 
 /// One reader a read tried, and how it ended: `None` while it runs or when
@@ -141,6 +145,8 @@ impl OpticalImport {
             attention_facts_json: None,
             created_at: now,
             updated_at: now,
+            title_name: None,
+            title_facet: None,
         }
     }
 }
