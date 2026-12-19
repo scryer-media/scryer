@@ -546,6 +546,9 @@ export function isCollapsedClusterNode(node: GraphNode): boolean {
 /** How strongly cross-neighbourhood ties pull a title toward its spiral's
  * facing side, relative to its ties within the neighbourhood. */
 const CROSS_LEAN = 0.1;
+/** The least and most room between two packed neighbourhoods. */
+const LARGE_LAYOUT_MIN_GAP = 56;
+const LARGE_LAYOUT_MAX_GAP = 160;
 
 /** Stable nested positions at library scale; zoom never restarts a force
  * simulation or moves the neighbourhood being inspected. */
@@ -594,7 +597,32 @@ export function largeLibraryGraphLayout(graph: GraphState) {
     affinity[b * ids.length + a] += weight;
   }
   const radii = ids.map((id) => 24 * Math.sqrt(groups.get(id)!.length));
-  const centres = packRelatedCircles(radii, affinity, 160);
+  // Neighbourhoods keep a gap in proportion to their size: a small library's
+  // few neighbourhoods would otherwise float far apart, too small to read
+  // once the overview is framed.
+  const gap = Math.min(
+    LARGE_LAYOUT_MAX_GAP,
+    Math.max(LARGE_LAYOUT_MIN_GAP, Math.max(0, ...radii) * 0.45),
+  );
+  const packed = packRelatedCircles(radii, affinity, gap);
+  // Centre the packed neighbourhoods on the origin, where the overview's
+  // frame and its camera at rest are centred.
+  let left = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  let bottom = Number.NEGATIVE_INFINITY;
+  packed.forEach((centre, index) => {
+    left = Math.min(left, centre.x - radii[index]);
+    right = Math.max(right, centre.x + radii[index]);
+    top = Math.min(top, centre.y - radii[index]);
+    bottom = Math.max(bottom, centre.y + radii[index]);
+  });
+  const shiftX = packed.length ? (left + right) / 2 : 0;
+  const shiftY = packed.length ? (top + bottom) / 2 : 0;
+  const centres = packed.map((centre) => ({
+    x: centre.x - shiftX,
+    y: centre.y - shiftY,
+  }));
   // A title related to other neighbourhoods leans toward the side of its own
   // spiral that faces them, so cross-neighbourhood relations stay short.
   const lean = new Map<string, { x: number; y: number; weight: number }>();

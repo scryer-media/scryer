@@ -71,8 +71,6 @@ import {
 import { GraphAdjacency } from "@/lib/utils/library-graph-adjacency";
 import {
   LIBRARY_GRAPH_COLLAPSE_THRESHOLD,
-  LIBRARY_GRAPH_MAX_NODE_SIZE,
-  LIBRARY_GRAPH_MIN_NODE_SIZE,
   displayedLibraryGraph,
   graphDetailClusters,
   graphDetailPosterSize,
@@ -87,28 +85,20 @@ import {
   libraryGraphNamedClusterIds,
   neighborReason,
   neighborReasonLines,
-  nodeSizesByTitleId,
   RECOMMENDATION_SECTION_LIMIT,
   recommendationSectionName,
   recommendationSections,
   titleIndexByMatchKey,
   titleMatchKeys,
-  type LibraryGraphSizeMetric,
   type NeighborReason,
   type RecommendationSection,
 } from "@/lib/utils/library-graph-model";
 import {
   convexHull,
-  createLayout,
   egoLayout,
-  layoutClusterCenters,
-  layoutLoopDecision,
-  layoutPositions,
-  stepLayout,
   tweenPositions,
   easeOutCubic,
   type LayoutPoint,
-  type LayoutState,
 } from "@/lib/utils/library-graph-layout";
 import {
   browserCacheStore,
@@ -140,7 +130,6 @@ import {
   ownedNodeIndex,
   ownedSubjectForItem,
   stampGhostTitle,
-  seedGhostPositions,
   traversalGraphState,
   type KeyboardNode,
   type OwnedNodeIndex,
@@ -162,19 +151,31 @@ const UNPLACED_COLOR = "#7a8499";
 const POSTER_UPGRADE_REST_MS = 150;
 /** A reload of an already drawn graph that finishes sooner shows nothing. */
 const REFRESH_INDICATOR_DELAY_MS = 600;
-const LAYOUT_STEPS_PER_FRAME = 6;
 const NO_NODE_OVERRIDES = Object.freeze({});
 const COLLAPSED_NODE = Object.freeze({ color: "rgba(0, 0, 0, 0)" });
 const HOVER_NEAR_NODE = Object.freeze({ zIndex: 1 });
 const MIN_POSTER_RADIUS_PX = 18;
 const HULL_PADDING_PX = 18;
+/** Outline padding past a small library's title centres, in layout units. */
+const SPACIOUS_HULL_PADDING = 30;
 // How far a neighbourhood name may wander from its titles to find a spot
 // that covers none of them: rings this far apart, this many rings.
 const HULL_LABEL_SEARCH_STEP_PX = 14;
 const HULL_LABEL_SEARCH_RINGS = 10;
 /** How many neighbours one expansion asks for. */
 const NEIGHBOR_LIMIT = 24;
-const GHOST_NODE_SIZE = LIBRARY_GRAPH_MIN_NODE_SIZE + 1;
+/**
+ * Every title is drawn the same size; how well known a title is never sizes
+ * its poster.
+ */
+const TITLE_NODE_SIZE = 12;
+/**
+ * A poster's half-height in layout units in a library small enough never to
+ * fold its neighbourhoods: the posters fill their spiral slots, clear of
+ * their neighbours, and scale with the zoom like the layout does.
+ */
+const SPACIOUS_POSTER_HALF_HEIGHT = 15;
+
 /** How long nodes take to move between the overview and a focused node. */
 const FOCUS_TWEEN_MS = 450;
 // How long past the glide a picked title may wait to open if no glide ends.
@@ -189,25 +190,10 @@ const FOCUS_MIN_OUTER_RADIUS_PX = 90;
 // Focused-view node radii in screen pixels, large enough that every title on
 // the rings shows its poster.
 const FOCUS_CENTER_RADIUS_PX = 28;
-const FOCUS_NEIGHBOR_MIN_RADIUS_PX = 17;
-const FOCUS_NEIGHBOR_MAX_RADIUS_PX = 22;
 // Recommendations on the outer rings.
 const FOCUS_GHOST_RADIUS_PX = 26;
-/** A focused neighbour's radius: its overview size, spread over the range. */
-function focusNeighborRadiusPx(metricSize: number) {
-  const share = Math.min(
-    1,
-    Math.max(
-      0,
-      (metricSize - LIBRARY_GRAPH_MIN_NODE_SIZE) /
-        (LIBRARY_GRAPH_MAX_NODE_SIZE - LIBRARY_GRAPH_MIN_NODE_SIZE),
-    ),
-  );
-  return (
-    FOCUS_NEIGHBOR_MIN_RADIUS_PX +
-    share * (FOCUS_NEIGHBOR_MAX_RADIUS_PX - FOCUS_NEIGHBOR_MIN_RADIUS_PX)
-  );
-}
+/** A focused neighbour's radius. */
+const FOCUS_NEIGHBOR_RADIUS_PX = 20;
 /** Focused-view labels longer than this are cut short. */
 const FOCUS_LABEL_MAX_CHARS = 28;
 
@@ -309,19 +295,18 @@ function graphTransitionBlobs(
 const HOVER_FADE_ALPHA = 0.18;
 
 /** Room around the titles when the overview is fitted to them. */
-const OVERVIEW_FIT_PADDING = 1.25;
+const OVERVIEW_FIT_PADDING = 1.18;
+/**
+ * The same for a library that never folds: its outlines pad well past the
+ * titles and carry their names above them.
+ */
+const SPACIOUS_FIT_PADDING = 1.32;
 
 // Zoom stops where a typical (median) title is this many times the view's
 // height, close enough to look over a small poster's detail, and a little
 // past the framing of the whole graph (ratio 1).
 const MAX_POSTER_VIEW_SHARE = 2;
 const MAX_ZOOM_OUT_RATIO = 1.5;
-
-/** The median of the library's title sizes, or 4 for an empty one. */
-function medianTitleSize(sizes: ReadonlyMap<string, number>): number {
-  const values = Array.from(sizes.values()).sort((a, b) => a - b);
-  return values.length > 0 ? values[values.length >> 1] : 4;
-}
 
 /**
  * The overview's typical title half-height, in pixels at ratio 1, from the
@@ -468,31 +453,6 @@ function restCamera(sigma: Sigma<NodeAttributes, EdgeAttributes>) {
   return { x: origin.x, y: origin.y, ratio: 1, angle: 0 };
 }
 
-/** Room kept between neighbouring posters, in node size units (pixels at
- * rest). */
-const LAYOUT_POSTER_GAP = 2;
-
-/**
- * How many layout units one unit of node size covers in the current frame.
- * Both scale alike with the zoom, so it is measured once at rest. Zero when
- * the view has no size yet, which leaves the posters without room kept.
- */
-function layoutUnitsPerNodeSize(
-  sigma: Sigma<NodeAttributes, EdgeAttributes>,
-): number {
-  const rest = restCamera(sigma);
-  const unit = 1000;
-  const origin = sigma.graphToViewport({ x: 0, y: 0 }, { cameraState: rest });
-  const along = sigma.graphToViewport({ x: unit, y: 0 }, { cameraState: rest });
-  const pixelsPerUnit = Math.abs(along.x - origin.x) / unit;
-  const pixelsPerSize = sigma.scaleSize(1, 1);
-  return pixelsPerUnit > 0 &&
-    Number.isFinite(pixelsPerUnit) &&
-    Number.isFinite(pixelsPerSize)
-    ? pixelsPerSize / pixelsPerUnit
-    : 0;
-}
-
 // The camera framing the nodes `include` keeps, with `padding` around them,
 // or null when it keeps none.
 function framingCamera(
@@ -521,11 +481,31 @@ function framingCamera(
   if (!Number.isFinite(minX)) {
     return null;
   }
-  const span = Math.max(maxX - minX, maxY - minY);
+  const x = (minX + maxX) / 2;
+  const y = (minY + maxY) / 2;
+  // Measure the titles' on-screen box with the camera on them at ratio 1,
+  // so a wide view frames a wide graph by its width, not its larger side.
+  const { width, height } = sigma.getDimensions();
+  const cameraState = { x, y, ratio: 1, angle: 0 };
+  const corner = sigma.framedGraphToViewport(
+    { x: minX, y: minY },
+    { cameraState },
+  );
+  const opposite = sigma.framedGraphToViewport(
+    { x: maxX, y: maxY },
+    { cameraState },
+  );
+  const fit =
+    width > 0 && height > 0
+      ? Math.max(
+          Math.abs(opposite.x - corner.x) / width,
+          Math.abs(opposite.y - corner.y) / height,
+        )
+      : Math.max(maxX - minX, maxY - minY);
   return {
-    x: (minX + maxX) / 2,
-    y: (minY + maxY) / 2,
-    ratio: Math.min(1, Math.max(0.08, span * padding)),
+    x,
+    y,
+    ratio: Math.min(MAX_ZOOM_OUT_RATIO, Math.max(0.08, fit * padding)),
   };
 }
 
@@ -680,8 +660,6 @@ export default function LibraryGraphView({
   const relationsStoreRef = React.useRef<GraphAdjacency<EdgeAttributes> | null>(
     null,
   );
-  const layoutRef = React.useRef<LayoutState | null>(null);
-  const frameRef = React.useRef<number | null>(null);
   const tweenFrameRef = React.useRef<number | null>(null);
   // The overview frame's half-width in layout units; focused rings share it.
   const extentRef = React.useRef(220);
@@ -692,9 +670,6 @@ export default function LibraryGraphView({
   const fitWhenSettledRef = React.useRef(false);
   // Bumped when a focused view's frame changes size, so its rings refit.
   const [focusFrameVersion, setFocusFrameVersion] = React.useState(0);
-  // Restarts the layout loop after it paused for a hidden container.
-  const resumeLayoutRef = React.useRef<() => void>(() => {});
-  const positionsRef = React.useRef(new Map<string, LayoutPoint>());
   const posterCacheRef = React.useRef(new Map<string, HTMLImageElement>());
   const posterZoomRef = React.useRef({
     ratio: Number.NaN,
@@ -707,6 +682,8 @@ export default function LibraryGraphView({
   // The overview's typical title, measured at its last sync, which sets how
   // far it zooms in; null elsewhere.
   const overviewTitlePxRef = React.useRef<number | null>(null);
+  // Whether the library is large enough to fold its neighbourhoods.
+  const collapsingRef = React.useRef(false);
   const largeLayoutRef = React.useRef<ReturnType<
     typeof largeLibraryGraphLayout
   > | null>(null);
@@ -868,7 +845,6 @@ export default function LibraryGraphView({
   const [expandNotice, setExpandNotice] = React.useState<ExpandNotice | null>(
     null,
   );
-  const [metric] = React.useState<LibraryGraphSizeMetric>("ratingEvidence");
   const [expandedClusterIds, setExpandedClusterIds] = React.useState<
     ReadonlySet<number>
   >(() => new Set());
@@ -961,11 +937,6 @@ export default function LibraryGraphView({
   // A new facet or library set drops what was explored from the old one,
   // including a "More like this" still waiting on its reply.
   const [exploredSourceKey, setExploredSourceKey] = React.useState(sourceKey);
-  // Laid-out positions belong to one source. This runs before the layout
-  // effects below in the commit that switches source.
-  React.useLayoutEffect(() => {
-    positionsRef.current.clear();
-  }, [sourceKey]);
   if (exploredSourceKey !== sourceKey) {
     setExploredSourceKey(sourceKey);
     setSelectedNeighborhoods(new Set());
@@ -1212,19 +1183,18 @@ export default function LibraryGraphView({
     selectedKey !== null && exploredNodesByKey.has(selectedKey)
       ? selectedKey
       : null;
-  // Collapsing follows the library's own size; explored ghosts never tip it.
+  // Every library size uses the packed neighbourhood layout; collapsing
+  // follows the library's own size, and explored ghosts never tip it.
   const largeLayout = React.useMemo(
-    () =>
-      join &&
-      explored &&
-      join.graph.nodes.length > LIBRARY_GRAPH_COLLAPSE_THRESHOLD
-        ? largeLibraryGraphLayout(explored)
-        : null,
+    () => (join && explored ? largeLibraryGraphLayout(explored) : null),
     [join, explored],
   );
+  const collapsing =
+    (join?.graph.nodes.length ?? 0) > LIBRARY_GRAPH_COLLAPSE_THRESHOLD;
   React.useEffect(() => {
     largeLayoutRef.current = largeLayout;
-  }, [largeLayout]);
+    collapsingRef.current = collapsing;
+  }, [largeLayout, collapsing]);
   const overview = React.useMemo(
     () =>
       explored && join
@@ -1304,12 +1274,6 @@ export default function LibraryGraphView({
   React.useEffect(() => {
     namedClusterIdsRef.current = namedClusterIds;
   }, [namedClusterIds]);
-  // Every named neighbourhood of the whole graph, before filtering, so layout
-  // centres hold still when a filter empties one.
-  const allClusterIds = React.useMemo(
-    () => Array.from(namedClusterIds),
-    [namedClusterIds],
-  );
   const clusterOrder = React.useMemo(
     () =>
       (join?.graph.clusters ?? [])
@@ -1324,11 +1288,9 @@ export default function LibraryGraphView({
     }
     const counts = new Map<number, number>();
     for (const node of join.graph.nodes) {
-      const id =
-        join.graph.nodes.length > LIBRARY_GRAPH_COLLAPSE_THRESHOLD &&
-        !namedClusterIds.has(node.clusterId)
-          ? UNPLACED_CLUSTER_ID
-          : node.clusterId;
+      const id = namedClusterIds.has(node.clusterId)
+        ? node.clusterId
+        : UNPLACED_CLUSTER_ID;
       counts.set(id, (counts.get(id) ?? 0) + 1);
     }
     return Array.from(counts, ([id, count]) => ({
@@ -1475,10 +1437,15 @@ export default function LibraryGraphView({
     const detailOpacity = detailOpacityRef.current;
     // Scale the margin with the title cloud instead of leaving a wide
     // screen-space border around tiny overview clusters.
-    const hullPadding = Math.min(
-      HULL_PADDING_PX,
-      Math.hypot(xx * HULL_PADDING_PX, xy * HULL_PADDING_PX),
-    );
+    // A small library's outlines pad past its posters, which are sized in
+    // layout units and so grow with the zoom.
+    const spacious = !collapsingRef.current;
+    const hullPadding = spacious
+      ? Math.hypot(xx, xy) * SPACIOUS_HULL_PADDING
+      : Math.min(
+          HULL_PADDING_PX,
+          Math.hypot(xx * HULL_PADDING_PX, xy * HULL_PADDING_PX),
+        );
     const pointsByCluster = new Map<number, LayoutPoint[]>();
     const viewportByNode = new Map<string, LayoutPoint>();
     const sizesByNode = new Map<string, number>();
@@ -1625,7 +1592,10 @@ export default function LibraryGraphView({
       if (attributes.collapsedClusterId !== undefined || attributes.ghost) {
         return;
       }
-      const clusterId = attributes.clusterId as number;
+      // A title in no named neighbourhood belongs to the unplaced zone.
+      const clusterId = namedClusterIdsRef.current.has(attributes.clusterId)
+        ? attributes.clusterId
+        : UNPLACED_CLUSTER_ID;
       const list = pointsByCluster.get(clusterId);
       if (list) {
         list.push(point);
@@ -1725,18 +1695,33 @@ export default function LibraryGraphView({
         });
       }
       context.closePath();
-      context.fillStyle = withAlpha(group.color, 0.1);
-      context.fill();
+      const tint = withAlpha(group.color, spacious ? 0.11 : 0.1);
       if (hull.length > 1) {
-        // Use the same zoom-scaled margin as the overview zone.
-        context.strokeStyle = withAlpha(group.color, 0.1);
+        // The padding band is painted only outside the outline, so the band
+        // and the fill read as one even tint instead of a ring.
+        const outline = new Path2D();
+        hull.forEach((point, index) => {
+          if (index === 0) outline.moveTo(point.x, point.y);
+          else outline.lineTo(point.x, point.y);
+        });
+        outline.closePath();
+        const outside = new Path2D();
+        outside.rect(0, 0, width, height);
+        outside.addPath(outline);
+        context.save();
+        context.clip(outside, "evenodd");
+        context.strokeStyle = tint;
         context.lineWidth = hullPadding * 2;
-        context.stroke();
+        context.stroke(outline);
+        context.restore();
       }
+      context.fillStyle = tint;
+      context.fill();
       if (label) {
-        // The name sits where the neighbourhood's titles are, at their
-        // median, not on the hull's rim: hulls stretch far past their
-        // core and overlap each other.
+        // In a large library the name sits where the neighbourhood's titles
+        // are, at their median, not on the hull's rim: hulls stretch far
+        // past their core and overlap each other. A small library's hulls
+        // stand apart, so there the name sits on top of the rim.
         const median = (values: number[]) => {
           const sorted = [...values].sort((a, b) => a - b);
           return sorted[sorted.length >> 1];
@@ -1756,8 +1741,18 @@ export default function LibraryGraphView({
           Math.min(Math.max(value, w / 2 + 4), width - w / 2 - 4);
         const clampY = (value: number) =>
           Math.min(Math.max(value, h / 2 + 4), height - h / 2 - 4);
-        const baseX = median(points.map((point) => point.x));
-        const baseY = median(points.map((point) => point.y));
+        const top = hull.reduce(
+          (highest, point) => Math.min(highest, point.y),
+          Number.POSITIVE_INFINITY,
+        );
+        const baseX = spacious
+          ? (Math.min(...hull.map((point) => point.x)) +
+              Math.max(...hull.map((point) => point.x))) /
+            2
+          : median(points.map((point) => point.x));
+        const baseY = spacious
+          ? top - hullPadding - h / 2 + 6
+          : median(points.map((point) => point.y));
         // A spot is clear when the name covers no title and no other name.
         const coversTitle = (cx: number, cy: number) =>
           (titleIndex ??= createRectIndex(nodeDiscs, width, height)).overlaps(
@@ -1894,10 +1889,12 @@ export default function LibraryGraphView({
         hoverFocus,
       );
 
-    // Posters over the nodes large enough on screen to show one; a focused
-    // view shows every title on its rings with its poster.
+    // Posters over the nodes large enough on screen to show one. A focused
+    // view, and a library too small to fold, show every title's poster.
     const minPosterRadius =
-      cameraCenterRef.current != null ? 0 : MIN_POSTER_RADIUS_PX;
+      cameraCenterRef.current != null || !collapsingRef.current
+        ? 0
+        : MIN_POSTER_RADIUS_PX;
     const admitPoster = createGraphPosterAdmission(
       width,
       height,
@@ -2485,7 +2482,6 @@ export default function LibraryGraphView({
       }
       sigma.resize();
       sigma.refresh();
-      resumeLayoutRef.current();
       if (focusCenterRef.current !== null) {
         setFocusFrameVersion((version) => version + 1);
       }
@@ -2502,10 +2498,6 @@ export default function LibraryGraphView({
       if (edgeHoverFrame !== null) cancelAnimationFrame(edgeHoverFrame);
       container.removeEventListener("touchend", clearHover);
       container.removeEventListener("touchcancel", clearHover);
-      if (frameRef.current !== null) {
-        window.cancelAnimationFrame(frameRef.current);
-        frameRef.current = null;
-      }
       if (tweenFrameRef.current !== null) {
         window.cancelAnimationFrame(tweenFrameRef.current);
         tweenFrameRef.current = null;
@@ -2519,25 +2511,32 @@ export default function LibraryGraphView({
     };
   }, [drawOverlay]);
 
-  const nodeSizes = React.useMemo(
-    () => nodeSizesByTitleId(Array.from(titlesById.values()), metric),
-    [metric, titlesById],
-  );
-
   // Sync the drawn graph. The overview lets its force layout settle from the
   // last positions; a focused view sets the focused node's neighbours on
   // rings round it. Either way nodes already drawn glide to their new place.
   React.useEffect(() => {
     const sigma = sigmaRef.current;
     const graph = graphRef.current;
-    if (!sigma || !graph || !displayed || !join) {
+    if (!sigma || !graph || !displayed || !join || !largeLayout) {
       return;
     }
     titlesByIdRef.current = titlesById;
     focusCenterRef.current = focusCenterKey;
     selectedKeyRef.current = focusCenterKey;
     const focusing = focusCenterKey !== null;
-    const sizes = nodeSizes;
+    // Node size units per layout unit, for the camera at rest; sizes and
+    // the layout scale alike with the zoom.
+    const rest = restCamera(sigma);
+    const restOrigin = sigma.graphToViewport(
+      { x: 0, y: 0 },
+      { cameraState: rest },
+    );
+    const restAlong = sigma.graphToViewport(
+      { x: 1000, y: 0 },
+      { cameraState: rest },
+    );
+    const sizePerUnit =
+      Math.abs(restAlong.x - restOrigin.x) / 1000 / sigma.scaleSize(1, 1);
     const mutedEdge = readCssColor(
       sigma.getContainer(),
       "--scry-muted2",
@@ -2577,16 +2576,11 @@ export default function LibraryGraphView({
       }),
     );
     graph.clear();
-    if (frameRef.current !== null) {
-      window.cancelAnimationFrame(frameRef.current);
-      frameRef.current = null;
-    }
     if (tweenFrameRef.current !== null) {
       window.cancelAnimationFrame(tweenFrameRef.current);
       tweenFrameRef.current = null;
     }
 
-    let layout: LayoutState | null = null;
     let targets: Map<string, LayoutPoint>;
     // Node sizes are in graph units; a focused view sizes its nodes in
     // screen pixels through this.
@@ -2634,7 +2628,7 @@ export default function LibraryGraphView({
         outerPixels / pixelsPerUnit,
         FOCUS_RING_SPACING_PX / pixelsPerUnit,
       );
-    } else if (largeLayout) {
+    } else {
       targets = new Map(
         displayed.nodes.map((node) => [
           node.subjectKey,
@@ -2646,53 +2640,6 @@ export default function LibraryGraphView({
         x: [-largeLayout.extent, largeLayout.extent],
         y: [-largeLayout.extent, largeLayout.extent],
       });
-    } else {
-      const layoutNodes = displayed.nodes.map((node) => ({
-        key: node.subjectKey,
-        clusterId: node.clusterId,
-        // Ghosts never stretch an outline, so they keep to their links too.
-        free: node.ghost || !namedClusterIdsRef.current.has(node.clusterId),
-      }));
-      // A fixed frame around the cluster ring keeps the camera still while
-      // the layout moves nodes.
-      let extent = 0;
-      for (const center of layoutClusterCenters(
-        layoutNodes,
-        allClusterIds,
-      ).values()) {
-        extent = Math.max(extent, Math.abs(center.x), Math.abs(center.y));
-      }
-      extent += 220;
-      extentRef.current = extent;
-      sigma.setCustomBBox({ x: [-extent, extent], y: [-extent, extent] });
-      // Posters are sized in screen pixels at rest and scale with the zoom,
-      // so their size in layout units is fixed by the frame: measure it, and
-      // the layout keeps them from overlapping at every zoom.
-      const unitsPerSize = layoutUnitsPerNodeSize(sigma);
-      layout = createLayout(
-        displayed.nodes.map((node, index) => {
-          const size =
-            (node.collapsedClusterId !== undefined
-              ? Math.min(36, 10 + Math.sqrt(node.memberCount ?? 1))
-              : node.ghost
-                ? GHOST_NODE_SIZE
-                : (sizes.get(
-                    join.titleBySubjectKey.get(node.subjectKey)?.id ?? "",
-                  ) ?? 4)) + LAYOUT_POSTER_GAP;
-          return {
-            ...layoutNodes[index],
-            halfWidth: size * GRAPH_POSTER_ASPECT_RATIO * unitsPerSize,
-            halfHeight: size * unitsPerSize,
-          };
-        }),
-        displayed.edges,
-        // New ghosts start beside the node that reached them, so exploring
-        // settles the layout rather than restarting it.
-        seedGhostPositions(positionsRef.current, traversal.expansions),
-        allClusterIds,
-      );
-      targets = layoutPositions(layout);
-      for (const [key, point] of targets) positionsRef.current.set(key, point);
     }
     // A node new to the drawing starts where it goes, or in a focused view
     // at the focused node, so its neighbours fan out from it.
@@ -2713,23 +2660,28 @@ export default function LibraryGraphView({
       zoomAlong.x - zoomOrigin.x,
       zoomAlong.y - zoomOrigin.y,
     );
+    // Only a library large enough to fold its neighbourhoods crossfades
+    // between them and its titles; a smaller one always shows every title.
     const initialDetailOpacity =
-      largeLayout && !focusing ? graphDetailOpacity(zoomSpacing) : 1;
+      largeLayout && collapsing && !focusing
+        ? graphDetailOpacity(zoomSpacing)
+        : 1;
     // Preserve the overview boundary on the very first materialized frame,
     // before the camera effect runs its next coalesced update.
-    transitionBlobsRef.current = focusing
-      ? []
-      : graphTransitionBlobs(
-          groupsRef.current,
-          largeLayout,
-          new Set(
-            displayed.nodes
-              .filter((node) => node.collapsedClusterId === undefined)
-              .map((node) => node.clusterId),
-          ),
-          zoomSpacing,
-          sigma.scaleSize(1),
-        );
+    transitionBlobsRef.current =
+      focusing || !collapsing
+        ? []
+        : graphTransitionBlobs(
+            groupsRef.current,
+            largeLayout,
+            new Set(
+              displayed.nodes
+                .filter((node) => node.collapsedClusterId === undefined)
+                .map((node) => node.clusterId),
+            ),
+            zoomSpacing,
+            sigma.scaleSize(1),
+          );
     // Selection decorates each node as it is built, so attaching the graph
     // is the one pass over it.
     const accent = readCssColor(
@@ -2775,7 +2727,7 @@ export default function LibraryGraphView({
               focusPixelsPerUnit
             : focusing
               ? FOCUS_GHOST_RADIUS_PX / focusPixelsPerUnit
-              : GHOST_NODE_SIZE;
+              : TITLE_NODE_SIZE;
         attributes = {
           ...position,
           size,
@@ -2789,7 +2741,6 @@ export default function LibraryGraphView({
         };
       } else {
         const title = join.titleBySubjectKey.get(node.subjectKey);
-        const metricSize = title ? (sizes.get(title.id) ?? 4) : 4;
         const size =
           node.subjectKey === focusCenterKey
             ? (currentRadii.get(node.subjectKey) ??
@@ -2797,8 +2748,8 @@ export default function LibraryGraphView({
               1.35 /
               focusPixelsPerUnit
             : focusing
-              ? focusNeighborRadiusPx(metricSize) / focusPixelsPerUnit
-              : metricSize;
+              ? FOCUS_NEIGHBOR_RADIUS_PX / focusPixelsPerUnit
+              : TITLE_NODE_SIZE;
         attributes = {
           ...position,
           size,
@@ -2811,11 +2762,13 @@ export default function LibraryGraphView({
           clusterId: node.clusterId,
         };
       }
-      if (attributes.collapsedClusterId === undefined) {
-        if (largeLayout && !focusing)
+      if (attributes.collapsedClusterId === undefined && !focusing) {
+        if (collapsing)
           attributes.size =
             graphDetailPosterSize(attributes.baseSize, zoomSpacing) /
             sigma.scaleSize(1);
+        else if (Number.isFinite(sizePerUnit) && sizePerUnit > 0)
+          attributes.size = SPACIOUS_POSTER_HALF_HEIGHT * sizePerUnit;
       }
       // Selection decorates the prepared geometry, not the rating metric.
       // Restoring baseSize here would undo the calibrated poster scale.
@@ -2859,12 +2812,27 @@ export default function LibraryGraphView({
       // focused title's own links.
       const ring =
         focusing && edge.from !== focusCenterKey && edge.to !== focusCenterKey;
+      // A small library's overview shows every link at once, so links are
+      // faint and fine there, and faintest between neighbourhoods; the
+      // groupings carry the picture.
+      const across =
+        !collapsing &&
+        !focusing &&
+        graph.hasNode(edge.from) &&
+        graph.hasNode(edge.to) &&
+        graph.getNodeAttribute(edge.from, "clusterId") !==
+          graph.getNodeAttribute(edge.to, "clusterId");
       // A focused view draws few links, so they can be bolder.
       const alpha = focusing
         ? (0.3 + weight * 0.4) * (toGhost ? 0.7 : 1) * (ring ? 0.55 : 1)
-        : (0.18 + weight * 0.4) * (toGhost ? 0.6 : 1);
+        : collapsing
+          ? (0.18 + weight * 0.4) * (toGhost ? 0.6 : 1)
+          : (0.06 + weight * 0.18) * (toGhost ? 0.6 : 1) * (across ? 0.4 : 1);
       const attributes: EdgeAttributes = {
-        size: (0.4 + weight * 2.2) * (ring ? 0.6 : 1),
+        size:
+          focusing || collapsing
+            ? (0.4 + weight * 2.2) * (ring ? 0.6 : 1)
+            : 0.3 + weight * 0.9,
         color: mutedEdge.startsWith("#")
           ? withAlpha(mutedEdge, alpha)
           : mutedEdge,
@@ -2877,66 +2845,10 @@ export default function LibraryGraphView({
     applyDetailOpacity(sigma, detailOpacityRef, initialDetailOpacity);
     sigma.setGraph(graph);
     overviewTitlePxRef.current =
-      largeLayout && !focusing
-        ? overviewTypicalTitlePx(sigma, medianTitleSize(sizes))
+      collapsing && !focusing
+        ? overviewTypicalTitlePx(sigma, TITLE_NODE_SIZE)
         : null;
     applyZoomLimits(sigma, graph, overviewTitlePxRef.current);
-    layoutRef.current = layout;
-    const container = sigma.getContainer();
-    const tick = () => {
-      frameRef.current = null;
-      const running = layoutRef.current;
-      if (!layout || running !== layout) {
-        return;
-      }
-      const decision = layoutLoopDecision(
-        { width: container.offsetWidth, height: container.offsetHeight },
-        running,
-      );
-      if (decision === "done") {
-        // The overview just opened has settled: fit what it drew.
-        if (fitWhenSettledRef.current && focusCenterRef.current === null) {
-          fitWhenSettledRef.current = false;
-          const camera = framingCamera(
-            sigma,
-            graph,
-            () => true,
-            OVERVIEW_FIT_PADDING,
-          );
-          if (camera) {
-            void sigma.getCamera().animate(camera, { duration: 400 });
-          }
-        }
-        return;
-      }
-      if (decision !== "step") {
-        // Paused while hidden: the next non-zero size resumes it.
-        return;
-      }
-      stepLayout(running, LAYOUT_STEPS_PER_FRAME);
-      const positions = layoutPositions(running);
-      for (const [key, point] of positions)
-        positionsRef.current.set(key, point);
-      graph.updateEachNodeAttributes((key, attributes) => {
-        const point = positions.get(key);
-        if (point) {
-          attributes.x = point.x;
-          attributes.y = point.y;
-        }
-        return attributes;
-      }, POSITION_HINTS);
-      frameRef.current = window.requestAnimationFrame(tick);
-    };
-    resumeLayoutRef.current = () => {
-      if (
-        layout &&
-        frameRef.current === null &&
-        tweenFrameRef.current === null &&
-        layoutRef.current === layout
-      ) {
-        frameRef.current = window.requestAnimationFrame(tick);
-      }
-    };
 
     const moving = Array.from(targets).some(([key, target]) => {
       const start = from.get(key);
@@ -2978,7 +2890,6 @@ export default function LibraryGraphView({
           tweenFrameRef.current = window.requestAnimationFrame(glide);
         } else {
           flushPendingSelect();
-          resumeLayoutRef.current();
         }
       };
       tweenFrameRef.current = window.requestAnimationFrame(glide);
@@ -2998,12 +2909,24 @@ export default function LibraryGraphView({
     }
     if (largeLayout && focusCenterKey === null && fitWhenSettledRef.current) {
       fitWhenSettledRef.current = false;
-      sigma.getCamera().setState(restCamera(sigma));
+      sigma.getCamera().cancelAnimation();
+      // A library that folds opens on its whole frame; a smaller one opens
+      // framed on its titles, close enough to show their posters.
+      const camera = collapsing
+        ? null
+        : framingCamera(
+            sigma,
+            graph,
+            (attributes) => attributes.collapsedClusterId === undefined,
+            SPACIOUS_FIT_PADDING,
+          );
+      sigma
+        .getCamera()
+        .setState(camera ? { ...camera, angle: 0 } : restCamera(sigma));
     }
-    resumeLayoutRef.current();
   }, [
-    allClusterIds,
     clusterOrder,
+    collapsing,
     displayed,
     flushPendingSelect,
     focusCenterKey,
@@ -3012,7 +2935,6 @@ export default function LibraryGraphView({
     join,
     largeLayout,
     nodeLabel,
-    nodeSizes,
     titlesById,
     traversal,
   ]);
@@ -3185,7 +3107,12 @@ export default function LibraryGraphView({
     }
     const camera =
       focusCenterRef.current === null && graph
-        ? framingCamera(sigma, graph, () => true, OVERVIEW_FIT_PADDING)
+        ? framingCamera(
+            sigma,
+            graph,
+            () => true,
+            collapsingRef.current ? OVERVIEW_FIT_PADDING : SPACIOUS_FIT_PADDING,
+          )
         : null;
     void sigma
       .getCamera()
