@@ -88,6 +88,8 @@ pub struct OpticalMenuPicture {
 pub struct OpticalMenuBackground {
     /// The clip's path in the disc folder.
     pub clip: String,
+    /// Seconds into the clip of the frame shown: one where the menu's
+    /// artwork has settled, not the fade it opens with.
     pub time_seconds: f64,
 }
 
@@ -113,6 +115,10 @@ pub struct OpticalMenuTarget {
     pub audio: Option<u16>,
     pub subtitle: Option<u16>,
     pub computed: bool,
+    /// Blu-ray: the playlists of the run this target starts, in the order
+    /// the disc plays them; empty when it plays one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub run: Vec<u32>,
     pub resolved: ResolvedMenuTarget,
 }
 
@@ -283,7 +289,7 @@ mod reading {
     use scryer_transcode_menu::{ButtonState, RenderedPage};
     use std::collections::BTreeMap;
 
-    use super::super::menu_targets::resolve_menu_target;
+    use super::super::menu_targets::resolve_button_targets;
     use super::super::titles;
 
     fn state_of(state: ButtonState) -> OpticalMenuButtonState {
@@ -307,9 +313,8 @@ mod reading {
 
     fn target_of(
         target: &MenuTarget,
-        disc: &DiscMetadata,
-        page_ids: &[u8],
-        title_pages: &[(u32, u32)],
+        run: Vec<u32>,
+        resolved: ResolvedMenuTarget,
     ) -> OpticalMenuTarget {
         OpticalMenuTarget {
             kind: kind_of(target.kind),
@@ -319,7 +324,50 @@ mod reading {
             audio: target.audio,
             subtitle: target.subtitle,
             computed: target.computed,
-            resolved: resolve_menu_target(target, disc, page_ids, title_pages),
+            run,
+            resolved,
+        }
+    }
+
+    /// The most pages that only pass on followed for one target.
+    const PASS_ON_DEPTH: usize = 8;
+
+    /// A target that moves to a page that only passes on leads where that
+    /// page's buttons all lead, when they agree on one place: an auto page
+    /// is never shown for a choice. Followed to [`PASS_ON_DEPTH`] pages; a
+    /// page whose buttons disagree, or lead nowhere known, stays the target.
+    fn pass_on(pages: &mut [OpticalMenuPage]) {
+        let leads: Vec<Option<ResolvedMenuTarget>> = pages
+            .iter()
+            .map(|page| {
+                if !page.passes_on {
+                    return None;
+                }
+                let mut onward = page.buttons.iter().flat_map(|button| &button.targets);
+                let first = onward.next()?.resolved.clone();
+                (first != ResolvedMenuTarget::Unresolved
+                    && onward.all(|target| target.resolved == first))
+                .then_some(first)
+            })
+            .collect();
+        let follow = |mut resolved: ResolvedMenuTarget| {
+            for _ in 0..PASS_ON_DEPTH {
+                let ResolvedMenuTarget::Page { page } = resolved else {
+                    break;
+                };
+                match leads.get(page as usize).cloned().flatten() {
+                    Some(onward) => resolved = onward,
+                    None => break,
+                }
+            }
+            resolved
+        };
+        for target in pages
+            .iter_mut()
+            .flat_map(|page| &mut page.buttons)
+            .flat_map(|button| &mut button.targets)
+        {
+            target.resolved = follow(target.resolved.clone());
         }
     }
 
@@ -422,10 +470,10 @@ mod reading {
     ) -> Result<Option<OpticalDiscMenu>, &'static str> {
         let page_ids: Vec<u8> = pages.iter().map(|page| page.id).collect();
         let title_pages = title_pages(pages);
+        let menu_playlists: Vec<u32> = pages.iter().filter_map(|page| page.playlist).collect();
         let disk = Disk::process();
         let mut written = 0_u64;
         let mut kept = Vec::with_capacity(pages.len());
-        let mut titles: BTreeMap<String, Vec<OpticalMenuButtonRef>> = BTreeMap::new();
         for (number, page) in pages.iter().enumerate() {
             let number = number as u32;
             let Ok(rendered) = scryer_transcode_menu::render_page(page) else {
@@ -496,25 +544,16 @@ mod reading {
                         },
                     });
                 }
-                let targets: Vec<OpticalMenuTarget> = button
-                    .targets
-                    .iter()
-                    .map(|target| target_of(target, disc, &page_ids, &title_pages))
-                    .collect();
-                for target in &targets {
-                    if let ResolvedMenuTarget::Titles { title_ids, .. } = &target.resolved {
-                        for title in title_ids {
-                            let leading = titles.entry(title.clone()).or_default();
-                            let at = OpticalMenuButtonRef {
-                                page: number,
-                                button: index,
-                            };
-                            if !leading.contains(&at) {
-                                leading.push(at);
-                            }
-                        }
-                    }
-                }
+                let targets: Vec<OpticalMenuTarget> = resolve_button_targets(
+                    &button.targets,
+                    disc,
+                    &page_ids,
+                    &title_pages,
+                    &menu_playlists,
+                )
+                .into_iter()
+                .map(|(at, run, resolved)| target_of(&button.targets[at], run, resolved))
+                .collect();
                 buttons.push(OpticalMenuButton {
                     number: index,
                     id: button.id,
@@ -539,11 +578,39 @@ mod reading {
                 height: page.height,
                 background: (!page.background.clip.is_empty()).then(|| OpticalMenuBackground {
                     clip: page.background.clip.clone(),
-                    time_seconds: page.background.time,
+                    time_seconds: page.background.frame,
                 }),
                 composites: page_composites,
                 buttons,
             });
+        }
+        pass_on(&mut kept);
+        // The buttons that lead to each title on its own; a play all stands
+        // for none of them.
+        let mut titles: BTreeMap<String, Vec<OpticalMenuButtonRef>> = BTreeMap::new();
+        for page in &kept {
+            for button in &page.buttons {
+                for target in &button.targets {
+                    let ResolvedMenuTarget::Titles {
+                        title_ids,
+                        play_all: false,
+                        ..
+                    } = &target.resolved
+                    else {
+                        continue;
+                    };
+                    for title in title_ids {
+                        let leading = titles.entry(title.clone()).or_default();
+                        let at = OpticalMenuButtonRef {
+                            page: page.number,
+                            button: button.number,
+                        };
+                        if !leading.contains(&at) {
+                            leading.push(at);
+                        }
+                    }
+                }
+            }
         }
         Ok(Some(OpticalDiscMenu {
             status: OpticalMenuStatus::Available,

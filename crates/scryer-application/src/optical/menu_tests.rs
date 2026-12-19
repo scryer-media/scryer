@@ -199,7 +199,7 @@ mod drawn {
                 height: 48,
                 background: MenuBackground {
                     clip: STREAM.into(),
-                    time: 0.0,
+                    ..Default::default()
                 },
                 buttons: vec![MenuButton {
                     id: 7,
@@ -377,5 +377,142 @@ mod drawn {
             (kept.pages[1].playlist, kept.pages[1].menu_titles.clone()),
             (Some(6), vec![7])
         );
+    }
+
+    #[tokio::test]
+    async fn episode_play_all_and_auto_page_buttons_lead_to_their_titles() {
+        use scryer_media_types::{DiscSegment, DiscTitle, MenuTarget, MenuTargetKind};
+        let harness = Harness::new(OpticalReadPhase::Ready);
+        store_navigation(&harness, None);
+        finish_read(&harness);
+        let segment = |clip: &str| DiscSegment {
+            path: format!("BDMV/STREAM/{clip}.m2ts"),
+            in_seconds: 0.0,
+            out_seconds: 1200.0,
+            ..Default::default()
+        };
+        let title = |id: &str, clips: &[&str]| DiscTitle {
+            id: id.into(),
+            segments: clips.iter().map(|clip| segment(clip)).collect(),
+            ..Default::default()
+        };
+        // Two episodes, an extra, and a play-all playlist of both episodes.
+        let disc = DiscMetadata {
+            disc_type: "bluray".into(),
+            titles: vec![
+                title("00001", &["00011"]),
+                title("00002", &["00012"]),
+                title("00003", &["00013"]),
+                title("00004", &["00011", "00012"]),
+            ],
+            ..Default::default()
+        };
+        let playlist = |number, title, sequence| MenuTarget {
+            kind: MenuTargetKind::Playlist,
+            number: Some(number),
+            title: Some(title),
+            sequence,
+            ..Default::default()
+        };
+        let base = synthetic_menu().pages.remove(0);
+        let button = |id: u16, targets: Vec<MenuTarget>| MenuButton {
+            id,
+            targets,
+            ..base.buttons[0].clone()
+        };
+        let mut episodes = base.clone();
+        episodes.titles = vec![1];
+        episodes.playlist = Some(0);
+        episodes.buttons = vec![
+            button(1, vec![playlist(1, 2, None)]),
+            button(2, vec![playlist(2, 3, None)]),
+            // Play all as a run of the episodes' titles, back to the menu.
+            button(
+                3,
+                vec![
+                    playlist(1, 2, Some(0)),
+                    playlist(2, 3, Some(1)),
+                    playlist(0, 1, Some(2)),
+                ],
+            ),
+            // Play all as one playlist of both episodes.
+            button(4, vec![playlist(4, 5, None)]),
+            // Through a page that passes straight on.
+            button(
+                5,
+                vec![MenuTarget {
+                    kind: MenuTargetKind::Page,
+                    number: Some(1),
+                    ..Default::default()
+                }],
+            ),
+            // A title the disc computes.
+            button(
+                6,
+                vec![MenuTarget {
+                    kind: MenuTargetKind::Title,
+                    computed: true,
+                    ..Default::default()
+                }],
+            ),
+            // A run with a member the disc computes.
+            button(
+                7,
+                vec![
+                    playlist(1, 2, Some(0)),
+                    MenuTarget {
+                        computed: true,
+                        ..playlist(2, 3, Some(1))
+                    },
+                ],
+            ),
+        ];
+        let mut passing = base.clone();
+        passing.id = 1;
+        passing.titles = vec![1];
+        passing.playlist = Some(0);
+        passing.buttons = vec![MenuButton {
+            auto_action: true,
+            ..button(1, vec![playlist(3, 4, None)])
+        }];
+        let menu = DiscMenu {
+            status: DiscMenuStatus::Available,
+            pages: vec![episodes, passing],
+        };
+        let kept = cache_menu_blocking(harness.scratch(), IMPORT_ID, &menu, &disc).unwrap();
+        let resolved = |button: usize| {
+            kept.pages[0].buttons[button]
+                .targets
+                .iter()
+                .map(|target| target.resolved.clone())
+                .collect::<Vec<_>>()
+        };
+        let titles = |ids: &[&str], play_all| ResolvedMenuTarget::Titles {
+            title_ids: ids.iter().map(|id| id.to_string()).collect(),
+            chapter: None,
+            play_all,
+        };
+        assert_eq!(resolved(0), [titles(&["00001"], false)]);
+        assert_eq!(resolved(1), [titles(&["00002"], false)]);
+        assert_eq!(resolved(2), [titles(&["00001", "00002"], true)]);
+        assert_eq!(kept.pages[0].buttons[2].targets[0].run, [1, 2]);
+        assert_eq!(resolved(3), [titles(&["00001", "00002"], true)]);
+        assert_eq!(resolved(4), [titles(&["00003"], false)]);
+        assert_eq!(resolved(5), [ResolvedMenuTarget::Unresolved]);
+        assert_eq!(resolved(6), [ResolvedMenuTarget::Unresolved]);
+        // Each episode is offered by its own button only, never by a play
+        // all.
+        let leading = |id: &str| {
+            kept.titles
+                .iter()
+                .find(|title| title.title_id == id)
+                .map(|title| title.buttons.clone())
+                .unwrap_or_default()
+        };
+        let at = |page, button| OpticalMenuButtonRef { page, button };
+        assert_eq!(leading("00001"), [at(0, 0)]);
+        assert_eq!(leading("00002"), [at(0, 1)]);
+        assert_eq!(leading("00003"), [at(0, 4), at(1, 0)]);
+        assert_eq!(leading("00004"), []);
     }
 }

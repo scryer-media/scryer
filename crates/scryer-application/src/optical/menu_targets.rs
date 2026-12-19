@@ -2,6 +2,10 @@
 //! disc titles it plays, another page of the menu, or a menu that is not a
 //! page. The commands are never run; a target the disc computes stays
 //! unresolved.
+//!
+//! A button that plays several titles one after another, a "play all", is
+//! marked so, whether the disc plays them as a run of playlists or as one
+//! title made of the others' segments: it is never offered as one episode.
 
 use scryer_media_types::{DiscMetadata, MenuTarget, MenuTargetKind};
 use serde::{Deserialize, Serialize};
@@ -21,6 +25,10 @@ pub enum ResolvedMenuTarget {
     Titles {
         title_ids: Vec<String>,
         chapter: Option<u32>,
+        /// The titles play one after another as a "play all": the button
+        /// stands for none of them alone.
+        #[serde(default)]
+        play_all: bool,
     },
     /// Another page of the menu, by its number in the menu's pages.
     Page { page: u32 },
@@ -49,29 +57,45 @@ pub fn resolve_menu_target(
         return ResolvedMenuTarget::Unresolved;
     };
     let dvd = disc.disc_type == "dvd";
-    let titles = |ids: Vec<String>, chapter| {
-        if ids.is_empty() {
-            ResolvedMenuTarget::Unresolved
-        } else {
+    let titles = |ids: Vec<String>, chapter: Option<u32>| match ids.as_slice() {
+        [] => ResolvedMenuTarget::Unresolved,
+        // One title made of others' segments plays them all.
+        [id] if chapter.is_none()
+            && let Some(parts) = play_all_parts(disc, id) =>
+        {
             ResolvedMenuTarget::Titles {
-                title_ids: ids,
-                chapter,
+                title_ids: parts,
+                chapter: None,
+                play_all: true,
             }
         }
+        _ => ResolvedMenuTarget::Titles {
+            title_ids: ids,
+            chapter,
+            play_all: false,
+        },
     };
-    let shown = (!dvd && target.kind == MenuTargetKind::Title)
-        .then(|| title_pages.iter().find(|(title, _)| *title == number))
-        .flatten();
+    // A move to an index title that shows a page, directly or through the
+    // menu playlist it went on to play, is that page.
+    let index_title = match target.kind {
+        MenuTargetKind::Title if !dvd => Some(number),
+        MenuTargetKind::Playlist if !dvd => target.title,
+        _ => None,
+    };
+    let shown =
+        index_title.and_then(|number| title_pages.iter().find(|(title, _)| *title == number));
     if let Some((_, page)) = shown {
         return ResolvedMenuTarget::Page { page: *page };
     }
     match target.kind {
-        MenuTargetKind::Playlist if !dvd => titles(
-            title_of(disc, &format!("{number:05}"))
-                .into_iter()
-                .collect(),
-            None,
-        ),
+        MenuTargetKind::Playlist if !dvd => {
+            let id = title_of(disc, &format!("{number:05}"));
+            let chapter = id
+                .as_deref()
+                .zip(target.mark)
+                .and_then(|(id, mark)| chapter_at_mark(disc, id, mark));
+            titles(id.into_iter().collect(), chapter)
+        }
         MenuTargetKind::Title if number == FIRST_PLAY || (!dvd && number == TOP_MENU) => {
             ResolvedMenuTarget::Menu
         }
@@ -94,6 +118,140 @@ pub fn resolve_menu_target(
         _ => ResolvedMenuTarget::Unresolved,
     }
 }
+
+/// Resolve the targets of one button. A run of playlists the button plays
+/// one after another is one target, at its first member: the titles in
+/// order, a "play all" when there are several, unresolved when the disc
+/// computes any member. Playlists in `menu_playlists`, which carry pages of
+/// the menu, are not titles of a run. Each entry is the index of the target
+/// it stands at, the playlists of its run (empty for a lone target), and
+/// what it resolves to.
+pub fn resolve_button_targets(
+    targets: &[MenuTarget],
+    disc: &DiscMetadata,
+    page_ids: &[u8],
+    title_pages: &[(u32, u32)],
+    menu_playlists: &[u32],
+) -> Vec<(usize, Vec<u32>, ResolvedMenuTarget)> {
+    let mut resolved = Vec::with_capacity(targets.len());
+    let mut at = 0;
+    while at < targets.len() {
+        let target = &targets[at];
+        if target.sequence != Some(0) {
+            let one = resolve_menu_target(target, disc, page_ids, title_pages);
+            resolved.push((at, Vec::new(), one));
+            at += 1;
+            continue;
+        }
+        let length = run_length(targets, at);
+        let run: Vec<&MenuTarget> = targets[at..at + length]
+            .iter()
+            .filter(|member| {
+                member
+                    .number
+                    .is_none_or(|number| !menu_playlists.contains(&number))
+            })
+            .collect();
+        let playlists = run.iter().filter_map(|member| member.number).collect();
+        resolved.push((at, playlists, resolve_run(&run, disc)));
+        at += length;
+    }
+    resolved
+}
+
+/// The members of the run that starts at `at`.
+fn run_length(targets: &[MenuTarget], at: usize) -> usize {
+    targets[at..]
+        .iter()
+        .enumerate()
+        .take_while(|(place, member)| member.sequence == Some(*place as u16))
+        .count()
+}
+
+/// The titles a run plays, in order, once each.
+fn resolve_run(run: &[&MenuTarget], disc: &DiscMetadata) -> ResolvedMenuTarget {
+    if run
+        .iter()
+        .any(|member| member.computed || member.number.is_none())
+    {
+        return ResolvedMenuTarget::Unresolved;
+    }
+    let mut ids = Vec::new();
+    for member in run {
+        let Some(id) = title_of(disc, &format!("{:05}", member.number.unwrap_or_default())) else {
+            return ResolvedMenuTarget::Unresolved;
+        };
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    match ids.len() {
+        0 => ResolvedMenuTarget::Unresolved,
+        count => ResolvedMenuTarget::Titles {
+            title_ids: ids,
+            chapter: None,
+            play_all: count > 1,
+        },
+    }
+}
+
+/// The chapter, from 1, that Blu-ray title `id` starts at its playlist
+/// mark `mark`; `None` for the title's start or a mark that starts no
+/// chapter.
+fn chapter_at_mark(disc: &DiscMetadata, id: &str, mark: u32) -> Option<u32> {
+    let title = disc.titles.iter().find(|title| title.id == id)?;
+    let mark = mark.to_string();
+    let at = title
+        .chapters
+        .iter()
+        .position(|chapter| chapter.id == mark)?;
+    (at > 0).then_some(at as u32 + 1)
+}
+
+/// The most segments of a title checked for a play all.
+const PLAY_ALL_SEGMENTS: usize = 512;
+
+/// The titles, in order, whose whole segments one after another are the
+/// segments of title `id`, when there are two or more: a play-all title.
+fn play_all_parts(disc: &DiscMetadata, id: &str) -> Option<Vec<String>> {
+    let title = disc.titles.iter().find(|title| title.id == id)?;
+    let segments = &title.segments;
+    if segments.len() < 2 || segments.len() > PLAY_ALL_SEGMENTS {
+        return None;
+    }
+    let same = |a: &scryer_media_types::DiscSegment, b: &scryer_media_types::DiscSegment| {
+        a.path == b.path
+            && a.angle == b.angle
+            && (a.in_seconds - b.in_seconds).abs() < SEGMENT_TOLERANCE
+            && (a.out_seconds - b.out_seconds).abs() < SEGMENT_TOLERANCE
+    };
+    let mut parts = Vec::new();
+    let mut at = 0;
+    while at < segments.len() {
+        // The longest other title that starts here, made of fewer segments.
+        let part = disc
+            .titles
+            .iter()
+            .filter(|part| {
+                part.id != title.id
+                    && !part.segments.is_empty()
+                    && part.segments.len() < segments.len()
+                    && segments[at..].len() >= part.segments.len()
+                    && part
+                        .segments
+                        .iter()
+                        .zip(&segments[at..])
+                        .all(|(a, b)| same(a, b))
+            })
+            .max_by_key(|part| part.segments.len())?;
+        at += part.segments.len();
+        parts.push(part.id.clone());
+    }
+    (parts.len() > 1).then_some(parts)
+}
+
+/// How far two segments' in and out times may differ and be the same.
+const SEGMENT_TOLERANCE: f64 = 0.05;
 
 /// The disc title named `id`, itself or as an alias of the title kept for
 /// it.
@@ -198,6 +356,7 @@ mod tests {
         ResolvedMenuTarget::Titles {
             title_ids: ids.iter().map(|id| id.to_string()).collect(),
             chapter,
+            play_all: false,
         }
     }
 
@@ -345,6 +504,45 @@ mod tests {
         assert_eq!(
             resolve_menu_target(&target(MenuTargetKind::Object, Some(1)), &disc, &ids, &[]),
             ResolvedMenuTarget::Unresolved
+        );
+    }
+
+    #[test]
+    fn a_scene_button_starts_at_the_chapter_of_its_mark() {
+        let mut disc = bluray();
+        disc.titles[1].chapters = ["0", "2", "3"]
+            .iter()
+            .map(|id| scryer_media_types::Chapter {
+                id: id.to_string(),
+                ..Default::default()
+            })
+            .collect();
+        let at_mark = |mark| MenuTarget {
+            mark: Some(mark),
+            ..target(MenuTargetKind::Playlist, Some(2))
+        };
+        let resolve = |mark| resolve_menu_target(&at_mark(mark), &disc, &[], &[]);
+        assert_eq!(resolve(3), played(&["00002"], Some(3)));
+        // The first mark is the title's start; a mark that starts no
+        // chapter is the title.
+        assert_eq!(resolve(0), played(&["00002"], None));
+        assert_eq!(resolve(1), played(&["00002"], None));
+    }
+
+    #[test]
+    fn a_playlist_reached_through_a_menu_title_is_its_page() {
+        let disc = bluray();
+        let through = MenuTarget {
+            title: Some(1),
+            ..target(MenuTargetKind::Playlist, Some(2))
+        };
+        assert_eq!(
+            resolve_menu_target(&through, &disc, &[], &[(1, 3)]),
+            ResolvedMenuTarget::Page { page: 3 }
+        );
+        assert_eq!(
+            resolve_menu_target(&through, &disc, &[], &[(5, 3)]),
+            played(&["00002"], None)
         );
     }
 }
