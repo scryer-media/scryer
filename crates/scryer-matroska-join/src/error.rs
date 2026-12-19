@@ -165,6 +165,8 @@ pub enum PlanFault {
     /// The play item maps a different number of tracks from the plan's
     /// output tracks, or maps one piece track twice.
     TrackMap { item: usize },
+    /// No play item carries the output track.
+    TrackNotCarried { track: usize },
     /// The output track's language is empty, too long or not printable ASCII.
     Language { track: usize },
     /// The output track's CodecPrivate is longer than the appender writes.

@@ -256,8 +256,11 @@ pub struct PlayItem {
     /// How the item connects to the one before it; ignored for the first.
     pub connection: Connection,
     /// Per output track, in output order: the piece's TrackNumber that
-    /// carries it.
-    pub tracks: Vec<u64>,
+    /// carries it, or `None` when the piece does not carry the track (a
+    /// DVD title's stream that has no packet in this item). A track gets
+    /// no frames, no seam check and no end check for an item that does not
+    /// carry it, and starts afresh at the next item that does.
+    pub tracks: Vec<Option<u64>>,
 }
 
 /// One output track: what the piece does not state.

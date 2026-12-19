@@ -255,7 +255,7 @@ fn append_plan(disc: &DiscRemux) -> Result<AppendPlan, DiscAppendFailure> {
             let tracks = item_layout(disc, index)?
                 .iter()
                 .take(disc.tracks.len())
-                .map(|outputs| u64::from(outputs.start) + 1)
+                .map(|outputs| Some(u64::from(outputs.start) + 1))
                 .collect();
             let connection = match index {
                 0 => Some(Connection::Cut),
@@ -1796,7 +1796,7 @@ mod tests {
                 .tracks
                 .push(RemuxTrack::Copy { stream_id: 0x1200 });
             let plan = append_plan(&disc).expect("plan");
-            assert_eq!(plan.items[0].tracks, vec![1, 2, 4]);
+            assert_eq!(plan.items[0].tracks, vec![Some(1), Some(2), Some(4)]);
             assert_eq!(plan.tracks.len(), 3);
         }
 
@@ -1942,7 +1942,7 @@ mod tests {
             let disc = dolby_vision_disc();
             // The title's tracks keep their places; the layer is not one.
             let plan = append_plan(&disc).expect("plan");
-            assert_eq!(plan.items[0].tracks, vec![1, 2]);
+            assert_eq!(plan.items[0].tracks, vec![Some(1), Some(2)]);
             assert_eq!(plan.tracks.len(), 2);
             assert_eq!(
                 dolby_vision_layers(&disc).expect("layers"),

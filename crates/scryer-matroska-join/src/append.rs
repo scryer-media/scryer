@@ -635,7 +635,25 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
         if self.broken || self.next >= self.plan.items.len() {
             return Err(JoinError::JobOutOfBounds);
         }
-        let r = self.append_item(piece);
+        let r = self.append_item(piece, &[]);
+        if r.is_err() {
+            self.broken = true;
+        }
+        r
+    }
+
+    /// [`Self::append`] for the first item when it does not carry every
+    /// output track: `later` gives, for each output track it does not
+    /// carry, the TrackEntry of the first later piece that does.
+    fn append_first<S: InputSource + ?Sized>(
+        &mut self,
+        piece: &S,
+        later: &[(usize, TrackEntry)],
+    ) -> Result<(), JoinError> {
+        if self.broken || self.next != 0 {
+            return Err(JoinError::JobOutOfBounds);
+        }
+        let r = self.append_item(piece, later);
         if r.is_err() {
             self.broken = true;
         }
@@ -662,7 +680,13 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
         let total = self.starts[self.plan.items.len()];
         let title_ns = to_i64(div_round(x9(total), 9))?;
         let short = i64::try_from(self.plan.tolerance.end_max_short_ns).unwrap_or(i64::MAX);
+        let last = &self.plan.items[self.plan.items.len() - 1];
         for (j, t) in setup.tracks.iter().enumerate() {
+            // A track the last item does not carry ends where the disc
+            // stops carrying it.
+            if last.tracks[j].is_none() {
+                continue;
+            }
             let st = &self.states[j];
             let found = st.prev_end_ns.unwrap_or(0);
             let (allowed, off) = match t.class {
@@ -789,14 +813,18 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
         })
     }
 
-    fn append_item<S: InputSource + ?Sized>(&mut self, piece: &S) -> Result<(), JoinError> {
+    fn append_item<S: InputSource + ?Sized>(
+        &mut self,
+        piece: &S,
+        later: &[(usize, TrackEntry)],
+    ) -> Result<(), JoinError> {
         let k = self.next;
         let input = InputRef::PlayItem(k);
         let mut reader = join::open(piece, input, &self.plan.limits)?;
         let header = std::mem::take(&mut reader.header);
         let first_item = self.live.is_none();
         if first_item {
-            self.start(&header, input)?;
+            self.start(&header, input, later)?;
         } else {
             self.check_item(k, &header, input)?;
         }
@@ -826,7 +854,7 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
             .tracks
             .iter()
             .enumerate()
-            .map(|(j, &n)| (n, j))
+            .filter_map(|(j, n)| n.map(|n| (n, j)))
             .collect();
         let scale = live.setup.scale;
         let s = i128::from(scale);
@@ -1036,7 +1064,7 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
 
         // ---- the item's end
         for (j, t) in tracks.iter().enumerate() {
-            if t.class != Class::Pgs {
+            if t.class != Class::Pgs || item.tracks[j].is_none() {
                 continue;
             }
             let (it, st) = (&mut its[j], &mut states[j]);
@@ -1065,6 +1093,12 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
         let seamless = k > 0 && item.connection.is_seamless();
         let mut item_seams = vec![];
         for (j, t) in tracks.iter().enumerate() {
+            if item.tracks[j].is_none() {
+                continue;
+            }
+            // A track no earlier item carried, or that the item before did
+            // not carry, starts afresh here: its gap is the disc's.
+            let resumed = k > 0 && plan.items[k - 1].tracks[j].is_none();
             let (it, st) = (&mut its[j], &mut states[j]);
             let (start, end) = match t.class {
                 Class::Video => {
@@ -1107,7 +1141,7 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
                 scale_ns,
                 &plan.tolerance,
             );
-            if gap_ns < -overlap || gap_ns > gap {
+            if !resumed && (gap_ns < -overlap || gap_ns > gap) {
                 return Err(JoinError::AppendSeamCheckFailed {
                     seam: k,
                     track: j as u64 + 1,
@@ -1190,7 +1224,12 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
     }
 
     /// Writes the header from the first item's piece.
-    fn start(&mut self, h: &Header, input: InputRef) -> Result<(), JoinError> {
+    fn start(
+        &mut self,
+        h: &Header,
+        input: InputRef,
+        later: &[(usize, TrackEntry)],
+    ) -> Result<(), JoinError> {
         let plan = &self.plan;
         let scale = h.timestamp_scale;
         if scale == 0 || scale > MAX_SCALE {
@@ -1204,7 +1243,13 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
         let mut entries = vec![];
         let mut tracks = vec![];
         for (j, n) in plan.items[0].tracks.iter().enumerate() {
-            let Some(&e) = by_number.get(n) else {
+            // A track the first piece does not carry takes its entry from
+            // the first piece that does.
+            let found = match n {
+                Some(n) => by_number.get(n).copied(),
+                None => later.iter().find(|(t, _)| *t == j).map(|(_, e)| e),
+            };
+            let Some(e) = found else {
                 return Err(JoinError::AppendTrackMismatch {
                     item: 0,
                     track: j as u64 + 1,
@@ -1369,6 +1414,9 @@ impl<O: WorkingFile, Rec: WorkingFile> Appender<O, Rec> {
             .zip(&live.setup.tracks)
             .enumerate()
         {
+            let Some(n) = n else {
+                continue;
+            };
             let what = match by_number.get(n) {
                 None => Some(TrackMismatch::Missing),
                 Some(e) if e.kind != t.kind => Some(TrackMismatch::Kind),
@@ -1435,10 +1483,47 @@ pub fn append_all_layered<S: InputSource, O: WorkingFile, Rec: WorkingFile>(
         return Err(plan_fault(PlanFault::ItemCount));
     }
     let mut a = Appender::open_layered(plan, layers, output, record)?;
+    if a.next_item() == Some(0) {
+        let later = later_entries(&a.plan, pieces)?;
+        a.append_first(&pieces[0], &later)?;
+    }
     while let Some(k) = a.next_item() {
         a.append(&pieces[k])?;
     }
     a.finish()
+}
+
+/// For each output track the first item does not carry, the TrackEntry of
+/// the first piece that does: what the title's header writes for it.
+fn later_entries<S: InputSource>(
+    plan: &AppendPlan,
+    pieces: &[S],
+) -> Result<Vec<(usize, TrackEntry)>, JoinError> {
+    let mut later = vec![];
+    for (j, n) in plan.items[0].tracks.iter().enumerate() {
+        if n.is_some() {
+            continue;
+        }
+        let Some((k, n)) = plan
+            .items
+            .iter()
+            .enumerate()
+            .find_map(|(k, it)| it.tracks[j].map(|n| (k, n)))
+        else {
+            return Err(plan_fault(PlanFault::TrackNotCarried { track: j }));
+        };
+        let input = InputRef::PlayItem(k);
+        let reader = join::open(&pieces[k], input, &plan.limits)?;
+        let Some(e) = reader.header.tracks.iter().find(|t| t.number == n) else {
+            return Err(JoinError::AppendTrackMismatch {
+                item: k,
+                track: j as u64 + 1,
+                what: TrackMismatch::Missing,
+            });
+        };
+        later.push((j, e.clone()));
+    }
+    Ok(later)
 }
 
 /// A track of a piece, as its header states it.
@@ -1681,7 +1766,7 @@ fn dv_item<'h>(
     let base = item.tracks[layers.track];
     let el = layers.enhancement_layer[k];
     let find = |n: u64| h.tracks.iter().find(|t| t.number == n);
-    let Some(b) = find(base) else {
+    let Some(b) = base.and_then(find) else {
         return Err(JoinError::AppendTrackMismatch {
             item: k,
             track: layers.track as u64 + 1,
@@ -1707,7 +1792,7 @@ fn dv_item<'h>(
     Ok((
         DvItem {
             track: layers.track,
-            base,
+            base: b.number,
             el,
             base_size: size(b)?,
             el_size: size(e)?,
@@ -1903,7 +1988,7 @@ fn validate_layers(plan: &AppendPlan, l: &DolbyVisionLayers) -> Result<(), JoinE
         }));
     }
     for (k, (it, el)) in plan.items.iter().zip(&l.enhancement_layer).enumerate() {
-        if it.tracks.contains(el) {
+        if it.tracks.contains(&Some(*el)) {
             return Err(plan_fault(PlanFault::DolbyVisionLayerMap { item: k }));
         }
     }
@@ -2104,7 +2189,9 @@ fn validate(plan: &AppendPlan) -> Result<Vec<u64>, JoinError> {
             return Err(plan_fault(PlanFault::EmptyWindow { item: i }));
         }
         let mut seen = HashSet::with_capacity(it.tracks.len());
-        if it.tracks.len() != plan.tracks.len() || !it.tracks.iter().all(|n| seen.insert(*n)) {
+        if it.tracks.len() != plan.tracks.len()
+            || !it.tracks.iter().flatten().all(|n| seen.insert(*n))
+        {
             return Err(plan_fault(PlanFault::TrackMap { item: i }));
         }
         t += it.out_time.0 - it.in_time.0;
@@ -2112,6 +2199,11 @@ fn validate(plan: &AppendPlan) -> Result<Vec<u64>, JoinError> {
             return Err(plan_fault(PlanFault::TimelineTooLong));
         }
         starts.push(t);
+    }
+    if let Some(track) =
+        (0..plan.tracks.len()).find(|&j| plan.items.iter().all(|it| it.tracks[j].is_none()))
+    {
+        return Err(plan_fault(PlanFault::TrackNotCarried { track }));
     }
     if plan.forced_subtitle.is_some_and(|f| f >= plan.tracks.len()) {
         return Err(plan_fault(PlanFault::ForcedTrack));
@@ -2134,7 +2226,7 @@ fn validate(plan: &AppendPlan) -> Result<Vec<u64>, JoinError> {
     Ok(starts)
 }
 
-fn fingerprint(plan: &AppendPlan, layers: Option<&DolbyVisionLayers>) -> [u8; 32] {
+pub(crate) fn fingerprint(plan: &AppendPlan, layers: Option<&DolbyVisionLayers>) -> [u8; 32] {
     let mut w = W(MAGIC.to_vec());
     w.u64(plan.items.len() as u64);
     for it in &plan.items {
@@ -2142,8 +2234,9 @@ fn fingerprint(plan: &AppendPlan, layers: Option<&DolbyVisionLayers>) -> [u8; 32
         w.u64(it.out_time.0);
         w.u64(it.connection.code());
         w.u64(it.tracks.len() as u64);
+        // Track numbers start at 1: 0 is a track the piece does not carry.
         for n in &it.tracks {
-            w.u64(*n);
+            w.u64(n.unwrap_or(0));
         }
     }
     w.u64(plan.tracks.len() as u64);

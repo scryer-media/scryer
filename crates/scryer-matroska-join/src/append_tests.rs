@@ -130,7 +130,7 @@ fn item(c: Clip, connection: Connection) -> PlayItem {
         in_time: t45(c.in_ms),
         out_time: t45(c.out_ms),
         connection,
-        tracks: vec![1, 2, 3],
+        tracks: vec![Some(1), Some(2), Some(3)],
     }
 }
 
@@ -648,10 +648,10 @@ fn plan_faults_are_refused_before_anything_is_written() {
     p.items[1].out_time = p.items[1].in_time;
     assert_eq!(fault(p), PlanFault::EmptyWindow { item: 1 });
     let mut p = two(Connection::Cut);
-    p.items[1].tracks = vec![1, 2];
+    p.items[1].tracks = vec![Some(1), Some(2)];
     assert_eq!(fault(p), PlanFault::TrackMap { item: 1 });
     let mut p = two(Connection::Cut);
-    p.items[0].tracks = vec![1, 1, 3];
+    p.items[0].tracks = vec![Some(1), Some(1), Some(3)];
     assert_eq!(fault(p), PlanFault::TrackMap { item: 0 });
     let mut p = two(Connection::Cut);
     p.tracks[2].language = "e n".into();
@@ -1562,5 +1562,104 @@ fn the_last_frame_lost_before_a_cut_is_refused() {
     assert_eq!(
         frames_missing(run(two(Connection::Cut), &pieces)),
         (0, 1, 1_960_000_000, Some(2_000_000_000))
+    );
+}
+
+// ---------------------------------------------------------------- tracks an item does not carry
+
+/// Video and audio only: a DVD title's piece with no subpicture packet.
+fn av_tracks(uid_base: u64) -> Vec<SynthTrack> {
+    let mut t = tracks(uid_base);
+    t.truncate(2);
+    t
+}
+
+#[test]
+fn a_track_the_first_item_does_not_carry_takes_its_header_from_the_first_that_does() {
+    let g = ds(5200, 2, 1, &[N]);
+    let h = ds(5600, 0, 2, &[]);
+    let mut rest1 = frame_audio(C1);
+    rest1.extend([g.clone(), h.clone()]);
+    let pieces = [
+        piece_with(av_tracks(0), gop_video(C0), frame_audio(C0), None),
+        piece_with(tracks(0x100), gop_video(C1), rest1, None),
+    ];
+    let mut p = two(Connection::Seamless5);
+    p.items[0].tracks[2] = None;
+    let (bytes, report) = run(p, &pieces).unwrap();
+    let got: Vec<(i64, Vec<u8>)> = packets(&bytes, 3)
+        .into_iter()
+        .map(|p| (p.ts, p.data))
+        .collect();
+    assert_eq!(got, [(2200, g.data), (2600, h.data)]);
+    assert_eq!(report.tracks.len(), 3);
+    assert_eq!(report.tracks[2].packets, 2);
+    assert!(report.tracks[2].pgs.is_some());
+    // The other tracks are whole across the seam.
+    assert_eq!(ts(&bytes, 1), range(0, 3000, FRAME));
+}
+
+#[test]
+fn audio_an_item_does_not_carry_is_left_out_of_that_item_without_a_seam_failure() {
+    // The middle item has no audio: a seamless join would fail on the gap
+    // if the item were planned to carry it.
+    let c2 = Clip {
+        in_ms: 8000,
+        out_ms: 9000,
+    };
+    let mid = piece_with(vec![tracks(0x100).remove(0)], gop_video(C1), vec![], None);
+    let pieces = [
+        plain_piece(C0, 0),
+        mid,
+        piece_with(tracks(0x200), gop_video(c2), frame_audio(c2), None),
+    ];
+    let mut p = plan(vec![
+        item(C0, Connection::Cut),
+        item(C1, Connection::Seamless5),
+        item(c2, Connection::Seamless5),
+    ]);
+    p.items[1].tracks = vec![Some(1), None, None];
+    let (bytes, report) = run(p, &pieces).unwrap();
+    let audio = ts(&bytes, 2);
+    assert!(audio.iter().all(|t| *t < 2000 || *t >= 3000), "{audio:?}");
+    assert!(audio.iter().any(|t| *t >= 3000));
+    assert_eq!(ts(&bytes, 1), range(0, 4000, FRAME));
+    assert_eq!(report.duration_ns, 4_000_000_000);
+}
+
+#[test]
+fn a_track_the_last_item_does_not_carry_skips_the_end_check() {
+    let pieces = [
+        plain_piece(C0, 0),
+        piece_with(vec![tracks(0x100).remove(0)], gop_video(C1), vec![], None),
+    ];
+    let mut p = two(Connection::Seamless5);
+    p.items[1].tracks = vec![Some(1), None, None];
+    let (bytes, _) = run(p, &pieces).unwrap();
+    assert!(ts(&bytes, 2).iter().all(|t| *t < 2000));
+}
+
+#[test]
+fn a_track_no_item_carries_is_a_plan_fault() {
+    let mut p = two(Connection::Cut);
+    p.items[0].tracks[2] = None;
+    p.items[1].tracks[2] = None;
+    let pieces = [plain_piece(C0, 0), plain_piece(C1, 1)];
+    match run(p, &pieces) {
+        Err(JoinError::AppendPlanInvalid { fault }) => {
+            assert_eq!(fault, PlanFault::TrackNotCarried { track: 2 })
+        }
+        other => panic!("expected a plan fault, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_track_an_item_leaves_out_changes_the_plans_fingerprint() {
+    let a = two(Connection::Cut);
+    let mut b = two(Connection::Cut);
+    b.items[1].tracks[2] = None;
+    assert_ne!(
+        crate::append::fingerprint(&a, None),
+        crate::append::fingerprint(&b, None)
     );
 }

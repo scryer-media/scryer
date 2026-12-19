@@ -172,7 +172,7 @@ fn item(c: Clip, connection: Connection) -> PlayItem {
         in_time: t45(c.in_ms),
         out_time: t45(c.out_ms),
         connection,
-        tracks: vec![1, 3],
+        tracks: vec![Some(1), Some(3)],
     }
 }
 
