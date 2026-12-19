@@ -17440,6 +17440,8 @@ const el: LocaleDictionary = {
   "optical.action.tryMakemkv": "Δοκιμή MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "Το MakeMKV επικοινωνεί μέσω δικτύου με τον κατασκευαστή του όταν εκτελείται, και το Scryer δεν μπορεί να το απενεργοποιήσει.",
   "optical.reader.ready": "{{reader}} έτοιμο",
   "optical.reader.missingExecutable": "{{reader}}: δεν είναι εγκατεστημένο",
   "optical.reader.missingKeys": "{{reader}}: λείπει το αρχείο κλειδιών",

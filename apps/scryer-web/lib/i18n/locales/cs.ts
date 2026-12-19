@@ -16840,6 +16840,8 @@ const cs: LocaleDictionary = {
   "optical.action.tryMakemkv": "Zkusit MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV se při spuštění spojí po síti se svým výrobcem a Scryer to nemůže vypnout.",
   "optical.reader.ready": "{{reader}} připraven",
   "optical.reader.missingExecutable": "{{reader}}: není nainstalován",
   "optical.reader.missingKeys": "{{reader}}: chybí soubor s klíči",

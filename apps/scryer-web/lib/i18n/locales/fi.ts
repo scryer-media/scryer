@@ -17016,6 +17016,8 @@ const fi: LocaleDictionary = {
   "optical.action.tryMakemkv": "Kokeile MakeMKV:tä",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV ottaa ajettaessa yhteyden valmistajaansa verkon kautta, eikä Scryer voi estää sitä.",
   "optical.reader.ready": "{{reader}} valmis",
   "optical.reader.missingExecutable": "{{reader}}: ei asennettu",
   "optical.reader.missingKeys": "{{reader}}: avaintiedosto puuttuu",

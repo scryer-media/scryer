@@ -17073,6 +17073,8 @@ const nb: LocaleDictionary = {
   "optical.action.tryMakemkv": "Prøv MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV kontakter leverandøren sin over nettverket når det kjører, og Scryer kan ikke slå det av.",
   "optical.reader.ready": "{{reader}} klar",
   "optical.reader.missingExecutable": "{{reader}}: ikke installert",
   "optical.reader.missingKeys": "{{reader}}: nøkkelfil mangler",

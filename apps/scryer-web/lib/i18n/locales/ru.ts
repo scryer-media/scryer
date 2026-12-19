@@ -17221,6 +17221,8 @@ const ru: LocaleDictionary = {
   "optical.action.tryMakemkv": "Попробовать MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV при запуске связывается со своим разработчиком по сети, и Scryer не может это отключить.",
   "optical.reader.ready": "{{reader}} готов",
   "optical.reader.missingExecutable": "{{reader}}: не установлен",
   "optical.reader.missingKeys": "{{reader}}: нет файла ключей",

@@ -16787,6 +16787,8 @@ const tr: LocaleDictionary = {
   "optical.action.tryMakemkv": "MakeMKV'yi dene",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV çalışırken ağ üzerinden üreticisiyle iletişim kurar ve Scryer bunu kapatamaz.",
   "optical.reader.ready": "{{reader}} hazır",
   "optical.reader.missingExecutable": "{{reader}}: yüklü değil",
   "optical.reader.missingKeys": "{{reader}}: anahtar dosyası eksik",

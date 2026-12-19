@@ -17058,6 +17058,8 @@ const ja: LocaleDictionary = {
   "optical.action.tryMakemkv": "MakeMKV を試す",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV は実行時にネットワーク経由で提供元に接続します。Scryer はこれを無効にできません。",
   "optical.reader.ready": "{{reader}} 準備完了",
   "optical.reader.missingExecutable": "{{reader}}: 未インストール",
   "optical.reader.missingKeys": "{{reader}}: キーファイルがありません",

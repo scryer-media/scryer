@@ -17086,6 +17086,8 @@ const uk: LocaleDictionary = {
   "optical.action.tryMakemkv": "Спробувати MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV під час роботи зв'язується зі своїм розробником через мережу, і Scryer не може це вимкнути.",
   "optical.reader.ready": "{{reader}} готовий",
   "optical.reader.missingExecutable": "{{reader}}: не встановлено",
   "optical.reader.missingKeys": "{{reader}}: немає файлу ключів",

@@ -17142,6 +17142,8 @@ const nl: LocaleDictionary = {
   "optical.action.tryMakemkv": "MakeMKV proberen",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV neemt tijdens het draaien via het netwerk contact op met de leverancier, en Scryer kan dat niet uitschakelen.",
   "optical.reader.ready": "{{reader}} gereed",
   "optical.reader.missingExecutable": "{{reader}}: niet geïnstalleerd",
   "optical.reader.missingKeys": "{{reader}}: sleutelbestand ontbreekt",

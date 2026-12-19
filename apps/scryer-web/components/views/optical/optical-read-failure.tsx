@@ -144,6 +144,11 @@ export function OpticalReadFailure({
                           ? t("optical.read.readerAlone")
                           : t("optical.read.readerAutomaticHelp"))}
                     </span>
+                    {option.reader !== "FREE_MKV" ? (
+                      <span className="block text-xs text-muted-foreground">
+                        {t("optical.reader.makemkvNetwork")}
+                      </span>
+                    ) : null}
                   </label>
                 </div>
               );

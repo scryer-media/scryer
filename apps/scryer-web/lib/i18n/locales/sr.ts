@@ -17057,6 +17057,8 @@ const sr: LocaleDictionary = {
   "optical.action.tryMakemkv": "Пробај MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV се током рада повезује преко мреже са својим произвођачем, и Scryer то не може да искључи.",
   "optical.reader.ready": "{{reader}} спреман",
   "optical.reader.missingExecutable": "{{reader}}: није инсталиран",
   "optical.reader.missingKeys": "{{reader}}: недостаје датотека кључева",

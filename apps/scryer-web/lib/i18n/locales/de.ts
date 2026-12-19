@@ -17298,6 +17298,8 @@ const de: LocaleDictionary = {
   "optical.action.tryMakemkv": "MakeMKV versuchen",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV kontaktiert beim Ausführen seinen Hersteller über das Netzwerk, und Scryer kann das nicht abschalten.",
   "optical.reader.ready": "{{reader}} bereit",
   "optical.reader.missingExecutable": "{{reader}}: nicht installiert",
   "optical.reader.missingKeys": "{{reader}}: Schlüsseldatei fehlt",

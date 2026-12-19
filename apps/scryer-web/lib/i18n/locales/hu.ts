@@ -17087,6 +17087,8 @@ const hu: LocaleDictionary = {
   "optical.action.tryMakemkv": "MakeMKV kipróbálása",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "A MakeMKV futás közben a hálózaton keresztül kapcsolatba lép a gyártójával, és ezt a Scryer nem tudja kikapcsolni.",
   "optical.reader.ready": "{{reader}} kész",
   "optical.reader.missingExecutable": "{{reader}}: nincs telepítve",
   "optical.reader.missingKeys": "{{reader}}: hiányzik a kulcsfájl",

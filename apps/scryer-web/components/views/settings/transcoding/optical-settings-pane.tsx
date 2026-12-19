@@ -207,7 +207,7 @@ export function OpticalSettingsPane({
         <SwitchRow
           id="settings-optical-auto-fallback"
           label={t("optical.settings.autoFallback")}
-          help={t("optical.settings.autoFallbackHelp")}
+          help={`${t("optical.settings.autoFallbackHelp")} ${t("optical.reader.makemkvNetwork")}`}
           checked={draft.autoFallback}
           disabled={saving}
           onChange={(autoFallback) => patch({ autoFallback })}

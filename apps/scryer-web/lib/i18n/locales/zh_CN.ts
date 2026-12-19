@@ -15331,6 +15331,8 @@ const zh_CN: LocaleDictionary = {
   "optical.action.tryMakemkv": "尝试 MakeMKV",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV 运行时会通过网络联系其开发商，Scryer 无法关闭此行为。",
   "optical.reader.ready": "{{reader}} 就绪",
   "optical.reader.missingExecutable": "{{reader}}：未安装",
   "optical.reader.missingKeys": "{{reader}}：缺少密钥文件",

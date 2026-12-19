@@ -16646,6 +16646,8 @@ const ko: LocaleDictionary = {
   "optical.action.tryMakemkv": "MakeMKV 시도",
   "optical.reader.freemkv": "FreeMKV",
   "optical.reader.makemkv": "MakeMKV",
+  "optical.reader.makemkvNetwork":
+    "MakeMKV는 실행될 때 네트워크를 통해 제작사에 연결하며, Scryer는 이를 끌 수 없습니다.",
   "optical.reader.ready": "{{reader}} 준비됨",
   "optical.reader.missingExecutable": "{{reader}}: 설치되지 않음",
   "optical.reader.missingKeys": "{{reader}}: 키 파일 없음",
