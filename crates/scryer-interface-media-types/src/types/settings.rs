@@ -107,6 +107,39 @@ impl From<scryer_application::subtitles::missing::SubtitleOcrState> for Subtitle
     }
 }
 
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Default)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// Which files missing a subtitle a list keeps by their image subtitle OCR
+/// state.
+pub enum SubtitleMissingOcrFilterValue {
+    /// Every file.
+    #[default]
+    Any,
+    /// Files OCR makes subtitles for now.
+    Immediate,
+    /// Files waiting for the nightly OCR run.
+    Backlog,
+    /// Files OCR could not make subtitles for.
+    Failed,
+    /// Files OCR does not serve.
+    None,
+}
+
+impl SubtitleMissingOcrFilterValue {
+    pub fn into_application(
+        self,
+    ) -> scryer_application::subtitles::missing::SubtitleMissingOcrFilter {
+        use scryer_application::subtitles::missing::{SubtitleMissingOcrFilter, SubtitleOcrState};
+        match self {
+            Self::Any => SubtitleMissingOcrFilter::Any,
+            Self::Immediate => SubtitleMissingOcrFilter::State(SubtitleOcrState::Immediate),
+            Self::Backlog => SubtitleMissingOcrFilter::State(SubtitleOcrState::Backlog),
+            Self::Failed => SubtitleMissingOcrFilter::State(SubtitleOcrState::Failed),
+            Self::None => SubtitleMissingOcrFilter::None,
+        }
+    }
+}
+
 #[derive(SimpleObject, Clone)]
 /// A monitored media file that misses a wanted subtitle language.
 pub struct SubtitleMissingFilePayload {

@@ -1884,6 +1884,11 @@ impl SettingsQueries {
         facets: Option<Vec<MediaFacetValue>>,
         #[graphql(desc = "Keep files of these libraries; null or empty keeps every library.")]
         library_ids: Option<Vec<ID>>,
+        #[graphql(
+            default,
+            desc = "Keep files by their image subtitle OCR state; defaults to ANY."
+        )]
+        ocr_state: SubtitleMissingOcrFilterValue,
         #[graphql(desc = "The cursor of the page to read; null reads the first page.")]
         after: Option<String>,
         #[graphql(default = 50, desc = "Files to return, 1 to 200; defaults to 50.")] limit: i32,
@@ -1906,13 +1911,14 @@ impl SettingsQueries {
             .subtitle_managed_library_ids(&actor, &facets, &library_ids)
             .await
             .map_err(to_gql_error)?;
+        let ocr = ocr_state.into_application();
         let page = app
-            .list_subtitle_missing_page_in(&libraries, after.as_deref(), limit.max(1) as usize)
+            .list_subtitle_missing_page_in(&libraries, ocr, after.as_deref(), limit.max(1) as usize)
             .await
             .map_err(to_gql_error)?;
         let total_count = if ctx.look_ahead().field("totalCount").exists() {
             Some(
-                app.count_subtitle_missing_in(&libraries)
+                app.count_subtitle_missing_in(&libraries, ocr)
                     .await
                     .map_err(to_gql_error)?,
             )

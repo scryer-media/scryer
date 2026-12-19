@@ -619,7 +619,14 @@ async fn the_wanted_page_pages_monitored_files_by_library_and_title() {
     loop {
         let page = ctx
             .app
-            .list_subtitle_missing_page(&admin, &[], &[], cursor.as_deref(), 2)
+            .list_subtitle_missing_page(
+                &admin,
+                &[],
+                &[],
+                scryer_application::subtitles::missing::SubtitleMissingOcrFilter::Any,
+                cursor.as_deref(),
+                2,
+            )
             .await
             .unwrap();
         assert!(page.rows.len() <= 2);
@@ -640,7 +647,12 @@ async fn the_wanted_page_pages_monitored_files_by_library_and_title() {
     assert_eq!(names, expected, "unmonitored files stay off the page");
     assert_eq!(
         ctx.app
-            .count_subtitle_missing(&admin, &[], &[])
+            .count_subtitle_missing(
+                &admin,
+                &[],
+                &[],
+                scryer_application::subtitles::missing::SubtitleMissingOcrFilter::Any
+            )
             .await
             .unwrap(),
         4
@@ -657,7 +669,10 @@ async fn the_wanted_page_pages_monitored_files_by_library_and_title() {
     ]);
     assert_eq!(
         SubtitleWantedStore::new(ctx.db.datastore())
-            .count_subtitle_missing(&many)
+            .count_subtitle_missing(
+                &many,
+                scryer_application::subtitles::missing::SubtitleMissingOcrFilter::Any
+            )
             .await
             .unwrap(),
         4
@@ -665,7 +680,14 @@ async fn the_wanted_page_pages_monitored_files_by_library_and_title() {
 
     let series = ctx
         .app
-        .list_subtitle_missing_page(&admin, &[MediaFacet::Series], &[], None, 50)
+        .list_subtitle_missing_page(
+            &admin,
+            &[MediaFacet::Series],
+            &[],
+            scryer_application::subtitles::missing::SubtitleMissingOcrFilter::Any,
+            None,
+            50,
+        )
         .await
         .unwrap();
     assert_eq!(series.rows.len(), 1);
@@ -673,7 +695,12 @@ async fn the_wanted_page_pages_monitored_files_by_library_and_title() {
     assert!(series.rows[0].file_path.ends_with("Series Fixture.mkv"));
     assert_eq!(
         ctx.app
-            .count_subtitle_missing(&admin, &[MediaFacet::Movie], &[])
+            .count_subtitle_missing(
+                &admin,
+                &[MediaFacet::Movie],
+                &[],
+                scryer_application::subtitles::missing::SubtitleMissingOcrFilter::Any
+            )
             .await
             .unwrap(),
         3
@@ -681,7 +708,14 @@ async fn the_wanted_page_pages_monitored_files_by_library_and_title() {
 
     let error = ctx
         .app
-        .list_subtitle_missing_page(&admin, &[], &[], Some("not-a-cursor"), 2)
+        .list_subtitle_missing_page(
+            &admin,
+            &[],
+            &[],
+            scryer_application::subtitles::missing::SubtitleMissingOcrFilter::Any,
+            Some("not-a-cursor"),
+            2,
+        )
         .await
         .unwrap_err();
     assert_eq!(
@@ -696,13 +730,25 @@ async fn the_wanted_page_pages_monitored_files_by_library_and_title() {
     };
     let none = ctx
         .app
-        .list_subtitle_missing_page(&viewer, &[], &[], None, 50)
+        .list_subtitle_missing_page(
+            &viewer,
+            &[],
+            &[],
+            scryer_application::subtitles::missing::SubtitleMissingOcrFilter::Any,
+            None,
+            50,
+        )
         .await
         .unwrap();
     assert!(none.rows.is_empty());
     assert_eq!(
         ctx.app
-            .count_subtitle_missing(&viewer, &[], &[])
+            .count_subtitle_missing(
+                &viewer,
+                &[],
+                &[],
+                scryer_application::subtitles::missing::SubtitleMissingOcrFilter::Any
+            )
             .await
             .unwrap(),
         0
@@ -733,7 +779,13 @@ async fn a_selected_file_of_a_facet_turned_off_is_refused() {
     let admin = User::new_admin("subtitle-facet-admin");
     let error = ctx
         .app
-        .start_subtitle_missing_search(&admin, vec![file_id], vec![], vec![])
+        .start_subtitle_missing_search(
+            &admin,
+            vec![file_id],
+            vec![],
+            vec![],
+            scryer_application::subtitles::missing::SubtitleMissingOcrFilter::Any,
+        )
         .await
         .unwrap_err();
     assert_eq!(error.validation_reason(), Some("SETTINGS_FACET_DISABLED"));
