@@ -51,9 +51,20 @@ export type SubtitleTextPreview = {
   text: string;
   truncated: boolean;
   shiftedCues: number | null;
+  /** Replacements a cleanup preview made; null for other previews. */
+  cleanupChanges: number | null;
   /** BLAKE3 of the whole previewed content; an apply sends it back. */
   contentHash: string;
 };
+
+/** An installed plugin that makes text subtitles from image subtitles. */
+export type SubtitleOcrGenerator = {
+  providerType: string;
+  /** Subtitle language codes; empty when it takes any language. */
+  languages: string[];
+};
+
+export type SubtitleOcrState = "IMMEDIATE" | "BACKLOG" | "FAILED";
 
 export type SubtitleResyncPreview = {
   externalSubtitleId: string;

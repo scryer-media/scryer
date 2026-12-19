@@ -11,6 +11,7 @@ export type ServiceKey =
   | "ARTWORK_SCHEDULE"
   | "FULL_HASH_BACKFILL"
   | "SUBTITLE_SCHEDULE"
+  | "SUBTITLE_OCR_SCHEDULE"
   | "AUTO_BACKUP_SCHEDULE"
   | "CUSTOM_JOB_SCHEDULE"
   | "MANUAL_IMPORTS"
@@ -47,6 +48,7 @@ export const SERVICE_KEYS: readonly ServiceKey[] = [
   "ARTWORK_SCHEDULE",
   "FULL_HASH_BACKFILL",
   "SUBTITLE_SCHEDULE",
+  "SUBTITLE_OCR_SCHEDULE",
   "AUTO_BACKUP_SCHEDULE",
   "CUSTOM_JOB_SCHEDULE",
   "MANUAL_IMPORTS",
@@ -71,6 +73,7 @@ export const SERVICE_NAME_KEYS: Readonly<Record<ServiceKey, string>> = {
   ARTWORK_SCHEDULE: "activity.jobs.services.artworkSchedule",
   FULL_HASH_BACKFILL: "activity.jobs.services.fullHashBackfill",
   SUBTITLE_SCHEDULE: "activity.jobs.services.subtitleSchedule",
+  SUBTITLE_OCR_SCHEDULE: "activity.jobs.services.subtitleOcrSchedule",
   AUTO_BACKUP_SCHEDULE: "activity.jobs.services.autoBackupSchedule",
   CUSTOM_JOB_SCHEDULE: "activity.jobs.services.customJobSchedule",
   MANUAL_IMPORTS: "activity.jobs.services.manualImports",

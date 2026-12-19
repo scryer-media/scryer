@@ -44,6 +44,11 @@ export type SubtitleSettings = {
   upgradeEnabled: boolean;
   upgradeWindowDays: number;
   cleanDownloadedSubtitles: boolean;
+  ocrEnabled: boolean;
+  /** Local time of day the nightly OCR run starts, as HH:MM. */
+  ocrBacklogTime: string;
+  /** How many hours the nightly OCR run may take, 1 to 24. */
+  ocrBacklogHours: number;
   syncEnabled: boolean;
   syncThresholdSeries: number;
   syncThresholdMovie: number;
