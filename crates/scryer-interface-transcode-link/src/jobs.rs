@@ -34,6 +34,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use async_trait::async_trait;
 use bytes::Bytes;
 use scryer_application::disk::{Disk, Open, Parents, ReadAt, Remove};
+use scryer_application::optical::OpticalPreviewStart;
+use scryer_application::optical::previews::{PREVIEW_RESOURCE, PREVIEW_RUN, is_preview_job};
 use scryer_application::transcoding::compare::{COMPARE_RUN, CompareHalf, CompareStart};
 use scryer_application::transcoding::jobs::served_taps::ServedTaps;
 use scryer_application::transcoding::jobs::{
@@ -122,6 +124,19 @@ pub trait JobSink: Send + Sync {
         let _ = (worker_id, job_id, half, path, size);
         false
     }
+    /// A file of an optical preview arrived at `path`. Returns false when
+    /// the preview no longer wants it.
+    async fn optical_preview_file(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        target: Target,
+        path: &Path,
+        size: u64,
+    ) -> bool {
+        let _ = (worker_id, job_id, target, path, size);
+        false
+    }
 }
 
 #[async_trait]
@@ -179,6 +194,18 @@ impl JobSink for AppUseCase {
         size: u64,
     ) -> bool {
         self.record_comparison_half(worker_id, job_id, half, path, size)
+    }
+
+    async fn optical_preview_file(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        target: Target,
+        path: &Path,
+        size: u64,
+    ) -> bool {
+        self.record_optical_preview_file(worker_id, job_id, target, path, size)
+            .await
     }
 }
 
@@ -838,6 +865,59 @@ impl LinkJobs {
         given
     }
 
+    /// Give a worker an optical preview: the preview as a job holding the
+    /// worker's `preview` resource, then its pass, allowed from the
+    /// worker's latest check-in. Returns whether its control stream took
+    /// them; a preview is never given again later.
+    pub fn start_optical_preview(&self, worker_id: &str, start: &OpticalPreviewStart) -> bool {
+        if self.scratch.is_none() || !is_preview_job(&start.job_id) {
+            return false;
+        }
+        let Some(check_in) = self.registry.preview_check_ins().remove(worker_id) else {
+            return false;
+        };
+        let job = match self.grant_with(worker_id, &start.job_id, &start.source, start.output_budget) {
+            Push::Job {
+                job,
+                handle,
+                size,
+                prefetch,
+                slice_units,
+                drive,
+                resource: _,
+            } => Push::Job {
+                job,
+                handle,
+                size,
+                prefetch,
+                slice_units,
+                drive,
+                resource: Some(PREVIEW_RESOURCE.to_owned()),
+            },
+            other => other,
+        };
+        if !self
+            .leases
+            .allow_pass(worker_id, &start.job_id, PREVIEW_RUN, &start.spec, &check_in)
+        {
+            debug!(job_id = %start.job_id, worker_id, "the worker cannot take this preview");
+            self.end(worker_id, &start.job_id);
+            return false;
+        }
+        let pass = Push::Pass {
+            job: start.job_id.clone(),
+            run: PREVIEW_RUN,
+            spec: Box::new(start.spec.clone()),
+            keep_from: Some(KEEP_FROM),
+            mapped: None,
+        };
+        let given = self.registry.push(worker_id, &job) && self.registry.push(worker_id, &pass);
+        if !given {
+            self.end(worker_id, &start.job_id);
+        }
+        given
+    }
+
     /// Lease a disc read's run to the drive's worker and return the push
     /// that gives it. A drive lease holds one run: a new run ends the
     /// earlier lease, and its unfinished uploads go. The same run again
@@ -1392,8 +1472,9 @@ impl LinkJobs {
             .await?;
         let half = CompareHalf::of_target(target);
         let piece_path = part.path.with_extension(match (half, target) {
-            (Some(_), _) => "mp4",
+            (Some(_), _) | (None, Target::Clip { .. }) => "mp4",
             (None, Target::Disc { .. }) => "disc",
+            (None, Target::Still { .. }) => "jpg",
             (None, _) => "mkv",
         });
         // The file is closed before it is renamed.
@@ -1460,6 +1541,15 @@ impl LinkJobs {
         piece: TranscodePiece,
     ) -> Result<u64, LinkError> {
         let recorded = match CompareHalf::of_target(upload.target()) {
+            None if is_preview_job(upload.job()) => Ok(sink
+                .optical_preview_file(
+                    worker_id,
+                    upload.job(),
+                    upload.target(),
+                    Path::new(&piece.path),
+                    piece.size,
+                )
+                .await),
             Some(half) => Ok(sink.comparison_half(
                 worker_id,
                 upload.job(),

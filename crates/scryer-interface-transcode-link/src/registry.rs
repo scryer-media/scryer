@@ -427,6 +427,38 @@ impl Registry {
             .collect()
     }
 
+    /// The latest check-in of each worker whose latest open connection
+    /// says it makes previews, by worker id.
+    pub fn preview_check_ins(
+        &self,
+    ) -> HashMap<String, Arc<scryer_transcode_link::checkin::CheckIn>> {
+        let inner = self.lock();
+        let mut latest: HashMap<&str, (u64, Option<&Arc<scryer_transcode_link::checkin::CheckIn>>)> =
+            HashMap::new();
+        for conn in inner.connections.values() {
+            let open = conn
+                .control
+                .as_ref()
+                .is_some_and(|control| !control.is_closed());
+            if !open || inner.ended.contains(&conn.worker_id) {
+                continue;
+            }
+            let slot = latest
+                .entry(conn.worker_id.as_str())
+                .or_insert((conn.opened, conn.check_in.as_ref()));
+            if conn.opened >= slot.0 {
+                *slot = (conn.opened, conn.check_in.as_ref());
+            }
+        }
+        latest
+            .into_iter()
+            .filter_map(|(worker, (_, check_in))| {
+                let check_in = check_in.filter(|check_in| check_in.previews)?;
+                Some((worker.to_owned(), check_in.clone()))
+            })
+            .collect()
+    }
+
     pub fn optical_workers(&self) -> Vec<scryer_application::optical::inventory::OpticalWorker> {
         let inner = self.lock();
         let mut latest = HashMap::new();
