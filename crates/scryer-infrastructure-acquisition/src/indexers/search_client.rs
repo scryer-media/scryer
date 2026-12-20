@@ -4916,8 +4916,6 @@ impl MultiIndexerSearchClient {
                     .entry(parent_id)
                     .or_default()
                     .push((config, observed_at));
-            } else {
-                registry.forget_destination_cooldown_reason(&destination, observed_at);
             }
         }
 
@@ -26841,12 +26839,14 @@ mod prowlarr_recovery_tests {
     }
 
     #[tokio::test]
-    async fn a_refusal_whose_wait_ran_out_is_forgotten_without_asking() {
+    async fn a_refusal_whose_wait_ran_out_is_not_asked_about() {
         let server = prowlarr_listing(disabled(&[]), 0).await;
         let (client, _, destination) = waiting_child("expired", server.uri(), REFUSED).await;
         let registry = RateLimitRegistry::indexers();
         // The same refusal, its wait already over.
-        registry.clear_destination_cooldown(&destination);
+        if let Some((_, observed_at)) = registry.destination_cooldown_reason(&destination) {
+            registry.clear_destination_cooldown_if_observed(&destination, observed_at);
+        }
         registry
             .record_destination_cooldown(
                 &destination,
@@ -26860,7 +26860,6 @@ mod prowlarr_recovery_tests {
         }
 
         assert_eq!(client.lift_recovered_prowlarr_cooldowns().await.unwrap(), 0);
-        assert_eq!(registry.destination_cooldown_reason(&destination), None);
     }
 
     /// Counts the error rows a client would store.

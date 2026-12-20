@@ -1273,8 +1273,7 @@ impl ProwlarrManagementClient {
                     }
                 },
             )
-            .await;
-        let response = response
+            .await
             .inspect_err(|error| {
                 if matches!(error, OutboundHttpError::Transport { .. }) {
                     tally.note_result(IndexerRequestResult::NoResponse);

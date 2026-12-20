@@ -981,54 +981,9 @@ impl RateLimitRegistry {
         Some((cooldown.message.clone()?, cooldown.observed_at))
     }
 
-    /// Drops the reason once every wait it explains has run out, so it cannot
-    /// be read against a later, unrelated one. A cooldown recorded again since
-    /// `observed_at` keeps its own.
-    pub fn forget_destination_cooldown_reason(
-        &self,
-        destination: &DestinationKey,
-        observed_at: DateTime<Utc>,
-    ) {
-        if let Some(cooldown) = self
-            .state
-            .destination_cooldowns
-            .lock()
-            .expect("destination cooldown metadata lock poisoned")
-            .get_mut(destination)
-            .filter(|cooldown| cooldown.observed_at == observed_at)
-        {
-            cooldown.message = None;
-        }
-    }
-
     /// Lifts a destination's cooldown before its time, for a caller that has
-    /// learned from the destination itself that the reason is gone.
-    pub fn clear_destination_cooldown(&self, destination: &DestinationKey) {
-        self.state
-            .destination_deadlines
-            .lock()
-            .expect("destination deadline lock poisoned")
-            .remove(destination);
-        self.state
-            .destination_cooldowns
-            .lock()
-            .expect("destination cooldown metadata lock poisoned")
-            .remove(destination);
-        self.state
-            .destination_fallback_levels
-            .lock()
-            .expect("destination fallback level lock poisoned")
-            .remove(destination);
-        self.state
-            .dirty_destination_cooldowns
-            .lock()
-            .expect("dirty destination cooldown lock poisoned")
-            .remove(destination);
-        record_destination_cooldown_until(destination, Utc::now());
-    }
-
-    /// [`Self::clear_destination_cooldown`], unless something was recorded
-    /// since `observed_at`. Says whether it cleared.
+    /// learned from the destination itself that the reason is gone, unless
+    /// something was recorded since `observed_at`. Says whether it cleared.
     pub fn clear_destination_cooldown_if_observed(
         &self,
         destination: &DestinationKey,
@@ -6417,7 +6372,9 @@ mod destination_cooldown_reason_tests {
         assert_eq!(persisted[0].status_code, Some(429));
         assert_eq!(persisted[0].message.as_deref(), reason);
 
-        registry.clear_destination_cooldown(&destination);
+        assert!(
+            registry.clear_destination_cooldown_if_observed(&destination, persisted[0].observed_at)
+        );
         assert_eq!(registry.active_destination_cooldown(&destination), None);
         assert_eq!(kept(&registry), None);
         assert!(registry.drain_dirty_destination_cooldowns().is_empty());
