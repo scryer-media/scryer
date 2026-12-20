@@ -33,7 +33,7 @@ WINDOWS_TESTS = {
         "recovery_rejects_hardlinked_destination",
         "recovery_verifies_content_and_preserves_both_files_on_mismatch",
         "reconcile_writes_the_same_rows_from_one_listing_as_from_per_file_reads",
-        "folders_the_reads_cannot_tell_apart_are_never_taken_for_two",
+        "folders_are_one_only_as_the_reads_or_the_spelling_say",
     ],
     "scryer-disk": [
         "non_utf8_windows_paths_round_trip",
@@ -59,7 +59,7 @@ WINDOWS_TESTS = {
         "a_claimed_move_that_fails_says_what_it_left_at_the_reserved_name",
         "failures_are_classified_once_into_typed_refusals",
         "a_true_link_is_proven_and_kept",
-        "a_link_to_another_file_than_the_one_seen_is_removed",
+        "a_link_numbered_apart_from_the_read_seen_is_proven_by_its_content",
         "an_unproven_link_is_removed_before_its_fallback_copy_lands",
         "a_link_whose_new_name_is_the_file_seen_is_proven",
         "a_label_writes_a_time_on_either_side_of_the_epoch",
