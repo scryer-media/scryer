@@ -3235,6 +3235,7 @@ impl AppUseCase {
     /// Score indexer answers another of the title's quality profiles already
     /// fetched for this scope, under `subject`'s profile, the way a `mode`
     /// search of its own would have scored them. No indexer is asked.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) async fn score_shared_scope_results(
         &self,
         title: &Title,
