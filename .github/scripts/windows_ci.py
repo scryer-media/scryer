@@ -131,7 +131,8 @@ def main():
                                           "scryer-launcher"]
                     for value in ["--exclude", package]]
         subprocess.run(["cargo", "clippy", *target, "--workspace", *excluded,
-                        "--all-targets", "--all-features", "--", "-D", "warnings"], check=True)
+                        "--all-targets", "--all-features", "--keep-going", "--", "-D", "warnings"],
+                       check=True)
     else:
         packages = [value for package in WINDOWS_TESTS for value in ["-p", package]]
         selection = [*target, *packages, "--lib", "--bins", "--all-features", "-E", filterset()]

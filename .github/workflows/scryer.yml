@@ -464,6 +464,7 @@ jobs:
             --exclude xtask-support \
             --all-targets \
             --all-features \
+            --keep-going \
             -- -D warnings 2>&1 | tee rust-clippy.log
 
       - name: Show ending disk usage
