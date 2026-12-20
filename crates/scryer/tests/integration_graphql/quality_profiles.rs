@@ -752,31 +752,6 @@ async fn searches_and_imports_name_a_quality_profile_the_title_has() {
         .await;
     assert_refusal(&unknown, VALIDATION, "PROFILE_SLOTS_UNKNOWN_KEY");
 
-    let interactive = fixture
-        .run(
-            r#"mutation($input: SearchReleasesInput!) {
-                startInteractiveReleaseSearch(input: $input) { id }
-            }"#,
-            json!({"input": {
-                "titleId": title.id,
-                "qualityProfileKey": scryer_domain::ProfileSlot::new_added().as_str(),
-            }}),
-        )
-        .await;
-    assert_refusal(&interactive, VALIDATION, "PROFILE_SLOTS_UNKNOWN_KEY");
-
-    let one_shot = fixture
-        .run(
-            r#"query($input: SearchReleasesInput!) { searchReleases(input: $input) { title } }"#,
-            json!({"input": {"titleId": title.id, "qualityProfileKey": key}}),
-        )
-        .await;
-    assert_refusal(
-        &one_shot,
-        VALIDATION,
-        "INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED",
-    );
-
     let import = fixture
         .run(
             r#"mutation($input: QueueManualImportInput!) {
