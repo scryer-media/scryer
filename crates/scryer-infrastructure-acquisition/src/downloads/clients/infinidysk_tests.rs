@@ -323,7 +323,7 @@ async fn an_nzb_url_is_sent_in_the_form_body() {
         .and(header(API_KEY_HEADER, KEY))
         .and(query_param_is_missing("name"))
         .and(body_string_contains("mode=addurl"))
-        .and(body_string_contains(&format!("nzbname={RELEASE}")))
+        .and(body_string_contains(format!("nzbname={RELEASE}")))
         .and(body_string_contains("cat=TV"))
         .and(body_string_contains(
             "name=https%3A%2F%2Findexer.invalid%2Fgetnzb%2Fsynthetic%3Fapikey%3Dsynthetic-indexer-key",
@@ -772,7 +772,7 @@ async fn a_retry_queues_a_new_job_and_refuses_a_password() {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(body_string_contains("mode=retry"))
-        .and(body_string_contains(&format!("value={JOB}")))
+        .and(body_string_contains(format!("value={JOB}")))
         .and(header(API_KEY_HEADER, KEY))
         .respond_with(ResponseTemplate::new(200).set_body_json(
             json!({"status": true, "nzo_id": NEW_JOB, "nzo_ids": [NEW_JOB], "failed": []}),

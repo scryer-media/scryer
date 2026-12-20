@@ -34,6 +34,7 @@ async fn exec(context: &TestContext, sql: &str) {
         .unwrap();
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn grab(
     context: &TestContext,
     id: &str,
@@ -72,6 +73,7 @@ async fn grab(
     .await;
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn import(
     context: &TestContext,
     id: &str,

@@ -3710,6 +3710,7 @@ async fn replace_at_a_layout_destination_that_fails_after_recycling_puts_the_inc
 /// single-file delete may touch.
 struct SingleFileDeleteFixture {
     _root: tempfile::TempDir,
+    #[cfg(unix)]
     root: std::path::PathBuf,
     library: Library,
     manager: User,
@@ -3787,6 +3788,7 @@ async fn single_file_delete_fixture(ctx: &TestContext, name: &str) -> SingleFile
     .await;
     SingleFileDeleteFixture {
         _root: root_dir,
+        #[cfg(unix)]
         root,
         library,
         manager,
@@ -3911,6 +3913,7 @@ impl SingleFileDeleteFixture {
             .expect("insert extra media file")
     }
 
+    #[cfg(unix)]
     fn bin_links(&self) -> Vec<std::path::PathBuf> {
         symlinks_under(&self.root.join(".scryer-recycle"))
     }
@@ -3970,6 +3973,7 @@ async fn with_unreadable<T>(target: &Path, delete: impl std::future::Future<Outp
 }
 
 /// Every symbolic link under `dir`, found without following any.
+#[cfg(unix)]
 fn symlinks_under(dir: &Path) -> Vec<std::path::PathBuf> {
     let mut found = Vec::new();
     let mut pending = vec![dir.to_path_buf()];
