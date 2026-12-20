@@ -4187,8 +4187,13 @@ async fn a_changed_copy_keeps_the_source_at_cleanup_with_a_recorded_proof() {
 /// at the operation's depth: unchanged, only the link's own name goes and the
 /// file it names is kept. A change the depth reads keeps the link: a first
 /// byte at either depth, a rewrite in the middle at full depth. A link that
-/// names nothing holds no data, so its name goes beside the verified copy; a
-/// link that now names a folder is refused as a changed source.
+/// names nothing holds no data, so its name goes beside the verified copy, and
+/// is kept where that copy changed; a link that now names a folder is refused
+/// as a changed source.
+///
+/// A stored version that carries no file number, as every one does on
+/// Windows, keeps and removes the same links. The content proof that settles
+/// it runs first, so a change is refused there, under that check's reason.
 #[tokio::test]
 async fn a_linked_source_with_a_copy_is_cleaned_up_by_the_file_it_names() {
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -4197,18 +4202,27 @@ async fn a_linked_source_with_a_copy_is_cleaned_up_by_the_file_it_names() {
         FirstByte,
         Middle,
         Nothing,
+        NothingAndCopyChanged,
         Folder,
     }
-    for (depth, behind) in [
+    let cases = [
         (VerificationDepth::Full, Behind::Unchanged),
         (VerificationDepth::Quick, Behind::Unchanged),
         (VerificationDepth::Full, Behind::FirstByte),
         (VerificationDepth::Quick, Behind::FirstByte),
         (VerificationDepth::Full, Behind::Middle),
         (VerificationDepth::Full, Behind::Nothing),
+        (VerificationDepth::Quick, Behind::Nothing),
+        (VerificationDepth::Full, Behind::NothingAndCopyChanged),
+        (VerificationDepth::Quick, Behind::NothingAndCopyChanged),
         (VerificationDepth::Full, Behind::Folder),
-    ] {
-        let case = format!("{depth:?}/{behind:?}");
+    ];
+    // Windows versions never carry a number, so both passes are one there.
+    for ((depth, behind), numbered) in cases
+        .into_iter()
+        .flat_map(|case| [(case, cfg!(unix)), (case, false)])
+    {
+        let case = format!("{depth:?}/{behind:?}/numbered={numbered}");
         let temp = tempfile::tempdir().unwrap();
         let plan = single_title_plan(
             &temp.path().join("a"),
@@ -4265,6 +4279,17 @@ async fn a_linked_source_with_a_copy_is_cleaned_up_by_the_file_it_names() {
             crate::location::model::FileVerificationOutcome::Verified,
         )
         .await;
+        if cfg!(unix) && !numbered {
+            let mut row = store
+                .file_resolutions("op-1", "title-1")
+                .await
+                .unwrap()
+                .remove(0);
+            let version = row.destination_version.take().expect("a recorded version");
+            let rest = version.splitn(3, ':').nth(2).expect("a unix version");
+            row.destination_version = Some(format!("0:0:{rest}"));
+            store.save_file_resolution(&row).await.unwrap();
+        }
         match behind {
             Behind::Unchanged => {}
             // The first byte lies in a sampled window, so the check made at
@@ -4278,6 +4303,10 @@ async fn a_linked_source_with_a_copy_is_cleaned_up_by_the_file_it_names() {
             // the whole file sees it.
             Behind::Middle => rewrite_middle(&named),
             Behind::Nothing => std::fs::remove_file(&named).unwrap(),
+            Behind::NothingAndCopyChanged => {
+                std::fs::remove_file(&named).unwrap();
+                rewrite_middle(&file.destination());
+            }
             Behind::Folder => {
                 std::fs::remove_file(&named).unwrap();
                 std::fs::create_dir(&named).unwrap();
@@ -4296,9 +4325,12 @@ async fn a_linked_source_with_a_copy_is_cleaned_up_by_the_file_it_names() {
                 result.unwrap_or_else(|error| panic!("{case}: cleanup: {error:?}"));
                 assert!(link.is_err(), "{case}: the link's own name is removed");
             }
-            Behind::FirstByte | Behind::Middle | Behind::Folder => {
+            Behind::FirstByte | Behind::Middle | Behind::NothingAndCopyChanged | Behind::Folder => {
                 let error = result.expect_err(&format!("{case}: the link is kept"));
                 let expected = match behind {
+                    _ if !numbered || behind == Behind::NothingAndCopyChanged => {
+                        crate::error_reasons::location::FILE_CHANGED_BEFORE_SOURCE_CLEANUP
+                    }
                     Behind::Folder => crate::error_reasons::location::SOURCE_CHANGED_BEFORE_CLEANUP,
                     _ => crate::error_reasons::location::SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP,
                 };
@@ -4310,7 +4342,9 @@ async fn a_linked_source_with_a_copy_is_cleaned_up_by_the_file_it_names() {
             }
         }
         match behind {
-            Behind::Nothing => assert!(std::fs::symlink_metadata(&named).is_err()),
+            Behind::Nothing | Behind::NothingAndCopyChanged => {
+                assert!(std::fs::symlink_metadata(&named).is_err())
+            }
             Behind::Folder => assert!(named.is_dir(), "{case}: the folder is kept"),
             _ => assert_eq!(
                 std::fs::read(&named).unwrap().len(),
