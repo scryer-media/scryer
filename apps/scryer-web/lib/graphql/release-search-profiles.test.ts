@@ -20,13 +20,19 @@ function release(title: string): Release {
 }
 
 const job = {
-  results: [release("Synthetic.Harbor.2024.720p"), release("Synthetic.Harbor.2024.1080p")],
+  results: [
+    release("Synthetic.Harbor.2024.720p"),
+    release("Synthetic.Harbor.2024.1080p"),
+  ],
   mainQualityProfileName: "Everyday",
   qualityProfileResults: [
     {
       qualityProfileKey: "q00000000000000a1",
       qualityProfileName: "Archive",
-      results: [release("Synthetic.Harbor.2024.1080p"), release("Synthetic.Harbor.2024.720p")],
+      results: [
+        release("Synthetic.Harbor.2024.1080p"),
+        release("Synthetic.Harbor.2024.720p"),
+      ],
     },
   ],
 };
@@ -46,7 +52,9 @@ test("every profile's rows are tagged, main first", () => {
     { key: "q00000000000000a1", isMain: false, qualityProfileName: "Archive" },
   ]);
   assert.deepEqual(
-    releasesForSearchQualityProfile(rows, "q00000000000000a1").map((row) => row.title),
+    releasesForSearchQualityProfile(rows, "q00000000000000a1").map(
+      (row) => row.title,
+    ),
     ["Synthetic.Harbor.2024.1080p", "Synthetic.Harbor.2024.720p"],
   );
   assert.equal(distinctReleaseCount(rows), 2);

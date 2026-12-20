@@ -1020,9 +1020,7 @@ function SearchResultBucketsContent({
             key={profile.key || "main"}
             type="button"
             size="xs"
-            variant={
-              profile.key === activeProfileKey ? "secondary" : "outline"
-            }
+            variant={profile.key === activeProfileKey ? "secondary" : "outline"}
             aria-pressed={profile.key === activeProfileKey}
             onClick={() => setChosenProfileKey(profile.key)}
           >
@@ -1250,7 +1248,9 @@ function SearchResultBucketsContent({
   if (presentation === "selected-title") {
     return (
       <div>
-        {profileFilter ? <div className="px-4 pb-2">{profileFilter}</div> : null}
+        {profileFilter ? (
+          <div className="px-4 pb-2">{profileFilter}</div>
+        ) : null}
         {visibleResults.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">
             {t("nzb.noConsideredResults")}

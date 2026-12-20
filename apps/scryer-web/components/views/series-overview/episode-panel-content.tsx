@@ -191,12 +191,7 @@ export function EpisodeSearchResults({
         resultCount: distinctReleaseCount(episodeResults),
         indexers: episodeIndexerProgress,
       }),
-    [
-      episodeIndexerProgress,
-      episodeLoading,
-      episodeResults,
-      hasSearchResults,
-    ],
+    [episodeIndexerProgress, episodeLoading, episodeResults, hasSearchResults],
   );
   return (
     <>

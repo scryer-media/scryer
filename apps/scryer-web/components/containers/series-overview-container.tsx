@@ -2101,11 +2101,7 @@ export const SeriesOverviewContainer = React.memo(
           [collection.id]: true,
         }));
         try {
-          await startAutomaticSearch(
-            title.id,
-            seasonNum,
-            qualityProfileKey,
-          );
+          await startAutomaticSearch(title.id, seasonNum, qualityProfileKey);
         } catch (error: unknown) {
           setGlobalStatus(
             userFacingGraphQlErrorMessage(error, t("status.apiError"), t),
@@ -2118,12 +2114,7 @@ export const SeriesOverviewContainer = React.memo(
           }));
         }
       },
-      [
-        startAutomaticSearch,
-        setGlobalStatus,
-        t,
-        title,
-      ],
+      [startAutomaticSearch, setGlobalStatus, t, title],
     );
 
     // An interactive search of the whole season. Its releases carry candidate

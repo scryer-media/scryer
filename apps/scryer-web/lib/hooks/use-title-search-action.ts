@@ -35,37 +35,40 @@ export function useTitleSearchAction({
   // client is configured.
   const [noticeTitleId, setNoticeTitleId] = React.useState<string | null>(null);
 
-  const search = React.useCallback(async (qualityProfileKey?: string) => {
-    if (!titleId) {
-      return;
-    }
-    if (hasDownloadClients === false) {
-      setNoticeTitleId(titleId);
-      return;
-    }
-    const requestedTitleId = titleId;
-    setPendingTitleId(requestedTitleId);
-    try {
-      await startAutomaticSearch(
-        requestedTitleId,
-        undefined,
-        qualityProfileKey,
-      );
-    } catch (error: unknown) {
-      reportAutomaticSearchFailure(setGlobalStatus, t, error, titleName);
-    } finally {
-      setPendingTitleId((current) =>
-        current === requestedTitleId ? null : current,
-      );
-    }
-  }, [
-    hasDownloadClients,
-    setGlobalStatus,
-    startAutomaticSearch,
-    t,
-    titleId,
-    titleName,
-  ]);
+  const search = React.useCallback(
+    async (qualityProfileKey?: string) => {
+      if (!titleId) {
+        return;
+      }
+      if (hasDownloadClients === false) {
+        setNoticeTitleId(titleId);
+        return;
+      }
+      const requestedTitleId = titleId;
+      setPendingTitleId(requestedTitleId);
+      try {
+        await startAutomaticSearch(
+          requestedTitleId,
+          undefined,
+          qualityProfileKey,
+        );
+      } catch (error: unknown) {
+        reportAutomaticSearchFailure(setGlobalStatus, t, error, titleName);
+      } finally {
+        setPendingTitleId((current) =>
+          current === requestedTitleId ? null : current,
+        );
+      }
+    },
+    [
+      hasDownloadClients,
+      setGlobalStatus,
+      startAutomaticSearch,
+      t,
+      titleId,
+      titleName,
+    ],
+  );
 
   return {
     searching:
