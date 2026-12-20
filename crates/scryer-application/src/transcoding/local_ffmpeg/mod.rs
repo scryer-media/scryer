@@ -105,7 +105,7 @@ impl AppUseCase {
     pub(crate) fn transcode_host_tier(&self) -> HostTier {
         self.services
             .config
-            .transcode_host_tier
+            .host_tier
             .unwrap_or_else(|| self.transcode_queue().local.host_tier())
     }
 
