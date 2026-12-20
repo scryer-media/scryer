@@ -39,20 +39,28 @@ pub fn import_content_proof(path: &Path) -> AppResult<ImportContentProof> {
             ),
         )
     })?;
-    let size_bytes = file
-        .metadata()
-        .map_err(|error| {
-            import_io_failure(
-                &error,
-                format!(
-                    "failed to stat import content proof path: {}: {error}",
-                    path.display()
-                ),
-            )
-        })?
-        .len();
+    let metadata = file.metadata().map_err(|error| {
+        import_io_failure(
+            &error,
+            format!(
+                "failed to stat import content proof path: {}: {error}",
+                path.display()
+            ),
+        )
+    })?;
+    // Some filesystems report zero bytes for an empty directory. Its size
+    // must not allow it to produce a successful empty-file content proof.
+    if !metadata.is_file() {
+        return Err(AppError::RepositoryFailed {
+            reason: crate::error_reasons::import::IO_FAILED,
+            message: format!(
+                "import content proof path is not a regular file: {}",
+                path.display()
+            ),
+        });
+    }
 
-    sampled_content_proof_from_reader(&mut file, &path.display().to_string(), size_bytes)
+    sampled_content_proof_from_reader(&mut file, &path.display().to_string(), metadata.len())
 }
 
 /// Async wrapper for sampled proof computation on the blocking pool.
@@ -223,6 +231,33 @@ mod tests {
         std::fs::write(&a, b"the quick brown fox").unwrap();
         std::fs::write(&b, b"the quick brown fox").unwrap();
         verify_same_file(&a, &b).expect("identical files should verify");
+    }
+
+    #[test]
+    fn import_content_proof_rejects_directory() {
+        use crate::error_reasons::import as reason;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("directory.bin");
+        std::fs::create_dir(&path).unwrap();
+
+        let error = import_content_proof(&path).expect_err("a directory has no file proof");
+        assert!(matches!(
+            error.reason(),
+            Some(reason::IO_FAILED | reason::PERMISSION_DENIED)
+        ));
+    }
+
+    #[test]
+    fn import_content_proof_accepts_empty_regular_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("empty.bin");
+        std::fs::write(&path, b"").unwrap();
+
+        let proof = import_content_proof(&path).expect("an empty regular file has a proof");
+        assert_eq!(proof.size_bytes, 0);
+        assert_eq!(proof.sample_bytes, 0);
+        assert_eq!(proof.sample_blake3, blake3::hash(b"").to_hex().to_string());
     }
 
     #[test]
