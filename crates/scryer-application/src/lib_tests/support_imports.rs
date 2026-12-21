@@ -2558,6 +2558,12 @@ impl ImportRepository for TrackingImportRepo {
         {
             row.reader_kind = report.reader;
             row.hashes_unverified = report.hashes_unverified;
+            for title in self.disc_titles.lock().await.iter_mut().filter(|title| {
+                Some(&title.import_id) == row.import_id.as_ref()
+                    && title.state != scryer_domain::DiscImportTitleState::Placed
+            }) {
+                title.unreadable_accepted = false;
+            }
         }
         Ok(true)
     }

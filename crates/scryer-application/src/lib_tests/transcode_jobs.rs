@@ -10847,3 +10847,28 @@ async fn a_read_end_sent_again_does_not_replace_its_report() {
     }
     assert_eq!(read.imports.read_reports.lock().await.len(), 1);
 }
+
+/// What the operator accepted of one read does not cover the next: a title
+/// accepted before is held again when the new read left its file damaged.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn a_title_accepted_for_one_read_is_held_again_after_the_next() {
+    use crate::optical::refusal::PassReason;
+    use scryer_domain::{DiscImportTitleState, OpticalReadReport, OpticalReaderKind};
+    let read = running_read(OpticalReaderKind::FreeMkv).await;
+    for title in read.imports.disc_titles.lock().await.iter_mut() {
+        title.unreadable_accepted = true;
+    }
+    read.accept_file().await;
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_DISC_UNREADABLE",
+        Some(PassReason::DiscUnreadable),
+        OpticalReadReport::default(),
+    )
+    .await;
+    for title in read.imports.disc_titles.lock().await.iter() {
+        assert_eq!(title.state, DiscImportTitleState::Held);
+        assert!(!title.unreadable_accepted);
+    }
+}

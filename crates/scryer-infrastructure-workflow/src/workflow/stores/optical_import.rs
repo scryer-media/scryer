@@ -366,7 +366,14 @@ pub(super) async fn note_disc_eject(
 const NOTE_REPORT: &str = "UPDATE optical_imports SET reader_kind = {},
     readers_tried_json = {}, hashes_unverified = {}, updated_at = {}
     WHERE read_job_id = {} AND state = 'open'
-    RETURNING id";
+    RETURNING id, import_id";
+
+/// Take back what the operator accepted of an earlier read, for the titles
+/// that are not in the library yet: this read's files may be damaged where
+/// those were not.
+const CLEAR_ACCEPTED: &str = "UPDATE disc_import_titles
+    SET unreadable_accepted = {}, updated_at = {}
+    WHERE import_id = {} AND state <> 'placed' AND unreadable_accepted";
 
 pub(super) async fn note_read_report(
     db: &StoreDatastore,
@@ -402,6 +409,18 @@ pub(super) async fn note_read_report(
                 std::slice::from_ref(&SqlArg::Text(import.clone())),
             )
             .await?;
+            if let Some(import_id) = row.opt_text("import_id")? {
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    CLEAR_ACCEPTED,
+                    &[
+                        SqlArg::Bool(false),
+                        SqlArg::Timestamp(at),
+                        SqlArg::Text(import_id),
+                    ],
+                )
+                .await?;
+            }
             for chunk in unreadable.chunks(UNREADABLE_CHUNK) {
                 let marks = vec!["({}, {}, {})"; chunk.len()].join(", ");
                 let sql = format!(
@@ -1412,7 +1431,17 @@ mod tests {
             }
             sqlx::query("UPDATE optical_imports SET read_phase = 'reading' WHERE id = 'disc'")
                 .execute(&pool).await.unwrap();
-            // The next report replaces the files of the one before.
+            // The next report replaces the files of the one before, and what
+            // was accepted of it for a title that is not placed.
+            for (title, state) in [("00002", "pending"), ("00003", "held"), ("00004", "placed")] {
+                sqlx::query(
+                    "INSERT INTO disc_import_titles
+                     (import_id, disc_title_id, episode_ids_json, state, unreadable_accepted, created_at, updated_at)
+                     VALUES ('import-1', ?, '[]', ?, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+                )
+                .bind(title).bind(state)
+                .execute(&pool).await.unwrap();
+            }
             let clean = OpticalReadReport {
                 reader: Some(OpticalReaderKind::FreeMkv),
                 unreadable: Vec::new(),
@@ -1420,6 +1449,11 @@ mod tests {
             };
             assert!(store.note_optical_read_report("job-1", &clean, now).await.unwrap());
             assert!(store.optical_unreadable_files("disc").await.unwrap().is_empty());
+            let accepted: Vec<(String,)> = sqlx::query_as(
+                "SELECT disc_title_id FROM disc_import_titles WHERE unreadable_accepted = 1",
+            )
+            .fetch_all(&pool).await.unwrap();
+            assert_eq!(accepted, [("00004".to_string(),)]);
 
             // The disc of a read still running is not noted as ejected.
             let eject = scryer_domain::OpticalDiscEject::Failed;
