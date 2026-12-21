@@ -18,7 +18,6 @@ use scryer_outbound_http::{
     generic_reqwest_client,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 use std::sync::Arc;
 use tokio::fs::File;
 use tokio::io::{AsyncReadExt, BufReader};
@@ -2921,16 +2920,25 @@ impl AppendPayload<'_> {
                 }
             })
             .collect();
+        let original = self.params.request;
         let request = NzbgetAppendRequest {
+            request_id: original.request_id,
+            title_name: original.title_name,
+            nzb_filename: original.nzb_filename,
+            source_for_payload: original.source_for_payload,
+            category: original.category,
+            queue_priority: original.queue_priority,
             parameters: &parameters,
-            ..*self.params.request
+            use_auto_category: original.use_auto_category,
         };
         let payload = AppendPayload {
+            version: self.version,
+            method: self.method,
             params: AppendParams {
                 request: &request,
                 dupe_mode: self.params.dupe_mode,
             },
-            ..*self
+            id: self.id,
         };
         scryer_codec::json::to_string(&payload).ok()
     }
@@ -3132,6 +3140,7 @@ mod tests {
 
     use super::state_tests::history_entry;
     use super::*;
+    use serde_json::{Value, json};
     use wiremock::matchers::{body_partial_json, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 

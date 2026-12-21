@@ -16,7 +16,6 @@
 //! checked, because a listing with a malformed or duplicated identity is
 //! refused as a whole.
 
-use std::borrow::Cow;
 use std::cell::Cell;
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashSet};

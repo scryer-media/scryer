@@ -15,6 +15,7 @@ macro_rules! wire_enum {
 
         impl $name {
             /// The word as NZBGet writes it.
+            #[allow(dead_code, reason = "every table converts both ways; not every caller writes the word")]
             pub(super) fn wire(self) -> &'static str {
                 match self {
                     $(Self::$variant => $wire),+

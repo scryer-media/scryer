@@ -360,7 +360,7 @@ impl SabSlot {
     }
 
     /// A string field, `None` when absent or not a string.
-    pub(super) fn text(field: &Option<Scalar<'static>>) -> Option<&str> {
+    pub(super) fn text<'a>(field: &'a Option<Scalar<'static>>) -> Option<&'a str> {
         field.as_ref().and_then(Scalar::as_str)
     }
 

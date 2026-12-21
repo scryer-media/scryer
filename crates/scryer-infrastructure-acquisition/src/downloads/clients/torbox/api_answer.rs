@@ -137,7 +137,7 @@ where
     F: FnMut(&mut T, &str, &mut A) -> Result<bool, A::Error>,
 {
     while let Some(key) = map.next_key::<RawKey<'de>>()? {
-        if !assign(&mut fields, &key.0, &mut map)? {
+        if !assign(&mut fields, key.0.as_ref(), &mut map)? {
             map.next_value::<IgnoredAny>()?;
         }
     }
@@ -258,10 +258,17 @@ impl<'de> Deserialize<'de> for FileList {
                 // Every element is read so the body stays in step; the first
                 // fault decides.
                 while let Some(FileEntry(file)) = seq.next_element::<FileEntry>()? {
-                    match (&mut files, file) {
-                        (Ok(files), Ok(file)) => files.push(file),
-                        (Ok(_), Err(fault)) => files = Err(fault),
-                        (Err(_), _) => {}
+                    match file {
+                        Ok(file) => {
+                            if let Ok(list) = &mut files {
+                                list.push(file);
+                            }
+                        }
+                        Err(fault) => {
+                            if files.is_ok() {
+                                files = Err(fault);
+                            }
+                        }
                     }
                 }
                 Ok(FileList(files.map_err(|_: Fault| Fault::BadFile)))
