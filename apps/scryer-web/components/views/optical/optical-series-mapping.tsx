@@ -179,7 +179,7 @@ export function OpticalMappingTable({
   };
 
   return (
-    <Table id={id} className="min-w-[36rem]">
+    <Table id={id} className="min-w-[32rem]">
       <TableHeader>
         <TableRow>
           <TableHead>{t("optical.mapping.discTitle")}</TableHead>
@@ -247,7 +247,7 @@ export function OpticalMappingTable({
                   {formatDiscDuration(title.durationSeconds) ??
                     t("label.unknown")}
                 </TableCell>
-                <TableCell className="w-full min-w-[14rem] max-w-0 align-top">
+                <TableCell className="w-full min-w-[11rem] max-w-0 align-top">
                   {locked ? (
                     <div
                       id={selectorId(rowId, "episodes")}
@@ -314,6 +314,11 @@ export function OpticalMappingTable({
                     size="sm"
                     disabled={previews === null}
                     aria-expanded={isPlaying}
+                    title={
+                      isPlaying
+                        ? t("optical.preview.hide")
+                        : t("optical.preview.show")
+                    }
                     onClick={() =>
                       setPlaying((current) =>
                         current === title.id ? null : title.id,
@@ -321,9 +326,13 @@ export function OpticalMappingTable({
                     }
                   >
                     <Eye aria-hidden="true" />
-                    {isPlaying
-                      ? t("optical.preview.hide")
-                      : t("optical.preview.show")}
+                    {/* Beside the menu the column is narrow: the icon alone
+                        until the dialog is wide enough for the word. */}
+                    <span className="sr-only xl:not-sr-only">
+                      {isPlaying
+                        ? t("optical.preview.hide")
+                        : t("optical.preview.show")}
+                    </span>
                   </Button>
                 </TableCell>
               </TableRow>
