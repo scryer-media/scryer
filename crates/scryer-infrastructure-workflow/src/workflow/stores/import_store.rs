@@ -667,6 +667,40 @@ impl ImportRepository for ImportStore {
             .and_then(scryer_domain::download_identity::DownloadId::parse))
     }
 
+    async fn canonical_download_ids_for_imports(
+        &self,
+        ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, scryer_domain::download_identity::DownloadId>>
+    {
+        // Well under both engines' bind limits per statement.
+        const IDS_PER_STATEMENT: usize = 500;
+        let mut found = std::collections::HashMap::new();
+        for chunk in ids.chunks(IDS_PER_STATEMENT) {
+            let placeholders = std::iter::repeat_n("{}", chunk.len())
+                .collect::<Vec<_>>()
+                .join(", ");
+            let rows = SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT id, canonical_download_id FROM imports
+                     WHERE id IN ({placeholders}) AND canonical_download_id IS NOT NULL"
+                ),
+                &chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>(),
+            )
+            .await?;
+            for row in rows {
+                if let Some(download_id) = row
+                    .opt_text("canonical_download_id")?
+                    .as_deref()
+                    .and_then(scryer_domain::download_identity::DownloadId::parse)
+                {
+                    found.insert(row.text("id")?, download_id);
+                }
+            }
+        }
+        Ok(found)
+    }
+
     async fn list_imports_for_canonical_download(
         &self,
         canonical_download_id: &scryer_domain::download_identity::DownloadId,
@@ -2048,6 +2082,56 @@ mod tests {
                 "{item}"
             );
         }
+    }
+
+    /// The batch read names the download of each import that has one, over
+    /// more ids than one statement takes, and leaves the others out.
+    #[tokio::test]
+    async fn canonical_download_ids_are_read_for_a_batch_of_imports() {
+        use scryer_domain::download_identity::DownloadId;
+        let store = store().await;
+        let first = DownloadId::new();
+        let second = DownloadId::new();
+        let mut ids = Vec::new();
+        for (item, canonical) in [
+            ("batch-first", Some(first)),
+            ("batch-none", None),
+            ("batch-second", Some(second)),
+        ] {
+            ids.push(
+                store
+                    .queue_import_request_with_identity_for_download(
+                        source_identity(item),
+                        "movie_download".to_string(),
+                        "{}".to_string(),
+                        None,
+                        canonical.as_ref(),
+                    )
+                    .await
+                    .expect("queue import"),
+            );
+        }
+        let expected =
+            std::collections::HashMap::from([(ids[0].clone(), first), (ids[2].clone(), second)]);
+        // Put the last import in a later statement than the first.
+        let mut asked = ids[..2].to_vec();
+        asked.extend((0..1000).map(|index| format!("missing-{index}")));
+        asked.push(ids[2].clone());
+
+        assert_eq!(
+            store
+                .canonical_download_ids_for_imports(&asked)
+                .await
+                .expect("batch read"),
+            expected
+        );
+        assert!(
+            store
+                .canonical_download_ids_for_imports(&[])
+                .await
+                .expect("empty batch")
+                .is_empty()
+        );
     }
 
     #[tokio::test]

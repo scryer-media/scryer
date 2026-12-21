@@ -2257,6 +2257,277 @@ async fn manual_import_source_allows_orphan_submission_but_rejects_managed_reass
     );
 }
 
+const SHARED_TORRENT_HASH: &str = "89abcdef0123456789abcdef0123456789abcdef";
+
+/// One torrent grabbed for `first`, then for `second`: both grabs have the
+/// torrent's hash as their client job id. `third` was never grabbed.
+struct SharedTorrentGrabs {
+    app: AppUseCase,
+    user: User,
+    registry: Arc<RecordingDownloadRegistry>,
+    import_repo: Arc<TrackingImportRepo>,
+    first: scryer_domain::Title,
+    second: scryer_domain::Title,
+    third: scryer_domain::Title,
+    first_grab: scryer_domain::download_identity::DownloadId,
+    second_grab: scryer_domain::download_identity::DownloadId,
+    _source_dir: tempfile::TempDir,
+}
+
+impl SharedTorrentGrabs {
+    fn job() -> ClientJobLocator {
+        ClientJobLocator::new(Some("qbit-primary"), "qbittorrent", SHARED_TORRENT_HASH)
+    }
+
+    async fn new() -> Self {
+        let download_client = Arc::new(StubDownloadClient::default());
+        let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+        let (base_app, user) = bootstrap_with_cleanup_tracking(
+            download_client.clone(),
+            download_submissions.clone(),
+            Arc::new(TrackingPendingReleaseRepo::default()),
+        );
+        let registry = Arc::new(RecordingDownloadRegistry::default());
+        let import_repo = Arc::new(TrackingImportRepo::default());
+        let app = base_app.with_test_overrides(|services| {
+            services
+                .with_download_registry(registry.clone())
+                .with_imports(import_repo.clone())
+        });
+        let mut titles = Vec::new();
+        for name in ["Copper Orchard", "Velvet Harbor", "Quiet Meridian"] {
+            titles.push(
+                app.add_title(
+                    &user,
+                    NewTitle {
+                        name: name.to_string(),
+                        facet: MediaFacet::Movie,
+                        monitored: true,
+                        ..Default::default()
+                    },
+                )
+                .await
+                .expect("create title"),
+            );
+        }
+        let release = "Copper.Orchard.and.Velvet.Harbor.1080p.WEB-DL";
+        let mut grabs = Vec::new();
+        for title in &titles[..2] {
+            let download_id = scryer_domain::download_identity::DownloadId::new();
+            grabs.push(download_id);
+            // Pushed as the store holds it: a second grab adds a row.
+            download_submissions
+                .store
+                .lock()
+                .await
+                .push(DownloadSubmission {
+                    download_id,
+                    title_id: title.id.clone(),
+                    purpose: crate::DownloadSubmissionPurpose::Standard,
+                    facet: "movie".to_string(),
+                    download_client_id: Some("qbit-primary".to_string()),
+                    download_client_type: "qbittorrent".to_string(),
+                    download_client_item_id: SHARED_TORRENT_HASH.to_string(),
+                    source_hint: None,
+                    source_provider_id: None,
+                    source_provider_name: None,
+                    source_kind: Some(DownloadSourceKind::TorrentFile),
+                    source_title: Some(release.to_string()),
+                    info_hash: Some(SHARED_TORRENT_HASH.to_string()),
+                    release_size_bytes: None,
+                    request_signature: None,
+                    scope: SubmissionScope::Title,
+                    release_listing_json: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
+                });
+        }
+        let source_dir = tempfile::tempdir().expect("source tempdir");
+        let mut completed = completed_download_fixture_item(
+            SHARED_TORRENT_HASH,
+            "",
+            release,
+            source_dir.path().to_string_lossy().as_ref(),
+        );
+        completed.client_id = "qbit-primary".to_string();
+        completed.client_type = "qbittorrent".to_string();
+        completed.download_id = Some(SHARED_TORRENT_HASH.to_string());
+        completed.parameters.clear();
+        *download_client.completed_downloads.lock().await = vec![completed];
+        let [first, second, third] = <[_; 3]>::try_from(titles).expect("three titles");
+        Self {
+            app,
+            user,
+            registry,
+            import_repo,
+            first,
+            second,
+            third,
+            first_grab: grabs[0],
+            second_grab: grabs[1],
+            _source_dir: source_dir,
+        }
+    }
+
+    async fn resolve(&self, title: &scryer_domain::Title) -> AppResult<CompletedDownload> {
+        crate::import::workflow::resolve_current_manual_import_source(
+            &self.app,
+            &self.user,
+            "qbit-primary",
+            "qbittorrent",
+            SHARED_TORRENT_HASH,
+            &title.id,
+        )
+        .await
+    }
+
+    async fn assert_refused(&self, title: &scryer_domain::Title) {
+        let error = self.resolve(title).await.expect_err("must be refused");
+        assert_eq!(
+            error.reason(),
+            Some(crate::error_reasons::import::SOURCE_UNAVAILABLE),
+            "{}: {error:?}",
+            title.name
+        );
+    }
+
+    /// Run a manual import of the job into the second title, beside an earlier
+    /// import with `status` recorded under `earlier`. It maps no file, so an
+    /// import that gets past the earlier one fails for that alone.
+    async fn run_manual_import_beside(
+        &self,
+        status: ImportStatus,
+        earlier: Option<scryer_domain::download_identity::DownloadId>,
+    ) -> (ImportStatus, serde_json::Value) {
+        let now = Utc::now().to_rfc3339();
+        let record = |id: &str, import_type, status| ImportRecord {
+            id: id.to_string(),
+            source_client_id: Some("qbit-primary".to_string()),
+            source_system: "qbittorrent".to_string(),
+            source_ref: SHARED_TORRENT_HASH.to_string(),
+            import_type,
+            status,
+            payload_json: String::new(),
+            result_json: None,
+            download_id: None,
+            import_transfer_phase: None,
+            import_transfer_bytes: None,
+            import_transfer_total_bytes: None,
+            import_transfer_started_at: None,
+            import_transfer_updated_at: None,
+            started_at: None,
+            finished_at: None,
+            created_at: now.clone(),
+            updated_at: now.clone(),
+        };
+        self.import_repo.records.lock().await.extend([
+            record("earlier-import", ImportType::MovieDownload, status),
+            record(
+                "manual-import",
+                ImportType::ManualImport,
+                ImportStatus::Pending,
+            ),
+        ]);
+        let mut canonical_ids = self.import_repo.canonical_ids.lock().await;
+        canonical_ids.insert("manual-import".to_string(), self.second_grab);
+        if let Some(earlier) = earlier {
+            canonical_ids.insert("earlier-import".to_string(), earlier);
+        }
+        drop(canonical_ids);
+        let payload = crate::import_workflow::ManualImportRequestPayload {
+            requested_by_user_id: Some(self.user.id.clone()),
+            requested_by_limit: None,
+            title_id: Some(self.second.id.clone()),
+            download_client_item_id: SHARED_TORRENT_HASH.to_string(),
+            client_id: Some("qbit-primary".to_string()),
+            client_type: "qbittorrent".to_string(),
+            files: Vec::new(),
+            selection_id: None,
+            release_evidence: None,
+            trusted_source_root: None,
+            archive_workspace_root: None,
+            requested_at: now,
+        };
+        let (status, result_json) = crate::import_workflow::execute_queued_manual_import(
+            &self.app,
+            "manual-import",
+            &payload,
+        )
+        .await
+        .expect("the manual import runs");
+        let result = serde_json::from_str(result_json.as_deref().expect("result json"))
+            .expect("parse result");
+        (status, result)
+    }
+}
+
+/// A torrent grabbed for two titles is imported by hand into the title of the
+/// grab that owns the client job now, and into no other.
+#[tokio::test]
+async fn manual_import_of_a_shared_torrent_takes_the_title_of_its_current_grab() {
+    let shared = SharedTorrentGrabs::new().await;
+    shared
+        .registry
+        .bind(SharedTorrentGrabs::job(), shared.second_grab)
+        .await;
+
+    let completed = shared
+        .resolve(&shared.second)
+        .await
+        .expect("the current grab's title is accepted");
+    assert_eq!(completed.download_client_item_id, SHARED_TORRENT_HASH);
+    shared.assert_refused(&shared.first).await;
+    shared.assert_refused(&shared.third).await;
+}
+
+/// With no grab known to own the client job, either title it was grabbed for
+/// is accepted, and no third one.
+#[tokio::test]
+async fn manual_import_of_a_shared_torrent_with_no_known_grab_takes_either_title() {
+    let shared = SharedTorrentGrabs::new().await;
+
+    for title in [&shared.first, &shared.second] {
+        let completed = shared.resolve(title).await.expect("a grabbed title");
+        assert_eq!(completed.download_client_item_id, SHARED_TORRENT_HASH);
+    }
+    shared.assert_refused(&shared.third).await;
+}
+
+/// The first title's import of a shared torrent is no proof that the second
+/// title's download was imported, whether it failed or completed. The second
+/// download's own completed import is.
+#[tokio::test]
+async fn manual_import_of_a_shared_torrent_counts_only_its_own_earlier_import() {
+    for status in [ImportStatus::Failed, ImportStatus::Completed] {
+        let shared = SharedTorrentGrabs::new().await;
+        shared
+            .registry
+            .bind(SharedTorrentGrabs::job(), shared.second_grab)
+            .await;
+        let (outcome, result) = shared
+            .run_manual_import_beside(status, Some(shared.first_grab))
+            .await;
+        assert_eq!(outcome, ImportStatus::Failed, "{result}");
+        assert_eq!(result["skip_reason"], serde_json::Value::Null, "{result}");
+        assert_eq!(
+            result["error_code"], "unknown",
+            "the import reached its file mappings: {result}"
+        );
+    }
+
+    let shared = SharedTorrentGrabs::new().await;
+    shared
+        .registry
+        .bind(SharedTorrentGrabs::job(), shared.second_grab)
+        .await;
+    let (outcome, result) = shared
+        .run_manual_import_beside(ImportStatus::Completed, Some(shared.second_grab))
+        .await;
+    assert_eq!(outcome, ImportStatus::Skipped, "{result}");
+    let result: scryer_domain::ImportResult =
+        serde_json::from_value(result).expect("already-imported result");
+    assert_eq!(result.skip_reason, Some(ImportSkipReason::AlreadyImported));
+}
+
 #[tokio::test]
 async fn manual_import_source_uses_retained_tracked_source_when_live_history_is_empty() {
     let download_client = Arc::new(StubDownloadClient::default());
