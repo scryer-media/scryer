@@ -108,6 +108,10 @@ impl<'de> Deserialize<'de> for FrameData {
 
 /// A frame's `payload`.
 #[derive(Debug, Default)]
+#[expect(
+    dead_code,
+    reason = "`rest` and the list are read only through Debug, when an error frame is logged"
+)]
 pub(super) enum FramePayload {
     /// No payload, or one this client never reads.
     #[default]
