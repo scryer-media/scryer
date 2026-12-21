@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use crate::types::*;
 use scryer_codec::json;
+use scryer_plugin_sdk::command::*;
 
 fn sent<T: serde::Serialize>(value: &T) -> String {
     json::to_string(value).expect("host request encodes")
