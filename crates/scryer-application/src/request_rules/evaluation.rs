@@ -202,6 +202,18 @@ const fn vote_name(vote: RequestVote) -> &'static str {
     }
 }
 
+/// The hash a rule trace records of the input its rules saw. An input that
+/// cannot be encoded is an error, never the hash of an empty input.
+pub(crate) fn request_rule_input_hash(
+    input: &scryer_rules::request::RequestInput,
+) -> Result<String, crate::helpers::IdentityEncodeError> {
+    // serde_json on purpose: hashed.
+    Ok(blake3_identity_hex(
+        HashDomain::RequestRuleInput,
+        serde_json::to_string(input)?,
+    ))
+}
+
 pub(crate) fn recorded_votes(votes: &[ScopedVote], errors: &[ScopedError]) -> Vec<RecordedVote> {
     let mut recorded: Vec<RecordedVote> = votes
         .iter()
@@ -326,11 +338,17 @@ impl AppUseCase {
         // The hash exists for the trace alone, so an evaluation that keeps no
         // trace does not serialize the input to compute it.
         let input_hash = if purpose.trace_request_id().is_some() {
-            blake3_identity_hex(
-                HashDomain::RequestRuleInput,
-                // serde_json on purpose: hashed.
-                serde_json::to_string(&input).unwrap_or_default(),
-            )
+            match request_rule_input_hash(&input) {
+                Ok(hash) => hash,
+                Err(error) => {
+                    tracing::warn!(
+                        library_id = library.id.as_str(),
+                        error = %error,
+                        "could not encode request rule input; holding the request"
+                    );
+                    return Ok(self.record_error_fallback(&purpose, metadata_partial).await);
+                }
+            }
         } else {
             String::new()
         };
