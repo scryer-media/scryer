@@ -6134,9 +6134,10 @@ version = "0.23.3"
 dependencies = [
  "async-trait",
  "scryer-application",
+ "scryer-codec",
  "scryer-domain",
+ "scryer-infrastructure-sql",
  "serde",
- "serde_json",
  "sqlx",
  "tantivy",
  "tempfile",
