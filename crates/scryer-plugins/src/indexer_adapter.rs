@@ -6271,7 +6271,7 @@ mod tests {
             assert_eq!(host.title, title);
             assert_eq!(
                 host.source,
-                format!("Native fixture ({})", client.descriptor.provider_type())
+                format!("Built-in fixture ({})", client.descriptor.provider_type())
             );
             assert_eq!(host.extra, expected);
         }

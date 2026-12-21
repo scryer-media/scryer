@@ -590,8 +590,8 @@ fn xml_items_past_the_limit_are_counted_without_decoding_their_fields() {
     assert_eq!(large_page.item_count, 10_000);
     assert_eq!(large_page.results.len(), 100);
     assert_eq!(
-        format!("{:?}", large_page.results),
-        format!("{:?}", small_page.results)
+        serde_json::to_value(&large_page.results).expect("results encode"),
+        serde_json::to_value(&small_page.results).expect("results encode")
     );
     // The 9,900 items past the limit cost less than one allocation each,
     // where decoding their text and attributes cost over a hundred.
