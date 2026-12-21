@@ -1,7 +1,10 @@
 //! Label, search language and search alias rows against the real schema.
 
 use chrono::Utc;
-use scryer_application::{ShowRepository, TitleRepository};
+use scryer_application::{
+    ShowRepository, TitleCatalogAggregates, TitleCatalogFilter, TitleCatalogSort,
+    TitleListProjection, TitleRepository,
+};
 use scryer_domain::Title;
 use sqlx::SqlitePool;
 
@@ -113,6 +116,64 @@ async fn a_label_change_writes_the_labels_only() {
             "title_tags",
         ],
         "two memberships out, one label registered, two memberships in"
+    );
+}
+
+/// A catalog page reads the lists after the page itself; each title still
+/// carries its own, in the page's order.
+#[tokio::test]
+async fn a_catalog_page_carries_each_titles_lists() {
+    let (store, _pool) = store_with_title(title_with_lists()).await;
+    let mut bare = fixture_title("title-wren", "Wren Hollow", Some(2021));
+    bare.options.search_languages = Some(Vec::new());
+    store.create(bare).await.expect("title should be created");
+    let mut labelled = fixture_title("title-aster", "Aster Mill", Some(2022));
+    labelled.tags = vec!["ember".into()];
+    store
+        .create(labelled)
+        .await
+        .expect("title should be created");
+
+    let library = scryer_domain::default_library_id_for_facet(&scryer_domain::MediaFacet::Movie);
+    let page = store
+        .list_for_libraries_catalog(
+            None,
+            &[library],
+            None,
+            TitleCatalogFilter::default(),
+            TitleCatalogSort::default(),
+            10,
+            0,
+            TitleListProjection::default(),
+            TitleCatalogAggregates::default(),
+        )
+        .await
+        .expect("page should load");
+
+    let lists = page
+        .items
+        .iter()
+        .map(|title| {
+            (
+                title.id.as_str(),
+                title.tags.clone(),
+                title.options.search_languages.clone(),
+                title.options.search_aliases.clone(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        lists,
+        vec![
+            ("title-aster", vec!["ember".to_string()], None, vec![]),
+            (
+                "title-heron",
+                vec!["ember".to_string(), "cinder".to_string()],
+                Some(vec!["deu".to_string(), "fra".to_string()]),
+                vec!["Heron Road".to_string()],
+            ),
+            ("title-wren", vec![], Some(vec![]), vec![]),
+        ]
     );
 }
 

@@ -1539,7 +1539,11 @@ impl TitleRepository for TitleStore {
                 .iter()
                 .map(|row| {
                     title_from_projection_row(
-                        &SelectedTitleRow { row, projection },
+                        &SelectedTitleRow {
+                            row,
+                            projection,
+                            child_lists: ChildLists::InRow,
+                        },
                         PersistedTitleReadMode::Presentation,
                         false,
                         &base_path,
@@ -2042,13 +2046,20 @@ impl TitleRepository for TitleStore {
             .iter()
             .map(|row| {
                 title_from_projection_row(
-                    &SelectedTitleRow { row, projection },
+                    &SelectedTitleRow {
+                        row,
+                        projection,
+                        child_lists: ChildLists::ReadAfter,
+                    },
                     PersistedTitleReadMode::Presentation,
                     projection.include_external_ids,
                     &base_path,
                 )
             })
             .collect::<AppResult<Vec<_>>>()?;
+        if projection.row.tags {
+            attach_title_child_lists(&self.datastore, &mut items).await?;
+        }
         if projection.include_canonical_tags {
             attach_metadata_tags_to_titles(self.datastore.read_exec(), &mut items).await?;
         }
@@ -2908,7 +2919,11 @@ impl TitleRepository for TitleStore {
             let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
             for row in &rows {
                 titles.push(title_from_projection_row(
-                    &SelectedTitleRow { row, projection },
+                    &SelectedTitleRow {
+                        row,
+                        projection,
+                        child_lists: ChildLists::InRow,
+                    },
                     PersistedTitleReadMode::Presentation,
                     false,
                     &base_path,
@@ -4886,13 +4901,67 @@ fn external_id_key(source: &str, kind: &str, value: &str) -> String {
     }
 }
 
+/// The name a selected column is read by: its alias for a list read through a
+/// view.
+fn title_column_name(column: &str) -> &str {
+    column
+        .rsplit_once(" AS ")
+        .map_or(column, |(_, alias)| alias)
+}
+
+/// Whether a column is a list kept in child rows.
+fn is_title_child_list(name: &str) -> bool {
+    matches!(name, "tags" | "search_languages" | "search_aliases")
+}
+
+/// Fill in the labels, search languages and search aliases of titles whose
+/// rows were read without them.
+async fn attach_title_child_lists(
+    datastore: &StoreDatastore,
+    titles: &mut [Title],
+) -> AppResult<()> {
+    let columns = TITLE_COLUMNS
+        .split(',')
+        .map(str::trim)
+        .filter(|column| is_title_child_list(title_column_name(column)))
+        .collect::<Vec<_>>()
+        .join(", ");
+    for titles in titles.chunks_mut(max_binds(&datastore.read_exec())) {
+        let ids = titles
+            .iter()
+            .map(|title| SqlArg::Text(title.id.clone()))
+            .collect::<Vec<_>>();
+        let placeholders = std::iter::repeat_n("{}", ids.len())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let rows = SqlRuntime::fetch_all(
+            datastore.read_exec(),
+            &format!("SELECT id, {columns} FROM titles WHERE id IN ({placeholders})"),
+            &ids,
+        )
+        .await?;
+        let mut lists = std::collections::HashMap::with_capacity(rows.len());
+        for row in &rows {
+            lists.insert(row.text("id")?, row);
+        }
+        for title in titles {
+            // A title deleted since its page was read keeps empty lists.
+            let Some(row) = lists.get(&title.id).copied() else {
+                continue;
+            };
+            title.tags = decode_title_json_or_default(row, "tags")?;
+            if let Some(languages) = title.options.search_languages.as_mut() {
+                *languages = decode_title_json_or_default(row, "search_languages")?;
+            }
+            title.options.search_aliases = decode_title_json_or_default(row, "search_aliases")?;
+        }
+    }
+    Ok(())
+}
+
 fn title_column_selected(column: &str, projection: TitleListProjection) -> bool {
     let p = projection.row;
-    // A list read through a view is named by its alias.
-    let column = column
-        .rsplit_once(" AS ")
-        .map_or(column, |(_, alias)| alias);
-    match column {
+    match title_column_name(column) {
         "id" | "library_id" | "facet" => true,
         "external_ids" => projection.include_external_ids,
         "name" => p.name,
@@ -4952,6 +5021,16 @@ fn title_column_selected(column: &str, projection: TitleListProjection) -> bool 
 struct SelectedTitleRow<'a> {
     row: &'a SqlRow,
     projection: TitleListProjection,
+    child_lists: ChildLists,
+}
+
+/// Where a title row's label and search lists come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ChildLists {
+    /// The row holds them.
+    InRow,
+    /// [`attach_title_child_lists`] fills them in.
+    ReadAfter,
 }
 
 impl TitleProjectionRow for SelectedTitleRow<'_> {
@@ -5012,7 +5091,8 @@ impl TitleProjectionRow for SelectedTitleRow<'_> {
         }
     }
     fn opt_json_as<T: DeserializeOwned>(&self, column: &str) -> AppResult<Option<T>> {
-        if title_column_selected(column, self.projection) {
+        let read_after = self.child_lists == ChildLists::ReadAfter && is_title_child_list(column);
+        if !read_after && title_column_selected(column, self.projection) {
             TitleProjectionRow::opt_json_as(self.row, column)
         } else {
             Ok(None)
@@ -6178,10 +6258,14 @@ fn build_title_catalog_page_sql(
     dialect: TitleCatalogSqlDialect,
     projection: TitleListProjection,
 ) -> (String, Vec<SqlArg>) {
+    // A sorted page reads its label and search lists afterwards, for the
+    // titles it shows ([`attach_title_child_lists`]): as columns, SQLite would
+    // read them for every title it ranks ahead of the page's end.
     let columns = TITLE_COLUMNS
         .split(',')
         .map(str::trim)
         .filter(|column| title_column_selected(column, projection))
+        .filter(|column| !is_title_child_list(title_column_name(column)))
         .collect::<Vec<_>>()
         .join(", ");
     let (where_sql, mut args) =
@@ -8909,6 +8993,8 @@ mod tests {
             };
             let (full_sql, full_args) = build(full);
             let (narrow_sql, narrow_args) = build(narrow);
+            // A page never reads the child-row lists as sorted columns.
+            assert!(!full_sql.contains("_lists"), "{full_sql}");
             let (selected, narrow_tail) = narrow_sql.split_once(" FROM titles").unwrap();
             assert_eq!(narrow_tail, full_sql.split_once(" FROM titles").unwrap().1);
             assert_eq!(full_args.len(), narrow_args.len());
