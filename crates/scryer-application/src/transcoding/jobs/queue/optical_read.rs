@@ -482,6 +482,13 @@ impl AppUseCase {
             // could not read, stands: its files are the import's, and the
             // titles that play an unreadable file are held when they are
             // queued, the others proceed.
+            // One that delivered less, as when the drive lost its disc
+            // before the first file, could not read the disc.
+            (_, Some(PassReason::DiscUnreadable)) if !every_file_accepted(&job) => {
+                self.end_optical_read(state, &job_id, PassReason::DiscUnreadable.code())
+                    .await?;
+                Ok(drop)
+            }
             (TranscodePassOutcome::Done, None) | (_, Some(PassReason::DiscUnreadable)) => {
                 self.promote_optical_read(state, job).await?;
                 Ok(drop)
@@ -971,6 +978,39 @@ fn read_progress(done: u64, total: u64) -> JobRunProgress {
     }
 }
 
+/// The accepted piece of each of `files`, in their order: `None` unless
+/// every file has one of its own length.
+fn piece_of_each<'a>(
+    files: &[super::super::OpticalReadFile],
+    pieces: impl Iterator<Item = &'a TranscodePiece>,
+) -> Option<Vec<&'a TranscodePiece>> {
+    let mut of_item: HashMap<u32, &TranscodePiece> = HashMap::new();
+    for piece in pieces {
+        if let Some(item) = piece.item {
+            of_item.entry(item).or_insert(piece);
+        }
+    }
+    files
+        .iter()
+        .enumerate()
+        .map(|(index, file)| {
+            of_item
+                .get(&u32::try_from(index).ok()?)
+                .copied()
+                .filter(|piece| piece.size == file.length)
+        })
+        .collect()
+}
+
+/// Whether Scryer accepted every file of the read's current run.
+fn every_file_accepted(job: &TranscodeJob) -> bool {
+    let run = job.run;
+    job.optical.as_ref().is_some_and(|read| {
+        let pieces = job.ledger.pieces.iter().filter(|piece| piece.run == run);
+        piece_of_each(&read.files, pieces).is_some()
+    })
+}
+
 /// Rename each stream file's accepted piece to its disc path in `tree/`.
 /// Every file must have its piece before any moves.
 fn promote_blocking(
@@ -982,16 +1022,12 @@ fn promote_blocking(
     let tree = folder::import_folder(scratch, optical_import_id)
         .ok_or(optical_refusal::READ_INCOMPLETE)?
         .join(folder::TREE_FOLDER);
+    let accepted = piece_of_each(files, pieces.iter()).ok_or(optical_refusal::READ_INCOMPLETE)?;
     let mut moves: Vec<(PathBuf, PathBuf)> = Vec::with_capacity(files.len());
-    for (index, file) in files.iter().enumerate() {
+    for (file, piece) in files.iter().zip(accepted) {
         if !folder::valid_disc_path(&file.path) {
             return Err(optical_refusal::READ_INCOMPLETE);
         }
-        let piece = pieces
-            .iter()
-            .find(|piece| piece.item == u32::try_from(index).ok())
-            .filter(|piece| piece.size == file.length)
-            .ok_or(optical_refusal::READ_INCOMPLETE)?;
         let from = PathBuf::from(&piece.path);
         if !inside_transcode_scratch(scratch, &from) {
             return Err(optical_refusal::READ_INCOMPLETE);

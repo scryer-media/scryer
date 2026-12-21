@@ -10745,3 +10745,30 @@ async fn a_disc_with_titles_held_for_unreadable_files_is_ejected_only_once_they_
         }
     }
 }
+
+/// A disc that could not be read before every file arrived, as when the
+/// drive faults, fails its read as unreadable: nothing is placed, and the
+/// import does not say files are merely missing.
+#[cfg(feature = "runtime-media-analysis")]
+#[tokio::test]
+async fn an_unreadable_disc_that_delivered_no_file_fails_its_read_as_unreadable() {
+    use crate::optical::refusal::{self, PassReason};
+    use scryer_domain::{OpticalReadPhase, OpticalReadReport, OpticalReaderKind};
+    let read = running_read(OpticalReaderKind::FreeMkv).await;
+    read.end(
+        TranscodePassOutcome::Failed,
+        "PASS_DISC_UNREADABLE",
+        Some(PassReason::DiscUnreadable),
+        OpticalReadReport::default(),
+    )
+    .await;
+    assert_eq!(
+        last_read_change(&read.imports).await,
+        (
+            OpticalReadPhase::Failed,
+            Some(refusal::DISC_UNREADABLE.into()),
+            true
+        )
+    );
+    assert_eq!(read.ejected(), 0);
+}
