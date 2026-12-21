@@ -6530,6 +6530,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "scryer-nab"
+version = "0.1.0"
+dependencies = [
+ "http",
+ "httpdate",
+ "quick-xml",
+ "scryer-plugin-sdk",
+ "serde",
+ "serde_json",
+ "sonic-rs",
+ "unicode-normalization",
+ "url",
+]
+
+[[package]]
 name = "scryer-oauth"
 version = "0.23.3"
 dependencies = [
@@ -6586,7 +6601,9 @@ dependencies = [
  "blake3",
  "chrono",
  "crc-turbo",
+ "futures-util",
  "glob",
+ "metrics",
  "postcard",
  "proxy-tunnels",
  "quick-xml",
@@ -6596,6 +6613,7 @@ dependencies = [
  "scryer-application",
  "scryer-codec",
  "scryer-domain",
+ "scryer-nab",
  "scryer-outbound-http",
  "scryer-plugin-sdk",
  "scryer-rules",

@@ -39,6 +39,7 @@ members = [
     "crates/scryer-interface",
     "crates/scryer-rules",
     "crates/scryer-plugin-sdk",
+    "crates/scryer-nab",
     "crates/scryer-plugins",
     "crates/scryer-runtime-info",
     "crates/scryer-logging",
@@ -85,6 +86,7 @@ aws-lc-rs = { version = "1.20", default-features = false, features = ["non-fips"
 tokio-util = { version = "0.7", features = ["rt", "io"] }
 toml = "1"
 quick-xml = "0.42.0"
+sonic-rs = "0.5.12"
 # Native Wasmtime hosts for command-model archive plugins and legacy reactor
 # compatibility. `parallel-compilation` spreads Cranelift's per-function work
 # across cores; without it every cold plugin compile, at install and at startup

@@ -380,6 +380,21 @@ impl LoadedPlugin {
         }
     }
 
+    /// The native engine that runs this plugin, when it is an embedded
+    /// built-in artifact the engine is pinned to. Decided by where the plugin
+    /// was loaded from and the artifact itself, never by a name or anything
+    /// the plugin declares; every other plugin runs as a component.
+    pub(crate) fn native_indexer(&self) -> Option<scryer_nab::providers::NabProvider> {
+        match (&self.wasm, self.load_source) {
+            (LoadedPluginBacking::Builtin(asset), PluginLoadSource::Builtin) => {
+                let pin = asset.native_indexer?;
+                (self.descriptor.version == pin.version).then_some(pin.provider)
+            }
+            (LoadedPluginBacking::Builtin(_), PluginLoadSource::External { .. })
+            | (LoadedPluginBacking::Owned(_), _) => None,
+        }
+    }
+
     #[cfg(test)]
     fn stores_builtin_asset(&self) -> bool {
         matches!(self.wasm, LoadedPluginBacking::Builtin(_))
@@ -1031,6 +1046,37 @@ impl WasmIndexerPluginProvider {
     ) -> Option<Arc<dyn IndexerClient>> {
         let provider = config.provider_type.trim().to_ascii_lowercase();
         let loaded = self.get_loaded(&provider)?;
+
+        // An embedded built-in runs natively: its bytes are never
+        // decompressed or compiled.
+        if let Some(engine) = loaded.native_indexer() {
+            let built = WasmIndexerClient::new_native_with_plugin_settings(
+                engine,
+                loaded.descriptor.clone(),
+                config.name.clone(),
+                config.clone(),
+                proxy_config.cloned(),
+                Arc::clone(&self.indexer_error_recorder),
+                &loaded.settings,
+                now,
+            );
+            return match built {
+                Ok(client) => Some(Arc::new(
+                    client
+                        .with_indexer_stats_tracker(Arc::clone(&self.indexer_stats))
+                        .with_accounting_context(accounting),
+                )),
+                Err(error) => {
+                    tracing::warn!(
+                        indexer = config.name.as_str(),
+                        provider = provider.as_str(),
+                        error = %error,
+                        "built-in indexer is unavailable"
+                    );
+                    None
+                }
+            };
+        }
 
         let wasm_bytes = match loaded.materialize_wasm() {
             Ok(wasm_bytes) => wasm_bytes,
@@ -4547,6 +4593,42 @@ mod tests {
         NotificationDescriptor, PluginHostBindingId, SubtitleCapabilities, SubtitleDescriptor,
     };
     use std::assert_matches;
+
+    fn builtin_descriptor(asset: crate::builtins::BuiltinPluginAsset) -> PluginDescriptor {
+        serde_json::from_str(asset.descriptor_json).expect("built-in descriptor")
+    }
+
+    #[test]
+    fn embedded_builtins_run_natively() {
+        for (asset, provider) in [
+            (NEWZNAB, scryer_nab::providers::NabProvider::Newznab),
+            (TORZNAB, scryer_nab::providers::NabProvider::Torznab),
+        ] {
+            let loaded = LoadedPlugin::from_builtin(builtin_descriptor(asset), asset);
+            assert_eq!(loaded.native_indexer(), Some(provider));
+        }
+    }
+
+    #[test]
+    fn overrides_and_other_releases_run_as_components() {
+        // Installed bytes, even of the identical release under the same name.
+        let wasm = crate::builtins::decode_builtin_wasm(NEWZNAB).expect("embedded wasm");
+        let installed = LoadedPlugin::from_owned(builtin_descriptor(NEWZNAB), wasm.clone())
+            .with_load_source(PluginLoadSource::External { first_party: true });
+        assert_eq!(installed.native_indexer(), None);
+        // Owned bytes keep the component path whatever their load source.
+        let owned_builtin = LoadedPlugin::from_owned(builtin_descriptor(NEWZNAB), wasm)
+            .with_load_source(PluginLoadSource::Builtin);
+        assert_eq!(owned_builtin.native_indexer(), None);
+        // An embedded asset whose descriptor names another release.
+        let mut descriptor = builtin_descriptor(NEWZNAB);
+        descriptor.version = "3.2.4".to_string();
+        assert_eq!(LoadedPlugin::from_builtin(descriptor, NEWZNAB).native_indexer(), None);
+        // An embedded asset carried as an external plugin.
+        let external = LoadedPlugin::from_builtin(builtin_descriptor(NEWZNAB), NEWZNAB)
+            .with_load_source(PluginLoadSource::External { first_party: true });
+        assert_eq!(external.native_indexer(), None);
+    }
 
     struct DummyIndexerClient;
 

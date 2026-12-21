@@ -1,0 +1,113 @@
+//! What one engine operation may ask of the host that runs it.
+//!
+//! The engine never reaches a process-global runtime. Every operation takes a
+//! [`NabContext`] borrowed for its duration, so two configured indexers with
+//! different profiles, credentials and endpoints can run at the same time in
+//! one process without sharing anything but the code.
+
+use std::fmt;
+use std::future::Future;
+
+use scryer_plugin_sdk::PluginNewznabProfile;
+use scryer_plugin_sdk::host::{PluginHttpRequest, PluginHttpResponse};
+
+/// Severity of one engine diagnostic.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum LogLevel {
+    Trace,
+    Debug,
+    Info,
+    Warn,
+    Error,
+}
+
+/// Why the host did not complete one HTTP attempt.
+///
+/// One variant per `transport-error` case of the indexer and runtime host
+/// interfaces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransportError {
+    InvalidRequest,
+    ForbiddenOrigin,
+    Timeout,
+    Cancelled,
+    ResponseTooLarge,
+    Capacity,
+    Transport,
+}
+
+impl fmt::Display for TransportError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::InvalidRequest => "host rejected the HTTP request",
+            Self::ForbiddenOrigin => "host denied the HTTP origin",
+            Self::Timeout => "host HTTP request timed out",
+            Self::Cancelled => "host HTTP request was cancelled",
+            Self::ResponseTooLarge => "host HTTP response exceeded its limit",
+            Self::Capacity => "host HTTP capacity is exhausted",
+            Self::Transport => "host HTTP transport failed",
+        })
+    }
+}
+
+impl std::error::Error for TransportError {}
+
+/// The configured provider profile could not be decoded.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InvalidProviderProfile {
+    /// The decoder's own description, kept for the debug message only.
+    pub detail: String,
+}
+
+/// The host capabilities one engine operation runs against.
+///
+/// Implemented once by the plugin adapter over the component imports and once
+/// by Scryer over its native indexer host. Every capability answers for the
+/// configured indexer the context was built for and nothing else.
+pub trait NabContext {
+    /// Perform one policy-checked HTTP attempt through the host's egress.
+    fn http(
+        &self,
+        request: PluginHttpRequest,
+    ) -> impl Future<Output = Result<PluginHttpResponse, TransportError>>;
+
+    /// Yield until `duration_ms` of monotonic time has passed.
+    fn sleep(&self, duration_ms: u64) -> impl Future<Output = ()>;
+
+    /// Monotonic milliseconds on the same origin as the operation deadline.
+    fn monotonic_now_ms(&self) -> u64;
+
+    /// The absolute monotonic deadline of the current operation.
+    fn operation_deadline_monotonic_ms(&self) -> u64;
+
+    /// UTC Unix milliseconds, for provider headers that carry an instant.
+    fn wall_now_ms(&self) -> u64;
+
+    /// One descriptor-bound configuration value.
+    fn config_get(&self, key: &str) -> Option<String>;
+
+    /// The provider profile bound to the configured indexer, if it has one.
+    fn provider_profile(&self) -> Result<Option<&PluginNewznabProfile>, InvalidProviderProfile>;
+
+    /// One value of the configured indexer's own state.
+    fn state_get(&self, key: &str) -> Option<Vec<u8>>;
+
+    /// Replace one state value if it still holds `expected`, atomically.
+    fn state_cas(&self, key: &str, expected: Option<&[u8]>, replacement: Option<&[u8]>) -> bool;
+
+    /// Emit one diagnostic.
+    fn log(&self, level: LogLevel, message: &str);
+
+    /// Whether the caller has abandoned the operation. The engine stops before
+    /// starting further upstream work once this is true.
+    fn is_cancelled(&self) -> bool {
+        false
+    }
+
+    /// Run one read of a response body of `response_bytes` bytes. A host
+    /// that measures parsing wraps `read` here; the default only runs it.
+    fn observe_feed_read<T>(&self, response_bytes: usize, read: impl FnOnce() -> T) -> T {
+        let _ = response_bytes;
+        read()
+    }
+}
