@@ -261,7 +261,7 @@ async fn describe_async(wasm: &[u8]) -> Result<PluginDescriptor, String> {
             stderr_suffix(&stderr_tail)
         )
     })?;
-    serde_json::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
+    scryer_codec::json::legacy::from_slice::<PluginDescriptor>(&descriptor_json).map_err(|error| {
         format!(
             "download client component describe returned invalid PluginDescriptor JSON: {error}"
         )
@@ -317,7 +317,7 @@ async fn instrumented_download_client_component(
     invocation: DownloadClientComponentInvocation<'_>,
 ) -> AppResult<PluginCommandResponse> {
     let started = Instant::now();
-    let request_bytes = serde_json::to_vec(request).map_err(|error| {
+    let request_bytes = scryer_codec::json::to_vec(request).map_err(|error| {
         AppError::Repository(format!(
             "failed to serialize download client plugin command: {error}"
         ))
@@ -431,22 +431,23 @@ async fn instrumented_download_client_component(
         ));
     }
 
-    let response: PluginCommandResponse = match serde_json::from_slice(&response_bytes) {
-        Ok(response) => response,
-        Err(error) => {
-            let failure = error::protocol_failure(format!(
-                "download client component returned invalid PluginCommandResponse JSON: {error}"
-            ));
-            return Err(finish_error(
-                &invocation,
-                spec.timeout,
-                &stderr_tail,
-                &failure,
-                started,
-                request_len,
-            ));
-        }
-    };
+    let response: PluginCommandResponse =
+        match scryer_codec::json::legacy::from_slice(&response_bytes) {
+            Ok(response) => response,
+            Err(error) => {
+                let failure = error::protocol_failure(format!(
+                    "download client component returned invalid PluginCommandResponse JSON: {error}"
+                ));
+                return Err(finish_error(
+                    &invocation,
+                    spec.timeout,
+                    &stderr_tail,
+                    &failure,
+                    started,
+                    request_len,
+                ));
+            }
+        };
 
     if response.abi_version != scryer_plugin_sdk::command::COMMAND_ABI_VERSION {
         let failure = error::protocol_failure(format!(
