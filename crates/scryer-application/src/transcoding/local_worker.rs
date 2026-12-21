@@ -792,7 +792,7 @@ mod tests {
     fn the_worker_gets_only_the_environment_it_needs() {
         let vars = [
             ("PATH", "/usr/bin"),
-            ("HOME", "/home/scryer"),
+            ("HOME", "/var/lib/scryer"),
             ("LD_LIBRARY_PATH", "/opt/lib"),
             ("SCRYER_ENCRYPTION_KEY", "secret"),
             ("DATABASE_URL", "postgres://secret"),

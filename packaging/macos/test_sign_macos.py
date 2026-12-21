@@ -43,7 +43,8 @@ class SigningPolicy(unittest.TestCase):
             server.write_bytes(b"x" * (1024 * 1024 - 16) + prefix)
             sign.privacy(app)
             for other in (str(brew_home / "Documents").encode() + b"/", prefix[:-1] + b"-other/",
-                          b"/Users/example/.linuxbrew/", b"/home/example/src/"):
+                          b"/Users/example/.linuxbrew/",
+                          str(Path("/home") / "example" / "src").encode() + b"/"):
                 server.write_bytes(prefix + b"\0" + other)
                 with self.assertRaises(SystemExit):
                     sign.privacy(app)
@@ -71,7 +72,7 @@ class SigningPolicy(unittest.TestCase):
                 ("key.p8", b""),
                 ("key.p12", b""),
                 ("Info.plist", b"operator@example.invalid"),
-                ("binary", b"x" * (1024 * 1024 - 3) + b"/Users/example/src/app"),
+                ("binary", b"x" * (1024 * 1024 - 3) + str(Path("/Users") / "example" / "src" / "app").encode()),
                 ("material", b"-----BEGIN PRIVATE KEY-----\n" + b"x" * 64),
             ]:
                 path = app / name
