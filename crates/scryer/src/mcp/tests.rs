@@ -340,6 +340,8 @@ fn protocol_error_reason(body: &Value) -> Value {
 
 fn fixture_title(name: &str) -> Title {
     Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: Id::new().0,
         name: name.to_string(),
         facet: MediaFacet::Movie,

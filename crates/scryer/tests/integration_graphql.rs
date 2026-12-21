@@ -2657,7 +2657,7 @@ async fn create_series_scan_title(
 ) -> (Title, Collection) {
     let root_folder_id = configure_default_library_root(ctx, MediaFacet::Series, media_root).await;
     let series_library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
-    let tags = extra_tags;
+    let settings = scryer_domain::TitleSettings::from_tag_bag(&extra_tags);
     let title_dir = media_root.join(name);
 
     let title = Title {
@@ -2666,7 +2666,9 @@ async fn create_series_scan_title(
         facet: MediaFacet::Series,
         library_id: series_library_id,
         monitored: true,
-        tags,
+        tags: settings.labels,
+        options: settings.options,
+        anime_facts: Default::default(),
         canonical_tags: vec![],
         external_ids: vec![],
         root_folder_id,
@@ -2733,6 +2735,8 @@ async fn create_catalog_title(
 ) -> Title {
     let root_folder_id = default_library_root_id(ctx, &facet).await;
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: Id::new().0,
         name: name.to_string(),
         library_id: scryer_domain::default_library_id_for_facet(&facet),

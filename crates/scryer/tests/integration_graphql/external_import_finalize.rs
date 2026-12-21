@@ -276,7 +276,7 @@ async fn migrate_renamed_sonarr_pack() {
     let name = "Beacon Crossing";
     let (title, season) = create_series_scan_title(&ctx, root.path(), name, vec![]).await;
     ctx.titles
-        .replace_match_state(&title.id, vec![ExternalId::new("tvdb", "842")], vec![])
+        .replace_match_state(&title.id, vec![ExternalId::new("tvdb", "842")])
         .await
         .unwrap();
     ctx.titles

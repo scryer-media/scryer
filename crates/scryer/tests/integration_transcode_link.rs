@@ -1004,6 +1004,8 @@ async fn seed_source_with(
     let title_id = format!("title-{name}");
     ctx.titles
         .create(Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: title_id.clone(),
             name: format!("Synthetic Film {name}"),
             facet: MediaFacet::Movie,

@@ -261,6 +261,8 @@ async fn seed_title_with_facet(
     facet: MediaFacet,
 ) {
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: id.to_string(),
         name: format!("{} Title", library.name),
         facet,
@@ -3215,7 +3217,9 @@ async fn laid_out_recycle_entry_of_row(
         &title_id,
         None,
         None,
-        Some(vec!["scryer:library-numbering:community".to_string()]),
+        Some(scryer_domain::TitleSettings::from_tag_bag(&[
+            "scryer:library-numbering:community".to_string(),
+        ])),
         None,
     )
     .await

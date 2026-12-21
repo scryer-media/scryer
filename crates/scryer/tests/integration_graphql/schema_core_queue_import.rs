@@ -1398,6 +1398,8 @@ async fn graphql_traverses_core_graph_relationships() {
     let media_root = tempfile::tempdir().expect("media root tempdir");
 
     let title = Title {
+        options: Default::default(),
+        anime_facts: Default::default(),
         id: Id::new().0,
         name: "Graph Traversal Show".to_string(),
         facet: MediaFacet::Series,
@@ -1984,6 +1986,8 @@ async fn graphql_wanted_latest_decision_explanation_follows_the_selection() {
     let title = ctx
         .titles
         .create(Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: Id::new().0,
             name: "Selection Probe Film".to_string(),
             facet: MediaFacet::Movie,

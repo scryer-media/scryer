@@ -72,12 +72,7 @@ async fn graphql_scan_title_library() {
         persisted_title.folder_path.as_deref(),
         Some(expected_folder_path.to_string_lossy().as_ref())
     );
-    assert!(
-        persisted_title
-            .tags
-            .iter()
-            .all(|tag| tag != "scryer:season-folder:disabled")
-    );
+    assert_ne!(persisted_title.options.use_season_folders, Some(false));
 
     let activity_kinds = activity_kinds_for_title(&ctx, &title.id).await;
     assert!(activity_kinds.iter().any(|kind| kind == "TITLE_UPDATED"));
@@ -605,12 +600,7 @@ async fn graphql_scan_title_library_disables_season_folders_for_flat_layout() {
         persisted_title.folder_path.as_deref(),
         Some(expected_folder_path.as_str())
     );
-    assert!(
-        persisted_title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:season-folder:disabled")
-    );
+    assert_eq!(persisted_title.options.use_season_folders, Some(false));
 }
 
 #[tokio::test]
@@ -655,20 +645,7 @@ async fn graphql_scan_title_library_preserves_existing_layout_when_ambiguous() {
         persisted_title.folder_path.as_deref(),
         Some(expected_folder_path.as_str())
     );
-    assert!(
-        persisted_title
-            .tags
-            .iter()
-            .any(|tag| tag == "scryer:season-folder:disabled")
-    );
-    assert_eq!(
-        persisted_title
-            .tags
-            .iter()
-            .filter(|tag| tag.starts_with("scryer:season-folder:"))
-            .count(),
-        1
-    );
+    assert_eq!(persisted_title.options.use_season_folders, Some(false));
 }
 
 #[tokio::test]
@@ -1403,6 +1380,8 @@ async fn library_series_scan_existing_unhydrated_title_without_episodes_complete
     let title = ctx
         .titles
         .create(Title {
+            options: Default::default(),
+            anime_facts: Default::default(),
             id: Id::new().0,
             name: "Pending Series".to_string(),
             facet: MediaFacet::Series,
