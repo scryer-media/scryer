@@ -1,0 +1,12 @@
+key,value
+arch,x86_64
+compile-time target features,sse2
+cpu features detected,sse2 ssse3 sse4.2 pclmulqdq avx2
+x86 cap requested (SPIKE_X86_CAP),sse2
+memchr tiers dispatched,sse2
+simd-json algorithm(),Native
+simd-json selection,compile time
+sonic-simd v128 / v256,sse2 / 2x v128
+sonic-rs util::arch,fallback (scalar)
+simdxml classify_structural,avx2
+"simdutf8 tiers dispatched (sonic-rs, faststr)",fallback

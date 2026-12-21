@@ -1,0 +1,19 @@
+key,value
+arch,x86_64
+runtime avx2,yes
+runtime sse4.2,yes
+runtime pclmulqdq,yes
+runtime avx512f,no
+compile-time target_feature avx2,no
+memchr tier (runtime detected),avx2
+simdxml two-stage tier (runtime detected),avx2
+sonic-simd tier (compile time),sse2
+simd-json Deserializer::algorithm(),AVX2
+simdxml::parse path on x_basic_100,scalar(memchr)
+simdxml::parse path on x_basic_1000,scalar(memchr)
+simdxml::parse path on x_rich_100,scalar(memchr)
+simdxml::parse path on x_rich_1000,scalar(memchr)
+simdxml::parse path on x_torznab_100,scalar(memchr)
+simdxml::parse path on x_torznab_1000,scalar(memchr)
+simdxml::parse on invalid UTF-8,accepted (8 tags indexed; text getters would return &str over invalid bytes)
+str-input parsers on invalid UTF-8,rejected before parsing by str::from_utf8
