@@ -254,7 +254,8 @@ fn decode_seed_within<'a, S: DeserializeSeed<'a>>(
 }
 
 /// A failed decode's error as [`JsonErrorKind::Data`] when `text` is
-/// well-formed JSON, else the first fault in `text`. Failure path only.
+/// well-formed JSON, else the first fault in `text`. The rescan runs on the
+/// failure path only and is bounded by the body size.
 pub(crate) fn classified(text: &str, error: JsonError) -> JsonError {
     match sonic_rs::from_str::<IgnoredAny>(text) {
         Ok(IgnoredAny) => error.reclassified(JsonErrorKind::Data),
